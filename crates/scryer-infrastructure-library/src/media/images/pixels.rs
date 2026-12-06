@@ -16,17 +16,14 @@ use scryer_image_processing::codec::webp;
 use scryer_image_processing::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient, png, proxy};
 
 use super::MAX_SOURCE_BYTES;
-use super::processor::require_artwork_worker;
+use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
+use super::processor::{require_artwork_worker, source_pixel_limit};
 use super::sniff::{ImageFormat, sniff};
 use super::title_image_blob_digest;
 use crate::error_reasons;
 
 /// Widest proxy image.
 const PROXY_MAX_TARGET_WIDTH: u32 = 1280;
-/// Lossy WebP quality of a proxied discovery image.
-pub(crate) const PROXY_WEBP_QUALITY: f32 = 70.0;
-/// Chroma conversion of a proxied discovery image.
-pub(crate) const PROXY_WEBP_CHROMA: webp::WebpChroma = webp::WebpChroma::Sharp;
 
 /// An artwork refusal or failure as the application reports it.
 pub(crate) fn artwork_error(error: ImageError) -> AppError {
@@ -82,10 +79,16 @@ pub(crate) fn proxy_error(error: ImageError) -> AppError {
     }
 }
 
+/// Decodes source artwork to upright RGBA8 within this host's
+/// [`source_pixel_limit`].
+pub(crate) fn load(bytes: &[u8]) -> AppResult<(ImageFormat, Rgba8)> {
+    load_within(bytes, source_pixel_limit())
+}
+
 /// Decodes source artwork to upright RGBA8. Each decoder reads its own
 /// header and refuses more than `max_pixels` before any pixel buffer
 /// exists.
-pub(crate) fn load(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageFormat, Rgba8)> {
+pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageFormat, Rgba8)> {
     let Some(format) = sniff(bytes) else {
         return Err(if other_image_format(bytes) {
             AppError::validation_refused(
@@ -139,10 +142,12 @@ pub(crate) struct PremultipliedArtwork {
     pub(crate) has_alpha: bool,
 }
 
-/// [`load`] into premultiplied RGBA. An AVIF without an EXIF rotation,
-/// which is what a poster master is, goes from rav1d's planes straight into
-/// the buffer; anything else is loaded upright and multiplied in place.
-pub(crate) fn load_premultiplied(bytes: &[u8], max_pixels: u64) -> AppResult<PremultipliedArtwork> {
+/// [`load`] into premultiplied RGBA, within this host's
+/// [`source_pixel_limit`]. An AVIF without an EXIF rotation, which is what
+/// a poster master is, goes from rav1d's planes straight into the buffer;
+/// anything else is loaded upright and multiplied in place.
+pub(crate) fn load_premultiplied(bytes: &[u8]) -> AppResult<PremultipliedArtwork> {
+    let max_pixels = source_pixel_limit();
     let plain_avif = sniff(bytes) == Some(ImageFormat::Avif)
         && read_exif_orientation(bytes).is_none_or(|orientation| orientation == 1);
     let (picture, premultiplied) = if plain_avif {
@@ -150,7 +155,7 @@ pub(crate) fn load_premultiplied(bytes: &[u8], max_pixels: u64) -> AppResult<Pre
             decode_avif(bytes, max_pixels, AlphaOutput::Premultiplied).map_err(artwork_error)?;
         (picture, true)
     } else {
-        (load(bytes, max_pixels)?.1, false)
+        (load_within(bytes, max_pixels)?.1, false)
     };
     let has_alpha = !picture.is_opaque();
     let (width, height) = (picture.width(), picture.height());
@@ -255,9 +260,27 @@ pub(crate) fn build_width_variants(
     variant_records(specs, sizes, encoded)
 }
 
+/// [`load_width_variants_within`] this host's [`source_pixel_limit`].
+pub(crate) fn load_width_variants(
+    bytes: &[u8],
+    progressive: jpeg::ProgressiveRows,
+    specs: &[TitleImageVariantSpec],
+    speed: u8,
+    quality: u8,
+) -> AppResult<(ImageFormat, (u32, u32), Vec<TitleImageVariantRecord>)> {
+    load_width_variants_within(
+        bytes,
+        source_pixel_limit(),
+        progressive,
+        specs,
+        speed,
+        quality,
+    )
+}
+
 /// Title artwork's source format, upright size and AVIF width variants,
-/// straight from its bytes, at `speed` and `quality`. Runs on an artwork
-/// worker only.
+/// straight from its bytes, at `speed` and `quality`, refusing more than
+/// `max_pixels`. Runs on an artwork worker only.
 ///
 /// A JPEG upright as stored or mirrored (EXIF orientation 1 or 2) whose
 /// every variant is narrower than it never exists as a whole picture: its
@@ -266,7 +289,7 @@ pub(crate) fn build_width_variants(
 /// turned JPEG, other formats, which may carry alpha, and a variant as wide
 /// as the source, which is the source itself encoded. `progressive` chooses
 /// how a progressive JPEG's rows are decoded.
-pub(crate) fn load_width_variants(
+pub(crate) fn load_width_variants_within(
     bytes: &[u8],
     max_pixels: u64,
     progressive: jpeg::ProgressiveRows,
@@ -297,7 +320,7 @@ pub(crate) fn load_width_variants(
             }
         }
     }
-    let (format, picture) = load(bytes, max_pixels)?;
+    let (format, picture) = load_within(bytes, max_pixels)?;
     let source = (picture.width(), picture.height());
     let variants = build_width_variants(Cow::Owned(picture), specs, speed, quality)?;
     Ok((format, source, variants))

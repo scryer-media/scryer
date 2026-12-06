@@ -23,10 +23,10 @@ pub use episode_masters::EpisodeMasterEngine;
 pub(crate) use render::encode_master;
 #[cfg(feature = "image-processing")]
 pub use render::{
-    BUILTIN_TEMPLATE, COLLECTION_POSTER_HEIGHT, COLLECTION_POSTER_WIDTH, EMBEDDED_FONT_FAMILY,
-    EPISODE_PREVIEW_HEIGHT, EPISODE_PREVIEW_WIDTH, MARKER_PREFIX, MAX_COLLECTION_LOGO_DIMENSION,
-    OverlayRenderer, PREVIEW_HEIGHT, PREVIEW_WIDTH, add_marker, has_marker, marker_exif,
-    marker_input_hash,
+    BUILTIN_TEMPLATE, COLLECTION_POSTER_HEIGHT, COLLECTION_POSTER_WIDTH, COUNTDOWN_TEMPLATE,
+    EMBEDDED_FONT_FAMILY, EPISODE_PREVIEW_HEIGHT, EPISODE_PREVIEW_WIDTH, MARKER_PREFIX,
+    MAX_COLLECTION_LOGO_DIMENSION, OverlayRenderer, PREVIEW_HEIGHT, PREVIEW_WIDTH, add_marker,
+    has_marker, marker_exif, marker_input_hash,
 };
 pub use store::PosterOverlayStore;
 #[cfg(feature = "image-processing")]

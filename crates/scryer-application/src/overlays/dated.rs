@@ -1,5 +1,5 @@
 //! Dated title posters as Scryer shows them, and the countdown template the
-//! renderer draws.
+//! overlay settings choose, resolved for each pass and request.
 //!
 //! The copies Scryer stores never carry a countdown, so a new day does not
 //! render a library again. A dated poster is instead drawn when it is asked
@@ -15,7 +15,10 @@ use super::fields::{
     OverlayCountdown, countdown_version, input_hash, push_change_key, template_digest,
     template_version,
 };
-use super::ports::{PosterOverlayVariant, PushComposeRequest, PushComposeSource};
+use super::ports::{
+    PosterCountdownStyle, PosterOverlaySettings, PosterOverlayVariant, PushComposeRequest,
+    PushComposeSource,
+};
 use super::push_format::PushShape;
 use super::service::{
     AppPosterOverlayServices, OverlayPass, PosterOverlayImage, PosterOverlayImageRead,
@@ -62,12 +65,50 @@ impl DatedPosters {
 
 pub(crate) type DatedPosterCache = Arc<Mutex<DatedPosters>>;
 
+/// What the overlay settings choose as the countdown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CountdownChoice {
+    template_id: Option<String>,
+    style: PosterCountdownStyle,
+}
+
+/// The countdown template last resolved from the overlay settings, kept so
+/// a pass or request that names a stored template does not read it again.
+/// Forgotten whenever the settings or a stored template change; the
+/// generation keeps a resolve that raced such a change from being kept.
+#[derive(Default)]
+pub(crate) struct CountdownTemplates {
+    generation: u64,
+    resolved: Option<(CountdownChoice, Arc<str>)>,
+}
+
 impl AppPosterOverlayServices {
-    /// Load the countdown template the settings choose into the engine, or
-    /// their built-in style when they choose none or it is gone.
-    pub async fn sync_countdown_template(&self) -> AppResult<()> {
-        let settings = self.repository.get_settings().await?;
-        let svg = match settings.countdown_template_id.as_deref() {
+    fn countdown_templates(&self) -> std::sync::MutexGuard<'_, CountdownTemplates> {
+        self.countdown_templates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The countdown template `settings` choose: the stored template they
+    /// name, or their built-in style when they name none or it is gone.
+    pub(crate) async fn countdown_template_for(
+        &self,
+        settings: &PosterOverlaySettings,
+    ) -> AppResult<Arc<str>> {
+        let choice = CountdownChoice {
+            template_id: settings.countdown_template_id.clone(),
+            style: settings.countdown_style,
+        };
+        let generation = {
+            let kept = self.countdown_templates();
+            if let Some((kept_choice, svg)) = &kept.resolved
+                && *kept_choice == choice
+            {
+                return Ok(svg.clone());
+            }
+            kept.generation
+        };
+        let stored = match choice.template_id.as_deref() {
             Some(id) => self
                 .repository
                 .get_template(id)
@@ -75,12 +116,30 @@ impl AppPosterOverlayServices {
                 .map(|template| template.svg),
             None => None,
         };
-        let svg = svg.as_deref().unwrap_or_else(|| {
-            self.engine
-                .countdown_style_template(settings.countdown_style)
-        });
-        self.engine.set_countdown_template(Some(svg));
-        Ok(())
+        let svg: Arc<str> = match stored {
+            Some(svg) => Arc::from(svg),
+            None => Arc::from(self.engine.countdown_style_template(choice.style)),
+        };
+        let mut kept = self.countdown_templates();
+        if kept.generation == generation {
+            kept.resolved = Some((choice, svg.clone()));
+        }
+        Ok(svg)
+    }
+
+    /// The countdown template the saved settings choose, for a caller that
+    /// has not read them.
+    pub(crate) async fn current_countdown_template(&self) -> AppResult<Arc<str>> {
+        let settings = self.repository.get_settings().await?;
+        self.countdown_template_for(&settings).await
+    }
+
+    /// Forget the resolved countdown template once the settings or a stored
+    /// template changed; the next pass or request resolves it again.
+    pub(crate) fn forget_countdown_template(&self) {
+        let mut kept = self.countdown_templates();
+        kept.generation = kept.generation.wrapping_add(1);
+        kept.resolved = None;
     }
 
     /// The dated poster of `title_id` at an image-route `variant`, when the
@@ -128,9 +187,9 @@ impl AppPosterOverlayServices {
         if state.source_identity.as_deref() != Some(source.as_str()) {
             return Ok(PosterOverlayImageRead::Original);
         }
-        let countdown_svg = self.engine.countdown_template();
+        let countdown_svg = &pass.countdown;
         let template_svg =
-            page.template_for(Some(inputs), self.engine.builtin_template(), &countdown_svg);
+            page.template_for(Some(inputs), self.engine.builtin_template(), countdown_svg);
         let fields = inputs.fields();
         let change_key = push_change_key(
             &input_hash(
@@ -139,7 +198,7 @@ impl AppPosterOverlayServices {
                 &fields.without_countdown(),
             ),
             Some(countdown),
-            &countdown_version(&countdown_svg),
+            &countdown_version(countdown_svg),
         );
         let etag = dated_etag(&change_key, variant);
         if let Some(answer) = answer_current(&etag) {
@@ -162,6 +221,7 @@ impl AppPosterOverlayServices {
                 PushComposeRequest {
                     source: PushComposeSource::Original(original),
                     template_svg: template_svg.to_string(),
+                    countdown_svg: countdown_svg.clone(),
                     values: fields.template_values(),
                 },
                 variant,
@@ -183,18 +243,19 @@ impl AppPosterOverlayServices {
     }
 
     /// The countdown a badge of `shape` shows for `countdown`, alone on a
-    /// transparent PNG for an image of `width` x `height`. Its ETag is
-    /// offered to `answer_current` first.
+    /// transparent PNG for an image of `width` x `height`, drawn from
+    /// `countdown_svg`. Its ETag is offered to `answer_current` first.
     pub async fn countdown_layer<A: Send>(
         &self,
         countdown: OverlayCountdown,
         shape: PushShape,
         width: u32,
         height: u32,
+        countdown_svg: Arc<str>,
         answer_current: impl FnOnce(&str) -> Option<A> + Send,
     ) -> AppResult<PosterOverlayImageRead<A>> {
         let template = match shape {
-            PushShape::Portrait => countdown_version(&self.engine.countdown_template()),
+            PushShape::Portrait => countdown_version(&countdown_svg),
             PushShape::Landscape => "landscape".to_string(),
         };
         let etag = format!(
@@ -210,7 +271,7 @@ impl AppPosterOverlayServices {
         }
         let drawn = self
             .engine
-            .render_countdown_layer(countdown, shape, width, height)
+            .render_countdown_layer(countdown, shape, width, height, countdown_svg)
             .await?;
         Ok(PosterOverlayImageRead::Image(PosterOverlayImage {
             bytes: drawn.bytes,
@@ -294,13 +355,28 @@ impl AppUseCase {
         let Some(overlays) = self.poster_overlays() else {
             return Ok(PosterOverlayImageRead::Original);
         };
-        if !self.posters_show_lifecycle_deletion_dates().await? {
+        // One settings read decides both whether dates show and which
+        // countdown is drawn.
+        let settings = overlays.repository.get_settings().await?;
+        if !settings.show_deletion_dates || !self.load_lifecycle_gates().await?.enabled() {
             return Ok(PosterOverlayImageRead::Original);
         }
+        // Only a portrait image draws the template the settings choose.
+        let countdown_svg = match shape {
+            PushShape::Portrait => overlays.countdown_template_for(&settings).await?,
+            PushShape::Landscape => Arc::from(overlays.engine.landscape_countdown_template()),
+        };
         let width = width.clamp(1, MAX_COUNTDOWN_LAYER_SIDE);
         let height = height.clamp(1, MAX_COUNTDOWN_LAYER_SIDE);
         overlays
-            .countdown_layer(countdown, shape, width, height, answer_current)
+            .countdown_layer(
+                countdown,
+                shape,
+                width,
+                height,
+                countdown_svg,
+                answer_current,
+            )
             .await
     }
 }

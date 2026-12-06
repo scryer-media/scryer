@@ -195,6 +195,8 @@ pub(super) struct PushTitle<'a> {
     pub rerendered: bool,
     /// The template the title's library draws with.
     pub template_svg: &'a str,
+    /// The countdown template the pass draws a dated poster with.
+    pub countdown_svg: &'a str,
     /// The overlay drawn for Scryer in this pass, fitted for a push, when
     /// it was kept.
     pub base: Option<&'a PushPixels>,
@@ -218,6 +220,7 @@ struct Target<'a> {
     /// The poster shows a lifecycle countdown.
     countdown: bool,
     template_svg: &'a str,
+    countdown_svg: &'a str,
     values: PosterValues<'a>,
     /// The title's overlay already drawn in this pass, for a
     /// [`PosterValues::Title`] target.
@@ -685,6 +688,7 @@ impl AppPosterOverlayServices {
             .compose_push(PushComposeRequest {
                 source,
                 template_svg: target.template_svg.to_string(),
+                countdown_svg: Arc::from(target.countdown_svg),
                 values,
             })
             .await
@@ -1079,6 +1083,7 @@ impl AppPosterOverlayServices {
                     change_key,
                     countdown: title.inputs.countdown.is_some(),
                     template_svg: title.template_svg,
+                    countdown_svg: title.countdown_svg,
                     base: title
                         .base
                         .filter(|_| matches!(values, PosterValues::Title(_))),
@@ -1211,7 +1216,7 @@ impl AppPosterOverlayServices {
         };
         let original_hash = source_digest(&original);
         let version_tag = template_version(title.template_svg);
-        let countdown_key = countdown_version(&self.engine.countdown_template());
+        let countdown_key = countdown_version(title.countdown_svg);
         let mut items = Vec::new();
         for version in versions {
             let names = version
@@ -1360,6 +1365,7 @@ impl AppPosterOverlayServices {
                     change_key: title.change_key.to_string(),
                     countdown: title.inputs.countdown.is_some(),
                     template_svg: title.template_svg,
+                    countdown_svg: title.countdown_svg,
                     values: PosterValues::Title(title.inputs),
                     base: title.base,
                 });
@@ -1624,6 +1630,7 @@ impl AppPosterOverlayServices {
                 change_key: title.change_key.to_string(),
                 countdown: title.inputs.countdown.is_some(),
                 template_svg: title.template_svg,
+                countdown_svg: title.countdown_svg,
                 values: PosterValues::Title(title.inputs),
                 base: title.base,
                 state,

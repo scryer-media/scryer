@@ -2,6 +2,8 @@
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;
+#[cfg(feature = "image-processing")]
+pub(crate) mod encode_policy;
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(feature = "image-processing")]
@@ -16,11 +18,8 @@ pub mod title_image_store;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
 
-use scryer_application::{AppError, AppResult, TitleImageKind};
-
-/// Most bytes a source image may have: title artwork, a proxied image, and
-/// the cached JPEG the proxy re-encodes.
-pub(crate) const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
+pub(crate) use scryer_application::MAX_SOURCE_IMAGE_BYTES as MAX_SOURCE_BYTES;
+use scryer_application::{AppError, AppResult, ImageFormat, TitleImageKind};
 
 pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     let trimmed = source_url.trim();
@@ -117,11 +116,31 @@ pub fn title_image_blob_digest(bytes: &[u8]) -> String {
 }
 
 pub fn content_type_for_format(format: String) -> String {
-    match format.trim().to_ascii_lowercase().as_str() {
-        "jpeg" | "jpg" => "image/jpeg".to_string(),
-        "png" => "image/png".to_string(),
-        "webp" => "image/webp".to_string(),
-        "avif" => "image/avif".to_string(),
-        other => format!("image/{other}"),
+    let name = format.trim().to_ascii_lowercase();
+    match ImageFormat::from_name(&name) {
+        Some(format) => format.content_type().to_string(),
+        None => format!("image/{name}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn stored_formats_name_their_content_type() {
+        for (format, content_type) in [
+            ("jpeg", "image/jpeg"),
+            ("jpg", "image/jpeg"),
+            (" JPG ", "image/jpeg"),
+            ("png", "image/png"),
+            ("webp", "image/webp"),
+            ("AVIF", "image/avif"),
+            ("Gif", "image/gif"),
+        ] {
+            assert_eq!(
+                super::content_type_for_format(format.to_string()),
+                content_type,
+                "{format}"
+            );
+        }
     }
 }

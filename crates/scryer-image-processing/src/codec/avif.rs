@@ -279,25 +279,25 @@ fn quality_to_quantizer(quality: f32) -> u8 {
 }
 
 /// rav1e's preset for `speed`, adjusted for a single still picture, and the
-/// smallest tile side that speed allows. `low_quality` holds above quality
-/// 55 and `high_quality` below quality 80: both compare quantizers, which
-/// fall as quality rises.
+/// smallest tile side that speed allows. Each threshold compares
+/// quantizers, which fall as quality rises: a quantizer below quality 55's
+/// is a quality above 55, and one above quality 80's a quality below 80.
 fn speed_settings(speed: u8, quantizer: u8) -> (SpeedSettings, usize) {
-    let low_quality = quantizer < quality_to_quantizer(55.);
-    let high_quality = quantizer > quality_to_quantizer(80.);
-    let max_block = if high_quality { 16 } else { 64 };
+    let quality_above_55 = quantizer < quality_to_quantizer(55.);
+    let quality_below_80 = quantizer > quality_to_quantizer(80.);
+    let max_block = if quality_below_80 { 16 } else { 64 };
     let mut s = SpeedSettings::from_preset(speed);
     s.multiref = false;
     s.rdo_lookahead_frames = 1;
     s.scene_detection_mode = SceneDetectionSpeed::None;
     s.motion.include_near_mvs = false;
-    s.fast_deblock = speed >= 7 && !high_quality;
+    s.fast_deblock = speed >= 7 && !quality_below_80;
     s.transform.reduced_tx_set = speed == 4 || speed >= 9;
     s.transform.tx_domain_rate = speed >= 10;
     s.partition.encode_bottomup = speed <= 2;
-    s.transform.rdo_tx_decision = speed <= 4 && !high_quality;
-    s.cdef = low_quality && speed <= 9;
-    s.lrf = low_quality && speed <= 8;
+    s.transform.rdo_tx_decision = speed <= 4 && !quality_below_80;
+    s.cdef = quality_above_55 && speed <= 9;
+    s.lrf = quality_above_55 && speed <= 8;
     s.transform.enable_inter_tx_split = speed >= 9;
     s.sgr_complexity = if speed <= 2 {
         SGRComplexityLevel::Full
@@ -313,8 +313,8 @@ fn speed_settings(speed: u8, quantizer: u8) -> (SpeedSettings, usize) {
     };
     let (min, max) = match speed {
         0 => (4, 64.min(max_block)),
-        1 if low_quality => (4, 64.min(max_block)),
-        2 if low_quality => (4, 32.min(max_block)),
+        1 if quality_above_55 => (4, 64.min(max_block)),
+        2 if quality_above_55 => (4, 32.min(max_block)),
         1..=4 => (4, 16),
         5..=8 => (8, 16),
         _ => (16, 16),
@@ -334,7 +334,7 @@ fn speed_settings(speed: u8, quantizer: u8) -> (SpeedSettings, usize) {
         3 => 512,
         4 => 256,
         _ => 128,
-    } * if high_quality { 2 } else { 1 };
+    } * if quality_below_80 { 2 } else { 1 };
     (s, min_tile)
 }
 

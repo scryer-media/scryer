@@ -32,6 +32,7 @@ use super::ports::{
 };
 use super::push::{is_format_refusal, may_have_plex_versions, plex_upload_thumb};
 use super::push_format::{PushImageFormat, PushServer};
+use super::record_writes::{PushRecord, RecordWrites};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::lists::ListSubscriptionQuery;
@@ -252,23 +253,28 @@ fn member_title_ids(rows: &[ListMembership]) -> Vec<String> {
 }
 
 type MemberKey = (String, String);
-/// `(connection id, subscription id, provider item id)`.
-type MemberId = (String, String, String);
 
 /// Member row changes, written in one transaction per server.
-#[derive(Default)]
-struct MemberWrites {
-    saved: Vec<PlexCollectionMember>,
-    deleted: Vec<MemberId>,
-}
+type MemberWrites = RecordWrites<PlexCollectionMember>;
 
-impl MemberWrites {
-    fn forget(&mut self, member: &PlexCollectionMember) {
-        self.deleted.push((
-            member.connection_id.clone(),
-            member.subscription_id.clone(),
-            member.provider_item_id.clone(),
-        ));
+impl PushRecord for PlexCollectionMember {
+    /// `(connection id, subscription id, provider item id)`.
+    type Key = (String, String, String);
+
+    fn record_key(&self) -> Self::Key {
+        (
+            self.connection_id.clone(),
+            self.subscription_id.clone(),
+            self.provider_item_id.clone(),
+        )
+    }
+
+    fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    fn set_last_error(&mut self, error: Option<String>) {
+        self.last_error = error;
     }
 }
 
@@ -861,7 +867,7 @@ impl AppPosterOverlayServices {
                     counts.added += to_add.len();
                     counts.removed += to_remove.len();
                     for ((subscription_id, _), (title_id, name)) in wanted {
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             connection_id: connection.id.clone(),
                             subscription_id: subscription_id.clone(),
                             provider_item_id: item_key.to_string(),
@@ -894,7 +900,7 @@ impl AppPosterOverlayServices {
                         let previous = existing_by_key
                             .get(&(subscription_id.clone(), item_key.to_string()))
                             .copied();
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             connection_id: connection.id.clone(),
                             subscription_id: subscription_id.clone(),
                             provider_item_id: item_key.to_string(),
@@ -912,7 +918,7 @@ impl AppPosterOverlayServices {
                         });
                     }
                     for member in unwanted_rows {
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             last_error: Some(message.clone()),
                             ..(*member).clone()
                         });
@@ -920,7 +926,7 @@ impl AppPosterOverlayServices {
                 }
             }
         }
-        if (!writes.saved.is_empty() || !writes.deleted.is_empty())
+        if !writes.is_empty()
             && let Err(error) = self
                 .repository
                 .write_plex_collection_members(&writes.saved, &writes.deleted)

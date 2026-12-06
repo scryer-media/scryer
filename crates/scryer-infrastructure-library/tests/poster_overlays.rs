@@ -15,7 +15,7 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, ItemBadges, OverlayPass,
-    PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
+    PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
     PosterCountdownStyle, PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
     PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
     PosterOverlayRepository, PosterPushState, PushImageFormat, change_key_countdown,
@@ -34,8 +34,8 @@ use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
 use scryer_infrastructure_library::images::ImageProxyStore;
 use scryer_infrastructure_library::media::canonical_tags::replace_title_metadata_ratings_tx;
 use scryer_infrastructure_library::overlays::{
-    OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker, marker_exif,
-    marker_input_hash,
+    COUNTDOWN_TEMPLATE, OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker,
+    marker_exif, marker_input_hash,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -194,13 +194,15 @@ async fn seed(datastore: &StoreDatastore) {
 }
 
 /// A pass as production builds one with nothing dated: no facet left out,
-/// no countdown dates, and season and episode badges off.
+/// no countdown dates, season and episode badges off, and the built-in
+/// countdown.
 fn plain_pass() -> OverlayPass {
     OverlayPass {
         excluded_facets: Vec::new(),
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
+        countdown: Arc::from(COUNTDOWN_TEMPLATE),
     }
 }
 
@@ -587,6 +589,23 @@ impl PosterOverlayDeletionDates for ScriptedDates {
         Ok(title_ids
             .iter()
             .filter_map(|id| dates.get(id).map(|due| (id.clone(), *due)))
+            .collect())
+    }
+
+    /// Title dates only, with no rows: the scripted dates are all title
+    /// dates.
+    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates> {
+        Ok(PageDeletionDates {
+            titles: self.title_deletion_dates(title_ids).await?,
+            rows: None,
+        })
+    }
+
+    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
+        Ok(self
+            .title_deletion_dates(title_ids)
+            .await?
+            .into_keys()
             .collect())
     }
 
@@ -3432,9 +3451,7 @@ async fn the_days_rollover_visits_only_titles_a_countdown_concerns() {
 
 #[tokio::test]
 async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
-    use scryer_application::overlays::{
-        OverlayFields, PosterOverlayEngine, input_hash, template_version,
-    };
+    use scryer_application::overlays::{OverlayFields, input_hash, template_version};
 
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
@@ -3491,12 +3508,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     );
     let pushed = server.snapshot().0;
     let key = marker_input_hash(&pushed).expect("marker");
-    let countdown_svg = OverlayEngine::new(
-        tempfile::tempdir().unwrap().path(),
-        Arc::new(ScriptedFetch::default()),
-    )
-    .unwrap()
-    .countdown_template();
+    let countdown_svg = COUNTDOWN_TEMPLATE;
     let served_part = input_hash(
         state.original_hash.as_deref().unwrap(),
         &template_version(&countdown_svg),

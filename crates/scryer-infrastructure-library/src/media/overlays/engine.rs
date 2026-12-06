@@ -61,8 +61,8 @@ use scryer_application::{AppError, AppResult};
 
 use super::render::{
     self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
-    COUNTDOWN_CORNER_LEFT_TEMPLATE, COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayRenderer,
-    encode_master, normalize_collection_logo,
+    COUNTDOWN_CORNER_LEFT_TEMPLATE, COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_LANDSCAPE_TEMPLATE,
+    COUNTDOWN_TEMPLATE, OverlayRenderer, encode_master, normalize_collection_logo,
 };
 use crate::media::images::processor::HttpTitleImageProcessor;
 
@@ -102,7 +102,7 @@ pub struct OverlayEngine {
     root: PathBuf,
     renderer: OverlayRenderer,
     fetcher: Arc<dyn OverlaySourceFetch>,
-    /// The artwork pipeline's processor: its pool and its AVIF switch.
+    /// The artwork pipeline's processor and its pool.
     processor: HttpTitleImageProcessor,
     /// Slots for images drawn while a request waits.
     request_renders: Arc<tokio::sync::Semaphore>,
@@ -534,13 +534,11 @@ impl PosterOverlayEngine for OverlayEngine {
         &self,
         request: PosterOverlayRenderRequest,
     ) -> AppResult<PosterOverlayRendered> {
-        let avif_enabled = self.processor.avif_enabled();
         self.on_pool("overlay render", move |renderer| {
             renderer.render(
                 &request.original,
                 &request.template_svg,
                 &request.values,
-                avif_enabled,
                 request.keep_push_base,
             )
         })
@@ -549,7 +547,12 @@ impl PosterOverlayEngine for OverlayEngine {
 
     async fn compose_push(&self, request: PushComposeRequest) -> AppResult<PushPixels> {
         self.on_pool("overlay push compose", move |renderer| {
-            renderer.compose_push(request.source, &request.template_svg, &request.values)
+            renderer.compose_push(
+                request.source,
+                &request.template_svg,
+                &request.countdown_svg,
+                &request.values,
+            )
         })
         .await
     }
@@ -572,20 +575,22 @@ impl PosterOverlayEngine for OverlayEngine {
         // it runs on its own blocking thread instead of queueing on the
         // artwork pool behind a library's worth of renders.
         self.on_request("overlay preview", move |renderer| {
+            let (template, countdown) = (&request.template_svg, &request.countdown_svg);
             match (request.shape, request.layer_only) {
                 (OverlayTemplateShape::Poster, true) => {
-                    renderer.render_preview_layer(&request.template_svg, &request.values)
+                    renderer.render_preview_layer(template, countdown, &request.values)
                 }
                 (OverlayTemplateShape::Poster, false) => renderer.render_preview(
                     request.background.as_deref(),
-                    &request.template_svg,
+                    template,
+                    countdown,
                     &request.values,
                 ),
                 (OverlayTemplateShape::Episode, true) => {
-                    renderer.render_episode_preview_layer(&request.template_svg, &request.values)
+                    renderer.render_episode_preview_layer(template, countdown, &request.values)
                 }
                 (OverlayTemplateShape::Episode, false) => {
-                    renderer.render_episode_preview(&request.template_svg, &request.values)
+                    renderer.render_episode_preview(template, countdown, &request.values)
                 }
             }
         })
@@ -683,10 +688,6 @@ impl PosterOverlayEngine for OverlayEngine {
         mut variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()> {
         let dir = self.output_dir(title_id)?;
-        // With AVIF off nothing is served from here: the plain poster is.
-        if variants.is_empty() {
-            return Ok(());
-        }
         self.swept().await;
         // Smaller variants first: `full.avif` landing last means a complete
         // set exists whenever the full-size output does.
@@ -800,11 +801,16 @@ impl PosterOverlayEngine for OverlayEngine {
             Some(template) => (Some(template.svg), template.fields),
             None => (None, OverlayFields::default()),
         };
-        let values = fields.with_countdown(request.countdown).template_values();
+        let (countdown, countdown_svg) = match request.countdown {
+            Some(countdown) => (Some(countdown.countdown), Some(countdown.template)),
+            None => (None, None),
+        };
+        let values = fields.with_countdown(countdown).template_values();
         self.on_pool("season or episode badge render", move |renderer| {
             renderer.render_badge_push(
                 &request.original,
                 template.as_deref(),
+                countdown_svg.as_deref(),
                 &values,
                 request.input_hash.as_deref(),
                 request.shape,
@@ -836,12 +842,8 @@ impl PosterOverlayEngine for OverlayEngine {
         }
     }
 
-    fn countdown_template(&self) -> Arc<str> {
-        self.renderer.countdown_template()
-    }
-
-    fn set_countdown_template(&self, svg: Option<&str>) {
-        self.renderer.set_countdown_template(svg);
+    fn landscape_countdown_template(&self) -> &'static str {
+        COUNTDOWN_LANDSCAPE_TEMPLATE
     }
 
     async fn render_dated_poster(
@@ -858,6 +860,7 @@ impl PosterOverlayEngine for OverlayEngine {
             let (bytes, content_type) = renderer.render_dated_poster(
                 original,
                 &request.template_svg,
+                &request.countdown_svg,
                 &request.values,
                 variant.width(),
             )?;
@@ -875,13 +878,20 @@ impl PosterOverlayEngine for OverlayEngine {
         shape: PushShape,
         width: u32,
         height: u32,
+        countdown_svg: Arc<str>,
     ) -> AppResult<PosterOverlayLayerImage> {
         let values = OverlayFields::default()
             .with_countdown(Some(countdown))
             .template_values();
         self.on_request("countdown layer render", move |renderer| {
             Ok(PosterOverlayLayerImage {
-                bytes: renderer.render_countdown_layer(shape, width, height, &values)?,
+                bytes: renderer.render_countdown_layer(
+                    shape,
+                    width,
+                    height,
+                    &countdown_svg,
+                    &values,
+                )?,
                 content_type: "image/png",
             })
         })

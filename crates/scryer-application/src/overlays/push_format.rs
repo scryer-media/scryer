@@ -7,6 +7,7 @@
 //! connection to the next format in its row, and the connection keeps that
 //! format from then on.
 
+use crate::ImageFormat;
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 
 /// An image format a poster copy can be pushed in, in order of preference.
@@ -36,8 +37,8 @@ impl PushImageFormat {
 
     pub const fn content_type(self) -> &'static str {
         match self {
-            Self::Webp => "image/webp",
-            Self::Png => "image/png",
+            Self::Webp => ImageFormat::Webp.content_type(),
+            Self::Png => ImageFormat::Png.content_type(),
         }
     }
 }
@@ -97,6 +98,13 @@ pub enum PushShape {
 /// Portrait posters are pushed no larger than this, keeping their shape.
 pub const PORTRAIT_PUSH_BOUNDS: (u32, u32) = (1000, 1500);
 /// Episode title cards are pushed no larger than this, keeping their shape.
+///
+/// This is wider than an episode master
+/// ([`super::episode_masters::EPISODE_MASTER_MAX_WIDTH`] x
+/// [`super::episode_masters::EPISODE_MASTER_MAX_HEIGHT`]) on purpose: an
+/// episode without a master is badged on the card read back from the media
+/// server, which is stored as read and can be up to full HD. A card drawn on a
+/// master is already inside these bounds and is not resized for them.
 pub const LANDSCAPE_PUSH_BOUNDS: (u32, u32) = (1920, 1080);
 /// A pushed copy larger than this is downscaled again before it is sent.
 pub const MAX_PUSH_BYTES: usize = 8 * 1024 * 1024;
@@ -134,20 +142,21 @@ pub fn fit_within(width: u32, height: u32, bounds: (u32, u32)) -> (u32, u32) {
 /// The `Content-Type` of an image to upload, read from its first bytes:
 /// JPEG, PNG, WebP or AVIF. Every upload names its type from it.
 pub fn image_content_type(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some("image/jpeg")
+    let format = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        ImageFormat::Jpeg
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some("image/png")
+        ImageFormat::Png
     } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some("image/webp")
+        ImageFormat::Webp
     } else if bytes.len() >= 12
         && &bytes[4..8] == b"ftyp"
         && matches!(&bytes[8..12], b"avif" | b"avis")
     {
-        Some("image/avif")
+        ImageFormat::Avif
     } else {
-        None
-    }
+        return None;
+    };
+    Some(format.content_type())
 }
 
 #[cfg(test)]

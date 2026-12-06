@@ -58,11 +58,6 @@ pub enum PngCompression {
     High,
 }
 
-/// Encodes 8-bit RGBA, lossless, at the `png` crate's default compression.
-pub fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
-    encode_png_with(picture, PngCompression::Balanced, None)
-}
-
 /// Encodes 8-bit RGBA, lossless, at `compression`, with `exif` (a TIFF
 /// block) as an `eXIf` chunk when it is given and not empty.
 pub fn encode_png_with(

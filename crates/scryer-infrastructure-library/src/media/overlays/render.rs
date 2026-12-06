@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
@@ -22,10 +22,11 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 
 use super::template;
-use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
-use crate::media::images::processor::{
-    AVIF_QUALITY, AVIF_SPEED, MASTER_AVIF_SPEED, source_pixel_limit,
+use crate::media::images::encode_policy::{
+    OVERLAY_MASTER_AVIF_QUALITY, OVERLAY_MASTER_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
+    PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_QUALITY,
 };
+use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::sniff::{ImageFormat, sniff};
 use scryer_image_processing::codec::webp;
 use scryer_image_processing::png::{PngCompression, encode_png_with};
@@ -58,11 +59,6 @@ pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
 pub const MARKER_PREFIX: &[u8] = b"scryer-overlay:";
 const MARKER_VERSION: &str = "v1";
 
-/// Lossy WebP, for pushed copies and for images drawn for one request.
-const WEBP_QUALITY: f32 = 90.0;
-/// Lossy WebP for the template editor's previews, which are shown once and
-/// never stored.
-const PREVIEW_WEBP_QUALITY: f32 = 70.0;
 /// A title's poster master is kept no larger than this, shape kept, never
 /// enlarged.
 pub const MASTER_BOUNDS: (u32, u32) = (1000, 1500);
@@ -77,9 +73,6 @@ pub const EPISODE_PREVIEW_HEIGHT: u32 = 360;
 #[derive(Clone)]
 pub struct OverlayRenderer {
     fontdb: Arc<usvg::fontdb::Database>,
-    /// The portrait countdown template. Shared by every clone, so a change
-    /// of the setting reaches renders already queued.
-    countdown: Arc<RwLock<Arc<str>>>,
     /// Text widths in the embedded font, shared by every render and clone:
     /// a width depends only on the text, so each word is laid out once.
     widths: Arc<Mutex<HashMap<String, f64>>>,
@@ -104,27 +97,8 @@ impl OverlayRenderer {
         fontdb.set_fantasy_family(EMBEDDED_FONT_FAMILY);
         Self {
             fontdb: Arc::new(fontdb),
-            countdown: Arc::new(RwLock::new(Arc::from(COUNTDOWN_TEMPLATE))),
             widths: Arc::default(),
         }
-    }
-
-    /// The portrait countdown template every render draws.
-    pub fn countdown_template(&self) -> Arc<str> {
-        self.countdown
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    /// Draw `svg` as the portrait countdown from now on; `None` restores
-    /// [`COUNTDOWN_TEMPLATE`].
-    pub fn set_countdown_template(&self, svg: Option<&str>) {
-        let svg: Arc<str> = Arc::from(svg.unwrap_or(COUNTDOWN_TEMPLATE));
-        *self
-            .countdown
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = svg;
     }
 
     fn options(&self) -> usvg::Options<'static> {
@@ -166,7 +140,8 @@ impl OverlayRenderer {
     /// The overlay drawn onto the original at the original's own size, as
     /// straight RGBA. The original is decoded the way the artwork pipeline
     /// decodes it, straight into the canvas the template is drawn on; that
-    /// canvas becomes the result without a copy.
+    /// canvas becomes the result without a copy. Only the template is
+    /// drawn: the overlays Scryer keeps never carry a countdown.
     pub fn compose(
         &self,
         original: &[u8],
@@ -174,14 +149,28 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Rgba8> {
         let mut canvas = Canvas::decode(original)?;
-        self.draw(&mut canvas.pixmap, template_svg, values)?;
+        self.render_layer(&mut canvas.pixmap, template_svg, values)?;
+        canvas.into_image()
+    }
+
+    /// [`Self::compose`] with `countdown_svg` drawn on top when the values
+    /// carry a date the template does not show itself.
+    #[cfg(test)]
+    pub(crate) fn compose_with_countdown(
+        &self,
+        original: &[u8],
+        template_svg: &str,
+        countdown_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<Rgba8> {
+        let mut canvas = Canvas::decode(original)?;
+        self.draw(&mut canvas.pixmap, template_svg, countdown_svg, values)?;
         canvas.into_image()
     }
 
     /// The copies the UI serves: AVIF at the poster pipeline's speed and
-    /// quality, at full size and at the title poster's variant widths. With
-    /// AVIF off, as in the artwork pipeline, nothing is built and the plain
-    /// poster is served. The output hash identifies the composite's pixels.
+    /// quality, at full size and at the title poster's variant widths. The
+    /// output hash identifies the composite's pixels.
     /// With `keep_push_base`, the composite is also returned fitted for
     /// pushing when a pushed copy can be drawn from it.
     ///
@@ -194,7 +183,6 @@ impl OverlayRenderer {
         original: &[u8],
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
-        avif_enabled: bool,
         keep_push_base: bool,
     ) -> AppResult<PosterOverlayRendered> {
         let composed = self.compose(original, template_svg, values)?;
@@ -204,9 +192,6 @@ impl OverlayRenderer {
         // differently on the pushed copy, so that copy starts over.
         let keeps_push_base = keep_push_base && !template::uses_lifecycle_fields(template_svg);
         let encode_variants = |composed: Cow<'_, Rgba8>| -> AppResult<_> {
-            if !avif_enabled {
-                return Ok(Vec::new());
-            }
             let specs: Vec<TitleImageVariantSpec> = PosterOverlayVariant::ALL
                 .into_iter()
                 .map(|variant| TitleImageVariantSpec {
@@ -214,7 +199,12 @@ impl OverlayRenderer {
                     width: variant.width().unwrap_or(composed.width()),
                 })
                 .collect();
-            let records = pixels::build_width_variants(composed, &specs, AVIF_SPEED, AVIF_QUALITY)?;
+            let records = pixels::build_width_variants(
+                composed,
+                &specs,
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
+            )?;
             Ok(PosterOverlayVariant::ALL
                 .into_iter()
                 .zip(records)
@@ -238,13 +228,14 @@ impl OverlayRenderer {
 
     /// A title poster to push, fitted within the portrait push bounds
     /// without enlarging it. From the original, the template is drawn at
-    /// the source's own size; the countdown, when the template does not
+    /// the source's own size; `countdown_svg`, when the template does not
     /// draw the lifecycle fields itself, is drawn after fitting, so a copy
     /// made from the overlay Scryer serves is the same image.
     pub fn compose_push(
         &self,
         source: PushComposeSource,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<PushPixels> {
         let base = match source {
@@ -263,7 +254,7 @@ impl OverlayRenderer {
             return Ok(push_pixels(base));
         }
         let mut canvas = Canvas::from_image(base)?;
-        self.render_layer(&mut canvas.pixmap, &self.countdown_template(), values)?;
+        self.render_layer(&mut canvas.pixmap, countdown_svg, values)?;
         Ok(push_pixels(canvas.into_image()?))
     }
 
@@ -277,12 +268,14 @@ impl OverlayRenderer {
         &self,
         original: Vec<u8>,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
         width: Option<u32>,
     ) -> AppResult<(Vec<u8>, &'static str)> {
         let pushed = owned_image(self.compose_push(
             PushComposeSource::Original(original),
             template_svg,
+            countdown_svg,
             values,
         )?)?;
         let image = match width {
@@ -305,7 +298,7 @@ impl OverlayRenderer {
     /// marker, made smaller while too large to send.
     pub fn encode_original(&self, master: &[u8], format: PushImageFormat) -> AppResult<Vec<u8>> {
         encode_push(
-            PushImage::Owned(pixels::load(master, source_pixel_limit())?.1),
+            PushImage::Owned(pixels::load(master)?.1),
             PushShape::Portrait,
             format,
             None,
@@ -337,13 +330,15 @@ impl OverlayRenderer {
     /// [`Self::encode_push`] does. With `template`, that template is drawn
     /// first and the countdown only where it shows no lifecycle field
     /// itself, so an episode master gets its overlay and countdown in one
-    /// pass and one encode. A portrait image gets the countdown template in
-    /// use; a landscape one gets [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line
-    /// that reads on a small card.
+    /// pass and one encode. `countdown_svg` is the countdown drawn: the
+    /// settings' one on a portrait image, [`COUNTDOWN_LANDSCAPE_TEMPLATE`]
+    /// on a landscape one. Dated values without it are refused.
+    #[allow(clippy::too_many_arguments)]
     pub fn render_badge_push(
         &self,
         original: &[u8],
         template: Option<&str>,
+        countdown_svg: Option<&str>,
         values: &BTreeMap<&'static str, String>,
         input_hash: Option<&str>,
         shape: PushShape,
@@ -359,7 +354,10 @@ impl OverlayRenderer {
         };
         // Undated, the image is only fitted and encoded with the marker.
         if countdown {
-            self.render_layer(&mut canvas.pixmap, &self.badge_template(shape), values)?;
+            let countdown_svg = countdown_svg.ok_or_else(|| {
+                AppError::Repository("a dated badge has no countdown template".into())
+            })?;
+            self.render_layer(&mut canvas.pixmap, countdown_svg, values)?;
         }
         encode_push(
             PushImage::Owned(canvas.into_image()?),
@@ -449,7 +447,7 @@ struct Canvas {
 impl Canvas {
     /// Artwork decoded straight into a canvas.
     fn decode(bytes: &[u8]) -> AppResult<Self> {
-        let artwork = load_premultiplied(bytes, source_pixel_limit())?;
+        let artwork = load_premultiplied(bytes)?;
         Self::from_premultiplied(
             artwork.width,
             artwork.height,
@@ -498,10 +496,14 @@ impl Canvas {
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
 /// on an artwork worker.
 pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
-    let (_, image) = pixels::load(source, source_pixel_limit())?;
+    let (_, image) = pixels::load(source)?;
     let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
     let master = resized(image, width, height)?;
-    pixels::encode_avif(master.view(), MASTER_AVIF_SPEED, AVIF_QUALITY)
+    pixels::encode_avif(
+        master.view(),
+        OVERLAY_MASTER_AVIF_SPEED,
+        OVERLAY_MASTER_AVIF_QUALITY,
+    )
 }
 
 /// The pixels to draw on, copied only when someone else still holds them.
@@ -598,7 +600,7 @@ fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is lossy at
-/// [`WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
+/// [`PUSHED_WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
 /// compression. Both keep alpha.
 pub(crate) fn encode_image(
     image: Rgba8View<'_>,
@@ -623,7 +625,7 @@ pub(crate) fn encode_image(
                 data,
                 image.width(),
                 image.height(),
-                WEBP_QUALITY,
+                PUSHED_WEBP_QUALITY,
                 webp::WebpChroma::Standard,
                 exif.as_deref(),
             )
@@ -632,7 +634,7 @@ pub(crate) fn encode_image(
     }
 }
 
-/// An editor preview as lossy WebP at [`PREVIEW_WEBP_QUALITY`], alpha kept,
+/// An editor preview as lossy WebP at [`TEMPLATE_PREVIEW_WEBP_QUALITY`], alpha kept,
 /// with no marker.
 fn encode_preview(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
     let packed;
@@ -647,7 +649,7 @@ fn encode_preview(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
         data,
         image.width(),
         image.height(),
-        PREVIEW_WEBP_QUALITY,
+        TEMPLATE_PREVIEW_WEBP_QUALITY,
         webp::WebpChroma::Standard,
         None,
     )
@@ -655,18 +657,19 @@ fn encode_preview(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
 }
 
 impl OverlayRenderer {
-    /// Draw a template onto `pixmap` in place, then the countdown template
-    /// when the title has a deletion date and the template shows none of
-    /// the lifecycle fields itself.
+    /// Draw a template onto `pixmap` in place, then `countdown_svg` when the
+    /// title has a deletion date and the template shows none of the
+    /// lifecycle fields itself.
     fn draw(
         &self,
         pixmap: &mut tiny_skia::Pixmap,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
         self.render_layer(pixmap, template_svg, values)?;
         if dates_on_top(template_svg, values) {
-            self.render_layer(pixmap, &self.countdown_template(), values)?;
+            self.render_layer(pixmap, countdown_svg, values)?;
         }
         Ok(())
     }
@@ -706,12 +709,13 @@ impl OverlayRenderer {
     pub fn render_preview_layer(
         &self,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let mut pixmap = tiny_skia::Pixmap::new(PREVIEW_WIDTH, PREVIEW_HEIGHT)
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
-        self.draw(&mut pixmap, template_svg, values)?;
+        self.draw(&mut pixmap, template_svg, countdown_svg, values)?;
         encode_preview(demultiplied(&pixmap)?.view())
     }
 
@@ -723,100 +727,81 @@ impl OverlayRenderer {
     pub fn render_episode_preview_layer(
         &self,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let mut pixmap = tiny_skia::Pixmap::new(EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
-        self.draw_episode(&mut pixmap, template_svg, values)?;
+        self.draw(&mut pixmap, template_svg, countdown_svg, values)?;
         encode_preview(demultiplied(&pixmap)?.view())
     }
 
     /// An episode template drawn for the editor on a neutral landscape
-    /// placeholder, as a lossy WebP at [`PREVIEW_WEBP_QUALITY`] with no
+    /// placeholder, as a lossy WebP at [`TEMPLATE_PREVIEW_WEBP_QUALITY`] with no
     /// marker; never stored.
     pub fn render_episode_preview(
         &self,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let mut canvas =
             Canvas::from_image(placeholder(EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)?)?;
-        self.draw_episode(&mut canvas.pixmap, template_svg, values)?;
+        self.draw(&mut canvas.pixmap, template_svg, countdown_svg, values)?;
         encode_preview(canvas.into_image()?.view())
     }
 
     /// A stored episode image cropped to fill the episode preview, as a lossy
-    /// WebP at [`PREVIEW_WEBP_QUALITY`], for the browser to show under the
+    /// WebP at [`TEMPLATE_PREVIEW_WEBP_QUALITY`], for the browser to show under the
     /// template layer. Never stored.
     pub fn render_episode_preview_still(&self, still: &[u8]) -> AppResult<Vec<u8>> {
-        let (_, image) = pixels::load(still, source_pixel_limit())?;
+        let (_, image) = pixels::load(still)?;
         let image = filled(&image, EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)?;
         encode_preview(image.view())
     }
 
-    /// Draw an episode template onto `pixmap`, then the landscape countdown
-    /// when the values carry a date the template does not show itself.
-    fn draw_episode(
-        &self,
-        pixmap: &mut tiny_skia::Pixmap,
-        template_svg: &str,
-        values: &BTreeMap<&'static str, String>,
-    ) -> AppResult<()> {
-        self.render_layer(pixmap, template_svg, values)?;
-        if dates_on_top(template_svg, values) {
-            self.render_layer(pixmap, COUNTDOWN_LANDSCAPE_TEMPLATE, values)?;
-        }
-        Ok(())
-    }
-
-    /// The countdown template for a badge of `shape`: the portrait one in
-    /// use, or the built-in landscape one.
-    fn badge_template(&self, shape: PushShape) -> Arc<str> {
-        match shape {
-            PushShape::Portrait => self.countdown_template(),
-            PushShape::Landscape => Arc::from(COUNTDOWN_LANDSCAPE_TEMPLATE),
-        }
-    }
-
-    /// The countdown a badge of `shape` gets, alone on a transparent PNG of
-    /// the shape's push size for an image of `width` x `height`. Laid over
-    /// that image scaled to the same box, it is the badge a server is sent.
+    /// `countdown_svg`, the countdown a badge of `shape` gets, alone on a
+    /// transparent PNG of the shape's push size for an image of `width` x
+    /// `height`. Laid over that image scaled to the same box, it is the
+    /// badge a server is sent.
     pub fn render_countdown_layer(
         &self,
         shape: PushShape,
         width: u32,
         height: u32,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         let (width, height) = filling_bounds(width, height, shape.bounds());
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or_else(|| AppError::Validation("countdown has invalid dimensions".into()))?;
-        self.render_layer(&mut pixmap, &self.badge_template(shape), values)?;
+        self.render_layer(&mut pixmap, countdown_svg, values)?;
         encode_png_fast(&demultiplied(&pixmap)?)
     }
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x
     /// `PREVIEW_HEIGHT`. The background is cropped to fill; an unreadable or
     /// absent one falls back to a neutral placeholder. The lossy WebP, at
-    /// [`PREVIEW_WEBP_QUALITY`], carries no marker because it is never stored.
+    /// [`TEMPLATE_PREVIEW_WEBP_QUALITY`], carries no marker because it is never stored.
     pub fn render_preview(
         &self,
         background: Option<&[u8]>,
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let base = background
-            .and_then(|bytes| pixels::load(bytes, source_pixel_limit()).ok())
+            .and_then(|bytes| pixels::load(bytes).ok())
             .and_then(|(_, image)| filled(&image, PREVIEW_WIDTH, PREVIEW_HEIGHT).ok());
         let base = match base {
             Some(base) => base,
             None => placeholder_poster()?,
         };
         let mut canvas = Canvas::from_image(base)?;
-        self.draw(&mut canvas.pixmap, template_svg, values)?;
+        self.draw(&mut canvas.pixmap, template_svg, countdown_svg, values)?;
         encode_preview(canvas.into_image()?.view())
     }
 }
@@ -862,7 +847,7 @@ impl OverlayRenderer {
             quick_xml::escape::escape(label.trim())
         );
         let mut canvas = Canvas::from_image(base)?;
-        self.draw(&mut canvas.pixmap, &svg, &BTreeMap::new())?;
+        self.render_layer(&mut canvas.pixmap, &svg, &BTreeMap::new())?;
         encode_push(
             PushImage::Owned(canvas.into_image()?),
             PushShape::Portrait,
@@ -922,7 +907,7 @@ fn scaled_within(width: u32, height: u32, max_width: u32, max_height: u32) -> (u
 /// centred onto `base`.
 fn place_custom_logo(base: &mut Rgba8, bytes: &[u8]) -> AppResult<()> {
     let (x, y, width, height) = LOGO_BOX;
-    let (_, logo) = pixels::load(bytes, source_pixel_limit())?;
+    let (_, logo) = pixels::load(bytes)?;
     let (logo_width, logo_height) = scaled_within(logo.width(), logo.height(), width, height);
     let logo = resized(logo, logo_width, logo_height)?;
     let left = (x + (width - logo_width) / 2) as usize;
@@ -988,7 +973,7 @@ pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
             "logos may be PNG, JPEG or WebP images",
         ));
     }
-    let (_, mut image) = pixels::load(bytes, source_pixel_limit())?;
+    let (_, mut image) = pixels::load(bytes)?;
     if image.width().max(image.height()) > MAX_COLLECTION_LOGO_DIMENSION {
         let (width, height) = scaled_within(
             image.width(),
@@ -1156,7 +1141,7 @@ pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
             ));
         }
     };
-    let (_, image) = pixels::load(&bytes, source_pixel_limit())?;
+    let (_, image) = pixels::load(&bytes)?;
     encode_image(image.view(), format, Some(input_hash))
 }
 
@@ -1302,8 +1287,8 @@ mod stage_measure {
         let tiny_pixels = [90, 60, 30, 255].repeat(16 * 24);
         let tiny = artwork::encode_avif(
             Rgba8View::new(16, 24, &tiny_pixels).unwrap(),
-            AVIF_SPEED,
-            AVIF_QUALITY,
+            POSTER_AVIF_SPEED,
+            POSTER_AVIF_QUALITY,
         )
         .unwrap();
         row(

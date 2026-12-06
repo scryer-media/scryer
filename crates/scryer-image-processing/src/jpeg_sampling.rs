@@ -2,12 +2,11 @@
 //! which a later component is sampled three across and so more finely across
 //! than the first component (for example 1x1, 3x1, 1x1).
 //!
-//! The decoder sized a progressive frame's scratch from the first component
-//! alone, so any later component finer across than the first used to panic
-//! it, and release builds abort on panic. The decoder Scryer builds with now
-//! decodes those layouts to the same pixels as their baseline frames, and
-//! refuses a factor of three with an error of its own, so only that last
-//! layout is still refused here, ahead of the decoder.
+//! The decoder Scryer builds with decodes a progressive frame whose later
+//! components are finer across than the first to the same pixels as its
+//! baseline frame, and refuses a factor of three with an error of its own.
+//! This guard refuses that last layout ahead of the decoder, so it never
+//! reaches the decoder at all.
 //!
 //! Baseline frames, and every layout encoders produce for photographs, are
 //! never refused here: 4:4:4, 4:2:2, 4:2:0, 4:4:0, 4:1:1, greyscale, CMYK and

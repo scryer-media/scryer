@@ -2,8 +2,13 @@ use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 
 use super::jpeg::decode_jpeg;
 use super::orient::orient;
-use super::png::{PngCompression, decode_png, encode_png, encode_png_with};
-use super::{ImageError, Rgba8, Rgba8View, expand_to_rgba};
+use super::png::{PngCompression, decode_png, encode_png_with};
+use super::{ImageError, ImageResult, Rgba8, Rgba8View, expand_to_rgba};
+
+/// 8-bit RGBA PNG at the `png` crate's default compression, with no EXIF.
+fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
+    encode_png_with(picture, PngCompression::Balanced, None)
+}
 
 /// A deterministic picture whose every pixel differs, alpha included.
 fn pattern(width: u32, height: u32) -> RgbaImage {

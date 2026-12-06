@@ -20,7 +20,13 @@ use super::{ImageError, ImageResult, Rgba8, Rgba8View};
 /// The layout of each source row pushed into an [`OpaqueResize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lanes {
-    /// Three bytes per pixel: red, green, blue.
+    /// Three bytes per pixel: red, green, blue. The JPEG decoders push
+    /// these, so a build without the codecs only pushes them from tests and
+    /// the harness.
+    #[cfg_attr(
+        not(any(test, feature = "codecs", feature = "harness")),
+        allow(dead_code)
+    )]
     Rgb,
     /// Four bytes per pixel, the last alpha, every alpha 255.
     Rgba,
@@ -37,6 +43,8 @@ impl Lanes {
 }
 
 /// Which code runs the passes. Every kernel gives the same bytes.
+// Off x86-64 nothing but `resize_harness` names the x86 kernels.
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kernel {
     /// Portable Rust, on every target.
@@ -58,6 +66,7 @@ pub enum Kernel {
 
 impl Kernel {
     /// Every kernel, on any host.
+    #[cfg(feature = "harness")]
     pub const ALL: [Self; 7] = [
         Self::Scalar,
         Self::Neon,
@@ -99,6 +108,7 @@ impl Kernel {
         *Self::available().last().unwrap_or(&Self::Scalar)
     }
 
+    #[cfg(any(test, feature = "harness"))]
     pub fn name(self) -> &'static str {
         match self {
             Self::Scalar => "scalar",
@@ -112,11 +122,13 @@ impl Kernel {
     }
 
     /// The kernel named `name`, whether or not this host can run it.
+    #[cfg(feature = "harness")]
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.name() == name)
     }
 
     /// Whether this host can run this kernel.
+    #[cfg(feature = "harness")]
     pub fn is_available(self) -> bool {
         Self::available().contains(&self)
     }
@@ -562,7 +574,9 @@ mod x86;
 
 #[path = "lanczos_fixed_alpha.rs"]
 pub(super) mod alpha;
-pub use alpha::{TranslucentResize, resize_translucent};
+#[cfg(feature = "harness")]
+pub use alpha::TranslucentResize;
+pub use alpha::resize_translucent;
 
 #[cfg(target_arch = "aarch64")]
 mod neon {
@@ -1087,9 +1101,4 @@ pub fn resize_opaque(kernel: Kernel, picture: Rgba8View<'_>, sizes: &[(u32, u32)
         resize.push(row).expect("rows of the picture");
     }
     resize.finish().expect("every row")
-}
-
-#[cfg(all(test, feature = "codecs"))]
-pub(super) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
-    resize_opaque(Kernel::dispatched(), picture, sizes)
 }

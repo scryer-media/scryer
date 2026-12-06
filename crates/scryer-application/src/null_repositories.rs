@@ -1835,6 +1835,10 @@ impl ImageProxyRepository for NullImageProxyRepository {
         Ok(())
     }
 
+    async fn delete_image_proxy_cache_entries(&self, _keys: &[(String, String)]) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn list_image_proxy_cache_entries_lru(
         &self,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
@@ -1844,6 +1848,14 @@ impl ImageProxyRepository for NullImageProxyRepository {
     async fn list_image_proxy_cache_entries_lru_oldest(
         &self,
         _limit: u32,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_cached_jpegs(
+        &self,
+        _limit: usize,
+        _after: Option<(&str, &str)>,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
         Ok(Vec::new())
     }

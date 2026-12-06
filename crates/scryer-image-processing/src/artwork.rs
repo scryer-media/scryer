@@ -71,10 +71,9 @@ pub fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rg
 }
 
 /// Resizes `picture` to each of `sizes` in one pass over its rows, by the
-/// crate's one resize: Lanczos3 in sRGB gamma, in fixed point. An opaque
-/// picture goes through [`OpaqueResize`](crate::OpaqueResize); any other
-/// is premultiplied by its alpha first, through
-/// [`TranslucentResize`](crate::TranslucentResize).
+/// crate's one resize: Lanczos3 in sRGB gamma, in fixed point, by the
+/// fastest kernel this host runs. An opaque picture is filtered as it is;
+/// any other is premultiplied by its alpha first.
 pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<Vec<Rgba8>> {
     if sizes
         .iter()

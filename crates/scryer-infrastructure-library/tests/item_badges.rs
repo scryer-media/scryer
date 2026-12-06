@@ -23,12 +23,12 @@ use scryer_application::overlays::{
     EpisodeOverlayRender, EpisodePreviewMaster, ItemArtwork, ItemArtworkKind, ItemArtworkRead,
     ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan,
     ItemBadgeSource, ItemBadgeTarget, ItemBadges, LogoChoice, OverlayCountdown, OverlayMediaFacts,
-    OverlayPass, PlexCollectionList, PlexCollectionMember, PlexCollectionMemberSummary,
-    PlexCollectionTitle, PosterOverlayDeletionDates, PosterOverlayInputs,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
+    OverlayPass, PageDeletionDates, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionMemberSummary, PlexCollectionTitle, PosterOverlayDeletionDates,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -37,7 +37,8 @@ use scryer_domain::{
 };
 use scryer_infrastructure_datastore::SqliteServices;
 use scryer_infrastructure_library::overlays::{
-    EpisodeMasterEngine, OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker,
+    COUNTDOWN_TEMPLATE, EpisodeMasterEngine, OverlayEngine, OverlaySourceFetch, PosterOverlayStore,
+    has_marker,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -481,13 +482,15 @@ impl ItemBadgeSource for ScriptedItems {
 }
 
 /// A pass as production builds one when no rule shows dates: no facet left
-/// out, no countdown dates, and season and episode badges off.
+/// out, no countdown dates, season and episode badges off, and the built-in
+/// countdown.
 fn undated_pass() -> OverlayPass {
     OverlayPass {
         excluded_facets: Vec::new(),
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
+        countdown: Arc::from(COUNTDOWN_TEMPLATE),
     }
 }
 
@@ -1455,6 +1458,28 @@ async fn a_silo_episode_is_counted_as_unsupported_without_a_call() {
 }
 
 #[tokio::test]
+async fn an_unknown_stored_item_kind_fails_the_counts_instead_of_miscounting() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    insert_connection(&datastore, JELLYFIN).await;
+    exec(
+        &datastore,
+        "INSERT INTO poster_overlay_item_state
+            (connection_id, entity_kind, entity_id, title_id, updated_at)
+         VALUES ({}, 'chapter', 'chapter-1', 'title-1', {})",
+        vec![SqlArg::Text(JELLYFIN.into()), SqlArg::Timestamp(Utc::now())],
+    )
+    .await;
+    let store = PosterOverlayStore::new(datastore);
+
+    let error = store.item_badge_counts().await.unwrap_err();
+    assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+}
+
+#[tokio::test]
 async fn removing_a_captured_original_touches_nothing_else() {
     use scryer_application::overlays::PosterOverlayEngine;
 
@@ -1538,6 +1563,16 @@ impl PosterOverlayDeletionDates for DatedTitles {
         _title_ids: &[String],
     ) -> AppResult<HashMap<String, DateTime<Utc>>> {
         Ok(HashMap::new())
+    }
+
+    async fn page_deletion_dates(&self, _title_ids: &[String]) -> AppResult<PageDeletionDates> {
+        Ok(PageDeletionDates::default())
+    }
+
+    /// No title is dated for a page read: the dated seasons and episodes
+    /// reach the pass only through the walk.
+    async fn dated_titles(&self, _title_ids: &[String]) -> AppResult<HashSet<String>> {
+        Ok(HashSet::new())
     }
 
     async fn dated_title_ids(

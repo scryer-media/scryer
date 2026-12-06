@@ -4724,12 +4724,7 @@ pub trait ImageProxyRepository: Send + Sync {
     async fn delete_image_proxy_cache_entry(&self, token: &str, variant: &str) -> AppResult<()>;
 
     /// [`Self::delete_image_proxy_cache_entry`] for each `(token, variant)`.
-    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()> {
-        for (token, variant) in keys {
-            self.delete_image_proxy_cache_entry(token, variant).await?;
-        }
-        Ok(())
-    }
+    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()>;
 
     async fn list_image_proxy_cache_entries_lru(
         &self,
@@ -4742,14 +4737,14 @@ pub trait ImageProxyRepository: Send + Sync {
         limit: u32,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Keyset pagination keeps both admission and failure retries bounded per run.
+    /// Cached JPEG entries in `(token, variant)` order after `after`, at most
+    /// `limit` of them. Keyset pagination keeps both admission and failure
+    /// retries bounded per run.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
     /// Sums the persisted `byte_size` scalars without reading entry rows.
     async fn image_proxy_cache_usage(&self) -> AppResult<ImageProxyCacheUsage>;

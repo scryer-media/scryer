@@ -874,16 +874,21 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
 
     fn countdown_style_template(
         &self,
-        _style: crate::overlays::PosterCountdownStyle,
+        style: crate::overlays::PosterCountdownStyle,
     ) -> &'static str {
+        use crate::overlays::PosterCountdownStyle as Style;
+        match style {
+            Style::CornerRibbon => "<svg id=\"corner-ribbon\"/>",
+            Style::CornerRibbonLeft => "<svg id=\"corner-ribbon-left\"/>",
+            Style::Flag => "<svg id=\"flag\"/>",
+            Style::Bookmark => "<svg id=\"bookmark\"/>",
+            Style::Badge => "<svg id=\"badge\"/>",
+        }
+    }
+
+    fn landscape_countdown_template(&self) -> &'static str {
         ""
     }
-
-    fn countdown_template(&self) -> std::sync::Arc<str> {
-        unimplemented!("no poster is rendered")
-    }
-
-    fn set_countdown_template(&self, _svg: Option<&str>) {}
 
     async fn render_preview_still(&self, _still: Vec<u8>) -> AppResult<Vec<u8>> {
         unimplemented!("nothing is drawn in this test")
@@ -967,7 +972,122 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         _shape: PushShape,
         _width: u32,
         _height: u32,
+        _countdown_svg: std::sync::Arc<str>,
     ) -> AppResult<PosterOverlayLayerImage> {
         unimplemented!("nothing is drawn in this test")
     }
+}
+
+fn countdown_template(id: &str, svg: &str) -> PosterOverlayTemplate {
+    let now = Utc::now();
+    PosterOverlayTemplate {
+        id: id.into(),
+        name: format!("Fixture {id}"),
+        svg: svg.into(),
+        content_hash: template_digest(svg),
+        shape: OverlayTemplateShape::Poster,
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+#[tokio::test]
+async fn the_countdown_template_is_resolved_once_until_forgotten_or_rechosen() {
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    *store.templates.lock().expect("templates") =
+        vec![countdown_template("countdown-1", "<svg id=\"first\"/>")];
+    let overlays = settings_only_overlays(store.clone());
+    let chosen = PosterOverlaySettings {
+        countdown_template_id: Some("countdown-1".into()),
+        ..PosterOverlaySettings::default()
+    };
+
+    let first = overlays
+        .countdown_template_for(&chosen)
+        .await
+        .expect("resolved");
+    assert_eq!(&*first, "<svg id=\"first\"/>");
+
+    // Kept: a stored change the services were not told of is not read.
+    store.templates.lock().expect("templates")[0].svg = "<svg id=\"second\"/>".into();
+    let kept = overlays
+        .countdown_template_for(&chosen)
+        .await
+        .expect("resolved");
+    assert_eq!(&*kept, "<svg id=\"first\"/>");
+
+    // Forgotten after a change: the stored template is read again.
+    overlays.forget_countdown_template();
+    let again = overlays
+        .countdown_template_for(&chosen)
+        .await
+        .expect("resolved");
+    assert_eq!(&*again, "<svg id=\"second\"/>");
+
+    // Other settings choose again without being told: no template named
+    // draws the built-in style.
+    let built_in = overlays
+        .countdown_template_for(&PosterOverlaySettings::default())
+        .await
+        .expect("resolved");
+    assert_eq!(
+        &*built_in,
+        UnusedOverlayEngine.countdown_style_template(PosterCountdownStyle::default())
+    );
+
+    // Another built-in style is another choice.
+    let flag = overlays
+        .countdown_template_for(&PosterOverlaySettings {
+            countdown_style: PosterCountdownStyle::Flag,
+            ..PosterOverlaySettings::default()
+        })
+        .await
+        .expect("resolved");
+    assert_eq!(
+        &*flag,
+        UnusedOverlayEngine.countdown_style_template(PosterCountdownStyle::Flag)
+    );
+
+    // A named template that is gone draws the built-in style too.
+    store.templates.lock().expect("templates").clear();
+    overlays.forget_countdown_template();
+    let gone = overlays
+        .countdown_template_for(&chosen)
+        .await
+        .expect("resolved");
+    assert_eq!(&*gone, &*built_in);
+}
+
+#[tokio::test]
+async fn the_current_countdown_template_follows_the_saved_settings() {
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    *store.templates.lock().expect("templates") =
+        vec![countdown_template("countdown-1", "<svg id=\"first\"/>")];
+    store
+        .settings
+        .lock()
+        .expect("settings")
+        .countdown_template_id = Some("countdown-1".into());
+    let overlays = settings_only_overlays(store.clone());
+    let current = overlays
+        .current_countdown_template()
+        .await
+        .expect("resolved");
+    assert_eq!(&*current, "<svg id=\"first\"/>");
+
+    // A template resolved for an earlier choice is not returned for the
+    // choice the settings hold now.
+    store
+        .settings
+        .lock()
+        .expect("settings")
+        .countdown_template_id = None;
+    let rechosen = overlays
+        .current_countdown_template()
+        .await
+        .expect("resolved");
+    assert_eq!(
+        &*rechosen,
+        UnusedOverlayEngine.countdown_style_template(PosterCountdownStyle::default())
+    );
 }

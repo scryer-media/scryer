@@ -7,9 +7,9 @@ use scryer_application::TitleImageProcessor;
 use scryer_image_processing::Rgba8;
 use scryer_image_processing::artwork::{resize, scaled_height};
 use scryer_image_processing::codec::webp::encode_webp_lossy;
-use scryer_image_processing::proxy::lanczos3;
 
-use super::pixels::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY, encode_proxy_webp, proxy_picture};
+use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
+use super::pixels::{encode_proxy_webp, proxy_picture};
 use crate::media::images::processor::{HttpTitleImageProcessor, progressive_rows};
 
 fn pattern(width: u32, height: u32) -> RgbaImage {
@@ -64,7 +64,7 @@ fn on_artwork_pool<T: Send>(work: impl FnOnce() -> T + Send) -> T {
 }
 
 async fn old_processor() -> HttpTitleImageProcessor {
-    HttpTitleImageProcessor::new_for_tests(true)
+    HttpTitleImageProcessor::new_for_tests()
 }
 
 /// The `image` downscale of an upright picture, as the old path makes it.
@@ -125,7 +125,10 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
         let upright = proxy_picture(&bytes, 1280, progressive_rows()).unwrap();
         assert_eq!(
             upright.as_bytes(),
-            super::pixels::load(&bytes, u64::MAX).unwrap().1.as_bytes(),
+            super::pixels::load_within(&bytes, u64::MAX)
+                .unwrap()
+                .1
+                .as_bytes(),
             "{name}"
         );
         for width in [70, 150, 210] {
@@ -146,17 +149,6 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
             assert!(worst <= 8, "{name} w{width}: {worst}");
         }
     }
-    // A translucent picture goes through the premultiplied resize.
-    let translucent = Rgba8::from_vec(
-        64,
-        48,
-        (0..64 * 48 * 4).map(|i| (i * 7 % 251) as u8).collect(),
-    )
-    .unwrap();
-    assert_eq!(
-        lanczos3(&translucent, 21, 16).unwrap().as_bytes(),
-        resize(translucent.view(), 21, 16).unwrap().as_bytes()
-    );
 }
 
 /// The processor's WebP is the pixel path's byte for byte, and both are the

@@ -11,9 +11,10 @@ use reqwest::header::{
 };
 use scryer_application::disk::{Access, Disk, DiskError, Parents, Remove, Replace, reason};
 use scryer_application::{
-    AppError, AppResult, ImageProxyCacheControl, ImageProxyCacheEntryRecord, ImageProxyCacheUsage,
-    ImageProxyRepository, ImageProxySourceRecord, TitleImageKind, TitleImageProcessor,
-    TitleImageRepository, image_upstream_variant_url,
+    AppError, AppResult, ImageFormat, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
+    ImageProxyCacheUsage, ImageProxyRepository, ImageProxySourceRecord, TitleImageKind,
+    TitleImageProcessor, TitleImageRepository, image_proxy_variant, image_proxy_variants,
+    image_upstream_variant_url,
 };
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
@@ -698,7 +699,7 @@ impl ImageProxyRuntime {
             .upsert_image_proxy_cache_entry(entry)
             .await?;
         self.remove_obsolete_cache_file(entry).await?;
-        if entry.content_type == "image/jpeg" {
+        if entry.content_type == ImageFormat::Jpeg.content_type() {
             self.jpeg_wake.notify_one();
         }
         self.enforce_budget_after_write().await
@@ -952,9 +953,10 @@ impl ImageProxyRuntime {
         if own_extension(&entry.content_type).is_some() {
             return self.remove_cache_file(&legacy).await;
         }
-        self.remove_cache_file(&legacy.with_extension("avif"))
+        self.remove_cache_file(&legacy.with_extension(ImageFormat::Avif.as_str()))
             .await?;
-        self.remove_cache_file(&legacy.with_extension("webp")).await
+        self.remove_cache_file(&legacy.with_extension(ImageFormat::Webp.as_str()))
+            .await
     }
 
     /// Removes a cached JPEG the conversion refused as cut short: that row's
@@ -1027,7 +1029,9 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             else {
                 return Ok(false);
             };
-            if entry.content_type != "image/jpeg" || !same_cached_image(&entry, &current) {
+            if entry.content_type != ImageFormat::Jpeg.content_type()
+                || !same_cached_image(&entry, &current)
+            {
                 return Ok(false);
             }
             if entry.byte_size <= 0 || entry.byte_size as u64 > MAX_SOURCE_BYTES as u64 {
@@ -1070,7 +1074,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
                 return Err(error);
             }
         };
-        if !valid_raster_bytes("image/webp", &encoded) {
+        if !valid_raster_bytes(ImageFormat::Webp.content_type(), &encoded) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
                 "cached JPEG encoder returned invalid WebP",
@@ -1091,7 +1095,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             return Ok(false);
         }
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        current.content_type = "image/webp".into();
+        current.content_type = ImageFormat::Webp.content_type().into();
         current.byte_size = encoded.len() as i64;
         self.write_cache_file_at(&self.entry_cache_path(&current), &encoded)
             .await?;
@@ -1137,48 +1141,29 @@ fn image_fetch_policy() -> RequestPolicy {
         )
 }
 
-/// Each image kind the proxy serves, with its variants and the widest a
-/// cached JPEG of each is re-encoded at. A `w250` poster keeps the 300
-/// pixels of the size it is fetched at. The first variant of a kind is its
-/// widest.
-const PROXY_VARIANTS: [(&str, &[(&str, u32)]); 4] = [
-    ("poster", &[("w250", 300), ("w70", 70)]),
-    ("fanart", &[("w1280", 1280)]),
-    ("episode_still", &[("w300", 300)]),
-    ("person", &[("w185", 185)]),
-];
-
-fn kind_variants(kind: &str) -> Option<&'static [(&'static str, u32)]> {
-    PROXY_VARIANTS
-        .iter()
-        .find(|(name, _)| *name == kind)
-        .map(|(_, variants)| *variants)
-}
-
 /// Whether the proxy serves `variant` of `kind`.
 fn variant_allowed(kind: &str, variant: &str) -> bool {
-    kind_variants(kind).is_some_and(|variants| variants.iter().any(|(name, _)| *name == variant))
+    image_proxy_variant(kind, variant).is_some()
 }
 
 /// The widest a cached JPEG of `variant` of `kind` is re-encoded at. A
 /// variant the proxy no longer serves, cached by an earlier version, takes
 /// its kind's widest. `None` for a kind the proxy does not serve.
 fn conversion_width(kind: &str, variant: &str) -> Option<u32> {
-    let variants = kind_variants(kind)?;
-    let (_, width) = variants
+    let variants = image_proxy_variants(kind)?;
+    let chosen = variants
         .iter()
-        .find(|(name, _)| *name == variant)
-        .unwrap_or(&variants[0]);
-    Some(*width)
+        .find(|candidate| candidate.name == variant)
+        .or(variants.first())?;
+    Some(chosen.width)
 }
 
 /// The extension of a format whose cache file has its own name. Other
 /// formats share the format-independent `.image` name.
 fn own_extension(content_type: &str) -> Option<&'static str> {
-    match content_type {
-        "image/avif" => Some("avif"),
-        "image/webp" => Some("webp"),
-        _ => None,
+    match ImageFormat::from_content_type(content_type)? {
+        format @ (ImageFormat::Avif | ImageFormat::Webp) => Some(format.as_str()),
+        ImageFormat::Jpeg | ImageFormat::Png => None,
     }
 }
 
@@ -1187,19 +1172,8 @@ fn valid_token(token: &str) -> bool {
 }
 
 fn approved_content_type(value: &str) -> Option<&'static str> {
-    match value
-        .split(';')
-        .next()?
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "image/jpeg" => Some("image/jpeg"),
-        "image/png" => Some("image/png"),
-        "image/webp" => Some("image/webp"),
-        "image/avif" => Some("image/avif"),
-        _ => None,
-    }
+    ImageFormat::from_content_type(&value.split(';').next()?.trim().to_ascii_lowercase())
+        .map(ImageFormat::content_type)
 }
 
 /// Structural container check only: the bytes are served verbatim to the
@@ -1207,10 +1181,13 @@ fn approved_content_type(value: &str) -> Option<&'static str> {
 /// fetch. Walk container boundaries so a complete image may have trailing
 /// bytes without mistaking a marker inside metadata for its actual trailer.
 fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
-    match content_type {
-        "image/jpeg" => complete_jpeg_container(bytes),
-        "image/png" => complete_png_container(bytes),
-        "image/webp" => {
+    let Some(format) = ImageFormat::from_content_type(content_type) else {
+        return false;
+    };
+    match format {
+        ImageFormat::Jpeg => complete_jpeg_container(bytes),
+        ImageFormat::Png => complete_png_container(bytes),
+        ImageFormat::Webp => {
             bytes.len() >= 12
                 && bytes.starts_with(b"RIFF")
                 && &bytes[8..12] == b"WEBP"
@@ -1218,14 +1195,13 @@ fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
                     + 8
                     == bytes.len()
         }
-        "image/avif" => {
+        ImageFormat::Avif => {
             bytes.len() >= 12
                 && &bytes[4..8] == b"ftyp"
                 && bytes[8..bytes.len().min(64)]
                     .array_windows::<4>()
                     .any(|brand| matches!(brand, b"avif" | b"avis"))
         }
-        _ => false,
     }
 }
 
@@ -2076,6 +2052,39 @@ mod tests {
                 self.cache_deletes.fetch_add(1, Ordering::Relaxed);
             }
             Ok(())
+        }
+
+        async fn delete_image_proxy_cache_entries(
+            &self,
+            keys: &[(String, String)],
+        ) -> AppResult<()> {
+            for (token, variant) in keys {
+                self.delete_image_proxy_cache_entry(token, variant).await?;
+            }
+            Ok(())
+        }
+
+        async fn list_cached_jpegs(
+            &self,
+            limit: usize,
+            after: Option<(&str, &str)>,
+        ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+            let mut entries = self
+                .cache_entries
+                .lock()
+                .expect("cache entries lock")
+                .iter()
+                .filter(|entry| entry.content_type == "image/jpeg")
+                .filter(|entry| {
+                    after.is_none_or(|after| (entry.token.as_str(), entry.variant.as_str()) > after)
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            entries.sort_by(|left, right| {
+                (&left.token, &left.variant).cmp(&(&right.token, &right.variant))
+            });
+            entries.truncate(limit);
+            Ok(entries)
         }
 
         async fn list_image_proxy_cache_entries_lru(

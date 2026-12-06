@@ -59,7 +59,7 @@ use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch, is_staging_name,
 use super::render::{OverlayRenderer, marker_exif};
 use super::template::EPISODE_BUILTIN_TEMPLATE;
 use crate::media::images::pixels::{artwork_error, load};
-use crate::media::images::processor::{HttpTitleImageProcessor, source_pixel_limit};
+use crate::media::images::processor::HttpTitleImageProcessor;
 use scryer_image_processing::artwork::{resize, scaled_height};
 use scryer_image_processing::codec::webp::{WebpChroma, encode_webp_lossy};
 use scryer_image_processing::{Rgba8, Rgba8View};
@@ -157,7 +157,7 @@ pub(crate) struct EncodedMaster {
 /// and one lossy encode, so the small copy is never made from encoded
 /// bytes. CPU work: run it on the artwork pool.
 pub(crate) fn encode_master(bytes: &[u8]) -> AppResult<EncodedMaster> {
-    let (_, source) = load(bytes, source_pixel_limit())?;
+    let (_, source) = load(bytes)?;
     let (width, height) = (source.width(), source.height());
     let (master_width, master_height) = fit_within(
         width,

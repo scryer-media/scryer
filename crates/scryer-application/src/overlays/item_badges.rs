@@ -78,7 +78,8 @@ use super::item_artwork::{
 };
 use super::plex::PlexPush;
 use super::ports::{
-    ItemBadgeRenderRequest, ItemBadgeTemplate, PlexPosterItem, PosterOverlayInputs,
+    ItemBadgeCountdown, ItemBadgeRenderRequest, ItemBadgeTemplate, PlexPosterItem,
+    PosterOverlayInputs,
 };
 use super::push::{JellyfinPush, is_format_refusal};
 use super::push_format::{
@@ -759,7 +760,7 @@ impl AppPosterOverlayServices {
             }
             _ => ItemBadgePlan::default(),
         }
-        .keyed_by_countdown(&countdown_version(&self.engine.countdown_template()));
+        .keyed_by_countdown(&countdown_version(&pass.countdown));
         let mut plan = plan;
         match self
             .episode_master_bases(&eligible, &plan.targets, pass)
@@ -806,8 +807,14 @@ impl AppPosterOverlayServices {
             let work = plan_work(wanted, records, &mut counts);
             if !work.is_empty() {
                 counts.merge(
-                    self.run_item_work(&connection, &mut target.format, work, &mut writes)
-                        .await,
+                    self.run_item_work(
+                        &connection,
+                        &mut target.format,
+                        Some(&pass.countdown),
+                        work,
+                        &mut writes,
+                    )
+                    .await,
                 );
             }
         }
@@ -991,10 +998,13 @@ impl AppPosterOverlayServices {
     }
 
     /// Badge and restore the items of one connection, one at a time.
+    /// `countdown` is the pass's poster countdown template; work that only
+    /// restores has none.
     async fn run_item_work(
         &self,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
         work: Vec<Work>,
         writes: &mut ItemWrites,
     ) -> ItemBadgePassCounts {
@@ -1066,7 +1076,9 @@ impl AppPosterOverlayServices {
                 } => {
                     let mut state = stored.clone().unwrap_or_else(|| new_state(&target));
                     match self
-                        .badge_item(&server, connection, remembered, &target, &mut state)
+                        .badge_item(
+                            &server, connection, remembered, countdown, &target, &mut state,
+                        )
                         .await
                     {
                         Ok(Badged::Uploaded) => {
@@ -1167,6 +1179,7 @@ impl AppPosterOverlayServices {
         server: &ItemServer<'_>,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
         target: &ItemBadgeTarget,
         state: &mut ItemArtworkState,
     ) -> AppResult<Badged> {
@@ -1291,6 +1304,21 @@ impl AppPosterOverlayServices {
             .master
             .as_ref()
             .and_then(|master| master.template.clone());
+        let shape = target.kind.shape();
+        let countdown = match target.countdown {
+            Some(value) => Some(ItemBadgeCountdown {
+                countdown: value,
+                template: match shape {
+                    PushShape::Portrait => countdown.cloned().ok_or_else(|| {
+                        AppError::Repository(
+                            "a dated season badge has no countdown template".into(),
+                        )
+                    })?,
+                    PushShape::Landscape => Arc::from(engine.landscape_countdown_template()),
+                },
+            }),
+            None => None,
+        };
         let mut refusal = None;
         for &format in PushServer::of(connection).formats_from(*remembered) {
             let image = if verbatim && format == PushImageFormat::Webp {
@@ -1300,9 +1328,9 @@ impl AppPosterOverlayServices {
                     .render_item_badge(
                         ItemBadgeRenderRequest {
                             original: original.clone(),
-                            countdown: target.countdown,
+                            countdown: countdown.clone(),
                             template: template.clone(),
-                            shape: target.kind.shape(),
+                            shape,
                             input_hash: Some(target.state_key.clone()),
                         },
                         format,
@@ -1660,6 +1688,7 @@ impl AppPosterOverlayServices {
             item_badges: pass.item_badges.clone(),
             now: pass.now,
             deletion_dates: None,
+            countdown: pass.countdown.clone(),
         };
         let mut after: Option<String> = None;
         loop {
@@ -1698,7 +1727,7 @@ impl AppPosterOverlayServices {
             if !inactive.is_empty() {
                 // Held like a pass page, so housekeeping never removes a
                 // master between its upload and the record of it.
-                let _purge_gate = self.purge_gate.read().await;
+                let _file_work = self.purge_gate.file_work().await;
                 counts.merge(
                     self.item_badge_page(&inactive, &inputs, None, &inactive_pass)
                         .await,
@@ -1738,7 +1767,7 @@ impl AppPosterOverlayServices {
                         break;
                     }
                 };
-                let _purge_gate = self.purge_gate.read().await;
+                let _file_work = self.purge_gate.file_work().await;
                 counts.merge(
                     self.item_badge_page(&page, &inputs, None, &inactive_pass)
                         .await,
@@ -1891,6 +1920,7 @@ impl AppPosterOverlayServices {
                 .run_item_work(
                     connection,
                     &mut remembered,
+                    None,
                     page.into_iter().map(Work::Restore).collect(),
                     &mut writes,
                 )

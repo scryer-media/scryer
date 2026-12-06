@@ -188,9 +188,6 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     if let Err(error) = overlays.refresh_enabled_flag().await {
         tracing::warn!(%error, "failed to read poster overlay libraries");
     }
-    if let Err(error) = overlays.sync_countdown_template().await {
-        tracing::warn!(%error, "failed to read the countdown template; drawing the built-in one");
-    }
 
     // A fresh install starts at the head of the log: the nightly reconcile
     // covers everything that happened before.

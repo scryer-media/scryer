@@ -1501,7 +1501,7 @@ impl super::AppPosterOverlayServices {
                 let batch = work.by_ref().take(MASTER_BATCH).collect::<Vec<_>>();
                 // Held while files are written and their rows recorded, so
                 // housekeeping never removes a master's files in between.
-                let _purge_gate = self.purge_gate.read().await;
+                let _file_work = self.purge_gate.file_work().await;
                 let files = files.clone();
                 let draws = futures_util::stream::iter(batch)
                     .map(move |item| draw_one(files.clone(), item))
@@ -1573,7 +1573,7 @@ impl super::AppPosterOverlayServices {
             };
             // Held from the removal of the rows until their files are gone,
             // so a master fetched again meanwhile keeps its new files.
-            let _purge_gate = self.purge_gate.write().await;
+            let purge = self.purge_gate.purge().await;
             let removed = self.repository.purge_marked_episode_masters(&page).await?;
             purged += removed.len();
             let refs = removed
@@ -1587,7 +1587,9 @@ impl super::AppPosterOverlayServices {
                 })
                 .collect::<Vec<_>>();
             if !refs.is_empty() {
-                failed += files.remove_master_files(refs).await.failed;
+                failed += remove_purged_master_files(&purge, files.as_ref(), refs)
+                    .await
+                    .failed;
             }
             after = Some(last);
         }
@@ -1637,9 +1639,19 @@ async fn draw_one(
     (candidate, input_hash, drawn)
 }
 
+/// Remove the files of masters whose rows a purge just removed; only
+/// callable under that purge's hold.
+async fn remove_purged_master_files(
+    _purge: &super::service::PurgeGuard<'_>,
+    files: &dyn EpisodeMasterFiles,
+    refs: Vec<EpisodeMasterFileRef>,
+) -> EpisodeMasterRemoval {
+    files.remove_master_files(refs).await
+}
+
 async fn fetch_one(
     files: std::sync::Arc<dyn EpisodeMasterFiles>,
-    purge_gate: std::sync::Arc<tokio::sync::RwLock<()>>,
+    purge_gate: super::service::PurgeGate,
     candidate: EpisodeMasterCandidate,
 ) -> EpisodeMasterFetch {
     let source_url = episode_still_fetch_url(&candidate.image_url);
@@ -1650,7 +1662,7 @@ async fn fetch_one(
     // Held while the files are written, so housekeeping never removes them
     // in between.
     let made = {
-        let _purge_gate = purge_gate.read().await;
+        let _file_work = purge_gate.file_work().await;
         files
             .make_master(&candidate.title_id, &candidate.episode_id, &source_url)
             .await

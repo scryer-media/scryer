@@ -54,8 +54,8 @@ pub fn upright_jpeg(
             orientation == 2,
             &[size],
         )?
-            .pop()
-            .ok_or(ImageError::NoPixels);
+        .pop()
+        .ok_or(ImageError::NoPixels);
     }
     // The resize is built after the decode, so its buffers never sit beside
     // a progressive decoder's coefficients.
@@ -100,11 +100,4 @@ pub(crate) fn within_limits(bytes: &[u8]) -> Result<(u32, u32), String> {
         ));
     }
     Ok((width, height))
-}
-
-/// `picture` resized to `width` by `height` by the crate's one resize:
-/// Lanczos3 in sRGB gamma, premultiplied when it has alpha; see
-/// [`artwork::resize`](super::artwork::resize).
-pub fn lanczos3(picture: &Rgba8, width: u32, height: u32) -> ImageResult<Rgba8> {
-    super::artwork::resize(picture.view(), width, height)
 }

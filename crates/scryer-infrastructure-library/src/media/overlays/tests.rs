@@ -12,11 +12,10 @@ use scryer_application::overlays::{
 };
 
 use super::render::{
-    COUNTDOWN_TEMPLATE, PushImage, description_exif, encode_image, encode_master, encode_push,
-    normalize_collection_logo, pixel_identity,
+    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, PushImage, description_exif, encode_image,
+    encode_master, encode_push, normalize_collection_logo, pixel_identity,
 };
 use super::*;
-use crate::media::images::processor::HttpTitleImageProcessor;
 use scryer_image_processing::{Rgba8, artwork};
 
 /// `image`'s pixels as the image crate holds them.
@@ -512,7 +511,7 @@ fn render_peak(source: &[u8]) -> usize {
     let pool = crate::media::images::processor::artwork_pool(2).unwrap();
     let before = crate::test_alloc::reset_peak();
     let rendered = pool
-        .install(|| renderer.render(source, BUILTIN_TEMPLATE, &values, true, true))
+        .install(|| renderer.render(source, BUILTIN_TEMPLATE, &values, true))
         .expect("render");
     let peak = crate::test_alloc::peak() - before;
     assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
@@ -546,8 +545,8 @@ fn rendering_a_poster_measures_its_peak_memory() {
     pool.install(|| {
         artwork::encode_avif(
             rgba8(&pixels).view(),
-            crate::media::images::processor::AVIF_SPEED,
-            crate::media::images::processor::AVIF_QUALITY,
+            crate::media::images::encode_policy::POSTER_AVIF_SPEED,
+            crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
         )
     })
     .expect("encode");
@@ -627,7 +626,12 @@ fn the_default_countdown_draws_over_a_template_that_places_none() {
         .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
         .unwrap();
     let dated = renderer
-        .compose(&original, BUILTIN_TEMPLATE, &countdown_values("3"))
+        .compose_with_countdown(
+            &original,
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &countdown_values("3"),
+        )
         .unwrap();
     // The ribbon crosses the top-right corner.
     let (x, y) = (880 * 500 / 1000, 200 * 750 / 1500);
@@ -646,20 +650,22 @@ fn the_default_countdown_draws_over_a_template_that_places_none() {
         "<text data-scryer-if=\"lifecycle_days_left\" x=\"1\" y=\"10\" font-size=\"8\">{{lifecycle_days_text}}</text>",
     );
     let own_dated = renderer
-        .compose(&original, &own, &countdown_values("3"))
+        .compose_with_countdown(&original, &own, COUNTDOWN_TEMPLATE, &countdown_values("3"))
         .unwrap();
     let own_undated = renderer.compose(&original, &own, &sample_fields()).unwrap();
     assert_eq!(own_dated.get_pixel(x, y), own_undated.get_pixel(x, y));
 }
 
 #[test]
-fn render_without_avif_builds_nothing_and_hashes_the_pixels() {
+fn render_hashes_the_composed_pixels() {
     let original = poster(ImageFormat::Png, 500, 750);
     let renderer = OverlayRenderer::new();
-    let rendered = renderer
-        .render(&original, BUILTIN_TEMPLATE, &sample_fields(), false, false)
+    let pool = crate::media::images::processor::artwork_pool(1).unwrap();
+    let rendered = pool
+        .install(|| renderer.render(&original, BUILTIN_TEMPLATE, &sample_fields(), false))
         .expect("render");
-    assert!(rendered.variants.is_empty());
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    assert!(rendered.push_base.is_none());
     let composed = renderer
         .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
         .unwrap();
@@ -724,40 +730,6 @@ async fn served_copies_are_avif_at_the_poster_widths() {
 }
 
 #[tokio::test]
-async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
-    let dir = tempfile::tempdir().unwrap();
-    let engine = OverlayEngine::with_processor(
-        dir.path(),
-        Arc::new(FixedFetch(Vec::new())),
-        HttpTitleImageProcessor::new_for_tests(false),
-    );
-    let rendered = engine
-        .render(PosterOverlayRenderRequest {
-            original: poster(ImageFormat::Png, 300, 450),
-            template_svg: BUILTIN_TEMPLATE.to_string(),
-            values: sample_fields(),
-            keep_push_base: false,
-        })
-        .await
-        .expect("render");
-    assert!(rendered.variants.is_empty());
-    engine
-        .write_outputs("title-a", rendered.variants)
-        .await
-        .unwrap();
-    for variant in PosterOverlayVariant::ALL {
-        assert!(
-            engine
-                .read_output("title-a", variant)
-                .await
-                .unwrap()
-                .is_none()
-        );
-    }
-    assert!(!dir.path().join("overlays/output/title-a").exists());
-}
-
-#[tokio::test]
 async fn pushed_copies_carry_the_marker_in_every_format() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
@@ -765,6 +737,7 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: sample_fields(),
         })
         .await
@@ -799,6 +772,7 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
         .compose_push(
             PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose");
@@ -807,6 +781,7 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
         .compose_push(
             PushComposeSource::Overlay(pixels.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose from the overlay");
@@ -853,6 +828,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Overlay(base),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: countdown_values("3"),
         })
         .await
@@ -861,6 +837,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(original.clone()),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: countdown_values("3"),
         })
         .await
@@ -877,6 +854,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(original.clone()),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: sample_fields(),
         })
         .await
@@ -926,6 +904,7 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
         .compose_push(
             PushComposeSource::Original(original.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &dated,
         )
         .expect("compose dated");
@@ -933,11 +912,18 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
         .compose_push(
             PushComposeSource::Original(original.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose undated");
     let (bytes, content_type) = renderer
-        .render_dated_poster(original.clone(), BUILTIN_TEMPLATE, &dated, None)
+        .render_dated_poster(
+            original.clone(),
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &dated,
+            None,
+        )
         .expect("dated poster");
     assert_eq!(content_type, "image/webp");
     assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::WebP);
@@ -968,7 +954,13 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
 
     // A grid width is the same image made smaller.
     let (small, _) = renderer
-        .render_dated_poster(original, BUILTIN_TEMPLATE, &dated, Some(300))
+        .render_dated_poster(
+            original,
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &dated,
+            Some(300),
+        )
         .expect("small dated poster");
     let small = image::load_from_memory(&small).unwrap();
     assert_eq!((small.width(), small.height()), (300, 450));
@@ -978,30 +970,27 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
 fn the_chosen_countdown_template_draws_the_pushed_countdown() {
     let renderer = OverlayRenderer::new();
     let original = poster(ImageFormat::Png, 600, 900);
-    let compose = |renderer: &OverlayRenderer| {
+    let compose = |countdown_svg: &str| {
         renderer
             .compose_push(
                 PushComposeSource::Original(original.clone()),
                 BUILTIN_TEMPLATE,
+                countdown_svg,
                 &countdown_values("3"),
             )
             .expect("compose")
     };
-    let builtin = compose(&renderer);
+    let builtin = compose(COUNTDOWN_TEMPLATE);
     let own = template(
         r##"<rect data-scryer-if="lifecycle_days_left" x="0" y="140" width="100" height="10" fill="#ff0000"/>"##,
     );
-    // Clones share the template, as the engine's renderers do.
-    renderer.clone().set_countdown_template(Some(&own));
-    assert_eq!(&*renderer.countdown_template(), own.as_str());
-    let custom = compose(&renderer);
+    let custom = compose(&own);
     assert!(custom.rgba != builtin.rgba);
     let bottom = (custom.height - 2) as usize * custom.width as usize * 4;
     assert_eq!(&custom.rgba[bottom..bottom + 4], &[255, 0, 0, 255]);
 
-    renderer.set_countdown_template(None);
-    assert_eq!(&*renderer.countdown_template(), COUNTDOWN_TEMPLATE);
-    assert!(compose(&renderer).rgba == builtin.rgba);
+    // Nothing is kept between draws: the built-in one draws as before.
+    assert!(compose(COUNTDOWN_TEMPLATE).rgba == builtin.rgba);
 }
 
 #[test]
@@ -1009,7 +998,13 @@ fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
     let renderer = OverlayRenderer::new();
     let values = countdown_values("3");
     let layer = renderer
-        .render_countdown_layer(PushShape::Landscape, 1920, 1080, &values)
+        .render_countdown_layer(
+            PushShape::Landscape,
+            1920,
+            1080,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &values,
+        )
         .expect("layer");
     let layer = image::load_from_memory(&layer).unwrap().to_rgba8();
     let (width, height) = layer.dimensions();
@@ -1028,6 +1023,7 @@ fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
         .render_badge_push(
             &still,
             None,
+            Some(COUNTDOWN_LANDSCAPE_TEMPLATE),
             &values,
             Some("input-7"),
             PushShape::Landscape,
@@ -1223,6 +1219,7 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
         .render_preview(
             None,
             &preview_template(),
+            COUNTDOWN_TEMPLATE,
             &values(&[("resolution", "2160p")]),
         )
         .expect("preview");
@@ -1255,7 +1252,11 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
 #[test]
 fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
     let webp = OverlayRenderer::new()
-        .render_preview_layer(&preview_template(), &values(&[("resolution", "2160p")]))
+        .render_preview_layer(
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &values(&[("resolution", "2160p")]),
+        )
         .expect("layer");
 
     assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
@@ -1280,7 +1281,7 @@ fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
     );
 
     let empty = OverlayRenderer::new()
-        .render_preview_layer(&preview_template(), &empty_values())
+        .render_preview_layer(&preview_template(), COUNTDOWN_TEMPLATE, &empty_values())
         .expect("layer");
     let empty = image::load_from_memory(&empty).unwrap().to_rgba8();
     assert!(empty.pixels().all(|pixel| pixel.0[3] == 0));
@@ -1289,7 +1290,12 @@ fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
 #[test]
 fn preview_skips_elements_whose_sample_value_is_unset() {
     let jpeg = OverlayRenderer::new()
-        .render_preview(None, &preview_template(), &empty_values())
+        .render_preview(
+            None,
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("preview");
     let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
     assert!(
@@ -1305,7 +1311,12 @@ fn preview_skips_elements_whose_sample_value_is_unset() {
 fn preview_crops_a_library_poster_to_the_template_shape() {
     let square = poster(ImageFormat::Png, 900, 900);
     let jpeg = OverlayRenderer::new()
-        .render_preview(Some(&square), &preview_template(), &empty_values())
+        .render_preview(
+            Some(&square),
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("preview");
     let image = image::load_from_memory(&jpeg).unwrap();
     assert_eq!(
@@ -1317,7 +1328,12 @@ fn preview_crops_a_library_poster_to_the_template_shape() {
 #[test]
 fn preview_falls_back_to_the_placeholder_for_an_unreadable_poster() {
     let jpeg = OverlayRenderer::new()
-        .render_preview(Some(b"not an image"), &preview_template(), &empty_values())
+        .render_preview(
+            Some(b"not an image"),
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("an unreadable background must not fail the preview");
     let image = image::load_from_memory(&jpeg).unwrap();
     assert_eq!(
@@ -1329,7 +1345,12 @@ fn preview_falls_back_to_the_placeholder_for_an_unreadable_poster() {
 #[test]
 fn preview_rejects_templates_that_break_the_contract() {
     let error = OverlayRenderer::new()
-        .render_preview(None, &template("<text>{{rating}}</text>"), &empty_values())
+        .render_preview(
+            None,
+            &template("<text>{{rating}}</text>"),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect_err("unknown field");
     assert!(error.to_string().contains("unknown field"), "{error}");
 }
@@ -1565,6 +1586,7 @@ fn fitted_text_stays_inside_its_box_when_rendered() {
         .render_preview(
             None,
             svg,
+            COUNTDOWN_TEMPLATE,
             &values(&[("edition_label", "DIRECTOR'S CUT EXTENDED")]),
         )
         .expect("preview");
@@ -1949,6 +1971,7 @@ fn a_format_logo_is_drawn_where_its_label_was() {
         .render_preview(
             None,
             svg,
+            COUNTDOWN_TEMPLATE,
             &values(&[("audio_codec", "dtshd_ma"), ("audio_label", "DTS-HD MA")]),
         )
         .expect("preview");
@@ -1994,11 +2017,10 @@ fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() 
         assert!(drawn.insert(svg), "{style:?} has a template of its own");
         template::validate(svg).unwrap_or_else(|error| panic!("{style:?}: {error}"));
         assert!(template::uses_lifecycle_fields(svg), "{style:?}");
-        renderer.set_countdown_template(Some(svg));
         let mut days_drawn = Vec::new();
         for days in ["0", "1", "3", "30", "365"] {
             let dated = renderer
-                .compose(&original, BUILTIN_TEMPLATE, &countdown_values(days))
+                .compose_with_countdown(&original, BUILTIN_TEMPLATE, svg, &countdown_values(days))
                 .unwrap();
             assert!(dated != undated, "{style:?} draws {days} days");
             // The lower half, where the built-in template's edition and
@@ -2076,10 +2098,10 @@ fn measured_source(translucent: bool) -> Vec<u8> {
 #[test]
 #[ignore = "measurement"]
 fn measure_a_full_poster_render() {
-    use crate::media::images::processor::{
-        AVIF_QUALITY, AVIF_SPEED, artwork_pool, source_pixel_limit,
-    };
-    let encode = |image: &Rgba8| artwork::encode_avif(image.view(), AVIF_SPEED, AVIF_QUALITY);
+    use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
+    use crate::media::images::processor::artwork_pool;
+    let encode =
+        |image: &Rgba8| artwork::encode_avif(image.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY);
     const RUNS: usize = 5;
     let renderer = OverlayRenderer::new();
     let values = sample_fields();
@@ -2096,7 +2118,7 @@ fn measure_a_full_poster_render() {
                 peak_and_median_ms(&pool, RUNS, || encode_master(&source).unwrap());
             let master = pool.install(|| encode_master(&source).unwrap());
             let (decode_peak, decode_ms) = peak_and_median_ms(&pool, RUNS, || {
-                crate::media::images::pixels::load(&master, source_pixel_limit()).unwrap()
+                crate::media::images::pixels::load(&master).unwrap()
             });
             let (compose_peak, compose_ms) = peak_and_median_ms(&pool, RUNS, || {
                 renderer
@@ -2116,7 +2138,7 @@ fn measure_a_full_poster_render() {
                 encode(&artwork::resize(composed.view(), 70, 105).unwrap()).unwrap()
             });
             let rendered = pool
-                .install(|| renderer.render(&master, BUILTIN_TEMPLATE, &values, true, true))
+                .install(|| renderer.render(&master, BUILTIN_TEMPLATE, &values, true))
                 .unwrap();
             let push_base = rendered.push_base.clone().expect("push base kept");
             drop(rendered);
@@ -2128,7 +2150,7 @@ fn measure_a_full_poster_render() {
             drop(push_base);
             let (total_peak, total_ms) = peak_and_median_ms(&pool, RUNS, || {
                 let rendered = renderer
-                    .render(&master, BUILTIN_TEMPLATE, &values, true, true)
+                    .render(&master, BUILTIN_TEMPLATE, &values, true)
                     .unwrap();
                 let pushed = renderer
                     .encode_push(
@@ -2141,7 +2163,13 @@ fn measure_a_full_poster_render() {
             });
             let (dated_peak, dated_ms) = peak_and_median_ms(&pool, RUNS, || {
                 renderer
-                    .render_dated_poster(master.clone(), COUNTDOWN_TEMPLATE, &values, None)
+                    .render_dated_poster(
+                        master.clone(),
+                        COUNTDOWN_TEMPLATE,
+                        COUNTDOWN_TEMPLATE,
+                        &values,
+                        None,
+                    )
                     .unwrap()
             });
             eprintln!(
@@ -2174,7 +2202,11 @@ fn episode_previews_are_landscape_lossy_webp() {
     let sample = values(&[("resolution", "2160p")]);
 
     let placeholder = renderer
-        .render_episode_preview(EPISODE_BUILTIN_TEMPLATE, &sample)
+        .render_episode_preview(
+            EPISODE_BUILTIN_TEMPLATE,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &sample,
+        )
         .expect("placeholder preview");
     assert!(is_lossy_webp(&placeholder));
     let image = image::load_from_memory(&placeholder).unwrap();
@@ -2198,7 +2230,11 @@ fn episode_previews_are_landscape_lossy_webp() {
     // The layer drawn over a still is the same size, transparent where the
     // template draws nothing.
     let layer = renderer
-        .render_episode_preview_layer(EPISODE_BUILTIN_TEMPLATE, &sample)
+        .render_episode_preview_layer(
+            EPISODE_BUILTIN_TEMPLATE,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &sample,
+        )
         .expect("layer");
     let layer = webp_pixels(&layer);
     assert_eq!(

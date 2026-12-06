@@ -105,7 +105,8 @@ fn row_decoder(
 /// whose data ends early may have handed over its complete first rows
 /// before it is refused; the caller discards them with the refusal.
 /// `progressive` chooses how a progressive JPEG's coefficients are held.
-pub fn decode_jpeg_rows(
+#[cfg(test)]
+pub(crate) fn decode_jpeg_rows(
     bytes: &[u8],
     max_pixels: u64,
     progressive: ProgressiveRows,
@@ -117,11 +118,11 @@ pub fn decode_jpeg_rows(
 }
 
 /// A JPEG resized to each of `sizes` by the crate's one resize, its rows
-/// going from the decoder straight into one [`OpaqueResize`], mirrored
-/// left to right when `mirrored` (EXIF orientation 2): no whole-image
-/// buffer exists. The same pixels as [`decode_jpeg`], mirrored, through
+/// going from the decoder straight into one opaque resize, mirrored left
+/// to right when `mirrored` (EXIF orientation 2): no whole-image buffer
+/// exists. The same pixels as [`decode_jpeg`], mirrored, through
 /// [`resize_many`](crate::artwork::resize_many). Refused as
-/// [`decode_jpeg_rows`] refuses, before the resize is built.
+/// [`jpeg_dimensions`] refuses, before the resize is built.
 pub fn resize_jpeg_rows(
     bytes: &[u8],
     max_pixels: u64,

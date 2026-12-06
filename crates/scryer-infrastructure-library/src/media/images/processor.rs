@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use super::normalize_title_image_source_url;
-use super::{MAX_SOURCE_BYTES, pixels};
+use super::{MAX_SOURCE_BYTES, encode_policy, pixels};
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::host_tier::{HostTier, host_tier};
@@ -66,19 +66,6 @@ pub(crate) fn progressive_rows() -> ProgressiveRows {
     progressive_rows_for(host_tier())
 }
 
-/// Posters that are served: title posters, their width copies and the
-/// overlay copies the UI serves and media servers receive. Their size
-/// matters, so they take the slower, smaller encode.
-pub(crate) const AVIF_SPEED: u8 = 4;
-/// Overlay masters: encoded once, decoded for every render and never
-/// served, so they take the faster encode.
-pub(crate) const MASTER_AVIF_SPEED: u8 = 6;
-pub(crate) const AVIF_QUALITY: u8 = 85;
-/// Backgrounds are large and shown behind other content, so they encode
-/// faster and smaller than posters. Only new encodes use this: a stored
-/// variant is re-encoded only when its source changes or it is missing.
-const BACKGROUND_AVIF_SPEED: u8 = 7;
-const BACKGROUND_AVIF_QUALITY: u8 = 80;
 /// Thread name prefix of the artwork workers; short enough that the index
 /// survives the 15-byte thread name limit some platforms impose.
 pub(crate) const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
@@ -144,7 +131,6 @@ pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
 pub struct HttpTitleImageProcessor {
     outbound_http: OutboundHttpClient,
     max_source_bytes: usize,
-    avif_enabled: bool,
     /// How many artwork workers the pool has, fixed when the processor is
     /// made.
     workers: usize,
@@ -156,17 +142,16 @@ impl HttpTitleImageProcessor {
     /// A processor whose pool has the host tier's artwork workers: one on
     /// a small host, four on a standard one.
     pub fn new() -> Self {
-        Self::with_workers(true, host_tier().artwork_workers())
+        Self::with_workers(host_tier().artwork_workers())
     }
 
-    fn with_workers(avif_enabled: bool, workers: usize) -> Self {
+    fn with_workers(workers: usize) -> Self {
         Self {
             outbound_http: OutboundHttpClient::new(
                 no_redirect_reqwest_client(),
                 RateLimitRegistry::new(),
             ),
             max_source_bytes: MAX_SOURCE_BYTES,
-            avif_enabled,
             workers,
             encoding_pool: Arc::new(tokio::sync::OnceCell::new()),
         }
@@ -174,8 +159,8 @@ impl HttpTitleImageProcessor {
 
     /// A processor with a two-worker pool.
     #[cfg(test)]
-    pub fn new_for_tests(avif_enabled: bool) -> Self {
-        Self::with_workers(avif_enabled, 2)
+    pub fn new_for_tests() -> Self {
+        Self::with_workers(2)
     }
 
     /// How many artwork workers the pool has.
@@ -297,12 +282,6 @@ impl HttpTitleImageProcessor {
         SHARED.get_or_init(Self::new).clone()
     }
 
-    /// Whether AVIF variants are built. When off, no variants are stored
-    /// and the source is what gets served.
-    pub fn avif_enabled(&self) -> bool {
-        self.avif_enabled
-    }
-
     /// The artwork pool, started with [`Self::workers`] the first time any
     /// clone of this processor asks for it.
     async fn pool(&self) -> AppResult<&rayon::ThreadPool> {
@@ -350,24 +329,9 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let (source_format, (source_width, source_height), variants) = if self.avif_enabled {
-            let (speed, quality) = avif_settings(kind);
-            pixels::load_width_variants(
-                bytes,
-                source_pixel_limit(),
-                progressive_rows(),
-                &variant_specs,
-                speed,
-                quality,
-            )?
-        } else {
-            let (source_format, picture) = pixels::load(bytes, source_pixel_limit())?;
-            (
-                source_format,
-                (picture.width(), picture.height()),
-                Vec::new(),
-            )
-        };
+        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (source_format, (source_width, source_height), variants) =
+            pixels::load_width_variants(bytes, progressive_rows(), &variant_specs, speed, quality)?;
 
         Ok(TitleImageSourceResult {
             kind,
@@ -463,17 +427,13 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         Ok(result)
     }
 }
-/// rav1e speed and quality for one kind of title artwork.
-pub(crate) fn avif_settings(kind: TitleImageKind) -> (u8, u8) {
-    match kind {
-        TitleImageKind::Poster => (AVIF_SPEED, AVIF_QUALITY),
-        TitleImageKind::Fanart => (BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY),
-    }
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::images::encode_policy::{
+        BACKGROUND_AVIF_QUALITY, BACKGROUND_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
+    };
     use crate::media::images::synthesize_local_title_image_url;
     use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
     use scryer_image_processing::Rgba8;
@@ -531,8 +491,12 @@ mod tests {
                         for (x, y, pixel) in pixels.enumerate_pixels_mut() {
                             *pixel = image::Rgba([x as u8, y as u8, 180, alpha]);
                         }
-                        let bytes =
-                            encode_avif(rgba8(&pixels).view(), AVIF_SPEED, AVIF_QUALITY).unwrap();
+                        let bytes = encode_avif(
+                            rgba8(&pixels).view(),
+                            POSTER_AVIF_SPEED,
+                            POSTER_AVIF_QUALITY,
+                        )
+                        .unwrap();
                         assert!(!bytes.is_empty());
                         assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::Avif);
                         // ravif's color/alpha join and all nested parallel operations
@@ -553,7 +517,7 @@ mod tests {
 
     #[tokio::test]
     async fn cached_jpeg_becomes_webp_and_bounds_dimensions_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         for (w, h, target, expected) in [
             (600, 900, 300, (300, 450)),
             (300, 450, 300, (300, 450)),
@@ -575,14 +539,6 @@ mod tests {
                 .encode_cached_jpeg(b"not a JPEG".to_vec(), 300)
                 .await
                 .is_err()
-        );
-        assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
-        assert_eq!(MASTER_AVIF_SPEED, 6);
-        assert_eq!((BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY), (7, 80));
-        assert_eq!(pixels::PROXY_WEBP_QUALITY, 70.0);
-        assert_eq!(
-            pixels::PROXY_WEBP_CHROMA,
-            scryer_image_processing::codec::webp::WebpChroma::Sharp
         );
     }
 
@@ -610,7 +566,7 @@ mod tests {
     /// anywhere else.
     #[tokio::test]
     async fn title_artwork_variants_are_refused_off_the_artwork_pool() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Png);
         let specs = || {
             vec![TitleImageVariantSpec {
@@ -659,8 +615,8 @@ mod tests {
                 96,
                 image::Rgba([12, 34, 56, 255]),
             ));
-            let direct =
-                encode_avif(source.view(), AVIF_SPEED, AVIF_QUALITY).expect("direct encode");
+            let direct = encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
+                .expect("direct encode");
 
             // Target wider than the source: no upscaling, and the encoded
             // bytes must be exactly what encoding the shared source gives.
@@ -668,8 +624,8 @@ mod tests {
             let variants = pixels::build_width_variants(
                 Cow::Borrowed(&source),
                 &specs(&[("w128", 128), ("w64", 64)]),
-                AVIF_SPEED,
-                AVIF_QUALITY,
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
             )
             .expect("variant encode");
             assert_eq!((variants[0].width, variants[0].height), (64, 96));
@@ -693,15 +649,16 @@ mod tests {
             let variant = pixels::build_width_variants(
                 Cow::Borrowed(&source),
                 &specs(&[("w32", 32)]),
-                AVIF_SPEED,
-                AVIF_QUALITY,
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
             )
             .expect("variant encode")
             .remove(0);
             assert_eq!((variant.width, variant.height), (32, 48));
             assert_ne!(
                 variant.bytes,
-                encode_avif(source.view(), AVIF_SPEED, AVIF_QUALITY).expect("direct encode")
+                encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
+                    .expect("direct encode")
             );
         });
     }
@@ -722,7 +679,7 @@ mod tests {
 
     #[test]
     fn avif_pipeline_generates_expected_variants() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Png);
         let processed = processor
             .process_bytes_for_tests(
@@ -763,7 +720,7 @@ mod tests {
 
     #[test]
     fn fanart_avif_pipeline_generates_w1280_variant_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Png);
 
         let processed = processor
@@ -790,7 +747,7 @@ mod tests {
 
     #[test]
     fn backgrounds_encode_at_background_settings_and_posters_at_poster_settings() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let source = RgbaImage::from_fn(64, 96, |x, y| {
             image::Rgba([(x * 4) as u8, (y * 2) as u8, 90, 255])
         });
@@ -812,8 +769,12 @@ mod tests {
                     BACKGROUND_AVIF_QUALITY,
                 )
                 .expect("background encode"),
-                encode_avif(rgba8(&source).view(), AVIF_SPEED, AVIF_QUALITY)
-                    .expect("poster encode"),
+                encode_avif(
+                    rgba8(&source).view(),
+                    POSTER_AVIF_SPEED,
+                    POSTER_AVIF_QUALITY,
+                )
+                .expect("poster encode"),
             )
         });
         assert_ne!(background, poster);
@@ -838,18 +799,15 @@ mod tests {
     }
 
     #[test]
-    fn no_variants_are_stored_when_avif_disabled() {
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
+    fn no_variants_are_stored_when_none_are_asked_for() {
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Jpeg);
         let processed = processor
             .process_bytes_for_tests(
                 TitleImageKind::Poster,
                 "https://example.com/poster.jpg",
                 &bytes,
-                vec![TitleImageVariantSpec {
-                    variant_key: "w250".to_string(),
-                    width: 250,
-                }],
+                Vec::new(),
             )
             .expect("processing should succeed");
 
@@ -859,7 +817,7 @@ mod tests {
 
     #[test]
     fn poster_variants_do_not_upscale_small_images() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let mut image = RgbaImage::new(120, 180);
         for pixel in image.pixels_mut() {
             *pixel = image::Rgba([32, 96, 160, 255]);
@@ -1059,7 +1017,8 @@ mod tests {
             error.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
         );
-        let error = pixels::load(&refused, MAX_SOURCE_PIXELS).expect_err("finer chroma is refused");
+        let error =
+            pixels::load_within(&refused, MAX_SOURCE_PIXELS).expect_err("finer chroma is refused");
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
@@ -1091,7 +1050,7 @@ mod tests {
                 .expect("header parses"),
             (20_000, 20_000)
         );
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let refused = processor
             .process_bytes_for_tests(
                 TitleImageKind::Fanart,
@@ -1115,7 +1074,7 @@ mod tests {
         // Exactly the limit passes the check; one more row is refused on its
         // header.
         let check = |width, height, max_pixels| {
-            pixels::load(&jpeg_claiming(width, height), max_pixels).map(|_| ())
+            pixels::load_within(&jpeg_claiming(width, height), max_pixels).map(|_| ())
         };
         let too_large = |result: AppResult<()>| {
             result.is_err_and(|error| {
@@ -1144,14 +1103,14 @@ mod tests {
         // A JPEG whose data runs out before a frame header is cut short,
         // never a size refusal; bytes that are no image at all are not
         // detected.
-        let unparsable = pixels::load(b"\xFF\xD8\xFFnot a frame header", MAX_SOURCE_PIXELS)
+        let unparsable = pixels::load_within(b"\xFF\xD8\xFFnot a frame header", MAX_SOURCE_PIXELS)
             .expect_err("no frame header");
         assert_eq!(
             unparsable.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
         );
         let not_an_image =
-            pixels::load(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");
+            pixels::load_within(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");
         assert_eq!(
             not_an_image.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
@@ -1200,7 +1159,7 @@ mod tests {
         let bytes = encode_test_image(ImageFormat::Png);
         // 800x1200 needs more than a 1,000-pixel allowance; the decoder
         // refuses it before reserving the output buffer.
-        let refused = match pixels::load(&bytes, 1_000) {
+        let refused = match pixels::load_within(&bytes, 1_000) {
             Ok(_) => panic!("the decoder limit holds"),
             Err(refused) => refused,
         };
@@ -1216,7 +1175,7 @@ mod tests {
             ]
         );
         for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
-            let (_, decoded) = pixels::load(&encode_test_image(format), MIN_SOURCE_PIXELS)
+            let (_, decoded) = pixels::load_within(&encode_test_image(format), MIN_SOURCE_PIXELS)
                 .unwrap_or_else(|_| panic!("{format:?} under the floor decodes"));
             assert_eq!((decoded.width(), decoded.height()), (800, 1200));
         }
@@ -1224,7 +1183,7 @@ mod tests {
 
     #[test]
     fn pipeline_decodes_supported_formats() {
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let avif = artwork_pool(2)
             .unwrap()
             .install(|| encode_avif(rgba8(&test_image()).view(), 10, 60))

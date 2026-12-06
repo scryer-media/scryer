@@ -7,12 +7,13 @@ use std::borrow::Cow;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
-use super::pixels::{build_width_variants, load, load_width_variants};
+use super::pixels::{build_width_variants, load, load_width_variants_within, load_within};
 use super::sniff::ImageFormat;
 use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
     MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED, MEDIA_IMAGE_TRUNCATED,
 };
+use crate::media::images::encode_policy;
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
@@ -150,7 +151,7 @@ fn decoded_pixels_match_the_image_crate() {
     }
     for (name, bytes, orientation) in inputs {
         let old = image_oracle(&bytes, orientation);
-        let (_, new) = load(&bytes, LIMIT).unwrap();
+        let (_, new) = load_within(&bytes, LIMIT).unwrap();
         assert_eq!((new.width(), new.height()), old.dimensions(), "{name}");
         assert_eq!(new.as_bytes(), old.as_raw().as_slice(), "{name}");
     }
@@ -173,7 +174,7 @@ fn sixteen_bit_png_differs_by_at_most_one_level() {
         ExtendedColorType::Rgba16,
     );
     let old = image_oracle(&bytes, 1);
-    let (_, new) = load(&bytes, LIMIT).unwrap();
+    let (_, new) = load_within(&bytes, LIMIT).unwrap();
     let worst = old
         .as_raw()
         .iter()
@@ -188,7 +189,7 @@ fn sixteen_bit_png_differs_by_at_most_one_level() {
 fn refusals_carry_their_codes_and_facts() {
     let oversized = jpeg_claiming(20_000, 20_000);
     let limit = source_pixel_limit();
-    let refused = load(&oversized, limit).unwrap_err();
+    let refused = load(&oversized).unwrap_err();
     assert_eq!(
         refused.validation_reason(),
         Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
@@ -216,7 +217,7 @@ fn refusals_carry_their_codes_and_facts() {
         (good[..20].to_vec(), MEDIA_IMAGE_TRUNCATED),
         (b"\x89PNG\r\n\x1a\n\0\0".to_vec(), MEDIA_IMAGE_DECODE_FAILED),
     ] {
-        let refused = load(&bytes, LIMIT).unwrap_err();
+        let refused = load_within(&bytes, LIMIT).unwrap_err();
         assert_eq!(refused.validation_reason(), Some(reason));
         assert!(refused.refusal_facts().is_empty());
     }
@@ -235,12 +236,12 @@ fn webp_and_avif_sources_decode_through_the_codecs() {
             ExtendedColorType::Rgba8,
         )
         .unwrap();
-    let (format, decoded) = load(&webp, LIMIT).unwrap();
+    let (format, decoded) = load_within(&webp, LIMIT).unwrap();
     assert_eq!(format, ImageFormat::Webp);
     assert_eq!(decoded.as_bytes(), pattern(4, 4, false).as_raw().as_slice());
     let avif = b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf".to_vec();
     assert_eq!(
-        load(&avif, LIMIT).unwrap_err().validation_reason(),
+        load_within(&avif, LIMIT).unwrap_err().validation_reason(),
         Some(MEDIA_IMAGE_DECODE_FAILED)
     );
 }
@@ -281,7 +282,7 @@ fn resizes_keep_sizes_and_read_cropped_views_like_packed_copies() {
 /// sizes. A full-width variant is the same bytes; a narrower one is the
 /// crate's one resize, encoded at the same speed and quality.
 fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
-    let old = HttpTitleImageProcessor::new_for_tests(true)
+    let old = HttpTitleImageProcessor::new_for_tests()
         .process_bytes_for_tests(
             TitleImageKind::Poster,
             "https://example.com/poster",
@@ -289,7 +290,7 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
             specs.to_vec(),
         )
         .unwrap();
-    let (format, picture) = load(bytes, LIMIT).unwrap();
+    let (format, picture) = load_within(bytes, LIMIT).unwrap();
     let pool = artwork_pool(2);
     let new = pool
         .install(|| build_width_variants(Cow::Borrowed(&picture), specs, 4, 85))
@@ -361,10 +362,11 @@ fn assert_loaded_variants_match_the_whole_picture(
     specs: &[TitleImageVariantSpec],
 ) {
     let pool = artwork_pool(2);
-    let streamed = pool
-        .install(|| load_width_variants(bytes, max_pixels, ProgressiveRows::Banded, specs, 4, 85));
+    let streamed = pool.install(|| {
+        load_width_variants_within(bytes, max_pixels, ProgressiveRows::Banded, specs, 4, 85)
+    });
     let whole_planes = pool.install(|| {
-        load_width_variants(
+        load_width_variants_within(
             bytes,
             max_pixels,
             ProgressiveRows::WholePlanes,
@@ -379,7 +381,7 @@ fn assert_loaded_variants_match_the_whole_picture(
         "{case}: banded and whole-plane rows differ"
     );
     let whole = pool.install(|| {
-        let (format, picture) = load(bytes, max_pixels)?;
+        let (format, picture) = load_within(bytes, max_pixels)?;
         let size = (picture.width(), picture.height());
         build_width_variants(Cow::Owned(picture), specs, 4, 85).map(|v| (format, size, v))
     });
@@ -495,7 +497,7 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
     );
     let refused = artwork_pool(1)
         .install(|| {
-            load_width_variants(
+            load_width_variants_within(
                 &plain,
                 96 * 144 - 1,
                 ProgressiveRows::Banded,
@@ -627,8 +629,8 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
         .install(|| {
             encode_avif(
                 picture.view(),
-                processor::AVIF_SPEED,
-                processor::AVIF_QUALITY,
+                encode_policy::POSTER_AVIF_SPEED,
+                encode_policy::POSTER_AVIF_QUALITY,
             )
         })
         .unwrap();
@@ -637,7 +639,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     picture
         .write_rgba(&mut straight, AlphaOutput::Straight)
         .unwrap();
-    let (_, decoded) = load(&avif, LIMIT).expect("load reads AVIF");
+    let (_, decoded) = load_within(&avif, LIMIT).expect("load reads AVIF");
     assert_eq!((decoded.width(), decoded.height()), (40, 60));
     assert_eq!(decoded.as_bytes(), straight.as_slice());
 
@@ -661,7 +663,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
 
     let webp =
         encode_webp_lossy(source.as_raw(), 40, 60, 90.0, WebpChroma::Standard, None).unwrap();
-    let (_, decoded) = load(&webp, LIMIT).expect("load reads WebP");
+    let (_, decoded) = load_within(&webp, LIMIT).expect("load reads WebP");
     assert_eq!((decoded.width(), decoded.height()), (40, 60));
     let mut out = Vec::new();
     let refused = artwork_error(decode_webp_into(&webp, 40 * 60 - 1, &mut out).unwrap_err());
@@ -695,7 +697,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
         let cut = &whole[..cut];
         let reason = |error: AppError| error.validation_reason();
         assert_eq!(
-            load(cut, LIMIT).err().and_then(reason),
+            load_within(cut, LIMIT).err().and_then(reason),
             Some(MEDIA_IMAGE_TRUNCATED),
             "{}",
             cut.len()
@@ -713,7 +715,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
             }
         }
     }
-    assert!(load(&whole, LIMIT).is_ok());
+    assert!(load_within(&whole, LIMIT).is_ok());
 }
 
 #[test]
@@ -832,7 +834,7 @@ async fn title_artwork_load_memory() {
     );
     println!("|---|---|---|---|---|---|---|---|");
     for (label, bytes) in &inputs {
-        let (_, picture) = load(bytes, LIMIT).unwrap();
+        let (_, picture) = load_within(bytes, LIMIT).unwrap();
         let (width, height) = (picture.width(), picture.height());
         drop(picture);
         let kind = if width > height {
@@ -844,13 +846,13 @@ async fn title_artwork_load_memory() {
             TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
             TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
         };
-        let (speed, quality) = processor::avif_settings(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind);
         let whole = || {
-            let (_, picture) = load(bytes, LIMIT).unwrap();
+            let (_, picture) = load_within(bytes, LIMIT).unwrap();
             build_width_variants(Cow::Owned(picture), &specs, speed, quality).unwrap()
         };
         let streamed = || {
-            load_width_variants(
+            load_width_variants_within(
                 bytes,
                 LIMIT,
                 ProgressiveRows::Banded,
@@ -945,7 +947,7 @@ async fn title_artwork_tier_profiles() {
             TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
             TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
         };
-        let (speed, quality) = processor::avif_settings(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind);
         for (profile, workers, rows) in profiles {
             let pool = artwork_pool(workers);
             let batch = || {
@@ -953,8 +955,10 @@ async fn title_artwork_tier_profiles() {
                     for _ in 0..workers {
                         scope.spawn(|_| {
                             std::hint::black_box(
-                                load_width_variants(bytes, LIMIT, rows, &specs, speed, quality)
-                                    .unwrap(),
+                                load_width_variants_within(
+                                    bytes, LIMIT, rows, &specs, speed, quality,
+                                )
+                                .unwrap(),
                             );
                         });
                     }
@@ -1019,11 +1023,11 @@ fn a_jpeg_streamed_to_narrower_variants_never_holds_its_whole_picture() {
         })
     };
     let whole = peak_of(&|| {
-        let (_, picture) = load(&bytes, LIMIT).unwrap();
+        let (_, picture) = load_within(&bytes, LIMIT).unwrap();
         build_width_variants(Cow::Owned(picture), &specs, 4, 85).unwrap();
     });
     let streamed = peak_of(&|| {
-        load_width_variants(&bytes, LIMIT, ProgressiveRows::Banded, &specs, 4, 85).unwrap();
+        load_width_variants_within(&bytes, LIMIT, ProgressiveRows::Banded, &specs, 4, 85).unwrap();
     });
     assert!(whole >= rgba, "whole decode peaked at {whole}");
     assert!(streamed < rgba / 2, "streamed decode peaked at {streamed}");
@@ -1042,7 +1046,7 @@ async fn corpus_variants_streamed_are_the_whole_picture_variants() {
             .read(std::path::PathBuf::from(path))
             .await
             .unwrap();
-        let (_, picture) = load(&bytes, LIMIT).unwrap();
+        let (_, picture) = load_within(&bytes, LIMIT).unwrap();
         let specs = if picture.width() > picture.height() {
             width_specs(&[("w1280", 1280)])
         } else {

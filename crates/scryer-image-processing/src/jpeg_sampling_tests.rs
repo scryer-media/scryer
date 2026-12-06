@@ -247,18 +247,27 @@ fn banded_and_whole_plane_progressive_rows_agree() {
         })
         .unwrap();
         assert_eq!(size, (width, height), "{progressive:?}");
-        assert!(rows == rgb, "{progressive:?} rows differ from the whole decode");
-        resized.push(crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes).unwrap());
+        assert!(
+            rows == rgb,
+            "{progressive:?} rows differ from the whole decode"
+        );
+        resized.push(
+            crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes).unwrap(),
+        );
         let sos = jpeg.windows(2).position(|m| m == [0xFF, 0xDA]).unwrap();
         for cut in [sos + 40, (sos + jpeg.len()) / 2, jpeg.len() - 3] {
             assert_eq!(
-                crate::jpeg::decode_jpeg_rows(&jpeg[..cut], u64::MAX, progressive, |_| Ok(())).err(),
+                crate::jpeg::decode_jpeg_rows(&jpeg[..cut], u64::MAX, progressive, |_| Ok(()))
+                    .err(),
                 Some(ImageError::JpegTruncated),
                 "{progressive:?} cut at {cut}"
             );
         }
     }
-    assert!(resized[0] == resized[1], "banded and whole-plane resizes differ");
+    assert!(
+        resized[0] == resized[1],
+        "banded and whole-plane resizes differ"
+    );
 }
 
 fn assert_refused(bytes: &[u8], label: &str) {
@@ -318,10 +327,15 @@ fn frames_finer_across_by_two_or_four_decode_as_their_baseline_frames() {
             let decoded = [&baseline, &progressive].map(|jpeg| decode_jpeg(jpeg, u64::MAX));
             let rows = [&baseline, &progressive].map(|jpeg| {
                 let mut rows = Vec::new();
-                crate::jpeg::decode_jpeg_rows(jpeg, u64::MAX, crate::jpeg::ProgressiveRows::Banded, |row| {
-                    rows.extend_from_slice(row);
-                    Ok(())
-                })
+                crate::jpeg::decode_jpeg_rows(
+                    jpeg,
+                    u64::MAX,
+                    crate::jpeg::ProgressiveRows::Banded,
+                    |row| {
+                        rows.extend_from_slice(row);
+                        Ok(())
+                    },
+                )
                 .map(|_| rows)
             });
             if label.starts_with(DECODER_REFUSES) {
@@ -397,8 +411,15 @@ fn frames_three_across_are_refused_before_or_by_the_decoder() {
             for refused in [
                 decode_jpeg(&progressive, u64::MAX).err(),
                 crate::jpeg::decode_jpeg_rgb(&progressive, u64::MAX).err(),
-                crate::jpeg::decode_jpeg_rows(&progressive, u64::MAX, crate::jpeg::ProgressiveRows::Banded, |_| Ok(())).err(),
-                crate::proxy::upright_jpeg(&progressive, 4, crate::jpeg::ProgressiveRows::Banded).err(),
+                crate::jpeg::decode_jpeg_rows(
+                    &progressive,
+                    u64::MAX,
+                    crate::jpeg::ProgressiveRows::Banded,
+                    |_| Ok(()),
+                )
+                .err(),
+                crate::proxy::upright_jpeg(&progressive, 4, crate::jpeg::ProgressiveRows::Banded)
+                    .err(),
             ] {
                 assert_eq!(
                     refused,
@@ -573,11 +594,16 @@ fn row_decode_is_the_rgb_decode_row_by_row() {
         for (label, jpeg) in cases {
             let (width, height, whole) = crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).unwrap();
             let mut rows = Vec::new();
-            let size = crate::jpeg::decode_jpeg_rows(&jpeg, u64::MAX, crate::jpeg::ProgressiveRows::Banded, |row| {
-                assert_eq!(row.len(), width as usize * 3, "{label}");
-                rows.extend_from_slice(row);
-                Ok(())
-            })
+            let size = crate::jpeg::decode_jpeg_rows(
+                &jpeg,
+                u64::MAX,
+                crate::jpeg::ProgressiveRows::Banded,
+                |row| {
+                    assert_eq!(row.len(), width as usize * 3, "{label}");
+                    rows.extend_from_slice(row);
+                    Ok(())
+                },
+            )
             .unwrap_or_else(|error| panic!("{label}: {error}"));
             assert_eq!(size, (width, height), "{label}");
             assert!(rows == whole, "{label} rows differ");
@@ -591,23 +617,33 @@ fn row_decode_is_the_rgb_decode_row_by_row() {
 fn row_decode_refuses_before_any_row_and_stops_at_the_callers_error() {
     let jpeg = synthetic_jpeg(37, 29, &[(2, 2), (1, 1), (1, 1)], Coding::Baseline);
     let mut rows = 0;
-    let refused = crate::jpeg::decode_jpeg_rows(&jpeg, 37 * 29 - 1, crate::jpeg::ProgressiveRows::Banded, |_| {
-        rows += 1;
-        Ok(())
-    });
+    let refused = crate::jpeg::decode_jpeg_rows(
+        &jpeg,
+        37 * 29 - 1,
+        crate::jpeg::ProgressiveRows::Banded,
+        |_| {
+            rows += 1;
+            Ok(())
+        },
+    );
     assert!(matches!(
         refused,
         Err(ImageError::DimensionsTooLarge { .. })
     ));
     assert_eq!(rows, 0);
-    let stopped = crate::jpeg::decode_jpeg_rows(&jpeg, u64::MAX, crate::jpeg::ProgressiveRows::Banded, |_| {
-        rows += 1;
-        if rows == 3 {
-            Err(ImageError::NoPixels)
-        } else {
-            Ok(())
-        }
-    });
+    let stopped = crate::jpeg::decode_jpeg_rows(
+        &jpeg,
+        u64::MAX,
+        crate::jpeg::ProgressiveRows::Banded,
+        |_| {
+            rows += 1;
+            if rows == 3 {
+                Err(ImageError::NoPixels)
+            } else {
+                Ok(())
+            }
+        },
+    );
     assert_eq!(stopped, Err(ImageError::NoPixels));
     assert_eq!(rows, 3);
 }
@@ -704,7 +740,9 @@ fn proxy_jpegs_pass_the_guard() {
             Some(ImageError::JpegSamplingUnsupported),
             "{width}"
         );
-        let picture = crate::proxy::upright_jpeg(&supported, width, crate::jpeg::ProgressiveRows::Banded).expect("4:2:0 decodes");
+        let picture =
+            crate::proxy::upright_jpeg(&supported, width, crate::jpeg::ProgressiveRows::Banded)
+                .expect("4:2:0 decodes");
         assert_eq!(picture.width(), width);
         let decoded = decode_jpeg(&supported, u64::MAX).unwrap();
         let height = crate::artwork::scaled_height(7, 9, width);
@@ -761,9 +799,13 @@ fn resized_rows_are_the_whole_decode_resized() {
             let upright = crate::orient::orient(whole.clone(), if mirrored { 2 } else { 1 });
             let want = crate::artwork::resize_many(upright.view(), &sizes).unwrap();
             for progressive in PROGRESSIVE_ROWS {
-                let got = crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, mirrored, &sizes)
-                    .unwrap_or_else(|error| panic!("{label}: {error}"));
-                assert!(got == want, "{label} {progressive:?} mirrored {mirrored} differs");
+                let got =
+                    crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, mirrored, &sizes)
+                        .unwrap_or_else(|error| panic!("{label}: {error}"));
+                assert!(
+                    got == want,
+                    "{label} {progressive:?} mirrored {mirrored} differs"
+                );
             }
         }
     }
@@ -777,7 +819,14 @@ fn resized_rows_are_the_whole_decode_resized() {
     ));
     assert_eq!(crate::jpeg::jpeg_dimensions(&jpeg, limit).err(), refused);
     assert_eq!(
-        crate::jpeg::resize_jpeg_rows(&jpeg, limit, crate::jpeg::ProgressiveRows::Banded, false, &[(18, 14)]).err(),
+        crate::jpeg::resize_jpeg_rows(
+            &jpeg,
+            limit,
+            crate::jpeg::ProgressiveRows::Banded,
+            false,
+            &[(18, 14)]
+        )
+        .err(),
         refused
     );
 }

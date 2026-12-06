@@ -2,10 +2,10 @@
 //! borrowed view of one, JPEG and PNG decoding into it, PNG encoding from
 //! it, EXIF orientation and resizing. Every resize is one algorithm:
 //! Lanczos3 in sRGB gamma, in fixed point, premultiplied when the picture
-//! has alpha ([`OpaqueResize`], [`TranslucentResize`]). Each decoder refuses oversized
-//! artwork on its own header, before any pixel buffer exists. Nothing here
-//! knows about the application: refusals are [`ImageError`]s, which the
-//! caller maps to its own reason codes.
+//! has alpha ([`artwork::resize`], [`artwork::resize_many`]). Each decoder
+//! refuses oversized artwork on its own header, before any pixel buffer
+//! exists. Nothing here knows about the application: refusals are
+//! [`ImageError`]s, which the caller maps to its own reason codes.
 
 pub mod alpha;
 pub mod artwork;
@@ -37,9 +37,17 @@ mod resample_reference;
 #[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
+// The kernel-choosing resize is public only to the `resize_harness` binary,
+// which checks and times each kernel; every other dependent resizes through
+// `artwork::resize` and `artwork::resize_many`.
+#[cfg(feature = "harness")]
 pub use lanczos_fixed::{
     Kernel, Lanes, OpaqueResize, TranslucentResize, resize_opaque, resize_translucent,
 };
+#[cfg(not(feature = "harness"))]
+use lanczos_fixed::{Kernel, resize_opaque, resize_translucent};
+#[cfg(all(feature = "codecs", not(feature = "harness")))]
+use lanczos_fixed::{Lanes, OpaqueResize};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]

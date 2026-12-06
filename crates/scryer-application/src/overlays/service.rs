@@ -68,6 +68,10 @@ pub struct OverlayPass {
     pub now: Option<DateTime<Utc>>,
     /// What happens to season and episode badges.
     pub item_badges: ItemBadges,
+    /// The countdown template the overlay settings choose, drawn over a
+    /// dated portrait poster or season badge whose template shows no
+    /// lifecycle field, and alone where a library has overlays off.
+    pub countdown: Arc<str>,
 }
 
 /// Poster overlays: the store, the render engine, and the wake handle the
@@ -111,13 +115,49 @@ pub struct AppPosterOverlayServices {
     pub(super) any_episodes_enabled: Arc<AtomicBool>,
     /// Dated posters drawn for the image route, kept a while.
     pub(super) dated_posters: super::dated::DatedPosterCache,
-    /// Held shared by each page of titles being brought up to date, and
-    /// exclusively by housekeeping while it purges a page of marked titles,
-    /// so a master or copy written for a title is never removed by a purge
-    /// that decided on that title before it was written.
-    pub(crate) purge_gate: Arc<tokio::sync::RwLock<()>>,
+    /// The countdown template last resolved from the overlay settings.
+    pub(super) countdown_templates: Arc<Mutex<super::dated::CountdownTemplates>>,
+    /// Orders overlay file work against housekeeping purges.
+    pub(crate) purge_gate: PurgeGate,
     /// Episode master files; absent where none are kept.
     pub(crate) episode_masters: Option<Arc<dyn super::episode_masters::EpisodeMasterFiles>>,
+}
+
+/// Orders overlay file work against housekeeping purges. Each page of titles
+/// or episodes being brought up to date holds [`Self::file_work`] while it
+/// writes files and records them; housekeeping holds [`Self::purge`] from
+/// the removal of a page of marked rows until their files are gone. So a
+/// master or copy written for a title is never removed by a purge that
+/// decided on that title before it was written. Many file-work holders run
+/// at once; a purge waits for them and excludes them.
+#[derive(Clone, Default)]
+pub(crate) struct PurgeGate(Arc<tokio::sync::RwLock<()>>);
+
+/// Proof that file work is held against purges.
+pub(crate) struct FileWorkGuard<'a> {
+    _held: tokio::sync::RwLockReadGuard<'a, ()>,
+}
+
+/// Proof that a purge holds the gate exclusively. The functions that remove
+/// a purged title's files take it, so they cannot run outside a purge.
+pub(crate) struct PurgeGuard<'a> {
+    _held: tokio::sync::RwLockWriteGuard<'a, ()>,
+}
+
+impl PurgeGate {
+    /// Held while overlay files are written and their rows recorded.
+    pub(crate) async fn file_work(&self) -> FileWorkGuard<'_> {
+        FileWorkGuard {
+            _held: self.0.read().await,
+        }
+    }
+
+    /// Held from the removal of marked rows until their files are gone.
+    pub(crate) async fn purge(&self) -> PurgeGuard<'_> {
+        PurgeGuard {
+            _held: self.0.write().await,
+        }
+    }
 }
 
 impl AppPosterOverlayServices {
@@ -142,7 +182,8 @@ impl AppPosterOverlayServices {
             any_library_enabled: Arc::new(AtomicBool::new(true)),
             any_episodes_enabled: Arc::new(AtomicBool::new(true)),
             dated_posters: Arc::default(),
-            purge_gate: Arc::default(),
+            countdown_templates: Arc::default(),
+            purge_gate: PurgeGate::default(),
             episode_masters: None,
         }
     }
@@ -318,7 +359,7 @@ impl AppPosterOverlayServices {
         Ok(match self.engine.read_output(title_id, variant).await? {
             Some(bytes) => PosterOverlayImageRead::Image(PosterOverlayImage {
                 bytes,
-                content_type: "image/avif",
+                content_type: crate::ImageFormat::Avif.content_type(),
                 etag,
             }),
             None => PosterOverlayImageRead::Original,
@@ -546,7 +587,7 @@ impl AppPosterOverlayServices {
         PosterOverlayPassSummary,
         Vec<(String, PosterOverlayOutcome)>,
     ) {
-        let _purge_gate = self.purge_gate.read().await;
+        let _file_work = self.purge_gate.file_work().await;
         let mut summary = PosterOverlayPassSummary::default();
         let excluded_facets = pass.excluded_facets.as_slice();
         let page = match self.read_page(title_ids, pass).await {
@@ -565,9 +606,10 @@ impl AppPosterOverlayServices {
             }
         };
         let builtin = self.engine.builtin_template();
-        let countdown = self.engine.countdown_template();
+        let countdown = &pass.countdown;
+        let countdown_key = countdown_version(countdown);
         let template_for =
-            |inputs: Option<&PosterOverlayInputs>| page.template_for(inputs, builtin, &countdown);
+            |inputs: Option<&PosterOverlayInputs>| page.template_for(inputs, builtin, countdown);
         // A poster drawn again for Scryer is kept, fitted, for the push that
         // follows, but only when some connection is pushed to.
         let keep_push_base = self
@@ -587,6 +629,7 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior,
                 template_svg,
+                &countdown_key,
                 excluded_facets,
                 keep_push_base,
             ));
@@ -668,6 +711,7 @@ impl AppPosterOverlayServices {
                     change_key: push_key,
                     rerendered: *rerendered,
                     template_svg: template_for(Some(inputs)),
+                    countdown_svg: countdown,
                     base: base.as_ref(),
                 })
             })
@@ -748,6 +792,7 @@ impl AppPosterOverlayServices {
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
+        countdown_key: &str,
         excluded_facets: &[String],
         keep_push_base: bool,
     ) -> TitleWork {
@@ -757,6 +802,7 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior.clone(),
                 template_svg,
+                countdown_key,
                 excluded_facets,
                 keep_push_base,
             )
@@ -793,6 +839,7 @@ impl AppPosterOverlayServices {
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
+        countdown_key: &str,
         excluded_facets: &[String],
         keep_push_base: bool,
     ) -> AppResult<TitleWork> {
@@ -841,7 +888,6 @@ impl AppPosterOverlayServices {
         let flag_changed = state.countdown_only != countdown_only;
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
-        let countdown_key = countdown_version(&engine.countdown_template());
         let fields = inputs.fields();
         // Scryer's own copies never carry the countdown: the web client
         // draws it. Only the pushed copy's change key follows the day.
@@ -857,7 +903,7 @@ impl AppPosterOverlayServices {
                 let save = (cleared || flag_changed).then_some(state);
                 return Ok(TitleWork {
                     save,
-                    push_key: Some(push_change_key(&served, inputs.countdown, &countdown_key)),
+                    push_key: Some(push_change_key(&served, inputs.countdown, countdown_key)),
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
                 });
             }
@@ -866,7 +912,7 @@ impl AppPosterOverlayServices {
                 let save = (cleared || flag_changed).then_some(state);
                 return Ok(TitleWork {
                     save,
-                    push_key: Some(push_change_key(&served, inputs.countdown, &countdown_key)),
+                    push_key: Some(push_change_key(&served, inputs.countdown, countdown_key)),
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
                 });
             }
@@ -902,7 +948,7 @@ impl AppPosterOverlayServices {
         let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
         let served = input_hash(&original_hash, &version, &served_fields);
-        let push_key = push_change_key(&served, inputs.countdown, &countdown_key);
+        let push_key = push_change_key(&served, inputs.countdown, countdown_key);
         if countdown_only {
             // Nothing is drawn for Scryer: the row records the original the
             // pushed copy is drawn from.
@@ -1151,6 +1197,7 @@ impl AppPosterOverlayServices {
                     background: None,
                     layer_only: false,
                     template_svg: svg.to_string(),
+                    countdown_svg: Arc::from(self.engine.landscape_countdown_template()),
                     values,
                     shape: OverlayTemplateShape::Episode,
                 })
@@ -1173,6 +1220,7 @@ impl AppPosterOverlayServices {
                 background: None,
                 layer_only: true,
                 template_svg: svg.to_string(),
+                countdown_svg: Arc::from(self.engine.landscape_countdown_template()),
                 values,
                 shape: OverlayTemplateShape::Episode,
             })
@@ -1263,10 +1311,10 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            let _purge_gate = self.purge_gate.write().await;
+            let purge = self.purge_gate.purge().await;
             let removed = self.repository.purge_marked_states(&page).await?;
             for title_id in &removed {
-                self.remove_purged_files(title_id, true).await;
+                self.remove_purged_files(&purge, title_id, true).await;
             }
             purged += removed.len();
             after = Some(last);
@@ -1295,13 +1343,13 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            let _purge_gate = self.purge_gate.write().await;
+            let purge = self.purge_gate.purge().await;
             let done = self
                 .repository
                 .clear_marked_countdown_overlays(&page)
                 .await?;
             for title_id in &done {
-                self.remove_purged_files(title_id, false).await;
+                self.remove_purged_files(&purge, title_id, false).await;
             }
             cleared += done.len();
             after = Some(last);
@@ -1309,7 +1357,14 @@ impl AppPosterOverlayServices {
         Ok(cleared)
     }
 
-    async fn remove_purged_files(&self, title_id: &str, with_master: bool) {
+    /// Remove the files of a title whose rows a purge just removed; only
+    /// callable under that purge's hold.
+    async fn remove_purged_files(
+        &self,
+        _purge: &PurgeGuard<'_>,
+        title_id: &str,
+        with_master: bool,
+    ) {
         if let Err(error) = self.engine.remove_outputs(title_id).await {
             tracing::warn!(%error, title_id, "could not remove rendered poster copies");
         }
@@ -1951,7 +2006,7 @@ impl AppUseCase {
             countdown_style: countdown_style.unwrap_or(before.countdown_style),
         };
         overlays.repository.save_settings(&settings).await?;
-        overlays.sync_countdown_template().await?;
+        overlays.forget_countdown_template();
         if settings.show_deletion_dates != shown_before {
             self.announce_every_lifecycle_deletion_date_changed(actor)
                 .await;
@@ -2017,7 +2072,7 @@ impl AppUseCase {
         overlays.repository.save_template(&template).await?;
         match shape {
             OverlayTemplateShape::Poster => {
-                overlays.sync_countdown_template().await?;
+                overlays.forget_countdown_template();
                 overlays.request_pass();
             }
             // Episode overlays drawn with it are drawn again; their pushes
@@ -2046,7 +2101,7 @@ impl AppUseCase {
         match shape {
             Some(OverlayTemplateShape::Poster) if deleted => {
                 // A deleted countdown template leaves the built-in one drawn.
-                overlays.sync_countdown_template().await?;
+                overlays.forget_countdown_template();
                 overlays.request_pass();
             }
             // Libraries that used it draw the built-in episode template.
@@ -2147,12 +2202,14 @@ impl AppUseCase {
             None => sample_ratings(),
         };
         let values = fields.with_ratings(&ratings).template_values();
+        let countdown_svg = overlays.current_countdown_template().await?;
         let image = overlays
             .engine
             .render_preview(PosterOverlayPreviewRequest {
                 background,
                 layer_only,
                 template_svg: svg.to_string(),
+                countdown_svg,
                 values,
                 shape: OverlayTemplateShape::Poster,
             })
@@ -2264,12 +2321,17 @@ impl AppUseCase {
     }
 
     /// What every overlay pass reads once before it starts: the facets
-    /// turned off for the instance, and whether countdowns are drawn. They
-    /// are when the overlay settings show dates and lifecycle is on;
-    /// otherwise no date is read.
+    /// turned off for the instance, whether countdowns are drawn, and the
+    /// countdown template. Countdowns are drawn when the overlay settings
+    /// show dates and lifecycle is on; otherwise no date is read. The
+    /// settings are read once for both.
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
+        let overlays = self.require_poster_overlays()?;
         let excluded_facets = self.overlay_excluded_facets().await?;
-        let shows_dates = self.posters_show_lifecycle_deletion_dates().await?;
+        let settings = overlays.repository.get_settings().await?;
+        let shows_dates =
+            settings.show_deletion_dates && self.load_lifecycle_gates().await?.enabled();
+        let countdown = overlays.countdown_template_for(&settings).await?;
         let (deletion_dates, item_badges) = if shows_dates {
             let candidates = self.services.customization.lifecycle_evaluation.clone();
             (
@@ -2289,6 +2351,7 @@ impl AppUseCase {
             deletion_dates,
             now: None,
             item_badges,
+            countdown,
         })
     }
 }

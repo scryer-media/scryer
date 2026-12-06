@@ -145,12 +145,14 @@ impl OverlayTemplateShape {
         }
     }
 
-    /// The shape of a stored value; anything else is a poster template, as
-    /// every template was before episode templates.
-    pub fn from_stored(value: &str) -> Self {
+    /// The shape of a stored value, or `None` for a value no release writes.
+    /// Templates from before episode templates were given `poster` by the
+    /// column default.
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
-            "episode" => Self::Episode,
-            _ => Self::Poster,
+            "poster" => Some(Self::Poster),
+            "episode" => Some(Self::Episode),
+            _ => None,
         }
     }
 }
@@ -433,6 +435,11 @@ pub struct PageDeletionDates {
 }
 
 /// The dates lifecycle rules will delete titles on, for countdown badges.
+///
+/// Every method is required: each answers a different question with its own
+/// narrow read, and none can be derived from another without reading more
+/// than it needs (dated titles from title dates alone would miss titles dated
+/// only by a season or an episode).
 #[async_trait]
 pub trait PosterOverlayDeletionDates: Send + Sync {
     /// The earliest date a rule will delete each of `title_ids` as a whole,
@@ -446,22 +453,11 @@ pub trait PosterOverlayDeletionDates: Send + Sync {
     /// [`Self::title_deletion_dates`] for one page, with the rows it was
     /// read from when the source has them, so the page's season and episode
     /// badges are planned without reading the dates again.
-    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates> {
-        Ok(PageDeletionDates {
-            titles: self.title_deletion_dates(title_ids).await?,
-            rows: None,
-        })
-    }
+    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates>;
 
     /// Of `title_ids`, those with any dated subject (the title, a season or
     /// an episode).
-    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
-        let read = self.page_deletion_dates(title_ids).await?;
-        Ok(match read.rows {
-            Some(rows) => rows.iter().map(|row| row.title_id.clone()).collect(),
-            None => read.titles.into_keys().collect(),
-        })
-    }
+    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>>;
 
     /// The titles with any dated subject (the title, a season or an
     /// episode), as `(rule set id, title id)` keyset-paged in that order. A
@@ -940,8 +936,7 @@ pub struct PosterOverlayRenderRequest {
 
 #[derive(Clone, Debug)]
 pub struct PosterOverlayRendered {
-    /// AVIF bytes for every variant the UI serves; empty when AVIF is off,
-    /// and the plain poster is served instead.
+    /// AVIF bytes for every variant the UI serves.
     pub variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     /// Identity of the composed poster's pixels.
     pub output_hash: String,
@@ -977,12 +972,15 @@ pub enum PushComposeSource {
 }
 
 /// A pushed title poster: `template_svg` drawn with `values`, which carry
-/// the countdown when the title has one. The built-in countdown is added
-/// when the template does not draw the lifecycle fields itself.
+/// the countdown when the title has one. `countdown_svg` is added when the
+/// template does not draw the lifecycle fields itself.
 #[derive(Clone, Debug)]
 pub struct PushComposeRequest {
     pub source: PushComposeSource,
     pub template_svg: String,
+    /// The countdown template the overlay settings choose, as the pass
+    /// resolved it.
+    pub countdown_svg: Arc<str>,
     pub values: std::collections::BTreeMap<&'static str, String>,
 }
 
@@ -1016,6 +1014,10 @@ pub struct PosterOverlayPreviewRequest {
     /// Draw the template alone on a transparent WebP, ignoring `background`.
     pub layer_only: bool,
     pub template_svg: String,
+    /// The countdown drawn over a dated template that shows no lifecycle
+    /// field itself: the one the overlay settings choose for a poster
+    /// template, the built-in landscape one for an episode template.
+    pub countdown_svg: Arc<str>,
     pub values: std::collections::BTreeMap<&'static str, String>,
     /// Portrait for a poster template, landscape for an episode template.
     pub shape: OverlayTemplateShape,
@@ -1379,14 +1381,10 @@ pub trait PosterOverlayEngine: Send + Sync {
     fn builtin_template(&self) -> &'static str;
     /// A built-in deletion countdown on its own.
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str;
-    /// The deletion countdown drawn on its own over the pushed poster of a
-    /// title whose library has overlays off, over a template that draws no
-    /// lifecycle field, and on season badges: the template the overlay
-    /// settings choose, or the built-in one.
-    fn countdown_template(&self) -> Arc<str>;
-    /// Draw `svg` as the countdown from now on; `None` restores the built-in
-    /// one.
-    fn set_countdown_template(&self, svg: Option<&str>);
+    /// The deletion countdown episode title cards get, one line that reads
+    /// on a small card. Portrait images get the countdown the overlay
+    /// settings choose.
+    fn landscape_countdown_template(&self) -> &'static str;
     /// CPU work off the artwork pool, for a request: a dated title poster as
     /// Scryer shows it, which is the pushed copy made `variant`'s width.
     /// Never written to disk.
@@ -1395,15 +1393,16 @@ pub trait PosterOverlayEngine: Send + Sync {
         request: PushComposeRequest,
         variant: PosterOverlayVariant,
     ) -> AppResult<PosterOverlayLayerImage>;
-    /// CPU work off the artwork pool, for a request: the countdown a badge
-    /// of `shape` gets, alone on a transparent PNG for an image of `width`
-    /// x `height`. Never written to disk.
+    /// CPU work off the artwork pool, for a request: `countdown_svg`, the
+    /// countdown a badge of `shape` gets, alone on a transparent PNG for an
+    /// image of `width` x `height`. Never written to disk.
     async fn render_countdown_layer(
         &self,
         countdown: OverlayCountdown,
         shape: PushShape,
         width: u32,
         height: u32,
+        countdown_svg: Arc<str>,
     ) -> AppResult<PosterOverlayLayerImage>;
 }
 
@@ -1433,11 +1432,21 @@ pub struct ItemBadgeRenderRequest {
     /// with the episode's badge fields, for a dated episode drawn from its
     /// plain master in one pass.
     pub template: Option<ItemBadgeTemplate>,
-    pub countdown: Option<OverlayCountdown>,
+    pub countdown: Option<ItemBadgeCountdown>,
     pub shape: PushShape,
     /// Written into the copy's metadata marker; `None` leaves the marker
     /// out, as for a plain episode master put back on a server.
     pub input_hash: Option<String>,
+}
+
+/// A badge's countdown and the template it is drawn with: the one the
+/// overlay settings choose on a portrait image, the built-in landscape one
+/// on an episode title card. Drawn only where the episode template shows no
+/// lifecycle field itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemBadgeCountdown {
+    pub countdown: OverlayCountdown,
+    pub template: Arc<str>,
 }
 
 /// The episode template and the badge fields it is drawn with.

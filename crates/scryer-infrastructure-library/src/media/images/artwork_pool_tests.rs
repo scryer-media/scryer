@@ -5,15 +5,16 @@
 use image::ImageEncoder;
 use scryer_application::TitleImageProcessor;
 
+use super::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
 use super::pixels;
-use super::processor::{AVIF_QUALITY, AVIF_SPEED, HttpTitleImageProcessor};
+use super::processor::HttpTitleImageProcessor;
 use crate::media::overlays::encode_master;
 use scryer_image_processing::Rgba8;
 
 /// `image` as artwork AVIF, the encode title images and overlay renders call.
 fn encode_artwork_avif(image: &image::RgbaImage) -> scryer_application::AppResult<Vec<u8>> {
     let picture = Rgba8::from_vec(image.width(), image.height(), image.as_raw().clone()).unwrap();
-    pixels::encode_avif(picture.view(), AVIF_SPEED, AVIF_QUALITY)
+    pixels::encode_avif(picture.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
 }
 
 fn card(width: u32, height: u32) -> image::RgbaImage {
@@ -39,7 +40,7 @@ fn placement() -> (bool, usize, bool) {
 /// succeeds at the end proves no path created the global pool.
 #[tokio::test]
 async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
-    let processor = HttpTitleImageProcessor::new_for_tests(true);
+    let processor = HttpTitleImageProcessor::new_for_tests();
     let threads = processor.workers();
 
     // Cached JPEG proxy: decode, resize and a lossy WebP on the pool.

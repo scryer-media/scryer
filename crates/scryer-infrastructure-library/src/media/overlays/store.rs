@@ -151,8 +151,18 @@ fn is_remote_url(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
 }
 
+/// The presented poster route a title shows while it carries an overlay
+/// copy, built by the owner of title image URLs. `version` is a presented
+/// overlay version: hex, at most the route's 16 characters, so it is used as
+/// is. Stored without the base path, like every local poster path.
 fn overlay_poster_path(title_id: &str, version: &str) -> String {
-    format!("/images/titles/{title_id}/poster/{PRESENTED_VARIANT}?v={version}")
+    synthesize_local_title_image_url(
+        "",
+        title_id,
+        TitleImageKind::Poster,
+        PRESENTED_VARIANT,
+        version,
+    )
 }
 
 /// An episode as the preview names it: the series, then `S01E02` where the
@@ -174,13 +184,39 @@ fn episode_preview_name(series: &str, season: Option<&str>, episode: Option<&str
     }
 }
 
+/// A stored template shape. A value no release writes is an error rather
+/// than a guess, so a template is never drawn on the wrong kind of image.
+fn template_shape(value: &str) -> AppResult<OverlayTemplateShape> {
+    OverlayTemplateShape::parse(value).ok_or_else(|| {
+        scryer_application::AppError::Repository(format!(
+            "unknown poster_overlay_templates.shape {value}"
+        ))
+    })
+}
+
+/// A stored `poster_overlay_item_state.entity_kind`. A value no release
+/// writes is an error rather than counted or badged as some other kind.
+fn item_kind(value: &str) -> AppResult<ItemArtworkKind> {
+    ItemArtworkKind::parse(value).ok_or_else(|| {
+        scryer_application::AppError::Repository(format!(
+            "unknown poster overlay item kind {value}"
+        ))
+    })
+}
+
+/// A stored pushed format. Older releases stored formats that are no longer
+/// pushed; those read as no remembered format, so the next push picks one.
+fn stored_push_format(value: Option<String>) -> Option<PushImageFormat> {
+    value.as_deref().and_then(PushImageFormat::parse)
+}
+
 fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
     Ok(PosterOverlayTemplate {
         id: row.text("id")?,
         name: row.text("name")?,
         svg: row.text("svg")?,
         content_hash: row.text("content_hash")?,
-        shape: OverlayTemplateShape::from_stored(&row.text("shape")?),
+        shape: template_shape(&row.text("shape")?)?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
@@ -213,10 +249,7 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         provider_item_id: row.text("provider_item_id")?,
         pushed_input_hash: row.opt_text("pushed_input_hash")?,
         pushed_countdown: row.bool("pushed_countdown")?,
-        pushed_format: row
-            .opt_text("pushed_format")?
-            .as_deref()
-            .and_then(PushImageFormat::parse),
+        pushed_format: stored_push_format(row.opt_text("pushed_format")?),
         pushed_bytes_hash: row.opt_text("pushed_bytes_hash")?,
         pushed_thumb: row.opt_text("pushed_thumb")?,
         pushed_at: row.opt_timestamp("pushed_at")?,
@@ -242,11 +275,7 @@ fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
     let kind = row.text("entity_kind")?;
     Ok(ItemArtworkState {
         connection_id: row.text("connection_id")?,
-        entity_kind: ItemArtworkKind::parse(&kind).ok_or_else(|| {
-            scryer_application::AppError::Repository(format!(
-                "unknown poster overlay item kind {kind}"
-            ))
-        })?,
+        entity_kind: item_kind(&kind)?,
         entity_id: row.text("entity_id")?,
         title_id: row.text("title_id")?,
         provider_item_id: row.opt_text("provider_item_id")?,
@@ -254,10 +283,7 @@ fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
         original_digest: row.opt_text("original_digest")?,
         original_format: row.opt_text("original_format")?,
         state_key: row.opt_text("state_key")?,
-        pushed_format: row
-            .opt_text("pushed_format")?
-            .as_deref()
-            .and_then(PushImageFormat::parse),
+        pushed_format: stored_push_format(row.opt_text("pushed_format")?),
         pushed_bytes_digest: row.opt_text("pushed_bytes_digest")?,
         pushed_tag: row.opt_text("pushed_tag")?,
         skip_reason: row.opt_text("skip_reason")?,
@@ -412,6 +438,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
             },
             show_deletion_dates: row.bool("show_deletion_dates")?,
             countdown_template_id: row.opt_text("countdown_template_id")?,
+            // An unknown style reads back as the default corner ribbon, as
+            // the column's migration documents: the style only picks a
+            // built-in look, so a fallback draws nothing wrong.
             countdown_style: row
                 .opt_text("countdown_style")?
                 .as_deref()
@@ -2154,10 +2183,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             Ok(PosterPushConnection {
                 connection_id: row.text("connection_id")?,
                 enabled: row.bool("enabled")?,
-                format: row
-                    .opt_text("push_format")?
-                    .as_deref()
-                    .and_then(PushImageFormat::parse),
+                format: stored_push_format(row.opt_text("push_format")?),
             })
         })
         .collect()
@@ -2599,7 +2625,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let kind = row.text("entity_kind")?;
             Ok(ItemBadgeCounts {
                 connection_id: row.text("connection_id")?,
-                kind: ItemArtworkKind::parse(&kind).unwrap_or_default(),
+                kind: item_kind(&kind)?,
                 badged: row.i64("badged")?,
                 unsupported: row.i64("unsupported")?,
                 skipped: row.i64("skipped")?,
@@ -3022,5 +3048,55 @@ impl PosterOverlayRepository for PosterOverlayStore {
         )
         .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod decode_tests {
+    use super::*;
+
+    #[test]
+    fn the_overlay_poster_route_is_the_presented_poster_route() {
+        assert_eq!(
+            overlay_poster_path("title-1", "0123456789abcdef"),
+            "/images/titles/title-1/poster/w250?v=0123456789abcdef"
+        );
+    }
+
+    /// The column's CHECK keeps other values out of a migrated database, so
+    /// the decode is tested directly.
+    #[test]
+    fn an_unknown_stored_template_shape_is_an_error() {
+        assert_eq!(
+            template_shape("poster").unwrap(),
+            OverlayTemplateShape::Poster
+        );
+        assert_eq!(
+            template_shape("episode").unwrap(),
+            OverlayTemplateShape::Episode
+        );
+        for stored in ["landscape", "", "Episode"] {
+            assert!(
+                matches!(
+                    template_shape(stored),
+                    Err(scryer_application::AppError::Repository(_))
+                ),
+                "{stored}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_retired_stored_push_format_reads_as_none() {
+        for retired in ["avif", "webp_lossless", "jpeg"] {
+            assert_eq!(stored_push_format(Some(retired.into())), None, "{retired}");
+        }
+        assert_eq!(stored_push_format(None), None);
+        for format in [PushImageFormat::Webp, PushImageFormat::Png] {
+            assert_eq!(
+                stored_push_format(Some(format.as_str().into())),
+                Some(format)
+            );
+        }
     }
 }

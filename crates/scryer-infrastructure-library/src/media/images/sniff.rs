@@ -1,25 +1,7 @@
 //! Which format artwork is, from its magic bytes alone. Each decoder reads
 //! its own header and refuses oversized artwork before allocating pixels.
 
-/// A still image format [`sniff`] recognises.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ImageFormat {
-    Jpeg,
-    Png,
-    Webp,
-    Avif,
-}
-
-impl ImageFormat {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Jpeg => "jpeg",
-            Self::Png => "png",
-            Self::Webp => "webp",
-            Self::Avif => "avif",
-        }
-    }
-}
+pub(crate) use scryer_application::ImageFormat;
 
 /// The format `bytes` start with, or `None` for anything else. AVIF is
 /// recognised by an `avif` or `avis` brand anywhere among the `ftyp` box's

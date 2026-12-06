@@ -74,7 +74,7 @@ fn sizes(w: u32, h: u32) -> [(u32, u32); 6] {
 /// reference.
 #[test]
 fn fixed_point_stays_within_a_level_of_the_f64_reference() {
-    use super::lanczos_fixed;
+    use super::artwork::resize_many;
     let opaque = [
         ("opaque", picture(203, 157, |_, _| 255)),
         ("tiny", picture(5, 3, |_, _| 255)),
@@ -91,7 +91,7 @@ fn fixed_point_stays_within_a_level_of_the_f64_reference() {
         let view = Rgba8View::new(w, h, source.as_raw()).unwrap();
         let mut sizes = sizes(w, h).to_vec();
         sizes.push((w / 29 + 1, h / 29 + 1));
-        for (size, new) in sizes.iter().zip(lanczos_fixed::resize_many(view, &sizes)) {
+        for (size, new) in sizes.iter().zip(resize_many(view, &sizes).unwrap()) {
             let reference = lanczos3_gamma(view, *size);
             let off = largest_difference(&reference, new.as_bytes());
             assert!(off <= 1, "{name} {size:?}: {off}");
