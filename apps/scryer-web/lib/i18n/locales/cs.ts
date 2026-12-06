@@ -4448,6 +4448,11 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "Čeká na volný worker.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Čeká na worker s kodérem profilu.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
+  "transcoding.job.reason.waitingForNewerWorker": "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
+  "transcoding.job.reason.attachmentsLost": "Zakódovanému souboru chybí přílohy, které má zdroj.",
+  "transcoding.job.reason.guardBitDepth": "Kodér nedokáže pro tento zdroj zapsat bitovou hloubku z profilu.",
+  "transcoding.job.reason.guardFilter": "FFmpeg na workeru nemá filtr, který kódování potřebuje.",
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",

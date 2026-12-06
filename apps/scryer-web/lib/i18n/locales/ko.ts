@@ -7445,6 +7445,11 @@ const ko: LocaleDictionary = {
     "비어 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForCapableWorker":
     "프로필의 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForNewerWorker": "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.attachmentsLost": "인코딩된 파일에 소스에 있는 첨부 파일이 없습니다.",
+  "transcoding.job.reason.guardBitDepth": "인코더가 이 소스에 대해 프로필의 비트 심도를 쓸 수 없습니다.",
+  "transcoding.job.reason.guardFilter": "워커의 ffmpeg에 인코딩에 필요한 필터가 없습니다.",
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",

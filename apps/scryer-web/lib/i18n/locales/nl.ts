@@ -7542,6 +7542,11 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "Wacht op een vrije worker.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Wacht op een worker met de encoder van het profiel.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "Wacht op een worker waarvan de encoder 10-bits video schrijft.",
+  "transcoding.job.reason.waitingForNewerWorker": "Wacht op een worker die nieuw genoeg is om deze taak uit te voeren.",
+  "transcoding.job.reason.attachmentsLost": "Het gecodeerde bestand mist bijlagen die de bron wel heeft.",
+  "transcoding.job.reason.guardBitDepth": "De encoder kan de bitdiepte van het profiel voor deze bron niet schrijven.",
+  "transcoding.job.reason.guardFilter": "De ffmpeg van de worker mist een filter dat de codering nodig heeft.",
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",

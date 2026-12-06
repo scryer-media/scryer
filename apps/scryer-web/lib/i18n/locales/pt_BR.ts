@@ -7663,6 +7663,11 @@ const pt_BR: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "Aguardando um worker livre.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Aguardando um worker que tenha o codificador do perfil.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "Aguardando um worker cujo codificador grave vídeo de 10 bits.",
+  "transcoding.job.reason.waitingForNewerWorker": "Aguardando um worker recente o bastante para executar esta tarefa.",
+  "transcoding.job.reason.attachmentsLost": "O arquivo codificado não tem anexos que a origem tem.",
+  "transcoding.job.reason.guardBitDepth": "O codificador não consegue gravar a profundidade de bits do perfil para esta origem.",
+  "transcoding.job.reason.guardFilter": "O ffmpeg do worker não tem um filtro de que a codificação precisa.",
   "transcoding.job.reason.waitingInQueue": "Aguardando tarefas anteriores.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Aguardando seu worker se reconectar.",

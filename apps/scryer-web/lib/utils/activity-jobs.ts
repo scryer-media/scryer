@@ -557,6 +557,15 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.waitingForFreeWorker",
   TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER:
     "transcoding.job.reason.waitingForCapableWorker",
+  TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER:
+    "transcoding.job.reason.waitingForTenBitEncoder",
+  TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER:
+    "transcoding.job.reason.waitingForNewerWorker",
+  TRANSCODE_JOB_ATTACHMENTS_LOST: "transcoding.job.reason.attachmentsLost",
+  // A run the worker refused under one of these pass-builder guards records
+  // the guard's code as its outcome.
+  GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
+  GUARD_FILTER: "transcoding.job.reason.guardFilter",
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",

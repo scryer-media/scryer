@@ -404,6 +404,15 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_CHANGED"),
     "transcoding.job.reason.sourceChanged",
   );
+  // A pass the worker refused under a named guard ends on the guard's code.
+  assert.equal(
+    jobRunOutcomeKey("GUARD_BIT_DEPTH"),
+    "transcoding.job.reason.guardBitDepth",
+  );
+  assert.equal(
+    jobRunOutcomeKey("GUARD_FILTER"),
+    "transcoding.job.reason.guardFilter",
+  );
 });
 
 test("a transcode run says how it reads its source and why it fell back", () => {

@@ -7599,6 +7599,11 @@ const ja: LocaleDictionary = {
     "空いているワーカーを待っています。",
   "transcoding.job.reason.waitingForCapableWorker":
     "プロファイルのエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForTenBitEncoder": "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForNewerWorker": "このジョブを実行できる新しいワーカーを待っています。",
+  "transcoding.job.reason.attachmentsLost": "エンコードしたファイルに、ソースにある添付ファイルがありません。",
+  "transcoding.job.reason.guardBitDepth": "エンコーダーはこのソースに対してプロファイルのビット深度を書き出せません。",
+  "transcoding.job.reason.guardFilter": "ワーカーの ffmpeg に、エンコードに必要なフィルターがありません。",
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",

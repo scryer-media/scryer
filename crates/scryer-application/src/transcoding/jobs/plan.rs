@@ -9,6 +9,7 @@
 //! name, never dropped quietly.
 
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
+use scryer_transcode_command::codes as command_codes;
 use serde::{Deserialize, Serialize};
 
 use super::refusal;
@@ -19,7 +20,9 @@ use crate::transcode_profiles::{
     TranscodeQualityPreset, TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
 };
 use crate::transcoding::workers::WorkerCheckIn;
+use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
 use crate::{AppError, AppResult, RefusalFact};
+use std::collections::BTreeMap;
 
 /// A source container a pass reads, by the demuxer it pins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -318,6 +321,24 @@ pub struct PlannedVideo {
     pub colour: Option<PlannedColour>,
     #[serde(default)]
     pub hdr: Option<PlannedHdr>,
+    /// The depth the encode writes. Plans stored before it was kept encode
+    /// at the source's depth.
+    #[serde(default)]
+    pub bit_depth: PlannedBitDepth,
+    /// The source video's bit depth, when the analysis read it.
+    #[serde(default)]
+    pub source_bit_depth: Option<u8>,
+}
+
+/// The bit depth a pass encodes at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedBitDepth {
+    /// The source's own depth; nothing is converted.
+    #[default]
+    Source,
+    Eight,
+    Ten,
 }
 
 /// A source stream the pass writes beside the encoded video.
@@ -342,6 +363,11 @@ pub struct TranscodePlan {
     pub video: Option<PlannedVideo>,
     #[serde(default)]
     pub tracks: Vec<PlannedTrack>,
+    /// How many attached files (fonts and the like) the side stream must
+    /// carry: the source's attachments. A pass that ends with another count
+    /// fails its run.
+    #[serde(default)]
+    pub attachments: u32,
 }
 
 /// The video encode of a pass, its encoder chosen.
@@ -359,6 +385,12 @@ pub struct PassVideo {
     pub colour: Option<PlannedColour>,
     #[serde(default)]
     pub hdr: Option<PlannedHdr>,
+    #[serde(default)]
+    pub bit_depth: PlannedBitDepth,
+    /// The source stream encoded, by its index among all the source's
+    /// streams; `None` leaves the worker to find the main video.
+    #[serde(default)]
+    pub stream: Option<u32>,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -371,6 +403,38 @@ pub struct TranscodePass {
     pub video: Option<PassVideo>,
     #[serde(default)]
     pub tracks: Vec<PlannedTrack>,
+    /// Copy the source's attachments into the side stream.
+    #[serde(default)]
+    pub attachments: bool,
+}
+
+impl TranscodePass {
+    /// The pass as a worker that does not read the newer pass fields gets
+    /// it: the video stream is left for the worker to find. A plan that
+    /// needs one of those fields (see [`needs_newer_pass_fields`]) is never
+    /// given to such a worker.
+    pub fn for_older_worker(mut self) -> Self {
+        if let Some(video) = &mut self.video {
+            video.stream = None;
+        }
+        self
+    }
+}
+
+/// Whether the plan needs pass fields an older worker ignores without
+/// saying so: a bit depth other than the source's, or attachments.
+pub fn needs_newer_pass_fields(plan: &TranscodePlan) -> bool {
+    plan.attachments > 0
+        || plan
+            .video
+            .as_ref()
+            .is_some_and(|video| video.bit_depth != PlannedBitDepth::Source)
+}
+
+/// Whether a worker reads the newer pass fields. No check-in field reports
+/// that yet, so no worker is known to.
+pub fn worker_reads_newer_pass_fields(_check_in: &WorkerCheckIn) -> bool {
+    false
 }
 
 fn unsupported(setting: &str) -> AppError {
@@ -414,21 +478,22 @@ pub fn compose(
                 "The media file's container is not one a transcode reads.",
             )
         })?;
-    if !source.attachments.is_empty() {
-        // The worker's side stream carries no attachments, so the join has
-        // none to copy; refusing keeps fonts from being dropped silently.
-        return Err(AppError::validation_refused(
-            refusal::SOURCE_ATTACHMENTS_UNSUPPORTED,
-            "The media file has attached files, which a transcode cannot copy yet.",
-        ));
-    }
+    let attachments = u32::try_from(source.attachments.len()).map_err(|_| {
+        AppError::validation_refused(
+            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            "The media file has more attachments than a transcode reads.",
+        )
+    })?;
     let main_video = main_video_index(source);
     let mut tracks = Vec::new();
     let mut video = None;
     for (index, stream) in source.streams.iter().enumerate() {
         let index = stream_index(index)?;
         match stream.kind {
-            StreamKind::Video if is_attached_picture(stream) => {}
+            // Cover art is kept as it is.
+            StreamKind::Video if is_attached_picture(stream) => {
+                tracks.push(PlannedTrack::Copy { stream: index })
+            }
             StreamKind::Video if Some(index) == main_video => match &profile.video {
                 Some(settings) => video = Some(plan_video(index, stream, settings, source)?),
                 None => tracks.push(PlannedTrack::Copy { stream: index }),
@@ -446,10 +511,21 @@ pub fn compose(
             "The media file has no stream a transcode can write.",
         ));
     }
+    if attachments > 0 && tracks.is_empty() {
+        // Attachments travel in the side stream, which a pass writes only
+        // when it has a track beside the video; the pass builder refuses
+        // the pass otherwise.
+        return Err(AppError::validation_refused_with_facts(
+            refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
+            "The media file has attachments but no audio or subtitle track to carry them beside the video.",
+            vec![RefusalFact::new(refusal::GUARD_FACT, command_codes::BOUNDS)],
+        ));
+    }
     Ok(TranscodePlan {
         source_format,
         video,
         tracks,
+        attachments,
     })
 }
 
@@ -511,14 +587,31 @@ fn plan_video(
     }
     // A pass encodes at the source's own bit depth: it sets no pixel
     // format, so a depth the source does not have cannot be produced yet.
-    let source_depth = stream.metadata.bit_depth;
-    let depth_unmet = match settings.bit_depth {
-        TranscodeBitDepth::Eight => source_depth.is_some_and(|depth| depth > 8),
-        TranscodeBitDepth::Ten => source_depth.is_some_and(|depth| depth < 10),
-        TranscodeBitDepth::SameAsSource => false,
+    let source_bit_depth = stream
+        .metadata
+        .bit_depth
+        .and_then(|depth| u8::try_from(depth).ok())
+        .filter(|depth| *depth > 0);
+    let bit_depth = match settings.bit_depth {
+        // A 10-bit source is already at the depth asked for.
+        TranscodeBitDepth::Ten if source_bit_depth == Some(10) => PlannedBitDepth::Source,
+        TranscodeBitDepth::Ten => PlannedBitDepth::Ten,
+        TranscodeBitDepth::SameAsSource => PlannedBitDepth::Source,
+        // An 8-bit source, or one whose depth was not read, is encoded at
+        // its own depth; only a deeper one is cut to 8 bits.
+        TranscodeBitDepth::Eight if source_bit_depth.is_some_and(|depth| depth > 8) => {
+            PlannedBitDepth::Eight
+        }
+        TranscodeBitDepth::Eight => PlannedBitDepth::Source,
     };
-    if depth_unmet {
-        return Err(unsupported("video.bitDepth"));
+    // The pass builder makes 8-bit output only of a picture it is told is
+    // SDR; an HDR picture cut to 8 bits is refused there, so it is refused
+    // here by the same code.
+    if bit_depth == PlannedBitDepth::Eight
+        && (is_hdr
+            || colour_of(stream).and_then(|colour| colour.transfer) != Some(PlannedTransfer::Bt709))
+    {
+        return Err(bit_depth_refused());
     }
     let mut planned = PlannedVideo {
         stream: index,
@@ -546,6 +639,8 @@ fn plan_video(
             .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok()),
         colour: colour_of(stream),
         hdr: is_hdr.then(|| hdr_of(stream)).flatten(),
+        bit_depth,
+        source_bit_depth,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -617,7 +712,28 @@ fn plan_video(
             }
         }
     }
+    // 8-bit output is made by software encoders only.
+    if planned.bit_depth == PlannedBitDepth::Eight
+        && (settings.hardware == TranscodeHardware::GpuOnly
+            || planned
+                .pinned_encoder
+                .is_some_and(|encoder| !encoder.is_software()))
+    {
+        return Err(bit_depth_refused());
+    }
     Ok(planned)
+}
+
+/// The bit depth the pass builder refuses, by its own guard code.
+fn bit_depth_refused() -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::SETTING_UNSUPPORTED,
+        "8-bit output is made only by a software encoder, of a picture that is not HDR.",
+        vec![
+            RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
+            RefusalFact::new(refusal::GUARD_FACT, command_codes::BIT_DEPTH),
+        ],
+    )
 }
 
 fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
@@ -900,23 +1016,73 @@ fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
     }
 }
 
+/// The bit depths each of a worker's video encoders writes, by ffmpeg name,
+/// as its capabilities list them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EncoderDepths(BTreeMap<String, Vec<u8>>);
+
+impl EncoderDepths {
+    pub fn from_capabilities(capabilities: &WorkerFfmpegCapabilities) -> Self {
+        Self(
+            capabilities
+                .video_encoders
+                .iter()
+                .map(|detail| (detail.name.clone(), detail.bit_depths.clone()))
+                .collect(),
+        )
+    }
+
+    fn writes(&self, encoder: PlannedEncoder, depth: u8) -> bool {
+        self.0
+            .get(encoder.ffmpeg_name())
+            .is_some_and(|depths| depths.contains(&depth))
+    }
+}
+
+/// The depth beyond 8 bits an encoder must list to run the video: 10 when
+/// the plan asks for it, or when it keeps a deeper source's depth.
+pub fn deep_depth_needed(video: &PlannedVideo) -> Option<u8> {
+    match video.bit_depth {
+        PlannedBitDepth::Ten => Some(10),
+        PlannedBitDepth::Source if video.source_bit_depth.is_some_and(|depth| depth > 8) => {
+            Some(10)
+        }
+        PlannedBitDepth::Source | PlannedBitDepth::Eight => None,
+    }
+}
+
 /// The encoder a worker would run the plan's video on, or `None` when it
 /// cannot run it. A plan with no video encode runs anywhere, except on a
 /// worker that takes hardware jobs only.
+///
+/// `depths` are what the worker's encoders list; a worker that reported
+/// none passes an empty set. `None` leaves the bit depth out of the choice,
+/// to tell a worker that lacks only the depth from one that cannot run the
+/// encoder at all.
 pub fn choose_encoder(
     plan: &TranscodePlan,
     check_in: &WorkerCheckIn,
+    depths: Option<&EncoderDepths>,
 ) -> Option<Option<PlannedEncoder>> {
     let Some(video) = &plan.video else {
         return (!check_in.hardware_only).then_some(None);
     };
+    let deep = deep_depth_needed(video);
+    let depth_fits = |encoder: PlannedEncoder| {
+        (video.bit_depth != PlannedBitDepth::Eight || encoder.is_software())
+            && match (deep, depths) {
+                (Some(depth), Some(depths)) => depths.writes(encoder, depth),
+                _ => true,
+            }
+    };
     if let Some(pinned) = video.pinned_encoder {
-        return worker_offers(check_in, pinned).then_some(Some(pinned));
+        return (worker_offers(check_in, pinned) && depth_fits(pinned)).then_some(Some(pinned));
     }
     let wanted = |encoder: &PlannedEncoder| {
         encoder.format() == video.format
             && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
             && worker_offers(check_in, *encoder)
+            && depth_fits(*encoder)
     };
     let hardware = || {
         PlannedEncoder::HARDWARE_ORDER
@@ -956,11 +1122,14 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
             hdr: video
                 .hdr
                 .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
+            bit_depth: video.bit_depth,
+            stream: Some(video.stream),
         });
     TranscodePass {
         source_format: plan.source_format,
         video,
         tracks: plan.tracks.clone(),
+        attachments: plan.attachments > 0,
     }
 }
 
@@ -1203,60 +1372,220 @@ mod tests {
         source(streams)
     }
 
-    #[test]
-    fn a_bit_depth_the_source_does_not_have_is_refused_by_setting() {
-        let audio = crate::transcode_profiles::tests::simple_audio();
-        for (depth, setting, refused) in [
-            (Some(8), TranscodeBitDepth::Ten, true),
-            (Some(10), TranscodeBitDepth::Ten, false),
-            (Some(10), TranscodeBitDepth::Eight, true),
-            (Some(8), TranscodeBitDepth::Eight, false),
-            (Some(8), TranscodeBitDepth::SameAsSource, false),
-            (None, TranscodeBitDepth::Ten, false),
-        ] {
-            let mut video = intermediate_video();
-            video.bit_depth = setting;
-            let result = compose(
-                &profile(video, audio.clone()),
-                &source(vec![video_stream(depth), audio_stream(None)]),
-                &[],
-            );
-            match result {
-                Err(error) if refused => {
-                    let (reason, facts) = refused_setting(error);
-                    assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
-                    assert!(
-                        facts.iter().any(|fact| fact.contains("video.bitDepth")),
-                        "{facts:?}"
-                    );
-                }
-                Ok(_) if !refused => {}
-                other => panic!("{depth:?} {setting:?}: {other:?}"),
-            }
-        }
+    fn planned_depth(
+        depth: Option<i32>,
+        transfer: Option<u32>,
+        setting: TranscodeBitDepth,
+        hardware: TranscodeHardware,
+    ) -> AppResult<PlannedVideo> {
+        let mut video = intermediate_video();
+        video.bit_depth = setting;
+        video.hardware = hardware;
+        let mut stream = video_stream(depth);
+        stream.metadata.color.transfer = transfer;
+        compose(
+            &profile(video, crate::transcode_profiles::tests::simple_audio()),
+            &source(vec![stream, audio_stream(None)]),
+            &[],
+        )
+        .map(|plan| plan.video.expect("the plan encodes video"))
     }
 
     #[test]
-    fn a_source_with_attachments_is_refused_by_code() {
-        let mut source = source_with_languages(&[None]);
-        source.attachments = vec![scryer_media_types::Attachment {
+    fn every_bit_depth_plans_from_every_source_depth() {
+        use PlannedBitDepth as Out;
+        use TranscodeBitDepth as Set;
+        let cpu = TranscodeHardware::CpuOnly;
+        for (depth, setting, planned) in [
+            (Some(8), Set::Ten, Out::Ten),
+            (Some(10), Set::Ten, Out::Source),
+            (None, Set::Ten, Out::Ten),
+            (Some(8), Set::SameAsSource, Out::Source),
+            (Some(10), Set::SameAsSource, Out::Source),
+            (Some(8), Set::Eight, Out::Source),
+            (None, Set::Eight, Out::Source),
+        ] {
+            let video = planned_depth(depth, None, setting, cpu)
+                .unwrap_or_else(|error| panic!("{depth:?} {setting:?}: {error:?}"));
+            assert_eq!(video.bit_depth, planned, "{depth:?} {setting:?}");
+            assert_eq!(video.source_bit_depth, depth.map(|d| d as u8));
+        }
+        // A deeper SDR source is cut to 8 bits by a software encoder.
+        let video = planned_depth(Some(10), Some(1), Set::Eight, cpu).unwrap();
+        assert_eq!(video.bit_depth, Out::Eight);
+        let pass = resolve(
+            &TranscodePlan {
+                source_format: PlannedSourceFormat::Matroska,
+                video: Some(video),
+                tracks: Vec::new(),
+                attachments: 0,
+            },
+            Some(PlannedEncoder::SvtAv1),
+        );
+        assert_eq!(pass.video.unwrap().bit_depth, Out::Eight);
+    }
+
+    #[test]
+    fn eight_bit_output_is_refused_only_where_the_pass_builder_refuses_it() {
+        let refused = |result: AppResult<PlannedVideo>| {
+            let (reason, facts) = refused_setting(result.expect_err("refused"));
+            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+            assert!(
+                facts.iter().any(|fact| fact.contains("video.bitDepth")),
+                "{facts:?}"
+            );
+            assert!(
+                facts
+                    .iter()
+                    .any(|fact| fact.contains(command_codes::BIT_DEPTH)),
+                "{facts:?}"
+            );
+        };
+        // An HDR picture, or one not stated SDR, is not cut to 8 bits.
+        refused(planned_depth(
+            Some(10),
+            Some(16),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::CpuOnly,
+        ));
+        refused(planned_depth(
+            Some(10),
+            None,
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::CpuOnly,
+        ));
+        // Hardware encoders do not make 8-bit output.
+        refused(planned_depth(
+            Some(10),
+            Some(1),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::GpuOnly,
+        ));
+        // Preferring a GPU still plans: the choice falls to software.
+        let video = planned_depth(
+            Some(10),
+            Some(1),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::PreferGpu,
+        )
+        .unwrap();
+        assert_eq!(video.bit_depth, PlannedBitDepth::Eight);
+    }
+
+    fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {
+        let mut check_in = WorkerCheckIn::default();
+        check_in.ffmpeg.found = true;
+        check_in.ffmpeg.encoders = encoders.iter().map(|name| name.to_string()).collect();
+        check_in.hardware_encoders_passed = hardware.iter().map(|name| name.to_string()).collect();
+        check_in
+    }
+
+    fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {
+        EncoderDepths(
+            listed
+                .iter()
+                .map(|(name, depths)| (name.to_string(), depths.to_vec()))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn deep_output_needs_an_encoder_that_lists_ten_bits() {
+        let video = planned_depth(
+            Some(8),
+            None,
+            TranscodeBitDepth::Ten,
+            TranscodeHardware::PreferGpu,
+        )
+        .unwrap();
+        let plan = TranscodePlan {
+            source_format: PlannedSourceFormat::Matroska,
+            video: Some(video),
+            tracks: Vec::new(),
+            attachments: 0,
+        };
+        let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
+        // The hardware encoder lists only 8 bits, so the software one runs it.
+        let listed = depths(&[("libsvtav1", &[8, 10]), ("av1_nvenc", &[8])]);
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        // No encoder lists 10 bits, or the worker listed nothing: none runs it.
+        let eight_only = depths(&[("libsvtav1", &[8]), ("av1_nvenc", &[8])]);
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&eight_only)), None);
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&EncoderDepths::default())),
+            None
+        );
+        // Leaving the depth out tells that the encoder itself is offered.
+        assert_eq!(
+            choose_encoder(&plan, &check_in, None),
+            Some(Some(PlannedEncoder::Av1Nvenc))
+        );
+        assert_eq!(
+            resolve(&plan, Some(PlannedEncoder::SvtAv1))
+                .video
+                .unwrap()
+                .bit_depth,
+            PlannedBitDepth::Ten
+        );
+    }
+
+    #[test]
+    fn a_source_with_attachments_plans_to_carry_them() {
+        let attachment = scryer_media_types::Attachment {
             id: "1".into(),
             name: Some("synthetic.ttf".into()),
             media_type: Some("font/ttf".into()),
             size_bytes: 512,
-        }];
-        let error = compose(
+        };
+        let mut with_audio = source_with_languages(&[None]);
+        with_audio.attachments = vec![attachment.clone()];
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let plan = compose(&profile, &with_audio, &[]).unwrap();
+        assert_eq!(plan.attachments, 1);
+        assert!(needs_newer_pass_fields(&plan));
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(pass.attachments);
+        assert_eq!(pass.video.as_ref().and_then(|video| video.stream), Some(0));
+        assert_eq!(pass.for_older_worker().video.unwrap().stream, None);
+
+        // With no track beside the video there is no side stream to carry
+        // them, which the pass builder refuses.
+        let mut video_only = source(vec![video_stream(Some(10))]);
+        video_only.attachments = vec![attachment];
+        let mut no_audio = profile.clone();
+        no_audio.audio = None;
+        let error = compose(&no_audio, &video_only, &[]).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK)
+        );
+    }
+
+    #[test]
+    fn cover_art_is_kept_as_a_side_track() {
+        let mut cover = video_stream(Some(8));
+        cover.metadata.disposition.attached_picture = Some(true);
+        let with_cover = source(vec![video_stream(Some(10)), audio_stream(None), cover]);
+        let plan = compose(
             &profile(
                 intermediate_video(),
                 crate::transcode_profiles::tests::simple_audio(),
             ),
-            &source,
+            &with_cover,
             &[],
         )
-        .unwrap_err();
-        assert_eq!(
-            error.validation_reason(),
-            Some(refusal::SOURCE_ATTACHMENTS_UNSUPPORTED)
+        .unwrap();
+        assert_eq!(plan.video.as_ref().map(|video| video.stream), Some(0));
+        assert!(
+            plan.tracks.contains(&PlannedTrack::Copy { stream: 2 }),
+            "{:?}",
+            plan.tracks
         );
     }
 

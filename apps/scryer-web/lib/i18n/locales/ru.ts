@@ -2117,6 +2117,11 @@ const ru: LocaleDictionary = {
     "Ожидает свободного обработчика.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Ожидает обработчик с кодировщиком профиля.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "Ожидает обработчик, чей кодировщик записывает 10-битное видео.",
+  "transcoding.job.reason.waitingForNewerWorker": "Ожидает обработчик, достаточно новый для этой задачи.",
+  "transcoding.job.reason.attachmentsLost": "В закодированном файле нет вложений, которые есть в источнике.",
+  "transcoding.job.reason.guardBitDepth": "Кодировщик не может записать битовую глубину профиля для этого источника.",
+  "transcoding.job.reason.guardFilter": "В ffmpeg обработчика нет фильтра, нужного для кодирования.",
   "transcoding.job.reason.waitingInQueue":
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":

@@ -7105,6 +7105,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "正在等待空闲的工作节点。",
   "transcoding.job.reason.waitingForCapableWorker":
     "正在等待具备该配置文件编码器的工作节点。",
+  "transcoding.job.reason.waitingForTenBitEncoder": "正在等待编码器能写入 10 位视频的工作节点。",
+  "transcoding.job.reason.waitingForNewerWorker": "正在等待版本足够新、能运行此任务的工作节点。",
+  "transcoding.job.reason.attachmentsLost": "编码后的文件缺少源文件中的附件。",
+  "transcoding.job.reason.guardBitDepth": "编码器无法为此源写入配置文件的位深。",
+  "transcoding.job.reason.guardFilter": "工作节点的 ffmpeg 缺少编码所需的滤镜。",
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",

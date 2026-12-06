@@ -4174,6 +4174,11 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "正在等待閒置的工作節點。",
   "transcoding.job.reason.waitingForCapableWorker":
     "正在等待具備該設定檔編碼器的工作節點。",
+  "transcoding.job.reason.waitingForTenBitEncoder": "正在等待編碼器能寫入 10 位元視訊的工作節點。",
+  "transcoding.job.reason.waitingForNewerWorker": "正在等待版本夠新、能執行此工作的工作節點。",
+  "transcoding.job.reason.attachmentsLost": "編碼後的檔案缺少來源檔案中的附件。",
+  "transcoding.job.reason.guardBitDepth": "編碼器無法為此來源寫入設定檔的位元深度。",
+  "transcoding.job.reason.guardFilter": "工作節點的 ffmpeg 缺少編碼所需的濾鏡。",
   "transcoding.job.reason.waitingInQueue": "正在等待較早的工作。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",

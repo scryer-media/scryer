@@ -60,6 +60,10 @@ pub struct TranscodeQueue {
     /// executor, until the job's next start keeps one on its ledger. Callers
     /// for the same pair share one read.
     proofs: std::sync::Mutex<HashMap<ProofKey, Arc<tokio::sync::OnceCell<TranscodeMappedChoice>>>>,
+    /// The bit depths each worker's encoders list, by worker id, from the
+    /// capabilities its connection's check-in sent. Kept in memory: every
+    /// connection checks in before it is given work.
+    encoder_depths: std::sync::Mutex<HashMap<String, Arc<plan::EncoderDepths>>>,
     /// Holds each proof read open until a test lets it go.
     #[cfg(test)]
     proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
@@ -137,6 +141,34 @@ impl TranscodeQueue {
             .unwrap_or_else(|poison| poison.into_inner());
         proofs.retain(|(job_id, _), _| open.contains_key(job_id));
     }
+
+    /// Keep a worker's encoder depths; rings the dispatcher when they
+    /// changed.
+    pub fn note_encoder_depths(&self, worker_id: &str, depths: plan::EncoderDepths) {
+        let changed = {
+            let mut held = self
+                .encoder_depths
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if held.get(worker_id).is_some_and(|kept| **kept == depths) {
+                false
+            } else {
+                held.insert(worker_id.to_string(), Arc::new(depths));
+                true
+            }
+        };
+        if changed {
+            self.ring();
+        }
+    }
+
+    fn encoder_depths(&self, worker_id: &str) -> Option<Arc<plan::EncoderDepths>> {
+        self.encoder_depths
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .get(worker_id)
+            .cloned()
+    }
 }
 
 #[derive(Default)]
@@ -184,6 +216,7 @@ struct WorkerInputs {
     connected: bool,
     gone: bool,
     check_in: Option<WorkerCheckIn>,
+    depths: Option<Arc<plan::EncoderDepths>>,
 }
 
 #[derive(Clone, Copy)]
@@ -305,6 +338,11 @@ pub struct TranscodePassEnd {
     pub detail: String,
     /// How the pass read its source, when the worker reported it.
     pub source: Option<TranscodeSourceUse>,
+    /// With [`TranscodePassOutcome::Done`] of a pass that carried
+    /// attachments: how many its side stream holds, when it was read.
+    pub attachments: Option<u32>,
+    /// With the guard code for a missing filter: the filter.
+    pub guard_filter: Option<String>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -428,16 +466,69 @@ fn choose_worker<'a>(
     })
 }
 
+/// Guard codes of the pass builder that Activity names on their own.
+const NAMED_GUARDS: &[&str] = &[
+    scryer_transcode_command::codes::BIT_DEPTH,
+    scryer_transcode_command::codes::FILTER,
+];
+
+/// The outcome code a run shows: a refused pass shows the builder's guard
+/// code when Activity names it, and the job's reason otherwise.
+fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<String> {
+    let guard = (reason == Some(refusal::PASS_REFUSED))
+        .then(|| {
+            facts
+                .iter()
+                .find(|fact| fact.key == refusal::GUARD_FACT)
+                .and_then(|fact| match &fact.value {
+                    crate::RefusalFactValue::Text(value) => {
+                        NAMED_GUARDS.iter().find(|code| value == **code)
+                    }
+                    crate::RefusalFactValue::List(_) => None,
+                })
+        })
+        .flatten();
+    guard
+        .map(|code| code.to_string())
+        .or(reason.map(str::to_string))
+}
+
+/// The pass for a worker: one that does not read the newer pass fields gets
+/// it without them.
+fn worker_pass(
+    plan: &super::TranscodePlan,
+    encoder: Option<PlannedEncoder>,
+    check_in: Option<&WorkerCheckIn>,
+) -> TranscodePass {
+    let pass = plan::resolve(plan, encoder);
+    if check_in.is_some_and(plan::worker_reads_newer_pass_fields) {
+        pass
+    } else {
+        pass.for_older_worker()
+    }
+}
+
+/// The workers able to run plans of one capability key.
+struct Capable {
+    workers: Vec<(String, Option<PlannedEncoder>)>,
+    /// None is able, but one would be with a deeper-than-8-bit encoder.
+    lacks_only_depth: bool,
+    /// None is able, but one would be if it read the newer pass fields.
+    lacks_only_fields: bool,
+}
+
 /// The part of a plan that decides which workers can run it.
 fn capability_key(plan: &super::TranscodePlan) -> String {
     match &plan.video {
         None => "copy".to_string(),
         Some(video) => format!(
-            "{:?}|{:?}|{:?}|{}",
+            "{:?}|{:?}|{:?}|{}|{}|{:?}",
             video.pinned_encoder,
             video.format,
             video.hardware,
-            video.film_grain.is_some()
+            video.film_grain.is_some(),
+            video.bit_depth == plan::PlannedBitDepth::Eight,
+            plan::deep_depth_needed(video),
         ),
     }
 }
@@ -485,7 +576,7 @@ impl AppUseCase {
         self.services.config.transcode_scratch.as_deref()
     }
 
-    fn transcode_queue(&self) -> Arc<TranscodeQueue> {
+    pub(crate) fn transcode_queue(&self) -> Arc<TranscodeQueue> {
         self.services.config.transcode_queue.clone()
     }
 
@@ -938,6 +1029,7 @@ impl AppUseCase {
         if let Some(output) = job.output_path.take() {
             remove_scratch_file(self.transcode_scratch(), &job.id, &output).await;
         }
+        let outcome_reason = run_outcome_reason(reason, &facts);
         job.state = end;
         job.reason = reason.map(str::to_string);
         job.reason_facts = facts;
@@ -950,7 +1042,7 @@ impl AppUseCase {
         if let Some(mut run) = state.runs.remove(job_id) {
             run.update_activity(|activity| {
                 activity.queue = None;
-                activity.outcome_reason = reason.map(str::to_string);
+                activity.outcome_reason = outcome_reason.clone();
             })
             .await;
             let outcome = match end {
@@ -1172,6 +1264,7 @@ impl AppUseCase {
                     connected: view.connected,
                     gone: view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked,
                     check_in: view.worker.check_in.clone(),
+                    depths: queue.encoder_depths(&view.worker.id),
                 })
                 .collect(),
             holding_elsewhere,
@@ -1248,8 +1341,13 @@ impl AppUseCase {
                 worker_eligible(view) && !state.holding_elsewhere.contains(&view.worker.id)
             })
             .collect();
-        let mut capable_by_key: HashMap<String, Vec<(String, Option<PlannedEncoder>)>> =
-            HashMap::new();
+        let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
+            .workers
+            .iter()
+            .filter_map(|worker| Some((worker.id.clone(), worker.depths.clone()?)))
+            .collect();
+        let no_depths = plan::EncoderDepths::default();
+        let mut capable_by_key: HashMap<String, Capable> = HashMap::new();
         let mut position = 0u32;
         let mut waiting_before = false;
         let mut index = 0;
@@ -1282,16 +1380,46 @@ impl AppUseCase {
             let capable = capable_by_key
                 .entry(capability_key(&job.plan))
                 .or_insert_with(|| {
-                    eligible
+                    let newer = plan::needs_newer_pass_fields(&job.plan);
+                    let mut lacks_only_fields = false;
+                    let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
                         .iter()
                         .filter_map(|view| {
                             let check_in = view.worker.check_in.as_ref()?;
-                            plan::choose_encoder(&job.plan, check_in)
-                                .map(|encoder| (view.worker.id.clone(), encoder))
+                            let depths = depths_by_id.get(view.worker.id.as_str());
+                            let encoder = plan::choose_encoder(
+                                &job.plan,
+                                check_in,
+                                Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
+                            )?;
+                            if newer && !plan::worker_reads_newer_pass_fields(check_in) {
+                                lacks_only_fields = true;
+                                return None;
+                            }
+                            Some((view.worker.id.clone(), encoder))
                         })
-                        .collect()
+                        .collect();
+                    // Whether a worker could run it but for the bit depth.
+                    let lacks_only_depth = workers.is_empty()
+                        && !lacks_only_fields
+                        && job
+                            .plan
+                            .video
+                            .as_ref()
+                            .is_some_and(|video| plan::deep_depth_needed(video).is_some())
+                        && eligible.iter().any(|view| {
+                            view.worker.check_in.as_ref().is_some_and(|check_in| {
+                                plan::choose_encoder(&job.plan, check_in, None).is_some()
+                            })
+                        });
+                    Capable {
+                        lacks_only_fields: workers.is_empty() && lacks_only_fields,
+                        workers,
+                        lacks_only_depth,
+                    }
                 });
             let free = capable
+                .workers
                 .iter()
                 .filter(|(worker, _)| !busy.contains(worker))
                 .map(|(worker, encoder)| (worker.as_str(), *encoder));
@@ -1318,7 +1446,11 @@ impl AppUseCase {
             }
             let waiting_for = if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
-            } else if capable.is_empty() {
+            } else if capable.lacks_only_fields {
+                refusal::WAITING_FOR_NEWER_WORKER
+            } else if capable.lacks_only_depth {
+                refusal::WAITING_FOR_TEN_BIT_ENCODER
+            } else if capable.workers.is_empty() {
                 refusal::WAITING_FOR_CAPABLE_WORKER
             } else if waiting_before {
                 refusal::WAITING_IN_QUEUE
@@ -1434,7 +1566,7 @@ impl AppUseCase {
             run: job.run,
             source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
             source_size: job.source_size,
-            pass: plan::resolve(&job.plan, encoder),
+            pass: worker_pass(&job.plan, encoder, view.worker.check_in.as_ref()),
             mapped,
         };
         let job_id = job.id.clone();
@@ -1492,8 +1624,18 @@ impl AppUseCase {
         Ok(worker
             .check_in
             .as_ref()
-            .and_then(|check_in| plan::choose_encoder(&job.plan, check_in))
-            .map(|encoder| plan::resolve(&job.plan, encoder)))
+            .filter(|check_in| {
+                !plan::needs_newer_pass_fields(&job.plan)
+                    || plan::worker_reads_newer_pass_fields(check_in)
+            })
+            .and_then(|check_in| {
+                let depths = self
+                    .transcode_queue()
+                    .encoder_depths(worker_id)
+                    .unwrap_or_default();
+                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+                    .map(|encoder| worker_pass(&job.plan, encoder, Some(check_in)))
+            }))
     }
 
     /// Start the job's next run on the worker it is given to. A worker that
@@ -1778,6 +1920,37 @@ impl AppUseCase {
             }
             None => job,
         };
+        let expected = job.plan.attachments;
+        if end.outcome == TranscodePassOutcome::Done
+            && expected > 0
+            && end.attachments != Some(expected)
+        {
+            // Copying attachments is not left to chance: a side stream that
+            // lost one ends the job instead of joining without it.
+            let mut facts = vec![RefusalFact::new(
+                refusal::EXPECTED_ATTACHMENTS_FACT,
+                expected.to_string(),
+            )];
+            if let Some(found) = end.attachments {
+                facts.push(RefusalFact::new(
+                    refusal::FOUND_ATTACHMENTS_FACT,
+                    found.to_string(),
+                ));
+            }
+            self.end_transcode_job(
+                &mut state,
+                job_id,
+                TranscodeJobState::Failed,
+                Some(refusal::ATTACHMENTS_LOST),
+                facts,
+                detail,
+                "the transcode pass did not carry every attachment",
+            )
+            .await?;
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        }
         match end.outcome {
             TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
                 self.assemble_transcode_job_later(&mut state, job).await?;
@@ -1789,6 +1962,9 @@ impl AppUseCase {
                 let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.clone())];
                 if let Some(guard) = &end.guard {
                     facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.clone()));
+                }
+                if let Some(filter) = &end.guard_filter {
+                    facts.push(RefusalFact::new(refusal::FILTER_FACT, filter.clone()));
                 }
                 self.end_transcode_job(
                     &mut state,

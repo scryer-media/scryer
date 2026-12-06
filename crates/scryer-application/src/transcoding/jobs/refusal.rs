@@ -21,9 +21,12 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The media file carries attached files (fonts, cover art) that a
-/// transcode cannot copy into its output yet.
-pub const SOURCE_ATTACHMENTS_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_ATTACHMENTS_UNSUPPORTED";
+/// The media file has attachments but no track beside the video to carry
+/// them in the side stream; `guard` holds the pass builder's code.
+pub const ATTACHMENTS_WITHOUT_SIDE_TRACK: &str = "TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK";
+/// A pass ended with another number of attachments in its side stream than
+/// the source has; `expectedAttachments` and `foundAttachments` hold both.
+pub const ATTACHMENTS_LOST: &str = "TRANSCODE_JOB_ATTACHMENTS_LOST";
 /// The profile asks for a setting a transcode cannot carry out yet; the
 /// `setting` fact names it.
 pub const SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_SETTING_UNSUPPORTED";
@@ -70,6 +73,13 @@ pub const WAITING_FOR_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER";
 pub const WAITING_FOR_FREE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER";
 /// Waiting: no connected worker can run the profile's encoder.
 pub const WAITING_FOR_CAPABLE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER";
+/// Waiting: a connected worker can run the profile's encoder, but none of
+/// them lists 10-bit output for it.
+pub const WAITING_FOR_TEN_BIT_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER";
+/// Waiting: a connected worker can run the job, but none is known to read
+/// the pass fields it needs (a bit depth other than the source's, or
+/// attachments).
+pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER";
 /// Waiting: an earlier job is ahead of it in the queue.
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
@@ -85,7 +95,8 @@ pub const ALL: &[&str] = &[
     EXECUTOR_UNAVAILABLE,
     SOURCE_NOT_ANALYZED,
     SOURCE_FORMAT_UNSUPPORTED,
-    SOURCE_ATTACHMENTS_UNSUPPORTED,
+    ATTACHMENTS_WITHOUT_SIDE_TRACK,
+    ATTACHMENTS_LOST,
     SETTING_UNSUPPORTED,
     STATE_CONFLICT,
     PASS_FAILED,
@@ -106,6 +117,8 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_WORKER,
     WAITING_FOR_FREE_WORKER,
     WAITING_FOR_CAPABLE_WORKER,
+    WAITING_FOR_TEN_BIT_ENCODER,
+    WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
 ];
@@ -116,6 +129,8 @@ pub const SETTING_FACT: &str = "setting";
 pub const PASS_END_FACT: &str = "passEnd";
 /// The worker's guard code for a refused pass.
 pub const GUARD_FACT: &str = "guard";
+/// The ffmpeg filter a refused pass needed that the worker's ffmpeg lacks.
+pub const FILTER_FACT: &str = "filter";
 /// How many runs a job may start before it fails.
 pub const MAX_RUNS_FACT: &str = "maxRuns";
 /// The most jobs the queue holds.
@@ -128,18 +143,25 @@ pub const JOIN_REASON_FACT: &str = "joinReason";
 pub const EXPECTED_SIZE_FACT: &str = "expectedSize";
 /// The source's size, in bytes, as found when it was read.
 pub const FOUND_SIZE_FACT: &str = "foundSize";
+/// How many attachments the source has.
+pub const EXPECTED_ATTACHMENTS_FACT: &str = "expectedAttachments";
+/// How many attachments a pass's side stream held, when it was read.
+pub const FOUND_ATTACHMENTS_FACT: &str = "foundAttachments";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
     PASS_END_FACT,
     GUARD_FACT,
+    FILTER_FACT,
     MAX_RUNS_FACT,
     MAX_OPEN_JOBS_FACT,
     STATE_FACT,
     JOIN_REASON_FACT,
     EXPECTED_SIZE_FACT,
     FOUND_SIZE_FACT,
+    EXPECTED_ATTACHMENTS_FACT,
+    FOUND_ATTACHMENTS_FACT,
 ];
 
 #[cfg(test)]

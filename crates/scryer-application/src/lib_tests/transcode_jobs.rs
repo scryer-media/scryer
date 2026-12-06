@@ -19,10 +19,14 @@ use crate::transcoding::jobs::{
     TranscodeJobRepository, TranscodeJobState, TranscodePassEnd, TranscodePassOutcome,
     TranscodePiece, TranscodeRunAnswer, TranscodeStart, refusal,
 };
+use crate::transcoding::workers::capabilities::{
+    WorkerFfmpegCapabilities, WorkerVideoEncoderDetail,
+};
 use crate::transcoding::workers::check_in::WorkerFfmpeg;
 use crate::transcoding::workers::{
     FfmpegSource, InMemoryTranscodeWorkerRepository, LINK_PROTOCOL_VERSION, LiveTranscodeWorker,
-    MIN_FFMPEG_RELEASE, TranscodeWorkerConnections, WorkerCheckIn, WorkerProtocolRange,
+    MIN_FFMPEG_RELEASE, TranscodeWorkerConnections, WorkerCapabilities, WorkerCheckIn,
+    WorkerProtocolRange,
 };
 
 /// Stands in for the worker link: which workers are connected, and what
@@ -199,17 +203,22 @@ fn fixture() -> Fixture {
     }
 }
 
+/// A 10-bit HEVC source with stereo audio. At 10 bits the default profile
+/// keeps the source's depth, so the pass needs no field an older worker
+/// cannot read.
 fn analysed_source() -> AnalysisDetails {
+    let mut video = StreamDetail {
+        kind: StreamKind::Video,
+        codec: Some("hevc".into()),
+        width: Some(1920),
+        height: Some(1080),
+        ..Default::default()
+    };
+    video.metadata.bit_depth = Some(10);
     AnalysisDetails {
         container_format: Some("matroska".to_string()),
         streams: vec![
-            StreamDetail {
-                kind: StreamKind::Video,
-                codec: Some("hevc".into()),
-                width: Some(1920),
-                height: Some(1080),
-                ..Default::default()
-            },
+            video,
             StreamDetail {
                 kind: StreamKind::Audio,
                 codec: Some("aac".into()),
@@ -300,6 +309,18 @@ impl Fixture {
     /// A registered, enrolled worker that checked in with `check_in`, and
     /// is connected.
     async fn worker(&self, name: &str, check_in: WorkerCheckIn) -> String {
+        self.worker_listing(name, check_in, &[8, 10]).await
+    }
+
+    /// A worker whose encoders all list `depths`.
+    async fn worker_listing(&self, name: &str, check_in: WorkerCheckIn, depths: &[u8]) -> String {
+        let listed: Vec<String> = check_in
+            .ffmpeg
+            .encoders
+            .iter()
+            .chain(&check_in.hardware_encoders_passed)
+            .cloned()
+            .collect();
         let id = self
             .app
             .register_transcode_worker(&self.admin, name)
@@ -322,6 +343,24 @@ impl Fixture {
             )
             .await
             .expect("checked in");
+        let capabilities = WorkerCapabilities {
+            ffmpeg: WorkerFfmpegCapabilities {
+                video_encoders: listed
+                    .into_iter()
+                    .map(|name| WorkerVideoEncoderDetail {
+                        name,
+                        bit_depths: depths.to_vec(),
+                        ..WorkerVideoEncoderDetail::default()
+                    })
+                    .collect(),
+                ..WorkerFfmpegCapabilities::default()
+            },
+            ..WorkerCapabilities::default()
+        };
+        self.app
+            .record_transcode_worker_capabilities(&id, capabilities)
+            .await
+            .expect("capabilities recorded");
         self.link.connect(&id);
         id
     }
@@ -403,6 +442,8 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         guard: None,
         detail: "synthetic worker detail".to_string(),
         source: None,
+        attachments: None,
+        guard_filter: None,
     }
 }
 
@@ -611,6 +652,59 @@ async fn a_hardware_only_worker_never_gets_a_software_job() {
         start.pass.video.expect("the video is encoded").encoder,
         PlannedEncoder::SvtAv1
     );
+}
+
+#[tokio::test]
+async fn a_deep_source_waits_for_an_encoder_that_lists_ten_bits() {
+    let f = fixture();
+    let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
+    f.worker_listing("Eight bit box", software_worker(), &[8])
+        .await;
+    let file = f.media_file("file-one").await;
+    let job = f.queue(&file, &profile).await;
+
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((Some(1), refusal::WAITING_FOR_TEN_BIT_ENCODER.to_string()))
+    );
+
+    let deep = f.worker("Ten bit box", software_worker()).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.worker_id.as_deref(),
+        Some(deep.as_str())
+    );
+    let start = f.link.started.lock().unwrap()[0].1.clone();
+    let video = start.pass.video.expect("the video is encoded");
+    assert_eq!(
+        video.bit_depth,
+        crate::transcoding::jobs::plan::PlannedBitDepth::Source
+    );
+    // A worker not known to read the newer pass fields gets none of them.
+    assert_eq!(video.stream, None);
+    assert!(!start.pass.attachments);
+}
+
+#[tokio::test]
+async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_depth() {
+    let f = fixture();
+    let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
+    f.worker("Cpu box", software_worker()).await;
+    let file = f.media_file("file-one").await;
+    for stored in f.files.store.lock().await.iter_mut() {
+        stored.analysis_details.streams[0].metadata.bit_depth = Some(8);
+    }
+    let job = f.queue(&file, &profile).await;
+
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((Some(1), refusal::WAITING_FOR_NEWER_WORKER.to_string()))
+    );
+    assert!(f.started().is_empty());
 }
 
 #[tokio::test]

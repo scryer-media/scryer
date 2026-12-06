@@ -891,6 +891,10 @@ impl AppUseCase {
         worker_id: &str,
         capabilities: WorkerCapabilities,
     ) -> AppResult<bool> {
+        self.transcode_queue().note_encoder_depths(
+            worker_id,
+            crate::transcoding::jobs::plan::EncoderDepths::from_capabilities(&capabilities.ffmpeg),
+        );
         let stored = tokio::task::spawn_blocking(move || capabilities.to_stored())
             .await
             .map_err(|error| AppError::Repository(format!("capabilities encode task: {error}")))?

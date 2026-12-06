@@ -221,7 +221,9 @@ fn report(end: PassEnd) -> PassReport {
         cache: CacheFacts::default(),
         problems: Vec::new(),
         guard: None,
+        guard_filter: None,
         source: None,
+        attachments: None,
     }
 }
 
@@ -230,6 +232,7 @@ fn copy_pass() -> TranscodePass {
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: vec![PlannedTrack::Copy { stream: 0 }],
+        attachments: false,
     }
 }
 

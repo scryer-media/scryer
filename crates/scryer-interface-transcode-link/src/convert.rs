@@ -3,8 +3,8 @@
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::jobs::TranscodePass;
 use scryer_application::transcoding::jobs::plan::{
-    PassPreset, PassRate, PlannedEncoder, PlannedMatrix, PlannedPrimaries, PlannedRange,
-    PlannedSourceFormat, PlannedTrack, PlannedTransfer, X265Preset,
+    PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
+    PlannedRange, PlannedSourceFormat, PlannedTrack, PlannedTransfer, X265Preset,
 };
 use scryer_application::transcoding::worker_logs::{
     WorkerLogBatch, WorkerLogLevel, WorkerLogOrigin, WorkerLogRecord,
@@ -310,6 +310,12 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     .content_light
                     .map(|[max_cll, max_fall]| command::ContentLight { max_cll, max_fall }),
             }),
+            bit_depth: match video.bit_depth {
+                PlannedBitDepth::Source => command::BitDepth::Source,
+                PlannedBitDepth::Eight => command::BitDepth::Eight,
+                PlannedBitDepth::Ten => command::BitDepth::Ten,
+            },
+            stream: video.stream,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -337,6 +343,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 },
             })
             .collect(),
+        attachments: false,
     }
 }
 
@@ -413,6 +420,8 @@ mod tests {
                     mastering: None,
                     content_light: Some([1000, 400]),
                 }),
+                bit_depth: PlannedBitDepth::Ten,
+                stream: Some(0),
             }),
             tracks: vec![
                 PlannedTrack::Copy { stream: 2 },
@@ -422,6 +431,7 @@ mod tests {
                     bits_per_second: 256_000,
                 },
             ],
+            attachments: true,
         }
     }
 

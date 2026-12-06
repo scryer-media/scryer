@@ -7712,6 +7712,11 @@ const fr: LocaleDictionary = {
     "En attente d'un worker libre.",
   "transcoding.job.reason.waitingForCapableWorker":
     "En attente d'un worker disposant de l'encodeur du profil.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "En attente d'un worker dont l'encodeur écrit de la vidéo 10 bits.",
+  "transcoding.job.reason.waitingForNewerWorker": "En attente d'un worker assez récent pour exécuter cette tâche.",
+  "transcoding.job.reason.attachmentsLost": "Il manque au fichier encodé des pièces jointes présentes dans la source.",
+  "transcoding.job.reason.guardBitDepth": "L'encodeur ne peut pas écrire la profondeur de bits du profil pour cette source.",
+  "transcoding.job.reason.guardFilter": "Le ffmpeg du worker n'a pas un filtre dont l'encodage a besoin.",
   "transcoding.job.reason.waitingInQueue": "En attente des tâches précédentes.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "En attente de la reconnexion de son worker.",

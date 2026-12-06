@@ -7215,6 +7215,11 @@ const en: LocaleDictionary = {
     "Waiting for a worker to be free.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Waiting for a worker that has the profile's encoder.",
+  "transcoding.job.reason.waitingForTenBitEncoder": "Waiting for a worker whose encoder writes 10-bit video.",
+  "transcoding.job.reason.waitingForNewerWorker": "Waiting for a worker new enough to run this job.",
+  "transcoding.job.reason.attachmentsLost": "The encoded file lacks attachments the source has.",
+  "transcoding.job.reason.guardBitDepth": "The encoder cannot write the profile's bit depth for this source.",
+  "transcoding.job.reason.guardFilter": "The worker's ffmpeg lacks a filter the encode needs.",
   "transcoding.job.reason.waitingInQueue": "Waiting for earlier jobs.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Waiting for its worker to reconnect.",

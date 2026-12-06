@@ -363,6 +363,8 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         outcome,
         code: report.end.code().to_string(),
         guard: report.guard,
+        guard_filter: report.guard_filter,
+        attachments: report.attachments,
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
             mode: match source.mode {
@@ -543,7 +545,7 @@ impl LinkJobs {
         let pass = Push::Pass {
             job: start.job_id.clone(),
             run: start.run,
-            spec: convert::pass_spec(&start.pass),
+            spec: Box::new(convert::pass_spec(&start.pass)),
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
         };
@@ -581,7 +583,7 @@ impl LinkJobs {
                 let pass = Push::Pass {
                     job: job_id.clone(),
                     run,
-                    spec: convert::pass_spec(&pass),
+                    spec: Box::new(convert::pass_spec(&pass)),
                     keep_from: Some(KEEP_FROM),
                     mapped: mapped.as_ref().map(mapped_source),
                 };
