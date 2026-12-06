@@ -14334,7 +14334,7 @@ const it: LocaleDictionary = {
     "Questo elemento è un file contrassegnato come difettoso per il suo titolo. Conferma per ripristinarlo e rimuovere il contrassegno.",
   "settings.posterOverlays.pushItemSeasons": "Poster delle stagioni:",
   "settings.posterOverlays.pushItemEpisodes": "Immagini degli episodi:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} con conto alla rovescia",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con immagine di Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} non supportati dal server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} saltati",

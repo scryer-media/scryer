@@ -26,6 +26,10 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) master_failures: Mutex<Vec<(String, String, i64)>>,
     pub(crate) master_walks: std::sync::atomic::AtomicUsize,
     pub(crate) master_failure_reads: std::sync::atomic::AtomicUsize,
+    /// Ready masters of switched-on libraries, as serving reads them, and
+    /// the episode ids each read of them asked for.
+    pub(crate) ready_masters: Mutex<Vec<EpisodeMasterServed>>,
+    pub(crate) ready_master_reads: Mutex<Vec<Vec<String>>>,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -368,6 +372,24 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
             .lock()
             .expect("master failures")
             .clone())
+    }
+
+    async fn ready_episode_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMasterServed>> {
+        self.ready_master_reads
+            .lock()
+            .expect("ready master reads")
+            .push(episode_ids.to_vec());
+        Ok(self
+            .ready_masters
+            .lock()
+            .expect("ready masters")
+            .iter()
+            .filter(|master| episode_ids.contains(&master.episode_id))
+            .cloned()
+            .collect())
     }
 
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {

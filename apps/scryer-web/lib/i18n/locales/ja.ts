@@ -14144,7 +14144,7 @@ const ja: LocaleDictionary = {
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
   "settings.posterOverlays.pushItemSeasons": "シーズンのポスター:",
   "settings.posterOverlays.pushItemEpisodes": "エピソードのタイトルカード:",
-  "settings.posterOverlays.pushItemBadged": "カウントダウン付き: {{count}}",
+  "settings.posterOverlays.pushItemBadged": "Scryer の画像: {{count}}",
   "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
   "settings.posterOverlays.showDeletionDates": "ライフサイクルの削除日を表示",

@@ -14341,7 +14341,7 @@ const de: LocaleDictionary = {
     "Dieses Element ist eine für seinen Titel als fehlerhaft markierte Datei. Bestätige, um sie wiederherzustellen und die Markierung aufzuheben.",
   "settings.posterOverlays.pushItemSeasons": "Staffelposter:",
   "settings.posterOverlays.pushItemEpisodes": "Episodenbilder:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} mit Countdown",
+  "settings.posterOverlays.pushItemBadged": "{{count}} mit Artwork von Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} vom Server nicht unterstützt",
   "settings.posterOverlays.pushItemSkipped": "{{count}} übersprungen",

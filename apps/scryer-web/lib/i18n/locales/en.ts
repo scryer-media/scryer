@@ -8051,7 +8051,7 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.pushFailedCount": "{{count}} failed",
   "settings.posterOverlays.pushItemSeasons": "Season posters:",
   "settings.posterOverlays.pushItemEpisodes": "Episode title cards:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} with a countdown",
+  "settings.posterOverlays.pushItemBadged": "{{count}} showing Scryer artwork",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} not supported by the server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} skipped",

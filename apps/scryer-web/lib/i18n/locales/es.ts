@@ -14401,7 +14401,7 @@ const es: LocaleDictionary = {
     "Este elemento es un archivo marcado como defectuoso para su título. Confirma para restaurarlo y quitarle la marca.",
   "settings.posterOverlays.pushItemSeasons": "Pósteres de temporada:",
   "settings.posterOverlays.pushItemEpisodes": "Imágenes de episodio:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} con cuenta atrás",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con imagen de Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} no admitidos por el servidor",
   "settings.posterOverlays.pushItemSkipped": "{{count}} omitidos",

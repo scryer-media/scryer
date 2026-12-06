@@ -14330,7 +14330,7 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.pushFailedCount": "С ошибкой: {{count}}",
   "settings.posterOverlays.pushItemSeasons": "Постеры сезонов:",
   "settings.posterOverlays.pushItemEpisodes": "Обложки эпизодов:",
-  "settings.posterOverlays.pushItemBadged": "с отсчётом: {{count}}",
+  "settings.posterOverlays.pushItemBadged": "с изображением от Scryer: {{count}}",
   "settings.posterOverlays.pushItemUnsupported":
     "не поддерживается сервером: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "пропущено: {{count}}",

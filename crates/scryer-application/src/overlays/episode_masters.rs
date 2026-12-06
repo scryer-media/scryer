@@ -843,6 +843,31 @@ impl super::AppPosterOverlayServices {
         }
     }
 
+    /// Of `episode_ids`, those with a ready master, overlay drawn or not, in
+    /// a library with the episode switch on, as `(episode id, title id)`.
+    /// Read by primary key in one batched statement; nothing is read where
+    /// no master files are kept or no library has the switch on.
+    pub(crate) async fn episodes_with_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        if self.episode_masters.is_none()
+            || episode_ids.is_empty()
+            || !self
+                .any_episodes_enabled
+                .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .repository
+            .ready_episode_masters(episode_ids)
+            .await?
+            .into_iter()
+            .map(|served| (served.episode_id, served.title_id))
+            .collect())
+    }
+
     /// Follows the count of requests the master loop has finished.
     pub fn episode_master_runs(&self) -> tokio::sync::watch::Receiver<u64> {
         self.masters_runs.subscribe()

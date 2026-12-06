@@ -13795,7 +13795,7 @@ const ko: LocaleDictionary = {
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
   "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
   "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
-  "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
+  "settings.posterOverlays.pushItemBadged": "Scryer 이미지 표시: {{count}}",
   "settings.posterOverlays.pushItemUnsupported":
     "서버에서 지원하지 않음: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",

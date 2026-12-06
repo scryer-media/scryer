@@ -12697,7 +12697,7 @@ const zh_HK: LocaleDictionary = {
     "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
   "settings.posterOverlays.pushItemSeasons": "季度海報：",
   "settings.posterOverlays.pushItemEpisodes": "單集標題卡：",
-  "settings.posterOverlays.pushItemBadged": "附倒數：{{count}}",
+  "settings.posterOverlays.pushItemBadged": "顯示 Scryer 的圖片：{{count}}",
   "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
   "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
   "settings.posterOverlays.showDeletionDates": "顯示生命週期刪除日期",

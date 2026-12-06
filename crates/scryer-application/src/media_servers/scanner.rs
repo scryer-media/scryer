@@ -437,11 +437,15 @@ impl AppUseCase {
             .playback_mappings_for_catalog(connection, &catalog)
             .await?;
         let count = mappings.len();
+        let overlay_titles = self
+            .titles_with_new_episode_items(&connection.id, &mappings)
+            .await;
         self.services
             .integrations
             .media_server_connections
             .replace_playback_items_for_connection(&connection.id, mappings)
             .await?;
+        self.request_episode_item_pushes(&overlay_titles);
         Ok(count)
     }
 
@@ -466,12 +470,92 @@ impl AppUseCase {
             .iter()
             .map(|item| (item.entity_kind, item.entity_id.clone()))
             .collect::<HashSet<_>>();
+        let overlay_titles = self
+            .titles_with_new_episode_items(&connection.id, &mappings)
+            .await;
         self.services
             .integrations
             .media_server_connections
             .upsert_playback_items_for_connection(&connection.id, mappings)
             .await?;
+        self.request_episode_item_pushes(&overlay_titles);
         Ok(refreshed)
+    }
+
+    /// The titles whose episode images a push is due for once `mappings`
+    /// are stored: an episode item new on the connection, or naming another
+    /// server item than before, whose episode has a ready master, overlay
+    /// drawn or not, in a library with episode overlays on. Read before the
+    /// mappings are written, in two batched reads at most: the masters of
+    /// the mapped episodes, then the stored items of those with one. Nothing
+    /// is read while no library keeps episode masters. A failed read asks
+    /// for nothing; the next library-wide pass pushes them.
+    async fn titles_with_new_episode_items(
+        &self,
+        connection_id: &str,
+        mappings: &[MediaServerPlaybackItem],
+    ) -> Vec<String> {
+        let Some(overlays) = self.poster_overlays() else {
+            return Vec::new();
+        };
+        let mapped = mappings
+            .iter()
+            .filter(|item| item.entity_kind == MediaServerPlaybackEntityKind::Episode)
+            .map(|item| (item.entity_id.as_str(), item.provider_item_id.as_str()))
+            .collect::<HashMap<_, _>>();
+        if mapped.is_empty() {
+            return Vec::new();
+        }
+        let episode_ids = mapped.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+        let with_masters = match overlays.episodes_with_masters(&episode_ids).await {
+            Ok(with_masters) => with_masters,
+            Err(error) => {
+                tracing::warn!(connection_id, %error, "could not read the episode masters of mapped items");
+                return Vec::new();
+            }
+        };
+        if with_masters.is_empty() {
+            return Vec::new();
+        }
+        let entities = with_masters
+            .iter()
+            .map(|(episode_id, _)| (MediaServerPlaybackEntityKind::Episode, episode_id.clone()))
+            .collect::<Vec<_>>();
+        let stored = match self
+            .services
+            .integrations
+            .media_server_connections
+            .list_playback_items_for_entities_on_connection(Some(connection_id), &entities)
+            .await
+        {
+            Ok(stored) => stored
+                .into_iter()
+                .filter(|item| item.entity_kind == MediaServerPlaybackEntityKind::Episode)
+                .map(|item| (item.entity_id, item.provider_item_id))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                tracing::warn!(connection_id, %error, "could not read the stored episode items");
+                return Vec::new();
+            }
+        };
+        with_masters
+            .into_iter()
+            .filter(|(episode_id, _)| {
+                stored.get(episode_id).map(String::as_str)
+                    != mapped.get(episode_id.as_str()).copied()
+            })
+            .map(|(_, title_id)| title_id)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
+    /// One overlay pass over `title_ids`, whose episode items a scan just
+    /// mapped; nothing when there are none.
+    fn request_episode_item_pushes(&self, title_ids: &[String]) {
+        if let Some(overlays) = self.poster_overlays() {
+            overlays.request_pass_for_titles(title_ids);
+        }
     }
 
     async fn playback_mappings_for_catalog(

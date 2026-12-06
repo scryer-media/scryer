@@ -257,7 +257,16 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
             }
             _ = overlays.collections_wake.notified() => sync_collections(&app).await,
             _ = overlays.wake.notified() => {
-                reconcile(&app).await;
+                if let Some(summary) = overlays
+                    .run_requested_pass(reconcile(&app), || app.overlay_pass())
+                    .await
+                    && summary.items.badged > 0
+                {
+                    tracing::info!(
+                        badged = summary.items.badged,
+                        "pushed season and episode images of the titles asked for"
+                    );
+                }
             }
             result = event_rx.recv() => match result {
                 Ok(high_water) => poll_events = cursor.observe(high_water) || poll_events,

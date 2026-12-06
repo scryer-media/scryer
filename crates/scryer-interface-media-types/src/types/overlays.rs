@@ -238,7 +238,7 @@ pub enum PosterItemKindValue {
 pub struct PosterItemBadgeCountsPayload {
     /// Season posters or episode title cards.
     pub kind: PosterItemKindValue,
-    /// Items showing a countdown badge Scryer uploaded.
+    /// Items showing artwork Scryer uploaded: a countdown badge, an episode overlay, or both.
     pub badged: i64,
     /// Items the server takes no image for, such as Silo episodes.
     pub unsupported: i64,

@@ -14306,7 +14306,7 @@ const pt_BR: LocaleDictionary = {
     "Este item é um arquivo marcado como ruim para o título. Confirme para restaurá-lo e desmarcá-lo.",
   "settings.posterOverlays.pushItemSeasons": "Pôsteres de temporada:",
   "settings.posterOverlays.pushItemEpisodes": "Imagens de episódio:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} com contagem regressiva",
+  "settings.posterOverlays.pushItemBadged": "{{count}} com imagem do Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} sem suporte do servidor",
   "settings.posterOverlays.pushItemSkipped": "{{count}} ignorados",

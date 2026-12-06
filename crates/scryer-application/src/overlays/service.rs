@@ -48,6 +48,9 @@ const SAVE_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 /// Fitted posters kept from a page's renders for its push, about 6 MB each.
 /// A copy past the bound is composed again from the original.
 const MAX_HELD_PUSH_BASES: usize = 16;
+/// Titles a pass over titles alone is asked for, past which a library-wide
+/// pass is asked instead.
+const MAX_PASS_TITLES: usize = 10_000;
 
 type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<super::push::PushConnection>)>>>;
 
@@ -97,6 +100,9 @@ pub struct AppPosterOverlayServices {
     /// The library-wide pass in progress, if any. Kept in memory so the
     /// settings page can follow a rebuild without querying the database.
     pass: Arc<Mutex<PosterOverlayPassProgress>>,
+    /// Titles a pass is asked for, short of a library-wide one, woken
+    /// through [`Self::wake`] like it. A library-wide pass covers them.
+    pass_titles: Arc<Mutex<std::collections::BTreeSet<String>>>,
     /// The media-server connections posters can be pushed to.
     pub(crate) media_servers: Option<Arc<dyn MediaServerConnectionRepository>>,
     /// Pushes rendered posters to Plex; absent where no client is wired.
@@ -140,6 +146,7 @@ impl AppPosterOverlayServices {
             masters_request: Arc::default(),
             masters_runs: Arc::new(tokio::sync::watch::Sender::new(0)),
             pass: Arc::new(Mutex::new(PosterOverlayPassProgress::default())),
+            pass_titles: Arc::default(),
             media_servers: None,
             plex: None,
             jellyfin: None,
@@ -219,6 +226,69 @@ impl AppPosterOverlayServices {
     pub fn request_pass(&self) {
         self.update_pass(|pass| pass.queued = true);
         self.wake.notify_one();
+    }
+
+    /// Ask the worker for a pass over `title_ids` alone, such as titles
+    /// whose episodes a media server scan just mapped. Requests made before
+    /// the worker gets to them are merged; past [`MAX_PASS_TITLES`] they
+    /// become a library-wide pass. In memory only: nothing is written.
+    pub fn request_pass_for_titles(&self, title_ids: &[String]) {
+        if title_ids.is_empty() {
+            return;
+        }
+        let too_many = match self.pass_titles.lock() {
+            Ok(mut titles) => {
+                titles.extend(title_ids.iter().cloned());
+                titles.len() > MAX_PASS_TITLES
+            }
+            Err(_) => true,
+        };
+        if too_many {
+            self.request_pass();
+        } else {
+            self.wake.notify_one();
+        }
+    }
+
+    /// Take the titles a pass was asked for, leaving none asked.
+    pub(crate) fn take_pass_titles(&self) -> Vec<String> {
+        self.pass_titles
+            .lock()
+            .map(|mut titles| std::mem::take(&mut *titles).into_iter().collect())
+            .unwrap_or_default()
+    }
+
+    /// Run what the worker was woken for: a library-wide pass when one is
+    /// queued, which covers any titles asked for too, or else a pass over
+    /// the titles asked for. `pass` is read only when titles are run. With
+    /// nothing asked it does nothing.
+    pub async fn run_requested_pass<F, Fut>(
+        &self,
+        reconcile: impl std::future::Future<Output = ()>,
+        pass: F,
+    ) -> Option<PosterOverlayPassSummary>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = AppResult<OverlayPass>>,
+    {
+        if self.pass_progress().queued {
+            self.take_pass_titles();
+            reconcile.await;
+            return None;
+        }
+        let titles = self.take_pass_titles();
+        if titles.is_empty() {
+            return None;
+        }
+        match pass().await {
+            Ok(pass) => Some(self.process_titles_in(titles, &pass).await),
+            Err(error) => {
+                // Left to the next library-wide pass rather than asked again,
+                // which would wake the worker straight back into the error.
+                tracing::warn!(%error, titles = titles.len(), "overlay pass over titles skipped");
+                None
+            }
+        }
     }
 
     /// The library-wide pass in progress or queued, if any.

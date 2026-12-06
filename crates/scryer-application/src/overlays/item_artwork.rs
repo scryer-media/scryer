@@ -240,7 +240,8 @@ impl ItemArtworkState {
 pub struct ItemBadgeCounts {
     pub connection_id: String,
     pub kind: ItemArtworkKind,
-    /// Items showing a badge Scryer uploaded.
+    /// Items showing artwork Scryer uploaded: a countdown badge, an episode
+    /// overlay, or both.
     pub badged: i64,
     /// Items whose server cannot take an image for them.
     pub unsupported: i64,

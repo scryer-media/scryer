@@ -26809,7 +26809,7 @@ type PosterItemBadgeCounts {
 	"""
 	kind: PosterItemKind!
 	"""
-	Items showing a countdown badge Scryer uploaded.
+	Items showing artwork Scryer uploaded: a countdown badge, an episode overlay, or both.
 	"""
 	badged: Int!
 	"""

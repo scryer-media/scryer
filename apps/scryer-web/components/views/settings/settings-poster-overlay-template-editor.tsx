@@ -1222,11 +1222,7 @@ type DragState = {
 /** The poster kinds a template can be previewed on. Offered through
  *  `useFacets()`, so a hidden facet is left out unless it is selected. */
 // eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
-const PREVIEW_FACETS: readonly PosterOverlayPreviewFacet[] = [
-  "movie",
-  "series",
-  "anime",
-];
+const PREVIEW_FACETS = ["movie", "series", "anime"] as const;
 const PREVIEW_FACET_LABELS: Record<PosterOverlayPreviewFacet, string> = {
   movie: "settings.posterOverlays.previewOnMovies",
   series: "settings.posterOverlays.previewOnSeries",

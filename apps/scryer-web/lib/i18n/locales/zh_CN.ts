@@ -12704,7 +12704,7 @@ const zh_CN: LocaleDictionary = {
     "此项目是已被标记为其作品不良文件的文件。确认后会还原并取消标记。",
   "settings.posterOverlays.pushItemSeasons": "季海报：",
   "settings.posterOverlays.pushItemEpisodes": "剧集标题卡：",
-  "settings.posterOverlays.pushItemBadged": "带倒计时：{{count}}",
+  "settings.posterOverlays.pushItemBadged": "显示 Scryer 图片：{{count}}",
   "settings.posterOverlays.pushItemUnsupported": "服务器不支持：{{count}}",
   "settings.posterOverlays.pushItemSkipped": "已跳过：{{count}}",
   "settings.posterOverlays.showDeletionDates": "显示生命周期删除日期",

@@ -1470,8 +1470,18 @@ fn solid_webp(width: u32, height: u32) -> Vec<u8> {
     out.into_inner()
 }
 
-#[tokio::test]
-async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_master() {
+/// `episode-1` in a library with episode overlays on and posters off, its
+/// item mapped on a Jellyfin connection with push on that shows its own
+/// card, and its master fetched and overlay drawn.
+struct EpisodeFixture {
+    _dir: tempfile::TempDir,
+    data_dir: PathBuf,
+    store: Arc<PosterOverlayStore>,
+    server: Arc<FakeServer>,
+    overlays: AppPosterOverlayServices,
+}
+
+async fn episode_fixture() -> EpisodeFixture {
     let dir = tempfile::tempdir().unwrap();
     let data_dir = dir.path().to_path_buf();
     let services = SqliteServices::new(data_dir.join("scryer.db").to_string_lossy())
@@ -1512,6 +1522,92 @@ async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_mas
         .fetch_episode_masters(EpisodeMasterScope::All, &[])
         .await
         .unwrap();
+    EpisodeFixture {
+        _dir: dir,
+        data_dir,
+        store,
+        server,
+        overlays,
+    }
+}
+
+#[tokio::test]
+async fn a_pass_asked_for_titles_pushes_their_episode_images_without_a_library_wide_pass() {
+    let EpisodeFixture {
+        _dir,
+        data_dir,
+        server,
+        overlays,
+        ..
+    } = episode_fixture().await;
+    let overlay = std::fs::read(
+        data_dir
+            .join("overlays/episodes")
+            .join(TITLE)
+            .join("episode-1.overlay.webp"),
+    )
+    .unwrap();
+    let reconciled = AtomicBool::new(false);
+    let run = || {
+        overlays.run_requested_pass(
+            async { reconciled.store(true, Ordering::SeqCst) },
+            || async {
+                Ok(OverlayPass {
+                    item_badges: ItemBadges::Off,
+                    ..OverlayPass::default()
+                })
+            },
+        )
+    };
+
+    // Drawing the overlay asked for a library-wide pass, which the worker
+    // runs first; with badges skipped it pushes nothing.
+    assert!(overlays.pass_progress().queued);
+    overlays
+        .reconcile_in(&OverlayPass {
+            item_badges: ItemBadges::Skip,
+            ..OverlayPass::default()
+        })
+        .await
+        .unwrap();
+    assert!(!overlays.pass_progress().queued);
+
+    // Nothing asked: no pass and no call to the server.
+    assert!(run().await.is_none());
+    assert_eq!(server.calls(), (0, 0, 0));
+
+    // A scan mapped the title's episode item: its image goes out on the
+    // pass asked for, and no library-wide pass runs.
+    overlays.request_pass_for_titles(&[TITLE.to_string()]);
+    let summary = run().await.expect("the titles asked for are run");
+    assert_eq!(summary.items.badged, 1, "{:?}", summary.items);
+    assert_eq!(server.shown("jf-episode-1"), Some(overlay));
+    assert!(!reconciled.load(Ordering::SeqCst));
+
+    // Taken once: the next wake finds nothing asked.
+    let calls = server.calls();
+    assert!(run().await.is_none());
+    assert_eq!(server.calls(), calls);
+    assert!(!reconciled.load(Ordering::SeqCst));
+
+    // A library-wide pass asked for as well covers the titles: it runs
+    // instead of them.
+    overlays.request_pass_for_titles(&[TITLE.to_string()]);
+    overlays.request_pass();
+    assert!(run().await.is_none());
+    assert!(reconciled.load(Ordering::SeqCst));
+    assert_eq!(server.calls(), calls);
+}
+
+#[tokio::test]
+async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_master() {
+    let EpisodeFixture {
+        _dir,
+        data_dir,
+        store,
+        server,
+        overlays,
+    } = episode_fixture().await;
     let files = data_dir.join("overlays/episodes").join(TITLE);
     let overlay = std::fs::read(files.join("episode-1.overlay.webp")).unwrap();
     let master = std::fs::read(files.join("episode-1.master.webp")).unwrap();

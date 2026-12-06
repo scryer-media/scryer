@@ -14451,7 +14451,7 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.pushItemSeasons": "Affiches de saison :",
   "settings.posterOverlays.pushItemEpisodes": "Vignettes d'épisode :",
   "settings.posterOverlays.pushItemBadged":
-    "{{count}} avec un compte à rebours",
+    "{{count}} avec une image de Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} non pris en charge par le serveur",
   "settings.posterOverlays.pushItemSkipped": "{{count}} ignorés",

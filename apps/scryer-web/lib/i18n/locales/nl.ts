@@ -14254,7 +14254,7 @@ const nl: LocaleDictionary = {
     "Dit item is een bestand dat als slecht is gemarkeerd voor de titel. Bevestig om het te herstellen en de markering op te heffen.",
   "settings.posterOverlays.pushItemSeasons": "Seizoensposters:",
   "settings.posterOverlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
+  "settings.posterOverlays.pushItemBadged": "{{count}} met afbeelding van Scryer",
   "settings.posterOverlays.pushItemUnsupported":
     "{{count}} niet ondersteund door de server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",

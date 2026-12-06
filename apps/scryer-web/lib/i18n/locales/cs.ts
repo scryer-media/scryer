@@ -13960,7 +13960,7 @@ const cs: LocaleDictionary = {
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
   "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
   "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",
+  "settings.posterOverlays.pushItemBadged": "S obrázkem ze Scryeru: {{count}}",
   "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
   "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
   "settings.posterOverlays.showDeletionDates":
