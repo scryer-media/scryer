@@ -523,7 +523,13 @@ impl<R: Read> MkvReader<R> {
                 _ => self.src.skip(size, at)?,
             }
         }
-        if self.header.tracks.is_empty() {
+        // A file with no tracks is accepted only when it carries chapters
+        // or attachments: the side piece of a pass that encodes the video
+        // and nothing else holds just those.
+        if self.header.tracks.is_empty()
+            && self.header.chapters.is_none()
+            && self.header.attachments.is_none()
+        {
             return malformed(0, Malformation::BadHeader);
         }
         Ok(())

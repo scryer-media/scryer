@@ -372,6 +372,55 @@ fn plain_join_keeps_every_packet_timestamp_and_track_property() {
 
 /// Replaces the one-byte DocTypeVersion and DocTypeReadVersion values the
 /// synthetic builder writes (4 and 2) in an input's EBML header.
+/// A subtitle converted to SRT that yielded no cues leaves its track in the
+/// side piece with no packets. The join reads that piece and writes the
+/// track, empty, beside the others.
+#[test]
+fn a_side_track_with_no_packets_is_read_and_written_empty() {
+    let (mut job, video, _) = plain_job();
+    let side = side_packets(0..200, 0, 0..400, 0..0);
+    job.side[0].source = side_file().to_bytes(&side);
+    let (out, report) = run(&job).unwrap();
+    assert_eq!(
+        report.tracks.iter().map(|t| t.packets).collect::<Vec<_>>(),
+        vec![96, 200, 400, 0]
+    );
+    assert_eq!(report.tracks[3].kind, TRACK_TYPE_SUBTITLE_FOR_TESTS);
+    assert_eq!(report.tracks[3].first_timestamp, None);
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&1], expect(video));
+    assert!(!got.contains_key(&4));
+}
+
+const TRACK_TYPE_SUBTITLE_FOR_TESTS: u64 = 0x11;
+
+/// A pass that encodes the video and nothing else writes a side piece with
+/// no tracks that holds the source's chapters and attachments; the join
+/// carries them beside the video.
+#[test]
+fn a_side_piece_of_only_chapters_and_attachments_is_carried() {
+    let (mut job, video, _) = plain_job();
+    let mut meta = side_file();
+    meta.tracks.clear();
+    meta.tags = None;
+    job.side = vec![SidePiece {
+        source: meta.to_bytes(&[]),
+        tracks: vec![],
+    }];
+    let (out, report) = run(&job).unwrap();
+    assert_eq!(report.tracks.len(), 1);
+    assert_eq!(report.tracks[0].packets, 96);
+    assert!(report.chapters && report.attachments);
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&1], expect(video));
+
+    // A file with no tracks and nothing else is still not an input.
+    meta.chapters = None;
+    meta.attachments.clear();
+    job.side[0].source = meta.to_bytes(&[]);
+    assert!(run(&job).is_err());
+}
+
 fn set_doc_versions(file: &mut [u8], version: u8, read_version: u8) {
     let find = |f: &[u8], pat: &[u8]| f[..64].windows(pat.len()).position(|w| w == pat).unwrap();
     let v = find(file, &[0x42, 0x87, 0x81, 4]);
