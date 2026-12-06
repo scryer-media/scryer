@@ -958,9 +958,23 @@ fn plan_audio(
             TranscodeAudioChannels::Surround51 => source_channels.min(6),
         }
         .min(OPUS_MAX_CHANNELS);
-        let bits_per_second = total_bitrate_kbps
+        let target = total_bitrate_kbps
             .map(|kbps| u32::from(kbps) * 1000)
-            .unwrap_or(per_channel_kbps * 1000 * u32::from(channels))
+            .unwrap_or(per_channel_kbps * 1000 * u32::from(channels));
+        // Re-encoding a lossy track at a higher rate than it has only
+        // spends bits on its artifacts.
+        let source_cap = (!is_lossless(detail))
+            .then(|| {
+                detail
+                    .metadata
+                    .bitrate_bps
+                    .or(detail.metadata.estimated_bitrate_bps)
+            })
+            .flatten()
+            .filter(|bps| *bps > 0)
+            .map(|bps| u32::try_from(bps).unwrap_or(u32::MAX));
+        let bits_per_second = source_cap
+            .map_or(target, |cap| target.min(cap))
             .clamp(OPUS_MIN_BPS, OPUS_MAX_BPS);
         PlannedTrack::Opus {
             stream,
@@ -1257,7 +1271,8 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder) -> PassRate {
 }
 
 /// A target bit rate for encoders that take only a bit rate: a share of the
-/// source's, more of it at higher quality, less for AV1.
+/// source's, more of it at higher quality, less for AV1. The 500 kbps floor
+/// never lifts the target above the source's own rate.
 fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 {
     let share = 0.2 + 0.05 * f64::from(scale.clamp(1, 10));
     let codec = if encoder.format() == TranscodeVideoFormat::Av1 {
@@ -1265,13 +1280,22 @@ fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 
     } else {
         1.0
     };
-    let source = video
+    let known = video
         .source_bits_per_second
-        .map(|bps| bps as f64)
+        .filter(|bps| *bps > 0)
+        .map(|bps| bps as f64);
+    let source = known
         .or_else(|| video.source_pixels.map(|pixels| pixels as f64 * 3.0))
         .unwrap_or(8_000_000.0);
-    (source * share * codec).clamp(500_000.0, f64::from(u32::MAX)) as u32
+    let floor = known.map_or(HARDWARE_FLOOR_BPS, |bps| bps.min(HARDWARE_FLOOR_BPS));
+    let target = (source * share * codec).max(floor);
+    known
+        .map_or(target, |bps| target.min(bps))
+        .min(f64::from(u32::MAX)) as u32
 }
+
+/// The least bit rate asked of an encoder that takes only a bit rate.
+const HARDWARE_FLOOR_BPS: f64 = 500_000.0;
 
 #[cfg(test)]
 mod tests {
@@ -1723,6 +1747,78 @@ mod tests {
             stereo_added(&stereo_plan(vec![audio_track("eng", 6), stereo_commentary])),
             vec![(1, 2)]
         );
+    }
+
+    fn opus_rates(tracks: &[PlannedTrack]) -> Vec<u32> {
+        tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus {
+                    bits_per_second, ..
+                } => Some(*bits_per_second),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn opus_never_exceeds_a_lossy_source_tracks_rate() {
+        let plan_of = |track: StreamDetail| {
+            compose(
+                &profile(
+                    intermediate_video(),
+                    crate::transcode_profiles::tests::simple_audio(),
+                ),
+                &source(vec![video_stream(Some(10)), track]),
+                &[],
+            )
+            .unwrap()
+            .tracks
+        };
+        let uncapped = opus_rates(&plan_of(audio_track("eng", 2)))[0];
+        // A lossy track below the planned rate caps it.
+        let mut thin = audio_track("eng", 2);
+        thin.metadata.bitrate_bps = Some(96_000);
+        assert!(uncapped > 96_000, "{uncapped}");
+        assert_eq!(opus_rates(&plan_of(thin)), vec![96_000]);
+        // So does an estimated rate.
+        let mut estimated = audio_track("eng", 2);
+        estimated.metadata.estimated_bitrate_bps = Some(80_000);
+        assert_eq!(opus_rates(&plan_of(estimated)), vec![80_000]);
+        // A rate above the plan's changes nothing.
+        let mut rich = audio_track("eng", 2);
+        rich.metadata.bitrate_bps = Some(640_000);
+        assert_eq!(opus_rates(&plan_of(rich)), vec![uncapped]);
+    }
+
+    #[test]
+    fn the_hardware_floor_never_lifts_the_rate_above_the_source() {
+        let video = |source_bits_per_second| PlannedVideo {
+            stream: 0,
+            format: TranscodeVideoFormat::Hevc,
+            hardware: TranscodeHardware::GpuOnly,
+            pinned_encoder: None,
+            quality: PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::SmallFile,
+            },
+            effort: TranscodeEffort::Normal,
+            preset: None,
+            film_grain: None,
+            key_interval: None,
+            source_bits_per_second,
+            source_pixels: None,
+            colour: None,
+            hdr: None,
+            bit_depth: PlannedBitDepth::Source,
+            source_bit_depth: None,
+        };
+        let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
+        // A low-rate source is not given more than it has.
+        assert_eq!(rate(Some(300_000)), 300_000);
+        // The floor still holds where the share would fall below it.
+        assert_eq!(rate(Some(1_500_000)), 500_000);
+        assert_eq!(rate(Some(20_000_000)), 5_000_000);
+        assert_eq!(rate(None), 2_000_000);
     }
 
     #[test]
