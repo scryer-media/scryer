@@ -19,10 +19,13 @@ mod jpeg_sampling;
 mod lanczos_fixed;
 #[cfg(test)]
 mod lanczos_fixed_tests;
+pub mod limits;
 // The f64 reference and the tests against it read pictures through the
 // `image` dev-dependency, which the codec-free kernel build leaves out.
 #[cfg(all(test, feature = "codecs"))]
 mod lanczos_tests;
+#[cfg(all(test, feature = "codecs"))]
+mod measurements;
 pub mod orient;
 #[cfg(feature = "codecs")]
 pub mod png;
@@ -30,8 +33,6 @@ pub mod png;
 pub mod proxy;
 #[cfg(all(test, feature = "codecs"))]
 mod resample_reference;
-#[cfg(all(test, feature = "codecs"))]
-mod resize_bench;
 
 #[cfg(feature = "codecs")]
 use error::decode_failed;

@@ -1,25 +1,25 @@
 //! RGBA8 to AVIF through rav1e directly.
 //!
-//! The output is byte-for-byte what `image`'s `AvifEncoder` produces today
-//! through `ravif` 0.13 and `avif-serialize` 0.8: 8-bit YCbCr (BT.601 matrix,
-//! BT.709 primaries, sRGB transfer), full range, 4:4:4, ravif's per-speed
-//! tweaks and quality-to-quantizer mapping, and the same container layout.
-//! A translucent image also gets ravif's monochrome alpha item, at the colour
-//! quality, after ravif's clean-up of the colour under transparent pixels;
-//! an opaque one has no alpha item.
+//! The colour is one AV1 still picture: 8-bit YCbCr 4:4:4, full range, with
+//! the BT.601 matrix, BT.709 primaries and the sRGB transfer. Quality maps
+//! to a fixed quantizer, and speed picks rav1e's preset with still-picture
+//! adjustments to partition sizes, transforms and the loop filters. A
+//! translucent image also gets a monochrome alpha item at the same quality,
+//! after the colour under transparent pixels is smoothed toward its
+//! neighbours so it costs fewer bits; an opaque one has no alpha item. An
+//! optional Exif item describes the colour item.
 //!
 //! rav1e's nested work runs on the calling Rayon pool, which only decides
 //! how many tiles encode at once. The tile count comes from the picture's
 //! area alone (see [`PIXELS_PER_TILE`]), so the bytes never depend on the
-//! pool or the host. `image` sets tiles from the host's cores instead, so
-//! an image large enough for more than one tile encodes differently.
+//! pool or the host.
 
 use rav1e::prelude::*;
 
 /// AV1 caps each frame side at 65,536 pixels.
 pub const MAX_DIMENSION: u32 = 65_536;
-/// Matches the largest source the artwork pipeline accepts.
-pub const MAX_PIXELS: u64 = 100_000_000;
+/// The largest source the artwork pipeline accepts.
+pub const MAX_PIXELS: u64 = crate::limits::MAX_SOURCE_PIXELS;
 
 /// Why an image was not encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,9 +33,6 @@ pub enum AvifEncodeError {
     Speed(u8),
     /// The quality is outside 1 to 100.
     Quality(u8),
-    /// The call is not on an artwork worker, so rav1e's work would land on
-    /// some other pool.
-    NotArtworkWorker,
     /// The encoded file would not fit the container's 32-bit offsets.
     TooLarge,
     /// rav1e refused the configuration or failed to encode.
@@ -53,7 +50,6 @@ impl std::fmt::Display for AvifEncodeError {
             }
             Self::Speed(speed) => write!(f, "AVIF speed {speed} is outside 1 to 10"),
             Self::Quality(quality) => write!(f, "AVIF quality {quality} is outside 1 to 100"),
-            Self::NotArtworkWorker => f.write_str("AVIF encoding requires an artwork worker"),
             Self::TooLarge => f.write_str("encoded AVIF exceeds 4 GiB"),
             Self::Encoder(message) => write!(f, "AV1 encoder failed: {message}"),
         }
@@ -62,16 +58,13 @@ impl std::fmt::Display for AvifEncodeError {
 
 impl std::error::Error for AvifEncodeError {}
 
-/// The artwork pool's worker thread names start with this. It mirrors the
-/// prefix the pool is built with in `processor`.
-const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
-
 /// Encode RGBA8 pixels (row-major, no padding) as AVIF, attaching
 /// `exif` (a TIFF block, or an already framed HEIF Exif item) when given.
 ///
-/// Runs only on an artwork worker. rav1e's parallel work stays on that
-/// worker's pool, so concurrent encodes together use at most the pool's
-/// threads; the tile count comes from the picture alone.
+/// rav1e's parallel work stays on the calling Rayon pool, so concurrent
+/// encodes on one pool together use at most its threads; the tile count
+/// comes from the picture alone. Called off any pool, that work lands on
+/// the global pool.
 pub fn encode_rgba8(
     rgba: &[u8],
     width: u32,
@@ -80,9 +73,16 @@ pub fn encode_rgba8(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    require_artwork_worker()?;
     let tiles = picture_tiles(width, height, speed, quality);
-    encode_with_tiles(rgba, width, height, speed, quality, exif, tiles)
+    encode_source(
+        Rgba::Borrowed(rgba),
+        width,
+        height,
+        speed,
+        quality,
+        exif,
+        tiles,
+    )
 }
 
 /// [`encode_rgba8`] of a buffer the caller gives up: it is freed once the
@@ -97,7 +97,6 @@ pub fn encode_rgba8_owned(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    require_artwork_worker()?;
     let tiles = picture_tiles(width, height, speed, quality);
     encode_source(
         Rgba::Owned(rgba),
@@ -108,18 +107,6 @@ pub fn encode_rgba8_owned(
         exif,
         tiles,
     )
-}
-
-fn require_artwork_worker() -> Result<(), AvifEncodeError> {
-    let on_artwork_worker = rayon::current_thread_index().is_some()
-        && std::thread::current()
-            .name()
-            .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX));
-    if on_artwork_worker {
-        Ok(())
-    } else {
-        Err(AvifEncodeError::NotArtworkWorker)
-    }
 }
 
 /// The pixels an encode reads: borrowed, or owned and freed once read.
@@ -138,16 +125,12 @@ impl Rgba<'_> {
 }
 
 /// Picture area per AV1 tile: a 300x300 square. Tiles bound the encoder's
-/// working memory, so more of them lower the peak. Measured on noise, a
-/// 1000x1500 master falls from 103 MB on one tile to 39 MB on 16 (54 MB
-/// with four tiles in flight), a 2000x3000 poster from 395 MB to 134 MB on
-/// 64, and a 3840x2160 background from 542 MB to 180 MB on 56.
-/// Output grows by under 0.2% on noise and PSNR is unchanged; a 250-wide or
-/// smaller copy stays one tile.
+/// working memory, so more of them lower the peak at a small cost in file
+/// size. A 250-wide or smaller copy stays one tile.
 pub(crate) const PIXELS_PER_TILE: usize = 300 * 300;
 
 /// How many tiles an encode uses. The target is the picture's area over
-/// [`PIXELS_PER_TILE`], capped by ravif's smallest tile area, rounded down
+/// [`PIXELS_PER_TILE`], capped by [`area_tiles`], rounded down
 /// to a power of two, and at least one. rav1e cannot lay out every count:
 /// asked for `n`, it encodes the first layout on its ladder with at least
 /// `n` tiles, which on a 3840x2160 picture turns a request for 64 into 105.
@@ -209,31 +192,12 @@ pub(crate) fn rav1e_tiles(width: u32, height: u32, requested: usize) -> usize {
     tiling.rows * tiling.cols
 }
 
-/// ravif's tile cap: the image area over its smallest tile area.
+/// The most tiles the speed and quality allow: the image area over the
+/// smallest tile area [`speed_settings`] permits.
 pub(crate) fn area_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
     let quantizer = quality_to_quantizer(f32::from(quality));
     let (_, min_tile) = speed_settings(speed.min(10), quantizer);
     (width as usize * height as usize) / (min_tile * min_tile)
-}
-
-pub(crate) fn encode_with_tiles(
-    rgba: &[u8],
-    width: u32,
-    height: u32,
-    speed: u8,
-    quality: u8,
-    exif: Option<&[u8]>,
-    tiles: usize,
-) -> Result<Vec<u8>, AvifEncodeError> {
-    encode_source(
-        Rgba::Borrowed(rgba),
-        width,
-        height,
-        speed,
-        quality,
-        exif,
-        tiles,
-    )
 }
 
 fn encode_source(
@@ -296,8 +260,8 @@ fn encode_source(
     );
     let (color, alpha) = (color?, alpha?);
     drop(source);
-    // ravif encodes colour and alpha side by side; both stay on this pool
-    // and each takes the same tile count.
+    // Colour and alpha encode side by side; both stay on this pool and each
+    // takes the same tile count.
     let (color, alpha) = rayon::join(|| finish_av1(color), || finish_av1(alpha));
     container(&color?, Some(&alpha?), width, height, exif)
 }
@@ -314,7 +278,10 @@ fn quality_to_quantizer(quality: f32) -> u8 {
     (x * 255.).round() as u8
 }
 
-/// ravif 0.13's speed tweaks, and the smallest tile side it allows.
+/// rav1e's preset for `speed`, adjusted for a single still picture, and the
+/// smallest tile side that speed allows. `low_quality` holds above quality
+/// 55 and `high_quality` below quality 80: both compare quantizers, which
+/// fall as quality rises.
 fn speed_settings(speed: u8, quantizer: u8) -> (SpeedSettings, usize) {
     let low_quality = quantizer < quality_to_quantizer(55.);
     let high_quality = quantizer > quality_to_quantizer(80.);
@@ -394,8 +361,7 @@ fn encoder_failed(err: &dyn std::fmt::Display) -> AvifEncodeError {
 }
 
 /// One AV1 still, set up and filled: 4:4:4 colour with its colour
-/// description, or a 4:0:0 alpha plane without one, as ravif configures
-/// each.
+/// description, or a 4:0:0 alpha plane without one.
 fn prepare_av1(
     width: usize,
     height: usize,
@@ -471,7 +437,7 @@ fn finish_av1(prepared: Prepared) -> Result<Vec<u8>, AvifEncodeError> {
 }
 
 /// Fills the YCbCr planes. With `clean`, the colour under transparent
-/// pixels is first changed the way ravif's `UnassociatedClean` mode does.
+/// pixels is first smoothed by [`Cleaner`].
 fn fill_color(frame: &mut Frame<u8>, rgba: &[u8], width: usize, height: usize, clean: bool) {
     let mut cleaner = clean.then(|| Cleaner::new(rgba, width, height)).flatten();
     let [y, u, v] = &mut frame.planes;
@@ -516,10 +482,15 @@ fn fill_alpha(frame: &mut Frame<u8>, rgba: &[u8], width: usize, height: usize) {
     }
 }
 
-/// ravif 0.13's `blurred_dirty_alpha`, streamed: rows of the bled image are
-/// built three at a time instead of as whole-image copies. Neighbourhoods
-/// are 3x3 with edge pixels repeated, as `loop9` reads them. Alpha is never
-/// changed, so it is always read from the source.
+/// Smooths the colour under transparent pixels so it costs fewer bits.
+/// Each pixel that is not opaque first takes the colour of its visible
+/// neighbours, weighted toward the more transparent ones (or, with none,
+/// the average colour of the partly transparent pixels that border full
+/// transparency), then a 3x3 box blur. A partly transparent pixel moves
+/// only as far as its premultiplied value allows. Rows of the bled image are built three at a
+/// time instead of as whole-image copies. Neighbourhoods are 3x3 with edge
+/// pixels repeated. Alpha is never changed, so it is always read from the
+/// source.
 struct Cleaner<'a> {
     rgba: &'a [u8],
     width: usize,
@@ -531,8 +502,8 @@ struct Cleaner<'a> {
 }
 
 impl<'a> Cleaner<'a> {
-    /// `None` when ravif leaves the colour as it is: no partly transparent
-    /// pixel touches a fully transparent one.
+    /// `None` when the colour is left as it is: no partly transparent pixel
+    /// touches a fully transparent one.
     fn new(rgba: &'a [u8], width: usize, height: usize) -> Option<Self> {
         let mut cleaner = Self {
             rgba,
@@ -591,7 +562,8 @@ impl<'a> Cleaner<'a> {
         self.neighbours(x, y).map(|(col, row)| self.px(col, row))
     }
 
-    /// ravif's `bleed_opaque_color` for one row.
+    /// One row with each transparent pixel's colour bled in from its
+    /// visible neighbours.
     fn bleed_row(&self, y: usize) -> Vec<[u8; 3]> {
         (0..self.width)
             .map(|x| {
@@ -620,8 +592,8 @@ impl<'a> Cleaner<'a> {
             .collect()
     }
 
-    /// ravif's `blur_transparent_pixels` for row `y`. Rows are asked for in
-    /// order, starting at 0.
+    /// Row `y` of the bled image, box-blurred under transparent pixels.
+    /// Rows are asked for in order, starting at 0.
     fn row(&mut self, y: usize) -> &[[u8; 3]] {
         if y > 0 {
             self.bled.rotate_left(1);
@@ -662,7 +634,8 @@ fn keep_premultiplied(avg: [u8; 3], px: [u8; 3], alpha: u8) -> [u8; 3] {
     })
 }
 
-/// ravif's safe range for a colour value at a given alpha.
+/// The range a colour value may take at a given alpha while it still
+/// premultiplies to about the same stored value.
 fn premultiplied_minmax(px: u8, alpha: u8) -> (u8, u8) {
     let alpha = u16::from(alpha);
     let rounded = u16::from(px) * alpha / 255 * 255;
@@ -719,7 +692,7 @@ fn exif_extents(exif: &[u8]) -> Vec<&[u8]> {
     }
 }
 
-/// ftyp, meta and mdat in avif-serialize's layout: the Exif item, then the
+/// ftyp, meta and mdat: the Exif item, then the
 /// alpha item, then the colour item in `iloc` and in `mdat`; colour, Exif,
 /// alpha in `iinf`.
 fn container(
@@ -806,8 +779,8 @@ fn container(
                     out.extend_from_slice(&[0x81, (1 << 5) | 31, 0, 0])
                 });
                 put_full_box(out, b"pixi", 0, |out| out.extend_from_slice(&[3, 8, 8, 8]));
-                // No colr: BT.709 primaries, sRGB transfer, BT.601 matrix and
-                // full range are the defaults avif-serialize leaves implicit.
+                // No colr: readers take the primaries, transfer, matrix and
+                // range from the AV1 sequence header.
                 if alpha.is_some() {
                     // Profile 0, level 3.1, 8-bit, monochrome, 4:2:0 flags.
                     put_box(out, b"av1C", |out| {

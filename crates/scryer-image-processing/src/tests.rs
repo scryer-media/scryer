@@ -459,7 +459,7 @@ fn proxy_downscale_is_the_resize_of_the_upright_picture() {
 #[test]
 fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
     use super::artwork::resize_many;
-    use super::resample_reference::{Filter, Light, separable};
+    use super::resample_reference::lanczos3_gamma;
     use super::{Kernel, resize_opaque, resize_translucent};
     let translucent = Rgba8::from_vec(97, 61, pattern(97, 61).into_raw()).unwrap();
     let mut opaque = translucent.clone();
@@ -486,7 +486,7 @@ fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
                 );
             }
             for (size, out) in sizes.iter().zip(&got) {
-                let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
+                let reference = lanczos3_gamma(view, *size);
                 let worst = reference
                     .chunks_exact(4)
                     .zip(out.as_bytes().chunks_exact(4))

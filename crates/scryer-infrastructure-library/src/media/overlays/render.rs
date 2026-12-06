@@ -27,7 +27,7 @@ use crate::media::images::processor::{
     AVIF_QUALITY, AVIF_SPEED, MASTER_AVIF_SPEED, source_pixel_limit,
 };
 use crate::media::images::sniff::{ImageFormat, sniff};
-use scryer_image_processing::codec::{avif, webp};
+use scryer_image_processing::codec::webp;
 use scryer_image_processing::png::{PngCompression, encode_png_with};
 use scryer_image_processing::{Rgba8, Rgba8View, alpha, artwork};
 
@@ -501,7 +501,7 @@ pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
     let (_, image) = pixels::load(source, source_pixel_limit())?;
     let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
     let master = resized(image, width, height)?;
-    artwork::encode_avif(master.view(), MASTER_AVIF_SPEED, AVIF_QUALITY).map_err(artwork_error)
+    pixels::encode_avif(master.view(), MASTER_AVIF_SPEED, AVIF_QUALITY)
 }
 
 /// The pixels to draw on, copied only when someone else still holds them.
@@ -597,47 +597,38 @@ fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
     }
 }
 
-/// Encode `image` as `format`, with the marker when given. AVIF is at the
-/// poster pipeline's speed and quality; WebP is lossy at [`WEBP_QUALITY`]
-/// through libwebp; PNG is lossless at the encoder's high compression. All
-/// keep alpha.
+/// Encode `image` as `format`, with the marker when given. WebP is lossy at
+/// [`WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
+/// compression. Both keep alpha.
 pub(crate) fn encode_image(
     image: Rgba8View<'_>,
     format: PushImageFormat,
     marker: Option<&str>,
 ) -> AppResult<Vec<u8>> {
     let exif = marker.map(marker_exif);
-    if format == PushImageFormat::Png {
-        return encode_png_with(image, PngCompression::High, exif.as_deref())
-            .map_err(artwork_error);
-    }
-    let packed;
-    let data = match image.as_packed() {
-        Some(data) => data,
-        None => {
-            packed = image.to_owned();
-            packed.as_bytes()
-        }
-    };
     match format {
-        PushImageFormat::Avif => avif::encode_rgba8(
-            data,
-            image.width(),
-            image.height(),
-            AVIF_SPEED,
-            AVIF_QUALITY,
-            exif.as_deref(),
-        )
-        .map_err(|error| artwork_error(error.into())),
-        _ => webp::encode_webp_lossy(
-            data,
-            image.width(),
-            image.height(),
-            WEBP_QUALITY,
-            webp::WebpChroma::Standard,
-            exif.as_deref(),
-        )
-        .map_err(artwork_error),
+        PushImageFormat::Png => {
+            encode_png_with(image, PngCompression::High, exif.as_deref()).map_err(artwork_error)
+        }
+        PushImageFormat::Webp => {
+            let packed;
+            let data = match image.as_packed() {
+                Some(data) => data,
+                None => {
+                    packed = image.to_owned();
+                    packed.as_bytes()
+                }
+            };
+            webp::encode_webp_lossy(
+                data,
+                image.width(),
+                image.height(),
+                WEBP_QUALITY,
+                webp::WebpChroma::Standard,
+                exif.as_deref(),
+            )
+            .map_err(artwork_error)
+        }
     }
 }
 
@@ -1149,19 +1140,19 @@ fn marker_text(bytes: &[u8]) -> Option<Vec<u8>> {
         .map(|part| part[MARKER_PREFIX.len()..].to_vec())
 }
 
-/// Write the marker into a WebP, PNG or AVIF image that has none,
-/// re-encoding it in the same format. Tests use it to stand in for an
-/// overlaid poster; nothing pushed or served goes through it. A JPEG
-/// stand-in is built by the tests themselves from [`marker_exif`], since
-/// nothing in Scryer writes JPEG.
+/// Write the marker into a WebP or PNG image that has none, re-encoding it
+/// in the same format: the formats a copy is pushed in. Tests use it to
+/// stand in for an overlaid poster; nothing pushed or served goes through
+/// it. A JPEG stand-in is built by the tests themselves from
+/// [`marker_exif`], since nothing in Scryer writes JPEG. Any other image,
+/// AVIF included, is refused.
 pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
     let format = match sniff(&bytes) {
         Some(ImageFormat::Webp) => PushImageFormat::Webp,
         Some(ImageFormat::Png) => PushImageFormat::Png,
-        Some(ImageFormat::Avif) => PushImageFormat::Avif,
         _ => {
             return Err(AppError::Repository(
-                "only WebP, PNG and AVIF images can be marked".into(),
+                "only WebP and PNG images can be marked".into(),
             ));
         }
     };
@@ -1192,7 +1183,7 @@ mod stage_measure {
 
     use super::*;
     use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
-    const PIXEL_LIMIT: u64 = 100_000_000;
+    const PIXEL_LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
     const RUNS: usize = 15;
 
@@ -1258,15 +1249,7 @@ mod stage_measure {
     fn measure_compose_stages() {
         // One artwork worker, as the master encode requires; every stage
         // runs on it, single threaded.
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(1)
-            .thread_name(|index| {
-                format!(
-                    "{}{index}",
-                    crate::media::images::processor::ARTWORK_THREAD_PREFIX
-                )
-            })
-            .build()
+        crate::media::images::processor::artwork_pool(1)
             .unwrap()
             .install(measure_on_worker);
     }

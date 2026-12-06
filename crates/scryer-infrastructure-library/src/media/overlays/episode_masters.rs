@@ -42,12 +42,10 @@ use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use scryer_application::disk::{
-    Access, Disk, DiskError, FileInFolderRemoval, FolderFilesRemoval, FolderVisit, Parents,
-    Removal, Remove, Replace, reason,
+    Disk, DiskError, FileInFolderRemoval, FolderFilesRemoval, FolderVisit, Removal, Remove, reason,
 };
 use scryer_application::overlays::{
     EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
@@ -57,7 +55,7 @@ use scryer_application::overlays::{
 };
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
-use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch};
+use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch, is_staging_name, write_atomic};
 use super::render::{OverlayRenderer, marker_exif};
 use super::template::EPISODE_BUILTIN_TEMPLATE;
 use crate::media::images::pixels::{artwork_error, load};
@@ -287,7 +285,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         Ok(made)
     }
 
-    fn overlay_template(&self) -> Option<&str> {
+    fn overlay_template(&self) -> Option<&'static str> {
         Some(EPISODE_BUILTIN_TEMPLATE)
     }
 
@@ -520,9 +518,7 @@ fn list_title(disk: &Disk, root: &Path, title_id: String, listing: &mut EpisodeM
             return ControlFlow::Break(());
         };
         match entry.name().to_str() {
-            Some(name) if name.starts_with('.') && name.ends_with(".tmp") => {
-                found.temporary += 1;
-            }
+            _ if is_staging_name(entry.name()) => found.temporary += 1,
             Some(name) => match parse_master_file_name(name) {
                 Some((episode_id, variant)) => found.files.push(EpisodeMasterFileRef {
                     title_id: title_id.clone(),
@@ -625,37 +621,4 @@ fn remove_files(
 
 fn disk_error(error: DiskError) -> AppError {
     AppError::Repository(format!("episode master files: {error}"))
-}
-
-/// Distinguishes the temporary files of writes made by this process.
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-/// Write `bytes` beside the target and rename over it, so readers never see
-/// a partial file. Each write has its own temporary name, so two writes of
-/// one target never share one. A write or rename that fails takes the
-/// temporary file it created with it; nothing else is removed.
-async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
-    let disk = Disk::process();
-    disk.create_dir(dir, Parents::Create)
-        .await
-        .map_err(disk_error)?;
-    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let temp = dir.join(format!(".{name}.{}.{sequence}.tmp", std::process::id()));
-    let target = dir.join(name);
-    let written = match disk
-        .write(&temp, bytes, Replace::Allowed, Access::Default)
-        .await
-    {
-        Ok(()) => disk
-            .move_replacing(&temp, &target)
-            .await
-            .map(drop)
-            .map_err(disk_error),
-        Err(error) => Err(disk_error(error)),
-    };
-    if written.is_err() {
-        // Only the temporary file this call just created.
-        let _ = disk.remove(&temp, Remove::File).await;
-    }
-    written
 }

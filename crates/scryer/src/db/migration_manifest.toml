@@ -5002,3 +5002,20 @@ kind = "sql"
 file = "postgres/migrations/0397_poster_overlay_episode_templates.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 398
+description = "poster overlay push facts"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_poster_overlay_push_facts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_poster_overlay_push_facts.sql"
+engine = "postgres"
+scope = "all"

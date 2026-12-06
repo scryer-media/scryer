@@ -11,8 +11,8 @@ default = ["codecs"]
 # crate has no third-party dependency.
 codecs = ["dep:avif-parse", "dep:kamadak-exif", "dep:png", "dep:rav1d", "dep:rav1e", "dep:rayon", "dep:scryer-libwebp-sys", "dep:zune-core", "dep:zune-jpeg"]
 # Builds the `resize_harness` binary, which checks and times the resize on
-# the host it runs on. A binary rather than an example, so it never pulls in
-# the test-only dependencies.
+# the host it runs on. It is a binary rather than an example, so it never
+# pulls in the test-only dependencies.
 harness = []
 
 [[bin]]

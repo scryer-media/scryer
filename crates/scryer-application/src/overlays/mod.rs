@@ -16,6 +16,7 @@ mod ports;
 mod push;
 mod push_format;
 pub mod reasons;
+mod record_writes;
 mod runtime;
 mod service;
 mod silo;
@@ -69,11 +70,12 @@ pub use ports::{
     PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow,
     PlexMovieVersion, PlexPosterItem, PosterCountdownStyle, PosterOverlayDeletionDates,
     PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLayerImage,
-    PosterOverlayLibraryConfig, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
-    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts,
-    PosterPushState, PushComposeRequest, PushComposeSource, PushPixels, StoredOriginal,
+    PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
+    PosterOverlayPreviewPoster, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
+    PosterOverlayRendered, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushComposeRequest, PushComposeSource, PushPixels,
+    StoredOriginal,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
@@ -84,9 +86,9 @@ pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub(crate) use service::earliest_title_dates;
 pub use service::{
     AppPosterOverlayServices, OverlayPass, OverviewTemplates, PosterOverlayImage,
-    PosterOverlayImageRead, PosterOverlayOutcome, PosterOverlayOverview,
-    PosterOverlayOverviewParts, PosterOverlayPassProgress, PosterOverlayPassSummary,
-    PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
+    PosterOverlayImageRead, PosterOverlayOverview, PosterOverlayOverviewParts,
+    PosterOverlayPassProgress, PosterOverlayPassSummary, PosterOverlayPreview,
+    PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
     master_episode_for_proxy_source, overlay_title_for_proxy_source,
 };
 pub use silo::{silo_content_ids, silo_season_content_id};

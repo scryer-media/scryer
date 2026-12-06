@@ -45,11 +45,6 @@ pub(crate) fn next_artwork_window<T: TimeZone>(
     None
 }
 
-/// The run's budget for the host tier, never more than the host's cores.
-pub(crate) fn artwork_workers(tier: crate::host_tier::HostTier, cores: usize) -> usize {
-    tier.artwork_workers().min(cores).max(1)
-}
-
 #[derive(Default, Serialize)]
 pub(crate) struct ArtworkEncodingSummary {
     pub concurrency: usize,
@@ -124,9 +119,10 @@ impl AppUseCase {
         // Dropping the caller must not release disk admission while an encoder or
         // a blocking filesystem operation is still running.
         tokio::spawn(async move {
+            // The artwork pool has one worker per image the tier encodes at
+            // once, so the run admits that many.
             let tier = crate::host_tier::host_tier();
-            let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            let workers = artwork_workers(tier, cores);
+            let workers = tier.artwork_workers();
             info!(
                 host_tier = tier.as_str(),
                 workers, "artwork run CPU budget selected"
@@ -134,7 +130,7 @@ impl AppUseCase {
             app.services
                 .library
                 .title_image_processor
-                .configure_encoding_workers(workers)
+                .start_encoding_workers()
                 .await?;
             app.run_artwork_encoding_with_workers(
                 &run,
@@ -463,16 +459,22 @@ mod tests {
         }
     }
 
+    /// The run admits the tier's artwork workers as they are, with no cap
+    /// at the cores: every tier a host can have gives at least one worker
+    /// and never more than its cores (or one when none are reported).
     #[test]
     fn host_tier_selects_the_run_budget_within_the_cores() {
-        use crate::host_tier::HostTier::{Small, Standard};
-        assert_eq!(artwork_workers(Small, 8), 1);
-        assert_eq!(artwork_workers(Standard, 8), 4);
-        assert_eq!(artwork_workers(Standard, 3), 3);
-        assert_eq!(artwork_workers(Standard, 2), 2);
-        assert_eq!(artwork_workers(Small, 1), 1);
-        assert_eq!(artwork_workers(Standard, 1), 1);
-        assert_eq!(artwork_workers(Standard, 0), 1);
+        use crate::host_tier::{HostTier, host_tier, host_tier_for};
+        assert_eq!(HostTier::Small.artwork_workers(), 1);
+        assert_eq!(HostTier::Standard.artwork_workers(), 4);
+        for memory in [None, Some(1 << 30), Some(8 << 30), Some(64 << 30)] {
+            for cpus in 0..=64 {
+                let workers = host_tier_for(memory, cpus).artwork_workers();
+                assert!(workers >= 1 && workers <= cpus.max(1), "{memory:?} {cpus}");
+            }
+        }
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        assert!(host_tier().artwork_workers() <= cores);
     }
 
     #[cfg(unix)]

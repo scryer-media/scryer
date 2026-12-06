@@ -691,11 +691,6 @@ fn main() {
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
     }
-    if std::env::args().nth(1).as_deref()
-        == Some(scryer_infrastructure_library::images::worker::WORKER_ARG)
-    {
-        std::process::exit(scryer_infrastructure_library::images::worker::run_image_worker());
-    }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
         Ok(true) => return,
         Ok(false) => {}

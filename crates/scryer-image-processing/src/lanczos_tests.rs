@@ -4,7 +4,7 @@
 use image::RgbaImage;
 
 use super::Rgba8View;
-use super::resample_reference::{Filter, Light, separable};
+use super::resample_reference::lanczos3_gamma;
 
 fn picture(width: u32, height: u32, alpha: impl Fn(u32, u32) -> u8) -> RgbaImage {
     let mut state = 0x2545_F491u32;
@@ -92,7 +92,7 @@ fn fixed_point_stays_within_a_level_of_the_f64_reference() {
         let mut sizes = sizes(w, h).to_vec();
         sizes.push((w / 29 + 1, h / 29 + 1));
         for (size, new) in sizes.iter().zip(lanczos_fixed::resize_many(view, &sizes)) {
-            let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
+            let reference = lanczos3_gamma(view, *size);
             let off = largest_difference(&reference, new.as_bytes());
             assert!(off <= 1, "{name} {size:?}: {off}");
             assert!(
@@ -120,26 +120,9 @@ fn fixed_point_alpha_stays_within_a_level_of_the_f64_reference() {
             .iter()
             .zip(resize_translucent(Kernel::Scalar, view, &sizes))
         {
-            let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
+            let reference = lanczos3_gamma(view, *size);
             let off = largest_difference(&reference, new.as_bytes());
             assert!(off <= 1, "{name} {size:?}: {off}");
-        }
-    }
-}
-
-#[test]
-fn ewa_keeps_a_flat_picture_flat() {
-    let flat = RgbaImage::from_pixel(40, 30, image::Rgba([90, 140, 200, 160]));
-    let view = Rgba8View::new(40, 30, flat.as_raw()).unwrap();
-    for light in [Light::Linear, Light::Gamma] {
-        let out = super::resample_reference::ewa_lanczos(view, (13, 9), light);
-        for pixel in out.as_chunks::<4>().0 {
-            for c in 0..4 {
-                assert!(
-                    pixel[c].abs_diff(flat.as_raw()[c]) <= 1,
-                    "{light:?} {pixel:?}"
-                );
-            }
         }
     }
 }

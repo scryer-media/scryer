@@ -6823,7 +6823,7 @@ export const plexCollectionListsQuery = `query PlexCollectionLists {
   plexCollectionLists {
     subscriptionId name enabled titles pushedItems failedItems lastError
     provider slot position sortTitle
-    posterEnabled posterBackground posterText posterLogo posterLogoAvailable
+    posterEnabled posterBackground posterText posterLogoAvailable
     posterLogoSource posterCustomLogo
   }
 }`;

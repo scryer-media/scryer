@@ -2,21 +2,18 @@
 //! encode sees only the pool's threads, the global Rayon pool is never
 //! built, and the same encodes called from anywhere else are refused.
 
-use std::sync::Arc;
-
 use image::ImageEncoder;
 use scryer_application::TitleImageProcessor;
-use scryer_application::overlays::{PushImageFormat, PushPixels};
 
-use super::pixels::artwork_error;
+use super::pixels;
 use super::processor::{AVIF_QUALITY, AVIF_SPEED, HttpTitleImageProcessor};
-use crate::media::overlays::{OverlayRenderer, marker_input_hash};
-use scryer_image_processing::{Rgba8, artwork};
+use crate::media::overlays::encode_master;
+use scryer_image_processing::Rgba8;
 
 /// `image` as artwork AVIF, the encode title images and overlay renders call.
 fn encode_artwork_avif(image: &image::RgbaImage) -> scryer_application::AppResult<Vec<u8>> {
     let picture = Rgba8::from_vec(image.width(), image.height(), image.as_raw().clone()).unwrap();
-    artwork::encode_avif(picture.view(), AVIF_SPEED, AVIF_QUALITY).map_err(artwork_error)
+    pixels::encode_avif(picture.view(), AVIF_SPEED, AVIF_QUALITY)
 }
 
 fn card(width: u32, height: u32) -> image::RgbaImage {
@@ -42,9 +39,8 @@ fn placement() -> (bool, usize, bool) {
 /// succeeds at the end proves no path created the global pool.
 #[tokio::test]
 async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
-    let processor = HttpTitleImageProcessor::new();
-    processor.configure_encoding_workers(2).await.unwrap();
-    let threads = 2.min(std::thread::available_parallelism().unwrap().get());
+    let processor = HttpTitleImageProcessor::new_for_tests(true);
+    let threads = processor.workers();
 
     // Cached JPEG proxy: decode, resize and a lossy WebP on the pool.
     let rgb = image::RgbImage::from_pixel(120, 180, image::Rgb([45, 89, 120]));
@@ -68,32 +64,35 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
     assert_eq!(place, (true, threads, true));
     assert!(!poster.is_empty());
 
-    // Overlay push encode with its marker, as the engine dispatches it.
-    let pixels = PushPixels {
-        width: 90,
-        height: 135,
-        rgba: Arc::new(card(90, 135).into_raw()),
-    };
-    let renderer = OverlayRenderer::new();
-    let push_pixels = pixels.clone();
-    let push_renderer = renderer.clone();
-    let (place, pushed) = processor
-        .run_on_artwork_pool("overlay push encode", move || {
-            let bytes = push_renderer.encode_push(&push_pixels, PushImageFormat::Avif, "0a1b")?;
-            Ok((placement(), bytes))
+    // Overlay master encode, as the engine dispatches it when it stores a
+    // poster's original.
+    let mut source = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut source)
+        .write_image(
+            card(90, 135).as_raw(),
+            90,
+            135,
+            image::ExtendedColorType::Rgba8,
+        )
+        .unwrap();
+    let master_source = source.clone();
+    let (place, master) = processor
+        .run_on_artwork_pool("overlay master encode", move || {
+            Ok((placement(), encode_master(&master_source)?))
         })
         .await
         .unwrap();
     assert_eq!(place, (true, threads, true));
-    assert_eq!(marker_input_hash(&pushed).as_deref(), Some("0a1b"));
+    assert_eq!(
+        image::guess_format(&master).unwrap(),
+        image::ImageFormat::Avif
+    );
 
     // The same encodes off the pool are refused rather than reaching rav1e.
     let off_pool = tokio::task::spawn_blocking(move || {
         (
             encode_artwork_avif(&card(8, 8)).is_err(),
-            renderer
-                .encode_push(&pixels, PushImageFormat::Avif, "0a1b")
-                .is_err(),
+            encode_master(&source).is_err(),
         )
     })
     .await
@@ -124,4 +123,16 @@ fn a_named_thread_outside_rayon_is_refused() {
         .join()
         .unwrap();
     assert!(refused);
+}
+
+/// A Rayon pool carrying the artwork thread names, but not built as the
+/// artwork pool, is refused too.
+#[test]
+fn a_pool_named_like_the_artwork_pool_is_refused() {
+    let impostor = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .thread_name(|index| format!("scry-aw-{index}"))
+        .build()
+        .unwrap();
+    assert!(impostor.install(|| encode_artwork_avif(&card(8, 8)).is_err()));
 }

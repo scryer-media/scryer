@@ -9,7 +9,9 @@ pub const MEDIA_SCAN_BATCH_SIZE_INVALID: &str = "MEDIA_SCAN_BATCH_SIZE_INVALID";
 /// cached image is not a JPEG
 pub const MEDIA_CACHED_IMAGE_NOT_JPEG: &str = "MEDIA_CACHED_IMAGE_NOT_JPEG";
 
-/// cached JPEG encoder returned invalid AVIF
+/// cached JPEG encoder returned invalid AVIF. A released code that is no
+/// longer raised; it stays so clients that know it keep translating it.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const MEDIA_CACHED_AVIF_INVALID: &str = "MEDIA_CACHED_AVIF_INVALID";
 
 /// cached JPEG encoder returned invalid WebP
@@ -286,22 +288,9 @@ pub const MEDIA_TITLE_IMAGE_HOST_UNAPPROVED: &str = "MEDIA_TITLE_IMAGE_HOST_UNAP
 /// A title tag with the normalized label already exists.
 pub const TAG_ALREADY_EXISTS: &str = "TAG_ALREADY_EXISTS";
 
-/// The image worker process stopped while it was processing this input.
-pub const MEDIA_IMAGE_WORKER_CRASHED: &str = "MEDIA_IMAGE_WORKER_CRASHED";
-
-/// The image worker did not finish this input within its deadline.
-pub const MEDIA_IMAGE_WORKER_TIMED_OUT: &str = "MEDIA_IMAGE_WORKER_TIMED_OUT";
-
-/// The image worker cannot be started right now; retry after the stated delay.
-pub const MEDIA_IMAGE_WORKER_UNAVAILABLE: &str = "MEDIA_IMAGE_WORKER_UNAVAILABLE";
-
-/// Every reason above. The image worker maps a refusal it receives back to
-/// one of these, so a reason missing here reaches callers without its code.
-#[cfg(any(test, feature = "image-processing"))]
-pub(crate) const ALL: &[&str] = &[
-    MEDIA_IMAGE_WORKER_CRASHED,
-    MEDIA_IMAGE_WORKER_TIMED_OUT,
-    MEDIA_IMAGE_WORKER_UNAVAILABLE,
+/// Every reason above, for the tests that keep them listed and distinct.
+#[cfg(test)]
+const ALL: &[&str] = &[
     TAG_ALREADY_EXISTS,
     MEDIA_IMAGE_SOURCE_REJECTED,
     MEDIA_TITLE_MERGE_BLOCKED,

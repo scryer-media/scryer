@@ -17,27 +17,24 @@
 //!                                         a season or episode image as the
 //!                                         media server showed it before the
 //!                                         first countdown badge
-//! overlays/server-posters/{connection_id}/{title_id}/{item_id}
-//!                                         a title poster an earlier build
-//!                                         kept from the media server; no
-//!                                         longer written, only read back
-//!                                         once and removed
 //! ```
 //!
+//! `overlays/episodes/` belongs to the episode master engine, which writes
+//! and removes there on its own; this engine never touches it.
+//!
 //! Copies pushed to media servers are never written here: they are encoded
-//! in memory when a push needs one. A captured image never carries Scryer's
-//! marker.
+//! in memory when a push needs one. Title poster pushes keep nothing from
+//! the server. A captured image never carries Scryer's marker.
 //!
 //! Deletion is limited to the three fixed output file names, their temp
 //! siblings, and the then-empty output directory of one title; to one
-//! captured season, episode or title image at a time, which a pass removes
-//! only once that image is back on the server or the server shows one that
-//! is not Scryer's, followed by the directories that leaves empty, up to the
-//! connection's own (for title posters, up to `server-posters` itself); and,
-//! once a connection is deleted, to that connection's own directory under
-//! `item-originals` and `server-posters`, then `server-posters` when empty;
-//! and, once per engine before its first write, to the disk service's
-//! atomic-write staging files a crash left behind (see
+//! captured season or episode image at a time, which a pass removes only
+//! once that image is back on the server or the server shows one that is
+//! not Scryer's, followed by its kind's and its connection's directories
+//! when that leaves them empty; once a connection is deleted, to that
+//! connection's own directory under `item-originals`; and, once per engine
+//! before its first write, to the disk service's atomic-write staging files
+//! a crash left behind in the directories this engine writes into (see
 //! [`sweep_crash_leftovers`]).
 //! A title master is replaced only by an atomic rename. It is removed, with
 //! its temp sibling, only for a title that was deleted or whose poster state
@@ -211,23 +208,6 @@ impl OverlayEngine {
         Ok((dir, checked_title_id(entity_id)?.to_string()))
     }
 
-    /// The directory and file name of a title poster an earlier build kept
-    /// from a server before its first upload. Every component is a checked
-    /// id, so the path stays under `overlays/server-posters`.
-    fn server_poster_path(
-        &self,
-        connection_id: &str,
-        title_id: &str,
-        item_id: &str,
-    ) -> AppResult<(PathBuf, String)> {
-        let dir = self
-            .root
-            .join(SERVER_POSTERS_DIR)
-            .join(checked_title_id(connection_id)?)
-            .join(checked_title_id(title_id)?);
-        Ok((dir, checked_title_id(item_id)?.to_string()))
-    }
-
     /// Run `work` with the renderer on a blocking thread of its own, for an
     /// image a request waits on: it must not queue behind a library's worth
     /// of renders on the artwork pool. At most [`request_render_slots`] run
@@ -274,8 +254,6 @@ const COLLECTION_LOGOS_DIR: &str = "collection-logos";
 const OUTPUT_DIR: &str = "output";
 /// Captured season and episode images, one directory per connection.
 const ITEM_ORIGINALS_DIR: &str = "item-originals";
-/// Title posters kept by earlier builds, one directory per connection.
-const SERVER_POSTERS_DIR: &str = "server-posters";
 
 /// Title ids become path components, so only a conservative character set is
 /// accepted. Anything else is refused before a path is built.
@@ -320,8 +298,10 @@ fn io_error(action: &str, path: &Path, error: DiskError) -> AppError {
 }
 
 /// Write `bytes` as `dir/name` through the disk service's atomic write, so
-/// readers never see a partial file.
-async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
+/// readers never see a partial file. The write creates `dir` when it is
+/// missing, stages the bytes under a name [`is_staging_name`] accepts, and
+/// removes only that staging file when it fails.
+pub(super) async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
     let target = dir.join(name);
     Disk::process()
         .write_atomic(&target, bytes, Replace::Allowed, Access::Default)
@@ -396,7 +376,7 @@ pub(crate) struct Swept {
 
 /// Whether `name` is one the disk service's atomic write gives its staging
 /// file: `.scryer-`, nine lowercase hex digits, `.partial`, and nothing else.
-fn is_staging_name(name: &OsStr) -> bool {
+pub(super) fn is_staging_name(name: &OsStr) -> bool {
     name.to_str()
         .and_then(|name| name.strip_prefix(".scryer-"))
         .and_then(|name| name.strip_suffix(".partial"))
@@ -467,10 +447,15 @@ async fn sweep_listing(dir: PathBuf, leftovers: bool, descend: fn(&str) -> bool)
 /// are descended into. Each listing reads the directory once; a file is
 /// removed by name, as a file, never followed.
 ///
-/// No write of this process can own one of these files while this runs:
-/// the engine is the only writer under `overlays`, and it runs this before
-/// its first write and holds every write until it is done. When nothing is
-/// found it removes nothing and writes nothing.
+/// It never lists `episodes/`. The episode master engine writes there
+/// with the same staging names and does not wait for this sweep, so a file
+/// found there could be one of its writes in flight, and removing it would
+/// break that write.
+///
+/// No write of this process can own a file in the directories listed here
+/// while this runs: this engine is the only writer to them, and it runs
+/// this before its first write and holds every write until it is done.
+/// When nothing is found it removes nothing and writes nothing.
 pub(crate) async fn sweep_crash_leftovers(root: &Path) -> Swept {
     fn none(_: &str) -> bool {
         false
@@ -773,34 +758,6 @@ impl PosterOverlayEngine for OverlayEngine {
         write_atomic(&dir, &name, bytes).await
     }
 
-    async fn read_server_poster(
-        &self,
-        connection_id: &str,
-        title_id: &str,
-        item_id: &str,
-    ) -> AppResult<Option<Vec<u8>>> {
-        let (dir, name) = self.server_poster_path(connection_id, title_id, item_id)?;
-        read_optional(&dir.join(name)).await
-    }
-
-    async fn remove_server_poster(
-        &self,
-        connection_id: &str,
-        title_id: &str,
-        item_id: &str,
-    ) -> AppResult<()> {
-        // Deletion: the one poster this key names, kept by an earlier build.
-        // Callers remove it only after it is back on
-        // the server or the server was seen showing a poster that is not
-        // Scryer's. Then the title's and the connection's directories and the
-        // `server-posters` directory, which nothing writes any more, each
-        // only when empty.
-        let (dir, name) = self.server_poster_path(connection_id, title_id, item_id)?;
-        remove_if_present(&dir.join(&name)).await?;
-        remove_empty_dirs(&dir, 3).await;
-        Ok(())
-    }
-
     async fn remove_item_original(
         &self,
         connection_id: &str,
@@ -820,26 +777,18 @@ impl PosterOverlayEngine for OverlayEngine {
 
     async fn remove_connection_captures(&self, connection_id: &str) -> AppResult<()> {
         // Deletion: once the connection is deleted, its own directory under
-        // each of the two fixed capture roots, and nothing else. The id is a
-        // checked single path component, so each target is a direct child
-        // of its root; a symlink there is removed, never followed.
+        // the fixed capture root, and nothing else. The id is a checked
+        // single path component, so the target is a direct child of its
+        // root; a symlink there is removed, never followed.
         let connection_id = checked_title_id(connection_id)?;
-        let mut failed = None;
-        for root in [SERVER_POSTERS_DIR, ITEM_ORIGINALS_DIR] {
-            let base = self.root.join(root);
-            let target = base.join(connection_id);
-            if target.parent() != Some(base.as_path()) {
-                return Err(AppError::Validation(format!(
-                    "connection id is not usable as an overlay path: {connection_id:?}"
-                )));
-            }
-            if let Err(error) = remove_tree(target).await {
-                failed = Some(error);
-            }
+        let base = self.root.join(ITEM_ORIGINALS_DIR);
+        let target = base.join(connection_id);
+        if target.parent() != Some(base.as_path()) {
+            return Err(AppError::Validation(format!(
+                "connection id is not usable as an overlay path: {connection_id:?}"
+            )));
         }
-        // Nothing writes `server-posters` any more: it goes once empty.
-        remove_empty_dirs(&self.root.join(SERVER_POSTERS_DIR), 1).await;
-        failed.map_or(Ok(()), Err)
+        remove_tree(target).await
     }
 
     async fn render_item_badge(
@@ -875,10 +824,6 @@ impl PosterOverlayEngine for OverlayEngine {
 
     fn builtin_template(&self) -> &'static str {
         BUILTIN_TEMPLATE
-    }
-
-    fn builtin_episode_template(&self) -> &'static str {
-        super::template::EPISODE_BUILTIN_TEMPLATE
     }
 
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str {
@@ -1107,7 +1052,7 @@ mod sweep_tests {
         "output/title-1/full.avif",
         "output/title-1/deeper/.scryer-333333333.partial",
         ".scryer-111111111.partial",
-        "server-posters/conn-1/title-1/.scryer-222222222.partial",
+        "episodes/series-1/.scryer-222222222.partial",
         "item-originals/conn-1/.scryer-444444444.partial",
         "item-originals/conn-1/other/.scryer-555555555.partial",
         "output/.scryer-777777777.partial",

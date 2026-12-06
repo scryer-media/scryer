@@ -1,7 +1,8 @@
+use std::cell::Cell;
 use std::sync::Arc;
 
 use super::normalize_title_image_source_url;
-use super::pixels;
+use super::{MAX_SOURCE_BYTES, pixels};
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::host_tier::{HostTier, host_tier};
@@ -10,15 +11,12 @@ use scryer_application::{
     TitleImageVariantSpec,
 };
 use scryer_image_processing::jpeg::ProgressiveRows;
+use scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
     no_redirect_reqwest_client,
 };
 
-const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
-/// Most pixels source artwork may have on any host. Provider artwork tops out
-/// around 3840x2160; this leaves an order of magnitude more.
-const MAX_SOURCE_PIXELS: u64 = 100_000_000;
 /// Fewest pixels the memory-scaled limit goes down to: about 64 MiB of RGBA,
 /// still twice the largest provider artwork.
 const MIN_SOURCE_PIXELS: u64 = 16_000_000;
@@ -85,6 +83,27 @@ const BACKGROUND_AVIF_QUALITY: u8 = 80;
 /// survives the 15-byte thread name limit some platforms impose.
 pub(crate) const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
+thread_local! {
+    /// Set on each artwork worker as it starts, and on no other thread.
+    static ARTWORK_WORKER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Refuses work that must run on an artwork worker when the calling
+/// thread is not one. AVIF encodes go through this, so rav1e's nested work
+/// always lands on the artwork pool and peak memory stays within its
+/// workers.
+pub(crate) fn require_artwork_worker() -> AppResult<()> {
+    if ARTWORK_WORKER.with(Cell::get) {
+        Ok(())
+    } else {
+        Err(AppError::Repository(
+            "AVIF encoding requires an artwork worker".into(),
+        ))
+    }
+}
+
+/// A pool of `workers` artwork workers at background priority. Only these
+/// threads pass [`require_artwork_worker`].
 pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
     if !(1..=4).contains(&workers) {
         return Err(AppError::validation_refused(
@@ -92,13 +111,12 @@ pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
             "artwork worker count must be between one and four",
         ));
     }
-    // Never more threads than the host has cores.
-    let workers = workers.min(std::thread::available_parallelism().map_or(1, |n| n.get()));
     let (ready, results) = std::sync::mpsc::channel();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(workers)
         .thread_name(|index| format!("{ARTWORK_THREAD_PREFIX}{index}"))
         .start_handler(move |index| {
+            ARTWORK_WORKER.with(|worker| worker.set(true));
             let result = scryer_application::background_worker_priority();
             match &result {
                 Ok(()) => tracing::debug!(index, "artwork worker priority initialized"),
@@ -127,24 +145,21 @@ pub struct HttpTitleImageProcessor {
     outbound_http: OutboundHttpClient,
     max_source_bytes: usize,
     avif_enabled: bool,
-    encoding_pool: Arc<tokio::sync::RwLock<Option<Arc<rayon::ThreadPool>>>>,
+    /// How many artwork workers the pool has, fixed when the processor is
+    /// made.
+    workers: usize,
+    /// The one artwork pool, started with [`Self::workers`] on first use.
+    encoding_pool: Arc<tokio::sync::OnceCell<rayon::ThreadPool>>,
 }
 
 impl HttpTitleImageProcessor {
+    /// A processor whose pool has the host tier's artwork workers: one on
+    /// a small host, four on a standard one.
     pub fn new() -> Self {
-        Self {
-            outbound_http: OutboundHttpClient::new(
-                no_redirect_reqwest_client(),
-                RateLimitRegistry::new(),
-            ),
-            max_source_bytes: MAX_SOURCE_BYTES,
-            avif_enabled: true,
-            encoding_pool: Arc::new(tokio::sync::RwLock::new(None)),
-        }
+        Self::with_workers(true, host_tier().artwork_workers())
     }
 
-    #[cfg(test)]
-    pub fn new_for_tests(avif_enabled: bool) -> Self {
+    fn with_workers(avif_enabled: bool, workers: usize) -> Self {
         Self {
             outbound_http: OutboundHttpClient::new(
                 no_redirect_reqwest_client(),
@@ -152,8 +167,21 @@ impl HttpTitleImageProcessor {
             ),
             max_source_bytes: MAX_SOURCE_BYTES,
             avif_enabled,
-            encoding_pool: Arc::new(tokio::sync::RwLock::new(None)),
+            workers,
+            encoding_pool: Arc::new(tokio::sync::OnceCell::new()),
         }
+    }
+
+    /// A processor with a two-worker pool.
+    #[cfg(test)]
+    pub fn new_for_tests(avif_enabled: bool) -> Self {
+        Self::with_workers(avif_enabled, 2)
+    }
+
+    /// How many artwork workers the pool has.
+    #[cfg(test)]
+    pub(crate) fn workers(&self) -> usize {
+        self.workers
     }
 
     pub(crate) async fn fetch_source(
@@ -275,36 +303,30 @@ impl HttpTitleImageProcessor {
         self.avif_enabled
     }
 
-    /// Run CPU work on the artwork pool, starting it with the host tier's
-    /// workers if title artwork has not configured it yet. A panic fails
-    /// only this job.
+    /// The artwork pool, started with [`Self::workers`] the first time any
+    /// clone of this processor asks for it.
+    async fn pool(&self) -> AppResult<&rayon::ThreadPool> {
+        let workers = self.workers;
+        self.encoding_pool
+            .get_or_try_init(|| async move {
+                tokio::task::spawn_blocking(move || artwork_pool(workers))
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("artwork pool startup failed: {error}"))
+                    })?
+            })
+            .await
+    }
+
+    /// Run CPU work on the artwork pool, starting the pool on first use. A
+    /// panic fails only this job, and a job whose caller has gone is
+    /// skipped.
     pub async fn run_on_artwork_pool<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
     where
         T: Send + 'static,
         F: FnOnce() -> AppResult<T> + Send + 'static,
     {
-        let existing = self.encoding_pool.read().await.clone();
-        let pool = match existing {
-            Some(pool) => pool,
-            None => {
-                let mut slot = self.encoding_pool.write().await;
-                match slot.clone() {
-                    Some(pool) => pool,
-                    None => {
-                        let pool = tokio::task::spawn_blocking(|| {
-                            artwork_pool(host_tier().artwork_workers())
-                        })
-                        .await
-                        .map_err(|error| {
-                            AppError::Repository(format!("artwork pool startup failed: {error}"))
-                        })??;
-                        let pool = Arc::new(pool);
-                        *slot = Some(pool.clone());
-                        pool
-                    }
-                }
-            }
-        };
+        let pool = self.pool().await?;
         let (send, receive) = tokio::sync::oneshot::channel();
         pool.spawn(move || {
             if send.is_closed() {
@@ -412,34 +434,15 @@ impl Default for HttpTitleImageProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for HttpTitleImageProcessor {
-    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
-        let pool = self.encoding_pool.read().await.clone().ok_or_else(|| {
-            AppError::Repository("artwork workers have not been configured".into())
-        })?;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        pool.spawn(move || {
-            if send.is_closed() {
-                return;
-            }
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                pixels::encode_proxy_webp(&bytes, width, progressive_rows())
-            }))
-            .unwrap_or_else(|_| Err(AppError::Repository("cached JPEG task panicked".into())));
-            let _ = send.send(result);
-        });
-        receive
-            .await
-            .map_err(|error| AppError::Repository(format!("cached JPEG task failed: {error}")))?
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        self.pool().await.map(|_| ())
     }
 
-    async fn configure_encoding_workers(&self, workers: usize) -> AppResult<()> {
-        let pool = tokio::task::spawn_blocking(move || artwork_pool(workers))
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("artwork pool startup failed: {error}"))
-            })??;
-        *self.encoding_pool.write().await = Some(Arc::new(pool));
-        Ok(())
+    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
+        self.run_on_artwork_pool("cached JPEG task", move || {
+            pixels::encode_proxy_webp(&bytes, width, progressive_rows())
+        })
+        .await
     }
 
     async fn fetch_and_process_image(
@@ -451,21 +454,11 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         let requested_source_url = source_url.to_string();
         let (source_url, bytes, etag, last_modified) = self.fetch_source(source_url).await?;
         let this = self.clone();
-        let pool = self.encoding_pool.read().await.clone().ok_or_else(|| {
-            AppError::Repository("artwork workers have not been configured".into())
-        })?;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        pool.spawn(move || {
-            // Keep a panic confined to this image instead of Rayon aborting the process.
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut result = self
+            .run_on_artwork_pool("image encode task", move || {
                 this.process_bytes(kind, &source_url, &bytes, etag, last_modified, variants)
-            }))
-            .unwrap_or_else(|_| Err(AppError::Repository("image encode task panicked".into())));
-            let _ = send.send(result);
-        });
-        let mut result = receive
-            .await
-            .map_err(|err| AppError::Repository(format!("image encode task failed: {err}")))??;
+            })
+            .await?;
         result.requested_source_url = requested_source_url;
         Ok(result)
     }
@@ -521,7 +514,6 @@ mod tests {
         let encode = tokio::task::spawn_blocking(|| {
             for workers in [2, 4] {
                 let pool = artwork_pool(workers).unwrap();
-                let workers = workers.min(std::thread::available_parallelism().unwrap().get());
                 let names = pool.broadcast(|_| {
                     // Reapplying and reading back QoS is checked on macOS by this helper.
                     scryer_application::background_worker_priority().unwrap();
@@ -561,8 +553,7 @@ mod tests {
 
     #[tokio::test]
     async fn cached_jpeg_becomes_webp_and_bounds_dimensions_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new();
-        processor.configure_encoding_workers(2).await.unwrap();
+        let processor = HttpTitleImageProcessor::new_for_tests(true);
         for (w, h, target, expected) in [
             (600, 900, 300, (300, 450)),
             (300, 450, 300, (300, 450)),
@@ -593,6 +584,52 @@ mod tests {
             pixels::PROXY_WEBP_CHROMA,
             scryer_image_processing::codec::webp::WebpChroma::Sharp
         );
+    }
+
+    /// A production processor's pool has the host tier's workers, and every
+    /// clone shares the one pool, which starts once.
+    #[tokio::test]
+    async fn the_pool_has_the_tier_workers_and_starts_once_for_every_clone() {
+        let processor = HttpTitleImageProcessor::new();
+        assert_eq!(processor.workers(), host_tier().artwork_workers());
+        let clone = processor.clone();
+        processor.start_encoding_workers().await.unwrap();
+        processor.start_encoding_workers().await.unwrap();
+        let first = processor.pool().await.unwrap();
+        let second = clone.pool().await.unwrap();
+        assert!(std::ptr::eq(first, second));
+        assert_eq!(first.current_num_threads(), processor.workers());
+        let threads = clone
+            .run_on_artwork_pool("thread count", || Ok(rayon::current_num_threads()))
+            .await
+            .unwrap();
+        assert_eq!(threads, processor.workers());
+    }
+
+    /// Title artwork variants encode on the artwork pool and are refused
+    /// anywhere else.
+    #[tokio::test]
+    async fn title_artwork_variants_are_refused_off_the_artwork_pool() {
+        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let bytes = encode_test_image(ImageFormat::Png);
+        let specs = || {
+            vec![TitleImageVariantSpec {
+                variant_key: "w70".to_string(),
+                width: 70,
+            }]
+        };
+        let url = "https://example.com/poster.png";
+        let off_pool =
+            processor.process_bytes(TitleImageKind::Poster, url, &bytes, None, None, specs());
+        assert!(off_pool.is_err());
+        let this = processor.clone();
+        let on_pool = processor
+            .run_on_artwork_pool("variants", move || {
+                this.process_bytes(TitleImageKind::Poster, url, &bytes, None, None, specs())
+            })
+            .await
+            .unwrap();
+        assert_eq!(on_pool.variants.len(), 1);
     }
 
     fn test_image() -> RgbaImage {

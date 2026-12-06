@@ -26050,10 +26050,6 @@ type PlexCollectionList {
 	"""
 	posterText: String
 	"""
-	Whether the provider's logo is drawn.
-	"""
-	posterLogo: Boolean!
-	"""
 	Whether Scryer has a logo for the provider.
 	"""
 	posterLogoAvailable: Boolean!
@@ -26089,14 +26085,10 @@ input PlexCollectionPosterInput {
 	"""
 	text: String
 	"""
-	Whether the provider's logo is drawn; ignored when `logoSource` is
-	given.
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
 	"""
-	showLogo: Boolean!
-	"""
-	`provider`, `custom` (the uploaded image) or `none`.
-	"""
-	logoSource: String
+	logoSource: String!
 }
 
 """

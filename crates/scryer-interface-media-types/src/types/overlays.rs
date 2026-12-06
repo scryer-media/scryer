@@ -762,8 +762,6 @@ pub struct PlexCollectionListPayload {
     pub poster_background: String,
     /// The poster's shortened label; null shows the list's name.
     pub poster_text: Option<String>,
-    /// Whether the provider's logo is drawn.
-    pub poster_logo: bool,
     /// Whether Scryer has a logo for the provider.
     pub poster_logo_available: bool,
     /// Which logo is drawn: `provider`, `custom` (the uploaded image) or
@@ -785,29 +783,21 @@ pub struct PlexCollectionPosterInput {
     pub background: Option<String>,
     /// A shorter label; null or empty shows the list's name.
     pub text: Option<String>,
-    /// Whether the provider's logo is drawn; ignored when `logoSource` is
-    /// given.
-    pub show_logo: bool,
-    /// `provider`, `custom` (the uploaded image) or `none`.
-    pub logo_source: Option<String>,
+    /// Which logo is drawn: `provider`, `custom` (the uploaded image) or
+    /// `none`.
+    pub logo_source: String,
 }
 
 impl PlexCollectionPosterInput {
     /// The logo to draw, or why `logoSource` was refused.
     pub fn logo_choice(&self) -> Result<LogoChoice, AppError> {
-        match self.logo_source.as_deref() {
-            None => Ok(if self.show_logo {
-                LogoChoice::Provider
-            } else {
-                LogoChoice::None
-            }),
-            Some(value) => LogoChoice::parse(value).ok_or_else(|| {
-                AppError::validation_refused(
-                    reasons::COLLECTION_LOGO_SOURCE_UNKNOWN,
-                    format!("\"{value}\" is not a logo source; use provider, custom or none"),
-                )
-            }),
-        }
+        let value = self.logo_source.as_str();
+        LogoChoice::parse(value).ok_or_else(|| {
+            AppError::validation_refused(
+                reasons::COLLECTION_LOGO_SOURCE_UNKNOWN,
+                format!("\"{value}\" is not a logo source; use provider, custom or none"),
+            )
+        })
     }
 }
 
@@ -843,7 +833,6 @@ impl From<PlexCollectionListStatus> for PlexCollectionListPayload {
             poster_enabled: value.poster_enabled,
             poster_background: value.poster_background,
             poster_text: value.poster_text,
-            poster_logo: value.poster_logo,
             poster_logo_available: value.poster_logo_available,
             poster_logo_source: value.poster_logo_source.as_str().to_string(),
             poster_custom_logo: value.poster_custom_logo,

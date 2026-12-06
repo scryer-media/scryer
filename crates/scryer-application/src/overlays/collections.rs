@@ -140,19 +140,10 @@ pub enum LogoChoice {
 }
 
 impl LogoChoice {
-    /// The stored setting: `custom` overrides the provider-logo switch.
-    pub fn of(source: Option<&str>, show_logo: bool) -> Self {
-        match source {
-            Some(LOGO_SOURCE_CUSTOM) => Self::Custom,
-            _ if show_logo => Self::Provider,
-            _ => Self::None,
-        }
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Provider => "provider",
-            Self::Custom => LOGO_SOURCE_CUSTOM,
+            Self::Custom => "custom",
             Self::None => "none",
         }
     }
@@ -160,14 +151,12 @@ impl LogoChoice {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "provider" => Some(Self::Provider),
-            LOGO_SOURCE_CUSTOM => Some(Self::Custom),
+            "custom" => Some(Self::Custom),
             "none" => Some(Self::None),
             _ => None,
         }
     }
 }
-
-const LOGO_SOURCE_CUSTOM: &str = "custom";
 
 /// Labels longer than this are refused.
 pub const MAX_COLLECTION_POSTER_TEXT: usize = 60;
@@ -244,8 +233,6 @@ pub struct PlexCollectionListStatus {
     pub poster_background: String,
     /// The poster's label when shortened; `None` shows the list's name.
     pub poster_text: Option<String>,
-    /// Whether the provider's logo is drawn.
-    pub poster_logo: bool,
     /// Whether Scryer has a logo for the provider.
     pub poster_logo_available: bool,
     /// Which logo is drawn: the provider's, the uploaded image or none.
@@ -1125,8 +1112,7 @@ impl AppUseCase {
                     .get(&subscription.id)
                     .map(|place| sort_title(place.slot, place.position, &name)),
                 poster: if list.poster_enabled {
-                    let choice =
-                        LogoChoice::of(list.poster_logo_source.as_deref(), list.poster_logo);
+                    let choice = list.poster_logo_source;
                     let custom_logo = if choice == LogoChoice::Custom {
                         overlays
                             .engine
@@ -1212,9 +1198,8 @@ impl AppUseCase {
             let list = enabled.get(&subscription.id);
             let poster_custom_logo = custom_logos.contains(&subscription.id);
             statuses.push(PlexCollectionListStatus {
-                poster_logo_source: list.map_or(LogoChoice::Provider, |list| {
-                    LogoChoice::of(list.poster_logo_source.as_deref(), list.poster_logo)
-                }),
+                poster_logo_source: list
+                    .map_or(LogoChoice::Provider, |list| list.poster_logo_source),
                 poster_custom_logo,
                 enabled: list.is_some_and(|list| list.enabled),
                 poster_enabled: list.is_some_and(|list| list.poster_enabled),
@@ -1224,7 +1209,6 @@ impl AppUseCase {
                         provider_poster_colour(&subscription.source.provider).to_string()
                     }),
                 poster_text: list.and_then(|list| list.poster_text.clone()),
-                poster_logo: list.is_none_or(|list| list.poster_logo),
                 poster_logo_available: provider_poster_logo(&subscription.source.provider)
                     .is_some(),
                 titles: title_counts
@@ -1471,8 +1455,7 @@ impl AppUseCase {
                 enabled,
                 background.as_deref(),
                 text.as_deref(),
-                logo != LogoChoice::None,
-                (logo == LogoChoice::Custom).then_some(LOGO_SOURCE_CUSTOM),
+                logo,
             )
             .await?;
         overlays.request_collection_sync();

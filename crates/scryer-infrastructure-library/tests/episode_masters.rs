@@ -19,7 +19,8 @@ use scryer_application::overlays::{
     EpisodeMasterLibraryCounts, EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts,
     EpisodeMasterRemoval, EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterSweep,
     EpisodeMasterVariant, EpisodeOverlayRender, OverlayTemplateShape, PosterOverlayImageRead,
-    PosterOverlayRepository, PosterOverlayTemplate, reasons, template_digest,
+    PosterOverlayLibraryUpdate, PosterOverlayRepository, PosterOverlayTemplate, reasons,
+    template_digest,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_infrastructure_datastore::SqliteServices;
@@ -59,6 +60,21 @@ unsafe impl std::alloc::GlobalAlloc for CountingAllocator {
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+/// A library's poster and episode switches, keeping its episode template.
+fn library_switches(
+    library_id: &str,
+    enabled: bool,
+    episodes_enabled: bool,
+) -> PosterOverlayLibraryUpdate<'_> {
+    PosterOverlayLibraryUpdate {
+        library_id,
+        enabled,
+        episodes_enabled,
+        template_id: None,
+        episode_template_id: None,
+    }
+}
 
 const SERIES_LIBRARY: &str = "library-series";
 const ANIME_LIBRARY: &str = "library-anime";
@@ -271,15 +287,15 @@ async fn seed(datastore: &StoreDatastore) -> PosterOverlayStore {
 
     let store = PosterOverlayStore::new(datastore.clone());
     store
-        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, true))
         .await
         .unwrap();
     store
-        .set_library_config(ANIME_LIBRARY, true, true, None)
+        .set_library_config(&library_switches(ANIME_LIBRARY, true, true))
         .await
         .unwrap();
     store
-        .set_library_config(PLAIN_LIBRARY, true, false, None)
+        .set_library_config(&library_switches(PLAIN_LIBRARY, true, false))
         .await
         .unwrap();
     store
@@ -961,7 +977,7 @@ async fn measure_master_counts_on_a_large_library() {
     }
     let store = PosterOverlayStore::new(datastore.clone());
     store
-        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, true))
         .await
         .unwrap();
 
@@ -1541,7 +1557,7 @@ async fn episode_stills_are_served_from_the_master_while_the_switch_is_on() {
     // Switching episodes off serves the proxied still again; the master
     // stays on disk.
     PosterOverlayStore::new(datastore.clone())
-        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, false))
         .await
         .unwrap();
     assert_eq!(served(&overlays, "ep-ready", "original").await, None);
@@ -1620,6 +1636,23 @@ impl EpisodeMasterFiles for HeldMasterFiles {
         variant: EpisodeMasterVariant,
     ) -> AppResult<Option<Vec<u8>>> {
         self.inner.read_master(title_id, episode_id, variant).await
+    }
+
+    fn overlay_template(&self) -> Option<&'static str> {
+        None
+    }
+
+    async fn render_overlay(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _template_svg: &str,
+        _values: std::collections::BTreeMap<&'static str, String>,
+        _input_hash: &str,
+    ) -> AppResult<EpisodeMasterImage> {
+        Err(AppError::Repository(
+            "episode overlays are not drawn here".into(),
+        ))
     }
 
     fn sweep(&self, title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep> {
@@ -1774,6 +1807,12 @@ async fn a_removed_file_takes_its_master_and_a_replaced_file_keeps_it() {
         b"tmp",
     )
     .unwrap();
+    // A staging file the disk service's atomic write leaves after a crash.
+    std::fs::write(
+        episodes.join("series-a/.scryer-0a1b2c3d4.partial"),
+        b"partial",
+    )
+    .unwrap();
     std::fs::create_dir(episodes.join("series-a/ep-sub.master.webp")).unwrap();
     std::fs::create_dir(episodes.join("not a title")).unwrap();
     std::fs::write(episodes.join("not a title/ep-ready.master.webp"), b"x").unwrap();
@@ -1838,6 +1877,7 @@ async fn a_removed_file_takes_its_master_and_a_replaced_file_keeps_it() {
             .join("series-a/.ep-ready.master.webp.1.2.tmp")
             .exists()
     );
+    assert!(episodes.join("series-a/.scryer-0a1b2c3d4.partial").exists());
     assert_eq!(served(&overlays, "ep-ready", "original").await, None);
 }
 
@@ -3131,8 +3171,8 @@ async fn a_library_draws_its_chosen_episode_template_and_the_built_in_once_it_is
     let files = dir.path().join("overlays/episodes/series-a");
     let builtin_overlay = std::fs::read(files.join("ep-ready.overlay.webp")).unwrap();
 
-    // The template keeps its shape, and choosing it keeps the library's
-    // other settings.
+    // The template keeps its shape, and is written with the library's
+    // switches in one update.
     let store = PosterOverlayStore::new(datastore.clone());
     let template = red_bar_template("episode-red-bar");
     store.save_template(&template).await.unwrap();
@@ -3144,7 +3184,10 @@ async fn a_library_draws_its_chosen_episode_template_and_the_built_in_once_it_is
         .await
         .unwrap();
     store
-        .set_library_episode_template(SERIES_LIBRARY, Some(&template.id))
+        .set_library_config(&PosterOverlayLibraryUpdate {
+            episode_template_id: Some(Some(&template.id)),
+            ..library_switches(SERIES_LIBRARY, false, true)
+        })
         .await
         .unwrap();
     let saved = store.list_templates().await.unwrap();
@@ -3170,10 +3213,24 @@ async fn a_library_draws_its_chosen_episode_template_and_the_built_in_once_it_is
         Some("episode-red-bar")
     );
 
+    // An update that leaves the episode template out keeps it.
+    store
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, true))
+        .await
+        .unwrap();
+    let series = config(store.list_library_configs().await.unwrap(), SERIES_LIBRARY);
+    assert_eq!(
+        series.episode_template_id.as_deref(),
+        Some("episode-red-bar")
+    );
+
     // A library with no row yet gets one with both switches off.
     library(&datastore, "library-fresh", "series").await;
     store
-        .set_library_episode_template("library-fresh", Some(&template.id))
+        .set_library_config(&PosterOverlayLibraryUpdate {
+            episode_template_id: Some(Some(&template.id)),
+            ..library_switches("library-fresh", false, false)
+        })
         .await
         .unwrap();
     let fresh = config(store.list_library_configs().await.unwrap(), "library-fresh");
@@ -3299,7 +3356,7 @@ async fn switching_episode_overlays_off_marks_masters_for_housekeeping() {
     // Off, then on again before housekeeping: the mark is cleared and every
     // file is reused.
     store
-        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, false))
         .await
         .unwrap();
     assert!(
@@ -3317,7 +3374,7 @@ async fn switching_episode_overlays_off_marks_masters_for_housekeeping() {
             .is_none()
     );
     store
-        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, true))
         .await
         .unwrap();
     assert!(
@@ -3335,7 +3392,7 @@ async fn switching_episode_overlays_off_marks_masters_for_housekeeping() {
     // Off until housekeeping runs: the series' rows go, then their masters,
     // small copies and overlays; the anime library's stay.
     store
-        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, false))
         .await
         .unwrap();
     assert_eq!(served(&overlays, "ep-ready", "original").await, None);
@@ -3356,7 +3413,7 @@ async fn a_master_saved_while_its_library_is_off_is_marked() {
     let (_dir, datastore) = services().await;
     let store = seed(&datastore).await;
     store
-        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, false))
         .await
         .unwrap();
     store
@@ -3386,7 +3443,7 @@ async fn a_master_saved_while_its_library_is_off_is_marked() {
     );
     // Switched back on before the purge runs, the row stays.
     store
-        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, true))
         .await
         .unwrap();
     assert!(
@@ -3525,7 +3582,7 @@ async fn a_marked_master_waits_for_its_server_reverts() {
     master_item(&datastore, "connection-off", "ep-ready", true).await;
     master_item(&datastore, "connection-on", "ep-ready", false).await;
     store
-        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .set_library_config(&library_switches(SERIES_LIBRARY, false, false))
         .await
         .unwrap();
     let marked = vec!["ep-ready".to_string()];

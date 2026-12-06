@@ -279,11 +279,9 @@ pub trait EpisodeMasterFiles: Send + Sync {
         episode_id: &str,
         variant: EpisodeMasterVariant,
     ) -> AppResult<Option<Vec<u8>>>;
-    /// The template episode overlays are drawn with, or `None` where none
-    /// are drawn.
-    fn overlay_template(&self) -> Option<&str> {
-        None
-    }
+    /// The built-in template episode overlays are drawn with when a library
+    /// chooses none, or `None` where no episode overlay is drawn.
+    fn overlay_template(&self) -> Option<&'static str>;
     /// Read the stored master, then on the artwork pool draw `template_svg`
     /// with `values` over its pixels, encode the overlay and its small copy
     /// made from the drawn pixels, and store both atomically, replacing
@@ -292,22 +290,16 @@ pub trait EpisodeMasterFiles: Send + Sync {
     /// the master is left as it is.
     async fn render_overlay(
         &self,
-        _title_id: &str,
-        _episode_id: &str,
-        _template_svg: &str,
-        _values: std::collections::BTreeMap<&'static str, String>,
-        _input_hash: &str,
-    ) -> AppResult<EpisodeMasterImage> {
-        Err(crate::AppError::Repository(
-            "episode overlays are not drawn here".into(),
-        ))
-    }
+        title_id: &str,
+        episode_id: &str,
+        template_svg: &str,
+        values: std::collections::BTreeMap<&'static str, String>,
+        input_hash: &str,
+    ) -> AppResult<EpisodeMasterImage>;
     /// List the stored master files, a bounded batch of title directories
     /// at a time: the directories of `title_ids` when given, otherwise
     /// every title directory. Listing removes nothing.
-    fn sweep(&self, _title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep> {
-        Box::new(NothingToSweep)
-    }
+    fn sweep(&self, title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep>;
     /// Remove these master files, each name built again from its ids, then
     /// each title directory they leave empty. Each title directory is
     /// opened without following a link and its files are removed relative
@@ -317,9 +309,7 @@ pub trait EpisodeMasterFiles: Send + Sync {
     /// anything else there is kept and counted as foreign. A file already
     /// gone counts as removed; a removal that fails leaves the file for a
     /// later sweep.
-    async fn remove_master_files(&self, _files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
-        EpisodeMasterRemoval::default()
-    }
+    async fn remove_master_files(&self, files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval;
 }
 
 /// One master file a sweep found, named by the ids its path parsed into.
@@ -359,16 +349,6 @@ pub trait EpisodeMasterSweep: Send {
         &mut self,
         max_directories: usize,
     ) -> AppResult<Option<EpisodeMasterListing>>;
-}
-
-/// The sweep of a store that keeps no master files.
-struct NothingToSweep;
-
-#[async_trait]
-impl EpisodeMasterSweep for NothingToSweep {
-    async fn next_batch(&mut self, _: usize) -> AppResult<Option<EpisodeMasterListing>> {
-        Ok(None)
-    }
 }
 
 /// What a removal of master files did.

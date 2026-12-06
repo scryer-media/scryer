@@ -73,6 +73,17 @@ impl ImageProxyCacheControl for GatedJpegCache {
         self.pending.lock().await.retain(|e| e.token != entry.token);
         Ok(true)
     }
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending().await
+    }
+}
+
+/// What a processor that cannot encode cached JPEGs answers.
+fn cached_jpeg_encoding_unavailable() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+        "cached JPEG encoding is unavailable",
+    )
 }
 
 #[tokio::test]
@@ -296,6 +307,26 @@ impl ImageProxyCacheControl for RecordingImageProxyCacheControl {
     async fn set_configured_max_bytes(&self, _value: u64) -> AppResult<()> {
         Ok(())
     }
+
+    async fn list_cached_jpegs(
+        &self,
+        _: usize,
+        _: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn optimize_cached_jpeg(
+        &self,
+        _: ImageProxyCacheEntryRecord,
+        _: Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending().await
+    }
 }
 
 struct ChunkedTitleImageRepo {
@@ -405,6 +436,14 @@ impl ChunkGatedTitleImageProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for ChunkGatedTitleImageProcessor {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn fetch_and_process_image(
         &self,
         kind: TitleImageKind,
@@ -1045,7 +1084,11 @@ struct FailingArtworkProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for FailingArtworkProcessor {
-    async fn configure_encoding_workers(&self, _: usize) -> AppResult<()> {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
         if self.startup_error {
             Err(AppError::Repository("worker priority setup failed".into()))
         } else {
@@ -1072,6 +1115,14 @@ struct CutShortOnceProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for CutShortOnceProcessor {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn fetch_and_process_image(
         &self,
         kind: TitleImageKind,

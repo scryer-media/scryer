@@ -4771,42 +4771,37 @@ pub trait ImageProxyCacheControl: Send + Sync {
     async fn clear_cache(&self) -> AppResult<()>;
     async fn set_configured_max_bytes(&self, value: u64) -> AppResult<()>;
 
+    /// Cached JPEGs waiting to be re-encoded, in key order after `after`,
+    /// at most `limit` of them.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Returns false when an entry was evicted or refreshed since admission.
+    /// Re-encodes a cached JPEG through `processor` and swaps it in.
+    /// Returns false when the entry was evicted or refreshed since
+    /// admission.
     async fn optimize_cached_jpeg(
         &self,
-        _entry: ImageProxyCacheEntryRecord,
-        _processor: std::sync::Arc<dyn TitleImageProcessor>,
-    ) -> AppResult<bool> {
-        Ok(false)
-    }
+        entry: ImageProxyCacheEntryRecord,
+        processor: std::sync::Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool>;
 
-    async fn wait_for_cached_jpeg(&self) {
-        std::future::pending::<()>().await;
-    }
+    /// Resolves when a cached JPEG may be waiting to be re-encoded.
+    async fn wait_for_cached_jpeg(&self);
 }
 
 #[async_trait]
 pub trait TitleImageProcessor: Send + Sync {
-    /// A separate fast preset for disposable proxy artwork, on the configured pool.
-    async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
-        Err(AppError::validation_refused(
-            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
-            "cached JPEG encoding is unavailable",
-        ))
-    }
+    /// A cached proxy JPEG as lossy WebP no wider than `width`, encoded on
+    /// the artwork pool.
+    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>>;
 
-    /// Configure the shared CPU budget before an exclusive artwork run starts.
-    async fn configure_encoding_workers(&self, _workers: usize) -> AppResult<()> {
-        Ok(())
-    }
+    /// Starts the artwork workers when they are not running yet. An artwork
+    /// run calls this before it admits any image, so workers that cannot
+    /// start fail the run instead of every image in it.
+    async fn start_encoding_workers(&self) -> AppResult<()>;
 
     async fn fetch_and_process_image(
         &self,

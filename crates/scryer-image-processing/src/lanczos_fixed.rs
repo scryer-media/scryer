@@ -15,8 +15,6 @@
 //! kernel, which reads RGB rows as three bytes a pixel, filters an RGBA
 //! row's alpha with the rest, which comes out at exactly 255.
 
-use std::hint::black_box;
-
 use super::{ImageError, ImageResult, Rgba8, Rgba8View};
 
 /// The layout of each source row pushed into an [`OpaqueResize`].
@@ -122,19 +120,6 @@ impl Kernel {
     pub fn is_available(self) -> bool {
         Self::available().contains(&self)
     }
-}
-
-/// How far through the passes a run goes, for the stage bench.
-pub(crate) mod stop {
-    /// Taps and buffers only.
-    pub(crate) const ALLOCATE: u8 = 0;
-    /// Each source row filtered across into the ring. Stop 1 is the float
-    /// engine's conversion, which this one does not need.
-    pub(crate) const ACROSS: u8 = 2;
-    /// Each output row filtered down.
-    pub(crate) const DOWN: u8 = 3;
-    /// Every output row stored.
-    pub(crate) const FULL: u8 = 4;
 }
 
 /// The tap length of Lanczos3 from `from` to `to` samples.
@@ -899,38 +884,35 @@ impl Target {
 
     /// Source row `y`: its bytes and its pairs (when the kernel reads
     /// those).
-    fn push<const S: u8>(&mut self, y: usize, source: &[u8], pairs: &[i16]) {
+    fn push(&mut self, y: usize, source: &[u8], pairs: &[i16]) {
         let len = self.width * self.lanes;
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
         match (&self.across, self.passes.across) {
-            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three }) if S >= stop::ACROSS => {
+            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three }) => {
                 if self.lanes == 4 {
                     four(taps, source, filtered)
                 } else {
                     three(taps, source, filtered)
                 }
             }
-            (Some(AcrossTaps::Bytes(taps)), Across::Colour { four, three })
-                if S >= stop::ACROSS =>
-            {
+            (Some(AcrossTaps::Bytes(taps)), Across::Colour { four, three }) => {
                 if self.source_lanes == 4 {
                     four(taps, source, filtered)
                 } else {
                     three(taps, source, filtered)
                 }
             }
-            (Some(AcrossTaps::Paired(taps)), Across::Paired(paired)) if S >= stop::ACROSS => {
+            (Some(AcrossTaps::Paired(taps)), Across::Paired(paired)) => {
                 if self.lanes == 4 {
                     (paired.across4)(taps, pairs, filtered)
                 } else {
                     (paired.across3)(taps, pairs, filtered)
                 }
             }
-            (Some(_), _) => {
-                black_box(source);
-                return;
-            }
+            // `Target::new` builds the taps in the layout of the kernel's
+            // across pass, so no other pairing occurs.
+            (Some(_), _) => unreachable!("across taps built for another kernel"),
             (None, _) => {
                 for (out, pixel) in filtered
                     .chunks_exact_mut(self.lanes)
@@ -958,9 +940,6 @@ impl Target {
             }
             return;
         };
-        if S < stop::DOWN {
-            return;
-        }
         while self.next < self.height {
             let start = taps.starts[self.next];
             if start + taps.len > y + 1 {
@@ -1057,10 +1036,6 @@ impl OpaqueResize {
 
     /// The next source row, top first: `width * lanes` bytes.
     pub fn push(&mut self, row: &[u8]) -> ImageResult<()> {
-        self.push_to::<{ stop::FULL }>(row)
-    }
-
-    fn push_to<const S: u8>(&mut self, row: &[u8]) -> ImageResult<()> {
         let expected = self.source.0 as usize * self.lanes.bytes();
         if row.len() != expected {
             return Err(ImageError::RowLength {
@@ -1074,16 +1049,14 @@ impl OpaqueResize {
                 pushed: self.pushed + 1,
             });
         }
-        if S > stop::ALLOCATE {
-            if let (false, Across::Paired(paired)) = (self.pairs.is_empty(), self.passes.across) {
-                match self.lanes {
-                    Lanes::Rgba => (paired.pair4)(row, &mut self.pairs),
-                    Lanes::Rgb => (paired.pair3)(row, &mut self.pairs),
-                }
+        if let (false, Across::Paired(paired)) = (self.pairs.is_empty(), self.passes.across) {
+            match self.lanes {
+                Lanes::Rgba => (paired.pair4)(row, &mut self.pairs),
+                Lanes::Rgb => (paired.pair3)(row, &mut self.pairs),
             }
-            for target in &mut self.targets {
-                target.push::<S>(self.pushed as usize, row, &self.pairs);
-            }
+        }
+        for target in &mut self.targets {
+            target.push(self.pushed as usize, row, &self.pairs);
         }
         self.pushed += 1;
         Ok(())
@@ -1102,46 +1075,18 @@ impl OpaqueResize {
     }
 }
 
-/// An opaque RGBA `picture` through [`OpaqueResize`] up to stage `S`.
-pub(crate) fn run<const S: u8>(
-    kernel: Kernel,
-    lanes: Lanes,
-    picture: Rgba8View<'_>,
-    sizes: &[(u32, u32)],
-) -> Vec<Rgba8> {
-    let (width, height) = (picture.width(), picture.height());
-    let mut resize =
-        OpaqueResize::new(kernel, lanes, (width, height), sizes).expect("non-empty sizes");
-    let mut rgb = Vec::new();
-    for row in picture.rows() {
-        let row = match lanes {
-            Lanes::Rgba => row,
-            Lanes::Rgb => {
-                rgb.clear();
-                rgb.extend(
-                    row.as_chunks::<4>()
-                        .0
-                        .iter()
-                        .flat_map(|p| [p[0], p[1], p[2]]),
-                );
-                &rgb[..]
-            }
-        };
-        if S > stop::ALLOCATE {
-            resize.push_to::<S>(row).expect("rows of the picture");
-        } else {
-            resize.pushed += 1;
-        }
-    }
-    resize.finish().expect("every row")
-}
-
 /// An opaque `picture` resampled to each of `sizes` (every side non-zero)
 /// by Lanczos3 in sRGB gamma, in fixed point, in one pass over its rows,
 /// by `kernel`. Alpha is filtered with the colour and the outputs are
 /// marked opaque, so the picture must be opaque.
 pub fn resize_opaque(kernel: Kernel, picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
-    run::<{ stop::FULL }>(kernel, Lanes::Rgba, picture, sizes)
+    let (width, height) = (picture.width(), picture.height());
+    let mut resize =
+        OpaqueResize::new(kernel, Lanes::Rgba, (width, height), sizes).expect("non-empty sizes");
+    for row in picture.rows() {
+        resize.push(row).expect("rows of the picture");
+    }
+    resize.finish().expect("every row")
 }
 
 #[cfg(all(test, feature = "codecs"))]

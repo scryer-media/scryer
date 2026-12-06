@@ -13,12 +13,14 @@ mod proxy_tests;
 #[cfg(feature = "image-processing")]
 pub(crate) mod sniff;
 pub mod title_image_store;
-#[cfg(feature = "image-processing")]
-pub mod worker;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
 
 use scryer_application::{AppError, AppResult, TitleImageKind};
+
+/// Most bytes a source image may have: title artwork, a proxied image, and
+/// the cached JPEG the proxy re-encodes.
+pub(crate) const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 
 pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     let trimmed = source_url.trim();

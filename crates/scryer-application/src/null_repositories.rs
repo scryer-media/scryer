@@ -1880,6 +1880,27 @@ impl ImageProxyCacheControl for NullImageProxyCacheControl {
     async fn set_configured_max_bytes(&self, _value: u64) -> AppResult<()> {
         Ok(())
     }
+
+    async fn list_cached_jpegs(
+        &self,
+        _limit: usize,
+        _after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn optimize_cached_jpeg(
+        &self,
+        _entry: ImageProxyCacheEntryRecord,
+        _processor: std::sync::Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    /// Nothing is ever cached, so this never resolves.
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending::<()>().await;
+    }
 }
 
 #[derive(Default)]
@@ -1887,6 +1908,18 @@ pub struct NullTitleImageProcessor;
 
 #[async_trait]
 impl TitleImageProcessor for NullTitleImageProcessor {
+    async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
+        Err(AppError::validation_refused(
+            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+            "cached JPEG encoding is unavailable",
+        ))
+    }
+
+    /// There are no workers to start.
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn fetch_and_process_image(
         &self,
         _kind: TitleImageKind,

@@ -19,6 +19,8 @@ pub use engine::{
 };
 #[cfg(feature = "image-processing")]
 pub use episode_masters::EpisodeMasterEngine;
+#[cfg(all(test, feature = "image-processing"))]
+pub(crate) use render::encode_master;
 #[cfg(feature = "image-processing")]
 pub use render::{
     BUILTIN_TEMPLATE, COLLECTION_POSTER_HEIGHT, COLLECTION_POSTER_WIDTH, EMBEDDED_FONT_FAMILY,

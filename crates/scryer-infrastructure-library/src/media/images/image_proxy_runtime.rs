@@ -21,9 +21,9 @@ use scryer_outbound_http::{
 };
 use tokio::sync::{Mutex, Notify, OnceCell, OwnedRwLockReadGuard, RwLock};
 
+use super::MAX_SOURCE_BYTES;
 use super::image_proxy_store::approved_upstream_url;
 
-const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 const DEFAULT_CACHE_BYTES: u64 = 256 * 1024 * 1024;
 const FRESH_DAYS: i64 = 7;
 const STALE_DAYS: i64 = 30;
@@ -292,6 +292,9 @@ impl ImageProxyRuntime {
         Ok(())
     }
 
+    /// A title's own stored artwork for `variant`, which the caller has
+    /// checked the proxy serves. Only posters and fanart are stored as
+    /// title artwork.
     async fn local_blob(
         &self,
         source: &ImageProxySourceRecord,
@@ -303,8 +306,8 @@ impl ImageProxyRuntime {
             .filter(|owner_type| *owner_type == "title")
             .and(source.owner_id.as_deref())?;
         let kind = match source.image_kind.as_str() {
-            "poster" if matches!(variant, "w70" | "w250") => TitleImageKind::Poster,
-            "fanart" if variant == "w1280" => TitleImageKind::Fanart,
+            "poster" => TitleImageKind::Poster,
+            "fanart" => TitleImageKind::Fanart,
             _ => return None,
         };
         self.title_images
@@ -1036,18 +1039,11 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             let Some(source) = self.repository.get_image_proxy_source(&entry.token).await? else {
                 return Ok(false);
             };
-            let width = match (source.image_kind.as_str(), entry.variant.as_str()) {
-                ("poster", "w70") => 70,
-                ("poster", _) => 300,
-                ("fanart", _) => 1280,
-                ("episode_still", _) => 300,
-                ("person", _) => 185,
-                _ => {
-                    return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
-                        "unsupported cached JPEG kind",
-                    ));
-                }
+            let Some(width) = conversion_width(&source.image_kind, &entry.variant) else {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
+                    "unsupported cached JPEG kind",
+                ));
             };
             let source_path = self.cache_path(&entry.token, &entry.variant);
             let conversion = self.conversions.watch(source_path.clone());
@@ -1141,14 +1137,39 @@ fn image_fetch_policy() -> RequestPolicy {
         )
 }
 
+/// Each image kind the proxy serves, with its variants and the widest a
+/// cached JPEG of each is re-encoded at. A `w250` poster keeps the 300
+/// pixels of the size it is fetched at. The first variant of a kind is its
+/// widest.
+const PROXY_VARIANTS: [(&str, &[(&str, u32)]); 4] = [
+    ("poster", &[("w250", 300), ("w70", 70)]),
+    ("fanart", &[("w1280", 1280)]),
+    ("episode_still", &[("w300", 300)]),
+    ("person", &[("w185", 185)]),
+];
+
+fn kind_variants(kind: &str) -> Option<&'static [(&'static str, u32)]> {
+    PROXY_VARIANTS
+        .iter()
+        .find(|(name, _)| *name == kind)
+        .map(|(_, variants)| *variants)
+}
+
+/// Whether the proxy serves `variant` of `kind`.
 fn variant_allowed(kind: &str, variant: &str) -> bool {
-    match kind {
-        "poster" => matches!(variant, "w250" | "w70"),
-        "fanart" => variant == "w1280",
-        "episode_still" => variant == "w300",
-        "person" => variant == "w185",
-        _ => false,
-    }
+    kind_variants(kind).is_some_and(|variants| variants.iter().any(|(name, _)| *name == variant))
+}
+
+/// The widest a cached JPEG of `variant` of `kind` is re-encoded at. A
+/// variant the proxy no longer serves, cached by an earlier version, takes
+/// its kind's widest. `None` for a kind the proxy does not serve.
+fn conversion_width(kind: &str, variant: &str) -> Option<u32> {
+    let variants = kind_variants(kind)?;
+    let (_, width) = variants
+        .iter()
+        .find(|(name, _)| *name == variant)
+        .unwrap_or(&variants[0]);
+    Some(*width)
 }
 
 /// The extension of a format whose cache file has its own name. Other
@@ -1341,7 +1362,7 @@ mod tests {
 
     use super::{
         DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST,
-        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, image_fetch_policy,
+        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, conversion_width, image_fetch_policy,
         image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
         variant_allowed,
     };
@@ -1363,6 +1384,10 @@ mod tests {
 
     #[async_trait]
     impl scryer_application::TitleImageProcessor for GatedJpegProcessor {
+        async fn start_encoding_workers(&self) -> AppResult<()> {
+            Ok(())
+        }
+
         async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
             assert_eq!(width, 300);
             self.started.notify_one();
@@ -1536,6 +1561,10 @@ mod tests {
 
     #[async_trait]
     impl scryer_application::TitleImageProcessor for RefusingJpegProcessor {
+        async fn start_encoding_workers(&self) -> AppResult<()> {
+            Ok(())
+        }
+
         async fn encode_cached_jpeg(&self, bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
             use std::os::unix::fs::PermissionsExt;
             if let Some(folder) = &self.lock_folder {
@@ -2310,6 +2339,32 @@ mod tests {
         assert!(variant_allowed("person", "w185"));
         for kind in ["poster", "fanart", "episode_still", "person"] {
             assert!(!variant_allowed(kind, "original"), "{kind}");
+        }
+        assert!(!variant_allowed("logo", "w250"));
+    }
+
+    /// Each served variant converts at its own width; a variant cached by
+    /// an earlier version and no longer served converts at its kind's
+    /// widest; an unknown kind is not converted.
+    #[test]
+    fn cached_jpegs_convert_at_their_variants_width() {
+        let cases = [
+            ("poster", "w250", Some(300)),
+            ("poster", "w70", Some(70)),
+            ("poster", "original", Some(300)),
+            ("poster", "w500", Some(300)),
+            ("poster", "w92", Some(300)),
+            ("fanart", "w1280", Some(1280)),
+            ("fanart", "original", Some(1280)),
+            ("episode_still", "w300", Some(300)),
+            ("episode_still", "original", Some(300)),
+            ("person", "w185", Some(185)),
+            ("person", "original", Some(185)),
+            ("logo", "w250", None),
+            ("", "w70", None),
+        ];
+        for (kind, variant, width) in cases {
+            assert_eq!(conversion_width(kind, variant), width, "{kind} {variant}");
         }
     }
 

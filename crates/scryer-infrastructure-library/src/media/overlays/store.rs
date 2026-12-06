@@ -12,11 +12,11 @@ use scryer_application::overlays::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
     EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, EpisodeOverlayCandidate,
     EpisodeOverlayRender, EpisodePreviewMaster, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts,
-    OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList, PlexCollectionMember,
+    LogoChoice, OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList, PlexCollectionMember,
     PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -212,6 +212,7 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         title_id: row.text("title_id")?,
         provider_item_id: row.text("provider_item_id")?,
         pushed_input_hash: row.opt_text("pushed_input_hash")?,
+        pushed_countdown: row.bool("pushed_countdown")?,
         pushed_format: row
             .opt_text("pushed_format")?
             .as_deref()
@@ -221,16 +222,21 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         pushed_at: row.opt_timestamp("pushed_at")?,
         changed_on_server: row.bool("changed_on_server")?,
         last_error: row.opt_text("last_error")?,
-        original_tag: row.opt_text("original_tag")?,
-        original_digest: row.opt_text("original_digest")?,
-        captured_at: row.opt_timestamp("captured_at")?,
     })
 }
 
 const PUSH_STATE_COLUMNS: &str = "p.connection_id, p.title_id, p.provider_item_id,
-                    p.pushed_input_hash, p.pushed_format, p.pushed_bytes_hash, p.pushed_thumb,
-                    p.pushed_at, p.changed_on_server,
-                    p.last_error, p.original_tag, p.original_digest, p.captured_at";
+                    p.pushed_input_hash, p.pushed_countdown, p.pushed_format,
+                    p.pushed_bytes_hash, p.pushed_thumb, p.pushed_at, p.changed_on_server,
+                    p.last_error";
+
+fn logo_choice(value: &str) -> AppResult<LogoChoice> {
+    LogoChoice::parse(value).ok_or_else(|| {
+        scryer_application::AppError::Repository(format!(
+            "unknown collection poster logo choice {value}"
+        ))
+    })
+}
 
 fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
     let kind = row.text("entity_kind")?;
@@ -467,13 +473,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect()
     }
 
-    async fn set_library_config(
-        &self,
-        library_id: &str,
-        enabled: bool,
-        episodes_enabled: bool,
-        template_id: Option<&str>,
-    ) -> AppResult<()> {
+    async fn set_library_config(&self, update: &PosterOverlayLibraryUpdate<'_>) -> AppResult<()> {
+        let PosterOverlayLibraryUpdate {
+            library_id,
+            enabled,
+            episodes_enabled,
+            template_id,
+            episode_template_id,
+        } = *update;
         let now = Utc::now();
         // In the same transaction, the library's poster rows are marked for
         // housekeeping when overlays go off, and unmarked when they come
@@ -519,24 +526,36 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 vec![SqlArg::Timestamp(now), SqlArg::Text(library_id.to_string())],
             )
         };
+        // The episode template is written only when one is chosen; a new
+        // row otherwise starts on the built-in one.
+        let keeps_episode_template = episode_template_id.is_none();
+        let upsert = format!(
+            "INSERT INTO poster_overlay_libraries
+                (library_id, enabled, episodes_enabled, template_id, episode_template_id,
+                 updated_at)
+             VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}})
+             ON CONFLICT (library_id) DO UPDATE SET
+                enabled = excluded.enabled,
+                episodes_enabled = excluded.episodes_enabled,
+                template_id = excluded.template_id,{episode_template}
+                updated_at = excluded.updated_at",
+            episode_template = if keeps_episode_template {
+                ""
+            } else {
+                "\n                episode_template_id = excluded.episode_template_id,"
+            },
+        );
         self.write_all(
             "set_poster_overlay_library",
             vec![
                 (
-                    "INSERT INTO poster_overlay_libraries
-                        (library_id, enabled, episodes_enabled, template_id, updated_at)
-                     VALUES ({}, {}, {}, {}, {})
-                     ON CONFLICT (library_id) DO UPDATE SET
-                        enabled = excluded.enabled,
-                        episodes_enabled = excluded.episodes_enabled,
-                        template_id = excluded.template_id,
-                        updated_at = excluded.updated_at"
-                        .to_string(),
+                    upsert,
                     vec![
                         SqlArg::Text(library_id.to_string()),
                         SqlArg::Bool(enabled),
                         SqlArg::Bool(episodes_enabled),
                         SqlArg::OptText(template_id.map(str::to_string)),
+                        SqlArg::OptText(episode_template_id.flatten().map(str::to_string)),
                         SqlArg::Timestamp(now),
                     ],
                 ),
@@ -545,32 +564,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
             ],
         )
         .await
-    }
-
-    async fn set_library_episode_template(
-        &self,
-        library_id: &str,
-        template_id: Option<&str>,
-    ) -> AppResult<()> {
-        SqlRuntime::execute_write(
-            &self.datastore,
-            "set_poster_overlay_library_episode_template",
-            "INSERT INTO poster_overlay_libraries
-                (library_id, enabled, episodes_enabled, episode_template_id, updated_at)
-             VALUES ({}, {}, {}, {}, {})
-             ON CONFLICT (library_id) DO UPDATE SET
-                episode_template_id = excluded.episode_template_id,
-                updated_at = excluded.updated_at",
-            vec![
-                SqlArg::Text(library_id.to_string()),
-                SqlArg::Bool(false),
-                SqlArg::Bool(false),
-                SqlArg::OptText(template_id.map(str::to_string)),
-                SqlArg::Timestamp(Utc::now()),
-            ],
-        )
-        .await?;
-        Ok(())
     }
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
@@ -752,6 +745,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 })
             })
             .collect()
+    }
+
+    async fn load_inputs(&self, title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
+        Ok(self
+            .load_inputs_many(&[title_id.to_string()])
+            .await?
+            .into_iter()
+            .next())
     }
 
     async fn load_badge_inputs_many(
@@ -936,11 +937,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        // Walks the partial idx_poster_overlay_push_state_countdown, which
-        // holds only the rows whose change key carries a countdown stamp;
-        // the predicate is repeated literally so both engines match it. The
-        // CROSS JOIN keeps SQLite on that index in title order from the
-        // keyset, checking each title's library by its primary key, and the
+        // Walks idx_poster_overlay_push_state_countdown (pushed_countdown,
+        // title_id): the rows whose last upload carried a countdown, in
+        // title order from the keyset. The CROSS JOIN keeps SQLite on that
+        // index, checking each title's library by its primary key, and the
         // GROUP BY folds a title's connections on that order without a sort,
         // so a page stops after `limit` titles. Joined the other way it reads
         // every title of the library and sorts them for each page. Postgres
@@ -949,13 +949,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
                      FROM poster_overlay_push_state p
                     CROSS JOIN titles t
                     WHERE t.id = p.title_id
-                      AND p.pushed_input_hash LIKE '%+%'
+                      AND p.pushed_countdown = {}
                       AND p.title_id > {}
                       AND t.library_id = {}
                     GROUP BY p.title_id
                     ORDER BY p.title_id
                     LIMIT {}";
         let args = [
+            SqlArg::Bool(true),
             SqlArg::Text(after_title_id.unwrap_or("").to_string()),
             SqlArg::Text(library_id.to_string()),
             SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
@@ -1400,38 +1401,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
         })
     }
 
-    async fn load_episode_media_facts(
-        &self,
-        title_id: &str,
-    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
-        // The series' episodes through `idx_episodes_title`, each one's
-        // linked files through `idx_file_episode_map_episode`, and each file
-        // by its primary key. Every file linked to an episode counts for it,
-        // in file id order.
-        let rows = SqlRuntime::fetch_all(
-            self.read(),
-            "SELECT e.id AS episode_id, f.video_width, f.video_height,
-                    f.resolution, f.video_hdr_format, f.audio_codec, f.audio_profile,
-                    f.audio_channels, f.edition, f.file_path, f.video_codec,
-                    f.video_codec_parsed, f.source_type
-               FROM episodes e
-               JOIN file_episode_map m ON m.episode_id = e.id
-               JOIN media_files f ON f.id = m.file_id
-              WHERE e.title_id = {}
-              ORDER BY e.id, f.id",
-            &[SqlArg::Text(title_id.to_string())],
-        )
-        .await?;
-        let mut episodes: HashMap<String, Vec<OverlayMediaFacts>> = HashMap::new();
-        for row in rows {
-            episodes
-                .entry(row.text("episode_id")?)
-                .or_default()
-                .push(media_facts_from_row(&row)?);
-        }
-        Ok(episodes)
-    }
-
     async fn list_episode_master_title_ids(
         &self,
         after_title_id: Option<&str>,
@@ -1827,10 +1796,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
-        // As `load_episode_media_facts`, for a page of series at once: the
-        // episodes through `idx_episodes_title`, each one's linked files
-        // through `idx_file_episode_map_episode` and each file by its
-        // primary key, in file id order per episode.
+        // The series' episodes through `idx_episodes_title`, each one's
+        // linked files through `idx_file_episode_map_episode` and each file
+        // by its primary key. Every file linked to an episode counts for it,
+        // in file id order.
         let rows = self
             .fetch_by_ids(
                 "SELECT e.id AS episode_id, f.video_width, f.video_height,
@@ -2312,22 +2281,20 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 // deleted in the meantime keeps its record, so the poster
                 // Scryer uploaded for it is still put back.
                 "INSERT INTO poster_overlay_push_state
-                    (connection_id, title_id, provider_item_id, pushed_input_hash, pushed_format,
-                     pushed_bytes_hash, pushed_thumb, pushed_at, changed_on_server, last_error,
-                     original_tag, original_digest, captured_at, updated_at)
-                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                    (connection_id, title_id, provider_item_id, pushed_input_hash,
+                     pushed_countdown, pushed_format, pushed_bytes_hash, pushed_thumb, pushed_at,
+                     changed_on_server, last_error, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
                   WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
                  ON CONFLICT (connection_id, title_id, provider_item_id) DO UPDATE SET
                     pushed_input_hash = excluded.pushed_input_hash,
+                    pushed_countdown = excluded.pushed_countdown,
                     pushed_format = excluded.pushed_format,
                     pushed_bytes_hash = excluded.pushed_bytes_hash,
                     pushed_thumb = excluded.pushed_thumb,
                     pushed_at = excluded.pushed_at,
                     changed_on_server = excluded.changed_on_server,
                     last_error = excluded.last_error,
-                    original_tag = excluded.original_tag,
-                    original_digest = excluded.original_digest,
-                    captured_at = excluded.captured_at,
                     updated_at = excluded.updated_at"
                     .to_string(),
                 vec![
@@ -2335,6 +2302,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::Text(state.title_id.clone()),
                     SqlArg::Text(state.provider_item_id.clone()),
                     SqlArg::OptText(state.pushed_input_hash.clone()),
+                    SqlArg::Bool(state.pushed_countdown),
                     SqlArg::OptText(
                         state
                             .pushed_format
@@ -2345,9 +2313,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::OptTimestamp(state.pushed_at),
                     SqlArg::Bool(state.changed_on_server),
                     SqlArg::OptText(state.last_error.clone()),
-                    SqlArg::OptText(state.original_tag.clone()),
-                    SqlArg::OptText(state.original_digest.clone()),
-                    SqlArg::OptTimestamp(state.captured_at),
                     SqlArg::Timestamp(now),
                     SqlArg::Text(state.connection_id.clone()),
                 ],
@@ -2721,7 +2686,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         SqlRuntime::fetch_all(
             self.read(),
             "SELECT subscription_id, enabled, position, poster_enabled, poster_background,
-                    poster_text, poster_logo, poster_logo_source
+                    poster_text, poster_logo_choice
                FROM plex_collection_lists
               ORDER BY subscription_id",
             &[],
@@ -2736,8 +2701,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 poster_enabled: row.bool("poster_enabled")?,
                 poster_background: row.opt_text("poster_background")?,
                 poster_text: row.opt_text("poster_text")?,
-                poster_logo: row.bool("poster_logo")?,
-                poster_logo_source: row.opt_text("poster_logo_source")?,
+                poster_logo_source: logo_choice(&row.text("poster_logo_choice")?)?,
             })
         })
         .collect()
@@ -2764,31 +2728,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
         )
         .await?;
         Ok(())
-    }
-
-    async fn list_plex_collection_members(&self) -> AppResult<Vec<PlexCollectionMember>> {
-        SqlRuntime::fetch_all(
-            self.read(),
-            "SELECT connection_id, subscription_id, provider_item_id, title_id, collection_name,
-                    pushed_at, last_error
-               FROM plex_collection_members
-              ORDER BY connection_id, subscription_id, provider_item_id",
-            &[],
-        )
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(PlexCollectionMember {
-                connection_id: row.text("connection_id")?,
-                subscription_id: row.text("subscription_id")?,
-                provider_item_id: row.text("provider_item_id")?,
-                title_id: row.text("title_id")?,
-                collection_name: row.text("collection_name")?,
-                pushed_at: row.opt_timestamp("pushed_at")?,
-                last_error: row.opt_text("last_error")?,
-            })
-        })
-        .collect()
     }
 
     /// Served by the primary key's `connection_id` prefix.
@@ -2937,22 +2876,20 @@ impl PosterOverlayRepository for PosterOverlayStore {
         enabled: bool,
         background: Option<&str>,
         text: Option<&str>,
-        logo: bool,
-        logo_source: Option<&str>,
+        logo: LogoChoice,
     ) -> AppResult<()> {
         SqlRuntime::execute_write(
             &self.datastore,
             "set_plex_collection_poster",
             "UPDATE plex_collection_lists
                 SET poster_enabled = {}, poster_background = {}, poster_text = {},
-                    poster_logo = {}, poster_logo_source = {}, updated_at = {}
+                    poster_logo_choice = {}, updated_at = {}
               WHERE subscription_id = {}",
             vec![
                 SqlArg::Bool(enabled),
                 SqlArg::OptText(background.map(str::to_string)),
                 SqlArg::OptText(text.map(str::to_string)),
-                SqlArg::Bool(logo),
-                SqlArg::OptText(logo_source.map(str::to_string)),
+                SqlArg::Text(logo.as_str().to_string()),
                 SqlArg::Timestamp(Utc::now()),
                 SqlArg::Text(subscription_id.to_string()),
             ],

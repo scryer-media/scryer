@@ -85,6 +85,7 @@ use super::push_format::{
     MAX_PUSH_BYTES, PushImageFormat, PushServer, PushShape, image_content_type,
 };
 use super::reasons;
+use super::record_writes::{PushRecord, RecordWrites};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE, OverlayPass};
 use super::silo::{silo_content_ids, silo_season_content_id};
 use crate::{AppError, AppResult};
@@ -203,11 +204,8 @@ pub trait ItemBadgeSource: Send + Sync {
 }
 
 /// What a pass does with season and episode badges.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub enum ItemBadges {
-    /// Leave them as they are: the pass reads and changes nothing.
-    #[default]
-    Skip,
     /// Posters show no dates or lifecycle is off: every badge comes off.
     Off,
     /// Badges follow the dates `source` gives.
@@ -257,32 +255,53 @@ enum Work {
     Restore(ItemArtworkState),
 }
 
+impl PushRecord for ItemArtworkState {
+    type Key = ItemKey;
+
+    fn record_key(&self) -> Self::Key {
+        self.key()
+    }
+
+    fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    fn set_last_error(&mut self, error: Option<String>) {
+        self.last_error = error;
+    }
+}
+
 /// Record changes of one page, written in one transaction, and the captured
-/// files to remove once it commits.
+/// files to remove once it commits. A row removed with [`RecordWrites::forget`]
+/// keeps its file: the item is gone from the server, so there is nothing to
+/// compare the file with.
 #[derive(Default)]
 struct ItemWrites {
-    saved: Vec<ItemArtworkState>,
-    deleted: Vec<ItemKey>,
+    records: RecordWrites<ItemArtworkState>,
     /// Captured originals whose row is deleted in the same write, after a
     /// confirmed restore or once the server was seen showing an image that
     /// is not Scryer's.
     files: Vec<ItemKey>,
 }
 
+impl std::ops::Deref for ItemWrites {
+    type Target = RecordWrites<ItemArtworkState>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.records
+    }
+}
+
+impl std::ops::DerefMut for ItemWrites {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.records
+    }
+}
+
 impl ItemWrites {
-    fn save(&mut self, state: ItemArtworkState) {
-        self.saved.push(state);
-    }
-
-    /// Remove the row and keep its file: the item is gone from the server,
-    /// so there is nothing to compare the file with.
-    fn forget(&mut self, state: &ItemArtworkState) {
-        self.deleted.push(state.key());
-    }
-
     /// Remove the row and the original this feature captured for it.
     fn release(&mut self, state: &ItemArtworkState) {
-        self.deleted.push(state.key());
+        self.records.forget(state);
         if state.has_original() {
             self.files.push(state.key());
         }
@@ -294,7 +313,7 @@ impl ItemWrites {
         if state.has_original() {
             self.files.push(state.key());
         }
-        self.saved.push(ItemArtworkState {
+        self.records.save(ItemArtworkState {
             original_tag: None,
             original_digest: None,
             original_format: None,
@@ -308,37 +327,6 @@ impl ItemWrites {
             pushed_at: None,
             ..state.clone()
         });
-    }
-
-    /// A row failed as it is stored. It is written only when it does not
-    /// already record this failure, so an item failing the same way each
-    /// pass writes once.
-    fn fail(&mut self, state: ItemArtworkState, error: &AppError) {
-        let message = error.to_string();
-        if state.last_error.as_deref() != Some(message.as_str()) {
-            self.saved.push(ItemArtworkState {
-                last_error: Some(message),
-                ..state
-            });
-        }
-    }
-
-    /// A row failed after work on it began: written unless it ends up
-    /// exactly as `stored`.
-    fn fail_after(
-        &mut self,
-        mut state: ItemArtworkState,
-        stored: Option<&ItemArtworkState>,
-        error: &AppError,
-    ) {
-        state.last_error = Some(error.to_string());
-        if stored != Some(&state) {
-            self.saved.push(state);
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.saved.is_empty() && self.deleted.is_empty()
     }
 }
 
@@ -718,7 +706,6 @@ impl AppPosterOverlayServices {
     ) -> ItemBadgePassCounts {
         let mut counts = ItemBadgePassCounts::default();
         let source = match &pass.item_badges {
-            ItemBadges::Skip => return counts,
             ItemBadges::Off => None,
             ItemBadges::On(source) => Some(source.clone()),
         };
@@ -1670,12 +1657,9 @@ impl AppPosterOverlayServices {
         let mut counts = ItemBadgePassCounts::default();
         let inactive_pass = OverlayPass {
             excluded_facets: pass.excluded_facets.clone(),
-            item_badges: match &pass.item_badges {
-                ItemBadges::On(source) => ItemBadges::On(source.clone()),
-                ItemBadges::Skip | ItemBadges::Off => ItemBadges::Off,
-            },
+            item_badges: pass.item_badges.clone(),
             now: pass.now,
-            ..OverlayPass::default()
+            deletion_dates: None,
         };
         let mut after: Option<String> = None;
         loop {

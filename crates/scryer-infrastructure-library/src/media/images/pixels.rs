@@ -1,8 +1,8 @@
 //! The boundary between the application and the pixel code in
 //! [`scryer_image_processing`]:
 //! the format sniff, artwork and proxy input policy, title image variant
-//! records, and the one mapping of each [`ImageError`] to the application's
-//! reason codes.
+//! records, the AVIF encodes, which run only on an artwork worker, and the
+//! one mapping of each [`ImageError`] to the application's reason codes.
 
 use std::borrow::Cow;
 
@@ -10,20 +10,17 @@ use scryer_application::{
     AppError, AppResult, RefusalFact, TitleImageVariantRecord, TitleImageVariantSpec,
 };
 
-use scryer_image_processing::artwork::{
-    encode_avif, encode_avif_owned, read_exif_orientation, resize_many, scaled_height,
-};
-use scryer_image_processing::codec::avif::AvifEncodeError;
+use scryer_image_processing::artwork::{self, read_exif_orientation, resize_many, scaled_height};
 use scryer_image_processing::codec::avif_decode::{self, AlphaOutput};
 use scryer_image_processing::codec::webp;
-use scryer_image_processing::{ImageError, Rgba8, alpha, jpeg, orient, png, proxy};
+use scryer_image_processing::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient, png, proxy};
 
+use super::MAX_SOURCE_BYTES;
+use super::processor::require_artwork_worker;
 use super::sniff::{ImageFormat, sniff};
 use super::title_image_blob_digest;
 use crate::error_reasons;
 
-/// Largest cached JPEG the proxy re-encodes.
-const PROXY_MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 /// Widest proxy image.
 const PROXY_MAX_TARGET_WIDTH: u32 = 1280;
 /// Lossy WebP quality of a proxied discovery image.
@@ -58,9 +55,6 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
         ),
         ImageError::JpegTruncated => {
             AppError::validation_refused(error_reasons::MEDIA_IMAGE_TRUNCATED, error.to_string())
-        }
-        ImageError::Avif(AvifEncodeError::NotArtworkWorker) => {
-            AppError::Repository("AVIF encoding requires an artwork worker".into())
         }
         ImageError::Decoder(_)
         | ImageError::EncodeFailed(_)
@@ -200,6 +194,20 @@ fn other_image_format(bytes: &[u8]) -> bool {
         .any(|signature| bytes.starts_with(signature))
 }
 
+/// `picture` as AVIF at `speed` and `quality`, with no metadata. Refused
+/// off an artwork worker.
+pub(crate) fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
+    require_artwork_worker()?;
+    artwork::encode_avif(picture, speed, quality).map_err(artwork_error)
+}
+
+/// [`encode_avif`] of a picture the caller gives up, freed once the
+/// encoder has read it. Refused off an artwork worker.
+pub(crate) fn encode_avif_owned(picture: Rgba8, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
+    require_artwork_worker()?;
+    artwork::encode_avif_owned(picture, speed, quality).map_err(artwork_error)
+}
+
 /// One AVIF variant per spec, each no wider than the source, at `speed`
 /// and `quality`. Runs on an artwork worker only. Every narrower variant
 /// comes out of one pass over the source rows and is encoded first; the
@@ -229,20 +237,17 @@ pub(crate) fn build_width_variants(
     let mut encoded: Vec<Option<Vec<u8>>> = vec![None; specs.len()];
     for (slot, &(width, _)) in encoded.iter_mut().zip(&sizes) {
         if width < source_width {
-            let variant = resized.next().ok_or(ImageError::NoPixels);
-            *slot = Some(
-                variant
-                    .and_then(|variant| encode_avif_owned(variant, speed, quality))
-                    .map_err(artwork_error)?,
-            );
+            let variant = resized
+                .next()
+                .ok_or_else(|| artwork_error(ImageError::NoPixels))?;
+            *slot = Some(encode_avif_owned(variant, speed, quality)?);
         }
     }
     if let Some(picture) = picture {
         let full = match picture {
             Cow::Owned(picture) => encode_avif_owned(picture, speed, quality),
             Cow::Borrowed(picture) => encode_avif(picture.view(), speed, quality),
-        }
-        .map_err(artwork_error)?;
+        }?;
         for slot in encoded.iter_mut().filter(|slot| slot.is_none()) {
             *slot = Some(full.clone());
         }
@@ -285,11 +290,7 @@ pub(crate) fn load_width_variants(
                 .map_err(artwork_error)?;
                 let encoded = resized
                     .into_iter()
-                    .map(|variant| {
-                        encode_avif_owned(variant, speed, quality)
-                            .map(Some)
-                            .map_err(artwork_error)
-                    })
+                    .map(|variant| encode_avif_owned(variant, speed, quality).map(Some))
                     .collect::<AppResult<Vec<_>>>()?;
                 let variants = variant_records(specs, sizes, encoded)?;
                 return Ok((ImageFormat::Jpeg, source, variants));
@@ -361,7 +362,7 @@ pub(crate) fn proxy_picture(
     width: u32,
     progressive: jpeg::ProgressiveRows,
 ) -> AppResult<Rgba8> {
-    if bytes.len() > PROXY_MAX_SOURCE_BYTES || width == 0 || width > PROXY_MAX_TARGET_WIDTH {
+    if bytes.len() > MAX_SOURCE_BYTES || width == 0 || width > PROXY_MAX_TARGET_WIDTH {
         return Err(AppError::validation_refused(
             error_reasons::MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,
             "invalid cached JPEG size or target width",

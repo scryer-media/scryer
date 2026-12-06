@@ -14,7 +14,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, CollectionPosterRequest, PlexCollectionMember,
+    AppPosterOverlayServices, CollectionPosterRequest, LogoChoice, PlexCollectionMember,
     PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionSource, PlexMaintenanceWindow,
     PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayPlexClient,
     PosterOverlayRepository,
@@ -529,6 +529,15 @@ async fn lists_become_plex_collections_postgres() {
     .expect("drop test database");
 }
 
+/// Every collection item Scryer recorded on the seeded server, the only
+/// Plex server these tests add members for.
+async fn stored_members(store: &PosterOverlayStore) -> Vec<PlexCollectionMember> {
+    store
+        .list_plex_collection_members_for_connections(&[CONNECTION.to_string()])
+        .await
+        .unwrap()
+}
+
 async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std::path::Path) {
     seed(&datastore).await;
     let plex = Arc::new(FakePlex::with_items());
@@ -558,7 +567,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     for item in VERSION_ITEMS {
         assert_eq!(plex.of(item), vec![name.to_string()]);
     }
-    assert_eq!(store.list_plex_collection_members().await.unwrap().len(), 3);
+    assert_eq!(stored_members(&store).await.len(), 3);
 
     // Nothing changed: Plex is not asked again.
     let edits = plex.edits.load(Ordering::SeqCst);
@@ -585,7 +594,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
         .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE])])
         .await;
     assert!(counts.failed > 0, "{counts:?}");
-    let members = store.list_plex_collection_members().await.unwrap();
+    let members = stored_members(&store).await;
     assert!(members.iter().any(|member| member.last_error.is_some()));
     plex.fail.store(false, Ordering::SeqCst);
 
@@ -597,20 +606,14 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     for item in VERSION_ITEMS {
         assert!(plex.of(item).is_empty(), "{item}: {:?}", plex.of(item));
     }
-    let members = store.list_plex_collection_members().await.unwrap();
+    let members = stored_members(&store).await;
     assert_eq!(members.len(), 1);
     assert!(members[0].last_error.is_none());
 
     // Switched off: the last item leaves; the collection made in Plex stays.
     overlays.sync_plex_collections(&[]).await;
     assert_eq!(plex.of(MAPPED_ITEM), vec![OWN_COLLECTION.to_string()]);
-    assert!(
-        store
-            .list_plex_collection_members()
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(stored_members(&store).await.is_empty());
 }
 
 #[tokio::test]
@@ -657,9 +660,8 @@ async fn bounded_member_reads_match_the_full_read_postgres() {
     .expect("drop test database");
 }
 
-/// The per-server and per-list reads give what the whole-table read gave
-/// the two callers: the same rows in the same order, and the same counts and
-/// first error per list.
+/// The per-server and per-list reads give the stored rows of the servers
+/// asked for, in key order, and each list's counts and first error.
 async fn bounded_member_reads_match_the_full_read(datastore: StoreDatastore) {
     seed(&datastore).await;
     let now = Utc::now();
@@ -682,25 +684,31 @@ async fn bounded_member_reads_match_the_full_read(datastore: StoreDatastore) {
             last_error: error.map(str::to_string),
         }
     };
+    let written = vec![
+        member("plex-2", LIST, "300", true, None),
+        member("plex-2", LIST, "120", false, Some("second server refused")),
+        member(CONNECTION, LIST, "500", true, Some("late error")),
+        member(CONNECTION, LIST, "110", false, Some("first error")),
+        member(CONNECTION, LIST, "100", true, None),
+        member(CONNECTION, LIST, "105", false, None),
+        member(CONNECTION, "list-2", "100", true, None),
+        // A list that is gone: still read for its server so the
+        // next pass can take the item back out.
+        member("plex-2", "list-gone", "130", true, None),
+    ];
     store
-        .write_plex_collection_members(
-            &[
-                member("plex-2", LIST, "300", true, None),
-                member("plex-2", LIST, "120", false, Some("second server refused")),
-                member(CONNECTION, LIST, "500", true, Some("late error")),
-                member(CONNECTION, LIST, "110", false, Some("first error")),
-                member(CONNECTION, LIST, "100", true, None),
-                member(CONNECTION, LIST, "105", false, None),
-                member(CONNECTION, "list-2", "100", true, None),
-                // A list that is gone: still read for its server so the
-                // next pass can take the item back out.
-                member("plex-2", "list-gone", "130", true, None),
-            ],
-            &[],
-        )
+        .write_plex_collection_members(&written, &[])
         .await
         .unwrap();
-    let all = store.list_plex_collection_members().await.unwrap();
+    // Stored in key order: server, list, then item.
+    let mut all = written.clone();
+    all.sort_by(|a, b| {
+        (&a.connection_id, &a.subscription_id, &a.provider_item_id).cmp(&(
+            &b.connection_id,
+            &b.subscription_id,
+            &b.provider_item_id,
+        ))
+    });
     assert_eq!(all.len(), 8);
 
     // The sync pass's read, per server set.
@@ -726,7 +734,7 @@ async fn bounded_member_reads_match_the_full_read(datastore: StoreDatastore) {
         );
     }
 
-    // The collection list's per-list figures, computed as it did before.
+    // The collection list's per-list figures.
     let lists = [LIST, "list-2", "list-gone", "list-empty"].map(str::to_string);
     let mut expected = HashMap::new();
     for list in &lists {
@@ -963,13 +971,34 @@ async fn collection_posters_upload_once_per_design(
 
     // Poster settings are stored on the list.
     store.set_plex_collection_list(LIST, true).await.unwrap();
+    let list = store.list_plex_collection_lists().await.unwrap().remove(0);
+    assert_eq!(list.poster_logo_source, LogoChoice::Provider);
     store
-        .set_plex_collection_poster(LIST, true, Some("#7A6200"), Some("TOP 250"), true, None)
+        .set_plex_collection_poster(
+            LIST,
+            true,
+            Some("#7A6200"),
+            Some("TOP 250"),
+            LogoChoice::None,
+        )
         .await
         .unwrap();
     let list = store.list_plex_collection_lists().await.unwrap().remove(0);
-    assert!(list.poster_enabled && list.poster_logo);
-    assert_eq!(list.poster_logo_source, None);
+    assert!(list.poster_enabled);
+    assert_eq!(list.poster_logo_source, LogoChoice::None);
+    store
+        .set_plex_collection_poster(
+            LIST,
+            true,
+            Some("#7A6200"),
+            Some("TOP 250"),
+            LogoChoice::Provider,
+        )
+        .await
+        .unwrap();
+    let list = store.list_plex_collection_lists().await.unwrap().remove(0);
+    assert!(list.poster_enabled);
+    assert_eq!(list.poster_logo_source, LogoChoice::Provider);
     assert_eq!(list.poster_background.as_deref(), Some("#7A6200"));
     assert_eq!(list.poster_text.as_deref(), Some("TOP 250"));
 
@@ -1002,11 +1031,11 @@ async fn collection_posters_upload_once_per_design(
     // A custom logo is stored on the list and is part of the design: a new
     // image is uploaded once, the same image again is not.
     store
-        .set_plex_collection_poster(LIST, true, None, None, true, Some("custom"))
+        .set_plex_collection_poster(LIST, true, None, None, LogoChoice::Custom)
         .await
         .unwrap();
     let list = store.list_plex_collection_lists().await.unwrap().remove(0);
-    assert_eq!(list.poster_logo_source.as_deref(), Some("custom"));
+    assert_eq!(list.poster_logo_source, LogoChoice::Custom);
     let custom = |logo: &[u8]| PlexCollectionSource {
         poster: Some(CollectionPosterRequest {
             background: [0x7a, 0x62, 0x00],

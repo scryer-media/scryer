@@ -1,6 +1,6 @@
 //! Checks and times the Lanczos3 resize on this host.
 //!
-//! Build and run it alone, with no codec and no third-party dependency:
+//! Build and run it alone, without the codecs:
 //!
 //! ```text
 //! cargo run --locked --profile release-thin -p scryer-image-processing \
@@ -29,7 +29,7 @@ use std::time::Instant;
 
 use scryer_image_processing::{Kernel, Lanes, OpaqueResize, Rgba8, TranslucentResize};
 
-#[path = "../counting.rs"]
+#[path = "resize_harness/counting.rs"]
 mod counting;
 
 #[global_allocator]

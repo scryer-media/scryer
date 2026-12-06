@@ -769,11 +769,7 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         })
         .await
         .expect("compose");
-    for format in [
-        PushImageFormat::Webp,
-        PushImageFormat::Png,
-        PushImageFormat::Avif,
-    ] {
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
         let bytes = engine
             .encode_push(pixels.clone(), format, "input-7")
             .await
@@ -787,10 +783,8 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
             Some("input-7"),
             "{format:?}"
         );
-        if format != PushImageFormat::Avif {
-            let decoded = image::load_from_memory(&bytes).unwrap();
-            assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
-        }
+        let decoded = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
     }
     assert!(
         !dir.path().join("overlays").exists(),
@@ -2091,23 +2085,7 @@ fn measure_a_full_poster_render() {
     let values = sample_fields();
     for translucent in [false, true] {
         for threads in [2, 1] {
-            // The production pool takes two or four workers; one worker is
-            // built the same way here to run colour and alpha one after the
-            // other.
-            let pool = if threads == 1 {
-                rayon::ThreadPoolBuilder::new()
-                    .num_threads(1)
-                    .thread_name(|index| {
-                        format!(
-                            "{}{index}",
-                            crate::media::images::processor::ARTWORK_THREAD_PREFIX
-                        )
-                    })
-                    .build()
-                    .unwrap()
-            } else {
-                artwork_pool(threads).unwrap()
-            };
+            let pool = artwork_pool(threads).unwrap();
             let label = format!(
                 "{} on {threads} thread{}",
                 if translucent { "translucent" } else { "opaque" },

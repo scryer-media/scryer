@@ -1,8 +1,8 @@
 //! What a poster copy pushed to a media server looks like: its image format,
 //! per server type, and its size.
 //!
-//! Formats are tried in a fixed order of preference: AVIF, then lossy WebP
-//! at quality 90, then PNG. No poster is pushed as JPEG.
+//! Formats are tried in a fixed order of preference: lossy WebP at quality
+//! 90, then PNG. No poster is pushed as AVIF or JPEG.
 //! A server that refuses a format as unsupported (HTTP 415) moves its
 //! connection to the next format in its row, and the connection keeps that
 //! format from then on.
@@ -12,8 +12,6 @@ use scryer_domain::{MediaServerConnection, MediaServerProvider};
 /// An image format a poster copy can be pushed in, in order of preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PushImageFormat {
-    /// AVIF at the poster pipeline's speed and quality.
-    Avif,
     /// Lossy WebP at quality 90.
     Webp,
     /// PNG, lossless.
@@ -23,7 +21,6 @@ pub enum PushImageFormat {
 impl PushImageFormat {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Avif => "avif",
             Self::Webp => "webp",
             Self::Png => "png",
         }
@@ -31,20 +28,14 @@ impl PushImageFormat {
 
     pub fn parse(value: &str) -> Option<Self> {
         match value {
-            "avif" => Some(Self::Avif),
-            // Stored before lossy WebP replaced lossless: the server took
-            // WebP, so it starts at WebP.
-            "webp" | "webp_lossless" => Some(Self::Webp),
-            // Stored while JPEG was the last fallback: the server had
-            // refused WebP and PNG, so it starts at the last format left.
-            "png" | "jpeg" => Some(Self::Png),
+            "webp" => Some(Self::Webp),
+            "png" => Some(Self::Png),
             _ => None,
         }
     }
 
     pub const fn content_type(self) -> &'static str {
         match self {
-            Self::Avif => "image/avif",
             Self::Webp => "image/webp",
             Self::Png => "image/png",
         }
@@ -71,10 +62,8 @@ impl PushServer {
         }
     }
 
-    /// The formats this server type is sent, best first. No server is
-    /// known to decode AVIF posters yet, so no row starts with it; adding it
-    /// to a row is all it takes to push AVIF there. Emby is only known to
-    /// take PNG: a WebP it accepted but could not show would be worse than
+    /// The formats this server type is sent, best first. Emby is only
+    /// known to take PNG: a WebP it accepted but could not show would be worse than
     /// a larger file. A server that refuses every format in its row is not
     /// pushed to.
     pub const fn formats(self) -> &'static [PushImageFormat] {
@@ -172,8 +161,8 @@ mod tests {
         assert_eq!(PushServer::Jellyfin.formats(), &[Webp, Png]);
         assert_eq!(PushServer::Silo.formats(), &[Webp, Png]);
         assert_eq!(PushServer::Emby.formats(), &[Png]);
-        // Preference order is AVIF, WebP, PNG, and every row keeps it.
-        assert!(Avif < Webp && Webp < Png);
+        // Preference order is WebP, PNG, and every row keeps it.
+        assert!(Webp < Png);
         for server in [
             PushServer::Plex,
             PushServer::Jellyfin,
@@ -192,25 +181,14 @@ mod tests {
         assert_eq!(PushServer::Emby.formats_from(Some(Png)), &[Png]);
         // A format not in the row starts it from the top.
         assert_eq!(PushServer::Emby.formats_from(Some(Webp)), &[Png]);
-        assert_eq!(PushServer::Silo.formats_from(Some(Avif)), &[Webp, Png]);
     }
 
     #[test]
     fn formats_round_trip_their_stored_names() {
-        for format in [
-            PushImageFormat::Avif,
-            PushImageFormat::Webp,
-            PushImageFormat::Png,
-        ] {
+        for format in [PushImageFormat::Webp, PushImageFormat::Png] {
             assert_eq!(PushImageFormat::parse(format.as_str()), Some(format));
         }
-        // Rows written while JPEG was the last fallback read as PNG.
-        assert_eq!(PushImageFormat::parse("jpeg"), Some(PushImageFormat::Png));
-        // Rows written while WebP was pushed lossless read as WebP.
-        assert_eq!(
-            PushImageFormat::parse("webp_lossless"),
-            Some(PushImageFormat::Webp)
-        );
+        assert_eq!(PushImageFormat::parse("avif"), None);
         assert_eq!(PushImageFormat::parse("gif"), None);
     }
 

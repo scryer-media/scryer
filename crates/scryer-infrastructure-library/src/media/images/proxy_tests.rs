@@ -64,9 +64,7 @@ fn on_artwork_pool<T: Send>(work: impl FnOnce() -> T + Send) -> T {
 }
 
 async fn old_processor() -> HttpTitleImageProcessor {
-    let processor = HttpTitleImageProcessor::new_for_tests(true);
-    processor.configure_encoding_workers(2).await.unwrap();
-    processor
+    HttpTitleImageProcessor::new_for_tests(true)
 }
 
 /// The `image` downscale of an upright picture, as the old path makes it.
@@ -167,9 +165,12 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
 async fn webp_matches_the_processor_and_the_one_resize() {
     let processor = old_processor().await;
     for (name, bytes) in sources() {
-        let upright_width = proxy_picture(&bytes, 1280, progressive_rows()).unwrap().width();
+        let upright_width = proxy_picture(&bytes, 1280, progressive_rows())
+            .unwrap()
+            .width();
         for width in [70, 211, 317, 1280] {
-            let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows())).unwrap();
+            let new =
+                on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows())).unwrap();
             let old = processor
                 .encode_cached_jpeg(bytes.clone(), width)
                 .await
@@ -192,7 +193,12 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
     let cases: Vec<(&str, Vec<u8>, u32, bool)> = vec![
         ("zero width", small.clone(), 0, true),
         ("wide target", small.clone(), 1281, true),
-        ("oversized", vec![0xFF; 20 * 1024 * 1024 + 1], 300, true),
+        (
+            "oversized",
+            vec![0xFF; super::MAX_SOURCE_BYTES + 1],
+            300,
+            true,
+        ),
         ("png", b"\x89PNG\r\n\x1a\n".to_vec(), 300, true),
         ("empty", Vec::new(), 300, true),
         ("truncated", small[..small.len() / 2].to_vec(), 300, true),

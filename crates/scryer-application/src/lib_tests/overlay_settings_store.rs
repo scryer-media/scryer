@@ -3,9 +3,11 @@
 //! show lifecycle deletion dates, whether anything is pushed to, and which
 //! library switches can be set.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 
 use crate::AppResult;
 use crate::overlays::*;
@@ -68,6 +70,41 @@ impl EpisodeMasterFiles for UnusedMasterFiles {
         _episode_id: &str,
         _variant: EpisodeMasterVariant,
     ) -> AppResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
+
+    fn overlay_template(&self) -> Option<&'static str> {
+        None
+    }
+
+    async fn render_overlay(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _template_svg: &str,
+        _values: std::collections::BTreeMap<&'static str, String>,
+        _input_hash: &str,
+    ) -> AppResult<EpisodeMasterImage> {
+        Err(crate::AppError::Repository(
+            "episode overlays are not drawn here".into(),
+        ))
+    }
+
+    fn sweep(&self, _title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep> {
+        Box::new(NothingToSweep)
+    }
+
+    async fn remove_master_files(&self, _files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
+        EpisodeMasterRemoval::default()
+    }
+}
+
+/// The sweep of a store that keeps no master files.
+struct NothingToSweep;
+
+#[async_trait]
+impl EpisodeMasterSweep for NothingToSweep {
+    async fn next_batch(&mut self, _: usize) -> AppResult<Option<EpisodeMasterListing>> {
         Ok(None)
     }
 }
@@ -238,35 +275,18 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         Ok(self.libraries.lock().expect("libraries").clone())
     }
 
-    async fn set_library_config(
-        &self,
-        library_id: &str,
-        enabled: bool,
-        episodes_enabled: bool,
-        template_id: Option<&str>,
-    ) -> AppResult<()> {
+    async fn set_library_config(&self, update: &PosterOverlayLibraryUpdate<'_>) -> AppResult<()> {
         let mut libraries = self.libraries.lock().expect("libraries");
         let library = libraries
             .iter_mut()
-            .find(|library| library.library_id == library_id)
+            .find(|library| library.library_id == update.library_id)
             .expect("only listed libraries are switched");
-        library.enabled = enabled;
-        library.episodes_enabled = episodes_enabled;
-        library.template_id = template_id.map(str::to_string);
-        Ok(())
-    }
-
-    async fn set_library_episode_template(
-        &self,
-        library_id: &str,
-        template_id: Option<&str>,
-    ) -> AppResult<()> {
-        let mut libraries = self.libraries.lock().expect("libraries");
-        let library = libraries
-            .iter_mut()
-            .find(|library| library.library_id == library_id)
-            .expect("only listed libraries are switched");
-        library.episode_template_id = template_id.map(str::to_string);
+        library.enabled = update.enabled;
+        library.episodes_enabled = update.episodes_enabled;
+        library.template_id = update.template_id.map(str::to_string);
+        if let Some(chosen) = update.episode_template_id {
+            library.episode_template_id = chosen.map(str::to_string);
+        }
         Ok(())
     }
 
@@ -359,13 +379,6 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
             .expect("library sizes")
             .get(library_id)
             .map_or(0, |(titles, _)| *titles))
-    }
-
-    async fn load_episode_media_facts(
-        &self,
-        title_id: &str,
-    ) -> AppResult<std::collections::HashMap<String, Vec<OverlayMediaFacts>>> {
-        unimplemented!("only settings are stored")
     }
 
     async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
@@ -468,6 +481,310 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     ) -> AppResult<()> {
         unimplemented!("only settings are stored")
     }
+
+    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn get_template_svgs(
+        &self,
+        _template_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn load_inputs(&self, _title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn load_badge_inputs_many(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<PosterOverlayInputs>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_countdown_only_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_countdown_pushed_title_ids(
+        &self,
+        _library_id: &str,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn preview_library_posters(
+        &self,
+        _facet: Option<&str>,
+        _title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn preview_episode_masters(
+        &self,
+        _facet: Option<&str>,
+        _episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodePreviewMaster>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_purgeable_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn purge_marked_states(&self, _title_ids: &[String]) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_marked_countdown_overlays(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn clear_marked_countdown_overlays(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_episode_master_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+        _excluded_facets: &[String],
+        _library_id: Option<&str>,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_due_episode_master_retries(
+        &self,
+        _after: Option<&(DateTime<Utc>, String)>,
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_episode_master_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterCandidate>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn save_episode_master_fetches(&self, _fetches: &[EpisodeMasterFetch]) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn remove_episode_masters_without_file(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn episode_master_titles_ignoring_case(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_episode_overlay_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_episode_overlay_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn load_episode_media_facts_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn save_episode_overlay_renders(
+        &self,
+        _renders: &[EpisodeOverlayRender],
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_purgeable_episode_masters(
+        &self,
+        _after_episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn purge_marked_episode_masters(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_push_states_for_connection(
+        &self,
+        _connection_id: &str,
+        _after: Option<(&str, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_item_states_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn write_item_states(
+        &self,
+        _saved: &[ItemArtworkState],
+        _deleted: &[(String, ItemArtworkKind, String)],
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_item_state_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_item_states_for_connection(
+        &self,
+        _connection_id: &str,
+        _after: Option<(ItemArtworkKind, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn set_plex_collection_list(
+        &self,
+        _subscription_id: &str,
+        _enabled: bool,
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_plex_collection_members_for_connections(
+        &self,
+        _connection_ids: &[String],
+    ) -> AppResult<Vec<PlexCollectionMember>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn plex_collection_member_summaries(
+        &self,
+        _subscription_ids: &[String],
+    ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn write_plex_collection_members(
+        &self,
+        _saved: &[PlexCollectionMember],
+        _deleted: &[(String, String, String)],
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn set_plex_collection_poster(
+        &self,
+        _subscription_id: &str,
+        _enabled: bool,
+        _background: Option<&str>,
+        _text: Option<&str>,
+        _logo: LogoChoice,
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn set_plex_collection_list_position(
+        &self,
+        _subscription_id: &str,
+        _position: Option<i64>,
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn replace_plex_collection_slots(&self, _slots: &[(String, i64)]) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn save_plex_collection_title(&self, _title: &PlexCollectionTitle) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn delete_plex_collection_title(
+        &self,
+        _connection_id: &str,
+        _subscription_id: &str,
+        _section_id: &str,
+    ) -> AppResult<()> {
+        unimplemented!("only settings are stored")
+    }
 }
 
 pub(crate) struct UnusedOverlayEngine;
@@ -567,4 +884,90 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     }
 
     fn set_countdown_template(&self, _svg: Option<&str>) {}
+
+    async fn render_preview_still(&self, _still: Vec<u8>) -> AppResult<Vec<u8>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn store_collection_logo(
+        &self,
+        _subscription_id: &str,
+        _bytes: Vec<u8>,
+    ) -> AppResult<()> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn read_collection_logo(&self, _subscription_id: &str) -> AppResult<Option<Vec<u8>>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn render_collection_poster(
+        &self,
+        _request: CollectionPosterRequest,
+        _format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn read_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+    ) -> AppResult<Option<Vec<u8>>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn store_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+        _bytes: Vec<u8>,
+    ) -> AppResult<()> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn remove_item_original(
+        &self,
+        _connection_id: &str,
+        _kind: ItemArtworkKind,
+        _entity_id: &str,
+    ) -> AppResult<()> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn remove_connection_captures(&self, _connection_id: &str) -> AppResult<()> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn render_item_badge(
+        &self,
+        _request: ItemBadgeRenderRequest,
+        _format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn render_dated_poster(
+        &self,
+        _request: PushComposeRequest,
+        _variant: PosterOverlayVariant,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        unimplemented!("nothing is drawn in this test")
+    }
+
+    async fn render_countdown_layer(
+        &self,
+        _countdown: OverlayCountdown,
+        _shape: PushShape,
+        _width: u32,
+        _height: u32,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        unimplemented!("nothing is drawn in this test")
+    }
 }

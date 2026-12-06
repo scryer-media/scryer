@@ -1,7 +1,7 @@
 //! A global allocator that counts the heap one thread holds live, or every
-//! thread of the process, for the peak-memory columns of the benches and
-//! the resize harness. Not part of the library: test and example builds
-//! include it by path.
+//! thread of the process, for the peak-heap figures of the measurement
+//! tests and the resize harness. Not part of the library: it is the
+//! harness binary's module, and the test build includes it by path.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;

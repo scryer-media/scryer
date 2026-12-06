@@ -15,10 +15,10 @@ use crate::error_reasons::{
 };
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
-use scryer_image_processing::jpeg::ProgressiveRows;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
+use scryer_image_processing::jpeg::ProgressiveRows;
 
-const LIMIT: u64 = 100_000_000;
+const LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
 fn pattern(width: u32, height: u32, alpha: bool) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -104,14 +104,10 @@ fn image_oracle(bytes: &[u8], orientation: u16) -> RgbaImage {
     .to_rgba8()
 }
 
-/// A pool whose workers carry the artwork thread names, as the processor's
-/// own pool does.
+/// An artwork pool of `threads` workers, built as the processor builds its
+/// own.
 fn artwork_pool(threads: usize) -> rayon::ThreadPool {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
-        .thread_name(|index| format!("scry-aw-{index}"))
-        .build()
-        .unwrap()
+    processor::artwork_pool(threads).unwrap()
 }
 
 #[test]
@@ -365,10 +361,17 @@ fn assert_loaded_variants_match_the_whole_picture(
     specs: &[TitleImageVariantSpec],
 ) {
     let pool = artwork_pool(2);
-    let streamed =
-        pool.install(|| load_width_variants(bytes, max_pixels, ProgressiveRows::Banded, specs, 4, 85));
+    let streamed = pool
+        .install(|| load_width_variants(bytes, max_pixels, ProgressiveRows::Banded, specs, 4, 85));
     let whole_planes = pool.install(|| {
-        load_width_variants(bytes, max_pixels, ProgressiveRows::WholePlanes, specs, 4, 85)
+        load_width_variants(
+            bytes,
+            max_pixels,
+            ProgressiveRows::WholePlanes,
+            specs,
+            4,
+            85,
+        )
     });
     assert_eq!(
         format!("{whole_planes:?}"),
@@ -491,7 +494,16 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
         &narrower,
     );
     let refused = artwork_pool(1)
-        .install(|| load_width_variants(&plain, 96 * 144 - 1, ProgressiveRows::Banded, &narrower, 4, 85))
+        .install(|| {
+            load_width_variants(
+                &plain,
+                96 * 144 - 1,
+                ProgressiveRows::Banded,
+                &narrower,
+                4,
+                85,
+            )
+        })
         .unwrap_err();
     assert_eq!(
         refused.validation_reason(),
@@ -691,7 +703,9 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
         for width in [64, 20] {
             for progressive in [ProgressiveRows::Banded, ProgressiveRows::WholePlanes] {
                 assert_eq!(
-                    proxy_picture(cut, width, progressive).err().and_then(reason),
+                    proxy_picture(cut, width, progressive)
+                        .err()
+                        .and_then(reason),
                     Some(MEDIA_IMAGE_TRUNCATED),
                     "{} to {width} {progressive:?}",
                     cut.len()
@@ -836,9 +850,16 @@ async fn title_artwork_load_memory() {
             build_width_variants(Cow::Owned(picture), &specs, speed, quality).unwrap()
         };
         let streamed = || {
-            load_width_variants(bytes, LIMIT, ProgressiveRows::Banded, &specs, speed, quality)
-                .unwrap()
-                .2
+            load_width_variants(
+                bytes,
+                LIMIT,
+                ProgressiveRows::Banded,
+                &specs,
+                speed,
+                quality,
+            )
+            .unwrap()
+            .2
         };
         for threads in [1, 4] {
             let pool = artwork_pool(threads);
@@ -909,7 +930,10 @@ async fn title_artwork_tier_profiles() {
     println!("|---|---|---|---|---|---|---|");
     for (label, bytes) in &inputs {
         // A progressive frame header (SOF2) before the first scan.
-        let sos = bytes.windows(2).position(|m| m == [0xFF, 0xDA]).unwrap_or(bytes.len());
+        let sos = bytes
+            .windows(2)
+            .position(|m| m == [0xFF, 0xDA])
+            .unwrap_or(bytes.len());
         let progressive = bytes[..sos].windows(2).any(|m| m == [0xFF, 0xC2]);
         let (width, height) = scryer_image_processing::jpeg::jpeg_dimensions(bytes, LIMIT).unwrap();
         let kind = if width > height {
@@ -968,7 +992,11 @@ async fn title_artwork_tier_profiles() {
         let mean = ms / images as f64;
         println!(
             "| {profile} | {} | {images} | {mean:.1} | {:.2} MiB | {:.1} h |",
-            if progressive { "progressive" } else { "baseline" },
+            if progressive {
+                "progressive"
+            } else {
+                "baseline"
+            },
             peak as f64 / (1024.0 * 1024.0),
             mean * 200_000.0 / 3_600_000.0
         );

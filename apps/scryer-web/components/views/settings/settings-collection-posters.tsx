@@ -64,7 +64,6 @@ function posterInput(subscriptionId: string, draft: PosterDraft) {
     enabled: draft.enabled,
     background: draft.background,
     text: draft.text.trim() || null,
-    showLogo: draft.logoSource === "provider",
     logoSource: draft.logoSource,
   };
 }
