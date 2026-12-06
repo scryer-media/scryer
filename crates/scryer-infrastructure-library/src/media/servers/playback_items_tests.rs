@@ -2,8 +2,8 @@
 //!
 //! The calendar asks for the playback items of every entity in its window,
 //! which can be thousands. The batched read must return, for any list size and
-//! whether it runs as one statement or several, exactly the rows the
-//! per-entity read returns, ordered by kind, entity and connection.
+//! whether it runs as one statement or several, exactly the seeded rows of the
+//! requested entities, ordered by kind, entity and connection.
 
 use std::sync::{Arc, RwLock};
 
@@ -107,11 +107,17 @@ async fn seed(store: &MediaServerConnectionStore) {
     }
 }
 
-/// The per-entity read, entity by entity in kind and id byte order.
-async fn per_entity(
-    store: &MediaServerConnectionStore,
+/// The rows `seed` stores for the requested entities, each entity once, in
+/// kind, id and connection byte order.
+fn seeded_rows(
     request: &[(MediaServerPlaybackEntityKind, String)],
 ) -> Vec<MediaServerPlaybackItem> {
+    let seen = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let positions = entities()
+        .into_iter()
+        .enumerate()
+        .map(|(index, key)| (key, index))
+        .collect::<std::collections::HashMap<_, _>>();
     let mut distinct = request
         .iter()
         .map(|(kind, id)| (kind.as_str(), *kind, id.clone()))
@@ -119,19 +125,28 @@ async fn per_entity(
     distinct.sort_by(|left, right| (left.0, &left.2).cmp(&(right.0, &right.2)));
     distinct.dedup_by(|left, right| left.0 == right.0 && left.2 == right.2);
     let mut items = Vec::new();
-    for (_, kind, id) in distinct {
-        items.extend(
-            store
-                .list_playback_items_for_entity(kind, &id)
-                .await
-                .expect("per-entity read"),
-        );
+    for (_, entity_kind, entity_id) in distinct {
+        let Some(&index) = positions.get(&(entity_kind, entity_id.clone())) else {
+            continue;
+        };
+        if index.is_multiple_of(7) {
+            continue;
+        }
+        for connection_id in CONNECTIONS.iter().take(index % 3 + 1) {
+            items.push(MediaServerPlaybackItem {
+                connection_id: (*connection_id).to_string(),
+                entity_kind,
+                entity_id: entity_id.clone(),
+                provider_item_id: format!("{connection_id}-item-{index}"),
+                last_seen_at: seen,
+            });
+        }
     }
     items
 }
 
 #[tokio::test]
-async fn a_large_entity_list_matches_the_per_entity_read_in_one_statement_or_split() {
+async fn a_large_entity_list_reads_the_seeded_rows_in_one_statement_or_split() {
     let store = store().await;
     seed(&store).await;
 
@@ -150,7 +165,7 @@ async fn a_large_entity_list_matches_the_per_entity_read_in_one_statement_or_spl
     ));
     assert!(request.len() > 1_000);
 
-    let expected = per_entity(&store, &request).await;
+    let expected = seeded_rows(&request);
     assert!(expected.len() > EPISODES + TITLES);
     let mut keys = expected
         .iter()
@@ -248,7 +263,7 @@ async fn the_batched_read_is_served_by_the_entity_index() {
 }
 
 #[tokio::test]
-async fn a_read_narrowed_to_one_connection_matches_the_per_entity_read_on_it() {
+async fn a_read_narrowed_to_one_connection_reads_its_seeded_rows() {
     let store = store().await;
     seed(&store).await;
 
@@ -256,8 +271,7 @@ async fn a_read_narrowed_to_one_connection_matches_the_per_entity_read_on_it() {
     request.reverse();
     request.extend(entities().into_iter().step_by(13));
     let connection_id = "connection-b";
-    let expected = per_entity(&store, &request)
-        .await
+    let expected = seeded_rows(&request)
         .into_iter()
         .filter(|item| item.connection_id == connection_id)
         .collect::<Vec<_>>();
@@ -512,4 +526,162 @@ async fn a_replacement_naming_an_entity_twice_is_refused_and_writes_nothing() {
             .is_err()
     );
     assert_eq!(total_changes(&store).await, before);
+}
+
+#[tokio::test]
+async fn a_batched_upsert_lays_the_batch_over_the_stored_rows_in_one_statement_or_split() {
+    let first = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let later = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    let latest = Utc.with_ymd_and_hms(2026, 3, 1, 0, 0, 0).unwrap();
+    // Every fifth entity is unmapped at first.
+    let before = |index: usize| (!index.is_multiple_of(5)).then(|| format!("item-{index}"));
+    // The batch maps every other entity: some unchanged, some moved, some new,
+    // and names every ninth of them a second time with another item.
+    let mut batch = scan("connection-a", later, |index| {
+        if !index.is_multiple_of(2) {
+            None
+        } else if index.is_multiple_of(3) {
+            Some(format!("moved-{index}"))
+        } else {
+            Some(format!("item-{index}"))
+        }
+    });
+    let repeats = batch
+        .iter()
+        .step_by(9)
+        .map(|item| MediaServerPlaybackItem {
+            provider_item_id: format!("{}-again", item.provider_item_id),
+            last_seen_at: latest,
+            ..item.clone()
+        })
+        .collect::<Vec<_>>();
+    batch.extend(repeats);
+
+    // Expected: the first scan's rows, each batch row laid over them with the
+    // last one named for an entity winning, the other connection untouched.
+    let mut expected_a = scan("connection-a", first, before)
+        .into_iter()
+        .map(|item| ((item.entity_kind.as_str(), item.entity_id.clone()), item))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for item in &batch {
+        expected_a.insert(
+            (item.entity_kind.as_str(), item.entity_id.clone()),
+            item.clone(),
+        );
+    }
+    let expected_a = expected_a.into_values().collect::<Vec<_>>();
+    assert!(expected_a.iter().any(|item| item.last_seen_at == latest));
+    assert!(
+        expected_a
+            .iter()
+            .any(|item| item.provider_item_id.starts_with("moved-"))
+    );
+    let expected_b = sorted(scan("connection-b", first, before));
+
+    for bind_limit in [None, Some(7)] {
+        let store = store().await;
+        store
+            .replace_playback_items_for_connection(
+                "connection-a",
+                scan("connection-a", first, before),
+            )
+            .await
+            .expect("first scan");
+        store
+            .replace_playback_items_for_connection(
+                "connection-b",
+                scan("connection-b", first, before),
+            )
+            .await
+            .expect("other connection");
+
+        let lowered = bind_limit.map(crate::media::id_list_statements::lower_max_binds_for_tests);
+        store
+            .upsert_playback_items_for_connection("connection-a", batch.clone())
+            .await
+            .expect("batched upsert");
+        drop(lowered);
+
+        assert_eq!(
+            stored_rows(&store, "connection-a").await,
+            expected_a,
+            "{bind_limit:?}"
+        );
+        assert_eq!(
+            stored_rows(&store, "connection-b").await,
+            expected_b,
+            "{bind_limit:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_batch_naming_an_entity_twice_keeps_the_last_one() {
+    let first = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let later = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    let item = |entity_id: &str, provider_item_id: &str, seen| MediaServerPlaybackItem {
+        connection_id: "connection-a".to_string(),
+        entity_kind: MediaServerPlaybackEntityKind::Episode,
+        entity_id: entity_id.to_string(),
+        provider_item_id: provider_item_id.to_string(),
+        last_seen_at: seen,
+    };
+    let batch = vec![
+        item("episode-harbor", "item-first", later),
+        item("episode-drift", "item-drift", first),
+        item("episode-harbor", "item-last", first),
+    ];
+    let store = store().await;
+    store
+        .upsert_playback_items_for_connection("connection-a", batch)
+        .await
+        .expect("batched upsert");
+
+    // The last row named for an entity wins whole, time included.
+    assert_eq!(
+        stored_rows(&store, "connection-a").await,
+        vec![
+            item("episode-drift", "item-drift", first),
+            item("episode-harbor", "item-last", first),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_batch_that_maps_what_is_stored_writes_nothing() {
+    let store = store().await;
+    let first = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let later = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    let mapping = |index: usize| Some(format!("item-{index}"));
+    store
+        .replace_playback_items_for_connection("connection-a", scan("connection-a", first, mapping))
+        .await
+        .expect("first scan");
+    let stored = stored_rows(&store, "connection-a").await;
+
+    let before = total_changes(&store).await;
+    let unchanged = scan("connection-a", later, |index| {
+        index.is_multiple_of(4).then(|| format!("item-{index}"))
+    });
+    store
+        .upsert_playback_items_for_connection("connection-a", unchanged)
+        .await
+        .expect("unchanged batch");
+    store
+        .upsert_playback_items_for_connection("connection-a", Vec::new())
+        .await
+        .expect("empty batch");
+    assert_eq!(total_changes(&store).await, before, "no row was written");
+    assert_eq!(stored_rows(&store, "connection-a").await, stored);
+
+    // One changed row writes the batch.
+    let mut changed = scan("connection-a", later, |index| {
+        index.is_multiple_of(4).then(|| format!("item-{index}"))
+    });
+    changed[0].provider_item_id = "item-moved".to_string();
+    store
+        .upsert_playback_items_for_connection("connection-a", changed)
+        .await
+        .expect("changed batch");
+    assert_ne!(total_changes(&store).await, before);
 }

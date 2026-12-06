@@ -39,30 +39,6 @@ impl MediaServerConnectionStore {
         current_encryption_key(&self.encryption_key)
     }
 
-    /// One entity's mappings, ordered by connection: the oracle the batched
-    /// read is checked against.
-    #[cfg(test)]
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
-               FROM media_server_playback_items
-              WHERE entity_kind = {}
-                AND entity_id = {}
-              ORDER BY connection_id",
-            &[
-                SqlArg::Text(entity_kind.as_str().to_string()),
-                SqlArg::Text(entity_id.to_string()),
-            ],
-        )
-        .await?;
-        rows.iter().map(row_to_playback_item).collect()
-    }
-
     /// Mappings for `(kind, id)` pairs, on one connection when
     /// `connection_id` is given, ordered by kind, id and connection.
     async fn playback_items_for_entities(
@@ -311,6 +287,27 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
         items: Vec<MediaServerPlaybackItem>,
     ) -> AppResult<()> {
         validate_playback_item_connection_ids(connection_id, &items)?;
+        let items = last_playback_item_per_entity(items);
+        if items.is_empty() {
+            return Ok(());
+        }
+        // A batch that maps what is stored writes nothing; the check reads only
+        // the batch's own keys.
+        let keys = items
+            .iter()
+            .map(|item| (item.entity_kind, item.entity_id.clone()))
+            .collect::<Vec<_>>();
+        let stored = self
+            .playback_items_for_entities(Some(connection_id), &keys)
+            .await?
+            .into_iter()
+            .map(|item| ((item.entity_kind, item.entity_id), item.provider_item_id))
+            .collect::<HashMap<_, _>>();
+        if items.iter().all(|item| {
+            stored.get(&(item.entity_kind, item.entity_id.clone())) == Some(&item.provider_item_id)
+        }) {
+            return Ok(());
+        }
         let connection_id = connection_id.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -319,26 +316,8 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
                 let connection_id = connection_id.clone();
                 let items = items.clone();
                 Box::pin(async move {
-                    for item in items {
-                        SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            "INSERT INTO media_server_playback_items (
-                                connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
-                             ) VALUES ({}, {}, {}, {}, {})
-                             ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
-                                provider_item_id = excluded.provider_item_id,
-                                last_seen_at = excluded.last_seen_at",
-                            &[
-                                SqlArg::Text(connection_id.clone()),
-                                SqlArg::Text(item.entity_kind.as_str().to_string()),
-                                SqlArg::Text(item.entity_id),
-                                SqlArg::Text(item.provider_item_id),
-                                SqlArg::Timestamp(item.last_seen_at),
-                            ],
-                        )
-                        .await?;
-                    }
-                    Ok(())
+                    let rows = items.iter().collect::<Vec<_>>();
+                    upsert_playback_rows(tx, &connection_id, &rows).await
                 })
             },
         )
@@ -625,6 +604,25 @@ fn validate_playback_items_distinct(items: &[MediaServerPlaybackItem]) -> AppRes
         }
     }
     Ok(())
+}
+
+/// One row per entity, the last one named winning, as a row-by-row upsert
+/// leaves it; a multi-row statement cannot touch one row twice.
+fn last_playback_item_per_entity(
+    items: Vec<MediaServerPlaybackItem>,
+) -> Vec<MediaServerPlaybackItem> {
+    let mut positions = HashMap::<(MediaServerPlaybackEntityKind, String), usize>::new();
+    let mut rows = Vec::<MediaServerPlaybackItem>::with_capacity(items.len());
+    for item in items {
+        match positions.entry((item.entity_kind, item.entity_id.clone())) {
+            std::collections::hash_map::Entry::Occupied(slot) => rows[*slot.get()] = item,
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert(rows.len());
+                rows.push(item);
+            }
+        }
+    }
+    rows
 }
 
 /// A connection's stored mapping as `(kind, entity id) -> provider item id`:
