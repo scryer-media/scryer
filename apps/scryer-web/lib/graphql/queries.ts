@@ -2820,6 +2820,10 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     position
     waitingFor
   }
+  sourceRead {
+    mode
+    fallback
+  }
   controls {
     cancellable
     pausable

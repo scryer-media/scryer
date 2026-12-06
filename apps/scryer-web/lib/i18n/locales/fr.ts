@@ -7717,6 +7717,37 @@ const fr: LocaleDictionary = {
     "En attente de la reconnexion de son worker.",
   "transcoding.job.phase.encoding": "Encodage",
   "transcoding.job.phase.assembling": "Réunion des parties",
+  "transcoding.job.source.mapped":
+    "Lit la source depuis le stockage monté sur l'hôte du worker.",
+  "transcoding.job.source.link": "Lit la source par la liaison.",
+  "transcoding.job.source.linkFallback":
+    "Lit la source par la liaison : {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "le chemin associé n'est pas utilisable",
+  "transcoding.job.sourceFallback.inScratch":
+    "le chemin associé se trouve dans le dossier de travail du worker",
+  "transcoding.job.sourceFallback.notFound":
+    "le fichier associé est introuvable",
+  "transcoding.job.sourceFallback.notAFile":
+    "le chemin associé n'est pas un fichier",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "le worker n'a pas le droit de lire le fichier associé",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "la taille du fichier associé diffère",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "le contenu du fichier associé diffère",
+  "transcoding.job.sourceFallback.ioError":
+    "la lecture du fichier associé a échoué",
+  "transcoding.job.sourceFallback.timedOut":
+    "la lecture du fichier associé a pris trop de temps",
+  "transcoding.job.sourceFallback.readFailed":
+    "la lecture du fichier associé s'est arrêtée pendant une passe",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "le fichier associé a échoué lors d'une passe précédente",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer n'a pas pu lire la source pour la vérifier",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "la preuve de contenu enregistrée de la source est malformée",
   "activity.importFilter.pending": "En attente",
   "activity.importFilter.blocked": "Bloquées",
   "activity.importFilter.failed": "En échec",

@@ -11876,6 +11876,11 @@ type JobRunPayload {
 	"""
 	queue: JobRunQueuePayload
 	"""
+	How a transcode run reads its source, or null when there is nothing
+	to say beyond the usual read over the link.
+	"""
+	sourceRead: JobRunSourceReadPayload
+	"""
 	Reason code of how the run ended, or null when the outcome has none.
 	"""
 	outcomeReason: String
@@ -11934,6 +11939,35 @@ type JobRunQueuePayload {
 	Stable code for what the run waits for.
 	"""
 	waitingFor: String!
+}
+
+"""
+Where a transcode run's source is read from.
+"""
+enum JobRunSourceModeValue {
+	"""
+	Over the link from Scryer.
+	"""
+	LINK
+	"""
+	From storage the worker's host maps.
+	"""
+	MAPPED
+}
+
+"""
+How a transcode run reads its source.
+"""
+type JobRunSourceReadPayload {
+	"""
+	Where the source is read from.
+	"""
+	mode: JobRunSourceModeValue!
+	"""
+	Stable code for why the mapped source was not used or stopped being
+	used, or null.
+	"""
+	fallback: String
 }
 
 """

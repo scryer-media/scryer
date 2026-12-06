@@ -310,6 +310,28 @@ pub struct JobRunActivity {
     /// stored.
     #[serde(default, skip)]
     pub queue: Option<JobRunQueueSlot>,
+    /// How a run's source is read, for a run that reads one on a worker:
+    /// from storage the worker maps, or over the link and why. Kept in
+    /// memory for active runs only; never stored.
+    #[serde(default, skip)]
+    pub source_read: Option<JobRunSourceRead>,
+}
+
+/// Where a run's source is read from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobRunSourceMode {
+    /// Over the link from Scryer.
+    Link,
+    /// From storage the worker maps.
+    Mapped,
+}
+
+/// How a run's source is read, and the code of why the mapped source was
+/// not used or stopped being used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobRunSourceRead {
+    pub mode: JobRunSourceMode,
+    pub fallback: Option<String>,
 }
 
 /// A queued or held run's place in its lane.

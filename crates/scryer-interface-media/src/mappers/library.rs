@@ -743,6 +743,16 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
                 .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
             waiting_for: slot.waiting_for,
         }),
+        source_read: run
+            .activity
+            .source_read
+            .map(|read| JobRunSourceReadPayload {
+                mode: match read.mode {
+                    scryer_application::JobRunSourceMode::Link => JobRunSourceModeValue::Link,
+                    scryer_application::JobRunSourceMode::Mapped => JobRunSourceModeValue::Mapped,
+                },
+                fallback: read.fallback,
+            }),
         outcome_reason: run.activity.outcome_reason,
         controls: JobRunControlsPayload {
             cancellable: run.controls.cancellable && !run.status.is_terminal(),

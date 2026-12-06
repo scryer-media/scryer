@@ -10,6 +10,7 @@ import {
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
   JOB_RUN_REFUSAL_KEYS,
+  JOB_RUN_SOURCE_FALLBACK_KEYS,
   JOB_RUN_STATUS_KEYS,
   JOB_STARTER_KEYS,
   JOB_STATE_FILTER_KEYS,
@@ -19,6 +20,7 @@ import {
   jobRunOutcomeKey,
   jobRunPhaseKey,
   jobRunRefusalKey,
+  jobRunSourceText,
   jobRunWaitingText,
   matchesActivityJobFilters,
   normalizeActivityJobRun,
@@ -51,6 +53,7 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
       phase: null,
     },
     queue: null,
+    sourceRead: null,
     controls: { cancellable: false, pausable: false },
     servicePass: false,
     ...overrides,
@@ -403,11 +406,54 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
   );
 });
 
+test("a transcode run says how it reads its source and why it fell back", () => {
+  const fill = (key: string, values?: Record<string, unknown>) =>
+    (dictionary[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+      String(values?.[name] ?? ""),
+    );
+  const mapped = normalizeActivityJobRun({
+    id: "run-transcode",
+    jobKey: "TRANSCODE",
+    sourceRead: { mode: "MAPPED", fallback: null },
+  });
+  assert.deepEqual(mapped?.sourceRead, { mode: "MAPPED", fallback: null });
+  assert.equal(
+    jobRunSourceText(mapped!, fill),
+    "Reads the source from storage mapped on the worker's host.",
+  );
+  assert.equal(
+    jobRunSourceText(
+      run({ sourceRead: { mode: "MAPPED", fallback: "MAPPED_READ_FAILED" } }),
+      fill,
+    ),
+    "Reads the source over the link: the mapped file stopped reading during a pass",
+  );
+  // A code this client does not know says only that it reads over the link.
+  assert.equal(
+    jobRunSourceText(
+      run({ sourceRead: { mode: "LINK", fallback: "MAPPED_SOMETHING_NEW" } }),
+      fill,
+    ),
+    "Reads the source over the link.",
+  );
+  assert.equal(jobRunSourceText(run(), fill), null);
+  // A mode this client does not know is left out.
+  assert.equal(
+    normalizeActivityJobRun({
+      id: "run-x",
+      jobKey: "TRANSCODE",
+      sourceRead: { mode: "SOMETHING_NEW", fallback: null },
+    })?.sourceRead,
+    null,
+  );
+});
+
 test("every key the section uses has English text", () => {
   for (const table of [
     TRANSCODE_JOB_REASON_KEYS,
     JOB_RUN_PHASE_KEYS,
     JOB_RUN_REFUSAL_KEYS,
+    JOB_RUN_SOURCE_FALLBACK_KEYS,
     JOB_RUN_OUTCOME_KEYS,
     JOB_RUN_STATUS_KEYS,
     JOB_TRIGGER_SOURCE_KEYS,

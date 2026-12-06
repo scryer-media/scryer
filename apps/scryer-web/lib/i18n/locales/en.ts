@@ -7220,6 +7220,33 @@ const en: LocaleDictionary = {
     "Waiting for its worker to reconnect.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
+  "transcoding.job.source.mapped":
+    "Reads the source from storage mapped on the worker's host.",
+  "transcoding.job.source.link": "Reads the source over the link.",
+  "transcoding.job.source.linkFallback":
+    "Reads the source over the link: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "the mapped path is not usable",
+  "transcoding.job.sourceFallback.inScratch":
+    "the mapped path is inside the worker's scratch folder",
+  "transcoding.job.sourceFallback.notFound": "the mapped file was not found",
+  "transcoding.job.sourceFallback.notAFile": "the mapped path is not a file",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "the worker may not read the mapped file",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "the mapped file's size differs",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "the mapped file's content differs",
+  "transcoding.job.sourceFallback.ioError": "reading the mapped file failed",
+  "transcoding.job.sourceFallback.timedOut":
+    "reading the mapped file took too long",
+  "transcoding.job.sourceFallback.readFailed":
+    "the mapped file stopped reading during a pass",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "the mapped file failed on an earlier pass",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer could not read the source to prove it",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "the source's stored content proof is malformed",
   "activity.importFilter.pending": "Pending",
   "activity.importFilter.blocked": "Blocked",
   "activity.importFilter.failed": "Failed",

@@ -20,17 +20,21 @@ use tracing::{debug, info, warn};
 
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
-    AssemblyRequest, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
+    AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState, TranscodeLedger,
-    TranscodePiece, inside_transcode_scratch, not_found, refusal,
+    TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode, TranscodeSourceUse,
+    inside_transcode_scratch, not_found, refusal,
 };
 use crate::domain_events::DomainEventActor;
+use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
+use crate::transcoding::storage_mappings::{self, MappedSource};
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
-    JobRunHandle, JobRunOutcome, JobRunProgress, JobRunQueueSlot, JobRunRegistration, JobRunStatus,
-    JobRunSubject, JobRunsOn, JobTriggerSource, RefusalFact,
+    JobRunHandle, JobRunOutcome, JobRunProgress, JobRunQueueSlot, JobRunRegistration,
+    JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunsOn, JobTriggerSource,
+    RefusalFact,
 };
 
 /// Longest worker or join detail kept on a job, in bytes.
@@ -160,6 +164,8 @@ pub struct TranscodeStart {
     pub source_path: PathBuf,
     pub source_size: u64,
     pub pass: TranscodePass,
+    /// The source as a file on the worker's host, when its mapping holds it.
+    pub mapped: Option<MappedSource>,
 }
 
 /// The job a worker holds, for the link to grant again when it connects.
@@ -183,6 +189,7 @@ pub enum TranscodeRunAnswer {
         job_id: String,
         run: u32,
         pass: TranscodePass,
+        mapped: Option<MappedSource>,
     },
     /// The worker is done with the job: tell it to drop the job, and end
     /// its lease.
@@ -199,6 +206,9 @@ pub enum TranscodePassOutcome {
     NotHeld,
     /// Stopped on the worker: a cancel, or the worker shutting down.
     Cancelled,
+    /// The pass's read of its mapped source failed. The next run reads over
+    /// the link; it is not counted against the job.
+    MappedReadFailed,
     /// Anything else; a new run may get past it.
     Failed,
 }
@@ -213,6 +223,8 @@ pub struct TranscodePassEnd {
     pub guard: Option<String>,
     /// For people.
     pub detail: String,
+    /// How the pass read its source, when the worker reported it.
+    pub source: Option<TranscodeSourceUse>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -1235,12 +1247,17 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
+        let mapped = self
+            .transcode_mapped_source(&mut job, &view.worker.id)
+            .await;
+        let source_read = offered_source_read(&job);
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
             source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
             source_size: job.source_size,
             pass: plan::resolve(&job.plan, encoder),
+            mapped,
         };
         let job_id = job.id.clone();
         let source_size = job.source_size;
@@ -1253,6 +1270,7 @@ impl AppUseCase {
             let name = view.worker.name.clone();
             run.update_activity(|activity| {
                 activity.runs_on = JobRunsOn::Worker(name.clone());
+                activity.source_read = source_read.clone();
                 activity.queue = None;
                 activity.progress = JobRunProgress {
                     done: Some(0),
@@ -1327,13 +1345,60 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
+        let mapped = self.transcode_mapped_source(&mut job, worker_id).await;
         self.store_transcode_job(state, job).await?;
         state.marks.remove(job_id);
         Ok(TranscodeRunAnswer::Start {
             job_id: job_id.to_string(),
             run,
             pass,
+            mapped,
         })
+    }
+
+    /// The mapped source for the job on `worker_id`. It is taken once per
+    /// job and worker and kept on the job, so a later run reuses it without
+    /// reading the source again; a job with no mapping keeps the code of
+    /// why.
+    async fn transcode_mapped_source(
+        &self,
+        job: &mut TranscodeJob,
+        worker_id: &str,
+    ) -> Option<MappedSource> {
+        if let Some(choice) = job
+            .ledger
+            .mapped
+            .as_ref()
+            .filter(|choice| choice.worker_id == worker_id)
+        {
+            return choice.source.as_ref().and_then(KeptMappedSource::to_mapped);
+        }
+        let mappings = match self
+            .transcode_storage_mappings_for(&ExecutorRef::Worker(worker_id.to_string()))
+            .await
+        {
+            Ok(mappings) => mappings,
+            Err(error) => {
+                warn!(job_id = %job.id, worker_id, error = %error, "could not read a transcode worker's storage mappings");
+                Vec::new()
+            }
+        };
+        let source_path = crate::stored_paths::stored_path_to_path_buf(&job.source_path);
+        let outcome =
+            storage_mappings::mapped_source(&mappings, &source_path.to_string_lossy(), None).await;
+        let (source, unavailable) = match &outcome {
+            Ok(mapped) => (Some(KeptMappedSource::from_mapped(mapped)), None),
+            Err(why) => (None, Some(why.code().to_string())),
+        };
+        if let Some(code) = &unavailable {
+            debug!(job_id = %job.id, worker_id, reason = %code, "a transcode pass reads its source over the link");
+        }
+        job.ledger.mapped = Some(TranscodeMappedChoice {
+            worker_id: worker_id.to_string(),
+            source,
+            unavailable,
+        });
+        outcome.ok()
     }
 
     /// The job a worker holds, when its control stream opens. Its run is
@@ -1510,6 +1575,29 @@ impl AppUseCase {
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
         let detail = bounded_detail(&end.detail);
+        let job = match &end.source {
+            Some(used) => {
+                let mut job = job;
+                job.ledger.record_source(run, used.clone());
+                if end.outcome == TranscodePassOutcome::MappedReadFailed {
+                    // Later runs read over the link, whatever the mapping.
+                    job.ledger.mapped = Some(TranscodeMappedChoice {
+                        worker_id: worker_id.to_string(),
+                        source: None,
+                        unavailable: used.fallback.clone(),
+                    });
+                }
+                self.store_transcode_job(&mut state, job.clone()).await?;
+                let read = source_read_of(used);
+                if let Some(active) = state.runs.get_mut(job_id) {
+                    active
+                        .update_activity(|activity| activity.source_read = read.clone())
+                        .await;
+                }
+                job
+            }
+            None => job,
+        };
         match end.outcome {
             TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
                 self.assemble_transcode_job_later(&mut state, job).await?;
@@ -1546,6 +1634,17 @@ impl AppUseCase {
             // Stopped by a cancel or by the worker shutting down: a cancel
             // ends the job elsewhere, and a worker coming back gets a new run.
             TranscodePassOutcome::Cancelled => Ok(TranscodeRunAnswer::Nothing),
+            // The source went bad under a mapped read: the job goes on over
+            // the link, and the failure is not held against it.
+            TranscodePassOutcome::MappedReadFailed => {
+                info!(
+                    job_id,
+                    worker_id,
+                    run,
+                    "a mapped source read failed; the transcode goes on over the link"
+                );
+                self.next_transcode_run(&mut state, worker_id, job_id).await
+            }
             TranscodePassOutcome::Done | TranscodePassOutcome::Failed => {
                 let mut job = job;
                 job.failed_runs += 1;
@@ -1995,4 +2094,39 @@ mod tests {
         assert!(kept.ends_with("tail"));
         assert_eq!(bounded_detail("  "), None);
     }
+}
+
+/// What a run shows of how its source is read when Scryer gives it out:
+/// the mapped source it offered, or why it offered none. Nothing is shown
+/// for an executor with no mapping that holds the source.
+fn offered_source_read(job: &TranscodeJob) -> Option<JobRunSourceRead> {
+    let choice = job.ledger.mapped.as_ref()?;
+    if choice.source.is_some() {
+        return Some(JobRunSourceRead {
+            mode: JobRunSourceMode::Mapped,
+            fallback: None,
+        });
+    }
+    choice
+        .unavailable
+        .as_deref()
+        .filter(|code| *code != storage_mappings::refusal::unavailable::NO_MAPPING)
+        .map(|code| JobRunSourceRead {
+            mode: JobRunSourceMode::Link,
+            fallback: Some(code.to_string()),
+        })
+}
+
+/// What a run shows of how a pass read its source.
+fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
+    let mode = match used.mode {
+        TranscodeSourceMode::Link if used.fallback.is_none() => return None,
+        TranscodeSourceMode::Link => JobRunSourceMode::Link,
+        TranscodeSourceMode::Mapped => JobRunSourceMode::Mapped,
+        TranscodeSourceMode::Unknown => return None,
+    };
+    Some(JobRunSourceRead {
+        mode,
+        fallback: used.fallback.clone(),
+    })
 }

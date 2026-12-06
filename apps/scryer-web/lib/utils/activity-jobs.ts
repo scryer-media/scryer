@@ -22,6 +22,8 @@ export type JobRunControl = "cancel" | "pause" | "resume";
 export type JobProgressUnit = "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES";
 
 /** One run as the Jobs section of Activity shows it. */
+export type JobRunSourceMode = "LINK" | "MAPPED";
+
 export type ActivityJobRun = {
   id: string;
   jobKey: JobKey;
@@ -46,6 +48,11 @@ export type ActivityJobRun = {
   };
   /** Where a waiting or held run stands, or null when it is not waiting. */
   queue: { position: number | null; waitingFor: string } | null;
+  /**
+   * How a transcode run reads its source, or null when it reads over the
+   * link with nothing more to say.
+   */
+  sourceRead: { mode: JobRunSourceMode; fallback: string | null } | null;
   controls: { cancellable: boolean; pausable: boolean };
   /** A routine pass of a background service, left out of history by default. */
   servicePass: boolean;
@@ -92,6 +99,11 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
   const runsOn = isRecord(value.runsOn) ? value.runsOn : {};
   const queue = isRecord(value.queue) ? value.queue : null;
   const waitingFor = queue ? optionalString(queue.waitingFor) : null;
+  const sourceRead = isRecord(value.sourceRead) ? value.sourceRead : null;
+  const sourceMode =
+    sourceRead?.mode === "LINK" || sourceRead?.mode === "MAPPED"
+      ? sourceRead.mode
+      : null;
   return {
     id: value.id,
     jobKey: value.jobKey as JobKey,
@@ -116,6 +128,10 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
     queue:
       queue && waitingFor !== null
         ? { position: optionalCount(queue.position), waitingFor }
+        : null,
+    sourceRead:
+      sourceRead && sourceMode !== null
+        ? { mode: sourceMode, fallback: optionalString(sourceRead.fallback) }
         : null,
     controls: {
       cancellable: controls.cancellable === true,
@@ -546,6 +562,25 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.waitingForWorkerReturn",
 };
 
+/** Why a transcode run reads its source over the link, by its code. */
+export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
+  MAPPED_INVALID: "transcoding.job.sourceFallback.invalid",
+  MAPPED_IN_SCRATCH: "transcoding.job.sourceFallback.inScratch",
+  MAPPED_NOT_FOUND: "transcoding.job.sourceFallback.notFound",
+  MAPPED_NOT_A_FILE: "transcoding.job.sourceFallback.notAFile",
+  MAPPED_PERMISSION_DENIED: "transcoding.job.sourceFallback.permissionDenied",
+  MAPPED_SIZE_DIFFERS: "transcoding.job.sourceFallback.sizeDiffers",
+  MAPPED_SAMPLE_DIFFERS: "transcoding.job.sourceFallback.sampleDiffers",
+  MAPPED_IO_ERROR: "transcoding.job.sourceFallback.ioError",
+  MAPPED_TIMED_OUT: "transcoding.job.sourceFallback.timedOut",
+  MAPPED_READ_FAILED: "transcoding.job.sourceFallback.readFailed",
+  MAPPED_FAILED_EARLIER: "transcoding.job.sourceFallback.failedEarlier",
+  TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE:
+    "transcoding.job.sourceFallback.sourceUnreadable",
+  TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED:
+    "transcoding.job.sourceFallback.proofMalformed",
+};
+
 /** The step a run is on, by the phase code it reports. */
 export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
@@ -591,4 +626,26 @@ export function jobRunWaitingText(
         position: run.queue.position,
         reason,
       });
+}
+
+/**
+ * How a transcode run reads its source, in the viewer's language. A run
+ * whose mapped source was not used, or stopped being used, reads over the
+ * link and says why; a code this client does not know says only that.
+ */
+export function jobRunSourceText(
+  run: Pick<ActivityJobRun, "sourceRead">,
+  t: Translate,
+): string | null {
+  const read = run.sourceRead;
+  if (read === null) return null;
+  if (read.fallback === null) {
+    return read.mode === "MAPPED"
+      ? t("transcoding.job.source.mapped")
+      : t("transcoding.job.source.link");
+  }
+  const key = keyFor(JOB_RUN_SOURCE_FALLBACK_KEYS, read.fallback);
+  return key
+    ? t("transcoding.job.source.linkFallback", { reason: t(key) })
+    : t("transcoding.job.source.link");
 }

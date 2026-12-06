@@ -7661,6 +7661,37 @@ const de: LocaleDictionary = {
     "Wartet, bis sich sein Worker wieder verbindet.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
+  "transcoding.job.source.mapped":
+    "Liest die Quelle aus Speicher, der auf dem Host des Workers eingebunden ist.",
+  "transcoding.job.source.link": "Liest die Quelle über die Verbindung.",
+  "transcoding.job.source.linkFallback":
+    "Liest die Quelle über die Verbindung: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "der zugeordnete Pfad ist nicht verwendbar",
+  "transcoding.job.sourceFallback.inScratch":
+    "der zugeordnete Pfad liegt im Arbeitsordner des Workers",
+  "transcoding.job.sourceFallback.notFound":
+    "die zugeordnete Datei wurde nicht gefunden",
+  "transcoding.job.sourceFallback.notAFile":
+    "der zugeordnete Pfad ist keine Datei",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "der Worker darf die zugeordnete Datei nicht lesen",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "die Größe der zugeordneten Datei weicht ab",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "der Inhalt der zugeordneten Datei weicht ab",
+  "transcoding.job.sourceFallback.ioError":
+    "das Lesen der zugeordneten Datei ist fehlgeschlagen",
+  "transcoding.job.sourceFallback.timedOut":
+    "das Lesen der zugeordneten Datei hat zu lange gedauert",
+  "transcoding.job.sourceFallback.readFailed":
+    "die zugeordnete Datei ließ sich während eines Durchlaufs nicht mehr lesen",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "die zugeordnete Datei ist in einem früheren Durchlauf fehlgeschlagen",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer konnte die Quelle nicht lesen, um sie zu prüfen",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "der gespeicherte Inhaltsnachweis der Quelle ist fehlerhaft",
   "activity.importFilter.pending": "Ausstehend",
   "activity.importFilter.blocked": "Blockiert",
   "activity.importFilter.failed": "Fehlgeschlagen",

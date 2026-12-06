@@ -7663,6 +7663,37 @@ const it: LocaleDictionary = {
     "In attesa che il suo worker si riconnetta.",
   "transcoding.job.phase.encoding": "Codifica",
   "transcoding.job.phase.assembling": "Unione delle parti",
+  "transcoding.job.source.mapped":
+    "Legge la sorgente dall'archivio mappato sull'host del worker.",
+  "transcoding.job.source.link": "Legge la sorgente tramite il collegamento.",
+  "transcoding.job.source.linkFallback":
+    "Legge la sorgente tramite il collegamento: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "il percorso mappato non è utilizzabile",
+  "transcoding.job.sourceFallback.inScratch":
+    "il percorso mappato è nella cartella di lavoro del worker",
+  "transcoding.job.sourceFallback.notFound":
+    "il file mappato non è stato trovato",
+  "transcoding.job.sourceFallback.notAFile":
+    "il percorso mappato non è un file",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "il worker non può leggere il file mappato",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "la dimensione del file mappato è diversa",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "il contenuto del file mappato è diverso",
+  "transcoding.job.sourceFallback.ioError":
+    "la lettura del file mappato non è riuscita",
+  "transcoding.job.sourceFallback.timedOut":
+    "la lettura del file mappato ha richiesto troppo tempo",
+  "transcoding.job.sourceFallback.readFailed":
+    "il file mappato ha smesso di essere letto durante un passaggio",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "il file mappato non è riuscito in un passaggio precedente",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer non è riuscito a leggere la sorgente per verificarla",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "la prova del contenuto salvata della sorgente non è valida",
   "activity.importFilter.pending": "In sospeso",
   "activity.importFilter.blocked": "Bloccate",
   "activity.importFilter.failed": "Non riuscite",

@@ -7668,6 +7668,36 @@ const pt_BR: LocaleDictionary = {
     "Aguardando seu worker se reconectar.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Juntando partes",
+  "transcoding.job.source.mapped":
+    "Lê a origem do armazenamento mapeado no host do worker.",
+  "transcoding.job.source.link": "Lê a origem pela conexão.",
+  "transcoding.job.source.linkFallback": "Lê a origem pela conexão: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "o caminho mapeado não pode ser usado",
+  "transcoding.job.sourceFallback.inScratch":
+    "o caminho mapeado está dentro da pasta de trabalho do worker",
+  "transcoding.job.sourceFallback.notFound":
+    "o arquivo mapeado não foi encontrado",
+  "transcoding.job.sourceFallback.notAFile":
+    "o caminho mapeado não é um arquivo",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "o worker não tem permissão para ler o arquivo mapeado",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "o tamanho do arquivo mapeado é diferente",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "o conteúdo do arquivo mapeado é diferente",
+  "transcoding.job.sourceFallback.ioError":
+    "a leitura do arquivo mapeado falhou",
+  "transcoding.job.sourceFallback.timedOut":
+    "a leitura do arquivo mapeado demorou demais",
+  "transcoding.job.sourceFallback.readFailed":
+    "o arquivo mapeado deixou de ser lido durante uma passagem",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "o arquivo mapeado falhou em uma passagem anterior",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "O Scryer não conseguiu ler a origem para verificá-la",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "a prova de conteúdo salva da origem está malformada",
   "activity.importFilter.pending": "Pendentes",
   "activity.importFilter.blocked": "Bloqueadas",
   "activity.importFilter.failed": "Com falha",

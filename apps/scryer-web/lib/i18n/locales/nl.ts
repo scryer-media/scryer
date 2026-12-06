@@ -7547,6 +7547,37 @@ const nl: LocaleDictionary = {
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
+  "transcoding.job.source.mapped":
+    "Leest de bron uit opslag die op de host van de worker is gekoppeld.",
+  "transcoding.job.source.link": "Leest de bron via de verbinding.",
+  "transcoding.job.source.linkFallback":
+    "Leest de bron via de verbinding: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "het gekoppelde pad is niet bruikbaar",
+  "transcoding.job.sourceFallback.inScratch":
+    "het gekoppelde pad ligt in de werkmap van de worker",
+  "transcoding.job.sourceFallback.notFound":
+    "het gekoppelde bestand is niet gevonden",
+  "transcoding.job.sourceFallback.notAFile":
+    "het gekoppelde pad is geen bestand",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "de worker mag het gekoppelde bestand niet lezen",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "de grootte van het gekoppelde bestand wijkt af",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "de inhoud van het gekoppelde bestand wijkt af",
+  "transcoding.job.sourceFallback.ioError":
+    "het lezen van het gekoppelde bestand is mislukt",
+  "transcoding.job.sourceFallback.timedOut":
+    "het lezen van het gekoppelde bestand duurde te lang",
+  "transcoding.job.sourceFallback.readFailed":
+    "het gekoppelde bestand kon tijdens een doorgang niet meer worden gelezen",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "het gekoppelde bestand is bij een eerdere doorgang mislukt",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer kon de bron niet lezen om die te controleren",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "het opgeslagen inhoudsbewijs van de bron is ongeldig",
   "activity.importFilter.pending": "In afwachting",
   "activity.importFilter.blocked": "Geblokkeerd",
   "activity.importFilter.failed": "Mislukt",

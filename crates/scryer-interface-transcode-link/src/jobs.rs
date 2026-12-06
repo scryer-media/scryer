@@ -32,16 +32,19 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
-    TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
+    TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
+    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
+use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::{AppResult, AppUseCase};
 use scryer_transcode_link::accept::{
     JobGrant, Leases, PassLease, SourceLease, UploadLease, UploadLimits,
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
+use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
-    CrcAnswer, CrcQuery, JobRefusal, PassEnd, PassReport, Push, UploadFinish,
+    CrcAnswer, CrcQuery, JobRefusal, PassEnd, PassReport, Push, SourceMode, UploadFinish,
 };
 use scryer_transcode_link::{ErrorKind, LinkError, crc64};
 use tokio::sync::Semaphore;
@@ -328,13 +331,32 @@ fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
     }
 }
 
-/// How a pass ended, as the job queue acts on it.
+/// The mapped source as the link carries it.
+fn mapped_source(source: &MappedSource) -> link_mapped::MappedSource {
+    link_mapped::MappedSource {
+        path: source.host_path.clone(),
+        size_bytes: source.size_bytes,
+        sample_bytes: source.sample_bytes,
+        sample_blake3: source.sample_blake3,
+    }
+}
+
+/// How a pass ended, as the job queue acts on it. A pass whose mapped
+/// source read failed is told apart, so the job goes on over the link
+/// without the failure counting against it.
 pub fn pass_end(report: PassReport) -> TranscodePassEnd {
+    let mapped_read_failed = report.end == PassEnd::PassSourceFailed
+        && report
+            .source
+            .as_ref()
+            .and_then(|source| source.fallback.as_deref())
+            == Some(link_mapped::codes::READ_FAILED);
     let outcome = match report.end {
         PassEnd::PassDone => TranscodePassOutcome::Done,
         PassEnd::PassRefused => TranscodePassOutcome::Refused,
         PassEnd::PassNotHeld => TranscodePassOutcome::NotHeld,
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
+        _ if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
         _ => TranscodePassOutcome::Failed,
     };
     TranscodePassEnd {
@@ -342,6 +364,14 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         code: report.end.code().to_string(),
         guard: report.guard,
         detail: report.detail,
+        source: report.source.map(|source| TranscodeSourceUse {
+            mode: match source.mode {
+                SourceMode::Link => TranscodeSourceMode::Link,
+                SourceMode::Mapped => TranscodeSourceMode::Mapped,
+                SourceMode::Unknown => TranscodeSourceMode::Unknown,
+            },
+            fallback: source.fallback,
+        }),
     }
 }
 
@@ -515,6 +545,7 @@ impl LinkJobs {
             run: start.run,
             spec: convert::pass_spec(&start.pass),
             keep_from: Some(KEEP_FROM),
+            mapped: start.mapped.as_ref().map(mapped_source),
         };
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
     }
@@ -537,7 +568,12 @@ impl LinkJobs {
             TranscodeRunAnswer::Continue { job_id, run } => {
                 self.leases.allow_run(worker_id, &job_id, run);
             }
-            TranscodeRunAnswer::Start { job_id, run, pass } => {
+            TranscodeRunAnswer::Start {
+                job_id,
+                run,
+                pass,
+                mapped,
+            } => {
                 if !self.leases.allow_run(worker_id, &job_id, run) {
                     debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given at the next connection");
                     return;
@@ -547,6 +583,7 @@ impl LinkJobs {
                     run,
                     spec: convert::pass_spec(&pass),
                     keep_from: Some(KEEP_FROM),
+                    mapped: mapped.as_ref().map(mapped_source),
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");

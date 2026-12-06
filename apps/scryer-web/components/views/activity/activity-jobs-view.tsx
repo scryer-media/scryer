@@ -25,6 +25,7 @@ import {
   jobRunCancelOffered,
   jobRunOutcomeKey,
   jobRunPhaseKey,
+  jobRunSourceText,
   jobRunWaitingText,
   type ActivityJobFilters,
   type ActivityJobRun,
@@ -149,6 +150,7 @@ const RunningJobRow = memo(function RunningJobRow({
   const progress = progressText(run, t);
   const phaseKey = jobRunPhaseKey(run.progress.phase);
   const waiting = jobRunWaitingText(run, t);
+  const source = jobRunSourceText(run, t);
   const paused = run.status === "PAUSED";
   const cancelling = run.status === "CANCELLING";
   const rowId = selectorId("activity-job-run", run.id);
@@ -189,6 +191,14 @@ const RunningJobRow = memo(function RunningJobRow({
               className="break-words text-xs text-muted-foreground"
             >
               {waiting}
+            </p>
+          )}
+          {source && (
+            <p
+              id={`${rowId}-source`}
+              className="break-words text-xs text-muted-foreground"
+            >
+              {source}
             </p>
           )}
         </div>

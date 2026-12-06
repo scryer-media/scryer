@@ -17,7 +17,9 @@ use scryer_application::transcode_profiles::{
     TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeLosslessAudio, TranscodeProfileDraft,
     TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
 };
-use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState};
+use scryer_application::transcoding::executors::ExecutorRef;
+use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
+use scryer_application::transcoding::storage_mappings::StorageMappingInput;
 use scryer_application::transcoding::workers::{TranscodeWorkerView, WorkerStatus};
 use scryer_application::{
     InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository, TitleRepository,
@@ -41,8 +43,10 @@ use scryer_transcode_link::checkin::{
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
 use scryer_transcode_link::log::{Batch, Level, Record, Source};
+use scryer_transcode_link::mapped::codes as link_mapped_codes;
 use scryer_transcode_link::messages::{
-    CacheFacts, HwFamily, PassEnd, PassReport, Push, PushReader, UploadFinish,
+    CacheFacts, HwFamily, PassEnd, PassReport, Push, PushReader, SourceMode, SourceUse,
+    UploadFinish,
 };
 use scryer_transcode_link::version::{Distribution, HelloFacts, Platform, ProtocolRange, Semver};
 use scryer_transcode_link::{ErrorKind, Identity, crc64, worker_id};
@@ -945,6 +949,11 @@ async fn upload(
 }
 
 fn report(end: PassEnd) -> Vec<u8> {
+    report_from(end, None)
+}
+
+/// A pass report that says how the pass read its source.
+fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
     PassReport {
         end,
         detail: "synthetic pass".to_string(),
@@ -954,6 +963,7 @@ fn report(end: PassEnd) -> Vec<u8> {
         cache: CacheFacts::default(),
         problems: Vec::new(),
         guard: None,
+        source,
     }
     .encode()
     .expect("report")
@@ -981,6 +991,27 @@ async fn given(control: &mut Control, job_id: &str) -> (String, u64, u32) {
             assert_eq!(job, job_id);
             assert_eq!(keep_from, Some(0));
             (handle, size, run)
+        }
+        other => panic!("expected the pass, got {other:?}"),
+    }
+}
+
+/// The job and pass pushed for a job given to the worker when its source
+/// may be mapped: the pass's run and the mapped file it carries.
+async fn given_mapped(
+    control: &mut Control,
+    job_id: &str,
+) -> (u32, Option<scryer_transcode_link::mapped::MappedSource>) {
+    match control.next().await {
+        Push::Job { job, .. } => assert_eq!(job, job_id),
+        other => panic!("expected the job, got {other:?}"),
+    }
+    match control.next().await {
+        Push::Pass {
+            job, run, mapped, ..
+        } => {
+            assert_eq!(job, job_id);
+            (run, mapped)
         }
         other => panic!("expected the pass, got {other:?}"),
     }
@@ -1290,8 +1321,151 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         job(&ctx, &admin, &job_b).await.state,
         TranscodeJobState::Cancelled
     );
+
+    // With the library mapped on the worker's host, a pass is given the
+    // mapped file with its content proof, and runs to its join without a
+    // single read over the link.
+    let worker = registered.worker.worker.id.clone();
+    ctx.app
+        .set_transcode_storage_mappings(
+            &admin,
+            &ExecutorRef::Worker(worker.clone()),
+            vec![StorageMappingInput {
+                scryer_prefix: library.path().to_string_lossy().into_owned(),
+                host_prefix: "/mnt/synthetic-library".to_string(),
+            }],
+        )
+        .await
+        .expect("mapped");
+    let source_c = source_bytes(UNIT as usize + 500, 4);
+    let file_c = seed_source(&ctx, library.path(), "C", &source_c).await;
+    let job_c = ctx
+        .app
+        .queue_transcode_job(&admin, &file_c, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let (run_c, mapped) = given_mapped(&mut control, &job_c).await;
+    let mapped = mapped.expect("the pass carries the mapped file");
+    assert_eq!(
+        mapped.path,
+        "/mnt/synthetic-library/Synthetic.Film.C.2024.mkv"
+    );
+    assert_eq!(mapped.size_bytes, source_c.len() as u64);
+    let finished = upload(
+        &second.send,
+        &job_c,
+        Target::Video {
+            run: run_c,
+            index: 0,
+        },
+        0,
+        &video,
+        1000,
+    )
+    .await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    let finished = upload(
+        &second.send,
+        &job_c,
+        Target::Side { run: run_c },
+        0,
+        &side,
+        500,
+    )
+    .await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    let done = request(
+        &second.send,
+        &Route::Report {
+            job: job_c.clone(),
+            run: run_c,
+        },
+        None,
+        report_from(
+            PassEnd::PassDone,
+            Some(SourceUse {
+                mode: SourceMode::Mapped,
+                fallback: None,
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(done.status, 204, "{:?}", done.reason());
+    assert_eq!(control.next().await, Push::Cancel { job: job_c.clone() });
+    wait_until("job C is assembled", || {
+        let ctx = &ctx;
+        let admin = &admin;
+        let job_c = &job_c;
+        async move { job(ctx, admin, job_c).await.state == TranscodeJobState::Assembled }
+    })
+    .await;
+    let assembled = job(&ctx, &admin, &job_c).await;
+    assert_eq!(assembled.ledger.sources.len(), 1);
+    assert_eq!(
+        assembled.ledger.sources[0].used.mode,
+        TranscodeSourceMode::Mapped
+    );
+
+    // A mapped read that fails on the worker's host falls back: the next
+    // run reads over the link, and the failure is not held against the job.
+    let source_d = source_bytes(UNIT as usize, 5);
+    let file_d = seed_source(&ctx, library.path(), "D", &source_d).await;
+    let job_d = ctx
+        .app
+        .queue_transcode_job(&admin, &file_d, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let (run_d, mapped) = given_mapped(&mut control, &job_d).await;
+    assert!(mapped.is_some());
+    let failed = request(
+        &second.send,
+        &Route::Report {
+            job: job_d.clone(),
+            run: run_d,
+        },
+        None,
+        report_from(
+            PassEnd::PassSourceFailed,
+            Some(SourceUse {
+                mode: SourceMode::Mapped,
+                fallback: Some(link_mapped_codes::READ_FAILED.to_string()),
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(failed.status, 204, "{:?}", failed.reason());
+    match control.next().await {
+        Push::Pass {
+            job, run, mapped, ..
+        } => {
+            assert_eq!(job, job_d);
+            assert_eq!(run, run_d + 1);
+            assert!(mapped.is_none(), "the next run reads over the link");
+        }
+        other => panic!("expected the next pass, got {other:?}"),
+    }
+    let held = job(&ctx, &admin, &job_d).await;
+    assert_eq!(held.state, TranscodeJobState::Running);
+    assert_eq!(held.failed_runs, 0);
+    assert_eq!(
+        held.ledger.sources[0].used.fallback.as_deref(),
+        Some(link_mapped_codes::READ_FAILED)
+    );
+    ctx.app
+        .cancel_transcode_job(&admin, &job_d)
+        .await
+        .expect("cancelled");
+    assert_eq!(control.next().await, Push::Cancel { job: job_d.clone() });
+
     // The sources are never touched.
-    for (name, bytes) in [("A", &source_a), ("B", &source_b)] {
+    for (name, bytes) in [
+        ("A", &source_a),
+        ("B", &source_b),
+        ("C", &source_c),
+        ("D", &source_d),
+    ] {
         let path = library
             .path()
             .join(format!("Synthetic.Film.{name}.2024.mkv"));

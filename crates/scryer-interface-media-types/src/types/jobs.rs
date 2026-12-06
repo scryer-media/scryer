@@ -235,6 +235,26 @@ pub struct JobRunQueuePayload {
     pub waiting_for: String,
 }
 
+/// Where a transcode run's source is read from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobRunSourceModeValue {
+    /// Over the link from Scryer.
+    Link,
+    /// From storage the worker's host maps.
+    Mapped,
+}
+
+/// How a transcode run reads its source.
+#[derive(SimpleObject, Clone)]
+pub struct JobRunSourceReadPayload {
+    /// Where the source is read from.
+    pub mode: JobRunSourceModeValue,
+    /// Stable code for why the mapped source was not used or stopped being
+    /// used, or null.
+    pub fallback: Option<String>,
+}
+
 /// A background loop that runs for as long as Scryer does.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -521,6 +541,9 @@ pub struct JobRunPayload {
     pub progress: JobRunProgressPayload,
     /// Where the run waits and for what, or null when it is not waiting.
     pub queue: Option<JobRunQueuePayload>,
+    /// How a transcode run reads its source, or null when there is nothing
+    /// to say beyond the usual read over the link.
+    pub source_read: Option<JobRunSourceReadPayload>,
     /// Reason code of how the run ended, or null when the outcome has none.
     pub outcome_reason: Option<String>,
     /// Controls the run honours. Both are false once the run has ended.

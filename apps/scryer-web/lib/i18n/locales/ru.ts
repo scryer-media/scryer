@@ -2123,6 +2123,35 @@ const ru: LocaleDictionary = {
     "Ожидает повторного подключения своего обработчика.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
+  "transcoding.job.source.mapped":
+    "Читает источник из хранилища, подключённого на хосте воркера.",
+  "transcoding.job.source.link": "Читает источник через соединение.",
+  "transcoding.job.source.linkFallback":
+    "Читает источник через соединение: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "сопоставленный путь непригоден",
+  "transcoding.job.sourceFallback.inScratch":
+    "сопоставленный путь находится в рабочей папке воркера",
+  "transcoding.job.sourceFallback.notFound": "сопоставленный файл не найден",
+  "transcoding.job.sourceFallback.notAFile":
+    "сопоставленный путь не является файлом",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "воркеру запрещено читать сопоставленный файл",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "размер сопоставленного файла отличается",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "содержимое сопоставленного файла отличается",
+  "transcoding.job.sourceFallback.ioError":
+    "не удалось прочитать сопоставленный файл",
+  "transcoding.job.sourceFallback.timedOut":
+    "чтение сопоставленного файла заняло слишком много времени",
+  "transcoding.job.sourceFallback.readFailed":
+    "сопоставленный файл перестал читаться во время прохода",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "сопоставленный файл дал сбой на одном из прошлых проходов",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer не смог прочитать источник, чтобы проверить его",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "сохранённое доказательство содержимого источника повреждено",
   "activity.importFilter.pending": "Ожидание",
   "activity.importFilter.blocked": "Заблокировано",
   "activity.importFilter.failed": "Ошибка",

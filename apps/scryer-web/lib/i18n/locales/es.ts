@@ -7691,6 +7691,36 @@ const es: LocaleDictionary = {
     "Esperando a que su worker se vuelva a conectar.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
+  "transcoding.job.source.mapped":
+    "Lee el origen desde el almacenamiento asignado en el equipo del worker.",
+  "transcoding.job.source.link": "Lee el origen a través del enlace.",
+  "transcoding.job.source.linkFallback":
+    "Lee el origen a través del enlace: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "la ruta asignada no se puede usar",
+  "transcoding.job.sourceFallback.inScratch":
+    "la ruta asignada está dentro de la carpeta de trabajo del worker",
+  "transcoding.job.sourceFallback.notFound":
+    "no se encontró el archivo asignado",
+  "transcoding.job.sourceFallback.notAFile":
+    "la ruta asignada no es un archivo",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "el worker no tiene permiso para leer el archivo asignado",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "el tamaño del archivo asignado no coincide",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "el contenido del archivo asignado no coincide",
+  "transcoding.job.sourceFallback.ioError":
+    "falló la lectura del archivo asignado",
+  "transcoding.job.sourceFallback.timedOut":
+    "la lectura del archivo asignado tardó demasiado",
+  "transcoding.job.sourceFallback.readFailed":
+    "el archivo asignado dejó de leerse durante una pasada",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "el archivo asignado falló en una pasada anterior",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer no pudo leer el origen para comprobarlo",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "la prueba de contenido guardada del origen está dañada",
   "activity.importFilter.pending": "Pendientes",
   "activity.importFilter.blocked": "Bloqueadas",
   "activity.importFilter.failed": "Fallidas",

@@ -221,6 +221,7 @@ fn report(end: PassEnd) -> PassReport {
         cache: CacheFacts::default(),
         problems: Vec::new(),
         guard: None,
+        source: None,
     }
 }
 
@@ -557,6 +558,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
         job_id: JOB.to_string(),
         run: 2,
         pass: copy_pass(),
+        mapped: None,
     });
     let pass = fixture.pass_lease(1);
     fixture
@@ -578,9 +580,11 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             run,
             keep_from,
             spec,
+            mapped,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
             assert!(spec.video.is_none());
+            assert!(mapped.is_none());
         }
         other => panic!("not a pass: {other:?}"),
     }
@@ -626,6 +630,7 @@ async fn starting_a_job_pushes_the_job_then_its_pass() {
         source_path: fixture.source.clone(),
         source_size: 4096,
         pass: copy_pass(),
+        mapped: None,
     };
     assert!(fixture.jobs.start(WORKER, &start));
     assert!(matches!(
@@ -664,6 +669,87 @@ fn pass_ends_map_to_what_the_queue_does() {
         PassEnd::Unknown,
     ] {
         assert_eq!(outcome(end), TranscodePassOutcome::Failed, "{end:?}");
+    }
+}
+
+#[test]
+fn a_failed_mapped_read_is_told_apart_and_the_source_is_carried() {
+    use scryer_transcode_link::messages::SourceUse;
+    let with_source = |end, mode, fallback: Option<&str>| {
+        let mut report = report(end);
+        report.source = Some(SourceUse {
+            mode,
+            fallback: fallback.map(str::to_string),
+        });
+        pass_end(report)
+    };
+    let end = with_source(
+        PassEnd::PassSourceFailed,
+        SourceMode::Mapped,
+        Some(link_mapped::codes::READ_FAILED),
+    );
+    assert_eq!(end.outcome, TranscodePassOutcome::MappedReadFailed);
+    assert_eq!(
+        end.source,
+        Some(TranscodeSourceUse {
+            mode: TranscodeSourceMode::Mapped,
+            fallback: Some(link_mapped::codes::READ_FAILED.to_string()),
+        })
+    );
+    // Any other fallback, or another end, is an ordinary failure.
+    let end = with_source(
+        PassEnd::PassSourceFailed,
+        SourceMode::Link,
+        Some(link_mapped::codes::SIZE_DIFFERS),
+    );
+    assert_eq!(end.outcome, TranscodePassOutcome::Failed);
+    let end = with_source(
+        PassEnd::PassFfmpegFailed,
+        SourceMode::Mapped,
+        Some(link_mapped::codes::READ_FAILED),
+    );
+    assert_eq!(end.outcome, TranscodePassOutcome::Failed);
+    // A pass done from the mapped file says so.
+    let end = with_source(PassEnd::PassDone, SourceMode::Mapped, None);
+    assert_eq!(end.outcome, TranscodePassOutcome::Done);
+    assert_eq!(
+        end.source.map(|source| source.mode),
+        Some(TranscodeSourceMode::Mapped)
+    );
+}
+
+#[tokio::test]
+async fn a_mapped_source_rides_on_the_pass() {
+    let mut fixture = Fixture::new("mapped", 4096);
+    let start = TranscodeStart {
+        job_id: JOB.to_string(),
+        run: 1,
+        source_path: fixture.source.clone(),
+        source_size: 4096,
+        pass: copy_pass(),
+        mapped: Some(MappedSource {
+            host_path: "/mnt/synthetic/episode.mkv".to_string(),
+            size_bytes: 4096,
+            sample_bytes: 4096,
+            sample_blake3: [7; 32],
+        }),
+    };
+    assert!(fixture.jobs.start(WORKER, &start));
+    assert!(matches!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Job { .. }
+    ));
+    match fixture.pushes.try_recv().unwrap() {
+        Push::Pass { mapped, .. } => assert_eq!(
+            mapped,
+            Some(link_mapped::MappedSource {
+                path: "/mnt/synthetic/episode.mkv".to_string(),
+                size_bytes: 4096,
+                sample_bytes: 4096,
+                sample_blake3: [7; 32],
+            })
+        ),
+        other => panic!("not a pass: {other:?}"),
     }
 }
 

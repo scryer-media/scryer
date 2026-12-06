@@ -4453,6 +4453,33 @@ const cs: LocaleDictionary = {
     "Čeká na opětovné připojení svého workeru.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
+  "transcoding.job.source.mapped":
+    "Čte zdroj z úložiště namapovaného na hostiteli workeru.",
+  "transcoding.job.source.link": "Čte zdroj přes spojení.",
+  "transcoding.job.source.linkFallback": "Čte zdroj přes spojení: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "namapovaná cesta není použitelná",
+  "transcoding.job.sourceFallback.inScratch":
+    "namapovaná cesta leží v pracovní složce workeru",
+  "transcoding.job.sourceFallback.notFound": "namapovaný soubor nebyl nalezen",
+  "transcoding.job.sourceFallback.notAFile": "namapovaná cesta není soubor",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "worker nesmí namapovaný soubor číst",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "velikost namapovaného souboru se liší",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "obsah namapovaného souboru se liší",
+  "transcoding.job.sourceFallback.ioError":
+    "čtení namapovaného souboru selhalo",
+  "transcoding.job.sourceFallback.timedOut":
+    "čtení namapovaného souboru trvalo příliš dlouho",
+  "transcoding.job.sourceFallback.readFailed":
+    "čtení namapovaného souboru selhalo během průchodu",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "namapovaný soubor selhal v dřívějším průchodu",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer nemohl zdroj přečíst, aby ho ověřil",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "uložený důkaz obsahu zdroje je poškozený",
   "activity.importFilter.pending": "Čeká",
   "activity.importFilter.blocked": "Blokováno",
   "activity.importFilter.failed": "Selhalo",

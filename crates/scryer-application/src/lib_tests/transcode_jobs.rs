@@ -183,6 +183,8 @@ fn fixture() -> Fixture {
     let jobs = Arc::new(CountingJobs::default());
     app.services.config.transcode_jobs = jobs.clone();
     app.services.config.transcode_queue = Arc::default();
+    app.services.config.transcode_executors =
+        Arc::new(crate::transcoding::executors::InMemoryTranscodeExecutorRepository::new());
     // Never reached: nothing here looks the newest release up.
     app.services.config.transcode_worker_releases = Arc::new(
         crate::transcoding::workers::WorkerReleaseLookup::new("http://127.0.0.1:9/unused"),
@@ -230,6 +232,43 @@ impl Fixture {
             ..Default::default()
         });
         id.to_string()
+    }
+
+    /// A media file whose source is the file at `path`.
+    async fn media_file_at(&self, id: &str, path: &std::path::Path) -> String {
+        self.files.store.lock().await.push(TitleMediaFile {
+            id: id.to_string(),
+            title_id: format!("title-of-{id}"),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: std::fs::metadata(path).unwrap().len() as i64,
+            analysis_details: analysed_source(),
+            ..Default::default()
+        });
+        id.to_string()
+    }
+
+    async fn map_storage(&self, worker: &str, scryer_prefix: &str, host_prefix: &str) {
+        self.app
+            .set_transcode_storage_mappings(
+                &self.admin,
+                &crate::transcoding::executors::ExecutorRef::Worker(worker.to_string()),
+                vec![crate::transcoding::storage_mappings::StorageMappingInput {
+                    scryer_prefix: scryer_prefix.to_string(),
+                    host_prefix: host_prefix.to_string(),
+                }],
+            )
+            .await
+            .expect("mapped");
+    }
+
+    fn started(&self) -> Vec<TranscodeStart> {
+        self.link
+            .started
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, start)| start.clone())
+            .collect()
     }
 
     async fn profile(&self, name: &str, hardware: TranscodeHardware) -> String {
@@ -363,6 +402,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         code: code.to_string(),
         guard: None,
         detail: "synthetic worker detail".to_string(),
+        source: None,
     }
 }
 
@@ -797,6 +837,161 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
             .any(|fact| fact.key == refusal::MAX_RUNS_FACT)
     );
     assert_eq!(failed.detail.as_deref(), Some("synthetic worker detail"));
+}
+
+/// A folder of the test's own under the system's temporary folder,
+/// removed when the test ends.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "scryer-transcode-jobs-{name}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, AtomicOrdering::Relaxed)
+        ));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn used(
+    mode: crate::transcoding::jobs::TranscodeSourceMode,
+    fallback: Option<&str>,
+) -> crate::transcoding::jobs::TranscodeSourceUse {
+    crate::transcoding::jobs::TranscodeSourceUse {
+        mode,
+        fallback: fallback.map(str::to_string),
+    }
+}
+
+#[tokio::test]
+async fn a_mapped_source_is_offered_and_a_failed_mapped_read_is_no_strike() {
+    use crate::transcoding::jobs::TranscodeSourceMode;
+    let f = fixture();
+    let library = Scratch::new("mapped");
+    let source = library.0.join("Synthetic Episode.mkv");
+    std::fs::write(&source, vec![7u8; 4096]).unwrap();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, &library.0.to_string_lossy(), "/mnt/synthetic")
+        .await;
+    let job = f
+        .queue(&f.media_file_at("file-a", &source).await, &profile)
+        .await;
+    f.pass().await;
+
+    let started = f.started();
+    let mapped = started[0]
+        .mapped
+        .as_ref()
+        .expect("a mapped source is offered");
+    assert_eq!(mapped.host_path, "/mnt/synthetic/Synthetic Episode.mkv");
+    assert_eq!(mapped.size_bytes, 4096);
+    assert_eq!(
+        f.run(&job).await.unwrap().activity.source_read,
+        Some(JobRunSourceRead {
+            mode: JobRunSourceMode::Mapped,
+            fallback: None,
+        })
+    );
+
+    // The mapped read fails over and over: each time the job goes on over
+    // the link, and none of it counts against the job.
+    for run in 1..=MAX_RUNS + 1 {
+        let answer = f
+            .app
+            .transcode_pass_ended(
+                &worker,
+                &job.id,
+                run,
+                TranscodePassEnd {
+                    source: Some(used(
+                        TranscodeSourceMode::Mapped,
+                        Some("MAPPED_READ_FAILED"),
+                    )),
+                    ..pass_end(TranscodePassOutcome::MappedReadFailed, "PASS_SOURCE_FAILED")
+                },
+            )
+            .await
+            .expect("answered");
+        match answer {
+            TranscodeRunAnswer::Start {
+                run: next, mapped, ..
+            } => {
+                assert_eq!(next, run + 1);
+                assert!(mapped.is_none(), "later runs read over the link");
+            }
+            other => panic!("expected another run, got {other:?}"),
+        }
+    }
+    let job = f.job(&job.id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_eq!(job.failed_runs, 0);
+    assert_eq!(job.ledger.sources.len(), (MAX_RUNS + 1) as usize);
+    assert_eq!(
+        f.run(&job).await.unwrap().activity.source_read,
+        Some(JobRunSourceRead {
+            mode: JobRunSourceMode::Mapped,
+            fallback: Some("MAPPED_READ_FAILED".to_string()),
+        })
+    );
+
+    // A pass over the link with no fallback is recorded and shows nothing.
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            job.run,
+            TranscodePassEnd {
+                source: Some(used(TranscodeSourceMode::Link, None)),
+                ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
+            },
+        )
+        .await
+        .expect("answered");
+    let after = f.job(&job.id).await;
+    assert_eq!(after.failed_runs, 1, "an ordinary failure is a strike");
+    assert_eq!(f.run(&after).await.unwrap().activity.source_read, None);
+}
+
+#[tokio::test]
+async fn a_source_with_no_mapping_reads_over_the_link_and_says_why_when_it_matters() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Plain", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert!(f.started()[0].mapped.is_none());
+    // No mapping is the ordinary case: nothing is shown.
+    assert_eq!(f.run(&job).await.unwrap().activity.source_read, None);
+
+    // A mapping that covers a source Scryer cannot read says so.
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Mapped", software_worker()).await;
+    f.map_storage(&worker, "/synthetic-library", "/mnt/synthetic")
+        .await;
+    let job = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.pass().await;
+    assert!(f.started()[0].mapped.is_none());
+    assert_eq!(
+        f.run(&job).await.unwrap().activity.source_read,
+        Some(JobRunSourceRead {
+            mode: JobRunSourceMode::Link,
+            fallback: Some(
+                crate::transcoding::storage_mappings::refusal::unavailable::SOURCE_UNREADABLE
+                    .to_string()
+            ),
+        })
+    );
 }
 
 #[tokio::test]

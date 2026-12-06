@@ -142,15 +142,110 @@ pub struct TranscodePiece {
     pub crc: u64,
 }
 
+/// Where a pass read its source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscodeSourceMode {
+    /// Over the link, through the source handle.
+    Link,
+    /// The mapped file on the worker's own host.
+    Mapped,
+    /// A mode a newer worker reported that this build does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// How a pass read its source, as its worker reported it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeSourceUse {
+    pub mode: TranscodeSourceMode,
+    /// The worker's code for why it did not use, or stopped using, the
+    /// mapped source; `None` when there was nothing to report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<String>,
+}
+
+/// How one run's pass read its source.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePassSource {
+    pub run: u32,
+    #[serde(flatten)]
+    pub used: TranscodeSourceUse,
+}
+
+/// A mapped source as a job keeps it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptMappedSource {
+    pub host_path: String,
+    pub size_bytes: u64,
+    pub sample_bytes: u64,
+    /// BLAKE3 of the sample windows, hex.
+    pub sample_blake3: String,
+}
+
+impl KeptMappedSource {
+    pub fn from_mapped(source: &crate::transcoding::storage_mappings::MappedSource) -> Self {
+        Self {
+            host_path: source.host_path.clone(),
+            size_bytes: source.size_bytes,
+            sample_bytes: source.sample_bytes,
+            sample_blake3: blake3::Hash::from_bytes(source.sample_blake3)
+                .to_hex()
+                .to_string(),
+        }
+    }
+
+    pub fn to_mapped(&self) -> Option<crate::transcoding::storage_mappings::MappedSource> {
+        Some(crate::transcoding::storage_mappings::MappedSource {
+            host_path: self.host_path.clone(),
+            size_bytes: self.size_bytes,
+            sample_bytes: self.sample_bytes,
+            sample_blake3: *blake3::Hash::from_hex(&self.sample_blake3).ok()?.as_bytes(),
+        })
+    }
+}
+
+/// The mapped source chosen for a job on one worker, taken once and kept:
+/// the source the worker is sent, or the code of why it is sent none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeMappedChoice {
+    pub worker_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<KeptMappedSource>,
+    /// A `TRANSCODE_MAPPED_SOURCE_*` code, or the worker's
+    /// `MAPPED_READ_FAILED` once a mapped read failed during a pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+}
+
+/// How many runs' source reads a job keeps, newest last.
+pub const MAX_PASS_SOURCES: usize = 16;
+
 /// What a job holds of its output so far: the pieces of its current run
-/// that Scryer confirmed.
+/// that Scryer confirmed. Beside them, the mapped source chosen for its
+/// worker and how its recent passes read their source.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodeLedger {
     #[serde(default)]
     pub pieces: Vec<TranscodePiece>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapped: Option<TranscodeMappedChoice>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<TranscodePassSource>,
 }
 
 impl TranscodeLedger {
+    /// Keep how a run's pass read its source, replacing an earlier report
+    /// of the same run.
+    pub fn record_source(&mut self, run: u32, used: TranscodeSourceUse) {
+        self.sources.retain(|source| source.run != run);
+        self.sources.push(TranscodePassSource { run, used });
+        if self.sources.len() > MAX_PASS_SOURCES {
+            let excess = self.sources.len() - MAX_PASS_SOURCES;
+            self.sources.drain(..excess);
+        }
+    }
+
     pub fn video_segments(&self, run: u32) -> Vec<&TranscodePiece> {
         let mut segments: Vec<&TranscodePiece> = self
             .pieces
