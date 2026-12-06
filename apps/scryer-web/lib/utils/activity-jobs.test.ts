@@ -1,0 +1,507 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import en from "../i18n/locales/en.ts";
+import {
+  activityJobHistoryCursor,
+  activityJobHistoryFilter,
+  applyActivityJobEvent,
+  EMPTY_ACTIVITY_JOB_FILTERS,
+  JOB_RUN_OUTCOME_KEYS,
+  JOB_RUN_PHASE_KEYS,
+  JOB_RUN_REFUSAL_KEYS,
+  JOB_RUN_SOURCE_FALLBACK_KEYS,
+  JOB_RUN_STATUS_KEYS,
+  JOB_STARTER_KEYS,
+  JOB_STATE_FILTER_KEYS,
+  JOB_TRIGGER_SOURCE_KEYS,
+  jobRunCancelOffered,
+  jobRunErrorMessage,
+  jobRunOutcomeKey,
+  jobRunPhaseKey,
+  jobRunRefusalKey,
+  jobRunSourceText,
+  jobRunWaitingText,
+  matchesActivityJobFilters,
+  normalizeActivityJobRun,
+  TRANSCODE_JOB_REASON_KEYS,
+  type ActivityJobRun,
+} from "./activity-jobs.ts";
+
+const dictionary = en as Record<string, string>;
+const t = (key: string) => dictionary[key] ?? key;
+
+function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
+  return {
+    id: "run-1",
+    jobKey: "RSS_SYNC",
+    customJobId: null,
+    displayName: "RSS Sync",
+    status: "RUNNING",
+    triggerSource: "SCHEDULED_INTERVAL",
+    startedAt: "2026-12-01T10:00:00Z",
+    completedAt: null,
+    summaryText: null,
+    errorText: null,
+    outcomeReason: null,
+    worker: null,
+    progress: {
+      done: null,
+      total: null,
+      unit: null,
+      estimatedFinishAt: null,
+      phase: null,
+    },
+    queue: null,
+    sourceRead: null,
+    controls: { cancellable: false, pausable: false },
+    servicePass: false,
+    ...overrides,
+  };
+}
+
+test("a run payload keeps its controls, worker and typed progress", () => {
+  const normalized = normalizeActivityJobRun({
+    id: "run-9",
+    jobKey: "TITLE_RENAME",
+    displayName: "Title rename",
+    status: "PAUSED",
+    triggerSource: "RULE",
+    startedAt: "2026-12-01T10:00:00Z",
+    completedAt: null,
+    outcomeReason: null,
+    runsOn: { worker: "synthetic-worker" },
+    progress: { done: "12", total: 40, unit: "FILES", estimatedFinishAt: null },
+    controls: { cancellable: true, pausable: true },
+  });
+
+  assert.equal(normalized?.status, "PAUSED");
+  assert.equal(normalized?.triggerSource, "RULE");
+  assert.equal(normalized?.worker, "synthetic-worker");
+  assert.deepEqual(normalized?.progress, {
+    done: 12,
+    total: 40,
+    unit: "FILES",
+    estimatedFinishAt: null,
+    phase: null,
+  });
+  assert.equal(normalized?.queue, null);
+  assert.deepEqual(normalized?.controls, { cancellable: true, pausable: true });
+  assert.equal(normalizeActivityJobRun({ id: "missing-key" }), null);
+});
+
+test("history asks only for ended runs in the chosen states and starters", () => {
+  assert.deepEqual(activityJobHistoryFilter(EMPTY_ACTIVITY_JOB_FILTERS), {
+    statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
+    excludeServicePasses: true,
+  });
+  assert.deepEqual(
+    activityJobHistoryFilter({
+      kind: "RSS_SYNC",
+      states: ["RUNNING", "FAILED"],
+      starters: ["SCHEDULE", "USER"],
+      servicePasses: false,
+    }),
+    {
+      jobKey: "RSS_SYNC",
+      statuses: ["FAILED"],
+      triggerSources: [
+        "SCHEDULED_STARTUP",
+        "SCHEDULED_INTERVAL",
+        "SCHEDULED_DAILY",
+        "MANUAL",
+      ],
+    },
+  );
+  // Only states a run is in before it ends: there is no history to ask for.
+  assert.equal(
+    activityJobHistoryFilter({
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      states: ["RUNNING", "PAUSED", "CANCELLING"],
+    }),
+    null,
+  );
+});
+
+test("the running filter groups every not-yet-ended step under running", () => {
+  const filters = {
+    ...EMPTY_ACTIVITY_JOB_FILTERS,
+    states: ["RUNNING" as const],
+  };
+  assert.equal(
+    matchesActivityJobFilters(run({ status: "QUEUED" }), filters),
+    true,
+  );
+  assert.equal(
+    matchesActivityJobFilters(run({ status: "DISCOVERING" }), filters),
+    true,
+  );
+  assert.equal(
+    matchesActivityJobFilters(run({ status: "PAUSED" }), filters),
+    false,
+  );
+  assert.equal(
+    matchesActivityJobFilters(run(), {
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      starters: ["RULE"],
+    }),
+    false,
+  );
+});
+
+test("an ended run leaves the running list and heads history when it matches", () => {
+  const active = run();
+  const state = {
+    active: [active],
+    history: [
+      run({
+        id: "older",
+        status: "COMPLETED",
+        completedAt: "2026-12-01T09:00:00Z",
+      }),
+    ],
+  };
+  const ended = run({
+    status: "CANCELLED",
+    completedAt: "2026-12-01T10:05:00Z",
+    outcomeReason: "JOB_RUN_CANCELLED",
+  });
+
+  const next = applyActivityJobEvent(
+    state,
+    ended,
+    EMPTY_ACTIVITY_JOB_FILTERS,
+    true,
+  );
+  assert.deepEqual(next.active, []);
+  assert.deepEqual(
+    next.history.map((candidate) => candidate.id),
+    ["run-1", "older"],
+  );
+
+  const filtered = applyActivityJobEvent(
+    state,
+    ended,
+    { ...EMPTY_ACTIVITY_JOB_FILTERS, states: ["FAILED"] },
+    true,
+  );
+  assert.deepEqual(filtered.active, []);
+  assert.deepEqual(
+    filtered.history.map((candidate) => candidate.id),
+    ["older"],
+  );
+
+  const hidden = applyActivityJobEvent(
+    state,
+    ended,
+    EMPTY_ACTIVITY_JOB_FILTERS,
+    false,
+  );
+  assert.equal(hidden.history, state.history);
+});
+
+test("history leaves service passes out unless shown or their kind is chosen", () => {
+  assert.deepEqual(
+    activityJobHistoryFilter({
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      servicePasses: true,
+    }),
+    { statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"] },
+  );
+  assert.deepEqual(
+    activityJobHistoryFilter({
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      kind: "WANTED_WALK",
+    }),
+    {
+      jobKey: "WANTED_WALK",
+      statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
+    },
+  );
+
+  const walk = run({
+    id: "walk-1",
+    jobKey: "WANTED_WALK",
+    status: "COMPLETED",
+    completedAt: "2026-12-01T10:05:00Z",
+    servicePass: true,
+  });
+  const state = {
+    active: [run({ id: "walk-1", jobKey: "WANTED_WALK" })],
+    history: [],
+  };
+  const hidden = applyActivityJobEvent(
+    state,
+    walk,
+    EMPTY_ACTIVITY_JOB_FILTERS,
+    true,
+  );
+  assert.deepEqual(hidden.active, []);
+  assert.deepEqual(hidden.history, []);
+  const shown = applyActivityJobEvent(
+    state,
+    walk,
+    { ...EMPTY_ACTIVITY_JOB_FILTERS, servicePasses: true },
+    true,
+  );
+  assert.deepEqual(
+    shown.history.map((candidate) => candidate.id),
+    ["walk-1"],
+  );
+  assert.equal(
+    normalizeActivityJobRun({
+      id: "x",
+      jobKey: "WANTED_WALK",
+      servicePass: true,
+    })?.servicePass,
+    true,
+  );
+});
+
+test("a late progress event does not bring an ended run back", () => {
+  const ended = run({
+    status: "COMPLETED",
+    completedAt: "2026-12-01T10:05:00Z",
+  });
+  const state = { active: [], history: [ended] };
+  assert.equal(
+    applyActivityJobEvent(state, run(), EMPTY_ACTIVITY_JOB_FILTERS, true),
+    state,
+  );
+});
+
+test("active runs are kept in start order whatever the filters", () => {
+  const later = run({ id: "later", startedAt: "2026-12-01T11:00:00Z" });
+  const earlier = run({
+    id: "earlier",
+    startedAt: "2026-12-01T09:00:00Z",
+    status: "CANCELLING",
+  });
+  const filters = {
+    ...EMPTY_ACTIVITY_JOB_FILTERS,
+    kind: "HOUSEKEEPING" as const,
+  };
+  let state = {
+    active: [] as ActivityJobRun[],
+    history: [] as ActivityJobRun[],
+  };
+  state = applyActivityJobEvent(state, later, filters, true);
+  state = applyActivityJobEvent(state, earlier, filters, true);
+  assert.deepEqual(
+    state.active.map((candidate) => candidate.id),
+    ["earlier", "later"],
+  );
+});
+
+test("the history cursor is the last run shown", () => {
+  assert.equal(activityJobHistoryCursor([]), null);
+  assert.deepEqual(
+    activityJobHistoryCursor([
+      run({ id: "a", startedAt: "2026-12-01T11:00:00Z" }),
+      run({ id: "b", startedAt: "2026-12-01T10:00:00Z" }),
+    ]),
+    { startedAt: "2026-12-01T10:00:00Z", id: "b" },
+  );
+});
+
+function refusal(code: string, reason: string) {
+  return {
+    graphQLErrors: [
+      { message: `${code}: server sentence`, extensions: { code, reason } },
+    ],
+  };
+}
+
+test("run control refusals are said in translation, whatever their error code", () => {
+  assert.equal(
+    jobRunRefusalKey(refusal("NOT_FOUND", "JOB_RUN_NOT_ACTIVE")),
+    "activity.jobs.refusal.notActive",
+  );
+  assert.equal(
+    jobRunRefusalKey(refusal("UNAUTHORIZED", "JOB_RUN_CONTROL_DENIED")),
+    "activity.jobs.refusal.controlDenied",
+  );
+  assert.equal(
+    jobRunRefusalKey(refusal("UNAUTHORIZED", "JOB_RUN_SHARED_CANCEL_DENIED")),
+    "activity.jobs.refusal.sharedCancelDenied",
+  );
+  assert.equal(
+    jobRunErrorMessage(
+      refusal("VALIDATION_ERROR", "JOB_RUN_NOT_PAUSABLE"),
+      t,
+      "fallback",
+    ),
+    "This job cannot be paused.",
+  );
+  // A reason this client does not know falls back to the server's sentence.
+  assert.equal(
+    jobRunRefusalKey(refusal("VALIDATION_ERROR", "JOB_RUN_SOMETHING_NEW")),
+    null,
+  );
+});
+
+test("outcome reasons translate and unknown ones are left to the caller", () => {
+  assert.equal(
+    jobRunOutcomeKey("JOB_RUN_ABANDONED"),
+    "activity.jobs.outcome.abandoned",
+  );
+  assert.equal(jobRunOutcomeKey("JOB_RUN_SOMETHING_NEW"), null);
+  assert.equal(jobRunOutcomeKey(null), null);
+});
+
+test("a waiting transcode run says what it waits for and where it stands", () => {
+  const normalized = normalizeActivityJobRun({
+    id: "run-transcode",
+    jobKey: "TRANSCODE",
+    progress: { phase: "TRANSCODE_ENCODING" },
+    queue: { position: 2, waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER" },
+  });
+  assert.deepEqual(normalized?.queue, {
+    position: 2,
+    waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+  });
+  assert.equal(normalized?.progress.phase, "TRANSCODE_ENCODING");
+  assert.equal(
+    jobRunPhaseKey("TRANSCODE_ASSEMBLING"),
+    "transcoding.job.phase.assembling",
+  );
+  assert.equal(jobRunPhaseKey("SOMETHING_NEW"), null);
+
+  const fill = (key: string, values?: Record<string, unknown>) =>
+    (dictionary[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+      String(values?.[name] ?? ""),
+    );
+  assert.equal(
+    jobRunWaitingText(normalized!, fill),
+    "#2 in line · Waiting for a worker to be free.",
+  );
+  // A held run has no place in line.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: null,
+          waitingFor: "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
+        },
+      }),
+      fill,
+    ),
+    "Paused because transcoding is paused.",
+  );
+  // A code this client does not know shows the server's sentence.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        summaryText: "Synthetic server sentence",
+        queue: { position: null, waitingFor: "TRANSCODE_JOB_SOMETHING_NEW" },
+      }),
+      fill,
+    ),
+    "Synthetic server sentence",
+  );
+  assert.equal(jobRunWaitingText(run(), fill), null);
+  assert.equal(
+    jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_CHANGED"),
+    "transcoding.job.reason.sourceChanged",
+  );
+  // A pass the worker refused under a named guard ends on the guard's code.
+  assert.equal(
+    jobRunOutcomeKey("GUARD_BIT_DEPTH"),
+    "transcoding.job.reason.guardBitDepth",
+  );
+  assert.equal(
+    jobRunOutcomeKey("GUARD_FILTER"),
+    "transcoding.job.reason.guardFilter",
+  );
+  assert.equal(
+    jobRunOutcomeKey("GUARD_SUBTITLE"),
+    "transcoding.job.reason.guardSubtitle",
+  );
+  assert.equal(
+    jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_MOVED"),
+    "transcoding.job.reason.sourceMoved",
+  );
+  assert.equal(
+    jobRunOutcomeKey("TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE"),
+    "transcoding.job.reason.waitingForScratchSpace",
+  );
+});
+
+test("a transcode run says how it reads its source and why it fell back", () => {
+  const fill = (key: string, values?: Record<string, unknown>) =>
+    (dictionary[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+      String(values?.[name] ?? ""),
+    );
+  const mapped = normalizeActivityJobRun({
+    id: "run-transcode",
+    jobKey: "TRANSCODE",
+    sourceRead: { mode: "MAPPED", fallback: null },
+  });
+  assert.deepEqual(mapped?.sourceRead, { mode: "MAPPED", fallback: null });
+  assert.equal(
+    jobRunSourceText(mapped!, fill),
+    "Reads the source from storage mapped on the worker's host.",
+  );
+  assert.equal(
+    jobRunSourceText(
+      run({ sourceRead: { mode: "MAPPED", fallback: "MAPPED_READ_FAILED" } }),
+      fill,
+    ),
+    "Reads the source over the link: the mapped file stopped reading during a pass",
+  );
+  // A code this client does not know says only that it reads over the link.
+  assert.equal(
+    jobRunSourceText(
+      run({ sourceRead: { mode: "LINK", fallback: "MAPPED_SOMETHING_NEW" } }),
+      fill,
+    ),
+    "Reads the source over the link.",
+  );
+  assert.equal(jobRunSourceText(run(), fill), null);
+  // A mode this client does not know is left out.
+  assert.equal(
+    normalizeActivityJobRun({
+      id: "run-x",
+      jobKey: "TRANSCODE",
+      sourceRead: { mode: "SOMETHING_NEW", fallback: null },
+    })?.sourceRead,
+    null,
+  );
+});
+
+test("every key the section uses has English text", () => {
+  for (const table of [
+    TRANSCODE_JOB_REASON_KEYS,
+    JOB_RUN_PHASE_KEYS,
+    JOB_RUN_REFUSAL_KEYS,
+    JOB_RUN_SOURCE_FALLBACK_KEYS,
+    JOB_RUN_OUTCOME_KEYS,
+    JOB_RUN_STATUS_KEYS,
+    JOB_TRIGGER_SOURCE_KEYS,
+    JOB_STARTER_KEYS,
+    JOB_STATE_FILTER_KEYS,
+  ]) {
+    for (const key of Object.values(table)) {
+      assert.ok(Object.hasOwn(dictionary, key), `missing ${key}`);
+    }
+  }
+});
+
+test("the shared list sync run offers cancel only to a system settings manager", () => {
+  const cancellable = { cancellable: true, pausable: false };
+  const listSync = { jobKey: "LIST_SYNC", controls: cancellable } as const;
+  assert.equal(jobRunCancelOffered(listSync, false), false);
+  assert.equal(jobRunCancelOffered(listSync, true), true);
+  // Every other run keeps its owner's cancel.
+  const scan = {
+    jobKey: "LIBRARY_SCAN_MOVIES",
+    controls: cancellable,
+  } as const;
+  assert.equal(jobRunCancelOffered(scan, false), true);
+  // A run that declares no cancel offers none to anyone.
+  const fixed = {
+    jobKey: "LIST_SYNC",
+    controls: { cancellable: false, pausable: false },
+  } as const;
+  assert.equal(jobRunCancelOffered(fixed, true), false);
+});

@@ -19,6 +19,7 @@
 //!   time, so [`describe_metrics`] must run *after* the recorder is installed; describing against
 //!   the no-op recorder silently loses the HELP text.
 
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::extract::State;
@@ -139,12 +140,30 @@ pub fn install_prometheus_recorder() -> Option<PrometheusHandle> {
     Some(handle)
 }
 
+/// What renders the exposition: the recorder's own metrics, then the transcode workers'
+/// histograms, which arrive already bucketed and are written by their hub because the
+/// recorder can only count observations.
+#[derive(Clone)]
+pub(crate) struct ScryerMetrics {
+    pub(crate) handle: PrometheusHandle,
+    pub(crate) workers: Arc<scryer_application::transcoding::workers::WorkerMetricsHub>,
+}
+
+impl ScryerMetrics {
+    pub(crate) fn render(&self) -> String {
+        scryer_application::transcoding::workers::metrics::with_worker_histograms(
+            self.handle.render(),
+            &self.workers,
+        )
+    }
+}
+
 /// State for the `/metrics` route: the auth machinery that identifies the caller and the
 /// exporter handle that renders the payload.
 #[derive(Clone)]
 pub(crate) struct MetricsRouteState {
     pub(crate) auth: AuthState,
-    pub(crate) handle: PrometheusHandle,
+    pub(crate) handle: ScryerMetrics,
 }
 
 /// Serves the Prometheus exposition to an authorised scraper.
@@ -239,6 +258,7 @@ pub fn describe_metrics() {
     scryer_application::describe_freshness_and_health_metrics();
     scryer_application::describe_download_queue_metrics();
     scryer_application::describe_rule_metrics();
+    scryer_application::describe_transcode_link_metrics();
     scryer_infrastructure_acquisition::describe_indexer_metrics();
     scryer_infrastructure_acquisition::describe_download_client_router_metrics();
     scryer_infrastructure_sql::writer_gate::describe_writer_gate_metrics();
@@ -710,7 +730,10 @@ mod tests {
                 list_account_origin_policy: Default::default(),
                 authless_web_client_proof: AuthlessWebClientProofState::new(),
             },
-            handle: recorder.handle(),
+            handle: ScryerMetrics {
+                handle: recorder.handle(),
+                workers: Arc::default(),
+            },
         };
         let router = Router::new()
             .route("/metrics", get(metrics_endpoint))

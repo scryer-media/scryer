@@ -414,6 +414,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         release_hash: input.release_hash.clone(),
         release_listing_json: input.release_listing_json.clone(),
         arr_file_evidence: input.arr_file_evidence.clone(),
+        source: None,
     }
     .with_arr_media_fallback()
 }
@@ -1064,6 +1065,27 @@ impl MediaFileRepository for MockMediaFileRepo {
         entry.duration_seconds = analysis.duration_seconds;
         entry.num_chapters = analysis.num_chapters;
         entry.container_format = analysis.container_format;
+        Ok(true)
+    }
+
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        if !self
+            .update_media_file_analysis_if_unchanged(expected, analysis)
+            .await?
+        {
+            return Ok(false);
+        }
+        let mut list = self.store.lock().await;
+        if let Some(entry) = list.iter_mut().find(|entry| entry.id == expected.id)
+            && entry.source.is_none()
+        {
+            entry.source = Some(Box::new(source.facts.clone()));
+        }
         Ok(true)
     }
 

@@ -307,6 +307,42 @@ async fn a_query_sends_the_trimmed_text_with_no_facet_and_no_categories() {
 }
 
 #[tokio::test]
+async fn a_search_is_recorded_as_a_run_that_ends_with_its_counts() {
+    let client = ScriptedIndexerClient::default()
+        .with_releases("idx-a", vec![nzb_release("Some.Odd.Pack.2024", "g1")])
+        .await;
+    let (app, user) = bootstrap_search(
+        Arc::new(StoredSettingsRepo::default()),
+        client,
+        vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
+    );
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+
+    let start = app
+        .start_interactive_release_search(&user, query_request("some odd pack"))
+        .await
+        .expect("start");
+    await_completion(&app, &user, &start.id).await;
+
+    let record = wait_for("the search's run to end", || async {
+        job_runs
+            .get_job_run(&start.id)
+            .await
+            .unwrap()
+            .filter(|record| record.status.is_terminal())
+    })
+    .await;
+    assert_eq!(record.job_key, JobKey::InteractiveReleaseSearch);
+    assert_eq!(record.status, JobRunStatus::Completed);
+    assert_eq!(record.actor_user_id.as_deref(), Some(user.id.as_str()));
+    assert_eq!(
+        record.summary_text.as_deref(),
+        Some("1 results from 1 of 1 indexers")
+    );
+}
+
+#[tokio::test]
 async fn a_query_sends_the_operators_categories_as_given() {
     let client = ScriptedIndexerClient::default();
     let (app, user) = bootstrap_search(

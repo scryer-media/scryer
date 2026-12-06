@@ -19,6 +19,7 @@ fn test_job_run_record(
 ) -> JobRunRecord {
     let completed_at = status.is_terminal().then_some(started_at);
     JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -48,6 +49,48 @@ async fn seed_user(users: &UserStore, id: &str) {
         })
         .await
         .expect("seed user");
+}
+
+#[tokio::test]
+async fn many_job_runs_are_created_in_one_batch_keeping_their_ids_and_order() {
+    let (services, _db) = temp_services("workflow_operation_batch_create").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    // More than two insert chunks, so the batch spans several statements.
+    let runs: Vec<JobRunRecord> = (0..1_201)
+        .rev()
+        .map(|index| {
+            let mut run = test_job_run_record(
+                &format!("batch-run-{index:04}"),
+                JobKey::Transcode,
+                JobRunStatus::Queued,
+                now,
+                now,
+                None,
+            );
+            run.activity.progress.phase = Some(format!("SYNTHETIC_PHASE_{index}"));
+            run
+        })
+        .collect();
+
+    let created = store.create_job_runs(&runs).await.expect("batch created");
+
+    assert_eq!(created.len(), runs.len());
+    for (made, asked) in created.iter().zip(&runs) {
+        assert_eq!(
+            made.id, asked.id,
+            "each run keeps its id, in the order given"
+        );
+        assert_eq!(made.status, JobRunStatus::Queued);
+        assert_eq!(made.activity.progress.phase, asked.activity.progress.phase);
+    }
+    assert!(
+        store
+            .create_job_runs(&[])
+            .await
+            .expect("an empty batch")
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -579,6 +622,54 @@ async fn housekeeping_prunes_stale_terminal_job_runs_and_preserves_each_job_late
 }
 
 #[tokio::test]
+async fn housekeeping_prunes_cancelled_runs_like_warnings_and_failures() {
+    let (services, _db) = temp_services("workflow_operation_cancelled_retention").await;
+    let now = Utc::now();
+    let days_ago = |days| now - chrono::Duration::days(days);
+    for (id, job_key, status, started_at) in [
+        // Older than the warning and failure window: pruned.
+        ("cancelled-old", "job-cancel", "cancelled", days_ago(31)),
+        // Inside it: kept.
+        ("cancelled-recent", "job-cancel", "cancelled", days_ago(10)),
+        // The newest terminal run of its job, cancelled: kept whatever its age.
+        (
+            "cancelled-only",
+            "job-cancel-only",
+            "cancelled",
+            days_ago(100),
+        ),
+        // Still active: never pruned.
+        ("paused-old", "job-active", "paused", days_ago(100)),
+        ("cancelling-old", "job-active", "cancelling", days_ago(100)),
+    ] {
+        seed_workflow_operation(&services, id, Some(job_key), status, started_at).await;
+    }
+
+    let deleted = housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune stale workflow operations");
+    assert_eq!(deleted, 1);
+
+    let remaining =
+        sqlx::query_scalar::<_, String>("SELECT id FROM workflow_operations ORDER BY id ASC")
+            .fetch_all(&services.pool)
+            .await
+            .expect("list retained workflow operations")
+            .into_iter()
+            .collect::<HashSet<_>>();
+    assert_eq!(
+        remaining,
+        HashSet::from([
+            "cancelled-recent".to_string(),
+            "cancelled-only".to_string(),
+            "paused-old".to_string(),
+            "cancelling-old".to_string(),
+        ])
+    );
+}
+
+#[tokio::test]
 async fn housekeeping_keeps_the_latest_run_of_each_custom_job() {
     let (services, _db) = temp_services("workflow_operation_custom_job_retention").await;
     let now = Utc::now();
@@ -916,4 +1007,371 @@ async fn migration_registers_job_run_listing_indexes() {
     .await
     .expect("load domain event title index definition");
     assert!(title_index_definition.contains("title_id IS NOT NULL"));
+}
+
+#[tokio::test]
+async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
+    let (services, _db) = temp_services("workflow_operation_activity_round_trip").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let finish_at = now + chrono::Duration::seconds(90);
+
+    let mut run = test_job_run_record(
+        "activity-run",
+        JobKey::CustomJob,
+        JobRunStatus::Running,
+        now,
+        now,
+        None,
+    );
+    run.trigger_source = JobTriggerSource::Rule;
+    run.activity = scryer_application::JobRunActivity {
+        trigger_ref_id: Some("rule-fixture".to_string()),
+        runs_on: scryer_application::JobRunsOn::Worker("worker-fixture".to_string()),
+        subject: scryer_application::JobRunSubject::default(),
+        progress: scryer_application::JobRunProgress {
+            done: Some(3),
+            total: Some(10),
+            unit: Some(scryer_application::JobProgressUnit::Files),
+            rate: Some(1.5),
+            estimated_finish_at: Some(finish_at),
+            phase: Some("COPYING".to_string()),
+        },
+        outcome_reason: None,
+        queue: None,
+        source_read: None,
+    };
+    let created = store.create_job_run(&run).await.expect("create run");
+    assert_eq!(created.trigger_source, JobTriggerSource::Rule);
+    assert_eq!(
+        created.activity.trigger_ref_id.as_deref(),
+        Some("rule-fixture")
+    );
+    assert_eq!(
+        created.activity.runs_on,
+        scryer_application::JobRunsOn::Worker("worker-fixture".to_string())
+    );
+    assert_eq!(created.activity.progress.done, Some(3));
+    assert_eq!(created.activity.progress.total, Some(10));
+    assert_eq!(
+        created.activity.progress.unit,
+        Some(scryer_application::JobProgressUnit::Files)
+    );
+    assert_eq!(created.activity.progress.rate, Some(1.5));
+    assert_eq!(
+        created
+            .activity
+            .progress
+            .estimated_finish_at
+            .map(|value| value.timestamp()),
+        Some(finish_at.timestamp())
+    );
+    assert_eq!(created.activity.progress.phase.as_deref(), Some("COPYING"));
+
+    // A write without typed progress keeps the stored progress.
+    let mut plain = created.clone();
+    plain.activity.progress = Default::default();
+    plain.progress_json = Some("{\"step\":1}".to_string());
+    let updated = store.update_job_run(&plain).await.expect("plain update");
+    assert_eq!(updated.activity.progress.done, Some(3));
+
+    // A narrow progress write replaces the typed progress only.
+    store
+        .update_job_run_progress(
+            &created.id,
+            &scryer_application::JobRunProgress {
+                done: Some(7),
+                total: Some(10),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("progress update");
+    let reread = store
+        .get_job_run(&created.id)
+        .await
+        .expect("reread")
+        .expect("run present");
+    assert_eq!(reread.activity.progress.done, Some(7));
+    assert_eq!(reread.activity.progress.unit, None);
+    assert_eq!(reread.progress_json.as_deref(), Some("{\"step\":1}"));
+
+    // Cancelling holds against the job's own running write, and stays active.
+    assert!(
+        store
+            .update_job_run_control_status(&created.id, JobRunStatus::Cancelling)
+            .await
+            .expect("cancelling")
+    );
+    let mut running_write = reread.clone();
+    running_write.status = JobRunStatus::Running;
+    let held = store
+        .update_job_run(&running_write)
+        .await
+        .expect("running write");
+    assert_eq!(held.status, JobRunStatus::Cancelling);
+    let active = store.list_active_job_runs().await.expect("list active");
+    assert!(active.iter().any(|active| active.id == created.id));
+
+    // The run's end still lands, with its outcome reason.
+    let mut ended = held.clone();
+    ended.status = JobRunStatus::Cancelled;
+    ended.completed_at = Some(Utc::now());
+    ended.activity.outcome_reason = Some("JOB_RUN_CANCELLED".to_string());
+    let ended = store.update_job_run(&ended).await.expect("end run");
+    assert_eq!(ended.status, JobRunStatus::Cancelled);
+    assert_eq!(
+        ended.activity.outcome_reason.as_deref(),
+        Some("JOB_RUN_CANCELLED")
+    );
+    assert!(
+        !store
+            .update_job_run_control_status(&created.id, JobRunStatus::Paused)
+            .await
+            .expect("control write after end"),
+        "an ended run takes no control status"
+    );
+    assert!(
+        store
+            .list_active_job_runs()
+            .await
+            .expect("list active")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn reconcile_interrupted_job_runs_fails_paused_and_cancelling_rows() {
+    let (services, _db) = temp_services("workflow_operation_reconcile_control_held").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let mut ids = Vec::new();
+    for (name, status) in [
+        ("paused-fixture", JobRunStatus::Paused),
+        ("cancelling-fixture", JobRunStatus::Cancelling),
+    ] {
+        ids.push(
+            store
+                .create_job_run(&test_job_run_record(
+                    name,
+                    JobKey::Housekeeping,
+                    status,
+                    now,
+                    now,
+                    None,
+                ))
+                .await
+                .expect("create run")
+                .id,
+        );
+    }
+    assert_eq!(
+        store
+            .reconcile_interrupted_job_runs(&[])
+            .await
+            .expect("reconcile"),
+        2
+    );
+    for id in ids {
+        let run = store
+            .get_job_run(&id)
+            .await
+            .expect("load")
+            .expect("present");
+        assert_eq!(run.status, JobRunStatus::Failed);
+    }
+}
+
+#[tokio::test]
+async fn active_job_run_index_covers_paused_and_cancelling() {
+    let services = SqliteServices::new("sqlite::memory:")
+        .await
+        .expect("in-memory db should initialize");
+    let definition: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+            .bind("idx_workflow_operations_active_job_started")
+            .fetch_one(&services.pool)
+            .await
+            .expect("load active index definition");
+    assert!(definition.contains("'paused'"));
+    assert!(definition.contains("'cancelling'"));
+}
+
+#[tokio::test]
+async fn job_run_history_can_leave_service_passes_out() {
+    let (services, _db) = temp_services("workflow_operation_history_service_passes").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let at = |seconds: i64| now - chrono::Duration::seconds(seconds);
+    let runs = [
+        ("p-1", JobKey::WantedWalk, at(10)),
+        ("p-2", JobKey::RssSync, at(20)),
+        ("p-3", JobKey::PosterOverlayReconcile, at(30)),
+        ("p-4", JobKey::MediaServerPlaybackReconcile, at(40)),
+        ("p-5", JobKey::Housekeeping, at(50)),
+    ];
+    for (id, key, started) in runs {
+        let run = test_job_run_record(id, key, JobRunStatus::Completed, started, started, None);
+        store.create_job_run(&run).await.expect("create run");
+    }
+    let ids = |runs: Vec<JobRunRecord>| runs.into_iter().map(|run| run.id).collect::<Vec<_>>();
+
+    let without = scryer_application::JobRunHistoryFilter {
+        exclude_service_passes: true,
+        ..Default::default()
+    };
+    let first = store
+        .list_job_run_history(&without, None, 1)
+        .await
+        .expect("first page");
+    assert_eq!(ids(first.clone()), ["p-2"]);
+    let last = first.last().unwrap();
+    let rest = store
+        .list_job_run_history(&without, Some((last.started_at, last.id.clone())), 10)
+        .await
+        .expect("second page");
+    assert_eq!(ids(rest), ["p-5"]);
+
+    // Naming a service pass shows its runs even with the exclusion set.
+    let walk = scryer_application::JobRunHistoryFilter {
+        job_key: Some(JobKey::WantedWalk),
+        exclude_service_passes: true,
+        ..Default::default()
+    };
+    let walks = store
+        .list_job_run_history(&walk, None, 10)
+        .await
+        .expect("walk runs");
+    assert_eq!(ids(walks), ["p-1"]);
+
+    let everything = store
+        .list_job_run_history(&Default::default(), None, 10)
+        .await
+        .expect("every run");
+    assert_eq!(ids(everything), ["p-1", "p-2", "p-3", "p-4", "p-5"]);
+}
+
+#[tokio::test]
+async fn job_run_history_filters_and_pages_newest_first() {
+    let (services, _db) = temp_services("workflow_operation_history_filter").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let at = |seconds: i64| now - chrono::Duration::seconds(seconds);
+
+    let mut runs = vec![
+        test_job_run_record(
+            "h-1",
+            JobKey::RssSync,
+            JobRunStatus::Completed,
+            at(10),
+            at(10),
+            None,
+        ),
+        test_job_run_record(
+            "h-2",
+            JobKey::RssSync,
+            JobRunStatus::Failed,
+            at(20),
+            at(20),
+            None,
+        ),
+        test_job_run_record(
+            "h-3",
+            JobKey::Housekeeping,
+            JobRunStatus::Completed,
+            at(30),
+            at(30),
+            None,
+        ),
+        test_job_run_record(
+            "h-4",
+            JobKey::RssSync,
+            JobRunStatus::Running,
+            at(40),
+            at(40),
+            None,
+        ),
+        test_job_run_record(
+            "h-5",
+            JobKey::RssSync,
+            JobRunStatus::Cancelled,
+            at(50),
+            at(50),
+            None,
+        ),
+        // Same start as h-5: the id breaks the tie.
+        test_job_run_record(
+            "h-6",
+            JobKey::RssSync,
+            JobRunStatus::Completed,
+            at(50),
+            at(50),
+            None,
+        ),
+    ];
+    runs[0].trigger_source = JobTriggerSource::ScheduledInterval;
+    runs[5].trigger_source = JobTriggerSource::ScheduledInterval;
+    for run in &runs {
+        store.create_job_run(run).await.expect("create run");
+    }
+    let ids = |runs: Vec<JobRunRecord>| runs.into_iter().map(|run| run.id).collect::<Vec<_>>();
+
+    let ended = scryer_application::JobRunHistoryFilter {
+        job_key: Some(JobKey::RssSync),
+        statuses: vec![
+            JobRunStatus::Completed,
+            JobRunStatus::Failed,
+            JobRunStatus::Cancelled,
+        ],
+        trigger_sources: Vec::new(),
+        exclude_service_passes: false,
+    };
+    let first = store
+        .list_job_run_history(&ended, None, 2)
+        .await
+        .expect("first page");
+    assert_eq!(ids(first.clone()), ["h-1", "h-2"]);
+    let last = first.last().unwrap();
+    let second = store
+        .list_job_run_history(&ended, Some((last.started_at, last.id.clone())), 2)
+        .await
+        .expect("second page");
+    assert_eq!(ids(second.clone()), ["h-6", "h-5"]);
+    let last = second.last().unwrap();
+    let third = store
+        .list_job_run_history(&ended, Some((last.started_at, last.id.clone())), 2)
+        .await
+        .expect("third page");
+    assert!(third.is_empty());
+
+    let scheduled = scryer_application::JobRunHistoryFilter {
+        trigger_sources: vec![JobTriggerSource::ScheduledInterval],
+        ..Default::default()
+    };
+    let scheduled_runs = store
+        .list_job_run_history(&scheduled, None, 10)
+        .await
+        .expect("scheduled runs");
+    assert_eq!(ids(scheduled_runs), ["h-1", "h-6"]);
+
+    let everything = store
+        .list_job_run_history(&Default::default(), None, 10)
+        .await
+        .expect("every run");
+    assert_eq!(ids(everything), ["h-1", "h-2", "h-3", "h-4", "h-6", "h-5"]);
+}
+
+#[tokio::test]
+async fn job_run_trigger_index_is_registered() {
+    let services = SqliteServices::new("sqlite::memory:")
+        .await
+        .expect("in-memory db should initialize");
+    let definition: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+            .bind("idx_workflow_operations_trigger_started")
+            .fetch_one(&services.pool)
+            .await
+            .expect("load trigger index definition");
+    assert!(definition.contains("trigger_source"));
+    assert!(definition.contains("job_key IS NOT NULL"));
 }

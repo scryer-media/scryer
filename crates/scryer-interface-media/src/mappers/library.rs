@@ -705,6 +705,7 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     JobRunPayload {
+        service_pass: run.job_key.is_service_pass(),
         id: run.id.into(),
         job_key: JobKeyValue::from_application(run.job_key),
         custom_job_id,
@@ -720,6 +721,43 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
         error_text: run.error_text,
         progress_json: run.progress_json.map(json_string_to_value),
         library_scan_progress: run.library_scan_progress.map(from_library_scan_session),
+        trigger_ref_id: run.activity.trigger_ref_id.map(Into::into),
+        runs_on: JobRunsOnPayload {
+            worker: run.activity.runs_on.worker().map(str::to_owned),
+        },
+        progress: JobRunProgressPayload {
+            done: run.activity.progress.done.map(Long),
+            total: run.activity.progress.total.map(Long),
+            unit: run
+                .activity
+                .progress
+                .unit
+                .map(JobProgressUnitValue::from_application),
+            rate: run.activity.progress.rate,
+            estimated_finish_at: run.activity.progress.estimated_finish_at,
+            phase: run.activity.progress.phase,
+        },
+        queue: run.activity.queue.map(|slot| JobRunQueuePayload {
+            position: slot
+                .position
+                .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
+            waiting_for: slot.waiting_for,
+        }),
+        source_read: run
+            .activity
+            .source_read
+            .map(|read| JobRunSourceReadPayload {
+                mode: match read.mode {
+                    scryer_application::JobRunSourceMode::Link => JobRunSourceModeValue::Link,
+                    scryer_application::JobRunSourceMode::Mapped => JobRunSourceModeValue::Mapped,
+                },
+                fallback: read.fallback,
+            }),
+        outcome_reason: run.activity.outcome_reason,
+        controls: JobRunControlsPayload {
+            cancellable: run.controls.cancellable && !run.status.is_terminal(),
+            pausable: run.controls.pausable && !run.status.is_terminal(),
+        },
     }
 }
 
@@ -1125,6 +1163,41 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
             .release_listing_json
             .as_deref()
             .and_then(release_listing_payload),
+        source: file.source,
+    }
+}
+
+pub fn from_media_file_source(
+    source: &scryer_application::MediaFileSourceFacts,
+) -> crate::types::MediaFileSourcePayload {
+    use crate::types::MediaFileSourceKindValue;
+    use scryer_application::MediaFileSourceKind;
+    let analysis = source.analysis.as_ref();
+    crate::types::MediaFileSourcePayload {
+        kind: match source.kind {
+            MediaFileSourceKind::Transcode => MediaFileSourceKindValue::Transcode,
+            MediaFileSourceKind::ExternalEncode => MediaFileSourceKindValue::ExternalEncode,
+        },
+        file_path: source.file_path.clone(),
+        size_bytes: Long::from(source.size_bytes),
+        quality_label: source.quality_label.clone(),
+        resolution: source.resolution.clone(),
+        scene_name: source.scene_name.clone(),
+        release_group: source.release_group.clone(),
+        source_type: source.source_type.clone(),
+        video_codec_parsed: source.video_codec_parsed.map(|codec| codec.to_string()),
+        audio_codec_parsed: source.audio_codec_parsed.clone(),
+        edition: source.edition.clone(),
+        grabbed_release_title: source.grabbed_release_title.clone(),
+        indexer_source: source.indexer_source.clone(),
+        release_hash: source.release_hash.clone(),
+        acquisition_score: source.acquisition_score,
+        video_codec: analysis
+            .and_then(|analysis| analysis.video_codec)
+            .map(|codec| codec.to_string()),
+        video_width: analysis.and_then(|analysis| analysis.video_width),
+        video_height: analysis.and_then(|analysis| analysis.video_height),
+        duration_seconds: analysis.and_then(|analysis| analysis.duration_seconds),
     }
 }
 

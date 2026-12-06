@@ -13,7 +13,7 @@ export { formatByteCount };
 
 export type TranslateFn = ReturnType<typeof useTranslate>;
 
-export type ActivityTab = Exclude<ActivitySection, "history">;
+export type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 
 export const queueStateClasses: Record<string, string> = {
   queued:

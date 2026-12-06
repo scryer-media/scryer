@@ -1078,10 +1078,6 @@ pub struct AppRuntimeAcquisitionState {
     /// under `wanted_projection_build_lock`.
     pub(crate) cutoff_unmet_items_cache: Arc<tokio::sync::RwLock<Option<CachedCutoffUnmetItems>>>,
     pub(crate) download_client_category_admission: DownloadClientCategorySnapshotStore,
-    /// Cancellation tokens for in-flight interactive acquisition-search jobs
-    ///, keyed by job-run id — mirrors the library-scan cancel map.
-    pub acquisition_search_cancellation_tokens:
-        Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
     /// In-memory registry of interactive release-search jobs (hotfix 0.17.1),
     /// keyed by job id. Ephemeral by design — see
     /// `catalog::interactive_release_search` for the eviction rules.
@@ -1873,6 +1869,18 @@ impl ActiveImportStreamPhase {
     pub const fn cancellable(self) -> bool {
         matches!(self, Self::Queued | Self::Copying)
     }
+
+    /// The stable phase code a job run's progress carries.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Queued => "QUEUED",
+            Self::Extracting => "EXTRACTING",
+            Self::Placing => "PLACING",
+            Self::Copying => "COPYING",
+            Self::Verifying => "VERIFYING",
+            Self::Finalizing => "FINALIZING",
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1993,6 +2001,12 @@ impl ActiveImportStreamHandle {
             .await;
     }
 
+    /// Whether the stream ever left its queued point. A stream that never
+    /// did placed nothing, so a cancel leaves nothing of its own to clear.
+    pub async fn started(&self) -> bool {
+        self.tracker.started(&self.id).await
+    }
+
     pub async fn finish(&self) {
         self.tracker.remove(&self.id).await;
     }
@@ -2001,6 +2015,9 @@ impl ActiveImportStreamHandle {
 struct ActiveImportStreamEntry {
     stream: ActiveImportStream,
     cancellation: ImportCancellation,
+    /// Set once the stream reaches any phase past `Queued`, and kept when a
+    /// later wait reports it queued again.
+    started: bool,
 }
 
 #[derive(Default)]
@@ -2009,7 +2026,44 @@ struct ActiveImportStreamState {
     revision: u64,
     last_published_bytes: HashMap<String, u64>,
     last_published_at: HashMap<String, std::time::Instant>,
+    /// The job run of each import that runs as one, by import id.
+    import_runs: HashMap<String, ImportRunLink>,
 }
+
+/// An import's job run, as its streams see it.
+struct ImportRunLink {
+    run_id: String,
+    job_runs: crate::JobRunTracker,
+    /// Set once the run's cancel was accepted: every stream of the import
+    /// still to come starts cancelled, so it stops at its queued point.
+    cancel_requested: bool,
+    /// Bytes done and bytes in total of the import's streams that ended.
+    settled_bytes: u64,
+    settled_total_bytes: u64,
+    /// Phase of the stream that reported last.
+    last_phase: Option<ActiveImportStreamPhase>,
+}
+
+impl ImportRunLink {
+    /// The import's progress: its ended streams with the live ones given.
+    fn progress(&self, live: (u64, u64)) -> crate::JobRunProgress {
+        let to_i64 = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+        let done = self.settled_bytes.saturating_add(live.0);
+        let total = self.settled_total_bytes.saturating_add(live.1);
+        let total = (total > 0).then(|| to_i64(total));
+        crate::JobRunProgress {
+            done: total.map(|_| to_i64(done)),
+            total,
+            unit: total.map(|_| crate::JobProgressUnit::Bytes),
+            phase: self.last_phase.map(|phase| phase.code().to_string()),
+            ..crate::JobRunProgress::default()
+        }
+    }
+}
+
+/// Progress of a stream's import run, taken under the tracker lock and
+/// handed to the run after it is released.
+type ImportRunProgressUpdate = (crate::JobRunTracker, String, crate::JobRunProgress);
 
 #[derive(Clone)]
 pub struct ActiveImportStreamTracker {
@@ -2064,11 +2118,23 @@ impl ActiveImportStreamTracker {
             cancellation_requested: false,
         };
         let mut state = self.state.lock().await;
+        let mut stream = stream;
+        if state
+            .import_runs
+            .get(import_id)
+            .is_some_and(|link| link.cancel_requested)
+        {
+            // The import's run was cancelled: this stream stops at its
+            // queued point, where a cancelled stream already stops.
+            stream.cancellation_requested = true;
+            cancellation.cancel();
+        }
         state.streams.insert(
             id.clone(),
             ActiveImportStreamEntry {
                 stream,
                 cancellation: cancellation.clone(),
+                started: false,
             },
         );
         Self::publish(&mut state, &self.sync_tx);
@@ -2117,11 +2183,21 @@ impl ActiveImportStreamTracker {
         Some(cancellation)
     }
 
+    async fn started(&self, id: &str) -> bool {
+        self.state
+            .lock()
+            .await
+            .streams
+            .get(id)
+            .is_some_and(|entry| entry.started)
+    }
+
     async fn update_phase(&self, id: &str, phase: ActiveImportStreamPhase) {
         let mut state = self.state.lock().await;
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         if stream.phase == phase {
             return;
@@ -2130,6 +2206,9 @@ impl ActiveImportStreamTracker {
         stream.started_at.get_or_insert_with(Utc::now);
         stream.updated_at = Utc::now();
         Self::publish(&mut state, &self.sync_tx);
+        let run_progress = Self::run_progress(&mut state, id);
+        drop(state);
+        Self::report_run_progress(run_progress).await;
     }
 
     async fn update_transfer(
@@ -2143,6 +2222,7 @@ impl ActiveImportStreamTracker {
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         let phase_changed = stream.phase != phase;
         stream.phase = phase;
@@ -2164,13 +2244,126 @@ impl ActiveImportStreamTracker {
             state.last_published_bytes.insert(id.to_string(), bytes);
             state.last_published_at.insert(id.to_string(), now);
             Self::publish(&mut state, &self.sync_tx);
+            // The run hears the stream at the stream's own publish rate.
+            let run_progress = Self::run_progress(&mut state, id);
+            drop(state);
+            Self::report_run_progress(run_progress).await;
+        }
+    }
+
+    /// Link an import to the job run it runs as, so its streams report to
+    /// the run and the run's cancel reaches them.
+    pub(crate) async fn attach_import_run(
+        &self,
+        import_id: &str,
+        run_id: &str,
+        job_runs: crate::JobRunTracker,
+    ) {
+        self.state.lock().await.import_runs.insert(
+            import_id.to_string(),
+            ImportRunLink {
+                run_id: run_id.to_string(),
+                job_runs,
+                cancel_requested: false,
+                settled_bytes: 0,
+                settled_total_bytes: 0,
+                last_phase: None,
+            },
+        );
+    }
+
+    /// Forget the import's run once it has ended, and give back the run's
+    /// last progress, for the run's end to store.
+    pub(crate) async fn detach_import_run(&self, import_id: &str) -> crate::JobRunProgress {
+        let mut state = self.state.lock().await;
+        let live = Self::live_import_bytes(&state, import_id);
+        state
+            .import_runs
+            .remove(import_id)
+            .map(|link| link.progress(live))
+            .unwrap_or_default()
+    }
+
+    /// Bytes done and bytes in total of the import's streams still running.
+    fn live_import_bytes(state: &ActiveImportStreamState, import_id: &str) -> (u64, u64) {
+        state
+            .streams
+            .values()
+            .filter(|entry| entry.stream.import_id == import_id)
+            .fold((0u64, 0u64), |(done, total), entry| {
+                (
+                    done.saturating_add(entry.stream.bytes),
+                    total.saturating_add(entry.stream.total_bytes),
+                )
+            })
+    }
+
+    /// Cancel an import from its run: every stream of the import at a point
+    /// where it can stop is cancelled, as `request_cancel` cancels one, and
+    /// every stream the import starts afterwards begins cancelled. Streams
+    /// past their last stop point finish. Returns how many were cancelled.
+    pub(crate) async fn cancel_import(&self, import_id: &str) -> usize {
+        let mut state = self.state.lock().await;
+        if let Some(link) = state.import_runs.get_mut(import_id) {
+            link.cancel_requested = true;
+        }
+        let now = Utc::now();
+        let mut cancelled = Vec::new();
+        for entry in state.streams.values_mut() {
+            if entry.stream.import_id == import_id && entry.stream.cancellable() {
+                entry.stream.cancellation_requested = true;
+                entry.stream.updated_at = now;
+                cancelled.push(entry.cancellation.clone());
+            }
+        }
+        if !cancelled.is_empty() {
+            Self::publish(&mut state, &self.sync_tx);
+        }
+        drop(state);
+        for cancellation in &cancelled {
+            cancellation.cancel();
+        }
+        cancelled.len()
+    }
+
+    /// The progress of the reporting stream's import run: bytes across all
+    /// of the import's streams, in the phase of the stream that reported.
+    fn run_progress(
+        state: &mut ActiveImportStreamState,
+        stream_id: &str,
+    ) -> Option<ImportRunProgressUpdate> {
+        let stream = &state.streams.get(stream_id)?.stream;
+        let (import_id, phase) = (stream.import_id.clone(), stream.phase);
+        if !state.import_runs.contains_key(&import_id) {
+            return None;
+        }
+        let live = Self::live_import_bytes(state, &import_id);
+        let link = state.import_runs.get_mut(&import_id)?;
+        link.last_phase = Some(phase);
+        Some((
+            link.job_runs.clone(),
+            link.run_id.clone(),
+            link.progress(live),
+        ))
+    }
+
+    async fn report_run_progress(update: Option<ImportRunProgressUpdate>) {
+        if let Some((job_runs, run_id, progress)) = update {
+            job_runs.set_progress(&run_id, progress).await;
         }
     }
 
     async fn remove(&self, id: &str) {
         let mut state = self.state.lock().await;
-        if state.streams.remove(id).is_none() {
+        let Some(entry) = state.streams.remove(id) else {
             return;
+        };
+        // An ended stream's bytes stay in its import run's progress.
+        if let Some(link) = state.import_runs.get_mut(&entry.stream.import_id) {
+            link.settled_bytes = link.settled_bytes.saturating_add(entry.stream.bytes);
+            link.settled_total_bytes = link
+                .settled_total_bytes
+                .saturating_add(entry.stream.total_bytes);
         }
         state.last_published_bytes.remove(id);
         state.last_published_at.remove(id);
@@ -2273,6 +2466,8 @@ pub struct AppRuntimeLibraryState {
 pub struct AppRuntimeJobState {
     pub(crate) score_refresh: Arc<crate::quality::evaluations::ScoreRefreshRuntime>,
     pub job_run_tracker: JobRunTracker,
+    /// The loops that run for the life of the process, in memory.
+    pub service_tracker: crate::ServiceTracker,
     pub(crate) full_hash_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) full_hash_execution_lock: Arc<tokio::sync::Mutex<()>>,
     /// Image maintenance queues FIFO; hash backfill only tries immediate admission.
@@ -2664,7 +2859,6 @@ impl AppRuntimeState {
                 wanted_projection_build_lock: Arc::new(tokio::sync::Mutex::new(())),
                 cutoff_unmet_items_cache: Arc::new(tokio::sync::RwLock::new(None)),
                 download_client_category_admission: DownloadClientCategorySnapshotStore::default(),
-                acquisition_search_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 interactive_release_searches: Arc::new(Mutex::new(HashMap::new())),
                 raw_search_budget: Arc::default(),
                 landed_bar_memo: Arc::default(),
@@ -2706,6 +2900,7 @@ impl AppRuntimeState {
             },
             jobs: AppRuntimeJobState {
                 job_run_tracker: JobRunTracker::new(),
+                service_tracker: crate::ServiceTracker::new(),
                 full_hash_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_execution_lock: Arc::new(tokio::sync::Mutex::new(())),
                 background_disk_maintenance: Arc::new(tokio::sync::Mutex::new(())),

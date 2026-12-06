@@ -680,6 +680,7 @@ impl AppUseCase {
         };
         let now = self.runtime.environment.now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ExternalRuleImport,
             operation_type: "external_rule_import".into(),
@@ -704,26 +705,17 @@ impl AppUseCase {
         if !created {
             return self.existing_rule_import(actor, run, &connection).await;
         }
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                crate::DomainEventActor::from(actor),
-                run.id.clone(),
-                scryer_domain::DomainEventPayload::JobRunStarted(
-                    scryer_domain::JobRunStartedEventData {
-                        run_id: run.id.clone(),
-                        job_key: run.job_key.as_str().into(),
-                        operation_type: run.operation_type.clone(),
-                        trigger_source: run.trigger_source.as_str().into(),
-                    },
-                ),
-            ))
+        // Not cancellable: the import has no stop of its own beyond a
+        // shutdown.
+        let handle = self
+            .attach_job_run(
+                run,
+                crate::AttachedControls::new(crate::DomainEventActor::from(actor)),
+                true,
+            )
             .await;
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&run, None))
-            .await;
-        self.spawn_rule_import(actor.clone(), run.clone(), connection)
+        let run = handle.record().clone();
+        self.spawn_rule_import(actor.clone(), handle, connection)
             .await;
         Ok(run)
     }
@@ -814,7 +806,7 @@ impl AppUseCase {
     async fn spawn_rule_import(
         &self,
         actor: User,
-        run: JobRunRecord,
+        handle: crate::JobRunHandle,
         connection: RuleImportConnection,
     ) {
         self.runtime
@@ -823,7 +815,11 @@ impl AppUseCase {
             .active
             .lock()
             .await
-            .insert(run.id.clone());
+            .insert(handle.id().to_string());
+        let run = handle.record().clone();
+        // The import ends its own run. One stopped before that stays open
+        // for the next start to end, as before.
+        handle.release();
         let app = self.clone();
         self.restore_coordinator().spawn_task(async move {
             let id = run.id.clone();

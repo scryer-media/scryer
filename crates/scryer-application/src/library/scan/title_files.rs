@@ -50,6 +50,10 @@ pub(crate) enum PlannedTitleScanRecord {
         /// The quality profile the row is filed under. A scan never changes
         /// it; the file covers its episodes only for this profile.
         profile_slot: scryer_domain::ProfileSlot,
+        /// The row as the scan found it, kept only when the file's size
+        /// changed: if analysis then finds an encode of what the row
+        /// described, this is recorded as its source.
+        prior: Option<Box<TitleMediaFile>>,
     },
     New,
 }
@@ -613,6 +617,7 @@ mod tests {
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         }
     }
 

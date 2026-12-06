@@ -58,7 +58,11 @@ pub async fn start_background_media_server_playback_reconciliation_loop(
 ) {
     let repo = app.services.events.domain_events.clone();
     let mut event_rx = app.runtime.events.domain_event_broadcast.subscribe();
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::MediaServerPlayback);
     let mut full_reconciliation = tokio::time::interval(PLAYBACK_RECONCILIATION_INTERVAL);
+    // When the next full reconciliation is due; the first is due at once.
+    let mut next_full_reconciliation = Instant::now();
     let mut queue = PlaybackRefreshQueue::new();
     // `Some(deadline)` means a catch-up poll is owed once `deadline` passes;
     // the first one is owed immediately.
@@ -90,10 +94,19 @@ pub async fn start_background_media_server_playback_reconciliation_loop(
                 Ok(sequence) => {
                     last_event_sequence = sequence;
                     poll_due_at = None;
+                    services.idle(
+                        crate::ServiceKey::MediaServerPlayback,
+                        crate::jobs::services::wall_clock_at(next_full_reconciliation),
+                    );
                 }
                 Err(error) => {
                     tracing::warn!(error = %error, "failed to queue imported media for playback refresh");
                     poll_due_at = Some(Instant::now() + PLAYBACK_EVENT_POLL_RETRY_DELAY);
+                    services.failing(
+                        crate::ServiceKey::MediaServerPlayback,
+                        &error.to_string(),
+                        poll_due_at.and_then(crate::jobs::services::wall_clock_at),
+                    );
                 }
             }
         }
@@ -101,13 +114,27 @@ pub async fn start_background_media_server_playback_reconciliation_loop(
         let next_refresh_at = next_incremental_refresh_at(&queue);
         tokio::select! {
             _ = token.cancelled() => return,
-            _ = full_reconciliation.tick() => reconcile_enabled_connections(&app).await,
+            _ = full_reconciliation.tick() => {
+                next_full_reconciliation = Instant::now() + PLAYBACK_RECONCILIATION_INTERVAL;
+                reconcile_enabled_connections(&app).await;
+                services.set_next_wake(
+                    crate::ServiceKey::MediaServerPlayback,
+                    crate::jobs::services::wall_clock_at(next_full_reconciliation),
+                );
+            }
             _ = async {
                 match next_refresh_at {
                     Some(deadline) => tokio::time::sleep_until(deadline).await,
                     None => std::future::pending::<()>().await,
                 }
-            } => process_due_incremental_refreshes(&app, &mut queue).await,
+            } => {
+                services.working(crate::ServiceKey::MediaServerPlayback, None);
+                process_due_incremental_refreshes(&app, &mut queue).await;
+                services.finished(
+                    crate::ServiceKey::MediaServerPlayback,
+                    crate::jobs::services::wall_clock_at(next_full_reconciliation),
+                );
+            }
             result = event_rx.recv() => match result {
                 Ok(high_water_sequence) => {
                     broadcast_high_water = Some(
@@ -136,7 +163,10 @@ pub async fn start_background_media_server_playback_reconciliation_loop(
     }
 }
 
-async fn reconcile_enabled_connections(app: &AppUseCase) {
+/// Reconcile every enabled media server, as one run. With none enabled there
+/// is nothing to do, and no run.
+pub(crate) async fn reconcile_enabled_connections(app: &AppUseCase) {
+    let services = &app.runtime.jobs.service_tracker;
     let connections = match app
         .services
         .integrations
@@ -147,19 +177,75 @@ async fn reconcile_enabled_connections(app: &AppUseCase) {
         Ok(connections) => connections,
         Err(error) => {
             tracing::warn!(error = %error, "failed to list media servers for playback reconciliation");
+            services.failing(
+                crate::ServiceKey::MediaServerPlayback,
+                &error.to_string(),
+                None,
+            );
             return;
         }
     };
-    for connection in connections
+    let connections = connections
         .into_iter()
         .filter(|connection| connection.enabled)
-    {
+        .collect::<Vec<_>>();
+    if connections.is_empty() {
+        services.idle(crate::ServiceKey::MediaServerPlayback, None);
+        return;
+    }
+    // The reconciliation has no point it can stop at, so the run is not
+    // cancellable.
+    let mut run = crate::jobs::services::start_service_run(
+        app,
+        crate::ServiceKey::MediaServerPlayback,
+        crate::JobKey::MediaServerPlaybackReconcile,
+        crate::JobTriggerSource::ScheduledInterval,
+        None,
+    )
+    .await;
+    let total = connections.len();
+    let mut failed = 0usize;
+    let mut last_error = None;
+    for (index, connection) in connections.iter().enumerate() {
         if let Err(error) = app
-            .refresh_media_server_playback_mappings_for_connection(&connection)
+            .refresh_media_server_playback_mappings_for_connection(connection)
             .await
         {
             tracing::warn!(connection_id = connection.id.as_str(), error = %error, "media server playback reconciliation failed");
+            failed += 1;
+            last_error = Some(error.to_string());
         }
+        if let Some(run) = run.as_mut() {
+            run.show_progress(crate::JobRunProgress {
+                done: Some(index as i64 + 1),
+                total: Some(total as i64),
+                unit: Some(crate::JobProgressUnit::Items),
+                ..crate::JobRunProgress::default()
+            })
+            .await;
+        }
+    }
+    let summary_text = format!("reconciled {} of {total} media servers", total - failed);
+    let outcome = if failed == total {
+        crate::JobRunOutcome::Failed {
+            error_text: last_error.clone().unwrap_or(summary_text),
+        }
+    } else {
+        crate::JobRunOutcome::Finished {
+            summary_text: Some(summary_text),
+            summary_json: None,
+            library_scan_progress: None,
+            status: Some(if failed > 0 {
+                crate::JobRunStatus::Warning
+            } else {
+                crate::JobRunStatus::Completed
+            }),
+        }
+    };
+    crate::jobs::services::finish_service_run(run.take(), outcome).await;
+    match last_error {
+        Some(error) => services.failing(crate::ServiceKey::MediaServerPlayback, &error, None),
+        None => services.finished(crate::ServiceKey::MediaServerPlayback, None),
     }
 }
 

@@ -40,4 +40,53 @@ impl JobMutations {
         .map_err(to_gql_error)?;
         Ok(from_job_run(run))
     }
+
+    /// Ask an active run to stop. The run moves to `CANCELLING` and ends when its
+    /// work reaches a safe point. Allowed for the run's owner and for users who
+    /// manage system settings.
+    async fn cancel_job_run(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Id of the active run.")] id: ID,
+    ) -> GqlResult<JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .cancel_job_run(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_job_run(run))
+    }
+
+    /// Pause an active run whose controls say it can be paused. Allowed for the
+    /// run's owner and for users who manage system settings.
+    async fn pause_job_run(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Id of the active run.")] id: ID,
+    ) -> GqlResult<JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .pause_job_run(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_job_run(run))
+    }
+
+    /// Resume a paused run. Allowed for the run's owner and for users who manage
+    /// system settings.
+    async fn resume_job_run(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Id of the paused run.")] id: ID,
+    ) -> GqlResult<JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .resume_job_run(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_job_run(run))
+    }
 }

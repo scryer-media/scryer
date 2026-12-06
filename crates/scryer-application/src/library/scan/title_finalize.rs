@@ -388,6 +388,7 @@ async fn persist_scanned_media_analysis_outcome(
     title: &Title,
     file_id: &str,
     inspected: crate::media::discs::CataloguedMediaAnalysis,
+    prior: Option<&TitleMediaFile>,
 ) -> (Duration, bool) {
     let db_started = Instant::now();
     let files = &app.services.library.media_files;
@@ -446,12 +447,32 @@ async fn persist_scanned_media_analysis_outcome(
                     return (db_started.elapsed(), recorded);
                 }
             }
-            let update_result = app
-                .services
-                .library
-                .media_files
-                .update_media_file_analysis_if_unchanged(&current, *analysis)
-                .await;
+            // A file replaced in place by an encode of what the row described
+            // keeps the row as it was as its source, recorded with the new
+            // analysis; a file that already has a source keeps that one.
+            let encode_source = prior
+                .filter(|prior| {
+                    prior.id == current.id
+                        && prior.file_path == current.file_path
+                        && crate::media_file_source::is_external_encode(
+                            prior,
+                            current.size_bytes,
+                            &analysis,
+                        )
+                })
+                .map(|prior| crate::MediaFileSource::external_encode_of(prior, Utc::now()));
+            let update_result = match encode_source {
+                Some(source) => {
+                    files
+                        .update_media_file_analysis_recording_source(&current, *analysis, &source)
+                        .await
+                }
+                None => {
+                    files
+                        .update_media_file_analysis_if_unchanged(&current, *analysis)
+                        .await
+                }
+            };
             match update_result {
                 Ok(updated) => updated,
                 Err(error) => {
@@ -631,6 +652,7 @@ pub(crate) async fn finalize_title_scan_file(
             should_invalidate_full_hashes,
             replaced_episode_ids: _,
             profile_slot: _,
+            prior: _,
         } => Some(ExistingScannedMediaFile {
             file_id,
             should_skip_analysis: *should_skip_analysis,
@@ -644,6 +666,10 @@ pub(crate) async fn finalize_title_scan_file(
     let file_profile_slot = match &record {
         PlannedTitleScanRecord::Existing { profile_slot, .. } => profile_slot.clone(),
         PlannedTitleScanRecord::New => scryer_domain::ProfileSlot::main(),
+    };
+    let prior = match &record {
+        PlannedTitleScanRecord::Existing { prior, .. } => prior.clone(),
+        PlannedTitleScanRecord::New => None,
     };
 
     let destination_path = stored_path_to_path_buf(&file.path);
@@ -883,9 +909,14 @@ pub(crate) async fn finalize_title_scan_file(
 
     if let Some(outcome) = analysis_outcome {
         let analysis_status = scanned_media_analysis_status(&outcome.outcome);
-        let (analysis_db_elapsed, analysis_persisted) =
-            persist_scanned_media_analysis_outcome(app, title, &persisted_file.file_id, outcome)
-                .await;
+        let (analysis_db_elapsed, analysis_persisted) = persist_scanned_media_analysis_outcome(
+            app,
+            title,
+            &persisted_file.file_id,
+            outcome,
+            prior.as_deref(),
+        )
+        .await;
         *db_elapsed = db_elapsed.saturating_add(analysis_db_elapsed);
         if analysis_persisted {
             emit_scanned_media_file_analyzed_event(
@@ -1050,6 +1081,9 @@ pub(super) async fn finalize_movie_scan_file(
     let existing_record = existing_files
         .iter()
         .find(|item| item.file_path == file.path);
+    // The row as the scan found it, kept when the size changed in case
+    // analysis finds an encode of what it described.
+    let prior = existing_record.filter(|existing| existing.size_bytes != snapshot.size_bytes);
     let existing = existing_record.map(|existing| ExistingScannedMediaFile {
         file_id: existing.id.as_str(),
         should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
@@ -1203,6 +1237,7 @@ pub(super) async fn finalize_movie_scan_file(
             title,
             &persisted_file.file_id,
             analysis_outcome,
+            prior,
         )
         .await;
         if analysis_persisted {

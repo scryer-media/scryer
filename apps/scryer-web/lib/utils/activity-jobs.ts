@@ -1,0 +1,664 @@
+import type { Translate } from "@/components/root/types";
+import type {
+  Facet,
+  JobKey,
+  JobRunStatus,
+  JobTriggerSource,
+} from "@/lib/types";
+import {
+  graphQlErrorExtension,
+  userFacingGraphQlErrorMessage,
+} from "../graphql/error-message.ts";
+import {
+  isTerminalJobRunStatus,
+  normalizeCustomJobId,
+  normalizeJobRunStatus,
+  normalizeTriggerSource,
+} from "./job-runs.ts";
+
+/** The run controls the section offers. */
+export type JobRunControl = "cancel" | "pause" | "resume";
+
+export type JobProgressUnit = "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES";
+
+/** One run as the Jobs section of Activity shows it. */
+export type JobRunSourceMode = "LINK" | "MAPPED";
+
+export type ActivityJobRun = {
+  id: string;
+  jobKey: JobKey;
+  customJobId: string | null;
+  displayName: string;
+  status: JobRunStatus;
+  triggerSource: JobTriggerSource;
+  startedAt: string;
+  completedAt: string | null;
+  summaryText: string | null;
+  errorText: string | null;
+  outcomeReason: string | null;
+  /** The worker the run executes on; null when it runs in Scryer itself. */
+  worker: string | null;
+  progress: {
+    done: number | null;
+    total: number | null;
+    unit: JobProgressUnit | null;
+    estimatedFinishAt: string | null;
+    /** Stable code for the step the run is on. */
+    phase: string | null;
+  };
+  /** Where a waiting or held run stands, or null when it is not waiting. */
+  queue: { position: number | null; waitingFor: string } | null;
+  /**
+   * How a transcode run reads its source, or null when it reads over the
+   * link with nothing more to say.
+   */
+  sourceRead: { mode: JobRunSourceMode; fallback: string | null } | null;
+  controls: { cancellable: boolean; pausable: boolean };
+  /** A routine pass of a background service, left out of history by default. */
+  servicePass: boolean;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** A `Long` arrives as a number or, past the safe range, as a string. */
+function optionalCount(value: unknown): number | null {
+  const count =
+    typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof count === "number" && Number.isFinite(count) ? count : null;
+}
+
+function normalizeUnit(value: unknown): JobProgressUnit | null {
+  switch (value) {
+    case "ITEMS":
+    case "FILES":
+    case "TITLES":
+    case "BYTES":
+    case "FRAMES":
+      return value;
+    default:
+      return null;
+  }
+}
+
+export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.jobKey !== "string"
+  ) {
+    return null;
+  }
+  const progress = isRecord(value.progress) ? value.progress : {};
+  const controls = isRecord(value.controls) ? value.controls : {};
+  const runsOn = isRecord(value.runsOn) ? value.runsOn : {};
+  const queue = isRecord(value.queue) ? value.queue : null;
+  const waitingFor = queue ? optionalString(queue.waitingFor) : null;
+  const sourceRead = isRecord(value.sourceRead) ? value.sourceRead : null;
+  const sourceMode =
+    sourceRead?.mode === "LINK" || sourceRead?.mode === "MAPPED"
+      ? sourceRead.mode
+      : null;
+  return {
+    id: value.id,
+    jobKey: value.jobKey as JobKey,
+    customJobId: normalizeCustomJobId(value.customJobId),
+    displayName:
+      typeof value.displayName === "string" ? value.displayName : value.jobKey,
+    status: normalizeJobRunStatus(value.status),
+    triggerSource: normalizeTriggerSource(value.triggerSource),
+    startedAt: typeof value.startedAt === "string" ? value.startedAt : "",
+    completedAt: optionalString(value.completedAt),
+    summaryText: optionalString(value.summaryText),
+    errorText: optionalString(value.errorText),
+    outcomeReason: optionalString(value.outcomeReason),
+    worker: optionalString(runsOn.worker),
+    progress: {
+      done: optionalCount(progress.done),
+      total: optionalCount(progress.total),
+      unit: normalizeUnit(progress.unit),
+      estimatedFinishAt: optionalString(progress.estimatedFinishAt),
+      phase: optionalString(progress.phase),
+    },
+    queue:
+      queue && waitingFor !== null
+        ? { position: optionalCount(queue.position), waitingFor }
+        : null,
+    sourceRead:
+      sourceRead && sourceMode !== null
+        ? { mode: sourceMode, fallback: optionalString(sourceRead.fallback) }
+        : null,
+    controls: {
+      cancellable: controls.cancellable === true,
+      pausable: controls.pausable === true,
+    },
+    servicePass: value.servicePass === true,
+  };
+}
+
+export function normalizeActivityJobRuns(value: unknown): ActivityJobRun[] {
+  return (Array.isArray(value) ? (value as unknown[]) : [])
+    .map(normalizeActivityJobRun)
+    .filter((run): run is ActivityJobRun => run !== null);
+}
+
+/** Whether a run has ended; an ended run leaves the running list for history. */
+export function activityJobRunEnded(
+  run: Pick<ActivityJobRun, "status" | "completedAt">,
+): boolean {
+  return isTerminalJobRunStatus(run.status) || run.completedAt !== null;
+}
+
+export const JOB_RUN_STATUS_KEYS: Readonly<Record<JobRunStatus, string>> = {
+  QUEUED: "jobs.status.queued",
+  DISCOVERING: "jobs.status.discovering",
+  RUNNING: "jobs.status.running",
+  COMPLETED: "jobs.status.completed",
+  WARNING: "jobs.status.warning",
+  FAILED: "jobs.status.failed",
+  PAUSED: "jobs.status.paused",
+  CANCELLING: "jobs.status.cancelling",
+  CANCELLED: "jobs.status.cancelled",
+};
+
+export const JOB_TRIGGER_SOURCE_KEYS: Readonly<
+  Record<JobTriggerSource, string>
+> = {
+  MANUAL: "jobs.triggerSource.manual",
+  SCHEDULED_STARTUP: "jobs.triggerSource.scheduledStartup",
+  SCHEDULED_INTERVAL: "jobs.triggerSource.scheduledInterval",
+  SCHEDULED_DAILY: "jobs.triggerSource.scheduledDaily",
+  SYSTEM_INTERNAL: "jobs.triggerSource.systemInternal",
+  RULE: "jobs.triggerSource.rule",
+  QUALITY_PROFILE: "jobs.triggerSource.qualityProfile",
+};
+
+/** Who or what started a run, as the starter filter groups it. */
+export type JobStarter =
+  "USER" | "SCHEDULE" | "RULE" | "QUALITY_PROFILE" | "SYSTEM";
+
+export const JOB_STARTERS: readonly JobStarter[] = [
+  "USER",
+  "SCHEDULE",
+  "RULE",
+  "QUALITY_PROFILE",
+  "SYSTEM",
+];
+
+const STARTER_SOURCES: Readonly<
+  Record<JobStarter, readonly JobTriggerSource[]>
+> = {
+  USER: ["MANUAL"],
+  SCHEDULE: ["SCHEDULED_STARTUP", "SCHEDULED_INTERVAL", "SCHEDULED_DAILY"],
+  RULE: ["RULE"],
+  QUALITY_PROFILE: ["QUALITY_PROFILE"],
+  SYSTEM: ["SYSTEM_INTERNAL"],
+};
+
+export const JOB_STARTER_KEYS: Readonly<Record<JobStarter, string>> = {
+  USER: "activity.jobs.starter.user",
+  SCHEDULE: "activity.jobs.starter.schedule",
+  RULE: "jobs.triggerSource.rule",
+  QUALITY_PROFILE: "jobs.triggerSource.qualityProfile",
+  SYSTEM: "activity.jobs.starter.system",
+};
+
+/** A state the state filter offers; running covers every not-yet-ended step. */
+export type JobStateFilter =
+  | "RUNNING"
+  | "PAUSED"
+  | "CANCELLING"
+  | "COMPLETED"
+  | "WARNING"
+  | "FAILED"
+  | "CANCELLED";
+
+export const JOB_STATE_FILTERS: readonly JobStateFilter[] = [
+  "RUNNING",
+  "PAUSED",
+  "CANCELLING",
+  "COMPLETED",
+  "WARNING",
+  "FAILED",
+  "CANCELLED",
+];
+
+const STATE_STATUSES: Readonly<
+  Record<JobStateFilter, readonly JobRunStatus[]>
+> = {
+  RUNNING: ["QUEUED", "DISCOVERING", "RUNNING"],
+  PAUSED: ["PAUSED"],
+  CANCELLING: ["CANCELLING"],
+  COMPLETED: ["COMPLETED"],
+  WARNING: ["WARNING"],
+  FAILED: ["FAILED"],
+  CANCELLED: ["CANCELLED"],
+};
+
+export const JOB_STATE_FILTER_KEYS: Readonly<Record<JobStateFilter, string>> = {
+  RUNNING: "jobs.status.running",
+  PAUSED: "jobs.status.paused",
+  CANCELLING: "jobs.status.cancelling",
+  COMPLETED: "jobs.status.completed",
+  WARNING: "jobs.status.warning",
+  FAILED: "jobs.status.failed",
+  CANCELLED: "jobs.status.cancelled",
+};
+
+const ENDED_STATUSES: readonly JobRunStatus[] = [
+  "COMPLETED",
+  "WARNING",
+  "FAILED",
+  "CANCELLED",
+];
+
+/**
+ * The job kinds the kind filter offers, in the order shown. This is data the
+ * server filters on, not a display of facets: facet-specific kinds are passed
+ * through `useFacets().filter` with {@link jobKindFacet} before they are shown.
+ */
+export const JOB_KIND_OPTIONS: readonly JobKey[] = [
+  "LIBRARY_SCAN_MOVIES",
+  "LIBRARY_SCAN_SERIES",
+  "LIBRARY_SCAN_ANIME",
+  "BACKGROUND_LIBRARY_REFRESH_MOVIES",
+  "BACKGROUND_LIBRARY_REFRESH_SERIES",
+  "BACKGROUND_LIBRARY_REFRESH_ANIME",
+  "RSS_SYNC",
+  "WANTED_WALK",
+  "ACQUISITION_SEARCH",
+  "INTERACTIVE_RELEASE_SEARCH",
+  "RELEASE_GRAB",
+  "DOWNLOAD_IMPORT",
+  "MANUAL_IMPORT",
+  "PENDING_RELEASE_PROCESSING",
+  "SUBTITLE_SEARCH",
+  "TITLE_RENAME",
+  "LOCATION_OPERATION",
+  "TRANSCODE",
+  "MEDIA_FILE_RESCORE",
+  "MEDIA_FILE_DELETION",
+  "TITLE_DELETION",
+  "LIBRARY_DELETION",
+  "RECYCLE_BIN_RESTORE",
+  "RECYCLE_BIN_PURGE",
+  "LIFECYCLE_RULE_EVALUATION",
+  "LIST_SYNC",
+  "DISCOVERY_SYNC",
+  "MEDIA_SERVER_SIGNAL_SYNC",
+  "MEDIA_SERVER_PLAYBACK_RECONCILE",
+  "PROWLARR_SYNC",
+  "SOURCE_IMPORT",
+  "EXTERNAL_IMPORT_WARMUP",
+  "EXTERNAL_RULE_IMPORT",
+  "FULL_HASH_BACKFILL",
+  "TITLE_HYDRATION",
+  "TITLE_IMAGE_CACHE_REFRESH",
+  "ARTWORK_ENCODING",
+  "POSTER_OVERLAY_RECONCILE",
+  "STAGED_NZB_PRUNE",
+  "PLUGIN_REGISTRY_REFRESH",
+  "HOUSEKEEPING",
+  "HEALTH_CHECKS",
+  "AUTO_BACKUP",
+  "BACKUP_RESTORE",
+  "APPLICATION_UPGRADE",
+  "CUSTOM_JOB",
+];
+
+/** The facet a job kind works on, or null for kinds that span every facet. */
+export function jobKindFacet(jobKey: JobKey): Facet | null {
+  switch (jobKey) {
+    case "LIBRARY_SCAN_MOVIES":
+    case "BACKGROUND_LIBRARY_REFRESH_MOVIES":
+      return "MOVIE";
+    case "LIBRARY_SCAN_SERIES":
+    case "BACKGROUND_LIBRARY_REFRESH_SERIES":
+      return "SERIES";
+    case "LIBRARY_SCAN_ANIME":
+    case "BACKGROUND_LIBRARY_REFRESH_ANIME":
+      return "ANIME";
+    default:
+      return null;
+  }
+}
+
+export type ActivityJobFilters = {
+  kind: JobKey | null;
+  states: readonly JobStateFilter[];
+  starters: readonly JobStarter[];
+  /** Whether history shows routine passes of background services. */
+  servicePasses: boolean;
+};
+
+export const EMPTY_ACTIVITY_JOB_FILTERS: ActivityJobFilters = {
+  kind: null,
+  states: [],
+  starters: [],
+  servicePasses: false,
+};
+
+/**
+ * Whether history leaves service passes out: when they are not asked for and
+ * no kind is chosen, since choosing a service pass's kind asks for its runs.
+ */
+function hidesServicePasses(filters: ActivityJobFilters): boolean {
+  return !filters.servicePasses && filters.kind === null;
+}
+
+function selectedStatuses(states: readonly JobStateFilter[]): JobRunStatus[] {
+  return states.flatMap((state) => STATE_STATUSES[state]);
+}
+
+function selectedSources(starters: readonly JobStarter[]): JobTriggerSource[] {
+  return starters.flatMap((starter) => STARTER_SOURCES[starter]);
+}
+
+/** Whether a run passes the filters; an empty filter keeps every value. */
+export function matchesActivityJobFilters(
+  run: Pick<ActivityJobRun, "jobKey" | "status" | "triggerSource">,
+  filters: ActivityJobFilters,
+): boolean {
+  if (filters.kind !== null && run.jobKey !== filters.kind) return false;
+  if (
+    filters.states.length > 0 &&
+    !selectedStatuses(filters.states).includes(run.status)
+  ) {
+    return false;
+  }
+  return (
+    filters.starters.length === 0 ||
+    selectedSources(filters.starters).includes(run.triggerSource)
+  );
+}
+
+export type JobRunHistoryFilterVariables = {
+  jobKey?: JobKey;
+  statuses: JobRunStatus[];
+  triggerSources?: JobTriggerSource[];
+  excludeServicePasses?: boolean;
+};
+
+/**
+ * The server filter for the history list, which holds ended runs only. Null
+ * when the chosen states are all ones a run is in before it ends, so there is
+ * no history to ask for.
+ */
+export function activityJobHistoryFilter(
+  filters: ActivityJobFilters,
+): JobRunHistoryFilterVariables | null {
+  const statuses =
+    filters.states.length === 0
+      ? [...ENDED_STATUSES]
+      : selectedStatuses(filters.states).filter((status) =>
+          ENDED_STATUSES.includes(status),
+        );
+  if (statuses.length === 0) return null;
+  return {
+    ...(filters.kind !== null ? { jobKey: filters.kind } : {}),
+    statuses,
+    ...(filters.starters.length > 0
+      ? { triggerSources: selectedSources(filters.starters) }
+      : {}),
+    ...(hidesServicePasses(filters) ? { excludeServicePasses: true } : {}),
+  };
+}
+
+/** The `before` cursor that asks for the page after `history`. */
+export function activityJobHistoryCursor(
+  history: readonly Pick<ActivityJobRun, "id" | "startedAt">[],
+): { startedAt: string; id: string } | null {
+  const last = history.at(-1);
+  return last ? { startedAt: last.startedAt, id: last.id } : null;
+}
+
+export type ActivityJobsState = {
+  active: ActivityJobRun[];
+  history: ActivityJobRun[];
+};
+
+function byStartedAt(left: ActivityJobRun, right: ActivityJobRun): number {
+  return left.startedAt.localeCompare(right.startedAt);
+}
+
+/**
+ * Fold one run from the event stream into the section. The running list keeps
+ * every active run and is filtered when shown, since the server lists them
+ * all at once. A run that ended leaves it and, when it passes the filters and
+ * history is shown, goes to the top of history. An event for a run history
+ * already holds as ended is older than what is shown, so it changes nothing.
+ */
+export function applyActivityJobEvent(
+  state: ActivityJobsState,
+  run: ActivityJobRun,
+  filters: ActivityJobFilters,
+  historyShown: boolean,
+): ActivityJobsState {
+  const active = state.active.filter((candidate) => candidate.id !== run.id);
+  if (activityJobRunEnded(run)) {
+    const keep =
+      historyShown &&
+      ENDED_STATUSES.includes(run.status) &&
+      matchesActivityJobFilters(run, filters) &&
+      !(run.servicePass && hidesServicePasses(filters));
+    const history = state.history.filter(
+      (candidate) => candidate.id !== run.id,
+    );
+    return {
+      active,
+      history: keep ? [run, ...history] : state.history,
+    };
+  }
+  if (state.history.some((candidate) => candidate.id === run.id)) {
+    return state;
+  }
+  return {
+    active: [...active, run].sort(byStartedAt),
+    history: state.history,
+  };
+}
+
+/**
+ * The server names why it refused to cancel, pause or resume a run as
+ * `extensions.reason`, beside the English sentence. Each reason listed here is
+ * said in the viewer's language; any other failure shows the server's
+ * sentence.
+ */
+export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  JOB_RUN_NOT_ACTIVE: "activity.jobs.refusal.notActive",
+  JOB_RUN_NOT_CANCELLABLE: "activity.jobs.refusal.notCancellable",
+  JOB_RUN_NOT_PAUSABLE: "activity.jobs.refusal.notPausable",
+  JOB_RUN_NOT_PAUSED: "activity.jobs.refusal.notPaused",
+  JOB_RUN_CANCEL_REQUESTED: "activity.jobs.refusal.cancelRequested",
+  JOB_RUN_CONTROL_DENIED: "activity.jobs.refusal.controlDenied",
+  JOB_RUN_SHARED_CANCEL_DENIED: "activity.jobs.refusal.sharedCancelDenied",
+};
+
+/**
+ * Runs whose work serves every user. Only a system-settings manager may
+ * cancel one, the user who started it included; the server refuses anyone
+ * else with `JOB_RUN_SHARED_CANCEL_DENIED`.
+ */
+const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set(["LIST_SYNC"]);
+
+/** Whether the viewer is offered cancel for a run that declares it. */
+export function jobRunCancelOffered(
+  run: Pick<ActivityJobRun, "jobKey" | "controls">,
+  canManageSystemSettings: boolean,
+): boolean {
+  if (!run.controls.cancellable) return false;
+  return canManageSystemSettings || !SHARED_CANCEL_JOB_KEYS.has(run.jobKey);
+}
+
+/** The translation key for the reason a run control was refused, if known. */
+export function jobRunRefusalKey(error: unknown): string | null {
+  const reason =
+    graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
+    graphQlErrorExtension(error, "NOT_FOUND", "reason") ??
+    graphQlErrorExtension(error, "UNAUTHORIZED", "reason");
+  return reason !== null && Object.hasOwn(JOB_RUN_REFUSAL_KEYS, reason)
+    ? JOB_RUN_REFUSAL_KEYS[reason]
+    : null;
+}
+
+/**
+ * What to show for a refused run control: the translated reason when the
+ * server named one this client knows, otherwise the server's own sentence,
+ * and `fallback` when the failure carries no usable sentence.
+ */
+export function jobRunErrorMessage(
+  error: unknown,
+  t: Translate,
+  fallback: string,
+): string {
+  const key = jobRunRefusalKey(error);
+  return key ? t(key) : userFacingGraphQlErrorMessage(error, fallback, t);
+}
+
+/** How a run ended, by the reason code it recorded. */
+export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
+  JOB_RUN_CANCELLED: "activity.jobs.outcome.cancelled",
+  JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
+};
+
+/**
+ * What a transcode job waits for, why it is held, or why it ended, by the
+ * reason code the server records
+ * (`crates/scryer-application/src/transcoding/jobs/refusal.rs`).
+ */
+export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOB_PASS_FAILED: "transcoding.job.reason.passFailed",
+  TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
+  TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
+  TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
+    "transcoding.job.reason.sourceSizeOutOfRange",
+  TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
+  TRANSCODE_JOB_SOURCE_CHANGED: "transcoding.job.reason.sourceChanged",
+  TRANSCODE_JOB_SOURCE_MOVED: "transcoding.job.reason.sourceMoved",
+  TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE:
+    "transcoding.job.reason.assemblyUnavailable",
+  TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
+  TRANSCODE_JOB_SCRATCH_UNAVAILABLE:
+    "transcoding.job.reason.scratchUnavailable",
+  TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE:
+    "transcoding.job.reason.waitingForScratchSpace",
+  TRANSCODE_JOB_PAUSED_BY_OPERATOR: "transcoding.job.reason.pausedByOperator",
+  TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
+  TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:
+    "transcoding.job.reason.pausedByPauseSwitch",
+  TRANSCODE_JOB_WAITING_FOR_SCHEDULE:
+    "transcoding.job.reason.waitingForSchedule",
+  TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH:
+    "transcoding.job.reason.waitingForPauseSwitch",
+  TRANSCODE_JOB_WAITING_FOR_WORKER: "transcoding.job.reason.waitingForWorker",
+  TRANSCODE_JOB_WAITING_FOR_FREE_WORKER:
+    "transcoding.job.reason.waitingForFreeWorker",
+  TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER:
+    "transcoding.job.reason.waitingForCapableWorker",
+  TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER:
+    "transcoding.job.reason.waitingForTenBitEncoder",
+  TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER:
+    "transcoding.job.reason.waitingForNewerWorker",
+  TRANSCODE_JOB_ATTACHMENTS_LOST: "transcoding.job.reason.attachmentsLost",
+  // A run the worker refused under one of these pass-builder guards records
+  // the guard's code as its outcome.
+  GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
+  GUARD_FILTER: "transcoding.job.reason.guardFilter",
+  GUARD_SUBTITLE: "transcoding.job.reason.guardSubtitle",
+  TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
+  TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
+    "transcoding.job.reason.waitingForWorkerReturn",
+};
+
+/** Why a transcode run reads its source over the link, by its code. */
+export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
+  MAPPED_INVALID: "transcoding.job.sourceFallback.invalid",
+  MAPPED_IN_SCRATCH: "transcoding.job.sourceFallback.inScratch",
+  MAPPED_NOT_FOUND: "transcoding.job.sourceFallback.notFound",
+  MAPPED_NOT_A_FILE: "transcoding.job.sourceFallback.notAFile",
+  MAPPED_PERMISSION_DENIED: "transcoding.job.sourceFallback.permissionDenied",
+  MAPPED_SIZE_DIFFERS: "transcoding.job.sourceFallback.sizeDiffers",
+  MAPPED_SAMPLE_DIFFERS: "transcoding.job.sourceFallback.sampleDiffers",
+  MAPPED_IO_ERROR: "transcoding.job.sourceFallback.ioError",
+  MAPPED_TIMED_OUT: "transcoding.job.sourceFallback.timedOut",
+  MAPPED_READ_FAILED: "transcoding.job.sourceFallback.readFailed",
+  MAPPED_FAILED_EARLIER: "transcoding.job.sourceFallback.failedEarlier",
+  TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE:
+    "transcoding.job.sourceFallback.sourceUnreadable",
+  TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED:
+    "transcoding.job.sourceFallback.proofMalformed",
+};
+
+/** The step a run is on, by the phase code it reports. */
+export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
+  TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
+};
+
+function keyFor(
+  table: Readonly<Record<string, string>>,
+  code: string | null,
+): string | null {
+  return code !== null && Object.hasOwn(table, code) ? table[code] : null;
+}
+
+/** The translation key for a run's outcome reason, or null when unknown. */
+export function jobRunOutcomeKey(reason: string | null): string | null {
+  return (
+    keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+  );
+}
+
+/** The translation key for the step a run is on, or null when unknown. */
+export function jobRunPhaseKey(phase: string | null): string | null {
+  return keyFor(JOB_RUN_PHASE_KEYS, phase);
+}
+
+/**
+ * What a waiting or held run waits for, in the viewer's language, with its
+ * place in line when it has one. A code this client does not know shows the
+ * run's own summary sentence, and nothing when it has none.
+ */
+export function jobRunWaitingText(
+  run: Pick<ActivityJobRun, "queue" | "summaryText">,
+  t: Translate,
+): string | null {
+  if (run.queue === null) return null;
+  const key = keyFor(TRANSCODE_JOB_REASON_KEYS, run.queue.waitingFor);
+  const reason = key ? t(key) : run.summaryText;
+  if (reason === null) return null;
+  return run.queue.position === null
+    ? reason
+    : t("activity.jobs.queuePosition", {
+        position: run.queue.position,
+        reason,
+      });
+}
+
+/**
+ * How a transcode run reads its source, in the viewer's language. A run
+ * whose mapped source was not used, or stopped being used, reads over the
+ * link and says why; a code this client does not know says only that.
+ */
+export function jobRunSourceText(
+  run: Pick<ActivityJobRun, "sourceRead">,
+  t: Translate,
+): string | null {
+  const read = run.sourceRead;
+  if (read === null) return null;
+  if (read.fallback === null) {
+    return read.mode === "MAPPED"
+      ? t("transcoding.job.source.mapped")
+      : t("transcoding.job.source.link");
+  }
+  const key = keyFor(JOB_RUN_SOURCE_FALLBACK_KEYS, read.fallback);
+  return key
+    ? t("transcoding.job.source.linkFallback", { reason: t(key) })
+    : t("transcoding.job.source.link");
+}

@@ -1,0 +1,19 @@
+//! Transcoding: the pause switch and the weekly windows transcoding is
+//! allowed to run in, the remote workers, and the transcode jobs.
+
+pub mod jobs;
+pub mod refusal;
+pub mod schedule;
+mod settings;
+pub mod worker_logs;
+pub mod workers;
+
+// Executors other than workers, and storage mappings for all of them.
+pub mod executors;
+pub mod ssh_hosts;
+pub mod storage_mappings;
+
+pub use settings::{
+    TRANSCODE_PAUSED_KEY, TRANSCODE_SCHEDULE_KEY, TranscodeSettings, TranscodeSettingsState,
+    UpdateTranscodeSettings,
+};

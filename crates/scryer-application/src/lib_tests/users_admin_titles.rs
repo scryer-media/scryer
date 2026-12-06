@@ -10,6 +10,7 @@ fn test_job_run_record(
 ) -> JobRunRecord {
     let completed_at = status.is_terminal().then_some(started_at);
     JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -450,6 +451,7 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     .expect("create other manager");
     let now = chrono::Utc::now();
     let make_run = |id: &str, job_key: JobKey, actor_user_id: Option<String>| JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -565,6 +567,7 @@ async fn library_managers_receive_only_their_scoped_interactive_job_events() {
     .expect("create other manager");
     let now = chrono::Utc::now();
     let run = JobRunRecord {
+        activity: Default::default(),
         id: "active-media-file-delete".to_string(),
         job_key: JobKey::MediaFileDeletion,
         operation_type: format!(
@@ -679,6 +682,7 @@ async fn a_search_run_is_seen_by_the_user_who_started_it_and_by_managers_only() 
     .expect("create other user");
     let now = chrono::Utc::now();
     let search_run = |id: &str, actor_user_id: &str, status: JobRunStatus| JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "acquisition_search".to_string(),

@@ -1,0 +1,648 @@
+import type { ScheduleWeekdayValue } from "../types/scripts.ts";
+
+/** Where a transcode profile's encodes run. */
+export type TranscodeEncoder = "IN_SCRYER" | "REMOTE_WORKER";
+/** How many of a profile's settings the editor offers. */
+export type TranscodeLevel = "SIMPLE" | "INTERMEDIATE" | "EXPERT";
+export type TranscodeVideoFormat = "AV_1" | "HEVC";
+export type TranscodeResolution =
+  "SAME_AS_SOURCE" | "P2160" | "P1080" | "P720" | "P480";
+export type TranscodeQualityPreset = "HIGH" | "BALANCED" | "SMALL_FILE";
+export type TranscodeHdr =
+  "AUTOMATIC" | "TO_SDR" | "KEEP" | "KEEP_DROP_DOLBY_VISION";
+export type TranscodeBitDepth = "TEN" | "EIGHT" | "SAME_AS_SOURCE";
+export type TranscodeEffort = "SLOW" | "NORMAL" | "FAST";
+export type TranscodeHardware = "PREFER_GPU" | "GPU_ONLY" | "CPU_ONLY";
+export type TranscodeAudioAction = "CONVERT_EVERY_TRACK" | "ADD_STEREO_TRACK";
+export type TranscodeAudioFormat = "OPUS" | "AAC";
+export type TranscodeAudioChannels =
+  "STEREO" | "SAME_AS_SOURCE" | "SURROUND_51";
+export type TranscodeLosslessAudio = "KEEP" | "CONVERT";
+export type TranscodeAudioLanguages = "ALL" | "ORIGINAL_AND_USER";
+export type Rav1eTune = "PSNR" | "PSYCHOVISUAL";
+/** What happens to the original file once its transcode is in the library. */
+export type TranscodeOriginal = "KEEP" | "DELETE";
+
+export type FfmpegVideoSettings = {
+  encoder: string | null;
+  crf: number | null;
+  preset: string | null;
+  filmGrain: number | null;
+  tune: string | null;
+  keyframeInterval: number | null;
+  pixelFormat: string | null;
+  toneMap: string | null;
+  scaler: string | null;
+  deinterlace: boolean;
+  encoderParams: string | null;
+  extraArgs: string | null;
+};
+
+export type FfmpegAudioSettings = {
+  encoder: string | null;
+  bitrateKbps: number | null;
+  vbr: string | null;
+  frameDuration: string | null;
+  application: string | null;
+  downmix: string | null;
+  loudness: string | null;
+  trackRule: string | null;
+  extraArgs: string | null;
+};
+
+export type Rav1eSettings = {
+  speed: number | null;
+  quantizer: number | null;
+  tiles: number | null;
+  minKeyframeInterval: number | null;
+  maxKeyframeInterval: number | null;
+  tune: Rav1eTune | null;
+  filmGrain: number | null;
+  lowLatency: boolean;
+};
+
+export type TranscodeVideo = {
+  format: TranscodeVideoFormat;
+  resolution: TranscodeResolution;
+  qualityPreset: TranscodeQualityPreset | null;
+  qualityScale: number | null;
+  hdr: TranscodeHdr;
+  bitDepth: TranscodeBitDepth;
+  effort: TranscodeEffort;
+  hardware: TranscodeHardware;
+  ffmpeg: FfmpegVideoSettings | null;
+  rav1E: Rav1eSettings | null;
+};
+
+export type TranscodeAudio = {
+  action: TranscodeAudioAction;
+  format: TranscodeAudioFormat;
+  qualityPreset: TranscodeQualityPreset | null;
+  bitratePerChannelKbps: number | null;
+  channels: TranscodeAudioChannels;
+  lossless: TranscodeLosslessAudio;
+  languages: TranscodeAudioLanguages;
+  ffmpeg: FfmpegAudioSettings | null;
+};
+
+export type TranscodeProfile = {
+  id: string;
+  name: string;
+  encoder: TranscodeEncoder;
+  level: TranscodeLevel;
+  video: TranscodeVideo | null;
+  audio: TranscodeAudio | null;
+};
+
+/** A quality profile's choice of transcode profile. */
+export type QualityProfileTranscoding = {
+  qualityProfileId: string;
+  transcodeProfileId: string;
+  original: TranscodeOriginal;
+};
+
+export type TranscodeWindow = {
+  days: ScheduleWeekdayValue[];
+  startLocal: string;
+  endLocal: string;
+};
+
+export type TranscodeSettings = {
+  paused: boolean;
+  windows: TranscodeWindow[];
+  allowedNow: boolean;
+  blockedBy: "PAUSED" | "OUTSIDE_WINDOW" | null;
+  changesAt: string | null;
+};
+
+export type TranscodeWorkerStatus =
+  | "REVOKED"
+  | "AWAITING_ENROLMENT"
+  | "ENROLMENT_EXPIRED"
+  | "NEVER_CONNECTED"
+  | "SEEN";
+
+export type TranscodeWorkerStanding =
+  | "NOT_REPORTED"
+  | "REFUSED"
+  | "TOO_NEW"
+  | "LATEST_UNKNOWN"
+  | "CURRENT"
+  | "BEHIND";
+
+export type TranscodeWorkerCheckIn = {
+  runtime: "CONTAINER" | "NATIVE" | "UNKNOWN";
+  osName: string | null;
+  osVersion: string | null;
+  architecture: string | null;
+  cpuModel: string | null;
+  cpuThreads: number | null;
+  memoryTotalBytes: number | null;
+  scratchTotalBytes: number | null;
+  scratchFreeBytes: number | null;
+  ffmpegFound: boolean;
+  ffmpegVersion: string | null;
+  encodersOffered: string[];
+  hardwareEncodersPassed: string[];
+  healthProblems: string[];
+};
+
+/** A problem Scryer found in a worker's check-in, with its facts. */
+export type TranscodeWorkerProblem = {
+  code: string;
+  ffmpegRelease: string | null;
+  minimumFfmpegRelease: string;
+};
+
+/** Where a worker's ffmpeg came from. */
+export type TranscodeWorkerFfmpegSource =
+  "BUNDLED" | "OPERATOR" | "PATH" | "JELLYFIN" | "UNKNOWN";
+
+export type TranscodeWorker = {
+  id: string;
+  name: string;
+  status: TranscodeWorkerStatus;
+  standing: TranscodeWorkerStanding;
+  enrolmentExpiresAt: string | null;
+  lastSeenAt: string | null;
+  workerVersion: string | null;
+  busy: boolean;
+  takesJobs: boolean;
+  /** Whether the worker link holds a connection from it now. */
+  connected: boolean;
+  problems: TranscodeWorkerProblem[];
+  ffmpegRelease: string | null;
+  ffmpegSource: TranscodeWorkerFfmpegSource;
+  checkIn: TranscodeWorkerCheckIn | null;
+  /** Jobs it parked that wait for an administrator to release them. */
+  parkedJobCount: number;
+  /** False while it holds too many parked jobs to be given any. */
+  acceptsDispatch: boolean;
+  /** Why `acceptsDispatch` is false, as a stable reason code. */
+  dispatchRefusalReason: string | null;
+};
+
+/** A job a worker parked after its passes kept failing. */
+export type TranscodeWorkerParkedJob = {
+  jobId: string;
+  run: number;
+  /** `WORKER_PANIC_LOOP`, `WORKER_CRASH_LOOP` or `UNKNOWN`. */
+  reason: string;
+  strikes: number;
+  error: string;
+  parkedAt: string;
+  /** What the job transcodes; null when the job or its title is gone. */
+  subject: {
+    titleName: string;
+    seasonNumber: string | null;
+    episodeNumber: string | null;
+  } | null;
+};
+
+export type TranscodeWorkerHardwareFamily =
+  | "VAAPI"
+  | "QSV"
+  | "NVENC"
+  | "VIDEOTOOLBOX"
+  | "VULKAN"
+  | "AMF"
+  | "UNKNOWN";
+
+export type TranscodeWorkerFfmpegLicence =
+  | "LGPL21_OR_LATER"
+  | "LGPL3_OR_LATER"
+  | "GPL2_OR_LATER"
+  | "GPL3_OR_LATER"
+  | "NONFREE"
+  | "UNKNOWN";
+
+export type TranscodeWorkerFfmpegListing =
+  | "DECODERS"
+  | "ENCODERS"
+  | "ENCODER_HELP"
+  | "HWACCELS"
+  | "DEMUXERS"
+  | "MUXERS"
+  | "FILTERS"
+  | "BITSTREAM_FILTERS"
+  | "PROTOCOLS"
+  | "BUILD_CONF"
+  | "UNKNOWN";
+
+export type TranscodeWorkerGpuVendor =
+  | "INTEL"
+  | "AMD"
+  | "NVIDIA"
+  | "APPLE"
+  | "QUALCOMM"
+  | "ARM"
+  | "VIRTIO"
+  | "UNKNOWN";
+
+export type TranscodeWorkerProbeKind = "ENCODE" | "DECODE" | "UNKNOWN";
+
+export type TranscodeWorkerProbeFailure =
+  | "DEVICE_MISSING"
+  | "SPAWN_FAILED"
+  | "EXITED_NON_ZERO"
+  | "TIMEOUT"
+  | "NO_OUTPUT"
+  | "UNKNOWN";
+
+export type TranscodeWorkerCodec = {
+  name: string;
+  hardware: boolean;
+  description: string;
+};
+
+export type TranscodeWorkerLibVersion = {
+  major: number;
+  minor: number;
+  micro: number;
+};
+
+export type TranscodeWorkerCapabilities = {
+  ffmpeg: {
+    decoders: TranscodeWorkerCodec[];
+    encoders: TranscodeWorkerCodec[];
+    videoEncoders: Array<{
+      name: string;
+      hardware: boolean;
+      hardwareDevices: string[];
+      pixelFormats: string[];
+      bitDepths: number[];
+      profiles: string[];
+    }>;
+    demuxers: string[];
+    muxers: string[];
+    filters: string[];
+    bitstreamFilters: string[];
+    inputProtocols: string[];
+    outputProtocols: string[];
+    build: {
+      configuration: string[];
+      libraries: Array<{
+        name: string;
+        built: TranscodeWorkerLibVersion | null;
+        linked: TranscodeWorkerLibVersion | null;
+      }>;
+      licence: TranscodeWorkerFfmpegLicence;
+      compiler: string | null;
+    };
+    unavailable: TranscodeWorkerFfmpegListing[];
+  };
+  hwaccels: string[];
+  devices: Array<{
+    id: string;
+    families: TranscodeWorkerHardwareFamily[];
+    vendor: TranscodeWorkerGpuVendor;
+    vendorId: number | null;
+    deviceId: number | null;
+    driver: string | null;
+    encoders: string[];
+    decoders: string[];
+  }>;
+  probes: Array<{
+    kind: TranscodeWorkerProbeKind;
+    name: string;
+    family: TranscodeWorkerHardwareFamily;
+    device: string | null;
+    failure: TranscodeWorkerProbeFailure | null;
+  }>;
+};
+
+export type TranscodeWorkers = {
+  workers: TranscodeWorker[];
+  latestReleaseState: "UNKNOWN" | "NO_RELEASES" | "KNOWN";
+  latestVersion: string | null;
+};
+
+const PROFILE_FIELDS = `
+    id
+    name
+    encoder
+    level
+    video {
+      format resolution qualityPreset qualityScale hdr bitDepth effort hardware
+      ffmpeg {
+        encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
+        scaler deinterlace encoderParams extraArgs
+      }
+      rav1E {
+        speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune
+        filmGrain lowLatency
+      }
+    }
+    audio {
+      action format qualityPreset bitratePerChannelKbps channels lossless languages
+      ffmpeg {
+        encoder bitrateKbps vbr frameDuration application downmix loudness
+        trackRule extraArgs
+      }
+    }`;
+
+const SETTINGS_FIELDS = `
+    paused
+    windows { days startLocal endLocal }
+    allowedNow
+    blockedBy
+    changesAt`;
+
+const WORKER_FIELDS = `
+    id
+    name
+    status
+    standing
+    enrolmentExpiresAt
+    lastSeenAt
+    workerVersion
+    busy
+    takesJobs
+    connected
+    problems { code ffmpegRelease minimumFfmpegRelease }
+    ffmpegRelease
+    ffmpegSource
+    checkIn {
+      runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
+      scratchTotalBytes scratchFreeBytes ffmpegFound ffmpegVersion
+      encodersOffered hardwareEncodersPassed healthProblems
+    }
+    parkedJobCount
+    acceptsDispatch
+    dispatchRefusalReason`;
+
+export const transcodeProfilesQuery = `query TranscodeProfiles {
+  transcodeProfiles {${PROFILE_FIELDS}
+  }
+}`;
+
+/** The profile names a quality profile's picker offers, and the choices made. */
+export const qualityProfileTranscodingQuery = `query QualityProfileTranscoding {
+  transcodeProfiles { id name }
+  qualityProfileTranscodings { qualityProfileId transcodeProfileId original }
+}`;
+
+export const transcodeSettingsQuery = `query TranscodeSettings {
+  transcodeSettings {${SETTINGS_FIELDS}
+  }
+}`;
+
+export const transcodeWorkersQuery = `query TranscodeWorkers {
+  transcodeWorkers {
+    latestReleaseState
+    latestVersion
+    workers {${WORKER_FIELDS}
+    }
+  }
+}`;
+
+/** One page of a worker's parked jobs, newest first. */
+export const transcodeWorkerParkedJobsQuery = `query TranscodeWorkerParkedJobs($workerId: ID!, $limit: Int, $offset: Int!) {
+  transcodeWorkerParkedJobs(workerId: $workerId, limit: $limit, offset: $offset) {
+    jobId
+    run
+    reason
+    strikes
+    error
+    parkedAt
+    subject {
+      titleName
+      seasonNumber
+      episodeNumber
+    }
+  }
+}`;
+
+/** Every capability field, shared by the worker and SSH host views. */
+const CAPABILITIES_FIELDS = `
+    ffmpeg {
+      decoders { name hardware description }
+      encoders { name hardware description }
+      videoEncoders {
+        name hardware hardwareDevices pixelFormats bitDepths profiles
+      }
+      demuxers
+      muxers
+      filters
+      bitstreamFilters
+      inputProtocols
+      outputProtocols
+      build {
+        configuration
+        libraries {
+          name
+          built { major minor micro }
+          linked { major minor micro }
+        }
+        licence
+        compiler
+      }
+      unavailable
+    }
+    hwaccels
+    devices {
+      id families vendor vendorId deviceId driver encoders decoders
+    }
+    probes { kind name family device failure }`;
+
+/** What one worker's ffmpeg and hardware can do. */
+export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabilities($workerId: ID!) {
+  transcodeWorkerCapabilities(workerId: $workerId) {${CAPABILITIES_FIELDS}
+  }
+}`;
+
+export const createTranscodeProfileMutation = `mutation CreateTranscodeProfile($input: TranscodeProfileInput!) {
+  createTranscodeProfile(input: $input) {${PROFILE_FIELDS}
+  }
+}`;
+
+export const updateTranscodeProfileMutation = `mutation UpdateTranscodeProfile($id: ID!, $input: TranscodeProfileInput!) {
+  updateTranscodeProfile(id: $id, input: $input) {${PROFILE_FIELDS}
+  }
+}`;
+
+export const deleteTranscodeProfileMutation = `mutation DeleteTranscodeProfile($id: ID!) {
+  deleteTranscodeProfile(id: $id)
+}`;
+
+export const setQualityProfileTranscodingMutation = `mutation SetQualityProfileTranscoding($qualityProfileId: ID!, $transcodeProfileId: ID, $original: TranscodeOriginalValue) {
+  setQualityProfileTranscoding(qualityProfileId: $qualityProfileId, transcodeProfileId: $transcodeProfileId, original: $original) {
+    qualityProfileId
+    transcodeProfileId
+    original
+  }
+}`;
+
+export const updateTranscodeSettingsMutation = `mutation UpdateTranscodeSettings($input: UpdateTranscodeSettingsInput!) {
+  updateTranscodeSettings(input: $input) {${SETTINGS_FIELDS}
+  }
+}`;
+
+export const registerTranscodeWorkerMutation = `mutation RegisterTranscodeWorker($name: String!) {
+  registerTranscodeWorker(name: $name) {
+    enrolmentToken
+    enrolmentString
+    worker {${WORKER_FIELDS}
+    }
+  }
+}`;
+
+export const renameTranscodeWorkerMutation = `mutation RenameTranscodeWorker($id: ID!, $name: String!) {
+  renameTranscodeWorker(id: $id, name: $name) {${WORKER_FIELDS}
+  }
+}`;
+
+export const revokeTranscodeWorkerMutation = `mutation RevokeTranscodeWorker($id: ID!) {
+  revokeTranscodeWorker(id: $id) {${WORKER_FIELDS}
+  }
+}`;
+
+export const releaseTranscodeWorkerParkedJobMutation = `mutation ReleaseTranscodeWorkerParkedJob($workerId: ID!, $jobId: String!) {
+  releaseTranscodeWorkerParkedJob(workerId: $workerId, jobId: $jobId) {${WORKER_FIELDS}
+  }
+}`;
+
+export const removeTranscodeWorkerMutation = `mutation RemoveTranscodeWorker($id: ID!) {
+  removeTranscodeWorker(id: $id)
+}`;
+
+// Transcode executors: storage mappings for workers and SSH hosts, and the
+// SSH hosts themselves.
+
+export type TranscodeExecutorKind = "WORKER" | "SSH_HOST";
+
+export type TranscodeStorageMapping = {
+  scryerPrefix: string;
+  hostPrefix: string;
+};
+
+export type TranscodeSshHost = {
+  id: string;
+  name: string;
+  proxyConfigId: string;
+  proxyName: string | null;
+  proxyEnabled: boolean;
+  ffmpegPath: string;
+  scratchDir: string;
+  isEnabled: boolean;
+  lastProbe: TranscodeSshHostProbe | null;
+};
+
+export type TranscodeSshScratchCheck =
+  "WRITABLE" | "MISSING" | "NOT_WRITABLE" | "NOT_CHECKED";
+
+/** The last test of an SSH host's ffmpeg and scratch folder. */
+export type TranscodeSshHostProbe = {
+  probedAt: string;
+  ok: boolean;
+  reason: string | null;
+  message: string | null;
+  ffmpegVersion: string | null;
+  exitStatus: number | null;
+  signal: string | null;
+  maxOutputBytes: number | null;
+  timeoutSeconds: number | null;
+  scratchCheck: TranscodeSshScratchCheck;
+};
+
+export type TranscodeSshHostSettingsInput = {
+  name: string;
+  proxyConfigId: string;
+  ffmpegPath: string | null;
+  scratchDir: string;
+  isEnabled: boolean;
+};
+
+/** An SSH tunnel proxy, as the SSH host picker lists it. */
+export type TranscodeSshProxyOption = {
+  id: string;
+  name: string;
+  providerType: string;
+  isEnabled: boolean;
+};
+
+const SSH_HOST_PROBE_FIELDS = `
+      probedAt
+      ok
+      reason
+      message
+      ffmpegVersion
+      exitStatus
+      signal
+      maxOutputBytes
+      timeoutSeconds
+      scratchCheck`;
+
+const SSH_HOST_FIELDS = `
+    id
+    name
+    proxyConfigId
+    proxyName
+    proxyEnabled
+    ffmpegPath
+    scratchDir
+    isEnabled
+    lastProbe {${SSH_HOST_PROBE_FIELDS}
+    }`;
+
+export const transcodeStorageMappingsQuery = `query TranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!) {
+  transcodeStorageMappings(executorKind: $executorKind, executorId: $executorId) {
+    scryerPrefix
+    hostPrefix
+  }
+}`;
+
+export const setTranscodeStorageMappingsMutation = `mutation SetTranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!, $mappings: [TranscodeStorageMappingInput!]!) {
+  setTranscodeStorageMappings(executorKind: $executorKind, executorId: $executorId, mappings: $mappings) {
+    scryerPrefix
+    hostPrefix
+  }
+}`;
+
+export const transcodeSshHostsQuery = `query TranscodeSshHosts {
+  transcodeSshHosts {${SSH_HOST_FIELDS}
+  }
+}`;
+
+/** The proxies the SSH host picker offers; it keeps only SSH tunnels. */
+export const transcodeSshProxyOptionsQuery = `query TranscodeSshProxyOptions {
+  proxyConfigs {
+    id
+    name
+    providerType
+    isEnabled
+  }
+}`;
+
+export const createTranscodeSshHostMutation = `mutation CreateTranscodeSshHost($input: TranscodeSshHostSettingsInput!) {
+  createTranscodeSshHost(input: $input) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const updateTranscodeSshHostMutation = `mutation UpdateTranscodeSshHost($id: ID!, $input: TranscodeSshHostSettingsInput!) {
+  updateTranscodeSshHost(id: $id, input: $input) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const setTranscodeSshHostEnabledMutation = `mutation SetTranscodeSshHostEnabled($id: ID!, $enabled: Boolean!) {
+  setTranscodeSshHostEnabled(id: $id, enabled: $enabled) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const removeTranscodeSshHostMutation = `mutation RemoveTranscodeSshHost($id: ID!) {
+  removeTranscodeSshHost(id: $id)
+}`;
+
+/** Test an SSH host's ffmpeg and scratch folder now, and keep the result. */
+export const probeTranscodeSshHostMutation = `mutation ProbeTranscodeSshHost($id: ID!) {
+  probeTranscodeSshHost(id: $id) {${SSH_HOST_PROBE_FIELDS}
+  }
+}`;
+
+/** What an SSH host's ffmpeg reported when it was last tested. */
+export const transcodeSshHostCapabilitiesQuery = `query TranscodeSshHostCapabilities($sshHostId: ID!) {
+  transcodeSshHostProbe(sshHostId: $sshHostId) {
+    capabilities {${CAPABILITIES_FIELDS}
+    }
+  }
+}`;

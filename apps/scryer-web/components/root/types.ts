@@ -15,7 +15,7 @@ export type ViewId =
   | "system";
 export type SystemSection = "overview" | "jobs" | "recycleBin";
 export type LogsSection = "logs" | "audit";
-export type ActivitySection = "activity" | "import" | "history";
+export type ActivitySection = "activity" | "import" | "jobs" | "history";
 export type WantedSection = "wanted" | "waiting" | "cutoff" | "pending";
 /// Panes of the Lists page. Public lists are the default and have no segment
 /// of their own, so `/lists` keeps meaning the list table.
@@ -44,6 +44,7 @@ export type SettingsSection =
   | "notifications"
   | "post-processing"
   | "subtitles"
+  | "transcoding"
   | "posterOverlays"
   | "posterOverlayCollections"
   | "posterOverlaySync";
@@ -76,6 +77,10 @@ export type RequestRulesSection = "rules" | "try" | "decisions";
 /// are a settings section of their own now that download clients assign them.
 export type IndexerSettingsTab =
   "indexers" | "search" | "clients" | "seedingProfiles";
+
+/// Panes of the Transcoding page: when encodes may run and the machines that
+/// run them, and the saved transcode profiles.
+export type TranscodingSection = "settings" | "profiles";
 export type ContentSettingsSection =
   | "overview"
   | "import"

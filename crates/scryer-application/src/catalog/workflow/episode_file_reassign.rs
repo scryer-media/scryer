@@ -216,15 +216,15 @@ impl AppUseCase {
         self.append_domain_event(new_title_domain_event(
             actor,
             &title,
-            DomainEventPayload::MediaFileReassigned(MediaFileReassignedEventData {
-                title: title_context_snapshot(&title),
-                file_id: file.id.clone(),
-                previous_path: previous_path.clone(),
-                file_path: file_path.clone(),
-                previous_episode_ids: previous_episode_ids.clone(),
-                episode_ids: reassignment.episode_ids.clone(),
-                demoted_file_ids: demoted_file_ids.clone(),
-            }),
+            media_file_reassigned_payload(
+                &title,
+                &file.id,
+                &previous_path,
+                &file_path,
+                previous_episode_ids.clone(),
+                reassignment.episode_ids.clone(),
+                demoted_file_ids.clone(),
+            ),
         ))
         .await?;
         self.emit_title_updated_activity(actor, &title).await;
@@ -301,4 +301,26 @@ fn reassignment_rename_refusal(rename: ReassignedFileRename) -> AppError {
             vec![RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code)],
         ),
     }
+}
+
+/// The reassigned event for file `file_id`, renamed from `previous_path` to
+/// `file_path` (the same path when the name did not change).
+pub(crate) fn media_file_reassigned_payload(
+    title: &Title,
+    file_id: &str,
+    previous_path: &str,
+    file_path: &str,
+    previous_episode_ids: Vec<String>,
+    episode_ids: Vec<String>,
+    demoted_file_ids: Vec<String>,
+) -> DomainEventPayload {
+    DomainEventPayload::MediaFileReassigned(MediaFileReassignedEventData {
+        title: title_context_snapshot(title),
+        file_id: file_id.to_string(),
+        previous_path: previous_path.to_string(),
+        file_path: file_path.to_string(),
+        previous_episode_ids,
+        episode_ids,
+        demoted_file_ids,
+    })
 }

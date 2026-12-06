@@ -1,0 +1,277 @@
+//! Joins a finished run's pieces into one Matroska file with
+//! `scryer-matroska-join`.
+//!
+//! The join reads the pieces and writes the output in Scryer's transcode
+//! scratch. It creates only the output the queue named and deletes nothing:
+//! when it fails, the queue discards the output by the exact path it
+//! recorded before the join started.
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
+use std::path::PathBuf;
+
+use async_trait::async_trait;
+use scryer_application::transcoding::jobs::{
+    AssembledFile, AssemblyFailure, AssemblyRequest, TranscodeAssembler,
+};
+use scryer_matroska_join::reasons::{
+    TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+};
+use scryer_matroska_join::{JoinJob, JoinLimits, SidePiece, TrackContinuation, join};
+
+/// The join this build ships.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MatroskaJoinAssembler;
+
+#[async_trait]
+impl TranscodeAssembler for MatroskaJoinAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+        tokio::task::spawn_blocking(move || assemble_blocking(&request))
+            .await
+            .unwrap_or_else(|error| {
+                Err(AssemblyFailure {
+                    code: None,
+                    detail: format!("the join task ended early: {error}"),
+                })
+            })
+    }
+}
+
+fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
+    AssemblyFailure {
+        code: Some(code.to_string()),
+        detail: format!("{what}: {error}"),
+    }
+}
+
+fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+    // `create_new`: the output must not exist, so nothing else is replaced.
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&request.output)
+        .map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "creating the joined file",
+                &error,
+            )
+        })?;
+    let mut sink = BufWriter::new(file);
+    if request.video_segments.is_empty() {
+        // The video was copied: the side stream is the whole file.
+        let side = request.side.as_ref().ok_or_else(|| AssemblyFailure {
+            code: None,
+            detail: "the transcode has no pieces to join".to_string(),
+        })?;
+        let mut input = File::open(side).map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_INPUT_UNREADABLE,
+                "reading the side stream",
+                &error,
+            )
+        })?;
+        io::copy(&mut input, &mut sink).map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "copying the side stream",
+                &error,
+            )
+        })?;
+    } else {
+        let side = request
+            .side
+            .iter()
+            .map(|path| SidePiece {
+                source: path.clone(),
+                tracks: (1..=u64::from(request.side_tracks))
+                    .map(|track| TrackContinuation {
+                        track,
+                        skip_packets: 0,
+                        keep_packets: None,
+                        resume_timestamp: None,
+                    })
+                    .collect(),
+            })
+            .filter(|piece| !piece.tracks.is_empty())
+            .collect();
+        let job: JoinJob<PathBuf> = JoinJob {
+            segments: request.video_segments.clone(),
+            side,
+            limits: JoinLimits::default(),
+        };
+        join(&job, &mut sink).map_err(|error| AssemblyFailure {
+            code: Some(error.reason().to_string()),
+            detail: error.to_string(),
+        })?;
+    }
+    let mut file = sink.into_inner().map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "writing the joined file",
+            error.error(),
+        )
+    })?;
+    file.flush()
+        .and_then(|()| file.sync_all())
+        .map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "writing the joined file",
+                &error,
+            )
+        })?;
+    file.rewind().map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "reading the joined file",
+            &error,
+        )
+    })?;
+    digest(file).map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "reading the joined file",
+            &error,
+        )
+    })
+}
+
+fn digest(file: File) -> io::Result<AssembledFile> {
+    let mut reader = BufReader::with_capacity(1 << 20, file);
+    let mut hasher = blake3::Hasher::new();
+    let mut size = 0u64;
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        size += read as u64;
+    }
+    Ok(AssembledFile {
+        size,
+        blake3: hasher.finalize().to_hex().to_string(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("scryer-assemble-{name}-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    fn segment(first: i64, count: i64) -> Vec<u8> {
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1)],
+            ..Default::default()
+        };
+        let packets: Vec<SynthPacket> = (first..first + count)
+            .map(|k| SynthPacket::simple(1, k * 40, k == first, packet_bytes(1, k as u64, 64)))
+            .collect();
+        file.to_bytes(&packets)
+    }
+
+    #[tokio::test]
+    async fn joins_segments_and_the_side_stream_with_its_attachments() {
+        let dir = scratch("join");
+        let a = dir.join("r1-s0.mkv");
+        let b = dir.join("r1-s1.mkv");
+        let side = dir.join("r1-side.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        std::fs::write(&b, segment(5, 5)).unwrap();
+        let side_file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::opus(1, 0xB1)],
+            attachments: vec![(
+                "synthetic.ttf".into(),
+                "font/ttf".into(),
+                packet_bytes(9, 0, 512),
+                0xC1,
+            )],
+            ..Default::default()
+        };
+        let side_packets: Vec<SynthPacket> = (0..20)
+            .map(|k| SynthPacket::simple(1, k * 20, true, packet_bytes(2, k as u64, 32)))
+            .collect();
+        std::fs::write(&side, side_file.to_bytes(&side_packets)).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let file = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a, b],
+                side: Some(side),
+                side_tracks: 1,
+                output: output.clone(),
+            })
+            .await
+            .expect("joined");
+        let bytes = std::fs::read(&output).unwrap();
+        assert_eq!(file.size, bytes.len() as u64);
+        assert_eq!(file.blake3, blake3::hash(&bytes).to_hex().to_string());
+        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        assert_eq!(packets.iter().filter(|p| p.track == 1).count(), 10);
+        assert_eq!(packets.iter().filter(|p| p.track == 2).count(), 20);
+        let font = packet_bytes(9, 0, 512);
+        assert!(
+            bytes
+                .windows(font.len())
+                .any(|window| window == font.as_slice()),
+            "the side piece's attachment is carried"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_join_failure_carries_the_joins_code_and_never_replaces_a_file() {
+        let dir = scratch("fail");
+        let a = dir.join("r1-s0.mkv");
+        std::fs::write(&a, b"not matroska").unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let failure = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a.clone()],
+                side: None,
+                side_tracks: 0,
+                output: output.clone(),
+            })
+            .await
+            .expect_err("not matroska");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_NOT_MATROSKA)
+        );
+        // An output that already exists is never written over.
+        let failure = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a],
+                side: None,
+                side_tracks: 0,
+                output: output.clone(),
+            })
+            .await
+            .expect_err("exists");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(TRANSCODE_JOIN_OUTPUT_UNWRITABLE)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

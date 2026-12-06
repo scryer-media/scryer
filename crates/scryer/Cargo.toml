@@ -33,6 +33,7 @@ scryer-infrastructure-notifications = { path = "../scryer-infrastructure-notific
 scryer-infrastructure-runtime = { path = "../scryer-infrastructure-runtime" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow" }
+scryer-interface-transcode-link = { path = "../scryer-interface-transcode-link" }
 scryer-logging = { path = "../scryer-logging" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugins = { path = "../scryer-plugins" }
@@ -99,6 +100,8 @@ tikv-jemalloc-ctl = { version = "0.7", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+# Synthetic Matroska pieces a test worker uploads for the join.
+scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }

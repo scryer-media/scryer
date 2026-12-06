@@ -813,6 +813,7 @@ async fn accepted_search_receipt_is_atomic_and_reused_across_a_later_dispatch_at
         updated_at: now,
     };
     let run = JobRunRecord {
+        activity: Default::default(),
         id: "search-job-1".to_string(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "maintenance_acquisition_search:missing:1".to_string(),

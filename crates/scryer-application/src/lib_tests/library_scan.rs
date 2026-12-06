@@ -2193,6 +2193,206 @@ async fn movie_title_scan_backfills_missing_source_signature_without_media_info(
     );
 }
 
+/// An analyzer that reports the same analysis for every file.
+struct FixedMediaAnalyzer(MediaFileAnalysis);
+
+#[async_trait]
+impl MediaAnalyzer for FixedMediaAnalyzer {
+    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        Ok(MediaAnalysisOutcome::Valid(Box::new(self.0.clone())))
+    }
+}
+
+/// Rescans one seeded movie file whose size on disk differs from its row,
+/// with the analyzer reporting `rescanned`, and returns the row afterwards.
+async fn rescan_resized_movie_file(
+    name: &str,
+    seeded_size_bytes: i64,
+    seeded: MediaFileAnalysis,
+    rescanned: MediaFileAnalysis,
+) -> TitleMediaFile {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let title_dir = tempdir.path().join(format!("{name} (2026)"));
+    std::fs::create_dir(&title_dir).expect("create movie folder");
+    let movie_path = title_dir.join(format!("{name}.2026.1080p.BluRay.mkv"));
+    std::fs::write(&movie_path, b"smaller media bytes").expect("write movie file");
+
+    let (base_app, user, _) = bootstrap_movie_scan_app(
+        tempdir.path(),
+        Vec::new(),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let app = base_app.with_test_overrides(|builder| {
+        builder.with_media_analyzer(Arc::new(FixedMediaAnalyzer(rescanned)))
+    });
+    let title = create_movie_title_with_folder(&app, &user, name, title_dir.as_path()).await;
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: movie_path.to_string_lossy().to_string(),
+            size_bytes: seeded_size_bytes,
+            role: MediaFileRole::Primary,
+            source_signature_scheme: Some(current_media_source_signature_scheme().to_string()),
+            source_signature_value: Some("before-encode".to_string()),
+            quality_label: Some("1080p".to_string()),
+            release_group: Some("SYNTH".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed media file");
+    app.services
+        .library
+        .media_files
+        .update_media_file_analysis(&file_id, seeded)
+        .await
+        .expect("mark seeded file analyzed");
+
+    app.scan_title_library_with_discovered_files(
+        &user,
+        title,
+        vec![build_test_library_file(
+            movie_path.to_string_lossy().as_ref(),
+        )],
+    )
+    .await
+    .expect("rescan resized file");
+    app.services
+        .library
+        .media_files
+        .get_media_file_by_id(&file_id)
+        .await
+        .expect("read rescanned file")
+        .expect("rescanned file exists")
+}
+
+#[tokio::test]
+async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
+    let with_codec = |codec, duration| MediaFileAnalysis {
+        video_codec: Some(codec),
+        duration_seconds: Some(duration),
+        ..test_valid_media_analysis()
+    };
+
+    let encoded = rescan_resized_movie_file(
+        "Encoded In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 5_401),
+    )
+    .await;
+    assert_eq!(encoded.size_bytes, 19);
+    assert_eq!(
+        encoded.video_codec,
+        Some(VideoCodec::H265),
+        "the new analysis is published"
+    );
+    let source = encoded
+        .source
+        .as_deref()
+        .expect("the old row is the source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::ExternalEncode);
+    assert_eq!(source.size_bytes, 4_000);
+    assert_eq!(source.release_group.as_deref(), Some("SYNTH"));
+    assert_eq!(
+        source
+            .analysis
+            .as_ref()
+            .and_then(|analysis| analysis.video_codec),
+        Some(VideoCodec::H264)
+    );
+
+    // A different cut of the film is a replacement, not an encode.
+    let replaced = rescan_resized_movie_file(
+        "Replaced In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 7_200),
+    )
+    .await;
+    assert!(replaced.source.is_none());
+
+    // Same codec at a new size is a replacement too.
+    let same_codec = rescan_resized_movie_file(
+        "Same Codec In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H264, 5_400),
+    )
+    .await;
+    assert!(same_codec.source.is_none());
+}
+
+#[tokio::test]
+async fn a_better_replacement_in_place_is_judged_as_itself() {
+    let picture = |codec, width, height, bitrate| MediaFileAnalysis {
+        video_codec: Some(codec),
+        video_width: Some(width),
+        video_height: Some(height),
+        video_bitrate_kbps: bitrate,
+        duration_seconds: Some(5_400),
+        ..test_valid_media_analysis()
+    };
+
+    // A smaller re-encode at a lower bitrate is an encode.
+    let smaller = rescan_resized_movie_file(
+        "Smaller Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(
+        smaller.source.as_deref().map(|source| source.size_bytes),
+        Some(4_000)
+    );
+
+    // A larger picture is a different release.
+    let sharper = rescan_resized_movie_file(
+        "Sharper Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 3840, 2160, Some(6_000)),
+    )
+    .await;
+    assert!(sharper.source.is_none());
+
+    // A higher video bitrate is a different release.
+    let richer = rescan_resized_movie_file(
+        "Richer Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(12_000)),
+    )
+    .await;
+    assert!(richer.source.is_none());
+
+    // With a bitrate unknown, a file that grew is a different release. The
+    // file on disk is 19 bytes, larger than the 10 the row held.
+    let grown = rescan_resized_movie_file(
+        "Grown Release",
+        10,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(grown.size_bytes, 19);
+    assert!(grown.source.is_none());
+
+    // With a bitrate unknown, a file that shrank is still an encode.
+    let shrunk = rescan_resized_movie_file(
+        "Shrunk Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, None),
+    )
+    .await;
+    assert!(shrunk.source.is_some());
+}
+
 /// Asserts the movie still has no Primary file: the missing search keys on a
 /// Primary file, so such a movie stays missing.
 fn assert_movie_has_no_primary(files: &[TitleMediaFile], context: &str) {
@@ -15037,6 +15237,79 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
     assert_eq!(
         second, first,
         "an unchanged refused boundary must not be rewritten"
+    );
+}
+
+/// An encode keeps the standing of the file it was made from: the bar a
+/// candidate must beat, its tier and its revision are the source's, while a
+/// file without a source is judged by its own facts as before.
+#[tokio::test]
+async fn an_encode_is_ranked_by_the_file_it_was_made_from() {
+    let harness = bootstrap_media_request_app();
+    let title = make_due_hydration_title("encode-movie", MediaFacet::Movie, 9502);
+    harness.titles.store.lock().await.push(title.clone());
+    let profile = test_quality_profile("4k");
+    let context = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &profile)
+        .await;
+    let basis = crate::quality_profile::CoverageSizeBasis::default();
+
+    let file_named = |release: &str, size_bytes: i64, width: i32, height: i32| {
+        let parsed = crate::release_parser::parse_release_metadata(release);
+        TitleMediaFile {
+            id: "encode-movie-file".into(),
+            title_id: title.id.clone(),
+            file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
+            size_bytes,
+            role: crate::MediaFileRole::Primary,
+            scan_status: "scanned".into(),
+            created_at: "2026-01-01T00:00:00Z".into(),
+            scene_name: Some(release.to_string()),
+            quality_label: parsed.quality.clone(),
+            resolution: parsed.quality.clone(),
+            release_group: parsed.release_group.clone(),
+            video_codec: parsed.video_codec,
+            video_width: Some(width),
+            video_height: Some(height),
+            duration_seconds: Some(7_200),
+            ..Default::default()
+        }
+    };
+    let source = file_named(
+        "Quill.Harbor.2024.2160p.BluRay.REMUX.H.265-SOURCE",
+        60_000_000_000,
+        3840,
+        2160,
+    );
+    let bare_encode = file_named(
+        "Quill.Harbor.2024.720p.WEB-DL.AV1-ENCODE",
+        2_000_000_000,
+        1280,
+        720,
+    );
+    let encode = TitleMediaFile {
+        source: Some(Box::new(crate::MediaFileSourceFacts::of(
+            &source,
+            crate::MediaFileSourceKind::ExternalEncode,
+        ))),
+        ..bare_encode.clone()
+    };
+
+    let source_bar = harness.app.incumbent_bar(&source, &context, basis);
+    let encode_bar = harness.app.incumbent_bar(&encode, &context, basis);
+    let bare_bar = harness.app.incumbent_bar(&bare_encode, &context, basis);
+    assert_eq!(encode_bar.score, source_bar.score);
+    assert_eq!(encode_bar.tier_index, source_bar.tier_index);
+    assert_eq!(encode_bar.revision, source_bar.revision);
+    assert_ne!(
+        (bare_bar.score, bare_bar.tier_index),
+        (source_bar.score, source_bar.tier_index),
+        "without its source the encode is judged by what it is now"
+    );
+    assert_eq!(
+        crate::canonical_scoring::score_media_file(&encode, &context.view(basis, false)).total,
+        crate::canonical_scoring::score_media_file(&source, &context.view(basis, false)).total,
     );
 }
 

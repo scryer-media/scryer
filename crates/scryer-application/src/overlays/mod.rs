@@ -64,6 +64,8 @@ pub use push_format::{
     LANDSCAPE_PUSH_BOUNDS, MAX_PUSH_BYTES, MAX_PUSH_SIZE_STEPS, PORTRAIT_PUSH_BOUNDS,
     PUSH_SIZE_STEP_PERCENT, PushImageFormat, PushServer, PushShape, fit_within, image_content_type,
 };
+#[cfg(test)]
+pub(crate) use runtime::start_pass_run;
 pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub(crate) use service::earliest_title_dates;
 pub use service::{

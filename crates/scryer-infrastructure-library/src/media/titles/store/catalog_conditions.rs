@@ -27,7 +27,7 @@ use scryer_application::{
 use super::{
     TitleCatalogSqlDialect, sql_string_literal, title_catalog_bool_column_is_true,
     title_catalog_content_status_values, title_catalog_live_media_file_predicate,
-    title_catalog_movie_media_resolution_expression,
+    title_catalog_movie_media_resolution_expression, title_catalog_quality_facts,
     title_catalog_normalized_rating_source_expression, title_catalog_profile_name_expression,
     title_catalog_quality_profile_expression, title_catalog_tag_filter_clause,
     title_catalog_user_tag_filter_clause,
@@ -314,8 +314,14 @@ fn rating_passes(
 /// `EXISTS` over the title's live primary files, testing `test` on alias `mf`
 /// of `catalog_file`.
 fn live_primary_file_exists(dialect: TitleCatalogSqlDialect, test: &str) -> String {
+    live_primary_file_exists_joined(dialect, "", test)
+}
+
+/// [`live_primary_file_exists`] with `join` added after the file, for a test
+/// that reads a joined table.
+fn live_primary_file_exists_joined(dialect: TitleCatalogSqlDialect, join: &str, test: &str) -> String {
     format!(
-        "EXISTS (SELECT 1 FROM media_files catalog_file \
+        "EXISTS (SELECT 1 FROM media_files catalog_file{join} \
           WHERE catalog_file.title_id = titles.id \
             AND catalog_file.role = 'primary' \
             AND {} \
@@ -471,11 +477,13 @@ fn value_any_of(
         }
         TitleCatalogValueField::Resolution => {
             args.extend(upper().map(SqlArg::Text));
-            live_primary_file_exists(
+            let facts = title_catalog_quality_facts("catalog_file");
+            live_primary_file_exists_joined(
                 dialect,
+                &facts.source_join("catalog_file"),
                 &format!(
                     "({}) IN ({})",
-                    title_catalog_movie_media_resolution_expression("catalog_file"),
+                    title_catalog_movie_media_resolution_expression(facts),
                     placeholders(values.len())
                 ),
             )
@@ -1076,9 +1084,9 @@ pub(super) fn value_options_sql(
               LIMIT {limit}"
         )
     };
-    let file_from = || {
+    let file_from = |join: &str| {
         format!(
-            "titles JOIN media_files catalog_file ON catalog_file.title_id = titles.id \
+            "titles JOIN media_files catalog_file ON catalog_file.title_id = titles.id{join} \
               WHERE {scope_sql} AND catalog_file.role = 'primary' AND {}",
             title_catalog_live_media_file_predicate(dialect, "catalog_file")
         )
@@ -1102,24 +1110,27 @@ pub(super) fn value_options_sql(
             title_catalog_quality_profile_expression(dialect),
         ),
         TitleCatalogValueField::ReleaseGroup => {
-            grouped(file_from(), release_group_expression("catalog_file"))
+            grouped(file_from(""), release_group_expression("catalog_file"))
         }
-        TitleCatalogValueField::Resolution => grouped(
-            file_from(),
-            format!(
-                "COALESCE({}, '')",
-                title_catalog_movie_media_resolution_expression("catalog_file")
-            ),
-        ),
+        TitleCatalogValueField::Resolution => {
+            let facts = title_catalog_quality_facts("catalog_file");
+            grouped(
+                file_from(&facts.source_join("catalog_file")),
+                format!(
+                    "COALESCE({}, '')",
+                    title_catalog_movie_media_resolution_expression(facts)
+                ),
+            )
+        }
         TitleCatalogValueField::HdrFormat => grouped(
-            file_from(),
+            file_from(""),
             format!(
                 "CASE WHEN {hdr} = '' THEN '{SDR_VALUE}' ELSE {hdr} END",
                 hdr = hdr_format_expression("catalog_file")
             ),
         ),
         TitleCatalogValueField::AudioCodec => {
-            grouped(file_from(), audio_codec_expression("catalog_file"))
+            grouped(file_from(""), audio_codec_expression("catalog_file"))
         }
         TitleCatalogValueField::OriginalLanguage
         | TitleCatalogValueField::Country

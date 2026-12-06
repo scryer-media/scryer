@@ -978,7 +978,13 @@ pub struct MediaFileCutoffSummary {
 }
 
 impl From<&TitleMediaFile> for MediaFileCutoffSummary {
+    /// A file produced from another carries its source's quality, as the
+    /// store's cutoff read does.
     fn from(file: &TitleMediaFile) -> Self {
+        let (quality_label, resolution) = match file.source.as_deref() {
+            Some(source) => (&source.quality_label, &source.resolution),
+            None => (&file.quality_label, &file.resolution),
+        };
         Self {
             id: file.id.clone(),
             file_path: file.file_path.clone(),
@@ -987,8 +993,8 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             grabbed_release_title: file.grabbed_release_title.clone(),
             episode_id: file.episode_id.clone(),
             series_movie_link_ids: file.series_movie_link_ids.clone(),
-            quality_label: file.quality_label.clone(),
-            resolution: file.resolution.clone(),
+            quality_label: quality_label.clone(),
+            resolution: resolution.clone(),
             created_at: file.created_at.clone(),
             profile_slot: file.profile_slot.clone(),
         }
@@ -1070,6 +1076,9 @@ pub struct TitleMediaFile {
     pub release_listing_json: Option<String>,
     /// Supplemental release and media facts reported by Arr for this file.
     pub arr_file_evidence: Option<Box<crate::ArrFileEvidence>>,
+    /// What this file was produced from, when it is an encode of another
+    /// file. The upgrade ladder judges the file by it.
+    pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
 impl TitleMediaFile {
@@ -1138,6 +1147,9 @@ impl TitleMediaFile {
         self.release_listing_json = None;
         self.arr_file_evidence = None;
         self.grabbed_at = None;
+        self.source = self
+            .source
+            .map(|source| Box::new(source.redacted_for_viewer()));
         self
     }
 }

@@ -166,6 +166,8 @@ pub async fn start_weaver_bridge_supervisor(
         interval_secs = supervisor_interval().as_secs(),
         "weaver bridge supervisor started"
     );
+    let services = app.service_tracker();
+    services.register(scryer_application::ServiceKey::WeaverBridge);
 
     loop {
         tokio::select! {
@@ -199,6 +201,11 @@ pub async fn start_weaver_bridge_supervisor(
                 // Leave the current state alone: a transient config-read
                 // failure is not evidence the primary changed.
                 warn!(error = %error, "weaver bridge supervisor failed to resolve primary download client");
+                services.failing(
+                    scryer_application::ServiceKey::WeaverBridge,
+                    &error.to_string(),
+                    None,
+                );
                 continue;
             }
         };
@@ -214,6 +221,11 @@ pub async fn start_weaver_bridge_supervisor(
                         client = %config.name,
                         error = %error,
                         "weaver bridge supervisor could not resolve the primary client's proxy"
+                    );
+                    services.failing(
+                        scryer_application::ServiceKey::WeaverBridge,
+                        &error.to_string(),
+                        None,
                     );
                     continue;
                 }
@@ -264,6 +276,13 @@ pub async fn start_weaver_bridge_supervisor(
                 running = Some(spawn_bridge(&token, client, fingerprint, &ingest));
                 bridged_client_types.set(vec![WEAVER_CLIENT_TYPE.to_string()]);
             }
+        }
+        // A running bridge is the service at work; with none it is idle.
+        // Both calls change nothing on a tick that changed nothing.
+        if running.is_some() {
+            services.busy(scryer_application::ServiceKey::WeaverBridge);
+        } else {
+            services.idle(scryer_application::ServiceKey::WeaverBridge, None);
         }
     }
 }

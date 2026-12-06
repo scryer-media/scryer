@@ -29,7 +29,7 @@ async fn source_import_retry_persists_the_correct_download_credential_field() {
             // An independently invalid name keeps this fixture at the correction/persistence boundary, before client I/O.
             let selected = SourceImportSelection { key:key.clone(),name:"Credential fixture".into(),input:SourceImportInput::DownloadClient(NewDownloadClientConfig { name:String::new(),client_type:client_type.into(),config_json:json!({"api_key":"previous-api-key","password":"previous-password"}).to_string(),client_priority:0,is_enabled:true,proxy_config_id:None }) };
             let now = chrono::Utc::now();
-            let run = JobRunRecord { id:scryer_domain::Id::new().0,job_key:JobKey::SourceImport,operation_type:"source_import".into(),status:JobRunStatus::Failed,trigger_source:JobTriggerSource::Manual,actor_user_id:Some(actor.id.clone()),progress_json:Some(json!({"items":[{"key":key,"name":"Credential fixture","config_id":config_id,"kind":"download_client","state":"failed","reason":"SOURCE_IMPORT_ITEM_FAILED"}]}).to_string()),summary_json:None,summary_text:None,error_text:None,started_at:now,completed_at:Some(now),created_at:now,updated_at:now };
+            let run = JobRunRecord { activity: Default::default(), id:scryer_domain::Id::new().0,job_key:JobKey::SourceImport,operation_type:"source_import".into(),status:JobRunStatus::Failed,trigger_source:JobTriggerSource::Manual,actor_user_id:Some(actor.id.clone()),progress_json:Some(json!({"items":[{"key":key,"name":"Credential fixture","config_id":config_id,"kind":"download_client","state":"failed","reason":"SOURCE_IMPORT_ITEM_FAILED"}]}).to_string()),summary_json:None,summary_text:None,error_text:None,started_at:now,completed_at:Some(now),created_at:now,updated_at:now };
             store.accept_private_job(&run,&format!("source-import:correction-{client_type}"),&json!([{"selection":selected,"config_id":config_id,"reuse_existing":false}]).to_string()).await.expect("failed receipt");
             ctx.app.retry_source_import(&actor,&run.id,vec![(key,"corrected-synthetic-secret".into())]).await.expect("credential correction accepted");
             ctx.app.wait_source_import(&actor,&run.id).await.expect("attempt settles without client I/O");
@@ -438,7 +438,7 @@ async fn source_import_reservation_survives_restart_before_plugin_default_creati
         let selected = selection(0, false);
         let config_id = scryer_domain::Id::new().0;
         let now = chrono::Utc::now();
-        let run = JobRunRecord { id: scryer_domain::Id::new().0, job_key: JobKey::SourceImport, operation_type: "source_import".into(), status: JobRunStatus::Running, trigger_source: JobTriggerSource::Manual, actor_user_id: Some(actor.id.clone()),
+        let run = JobRunRecord { activity: Default::default(), id: scryer_domain::Id::new().0, job_key: JobKey::SourceImport, operation_type: "source_import".into(), status: JobRunStatus::Running, trigger_source: JobTriggerSource::Manual, actor_user_id: Some(actor.id.clone()),
             progress_json: Some(json!({"items":[{"key":selected.key,"name":selected.name,"config_id":config_id,"kind":"indexer","state":"installing","reason":null}]}).to_string()), summary_json: None, summary_text: None, error_text: None, started_at: now, completed_at: None, created_at: now, updated_at: now };
         let store = WorkflowOperationStore::new(ctx.db.datastore()).with_encryption_key(ctx.db.encryption_key_state());
         store.accept_private_job(&run, "source-import:plugin-restart", &json!([{"selection":selected,"config_id":config_id,"reuse_existing":false}]).to_string()).await.expect("accepted reservation before plugin installation completed");
@@ -796,7 +796,7 @@ async fn source_import_retry_repairs_reserved_config_after_interrupted_save() {
     let created = ctx.app.create_indexer_config(&actor, input.clone()).await.expect("configuration was committed before interruption");
     for scope in ["movie", "series", "anime"] { ctx.app.update_indexer_routing(&actor, scope, Vec::new()).await.expect("simulate interrupted routing repair"); }
     let now = chrono::Utc::now();
-    let run = JobRunRecord { id: scryer_domain::Id::new().0, job_key: JobKey::SourceImport, operation_type: "source_import".into(), status: JobRunStatus::Running, trigger_source: JobTriggerSource::Manual, actor_user_id: Some(actor.id.clone()),
+    let run = JobRunRecord { activity: Default::default(), id: scryer_domain::Id::new().0, job_key: JobKey::SourceImport, operation_type: "source_import".into(), status: JobRunStatus::Running, trigger_source: JobTriggerSource::Manual, actor_user_id: Some(actor.id.clone()),
         progress_json: Some(json!({"items":[{"key":selected.key,"name":selected.name,"config_id":created.id,"kind":"indexer","state":"saving","reason":null}]}).to_string()), summary_json: None, summary_text: None, error_text: None, started_at: now, completed_at: None, created_at: now, updated_at: now };
     let store = WorkflowOperationStore::new(ctx.db.datastore()).with_encryption_key(ctx.db.encryption_key_state());
     let private = json!([{"selection":selected,"config_id":created.id,"reuse_existing":false}]).to_string();

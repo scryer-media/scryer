@@ -1529,6 +1529,8 @@ fn apply_job_run_event(
         DomainEventPayload::JobRunStarted(data) => {
             let job_key = JobKey::parse(&data.job_key)?;
             let run = JobRun {
+                activity: Default::default(),
+                controls: Default::default(),
                 id: data.run_id.clone(),
                 operation_type: data.operation_type.clone(),
                 actor_user_id: event.actor_user_id.clone(),

@@ -670,6 +670,51 @@ impl AppServicesBuilder {
         Arc<dyn crate::ports::DelayProfileRepository>
     );
     app_services_builder_setter!(
+        with_transcode_profiles,
+        config.transcode_profiles,
+        Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_workers,
+        config.transcode_workers,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_executors,
+        config.transcode_executors,
+        Arc<dyn crate::transcoding::executors::TranscodeExecutorRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_releases,
+        config.transcode_worker_releases,
+        Arc<crate::transcoding::workers::WorkerReleaseLookup>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_connections,
+        config.transcode_worker_connections,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>
+    );
+    app_services_builder_setter!(
+        with_transcode_jobs,
+        config.transcode_jobs,
+        Arc<dyn crate::transcoding::jobs::TranscodeJobRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_assembler,
+        config.transcode_assembler,
+        Arc<dyn crate::transcoding::jobs::TranscodeAssembler>
+    );
+    app_services_builder_setter!(
+        with_transcode_scratch,
+        config.transcode_scratch,
+        Option<PathBuf>
+    );
+    app_services_builder_setter!(
+        with_transcode_scratch_floor,
+        config.transcode_scratch_floor,
+        u64
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>

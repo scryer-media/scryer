@@ -1,0 +1,2497 @@
+//! What a job will encode, composed once when it is queued from the media
+//! file's analysis and the profile, and the pass made from it once a worker
+//! is chosen.
+//!
+//! A plan is stored with the job, so the job runs as it was queued even if
+//! the profile changes later. Video is AV1 or HEVC only and output is always
+//! Matroska. Defaults favour quality. A profile setting a pass cannot carry
+//! out is refused with [`refusal::SETTING_UNSUPPORTED`] and the setting's
+//! name, never dropped quietly.
+
+use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
+use scryer_transcode_command::codes as command_codes;
+use serde::{Deserialize, Serialize};
+
+use super::notice::{self, PlanNotice};
+use super::refusal;
+use crate::transcode_profiles::{
+    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
+    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeEncoder,
+    TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeProfile,
+    TranscodeQualityPreset, TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
+};
+use crate::transcoding::workers::WorkerCheckIn;
+use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
+use crate::{AppError, AppResult, RefusalFact};
+use std::collections::BTreeMap;
+
+/// A source container a pass reads, by the demuxer it pins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedSourceFormat {
+    Matroska,
+    Mov,
+    Mpegts,
+    Avi,
+    Flv,
+    Asf,
+    Ogg,
+    Mxf,
+    Mpeg,
+}
+
+impl PlannedSourceFormat {
+    /// The source format for a container name the analysis reports.
+    pub fn from_container(name: &str) -> Option<Self> {
+        Some(match name {
+            "matroska" | "webm" | "matroska,webm" => Self::Matroska,
+            "mp4" | "mov" | "m4v" | "3gp" | "mov,mp4,m4a,3gp,3g2,mj2" => Self::Mov,
+            "mpegts" => Self::Mpegts,
+            "avi" => Self::Avi,
+            "flv" => Self::Flv,
+            "asf" => Self::Asf,
+            "ogg" | "ogm" => Self::Ogg,
+            "mxf" => Self::Mxf,
+            "mpeg" => Self::Mpeg,
+            _ => return None,
+        })
+    }
+
+    /// Whether a pass names this format's streams by their container id
+    /// (MP4/MOV track id, MPEG-TS PID) rather than by position.
+    pub fn addressable_by_id(self) -> bool {
+        matches!(self, Self::Mov | Self::Mpegts)
+    }
+}
+
+/// A video encoder a pass may name: AV1 and HEVC only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedEncoder {
+    SvtAv1,
+    Aom,
+    X265,
+    Av1Vaapi,
+    HevcVaapi,
+    Av1Qsv,
+    HevcQsv,
+    Av1Nvenc,
+    HevcNvenc,
+    HevcVideotoolbox,
+    Av1Vulkan,
+    HevcVulkan,
+    Av1Amf,
+    HevcAmf,
+}
+
+impl PlannedEncoder {
+    pub const ALL: [Self; 14] = [
+        Self::SvtAv1,
+        Self::Aom,
+        Self::X265,
+        Self::Av1Vaapi,
+        Self::HevcVaapi,
+        Self::Av1Qsv,
+        Self::HevcQsv,
+        Self::Av1Nvenc,
+        Self::HevcNvenc,
+        Self::HevcVideotoolbox,
+        Self::Av1Vulkan,
+        Self::HevcVulkan,
+        Self::Av1Amf,
+        Self::HevcAmf,
+    ];
+
+    /// Hardware encoders in the order they are preferred.
+    const HARDWARE_ORDER: [Self; 11] = [
+        Self::Av1Nvenc,
+        Self::HevcNvenc,
+        Self::Av1Qsv,
+        Self::HevcQsv,
+        Self::Av1Vaapi,
+        Self::HevcVaapi,
+        Self::Av1Amf,
+        Self::HevcAmf,
+        Self::HevcVideotoolbox,
+        Self::Av1Vulkan,
+        Self::HevcVulkan,
+    ];
+
+    /// Software encoders in the order they are preferred.
+    const SOFTWARE_ORDER: [Self; 3] = [Self::SvtAv1, Self::Aom, Self::X265];
+
+    /// ffmpeg's name for the encoder, as a worker's check-in lists it.
+    pub fn ffmpeg_name(self) -> &'static str {
+        match self {
+            Self::SvtAv1 => "libsvtav1",
+            Self::Aom => "libaom-av1",
+            Self::X265 => "libx265",
+            Self::Av1Vaapi => "av1_vaapi",
+            Self::HevcVaapi => "hevc_vaapi",
+            Self::Av1Qsv => "av1_qsv",
+            Self::HevcQsv => "hevc_qsv",
+            Self::Av1Nvenc => "av1_nvenc",
+            Self::HevcNvenc => "hevc_nvenc",
+            Self::HevcVideotoolbox => "hevc_videotoolbox",
+            Self::Av1Vulkan => "av1_vulkan",
+            Self::HevcVulkan => "hevc_vulkan",
+            Self::Av1Amf => "av1_amf",
+            Self::HevcAmf => "hevc_amf",
+        }
+    }
+
+    pub fn from_ffmpeg_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|encoder| encoder.ffmpeg_name() == name)
+    }
+
+    pub fn is_software(self) -> bool {
+        matches!(self, Self::SvtAv1 | Self::Aom | Self::X265)
+    }
+
+    pub fn is_nvenc(self) -> bool {
+        matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
+    }
+
+    pub fn format(self) -> TranscodeVideoFormat {
+        match self {
+            Self::X265
+            | Self::HevcVaapi
+            | Self::HevcQsv
+            | Self::HevcNvenc
+            | Self::HevcVideotoolbox
+            | Self::HevcVulkan
+            | Self::HevcAmf => TranscodeVideoFormat::Hevc,
+            _ => TranscodeVideoFormat::Av1,
+        }
+    }
+}
+
+/// x265's speed presets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum X265Preset {
+    Ultrafast,
+    Superfast,
+    Veryfast,
+    Faster,
+    Fast,
+    Medium,
+    Slow,
+    Slower,
+    Veryslow,
+    Placebo,
+}
+
+impl X265Preset {
+    fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "ultrafast" => Self::Ultrafast,
+            "superfast" => Self::Superfast,
+            "veryfast" => Self::Veryfast,
+            "faster" => Self::Faster,
+            "fast" => Self::Fast,
+            "medium" => Self::Medium,
+            "slow" => Self::Slow,
+            "slower" => Self::Slower,
+            "veryslow" => Self::Veryslow,
+            "placebo" => Self::Placebo,
+            _ => return None,
+        })
+    }
+}
+
+/// A speed preset in the chosen encoder's own scale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PassPreset {
+    SvtAv1 { level: u8 },
+    Aom { cpu_used: u8 },
+    X265 { speed: X265Preset },
+    Nvenc { level: u8 },
+}
+
+/// How the encoder spends bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PassRate {
+    Crf { value: u8 },
+    Cq { value: u8 },
+    Bitrate { bits_per_second: u32 },
+}
+
+/// The quality the profile asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlannedQuality {
+    Preset {
+        preset: TranscodeQualityPreset,
+    },
+    /// 1 to 10, higher is better and larger.
+    Scale {
+        value: u8,
+    },
+    /// An Expert rate factor, used as the encoder's own CRF or CQ.
+    Factor {
+        value: u8,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedPrimaries {
+    Bt709,
+    Bt2020,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedTransfer {
+    Bt709,
+    Smpte2084,
+    AribStdB67,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedMatrix {
+    Bt709,
+    Bt2020Nc,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedRange {
+    Tv,
+    Pc,
+}
+
+/// The source's colour description, carried into the encode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedColour {
+    #[serde(default)]
+    pub primaries: Option<PlannedPrimaries>,
+    #[serde(default)]
+    pub transfer: Option<PlannedTransfer>,
+    #[serde(default)]
+    pub matrix: Option<PlannedMatrix>,
+    #[serde(default)]
+    pub range: Option<PlannedRange>,
+}
+
+/// HDR10 static metadata: chromaticities in 1/50000, luminance in 1/10000
+/// cd/m², light levels in cd/m².
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedHdr {
+    #[serde(default)]
+    pub mastering: Option<PlannedMastering>,
+    #[serde(default)]
+    pub content_light: Option<[u16; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedMastering {
+    pub red: [u16; 2],
+    pub green: [u16; 2],
+    pub blue: [u16; 2],
+    pub white: [u16; 2],
+    pub max_luminance: u32,
+    pub min_luminance: u32,
+}
+
+/// The video encode a plan asks for, before an encoder is chosen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedVideo {
+    /// The source stream encoded.
+    pub stream: u32,
+    pub format: TranscodeVideoFormat,
+    pub hardware: TranscodeHardware,
+    /// The Expert profile's encoder; the only one the job runs on.
+    #[serde(default)]
+    pub pinned_encoder: Option<PlannedEncoder>,
+    pub quality: PlannedQuality,
+    pub effort: TranscodeEffort,
+    /// The Expert profile's preset, in the pinned encoder's own words.
+    #[serde(default)]
+    pub preset: Option<PassPreset>,
+    #[serde(default)]
+    pub film_grain: Option<u8>,
+    #[serde(default)]
+    pub key_interval: Option<u32>,
+    /// The source video's bit rate, for encoders that take a bit rate.
+    #[serde(default)]
+    pub source_bits_per_second: Option<u64>,
+    #[serde(default)]
+    pub source_pixels: Option<u64>,
+    #[serde(default)]
+    pub colour: Option<PlannedColour>,
+    #[serde(default)]
+    pub hdr: Option<PlannedHdr>,
+    /// The depth the encode writes. Plans stored before it was kept encode
+    /// at the source's depth.
+    #[serde(default)]
+    pub bit_depth: PlannedBitDepth,
+    /// The source video's bit depth, when the analysis read it.
+    #[serde(default)]
+    pub source_bit_depth: Option<u8>,
+    /// The source picture's width or height is odd; x265 cannot encode it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub odd_size: bool,
+}
+
+/// The bit depth a pass encodes at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedBitDepth {
+    /// The source's own depth; nothing is converted.
+    #[default]
+    Source,
+    Eight,
+    Ten,
+}
+
+/// A source stream the pass writes beside the encoded video.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlannedTrack {
+    Copy {
+        stream: u32,
+        /// A subtitle track: its codec and whether it is copied or written
+        /// as SRT.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subtitle: Option<PlannedSubtitle>,
+    },
+    Opus {
+        stream: u32,
+        channels: u8,
+        bits_per_second: u32,
+        /// A track added beside the source's (the stereo track): it has no
+        /// title and is not the default.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        added: bool,
+    },
+}
+
+impl PlannedTrack {
+    /// A source stream copied as it is.
+    pub fn copy(stream: u32) -> Self {
+        Self::Copy {
+            stream,
+            subtitle: None,
+        }
+    }
+
+    /// The source stream the track is made from.
+    pub fn stream(&self) -> u32 {
+        match self {
+            Self::Copy { stream, .. } | Self::Opus { stream, .. } => *stream,
+        }
+    }
+}
+
+/// A subtitle side track.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedSubtitle {
+    /// The codec, by mediaprobe's name.
+    pub codec: String,
+    pub action: PlannedSubtitleAction,
+}
+
+impl PlannedSubtitle {
+    /// The codec as a pass names it; a name the command does not know is
+    /// `Unknown`, which a worker refuses.
+    pub fn command_codec(&self) -> scryer_transcode_command::SubtitleCodec {
+        subtitle_codec(&self.codec)
+    }
+}
+
+fn subtitle_codec(name: &str) -> scryer_transcode_command::SubtitleCodec {
+    serde_json::from_value(serde_json::Value::String(name.to_string()))
+        .unwrap_or(scryer_transcode_command::SubtitleCodec::Unknown)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedSubtitleAction {
+    /// Copied as it is: Matroska holds the codec.
+    Copy,
+    /// Decoded and written as SRT.
+    Srt,
+}
+
+/// What a job encodes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePlan {
+    pub source_format: PlannedSourceFormat,
+    #[serde(default)]
+    pub video: Option<PlannedVideo>,
+    #[serde(default)]
+    pub tracks: Vec<PlannedTrack>,
+    /// How many attached files (fonts and the like) the side stream must
+    /// carry: the source's attachments. A pass that ends with another count
+    /// fails its run.
+    #[serde(default)]
+    pub attachments: u32,
+    /// The container id of each source stream the plan uses, by its index,
+    /// for a source a pass addresses streams in by id (MP4/MOV, MPEG-TS);
+    /// empty for others.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stream_ids: BTreeMap<u32, u32>,
+    /// What the output will not carry from the source; none stops the job.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<PlanNotice>,
+}
+
+/// The video encode of a pass, its encoder chosen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassVideo {
+    pub encoder: PlannedEncoder,
+    pub rate: PassRate,
+    #[serde(default)]
+    pub preset: Option<PassPreset>,
+    #[serde(default)]
+    pub film_grain: Option<u8>,
+    #[serde(default)]
+    pub key_interval: Option<u32>,
+    #[serde(default)]
+    pub colour: Option<PlannedColour>,
+    #[serde(default)]
+    pub hdr: Option<PlannedHdr>,
+    #[serde(default)]
+    pub bit_depth: PlannedBitDepth,
+    /// The source stream encoded, by its index among all the source's
+    /// streams; `None` leaves the worker to find the main video.
+    #[serde(default)]
+    pub stream: Option<u32>,
+}
+
+/// One pass of a job, as the link sends it to a worker: one ffmpeg reading
+/// the whole source once and writing one video segment and one side
+/// stream.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePass {
+    pub source_format: PlannedSourceFormat,
+    #[serde(default)]
+    pub video: Option<PassVideo>,
+    #[serde(default)]
+    pub tracks: Vec<PlannedTrack>,
+    /// Copy the source's attachments into the side stream.
+    #[serde(default)]
+    pub attachments: bool,
+    /// The plan's [`TranscodePlan::stream_ids`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stream_ids: BTreeMap<u32, u32>,
+}
+
+impl TranscodePass {
+    /// The pass fields this pass sets that a worker must name in its
+    /// check-in before it is given the pass, by the names in
+    /// [`scryer_transcode_command::fields`]. A worker that does not know a
+    /// field ignores it without saying so.
+    pub fn fields_used(&self) -> Vec<&'static str> {
+        use scryer_transcode_command::fields;
+        let mut used = Vec::new();
+        if let Some(video) = &self.video {
+            if video.bit_depth != PlannedBitDepth::Source {
+                used.push(fields::BIT_DEPTH);
+            }
+            if video.stream.is_some() {
+                used.push(fields::VIDEO_STREAM);
+            }
+        }
+        if self.attachments {
+            used.push(fields::ATTACHMENTS);
+        }
+        if self.source_format == PlannedSourceFormat::Mpegts {
+            used.push(fields::PROBE);
+        }
+        if !self.stream_ids.is_empty() {
+            used.push(fields::STREAM_ID);
+        }
+        let added = self
+            .tracks
+            .iter()
+            .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
+        if added {
+            used.push(fields::TITLE);
+            used.push(fields::DEFAULT);
+        }
+        let subtitles = self.tracks.iter().any(|track| {
+            matches!(
+                track,
+                PlannedTrack::Copy {
+                    subtitle: Some(_),
+                    ..
+                }
+            )
+        });
+        if subtitles {
+            used.push(fields::SUBTITLE);
+        }
+        used
+    }
+
+    /// Whether a worker with this check-in reads every field the pass sets.
+    pub fn read_by(&self, check_in: &WorkerCheckIn) -> bool {
+        self.fields_used()
+            .iter()
+            .all(|field| check_in.pass_fields.iter().any(|read| read == field))
+    }
+}
+
+fn unsupported(setting: &str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::SETTING_UNSUPPORTED,
+        format!("A transcode cannot carry out the profile's {setting} setting yet."),
+        vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
+    )
+}
+
+/// Make the plan for `source` with `profile`.
+///
+/// `keep_languages` holds the normalized audio languages a profile that
+/// keeps the original and preferred languages writes: the title's original
+/// language and its preferred, optional and required languages. Other
+/// profiles ignore it.
+pub fn compose(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
+    if profile.encoder != TranscodeEncoder::RemoteWorker {
+        return Err(AppError::validation_refused(
+            refusal::EXECUTOR_UNAVAILABLE,
+            "Transcodes run on remote workers only for now.",
+        ));
+    }
+    if source.streams.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_NOT_ANALYZED,
+            "The media file has not been analyzed, so its streams are not known.",
+        ));
+    }
+    let source_format = source
+        .container_format
+        .as_deref()
+        .and_then(PlannedSourceFormat::from_container)
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                refusal::SOURCE_FORMAT_UNSUPPORTED,
+                "The media file's container is not one a transcode reads.",
+            )
+        })?;
+    let attachments = u32::try_from(source.attachments.len()).map_err(|_| {
+        AppError::validation_refused(
+            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            "The media file has more attachments than a transcode reads.",
+        )
+    })?;
+    let main_video = main_video_index(source);
+    let mut tracks = Vec::new();
+    let mut notices = Vec::new();
+    let mut video = None;
+    for (index, stream) in source.streams.iter().enumerate() {
+        let index = stream_index(index)?;
+        match stream.kind {
+            // Cover art is kept as it is.
+            // A PNG cover fails the copy (the pass has no PNG decoder to
+            // read it with), so it is left out and the plan says so.
+            StreamKind::Video
+                if is_attached_picture(stream)
+                    && stream
+                        .codec
+                        .as_ref()
+                        .is_some_and(|codec| codec.as_str() == "png") =>
+            {
+                notices.push(
+                    PlanNotice::new(notice::COVER_NOT_CARRIED)
+                        .with(notice::STREAM_FACT, index.to_string()),
+                );
+            }
+            StreamKind::Video if is_attached_picture(stream) => {
+                tracks.push(PlannedTrack::copy(index))
+            }
+            StreamKind::Video if Some(index) == main_video => match &profile.video {
+                Some(settings) => {
+                    video = Some(plan_video(index, stream, settings, source)?);
+                    notices.extend(encode_notices(stream, source));
+                }
+                None => tracks.push(PlannedTrack::copy(index)),
+            },
+            StreamKind::Video => tracks.push(PlannedTrack::copy(index)),
+            StreamKind::Subtitle => tracks.push(PlannedTrack::Copy {
+                stream: index,
+                subtitle: Some(plan_subtitle(index, stream)?),
+            }),
+            StreamKind::Audio => {}
+        }
+    }
+    plan_audio(profile.audio.as_ref(), source, keep_languages, &mut tracks)?;
+    // The side stream keeps the source's track order; a track made from
+    // another (the added stereo track) follows the one it is made from.
+    tracks.sort_by_key(PlannedTrack::stream);
+    if video.is_none() && tracks.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_NOT_ANALYZED,
+            "The media file has no stream a transcode can write.",
+        ));
+    }
+    if attachments > 0 && tracks.is_empty() {
+        // Attachments travel in the side stream, which a pass writes only
+        // when it has a track beside the video; the pass builder refuses
+        // the pass otherwise.
+        return Err(AppError::validation_refused_with_facts(
+            refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
+            "The media file has attachments but no audio or subtitle track to carry them beside the video.",
+            vec![RefusalFact::new(refusal::GUARD_FACT, command_codes::BOUNDS)],
+        ));
+    }
+    let stream_ids = if source_format.addressable_by_id() {
+        let used = video
+            .as_ref()
+            .map(|video| video.stream)
+            .into_iter()
+            .chain(tracks.iter().map(PlannedTrack::stream));
+        container_ids(source, used)
+    } else {
+        BTreeMap::new()
+    };
+    Ok(TranscodePlan {
+        source_format,
+        video,
+        tracks,
+        attachments,
+        stream_ids,
+        notices,
+    })
+}
+
+/// What an encode of `stream` will not carry from it. Copying the video
+/// keeps all of it, so these are noted only for an encode.
+fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNotice> {
+    let mut notices = Vec::new();
+    if stream.metadata.hdr.hdr10plus == Some(true) {
+        notices.push(PlanNotice::new(notice::LOSES_HDR10_PLUS));
+    }
+    let id = stream.metadata.id.as_deref();
+    let mut standards: Vec<String> = Vec::new();
+    for service in &source.caption_services {
+        if id.is_none_or(|id| id == service.stream_id) && !standards.contains(&service.standard) {
+            standards.push(service.standard.clone());
+        }
+    }
+    if !standards.is_empty() {
+        standards.truncate(notice::MAX_LISTED);
+        notices.push(
+            PlanNotice::new(notice::LOSES_EMBEDDED_CAPTIONS)
+                .with_list(notice::CAPTION_STANDARDS_FACT, standards),
+        );
+    }
+    if let Some(order) = stream.metadata.field_order.as_deref()
+        && matches!(order, "interlaced" | "top_first" | "bottom_first")
+    {
+        notices
+            .push(PlanNotice::new(notice::INTERLACED_SOURCE).with(notice::FIELD_ORDER_FACT, order));
+    }
+    if stream.hdr_format().is_some() {
+        let colour = colour_of(stream).unwrap_or_default();
+        let mut missing = Vec::new();
+        if colour.primaries.is_none() {
+            missing.push(notice::COLOUR_PRIMARIES.to_string());
+        }
+        if colour.transfer.is_none() {
+            missing.push(notice::COLOUR_TRANSFER.to_string());
+        }
+        if colour.matrix.is_none() {
+            missing.push(notice::COLOUR_MATRIX.to_string());
+        }
+        if !missing.is_empty() {
+            notices.push(
+                PlanNotice::new(notice::HDR_COLOUR_INCOMPLETE)
+                    .with_list(notice::MISSING_COLOUR_FACT, missing),
+            );
+        }
+    }
+    notices
+}
+
+/// Note on the plan what the chosen encoder leaves out: an HDR source on
+/// an encoder the pass gives no mastering metadata to. Replaces the note a
+/// run on another encoder left.
+pub fn note_encoder(plan: &mut TranscodePlan, encoder: Option<PlannedEncoder>) {
+    plan.notices
+        .retain(|held| held.code != notice::HDR_MASTERING_NOT_WRITTEN);
+    let Some(encoder) = encoder else {
+        return;
+    };
+    let dropped = plan.video.as_ref().is_some_and(|video| video.hdr.is_some())
+        && resolve(plan, Some(encoder))
+            .video
+            .is_some_and(|video| video.hdr.is_none());
+    if dropped {
+        plan.notices.push(
+            PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+                .with(notice::ENCODER_FACT, encoder.ffmpeg_name()),
+        );
+    }
+}
+
+/// The container ids of the `used` streams, when every one of them has one;
+/// empty otherwise, so the pass addresses them all by index.
+fn container_ids(source: &AnalysisDetails, used: impl Iterator<Item = u32>) -> BTreeMap<u32, u32> {
+    let mut ids = BTreeMap::new();
+    for index in used {
+        let id = usize::try_from(index)
+            .ok()
+            .and_then(|index| source.streams.get(index))
+            .and_then(|stream| stream.metadata.id.as_deref())
+            .and_then(|id| id.parse::<u32>().ok());
+        match id {
+            Some(id) => {
+                ids.insert(index, id);
+            }
+            None => return BTreeMap::new(),
+        }
+    }
+    ids
+}
+
+/// How a subtitle track is carried: copied when Matroska holds its codec,
+/// written as SRT when it is MP4 timed text or CEA-608 captions. Anything
+/// else cannot be carried, and the job is refused.
+fn plan_subtitle(index: u32, stream: &StreamDetail) -> AppResult<PlannedSubtitle> {
+    use scryer_transcode_command::SubtitleCodec;
+    let name = stream
+        .codec
+        .as_ref()
+        .map(|codec| codec.as_str().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let codec = subtitle_codec(&name);
+    let action = if codec.matroska_holds() {
+        Some(PlannedSubtitleAction::Copy)
+    } else if matches!(codec, SubtitleCodec::MovText | SubtitleCodec::Eia608) {
+        Some(PlannedSubtitleAction::Srt)
+    } else {
+        None
+    };
+    match action {
+        Some(action) => Ok(PlannedSubtitle {
+            codec: name,
+            action,
+        }),
+        None => Err(AppError::validation_refused_with_facts(
+            refusal::SUBTITLE_UNSUPPORTED,
+            "The media file has a subtitle track a transcode cannot carry.",
+            vec![
+                RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
+                RefusalFact::new(refusal::CODEC_FACT, name),
+            ],
+        )),
+    }
+}
+
+fn stream_index(index: usize) -> AppResult<u32> {
+    u32::try_from(index).map_err(|_| {
+        AppError::validation_refused(
+            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            "The media file has more streams than a transcode reads.",
+        )
+    })
+}
+
+fn is_attached_picture(stream: &StreamDetail) -> bool {
+    stream.metadata.disposition.attached_picture == Some(true)
+}
+
+/// The analysis's selected video, or the first video that is not cover art.
+fn main_video_index(source: &AnalysisDetails) -> Option<u32> {
+    let selected = source.selected_video();
+    source
+        .streams
+        .iter()
+        .position(|stream| selected.is_some_and(|chosen| std::ptr::eq(chosen, stream)))
+        .or_else(|| {
+            source
+                .streams
+                .iter()
+                .position(|stream| stream.kind == StreamKind::Video && !is_attached_picture(stream))
+        })
+        .and_then(|index| u32::try_from(index).ok())
+}
+
+fn plan_video(
+    index: u32,
+    stream: &StreamDetail,
+    settings: &TranscodeVideo,
+    source: &AnalysisDetails,
+) -> AppResult<PlannedVideo> {
+    let (width, height) = stream.picture_size();
+    if let Some(target) = resolution_height(settings.resolution)
+        && height.is_none_or(|height| height > target)
+    {
+        // Scaling down is not carried out yet; a source already at or below
+        // the target size is encoded at its own size.
+        return Err(unsupported("video.resolution"));
+    }
+    let hdr_format = stream.hdr_format();
+    let is_hdr = hdr_format.is_some();
+    if settings.hdr == TranscodeHdr::ToSdr && is_hdr {
+        return Err(unsupported("video.hdr"));
+    }
+    if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
+        // Dolby Vision is not carried into an encode. Its base layer is
+        // kept only when it is a picture of its own.
+        let compatible = dovi.base_layer_compatibility_id.is_some_and(|id| id != 0);
+        if !compatible && stream.metadata.hdr.dolby_vision == Some(true) {
+            return Err(unsupported("video.hdr"));
+        }
+    }
+    // A pass encodes at the source's own bit depth: it sets no pixel
+    // format, so a depth the source does not have cannot be produced yet.
+    let source_bit_depth = stream
+        .metadata
+        .bit_depth
+        .and_then(|depth| u8::try_from(depth).ok())
+        .filter(|depth| *depth > 0);
+    let bit_depth = match settings.bit_depth {
+        // A 10-bit source is already at the depth asked for.
+        TranscodeBitDepth::Ten if source_bit_depth == Some(10) => PlannedBitDepth::Source,
+        TranscodeBitDepth::Ten => PlannedBitDepth::Ten,
+        TranscodeBitDepth::SameAsSource => PlannedBitDepth::Source,
+        // An 8-bit source, or one whose depth was not read, is encoded at
+        // its own depth; only a deeper one is cut to 8 bits.
+        TranscodeBitDepth::Eight if source_bit_depth.is_some_and(|depth| depth > 8) => {
+            PlannedBitDepth::Eight
+        }
+        TranscodeBitDepth::Eight => PlannedBitDepth::Source,
+    };
+    // The pass builder makes 8-bit output only of a picture it is told is
+    // SDR; an HDR picture cut to 8 bits is refused there, so it is refused
+    // here by the same code.
+    if bit_depth == PlannedBitDepth::Eight
+        && (is_hdr
+            || colour_of(stream).and_then(|colour| colour.transfer) != Some(PlannedTransfer::Bt709))
+    {
+        return Err(bit_depth_refused());
+    }
+    let mut planned = PlannedVideo {
+        stream: index,
+        format: settings.format,
+        hardware: settings.hardware,
+        pinned_encoder: None,
+        quality: match (settings.quality_preset, settings.quality_scale) {
+            (_, Some(value)) => PlannedQuality::Scale { value },
+            (Some(preset), None) => PlannedQuality::Preset { preset },
+            (None, None) => PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::High,
+            },
+        },
+        effort: settings.effort,
+        preset: None,
+        film_grain: None,
+        key_interval: None,
+        source_bits_per_second: stream
+            .metadata
+            .bitrate_bps
+            .or(stream.metadata.estimated_bitrate_bps)
+            .or(source.overall_bitrate_bps),
+        source_pixels: width
+            .zip(height)
+            .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok()),
+        colour: colour_of(stream),
+        hdr: is_hdr.then(|| hdr_of(stream)).flatten(),
+        bit_depth,
+        source_bit_depth,
+        odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
+    };
+    if settings.rav1e.is_some() {
+        return Err(unsupported("video.rav1e"));
+    }
+    if let Some(ffmpeg) = &settings.ffmpeg {
+        let pinned = match ffmpeg.encoder.as_deref() {
+            Some(name) => Some(
+                PlannedEncoder::from_ffmpeg_name(name)
+                    .filter(|encoder| encoder.format() == settings.format)
+                    .ok_or_else(|| unsupported("video.ffmpeg.encoder"))?,
+            ),
+            None => None,
+        };
+        if let Some(pinned) = pinned {
+            match settings.hardware {
+                TranscodeHardware::CpuOnly if !pinned.is_software() => {
+                    return Err(unsupported("video.ffmpeg.encoder"));
+                }
+                TranscodeHardware::GpuOnly if pinned.is_software() => {
+                    return Err(unsupported("video.ffmpeg.encoder"));
+                }
+                _ => {}
+            }
+        }
+        if pinned == Some(PlannedEncoder::X265) && planned.odd_size {
+            let mut facts = vec![RefusalFact::new(
+                refusal::SETTING_FACT,
+                "video.ffmpeg.encoder",
+            )];
+            facts.extend(width.map(|w| RefusalFact::new(refusal::WIDTH_FACT, w.to_string())));
+            facts.extend(height.map(|h| RefusalFact::new(refusal::HEIGHT_FACT, h.to_string())));
+            return Err(AppError::validation_refused_with_facts(
+                refusal::SETTING_UNSUPPORTED,
+                "x265 cannot encode a picture with an odd width or height.",
+                facts,
+            ));
+        }
+        planned.pinned_encoder = pinned;
+        if let Some(crf) = ffmpeg.crf {
+            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.crf"))?;
+            let max = match encoder {
+                PlannedEncoder::X265 => 51,
+                PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => 63,
+                encoder if encoder.is_nvenc() => 63,
+                _ => return Err(unsupported("video.ffmpeg.crf")),
+            };
+            if crf > max {
+                return Err(unsupported("video.ffmpeg.crf"));
+            }
+            planned.quality = PlannedQuality::Factor { value: crf };
+        }
+        if let Some(preset) = ffmpeg.preset.as_deref() {
+            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.preset"))?;
+            planned.preset = Some(
+                parse_preset(encoder, preset).ok_or_else(|| unsupported("video.ffmpeg.preset"))?,
+            );
+        }
+        if let Some(grain) = ffmpeg.film_grain.filter(|grain| *grain > 0) {
+            if pinned.is_some_and(|encoder| encoder != PlannedEncoder::SvtAv1)
+                || settings.format != TranscodeVideoFormat::Av1
+                || settings.hardware == TranscodeHardware::GpuOnly
+            {
+                return Err(unsupported("video.ffmpeg.filmGrain"));
+            }
+            planned.film_grain = Some(grain);
+        }
+        planned.key_interval = ffmpeg.keyframe_interval;
+        for (set, name) in [
+            (ffmpeg.tune.is_some(), "video.ffmpeg.tune"),
+            (ffmpeg.pixel_format.is_some(), "video.ffmpeg.pixelFormat"),
+            (ffmpeg.tone_map.is_some(), "video.ffmpeg.toneMap"),
+            (ffmpeg.scaler.is_some(), "video.ffmpeg.scaler"),
+            (ffmpeg.deinterlace, "video.ffmpeg.deinterlace"),
+            (
+                ffmpeg.encoder_params.is_some(),
+                "video.ffmpeg.encoderParams",
+            ),
+            (ffmpeg.extra_args.is_some(), "video.ffmpeg.extraArgs"),
+        ] {
+            if set {
+                return Err(unsupported(name));
+            }
+        }
+    }
+    // 8-bit output is made by software encoders only.
+    if planned.bit_depth == PlannedBitDepth::Eight
+        && (settings.hardware == TranscodeHardware::GpuOnly
+            || planned
+                .pinned_encoder
+                .is_some_and(|encoder| !encoder.is_software()))
+    {
+        return Err(bit_depth_refused());
+    }
+    Ok(planned)
+}
+
+/// The bit depth the pass builder refuses, by its own guard code.
+fn bit_depth_refused() -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::SETTING_UNSUPPORTED,
+        "8-bit output is made only by a software encoder, of a picture that is not HDR.",
+        vec![
+            RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
+            RefusalFact::new(refusal::GUARD_FACT, command_codes::BIT_DEPTH),
+        ],
+    )
+}
+
+fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
+    match resolution {
+        TranscodeResolution::SameAsSource => None,
+        TranscodeResolution::P2160 => Some(2160),
+        TranscodeResolution::P1080 => Some(1080),
+        TranscodeResolution::P720 => Some(720),
+        TranscodeResolution::P480 => Some(480),
+    }
+}
+
+fn parse_preset(encoder: PlannedEncoder, value: &str) -> Option<PassPreset> {
+    let number = || value.trim_start_matches('p').parse::<u8>().ok();
+    match encoder {
+        PlannedEncoder::SvtAv1 => number()
+            .filter(|level| *level <= 13)
+            .map(|level| PassPreset::SvtAv1 { level }),
+        PlannedEncoder::Aom => number()
+            .filter(|level| *level <= 8)
+            .map(|cpu_used| PassPreset::Aom { cpu_used }),
+        PlannedEncoder::X265 => X265Preset::parse(value).map(|speed| PassPreset::X265 { speed }),
+        encoder if encoder.is_nvenc() => number()
+            .filter(|level| (1..=7).contains(level))
+            .map(|level| PassPreset::Nvenc { level }),
+        _ => None,
+    }
+}
+
+fn colour_of(stream: &StreamDetail) -> Option<PlannedColour> {
+    let colour = &stream.metadata.color;
+    let planned = PlannedColour {
+        primaries: match colour.primaries {
+            Some(1) => Some(PlannedPrimaries::Bt709),
+            Some(9) => Some(PlannedPrimaries::Bt2020),
+            _ => None,
+        },
+        transfer: match colour.transfer {
+            Some(1) => Some(PlannedTransfer::Bt709),
+            Some(16) => Some(PlannedTransfer::Smpte2084),
+            Some(18) => Some(PlannedTransfer::AribStdB67),
+            _ => None,
+        },
+        matrix: match colour.matrix {
+            Some(1) => Some(PlannedMatrix::Bt709),
+            Some(9) => Some(PlannedMatrix::Bt2020Nc),
+            _ => None,
+        },
+        range: colour.full_range.map(|full| {
+            if full {
+                PlannedRange::Pc
+            } else {
+                PlannedRange::Tv
+            }
+        }),
+    };
+    (planned != PlannedColour::default()).then_some(planned)
+}
+
+fn hdr_of(stream: &StreamDetail) -> Option<PlannedHdr> {
+    let colour = &stream.metadata.color;
+    let chroma = |x: Option<f64>, y: Option<f64>| -> Option<[u16; 2]> {
+        let scale = |v: f64| {
+            let scaled = (v * 50_000.0).round();
+            (0.0..=50_000.0).contains(&scaled).then_some(scaled as u16)
+        };
+        Some([scale(x?)?, scale(y?)?])
+    };
+    let mastering = colour.mastering_display.as_ref().and_then(|m| {
+        let luminance = |v: f64| {
+            let scaled = (v * 10_000.0).round();
+            (0.0..=1e8).contains(&scaled).then_some(scaled as u32)
+        };
+        let planned = PlannedMastering {
+            red: chroma(m.red_x, m.red_y)?,
+            green: chroma(m.green_x, m.green_y)?,
+            blue: chroma(m.blue_x, m.blue_y)?,
+            white: chroma(m.white_x, m.white_y)?,
+            max_luminance: luminance(m.max_luminance?)?,
+            min_luminance: luminance(m.min_luminance?)?,
+        };
+        (planned.max_luminance > 0 && planned.min_luminance < planned.max_luminance)
+            .then_some(planned)
+    });
+    let content_light = colour.content_light.as_ref().and_then(|light| {
+        Some([
+            u16::try_from(light.max_cll?).ok()?,
+            u16::try_from(light.max_fall?).ok()?,
+        ])
+    });
+    (mastering.is_some() || content_light.is_some()).then_some(PlannedHdr {
+        mastering,
+        content_light,
+    })
+}
+
+/// Whether an audio stream is lossless.
+fn is_lossless(stream: &StreamDetail) -> bool {
+    let Some(codec) = &stream.codec else {
+        return false;
+    };
+    let name = codec.as_str();
+    matches!(name, "truehd" | "flac" | "mlp" | "alac" | "wmalossless")
+        || name.starts_with("pcm_")
+        || (name == "dts"
+            && stream
+                .metadata
+                .profile
+                .as_deref()
+                .is_some_and(|profile| profile.contains("MA")))
+}
+
+fn is_opus(stream: &StreamDetail) -> bool {
+    stream
+        .codec
+        .as_ref()
+        .is_some_and(|codec| codec.as_str() == "opus")
+}
+
+/// Keep the audio tracks in `keep` and those whose language is not stated.
+/// When nothing is known to keep, or no track would remain, every track is
+/// kept: a transcode never writes a file without the source's audio.
+fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) {
+    if keep.is_empty() {
+        return;
+    }
+    let kept: Vec<(u32, &StreamDetail)> = audio
+        .iter()
+        .copied()
+        .filter(|(_, detail)| {
+            match detail
+                .language
+                .as_deref()
+                .and_then(crate::normalize_detected_audio_language_code)
+                .filter(|code| code != "und")
+            {
+                Some(code) => keep.iter().any(|language| *language == code),
+                None => true,
+            }
+        })
+        .collect();
+    if !kept.is_empty() {
+        *audio = kept;
+    }
+}
+
+/// Opus bounds, as the pass checks them.
+const OPUS_MAX_CHANNELS: u8 = 8;
+const OPUS_MIN_BPS: u32 = 6_000;
+const OPUS_MAX_BPS: u32 = 510_000;
+
+fn plan_audio(
+    settings: Option<&TranscodeAudio>,
+    source: &AnalysisDetails,
+    keep_languages: &[String],
+    tracks: &mut Vec<PlannedTrack>,
+) -> AppResult<()> {
+    let mut audio: Vec<(u32, &StreamDetail)> = source
+        .streams
+        .iter()
+        .enumerate()
+        .filter(|(_, stream)| stream.kind == StreamKind::Audio)
+        .filter_map(|(index, stream)| Some((u32::try_from(index).ok()?, stream)))
+        .collect();
+    let Some(settings) = settings else {
+        tracks.extend(audio.iter().map(|(stream, _)| PlannedTrack::copy(*stream)));
+        return Ok(());
+    };
+    if settings.format == TranscodeAudioFormat::Aac {
+        return Err(unsupported("audio.format"));
+    }
+    if settings.languages == TranscodeAudioLanguages::OriginalAndUser {
+        keep_audio_languages(&mut audio, keep_languages);
+    }
+    let mut total_bitrate_kbps = None;
+    if let Some(ffmpeg) = &settings.ffmpeg {
+        if ffmpeg
+            .encoder
+            .as_deref()
+            .is_some_and(|name| name != "libopus")
+        {
+            return Err(unsupported("audio.ffmpeg.encoder"));
+        }
+        total_bitrate_kbps = ffmpeg.bitrate_kbps;
+        for (set, name) in [
+            (ffmpeg.vbr.is_some(), "audio.ffmpeg.vbr"),
+            (
+                ffmpeg.frame_duration.is_some(),
+                "audio.ffmpeg.frameDuration",
+            ),
+            (ffmpeg.application.is_some(), "audio.ffmpeg.application"),
+            (ffmpeg.downmix.is_some(), "audio.ffmpeg.downmix"),
+            (ffmpeg.loudness.is_some(), "audio.ffmpeg.loudness"),
+            (ffmpeg.track_rule.is_some(), "audio.ffmpeg.trackRule"),
+            (ffmpeg.extra_args.is_some(), "audio.ffmpeg.extraArgs"),
+        ] {
+            if set {
+                return Err(unsupported(name));
+            }
+        }
+    }
+    let per_channel_kbps = u32::from(settings.bitrate_per_channel_kbps.unwrap_or(
+        match settings.quality_preset {
+            Some(TranscodeQualityPreset::Balanced) => 64,
+            Some(TranscodeQualityPreset::SmallFile) => 48,
+            Some(TranscodeQualityPreset::High) | None => 96,
+        },
+    ));
+    let opus = |stream: u32, detail: &StreamDetail, channels: TranscodeAudioChannels| {
+        let source_channels = detail
+            .channels
+            .and_then(|channels| u8::try_from(channels).ok())
+            .filter(|channels| *channels > 0)
+            .unwrap_or(2);
+        let channels = match channels {
+            TranscodeAudioChannels::Stereo => source_channels.min(2),
+            TranscodeAudioChannels::SameAsSource => source_channels,
+            TranscodeAudioChannels::Surround51 => source_channels.min(6),
+        }
+        .min(OPUS_MAX_CHANNELS);
+        let target = total_bitrate_kbps
+            .map(|kbps| u32::from(kbps) * 1000)
+            .unwrap_or(per_channel_kbps * 1000 * u32::from(channels));
+        // Re-encoding a lossy track at a higher rate than it has only
+        // spends bits on its artifacts.
+        let source_cap = (!is_lossless(detail))
+            .then(|| {
+                detail
+                    .metadata
+                    .bitrate_bps
+                    .or(detail.metadata.estimated_bitrate_bps)
+            })
+            .flatten()
+            .filter(|bps| *bps > 0)
+            .map(|bps| u32::try_from(bps).unwrap_or(u32::MAX));
+        let bits_per_second = source_cap
+            .map_or(target, |cap| target.min(cap))
+            .clamp(OPUS_MIN_BPS, OPUS_MAX_BPS);
+        PlannedTrack::Opus {
+            stream,
+            channels,
+            bits_per_second,
+            added: false,
+        }
+    };
+    match settings.action {
+        TranscodeAudioAction::ConvertEveryTrack => {
+            for (stream, detail) in &audio {
+                let keep = is_opus(detail)
+                    || (settings.lossless == TranscodeLosslessAudio::Keep && is_lossless(detail));
+                tracks.push(if keep {
+                    PlannedTrack::copy(*stream)
+                } else {
+                    opus(*stream, detail, settings.channels)
+                });
+            }
+        }
+        TranscodeAudioAction::AddStereoTrack => {
+            tracks.extend(audio.iter().map(|(stream, _)| PlannedTrack::copy(*stream)));
+            if let Some((stream, detail)) = stereo_source(&audio) {
+                let mut stereo = opus(stream, detail, TranscodeAudioChannels::Stereo);
+                if let PlannedTrack::Opus { added, .. } = &mut stereo {
+                    *added = true;
+                }
+                tracks.push(stereo);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether an audio track serves an audience beside the main programme:
+/// commentary, or a description for the visually impaired.
+fn is_aside(detail: &StreamDetail) -> bool {
+    detail.is_commentary() || detail.metadata.disposition.visual_impaired == Some(true)
+}
+
+fn audio_language(detail: &StreamDetail) -> Option<String> {
+    detail
+        .language
+        .as_deref()
+        .and_then(crate::normalize_detected_audio_language_code)
+        .filter(|code| code != "und")
+}
+
+fn channel_count(detail: &StreamDetail) -> Option<i32> {
+    detail.channels.filter(|channels| *channels > 0)
+}
+
+/// The kept track a stereo track is made from, or `None` when one would add
+/// nothing. The source is the default main-programme track, else the first;
+/// commentary and described-video tracks are used only when nothing else is
+/// kept. A source of two channels or fewer, or of an unknown count, has
+/// nothing to fold down. A stereo or mono main-programme track already kept
+/// in the source's language makes another one redundant, so a file this has
+/// run on gets no second stereo track when it runs again.
+fn stereo_source<'a>(audio: &[(u32, &'a StreamDetail)]) -> Option<(u32, &'a StreamDetail)> {
+    let main: Vec<(u32, &StreamDetail)> = audio
+        .iter()
+        .copied()
+        .filter(|(_, detail)| !is_aside(detail))
+        .collect();
+    let pool = if main.is_empty() { audio } else { &main };
+    let (stream, detail) = pool
+        .iter()
+        .copied()
+        .find(|(_, detail)| detail.is_default())
+        .or_else(|| pool.first().copied())?;
+    if channel_count(detail).is_none_or(|channels| channels <= 2) {
+        return None;
+    }
+    let language = audio_language(detail);
+    let has_stereo = pool.iter().any(|(_, other)| {
+        channel_count(other).is_some_and(|channels| channels <= 2)
+            && audio_language(other) == language
+    });
+    (!has_stereo).then_some((stream, detail))
+}
+
+/// Encoders a worker can run, as its check-in reports them.
+fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
+    let name = encoder.ffmpeg_name();
+    if encoder.is_software() {
+        !check_in.hardware_only
+            && check_in
+                .ffmpeg
+                .encoders
+                .iter()
+                .any(|offered| offered == name)
+    } else {
+        check_in
+            .hardware_encoders_passed
+            .iter()
+            .any(|passed| passed == name)
+    }
+}
+
+/// The bit depths each of a worker's video encoders writes, by ffmpeg name,
+/// as its capabilities list them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EncoderDepths(BTreeMap<String, Vec<u8>>);
+
+impl EncoderDepths {
+    pub fn from_capabilities(capabilities: &WorkerFfmpegCapabilities) -> Self {
+        Self(
+            capabilities
+                .video_encoders
+                .iter()
+                .map(|detail| (detail.name.clone(), detail.bit_depths.clone()))
+                .collect(),
+        )
+    }
+
+    fn writes(&self, encoder: PlannedEncoder, depth: u8) -> bool {
+        self.0
+            .get(encoder.ffmpeg_name())
+            .is_some_and(|depths| depths.contains(&depth))
+    }
+}
+
+/// The depth beyond 8 bits an encoder must list to run the video: 10 when
+/// the plan asks for it, or when it keeps a deeper source's depth.
+pub fn deep_depth_needed(video: &PlannedVideo) -> Option<u8> {
+    match video.bit_depth {
+        PlannedBitDepth::Ten => Some(10),
+        PlannedBitDepth::Source if video.source_bit_depth.is_some_and(|depth| depth > 8) => {
+            Some(10)
+        }
+        PlannedBitDepth::Source | PlannedBitDepth::Eight => None,
+    }
+}
+
+/// The encoder a worker would run the plan's video on, or `None` when it
+/// cannot run it. A plan with no video encode runs anywhere, except on a
+/// worker that takes hardware jobs only.
+///
+/// `depths` are what the worker's encoders list; a worker that reported
+/// none passes an empty set. `None` leaves the bit depth out of the choice,
+/// to tell a worker that lacks only the depth from one that cannot run the
+/// encoder at all.
+pub fn choose_encoder(
+    plan: &TranscodePlan,
+    check_in: &WorkerCheckIn,
+    depths: Option<&EncoderDepths>,
+) -> Option<Option<PlannedEncoder>> {
+    let Some(video) = &plan.video else {
+        return (!check_in.hardware_only).then_some(None);
+    };
+    let deep = deep_depth_needed(video);
+    // A hardware encoder's depths are the ones it wrote in the worker's
+    // probe, when the worker probes them; its listed depths otherwise.
+    let proven = |encoder: PlannedEncoder, depth: u8| {
+        check_in
+            .proven_depths
+            .as_ref()
+            .filter(|_| !encoder.is_software())
+            .map(|proven| {
+                proven
+                    .get(encoder.ffmpeg_name())
+                    .is_some_and(|depths| depths.contains(&depth))
+            })
+    };
+    let depth_fits = |encoder: PlannedEncoder| {
+        (video.bit_depth != PlannedBitDepth::Eight || encoder.is_software())
+            && match (deep, depths) {
+                (Some(depth), Some(depths)) => {
+                    proven(encoder, depth).unwrap_or_else(|| depths.writes(encoder, depth))
+                }
+                _ => true,
+            }
+    };
+    if let Some(pinned) = video.pinned_encoder {
+        return (worker_offers(check_in, pinned) && depth_fits(pinned)).then_some(Some(pinned));
+    }
+    let wanted = |encoder: &PlannedEncoder| {
+        encoder.format() == video.format
+            && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
+            && !(video.odd_size && *encoder == PlannedEncoder::X265)
+            && worker_offers(check_in, *encoder)
+            && depth_fits(*encoder)
+    };
+    let hardware = || {
+        PlannedEncoder::HARDWARE_ORDER
+            .into_iter()
+            .find(|encoder| wanted(encoder))
+    };
+    let software = || {
+        PlannedEncoder::SOFTWARE_ORDER
+            .into_iter()
+            .find(|encoder| wanted(encoder))
+    };
+    let chosen = match video.hardware {
+        TranscodeHardware::CpuOnly => software(),
+        TranscodeHardware::GpuOnly => hardware(),
+        TranscodeHardware::PreferGpu => hardware().or_else(software),
+    };
+    chosen.map(Some)
+}
+
+/// The pass for the plan on `encoder`, as [`choose_encoder`] picked it.
+pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
+    let video = plan
+        .video
+        .as_ref()
+        .zip(encoder)
+        .map(|(video, encoder)| PassVideo {
+            encoder,
+            rate: rate_for(video, encoder),
+            preset: video
+                .preset
+                .or_else(|| default_preset(encoder, video.effort)),
+            film_grain: video
+                .film_grain
+                .filter(|_| encoder == PlannedEncoder::SvtAv1),
+            key_interval: video.key_interval,
+            colour: video.colour,
+            hdr: video
+                .hdr
+                .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
+            bit_depth: video.bit_depth,
+            stream: Some(video.stream),
+        });
+    TranscodePass {
+        source_format: plan.source_format,
+        video,
+        tracks: plan.tracks.clone(),
+        attachments: plan.attachments > 0,
+        stream_ids: plan.stream_ids.clone(),
+    }
+}
+
+fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
+    fn by_effort<T>(effort: TranscodeEffort, slow: T, normal: T, fast: T) -> T {
+        match effort {
+            TranscodeEffort::Slow => slow,
+            TranscodeEffort::Normal => normal,
+            TranscodeEffort::Fast => fast,
+        }
+    }
+    let pick = |slow, normal, fast| by_effort::<u8>(effort, slow, normal, fast);
+    match encoder {
+        PlannedEncoder::SvtAv1 => Some(PassPreset::SvtAv1 {
+            level: pick(3, 4, 6),
+        }),
+        PlannedEncoder::Aom => Some(PassPreset::Aom {
+            cpu_used: pick(3, 4, 5),
+        }),
+        PlannedEncoder::X265 => Some(PassPreset::X265 {
+            speed: by_effort(
+                effort,
+                X265Preset::Slower,
+                X265Preset::Slow,
+                X265Preset::Medium,
+            ),
+        }),
+        encoder if encoder.is_nvenc() => Some(PassPreset::Nvenc {
+            level: pick(7, 6, 5),
+        }),
+        _ => None,
+    }
+}
+
+/// The quality on a 1 to 10 scale, from the named presets.
+fn scale_of(quality: PlannedQuality) -> Option<u8> {
+    match quality {
+        PlannedQuality::Preset { preset } => Some(match preset {
+            TranscodeQualityPreset::High => 8,
+            TranscodeQualityPreset::Balanced => 6,
+            TranscodeQualityPreset::SmallFile => 4,
+        }),
+        PlannedQuality::Scale { value } => Some(value.clamp(1, 10)),
+        PlannedQuality::Factor { .. } => None,
+    }
+}
+
+/// A rate factor from `best` (scale 10) to `worst` (scale 1).
+fn factor(scale: u8, best: u8, worst: u8) -> u8 {
+    let steps = u32::from(scale.clamp(1, 10) - 1);
+    let span = u32::from(worst - best);
+    worst - u8::try_from((span * steps + 4) / 9).unwrap_or(0)
+}
+
+fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder) -> PassRate {
+    if let PlannedQuality::Factor { value } = video.quality {
+        return if encoder.is_nvenc() {
+            PassRate::Cq { value }
+        } else {
+            PassRate::Crf { value }
+        };
+    }
+    let scale = scale_of(video.quality).unwrap_or(8);
+    match encoder {
+        PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => PassRate::Crf {
+            value: factor(scale, 18, 40),
+        },
+        PlannedEncoder::X265 => PassRate::Crf {
+            value: factor(scale, 16, 30),
+        },
+        PlannedEncoder::Av1Nvenc => PassRate::Cq {
+            value: factor(scale, 18, 40),
+        },
+        PlannedEncoder::HevcNvenc => PassRate::Cq {
+            value: factor(scale, 16, 34),
+        },
+        _ => PassRate::Bitrate {
+            bits_per_second: bitrate_for(video, encoder, scale),
+        },
+    }
+}
+
+/// A target bit rate for encoders that take only a bit rate: a share of the
+/// source's, more of it at higher quality, less for AV1. The 500 kbps floor
+/// never lifts the target above the source's own rate.
+fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 {
+    let share = 0.2 + 0.05 * f64::from(scale.clamp(1, 10));
+    let codec = if encoder.format() == TranscodeVideoFormat::Av1 {
+        0.85
+    } else {
+        1.0
+    };
+    let known = video
+        .source_bits_per_second
+        .filter(|bps| *bps > 0)
+        .map(|bps| bps as f64);
+    let source = known
+        .or_else(|| video.source_pixels.map(|pixels| pixels as f64 * 3.0))
+        .unwrap_or(8_000_000.0);
+    let floor = known.map_or(HARDWARE_FLOOR_BPS, |bps| bps.min(HARDWARE_FLOOR_BPS));
+    let target = (source * share * codec).max(floor);
+    known
+        .map_or(target, |bps| target.min(bps))
+        .min(f64::from(u32::MAX)) as u32
+}
+
+/// The least bit rate asked of an encoder that takes only a bit rate.
+const HARDWARE_FLOOR_BPS: f64 = 500_000.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_factors_run_from_best_to_worst_across_the_scale() {
+        assert_eq!(factor(10, 18, 40), 18);
+        assert_eq!(factor(1, 18, 40), 40);
+        assert!(factor(8, 18, 40) < factor(6, 18, 40));
+        assert!(factor(6, 18, 40) < factor(4, 18, 40));
+    }
+
+    #[test]
+    fn every_encoder_name_reads_back() {
+        for encoder in PlannedEncoder::ALL {
+            assert_eq!(
+                PlannedEncoder::from_ffmpeg_name(encoder.ffmpeg_name()),
+                Some(encoder)
+            );
+        }
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("libx264"), None);
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("h264_nvenc"), None);
+    }
+
+    fn profile(video: TranscodeVideo, audio: TranscodeAudio) -> TranscodeProfile {
+        TranscodeProfile {
+            id: "synthetic-profile".into(),
+            name: "Synthetic".into(),
+            encoder: TranscodeEncoder::RemoteWorker,
+            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+            video: Some(video),
+            audio: Some(audio),
+            revision: 1,
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    fn video_stream(bit_depth: Option<i32>) -> StreamDetail {
+        let mut stream = StreamDetail {
+            kind: StreamKind::Video,
+            codec: Some("hevc".into()),
+            width: Some(1920),
+            height: Some(1080),
+            ..Default::default()
+        };
+        stream.metadata.bit_depth = bit_depth;
+        stream
+    }
+
+    fn audio_stream(language: Option<&str>) -> StreamDetail {
+        StreamDetail {
+            kind: StreamKind::Audio,
+            codec: Some("aac".into()),
+            channels: Some(2),
+            language: language.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
+    fn source(streams: Vec<StreamDetail>) -> AnalysisDetails {
+        AnalysisDetails {
+            container_format: Some("matroska".into()),
+            streams,
+            ..Default::default()
+        }
+    }
+
+    fn intermediate_video() -> TranscodeVideo {
+        let mut video = crate::transcode_profiles::tests::simple_video();
+        video.quality_preset = None;
+        video.quality_scale = Some(7);
+        video.hdr = TranscodeHdr::Keep;
+        video
+    }
+
+    fn refused_setting(error: AppError) -> (Option<&'static str>, Vec<String>) {
+        let facts = error
+            .refusal_facts()
+            .iter()
+            .map(|fact| format!("{}={:?}", fact.key, fact.value))
+            .collect();
+        (error.validation_reason(), facts)
+    }
+
+    fn audio_streams_planned(plan: &TranscodePlan) -> Vec<u32> {
+        plan.tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus { stream, .. } => Some(*stream),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn original_and_preferred_keeps_those_languages_and_unlabelled_tracks() {
+        let mut audio = crate::transcode_profiles::tests::simple_audio();
+        audio.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let source = source(vec![
+            video_stream(Some(10)),
+            audio_stream(Some("ja")),
+            audio_stream(Some("eng")),
+            audio_stream(Some("fre")),
+            audio_stream(None),
+        ]);
+        let keep = vec!["jpn".to_string(), "eng".to_string()];
+        let plan = compose(
+            &profile(intermediate_video(), audio.clone()),
+            &source,
+            &keep,
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2, 4]);
+
+        // Every language is kept when the profile keeps all of them.
+        audio.languages = TranscodeAudioLanguages::All;
+        let plan = compose(
+            &profile(intermediate_video(), audio.clone()),
+            &source,
+            &keep,
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2, 3, 4]);
+
+        // A filter that would leave no audio keeps it all instead.
+        audio.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let only_french = source_with_languages(&[Some("fre"), Some("ger")]);
+        let plan = compose(
+            &profile(intermediate_video(), audio),
+            &only_french,
+            &["jpn".to_string()],
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2]);
+    }
+
+    fn source_with_languages(languages: &[Option<&str>]) -> AnalysisDetails {
+        let mut streams = vec![video_stream(Some(10))];
+        streams.extend(languages.iter().map(|language| audio_stream(*language)));
+        source(streams)
+    }
+
+    fn planned_depth(
+        depth: Option<i32>,
+        transfer: Option<u32>,
+        setting: TranscodeBitDepth,
+        hardware: TranscodeHardware,
+    ) -> AppResult<PlannedVideo> {
+        let mut video = intermediate_video();
+        video.bit_depth = setting;
+        video.hardware = hardware;
+        let mut stream = video_stream(depth);
+        stream.metadata.color.transfer = transfer;
+        compose(
+            &profile(video, crate::transcode_profiles::tests::simple_audio()),
+            &source(vec![stream, audio_stream(None)]),
+            &[],
+        )
+        .map(|plan| plan.video.expect("the plan encodes video"))
+    }
+
+    #[test]
+    fn every_bit_depth_plans_from_every_source_depth() {
+        use PlannedBitDepth as Out;
+        use TranscodeBitDepth as Set;
+        let cpu = TranscodeHardware::CpuOnly;
+        for (depth, setting, planned) in [
+            (Some(8), Set::Ten, Out::Ten),
+            (Some(10), Set::Ten, Out::Source),
+            (None, Set::Ten, Out::Ten),
+            (Some(8), Set::SameAsSource, Out::Source),
+            (Some(10), Set::SameAsSource, Out::Source),
+            (Some(8), Set::Eight, Out::Source),
+            (None, Set::Eight, Out::Source),
+        ] {
+            let video = planned_depth(depth, None, setting, cpu)
+                .unwrap_or_else(|error| panic!("{depth:?} {setting:?}: {error:?}"));
+            assert_eq!(video.bit_depth, planned, "{depth:?} {setting:?}");
+            assert_eq!(video.source_bit_depth, depth.map(|d| d as u8));
+        }
+        // A deeper SDR source is cut to 8 bits by a software encoder.
+        let video = planned_depth(Some(10), Some(1), Set::Eight, cpu).unwrap();
+        assert_eq!(video.bit_depth, Out::Eight);
+        let pass = resolve(
+            &TranscodePlan {
+                source_format: PlannedSourceFormat::Matroska,
+                video: Some(video),
+                tracks: Vec::new(),
+                attachments: 0,
+                stream_ids: BTreeMap::new(),
+                notices: Vec::new(),
+            },
+            Some(PlannedEncoder::SvtAv1),
+        );
+        assert_eq!(pass.video.unwrap().bit_depth, Out::Eight);
+    }
+
+    #[test]
+    fn eight_bit_output_is_refused_only_where_the_pass_builder_refuses_it() {
+        let refused = |result: AppResult<PlannedVideo>| {
+            let (reason, facts) = refused_setting(result.expect_err("refused"));
+            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+            assert!(
+                facts.iter().any(|fact| fact.contains("video.bitDepth")),
+                "{facts:?}"
+            );
+            assert!(
+                facts
+                    .iter()
+                    .any(|fact| fact.contains(command_codes::BIT_DEPTH)),
+                "{facts:?}"
+            );
+        };
+        // An HDR picture, or one not stated SDR, is not cut to 8 bits.
+        refused(planned_depth(
+            Some(10),
+            Some(16),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::CpuOnly,
+        ));
+        refused(planned_depth(
+            Some(10),
+            None,
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::CpuOnly,
+        ));
+        // Hardware encoders do not make 8-bit output.
+        refused(planned_depth(
+            Some(10),
+            Some(1),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::GpuOnly,
+        ));
+        // Preferring a GPU still plans: the choice falls to software.
+        let video = planned_depth(
+            Some(10),
+            Some(1),
+            TranscodeBitDepth::Eight,
+            TranscodeHardware::PreferGpu,
+        )
+        .unwrap();
+        assert_eq!(video.bit_depth, PlannedBitDepth::Eight);
+    }
+
+    fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {
+        let mut check_in = WorkerCheckIn::default();
+        check_in.ffmpeg.found = true;
+        check_in.ffmpeg.encoders = encoders.iter().map(|name| name.to_string()).collect();
+        check_in.hardware_encoders_passed = hardware.iter().map(|name| name.to_string()).collect();
+        check_in
+    }
+
+    fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {
+        EncoderDepths(
+            listed
+                .iter()
+                .map(|(name, depths)| (name.to_string(), depths.to_vec()))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn deep_output_needs_an_encoder_that_lists_ten_bits() {
+        let video = planned_depth(
+            Some(8),
+            None,
+            TranscodeBitDepth::Ten,
+            TranscodeHardware::PreferGpu,
+        )
+        .unwrap();
+        let plan = TranscodePlan {
+            source_format: PlannedSourceFormat::Matroska,
+            video: Some(video),
+            tracks: Vec::new(),
+            attachments: 0,
+            stream_ids: BTreeMap::new(),
+            notices: Vec::new(),
+        };
+        let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
+        // The hardware encoder lists only 8 bits, so the software one runs it.
+        let listed = depths(&[("libsvtav1", &[8, 10]), ("av1_nvenc", &[8])]);
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed)),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        // No encoder lists 10 bits, or the worker listed nothing: none runs it.
+        let eight_only = depths(&[("libsvtav1", &[8]), ("av1_nvenc", &[8])]);
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&eight_only)), None);
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&EncoderDepths::default())),
+            None
+        );
+        // Leaving the depth out tells that the encoder itself is offered.
+        assert_eq!(
+            choose_encoder(&plan, &check_in, None),
+            Some(Some(PlannedEncoder::Av1Nvenc))
+        );
+        assert_eq!(
+            resolve(&plan, Some(PlannedEncoder::SvtAv1))
+                .video
+                .unwrap()
+                .bit_depth,
+            PlannedBitDepth::Ten
+        );
+    }
+
+    #[test]
+    fn a_source_with_attachments_plans_to_carry_them() {
+        let attachment = scryer_media_types::Attachment {
+            id: "1".into(),
+            name: Some("synthetic.ttf".into()),
+            media_type: Some("font/ttf".into()),
+            size_bytes: 512,
+        };
+        let mut with_audio = source_with_languages(&[None]);
+        with_audio.attachments = vec![attachment.clone()];
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let plan = compose(&profile, &with_audio, &[]).unwrap();
+        assert_eq!(plan.attachments, 1);
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(pass.attachments);
+        assert_eq!(pass.video.as_ref().and_then(|video| video.stream), Some(0));
+        use scryer_transcode_command::fields;
+        assert!(pass.fields_used().contains(&fields::ATTACHMENTS));
+        let older = WorkerCheckIn::default();
+        assert!(!pass.read_by(&older));
+        let newer = WorkerCheckIn {
+            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            ..WorkerCheckIn::default()
+        };
+        assert!(pass.read_by(&newer));
+
+        // With no track beside the video there is no side stream to carry
+        // them, which the pass builder refuses.
+        let mut video_only = source(vec![video_stream(Some(10))]);
+        video_only.attachments = vec![attachment];
+        let mut no_audio = profile.clone();
+        no_audio.audio = None;
+        let error = compose(&no_audio, &video_only, &[]).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK)
+        );
+    }
+
+    #[test]
+    fn cover_art_is_kept_as_a_side_track() {
+        let mut cover = video_stream(Some(8));
+        cover.metadata.disposition.attached_picture = Some(true);
+        let with_cover = source(vec![video_stream(Some(10)), audio_stream(None), cover]);
+        let plan = compose(
+            &profile(
+                intermediate_video(),
+                crate::transcode_profiles::tests::simple_audio(),
+            ),
+            &with_cover,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(plan.video.as_ref().map(|video| video.stream), Some(0));
+        assert!(
+            plan.tracks
+                .iter()
+                .any(|track| matches!(track, PlannedTrack::Copy { stream: 2, .. })),
+            "{:?}",
+            plan.tracks
+        );
+    }
+
+    fn audio_track(language: &str, channels: i32) -> StreamDetail {
+        let mut stream = audio_stream(Some(language));
+        stream.codec = Some("ac3".into());
+        stream.channels = Some(channels);
+        stream
+    }
+
+    fn stereo_plan(audio: Vec<StreamDetail>) -> Vec<PlannedTrack> {
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        let mut streams = vec![video_stream(Some(10))];
+        streams.extend(audio);
+        compose(
+            &profile(intermediate_video(), settings),
+            &source(streams),
+            &[],
+        )
+        .unwrap()
+        .tracks
+    }
+
+    fn stereo_added(tracks: &[PlannedTrack]) -> Vec<(u32, u8)> {
+        tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus {
+                    stream, channels, ..
+                } => Some((*stream, *channels)),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_stereo_track_is_added_only_when_it_adds_something() {
+        // A surround main track with no stereo beside it gets one.
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![audio_track("eng", 6)])),
+            vec![(1, 2)]
+        );
+        // A stereo or mono track in that language already serves.
+        assert!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("eng", 2)
+            ]))
+            .is_empty()
+        );
+        assert!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("eng", 1)
+            ]))
+            .is_empty()
+        );
+        // One in another language does not.
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("fre", 2)
+            ])),
+            vec![(1, 2)]
+        );
+        // A mono or stereo main track has nothing to fold down.
+        assert!(stereo_added(&stereo_plan(vec![audio_track("eng", 1)])).is_empty());
+        assert!(stereo_added(&stereo_plan(vec![audio_track("eng", 2)])).is_empty());
+    }
+
+    #[test]
+    fn a_stereo_track_is_never_made_from_commentary_or_description_when_another_exists() {
+        let mut commentary = audio_track("eng", 6);
+        commentary.metadata.disposition.commentary = Some(true);
+        commentary.metadata.disposition.default = Some(true);
+        let mut described = audio_track("eng", 6);
+        described.metadata.disposition.visual_impaired = Some(true);
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![
+                commentary.clone(),
+                described.clone(),
+                audio_track("eng", 6),
+            ])),
+            vec![(3, 2)]
+        );
+        // A stereo commentary track does not stand in for the main one.
+        let mut stereo_commentary = audio_track("eng", 2);
+        stereo_commentary.metadata.disposition.commentary = Some(true);
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![audio_track("eng", 6), stereo_commentary])),
+            vec![(1, 2)]
+        );
+    }
+
+    fn opus_rates(tracks: &[PlannedTrack]) -> Vec<u32> {
+        tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus {
+                    bits_per_second, ..
+                } => Some(*bits_per_second),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn opus_never_exceeds_a_lossy_source_tracks_rate() {
+        let plan_of = |track: StreamDetail| {
+            compose(
+                &profile(
+                    intermediate_video(),
+                    crate::transcode_profiles::tests::simple_audio(),
+                ),
+                &source(vec![video_stream(Some(10)), track]),
+                &[],
+            )
+            .unwrap()
+            .tracks
+        };
+        let uncapped = opus_rates(&plan_of(audio_track("eng", 2)))[0];
+        // A lossy track below the planned rate caps it.
+        let mut thin = audio_track("eng", 2);
+        thin.metadata.bitrate_bps = Some(96_000);
+        assert!(uncapped > 96_000, "{uncapped}");
+        assert_eq!(opus_rates(&plan_of(thin)), vec![96_000]);
+        // So does an estimated rate.
+        let mut estimated = audio_track("eng", 2);
+        estimated.metadata.estimated_bitrate_bps = Some(80_000);
+        assert_eq!(opus_rates(&plan_of(estimated)), vec![80_000]);
+        // A rate above the plan's changes nothing.
+        let mut rich = audio_track("eng", 2);
+        rich.metadata.bitrate_bps = Some(640_000);
+        assert_eq!(opus_rates(&plan_of(rich)), vec![uncapped]);
+    }
+
+    #[test]
+    fn the_hardware_floor_never_lifts_the_rate_above_the_source() {
+        let video = |source_bits_per_second| PlannedVideo {
+            stream: 0,
+            format: TranscodeVideoFormat::Hevc,
+            hardware: TranscodeHardware::GpuOnly,
+            pinned_encoder: None,
+            quality: PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::SmallFile,
+            },
+            effort: TranscodeEffort::Normal,
+            preset: None,
+            film_grain: None,
+            key_interval: None,
+            source_bits_per_second,
+            source_pixels: None,
+            colour: None,
+            hdr: None,
+            bit_depth: PlannedBitDepth::Source,
+            source_bit_depth: None,
+            odd_size: false,
+        };
+        let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
+        // A low-rate source is not given more than it has.
+        assert_eq!(rate(Some(300_000)), 300_000);
+        // The floor still holds where the share would fall below it.
+        assert_eq!(rate(Some(1_500_000)), 500_000);
+        assert_eq!(rate(Some(20_000_000)), 5_000_000);
+        assert_eq!(rate(None), 2_000_000);
+    }
+
+    #[test]
+    fn side_tracks_keep_the_source_order() {
+        let subtitle = StreamDetail {
+            kind: StreamKind::Subtitle,
+            codec: Some("subrip".into()),
+            ..Default::default()
+        };
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![
+                video_stream(Some(10)),
+                audio_track("eng", 6),
+                subtitle.clone(),
+                audio_track("fre", 2),
+                subtitle,
+            ]),
+            &[],
+        )
+        .unwrap();
+        let order: Vec<(u32, bool)> = plan
+            .tracks
+            .iter()
+            .map(|track| (track.stream(), matches!(track, PlannedTrack::Opus { .. })))
+            .collect();
+        assert_eq!(
+            order,
+            vec![(1, false), (1, true), (2, false), (3, false), (4, false)]
+        );
+    }
+
+    #[test]
+    fn adding_a_stereo_track_again_adds_nothing() {
+        let mut main = audio_track("eng", 6);
+        main.metadata.disposition.default = Some(true);
+        assert_eq!(stereo_added(&stereo_plan(vec![main.clone()])), vec![(1, 2)]);
+        // The output: the surround track kept, then its stereo track in the
+        // same language, which ffmpeg copies the default flag onto.
+        let mut stereo = main.clone();
+        stereo.codec = Some("opus".into());
+        stereo.channels = Some(2);
+        assert!(stereo_added(&stereo_plan(vec![main, stereo])).is_empty());
+    }
+
+    #[test]
+    fn scaling_tone_mapping_and_tune_are_refused_by_setting() {
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        let mut scaled = intermediate_video();
+        scaled.resolution = TranscodeResolution::P720;
+        let mut tuned = intermediate_video();
+        tuned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+            tune: Some("grain".into()),
+            ..Default::default()
+        });
+        let mut tone_mapped = intermediate_video();
+        tone_mapped.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+            tone_map: Some("hable".into()),
+            ..Default::default()
+        });
+        for (video, setting) in [
+            (scaled, "video.resolution"),
+            (tuned, "video.ffmpeg.tune"),
+            (tone_mapped, "video.ffmpeg.toneMap"),
+        ] {
+            let error = compose(
+                &profile(video, audio.clone()),
+                &source(vec![video_stream(Some(10)), audio_stream(None)]),
+                &[],
+            )
+            .unwrap_err();
+            let (reason, facts) = refused_setting(error);
+            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+            assert!(facts.iter().any(|fact| fact.contains(setting)), "{facts:?}");
+        }
+    }
+
+    fn subtitle_stream(codec: &str) -> StreamDetail {
+        StreamDetail {
+            kind: StreamKind::Subtitle,
+            codec: Some(codec.into()),
+            ..Default::default()
+        }
+    }
+
+    fn plan_with(streams: Vec<StreamDetail>) -> AppResult<TranscodePlan> {
+        compose(
+            &profile(
+                intermediate_video(),
+                crate::transcode_profiles::tests::simple_audio(),
+            ),
+            &source(streams),
+            &[],
+        )
+    }
+
+    #[test]
+    fn subtitles_are_copied_converted_to_srt_or_refused_by_codec() {
+        let plan = plan_with(vec![
+            video_stream(Some(10)),
+            audio_stream(None),
+            subtitle_stream("subrip"),
+            subtitle_stream("hdmv_pgs_subtitle"),
+            subtitle_stream("mov_text"),
+        ])
+        .unwrap();
+        let subtitles: Vec<(u32, PlannedSubtitleAction)> = plan
+            .tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Copy {
+                    stream,
+                    subtitle: Some(subtitle),
+                } => Some((*stream, subtitle.action)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            subtitles,
+            vec![
+                (2, PlannedSubtitleAction::Copy),
+                (3, PlannedSubtitleAction::Copy),
+                (4, PlannedSubtitleAction::Srt),
+            ]
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(
+            pass.fields_used()
+                .contains(&scryer_transcode_command::fields::SUBTITLE)
+        );
+
+        for codec in ["ttml", "dvb_teletext", "synthetic_unknown"] {
+            let error = plan_with(vec![
+                video_stream(Some(10)),
+                audio_stream(None),
+                subtitle_stream(codec),
+            ])
+            .unwrap_err();
+            let (reason, facts) = refused_setting(error);
+            assert_eq!(reason, Some(refusal::SUBTITLE_UNSUPPORTED), "{codec}");
+            assert!(
+                facts.iter().any(|fact| fact.starts_with("stream=")),
+                "{facts:?}"
+            );
+            assert!(
+                facts.iter().any(|fact| fact.starts_with("codec=")),
+                "{facts:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn mp4_and_mpegts_streams_are_named_by_their_container_id() {
+        let mut streams = vec![video_stream(Some(10)), audio_stream(None)];
+        streams[0].metadata.id = Some("1".into());
+        streams[1].metadata.id = Some("2".into());
+        let mut mp4 = source(streams.clone());
+        mp4.container_format = Some("mp4".into());
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let plan = compose(&profile, &mp4, &[]).unwrap();
+        assert_eq!(plan.stream_ids, BTreeMap::from([(0, 1), (1, 2)]));
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(
+            pass.fields_used()
+                .contains(&scryer_transcode_command::fields::STREAM_ID)
+        );
+
+        // MPEG-TS also widens the probe.
+        let mut ts = source(streams.clone());
+        ts.container_format = Some("mpegts".into());
+        let plan = compose(&profile, &ts, &[]).unwrap();
+        let used = resolve(&plan, Some(PlannedEncoder::SvtAv1)).fields_used();
+        assert!(used.contains(&scryer_transcode_command::fields::PROBE));
+
+        // Matroska stays positional, and so does a source missing an id.
+        let plan = compose(&profile, &source(streams.clone()), &[]).unwrap();
+        assert!(plan.stream_ids.is_empty());
+        let mut partial = streams;
+        partial[1].metadata.id = None;
+        let mut mp4 = source(partial);
+        mp4.container_format = Some("mp4".into());
+        assert!(compose(&profile, &mp4, &[]).unwrap().stream_ids.is_empty());
+    }
+
+    #[test]
+    fn only_the_added_stereo_track_is_marked_added() {
+        let tracks = stereo_plan(vec![audio_track("eng", 6)]);
+        let added: Vec<(u32, bool)> = tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus { stream, added, .. } => Some((*stream, *added)),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect();
+        assert_eq!(added, vec![(1, true)]);
+    }
+
+    #[test]
+    fn x265_is_never_chosen_for_an_odd_sized_picture() {
+        let mut odd = video_stream(Some(10));
+        odd.width = Some(1919);
+        let mut hevc = intermediate_video();
+        hevc.format = TranscodeVideoFormat::Hevc;
+        hevc.hardware = TranscodeHardware::CpuOnly;
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        let plan = compose(
+            &profile(hevc.clone(), audio.clone()),
+            &source(vec![odd.clone(), audio_stream(None)]),
+            &[],
+        )
+        .unwrap();
+        assert!(plan.video.as_ref().unwrap().odd_size);
+        let check_in = check_in_offering(&["libx265"], &[]);
+        assert_eq!(choose_encoder(&plan, &check_in, None), None);
+
+        // Pinned, it is refused with the size.
+        let mut pinned = hevc;
+        pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+            encoder: Some("libx265".into()),
+            ..Default::default()
+        });
+        let error = compose(
+            &profile(pinned, audio),
+            &source(vec![odd, audio_stream(None)]),
+            &[],
+        )
+        .unwrap_err();
+        let (reason, facts) = refused_setting(error);
+        assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+        assert!(facts.iter().any(|fact| fact.contains("1919")), "{facts:?}");
+    }
+
+    #[test]
+    fn a_png_cover_is_left_out_with_a_notice() {
+        let mut cover = video_stream(Some(8));
+        cover.codec = Some("png".into());
+        cover.metadata.disposition.attached_picture = Some(true);
+        let plan = plan_with(vec![video_stream(Some(10)), audio_stream(None), cover]).unwrap();
+        assert!(plan.tracks.iter().all(|track| track.stream() != 2));
+        assert_eq!(
+            plan.notices,
+            vec![PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2")]
+        );
+    }
+
+    #[test]
+    fn a_hardware_encoders_proven_depths_outrank_its_listed_ones() {
+        let video = planned_depth(
+            Some(8),
+            None,
+            TranscodeBitDepth::Ten,
+            TranscodeHardware::GpuOnly,
+        )
+        .unwrap();
+        let plan = TranscodePlan {
+            source_format: PlannedSourceFormat::Matroska,
+            video: Some(video),
+            tracks: Vec::new(),
+            attachments: 0,
+            stream_ids: BTreeMap::new(),
+            notices: Vec::new(),
+        };
+        let listed_ten = depths(&[("av1_vaapi", &[8, 10])]);
+        let listed_eight = depths(&[("av1_vaapi", &[8])]);
+        let mut check_in = check_in_offering(&["av1_vaapi"], &["av1_vaapi"]);
+        // Listed depths stand for a worker that proves none.
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed_ten)),
+            Some(Some(PlannedEncoder::Av1Vaapi))
+        );
+        // A probe that wrote only 8 bits overrules a listed 10.
+        check_in.proven_depths = Some(BTreeMap::from([("av1_vaapi".into(), vec![8])]));
+        assert_eq!(choose_encoder(&plan, &check_in, Some(&listed_ten)), None);
+        // A probe that wrote 10 bits qualifies an encoder that lists only 8.
+        check_in.proven_depths = Some(BTreeMap::from([("av1_vaapi".into(), vec![8, 10])]));
+        assert_eq!(
+            choose_encoder(&plan, &check_in, Some(&listed_eight)),
+            Some(Some(PlannedEncoder::Av1Vaapi))
+        );
+    }
+
+    #[test]
+    fn an_encode_notes_what_it_drops_from_the_source() {
+        let mut picture = video_stream(Some(10));
+        picture.metadata.id = Some("0".into());
+        picture.metadata.hdr.hdr10plus = Some(true);
+        picture.metadata.hdr.pq = Some(true);
+        picture.metadata.hdr.hdr10 = Some(true);
+        picture.metadata.color.transfer = Some(16);
+        picture.metadata.field_order = Some("top_first".into());
+        let mut with_captions = source(vec![picture, audio_stream(None)]);
+        with_captions.caption_services = vec![scryer_media_types::CaptionService {
+            stream_id: "0".into(),
+            standard: "CEA-608".into(),
+            service_number: Some(1),
+            language: None,
+        }];
+        let plan = compose(
+            &profile(
+                intermediate_video(),
+                crate::transcode_profiles::tests::simple_audio(),
+            ),
+            &with_captions,
+            &[],
+        )
+        .unwrap();
+        let codes: Vec<&str> = plan.notices.iter().map(|n| n.code.as_str()).collect();
+        assert_eq!(
+            codes,
+            vec![
+                notice::LOSES_HDR10_PLUS,
+                notice::LOSES_EMBEDDED_CAPTIONS,
+                notice::INTERLACED_SOURCE,
+                notice::HDR_COLOUR_INCOMPLETE,
+            ]
+        );
+        assert_eq!(plan.notices[1].facts[0].values, vec!["CEA-608".to_string()]);
+        assert_eq!(
+            plan.notices[3].facts[0].values,
+            vec!["primaries".to_string(), "matrix".to_string()]
+        );
+
+        // Copying the video keeps all of it: nothing is noted.
+        let mut copy = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        copy.video = None;
+        assert!(
+            compose(&copy, &with_captions, &[])
+                .unwrap()
+                .notices
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_run_on_an_encoder_given_no_hdr_metadata_is_noted() {
+        let mut picture = video_stream(Some(10));
+        picture.metadata.hdr.pq = Some(true);
+        picture.metadata.hdr.hdr10 = Some(true);
+        picture.metadata.color.primaries = Some(9);
+        picture.metadata.color.transfer = Some(16);
+        picture.metadata.color.matrix = Some(9);
+        picture.metadata.color.content_light = Some(scryer_media_types::ContentLight {
+            max_cll: Some(1000),
+            max_fall: Some(400),
+        });
+        let mut plan = plan_with(vec![picture, audio_stream(None)]).unwrap();
+        assert!(
+            plan.video.as_ref().unwrap().hdr.is_some(),
+            "{:?}",
+            plan.video
+        );
+        note_encoder(&mut plan, Some(PlannedEncoder::Av1Nvenc));
+        assert_eq!(
+            plan.notices,
+            vec![
+                PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+                    .with(notice::ENCODER_FACT, "av1_nvenc")
+            ]
+        );
+        // The next run on a software encoder carries it, and the note goes.
+        note_encoder(&mut plan, Some(PlannedEncoder::SvtAv1));
+        assert!(plan.notices.is_empty());
+    }
+}

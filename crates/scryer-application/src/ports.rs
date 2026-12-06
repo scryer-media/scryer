@@ -9223,6 +9223,16 @@ pub enum LifecycleSearchJobRunCreation {
 pub trait JobRunRepository: Send + Sync {
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Create many runs in one write, each keeping the id it names. Returned
+    /// in the order given. Stores without a batch path create them one by one.
+    async fn create_job_runs(&self, runs: &[JobRunRecord]) -> AppResult<Vec<JobRunRecord>> {
+        let mut created = Vec::with_capacity(runs.len());
+        for run in runs {
+            created.push(self.create_job_run(run).await?);
+        }
+        Ok(created)
+    }
+
     /// Accept an idempotent job and its encrypted private input atomically.
     async fn accept_private_job(
         &self,
@@ -9283,6 +9293,46 @@ pub trait JobRunRepository: Send + Sync {
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Set the status of a run that has not ended, as a cancel, pause or
+    /// resume does. Returns false, writing nothing, when the run has ended or
+    /// does not exist. A cancelling run stays cancelling: only `Cancelling`
+    /// is written over it.
+    async fn update_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> AppResult<bool> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(false);
+        };
+        if run.status.is_terminal()
+            || (run.status == JobRunStatus::Cancelling && status != JobRunStatus::Cancelling)
+        {
+            return Ok(false);
+        }
+        run.status = status;
+        self.update_job_run(&run).await?;
+        Ok(true)
+    }
+
+    /// Store a run's typed progress, leaving everything else as it is. Does
+    /// nothing once the run has ended.
+    async fn update_job_run_progress(
+        &self,
+        run_id: &str,
+        progress: &crate::JobRunProgress,
+    ) -> AppResult<()> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(());
+        };
+        if run.status.is_terminal() {
+            return Ok(());
+        }
+        run.activity.progress = progress.clone();
+        self.update_job_run(&run).await?;
+        Ok(())
+    }
+
     async fn get_job_run(&self, run_id: &str) -> AppResult<Option<JobRunRecord>>;
 
     async fn list_job_runs(
@@ -9297,6 +9347,27 @@ pub trait JobRunRepository: Send + Sync {
         actor_user_id: &str,
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
+
+    /// One page of job runs, newest first, that `filter` keeps and that
+    /// started before the `before` run (its start time and id). A database
+    /// store pages in SQL; this default is for in-memory stores.
+    async fn list_job_run_history(
+        &self,
+        filter: &crate::JobRunHistoryFilter,
+        before: Option<(DateTime<Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let mut runs = self.list_job_runs(filter.job_key, usize::MAX).await?;
+        runs.retain(|run| {
+            filter.matches(run)
+                && before.as_ref().is_none_or(|(started_at, id)| {
+                    (run.started_at, run.id.as_str()) < (*started_at, id.as_str())
+                })
+        });
+        runs.sort_by(|left, right| (right.started_at, &right.id).cmp(&(left.started_at, &left.id)));
+        runs.truncate(limit);
+        Ok(runs)
+    }
 
     /// Newest runs of `job_key` whose operation type is exactly
     /// `operation_type`, such as one user-defined job's runs.
@@ -11444,6 +11515,44 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<bool> {
         let _ = (expected, analysis);
         Ok(false)
+    }
+
+    /// [`Self::update_media_file_analysis_if_unchanged`] for a file the scan
+    /// found replaced in place by an encode: `source`, the row as it was, is
+    /// recorded in the same write as the new analysis, unless the file already
+    /// has a source.
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        let _ = (expected, analysis, source);
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// Record what a media file was produced from. A file that already has a
+    /// source keeps it, so an encode of an encode stays judged by the
+    /// original; returns whether this call recorded the source.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        let _ = source;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// The recorded sources of the given media files; a file without one is
+    /// left out.
+    async fn list_media_file_sources(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileSource>> {
+        let _ = file_ids;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
     }
 
     /// Keep an unsuccessful attempt separate from the last successful analysis.

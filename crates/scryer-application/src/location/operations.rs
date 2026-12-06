@@ -54,8 +54,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, JobRunStartedEventData,
-    LibraryPermission, MediaFacet, Title, User,
+    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, LibraryPermission,
+    MediaFacet, Title, User,
 };
 
 use crate::disk::{Disk, EntryKind};
@@ -438,6 +438,7 @@ impl AppUseCase {
                 &operation_id,
                 titles_total,
                 LocationJobRunActor::Confirmed(actor),
+                true,
             )
             .await?;
 
@@ -540,6 +541,19 @@ impl AppUseCase {
             .await;
             return Err(error);
         }
+        // A cancel of the run that came before the operation row existed
+        // found nothing to cancel; carry it to the operation now.
+        if self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .control_entry(&job_run.id)
+            .await
+            .is_some_and(|entry| entry.is_cancel_requested())
+        {
+            self.cancel_location_operation_unchecked(&operation.id)
+                .await?;
+        }
 
         self.runtime.library.location_runners.transfers.changed();
         if dispatch {
@@ -567,6 +581,18 @@ impl AppUseCase {
             })?;
         self.require_location_operation_permission(actor, &operation)
             .await?;
+        if let Some(job_run_id) = operation.job_run_id.as_deref() {
+            self.mark_job_run_cancel_requested(job_run_id).await;
+        }
+        self.cancel_location_operation_unchecked(operation_id).await
+    }
+
+    /// Cancel for a caller that already checked permission: the `cancelJobRun`
+    /// hook of an operation's run, and [`Self::cancel_location_operation`].
+    pub(super) async fn cancel_location_operation_unchecked(
+        &self,
+        operation_id: &str,
+    ) -> AppResult<bool> {
         let requested = self
             .services
             .library
@@ -1048,6 +1074,7 @@ impl AppUseCase {
                 operation_id,
                 operation.counters.titles_total,
                 LocationJobRunActor::Resumed(operation.initiated_by_user_id.clone()),
+                true,
             )
             .await?;
         self.point_location_operation_at_job_run(operation_id, &job_run)
@@ -1484,17 +1511,28 @@ impl AppUseCase {
     }
 
     /// Open the run one execution of a location operation reports through.
+    ///
+    /// A `cancellable` run cancels the operation through `cancelJobRun`, the
+    /// same way `cancelLocationOperation` does.
     pub(super) async fn open_location_operation_job_run(
         &self,
         operation_id: &str,
         titles_total: i64,
         actor: LocationJobRunActor<'_>,
+        cancellable: bool,
     ) -> AppResult<crate::JobRunRecord> {
+        let hooks = cancellable.then(|| {
+            std::sync::Arc::new(LocationOperationCancel {
+                app: self.clone(),
+                operation_id: operation_id.to_string(),
+            }) as std::sync::Arc<dyn crate::JobRunControlHooks>
+        });
         self.open_location_job_run(
             operation_id,
             titles_total,
             actor,
             format!("location_operation:{operation_id}"),
+            hooks,
         )
         .await
     }
@@ -1505,16 +1543,18 @@ impl AppUseCase {
         titles_total: i64,
         actor: LocationJobRunActor<'_>,
         operation_type: String,
+        cancel_hooks: Option<std::sync::Arc<dyn crate::JobRunControlHooks>>,
     ) -> AppResult<crate::JobRunRecord> {
-        let now = chrono::Utc::now();
-        let mut run = crate::JobRunRecord {
-            id: scryer_domain::Id::new().0,
-            job_key: crate::JobKey::LocationOperation,
-            operation_type,
-            status: crate::JobRunStatus::Running,
-            trigger_source: actor.trigger_source(),
-            actor_user_id: actor.actor_user_id(),
-            progress_json: serde_json::to_string(&serde_json::json!({
+        let mut registration = crate::JobRunRegistration::new(
+            crate::JobKey::LocationOperation,
+            actor.trigger_source(),
+            actor.event_actor(),
+        )
+        .operation_type(operation_type)
+        .owner(actor.actor_user_id())
+        .initial_status(crate::JobRunStatus::Running)
+        .progress_json(
+            serde_json::to_string(&serde_json::json!({
                 "status": crate::JobRunStatus::Running.as_str(),
                 "phase": "queued",
                 "operationId": operation_id,
@@ -1522,33 +1562,15 @@ impl AppUseCase {
                 "titlesProcessed": 0,
             }))
             .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(crate::JobRun::from_record(&run, None))
-            .await;
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
-                actor.event_actor(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        );
+        if let Some(hooks) = cancel_hooks {
+            registration = registration.cancel_hooks(hooks);
+        }
+        let handle = self.register_job_run(registration).await?;
+        let run = handle.record().clone();
+        // The operation's durable state ends this run, through the close
+        // functions below, including after a restart.
+        handle.release();
         Ok(run)
     }
 
@@ -4054,4 +4076,20 @@ pub fn is_catalog_only(plan: &LocationPlan) -> bool {
 /// stamp (FR-043).
 pub fn verification_depth(plan: &LocationPlan) -> VerificationDepth {
     plan.verification.depth
+}
+
+/// Cancels a location operation for its run's `cancelJobRun`.
+struct LocationOperationCancel {
+    app: AppUseCase,
+    operation_id: String,
+}
+
+#[async_trait::async_trait]
+impl crate::JobRunControlHooks for LocationOperationCancel {
+    async fn cancel(&self) -> AppResult<()> {
+        self.app
+            .cancel_location_operation_unchecked(&self.operation_id)
+            .await
+            .map(|_| ())
+    }
 }

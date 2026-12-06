@@ -1086,3 +1086,56 @@ mod tests {
         assert_eq!(payload.tunnel_keepalive_seconds, None);
     }
 }
+
+#[cfg(test)]
+mod media_file_source_tests {
+    use super::{from_media_file_source, from_title_media_file};
+    use crate::types::MediaFileSourceKindValue;
+    use scryer_application::{
+        MediaFileAnalysis, MediaFileSourceFacts, MediaFileSourceKind, TitleMediaFile, VideoCodec,
+    };
+
+    #[test]
+    fn a_media_file_carries_the_facts_of_the_file_it_was_made_from() {
+        let source_row = TitleMediaFile {
+            id: "source-file".into(),
+            file_path: "/data/movies/Sample.Film.2026.1080p.BluRay.REMUX-SYNTH.mkv".into(),
+            size_bytes: 30_000,
+            quality_label: Some("1080p".into()),
+            release_group: Some("SYNTH".into()),
+            video_codec_parsed: Some(VideoCodec::H264),
+            acquisition_score: Some(1_234),
+            created_at: "2026-01-02T03:04:05Z".into(),
+            ..Default::default()
+        };
+        let mut facts = MediaFileSourceFacts::of(&source_row, MediaFileSourceKind::ExternalEncode);
+        facts.analysis = Some(MediaFileAnalysis {
+            video_codec: Some(VideoCodec::H264),
+            video_height: Some(1080),
+            duration_seconds: Some(5_400),
+            ..Default::default()
+        });
+
+        let plain = from_title_media_file(source_row.clone());
+        assert!(plain.source.is_none());
+
+        let encode = from_title_media_file(TitleMediaFile {
+            id: "encoded-file".into(),
+            size_bytes: 9_000,
+            source: Some(Box::new(facts)),
+            ..source_row
+        });
+        let payload = from_media_file_source(encode.source.as_deref().expect("source carried"));
+        assert!(payload.kind == MediaFileSourceKindValue::ExternalEncode);
+        assert_eq!(i64::from(payload.size_bytes), 30_000);
+        assert_eq!(payload.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(payload.quality_label.as_deref(), Some("1080p"));
+        assert_eq!(payload.acquisition_score, Some(1_234));
+        assert_eq!(
+            payload.video_codec.as_deref(),
+            Some(VideoCodec::H264.to_string().as_str())
+        );
+        assert_eq!(payload.video_height, Some(1080));
+        assert_eq!(payload.duration_seconds, Some(5_400));
+    }
+}

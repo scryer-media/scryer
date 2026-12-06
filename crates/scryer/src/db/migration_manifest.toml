@@ -4917,3 +4917,190 @@ kind = "sql"
 file = "postgres/migrations/0392_title_search_compact_term.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 393
+description = "media file sources"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0393_media_file_sources.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0393_media_file_sources.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 394
+description = "transcode profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0394_transcode_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0394_transcode_profiles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 395
+description = "transcode workers"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0395_transcode_workers.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0395_transcode_workers.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 396
+description = "job run activity"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0396_job_run_activity.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0396_job_run_activity.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 397
+description = "job run trigger index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_job_run_trigger_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_job_run_trigger_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 398
+description = "transcode worker link"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_transcode_worker_link.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_transcode_worker_link.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 399
+description = "transcode worker parked jobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_transcode_worker_parked_jobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_transcode_worker_parked_jobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "transcode worker capabilities"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_transcode_worker_capabilities.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_transcode_worker_capabilities.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 401
+description = "transcode jobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_transcode_jobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_transcode_jobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 402
+description = "transcode executors"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0402_transcode_executors.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0402_transcode_executors.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 403
+description = "transcode ssh host probes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0403_transcode_ssh_host_probes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0403_transcode_ssh_host_probes.sql"
+engine = "postgres"
+scope = "all"

@@ -2212,6 +2212,7 @@ fn scoped_media_file(
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         },
         title_role: crate::MediaFileRole::Primary,
         episode_ids: episode_ids

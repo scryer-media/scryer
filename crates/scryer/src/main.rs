@@ -224,6 +224,41 @@ fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
 }
 
+/// Listen for transcode workers when the link is configured. A setting or
+/// bind failure is logged and leaves the link off; Scryer runs without it.
+async fn start_transcode_link(
+    link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
+    app_use_case: &AppUseCase,
+    restore: &Arc<scryer_application::RestoreCoordinator>,
+) {
+    let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
+        Ok(Some(config)) => config,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                variable = error.variable(),
+                %error,
+                "the transcode worker link is off: its setting is invalid"
+            );
+            return;
+        }
+    };
+    let serving = match link.start(app_use_case.clone(), &config).await {
+        Ok(serving) => serving,
+        Err(error) => {
+            tracing::warn!(%error, "the transcode worker link is off");
+            return;
+        }
+    };
+    let shutdown = restore.shutdown_workers.child_token();
+    restore.spawn_worker(async move {
+        tokio::select! {
+            _ = shutdown.cancelled() => {}
+            _ = serving => {}
+        }
+    });
+}
+
 fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
     let restore = app_use_case.restore_coordinator().clone();
     restore.spawn_worker(async move {
@@ -1848,8 +1883,19 @@ async fn bootstrap_application(
                 uuid::Uuid::new_v4().to_string()
             }
         };
+    // The port transcode workers dial: built before the services, which end
+    // a revoked worker's connections through it, and started once the use
+    // cases exist. Jobs upload their pieces into its scratch folder.
+    let transcode_link = Arc::new(
+        scryer_interface_transcode_link::TranscodeLink::new()
+            .with_scratch(datastore.transcode_scratch_dir()),
+    );
     let services = datastore
         .app_services_builder(indexer_client, download_client)
+        .with_transcode_worker_connections(transcode_link.clone())
+        .with_transcode_assembler(Arc::new(
+            scryer_interface_transcode_link::MatroskaJoinAssembler,
+        ))
         .with_runtime_environment(
             compiled_binary_lane(),
             data_dir.clone(),
@@ -2000,6 +2046,8 @@ async fn bootstrap_application(
     {
         let source_repository = app_use_case.image_proxy_repository();
         let source_flush_shutdown = restore_workers.shutdown_workers.child_token();
+        let services = app_use_case.service_tracker();
+        services.register(scryer_application::ServiceKey::ImageCache);
         restore_workers.spawn_worker(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -2015,6 +2063,11 @@ async fn bootstrap_application(
                     _ = interval.tick() => {
                         if let Err(error) = source_repository.flush_image_proxy_sources().await {
                             tracing::warn!(error = %error, "periodic image proxy source flush failed");
+                            services.failing(
+                                scryer_application::ServiceKey::ImageCache,
+                                &error.to_string(),
+                                None,
+                            );
                         }
                     }
                 }
@@ -2022,14 +2075,46 @@ async fn bootstrap_application(
         });
     }
     {
+        // The newest transcode worker release, looked up only while a worker
+        // is registered and at most once per freshness period. Lists read the
+        // kept answer and never look it up themselves.
+        let release_app = app_use_case.clone();
+        let release_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_mins(30));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = release_shutdown.cancelled() => break,
+                    _ = interval.tick() => release_app.refresh_transcode_worker_release().await,
+                }
+            }
+        });
+    }
+    start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+    {
+        // Waits on its wake, so it does nothing while no job is open.
+        let dispatch_app = app_use_case.clone();
+        let dispatch_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            dispatch_app
+                .run_transcode_dispatcher(dispatch_shutdown)
+                .await;
+        });
+    }
+    {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
+            let services = maintenance_app.service_tracker();
+            let key = scryer_application::ServiceKey::ImageCache;
             // The boot pass runs here rather than ahead of serving; requests
             // for cached images wait on the cache lock while it runs.
+            services.busy(key);
             run_image_cache_maintenance(&maintenance_app, runtime.clone(), &maintenance_shutdown)
                 .await;
+            services.finished(key, None);
             let mut interval = tokio::time::interval(std::time::Duration::from_hours(6));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             interval.tick().await;
@@ -2037,9 +2122,11 @@ async fn bootstrap_application(
                 tokio::select! {
                     _ = maintenance_shutdown.cancelled() => break,
                     _ = interval.tick() => {
+                        services.busy(key);
                         run_image_cache_maintenance(
                             &maintenance_app, runtime.clone(), &maintenance_shutdown,
                         ).await;
+                        services.finished(key, None);
                     }
                 }
             }
@@ -2485,6 +2572,7 @@ async fn bootstrap_application(
     ));
     restore_workers.spawn_worker(runtime_health::start_runtime_health_monitor(
         datastore.datastore(),
+        app_use_case.service_tracker(),
         restore_workers.shutdown_workers.child_token(),
     ));
     restore_workers.spawn_worker(start_notification_dispatcher(
@@ -2647,7 +2735,12 @@ async fn bootstrap_application(
         host: Arc::new(diagnostics_routes::DiagnosticsHost {
             process: diagnostics_process,
             log_ring_buffer: log_ring_buffer.clone(),
-            metrics: metrics_handle.clone(),
+            metrics: metrics_handle
+                .clone()
+                .map(|handle| metrics_setup::ScryerMetrics {
+                    handle,
+                    workers: app_use_case.transcode_worker_metrics(),
+                }),
             installation: application_upgrade_assessment,
             data_dir: data_dir.clone(),
             listening: bind.listening,
@@ -2741,7 +2834,10 @@ async fn bootstrap_application(
             "/metrics",
             get(metrics_setup::metrics_endpoint).with_state(metrics_setup::MetricsRouteState {
                 auth: auth_state.clone(),
-                handle: handle.clone(),
+                handle: metrics_setup::ScryerMetrics {
+                    handle: handle.clone(),
+                    workers: app_use_case.transcode_worker_metrics(),
+                },
             }),
         );
     }

@@ -1263,6 +1263,7 @@ fn acquisition_search_state_for_status(status: JobRunStatus, cancelled: bool) ->
         JobRunStatus::Completed => "completed",
         JobRunStatus::Failed => "failed",
         JobRunStatus::Warning => "completed",
+        JobRunStatus::Cancelled => "cancelled",
         _ => "running",
     }
 }
@@ -1482,6 +1483,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(
@@ -1544,21 +1546,16 @@ impl AppUseCase {
             return Ok(existing);
         }
         run = self.services.events.job_runs.create_job_run(&run).await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
+        let handle = self
+            .attach_job_run(
+                run.clone(),
+                crate::AttachedControls::new(DomainEventActor::from(actor)).cancellable(),
+                false,
+            )
             .await;
         drop(start_guard);
-
-        let cancellation = tokio_util::sync::CancellationToken::new();
-        self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .insert(run.id.clone(), cancellation.clone());
+        let run_payload = self.registered_run_payload(&handle).await;
+        let cancellation = handle.cancellation();
 
         let actor_event = DomainEventActor::from(actor);
         let _ = self
@@ -1579,6 +1576,7 @@ impl AppUseCase {
         // Tracked by the restore coordinator so a restore waits for the
         // search instead of replacing the database under it.
         self.restore_coordinator().spawn_task(async move {
+            let run_handle = handle;
             // A panic inside the search is caught here, so it still ends the
             // job run and releases its cancellation entry instead of leaving
             // the run listed as running.
@@ -1638,6 +1636,8 @@ impl AppUseCase {
                 )
                 .await;
             }
+            // The search stored its own end.
+            run_handle.release();
         });
 
         Ok(run_payload)
@@ -1737,6 +1737,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: job_run_id,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(
@@ -1800,31 +1801,17 @@ impl AppUseCase {
             LifecycleSearchJobRunCreation::Created { run, receipt } => (*run, receipt),
         };
 
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&run, None))
-            .await;
-        let cancellation = tokio_util::sync::CancellationToken::new();
-        self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .insert(run.id.clone(), cancellation.clone());
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
+        // The row was created with its receipt in one step, so the run is
+        // attached rather than registered.
+        let handle = self
+            .attach_job_run(
+                run.clone(),
+                crate::AttachedControls::new(actor_event.clone()).cancellable(),
+                true,
+            )
             .await;
+        let cancellation = handle.cancellation();
         let app = self.clone();
         let actor = actor.clone();
         tokio::spawn(async move {
@@ -1837,6 +1824,8 @@ impl AppUseCase {
                 search_guard,
             )
             .await;
+            // The search stored its own end.
+            handle.release();
         });
         Ok(receipt)
     }
@@ -1846,23 +1835,27 @@ impl AppUseCase {
     pub async fn resume_interrupted_lifecycle_searches(&self) -> AppResult<Vec<String>> {
         let runs = self.services.events.job_runs.list_active_job_runs().await?;
         let mut reserved = Vec::new();
-        {
-            let mut tokens = self
-                .runtime
-                .acquisition
-                .acquisition_search_cancellation_tokens
-                .lock()
-                .await;
-            for run in runs {
-                if run.job_key == JobKey::AcquisitionSearch
-                    && run
-                        .operation_type
-                        .starts_with("maintenance_acquisition_search:")
-                    && !run.status.is_terminal()
-                    && !tokens.contains_key(&run.id)
+        for run in runs {
+            if run.job_key == JobKey::AcquisitionSearch
+                && run
+                    .operation_type
+                    .starts_with("maintenance_acquisition_search:")
+                && !run.status.is_terminal()
+            {
+                // The run's controls reserve it: a run that already has them
+                // is being searched, and a cancel during recovery reaches it.
+                let cancellation = tokio_util::sync::CancellationToken::new();
+                let entry = crate::jobs::definitions::JobRunControlEntry::cancellable(
+                    run.actor_user_id.clone(),
+                    cancellation.clone(),
+                );
+                if self
+                    .runtime
+                    .jobs
+                    .job_run_tracker
+                    .reserve_controls(&run.id, entry)
+                    .await
                 {
-                    let cancellation = tokio_util::sync::CancellationToken::new();
-                    tokens.insert(run.id.clone(), cancellation.clone());
                     reserved.push((run, cancellation));
                 }
             }
@@ -2012,11 +2005,10 @@ impl AppUseCase {
                     }
                     Ok(None) => {
                         app.runtime
-                            .acquisition
-                            .acquisition_search_cancellation_tokens
-                            .lock()
-                            .await
-                            .remove(&run.id);
+                            .jobs
+                            .job_run_tracker
+                            .release_controls(&run.id)
+                            .await;
                     }
                     Err(error) => {
                         run.status = JobRunStatus::Failed;
@@ -2034,11 +2026,10 @@ impl AppUseCase {
                             .upsert_active_run(JobRun::from_record(&run, None))
                             .await;
                         app.runtime
-                            .acquisition
-                            .acquisition_search_cancellation_tokens
-                            .lock()
-                            .await
-                            .remove(&run.id);
+                            .jobs
+                            .job_run_tracker
+                            .release_controls(&run.id)
+                            .await;
                     }
                 }
             }
@@ -3025,12 +3016,12 @@ impl AppUseCase {
             }
         }
 
+        // Also when the end could not be stored: the run no longer runs.
         self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .remove(&run.id);
+            .jobs
+            .job_run_tracker
+            .release_controls(&run.id)
+            .await;
     }
 
     /// The current state of an interactive acquisition-search job,
@@ -3075,26 +3066,13 @@ impl AppUseCase {
     }
 
     /// Cancel a running interactive acquisition-search job. Requires
-    /// `ManageSystemSettings` (the jobs surface); signals the job's cancellation
-    /// token so it stops between scopes. Returns whether a running job was signalled.
+    /// `ManageSystemSettings` (the jobs surface); cancels the run the way
+    /// `cancelJobRun` does, so it stops between scopes. Returns whether a
+    /// running job was signalled.
     pub async fn cancel_acquisition_search(&self, actor: &User, run_id: &str) -> AppResult<bool> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let token = self
-            .runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .get(run_id)
-            .cloned();
-        match token {
-            Some(token) => {
-                token.cancel();
-                Ok(true)
-            }
-            None => Ok(false),
-        }
+        self.request_job_run_cancel(run_id).await
     }
 }
 

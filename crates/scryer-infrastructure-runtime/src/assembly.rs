@@ -158,6 +158,11 @@ impl DatastoreConfig {
         self.data_dir.join("backups")
     }
 
+    /// Where transcode jobs keep their pieces and joined output.
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.data_dir.join("transcode-scratch")
+    }
+
     pub fn scripts_dir(&self) -> PathBuf {
         let dir = self.data_dir.join("scripts");
         std::path::absolute(&dir).unwrap_or(dir)
@@ -1222,6 +1227,10 @@ impl DatastoreAssembly {
         self.config.backup_dir()
     }
 
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.config.transcode_scratch_dir()
+    }
+
     pub fn scripts_dir(&self) -> PathBuf {
         self.config.scripts_dir()
     }
@@ -1478,6 +1487,52 @@ impl DatastoreAssembly {
 
     pub fn delay_profiles(&self) -> Arc<dyn scryer_application::DelayProfileRepository> {
         Arc::new(crate::DelayProfileStore::new(self.datastore()))
+    }
+
+    pub fn transcode_profiles(
+        &self,
+    ) -> Arc<dyn scryer_application::transcode_profiles::TranscodeProfileRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_profile_store::TranscodeProfileStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_workers(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::workers::TranscodeWorkerRepository> {
+        // The link identity seed is kept under the master key.
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                self.datastore(),
+            )
+            .with_encryption_key(encryption_key),
+        )
+    }
+
+    pub fn transcode_jobs(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::jobs::TranscodeJobRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_executors(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::executors::TranscodeExecutorRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_executor_store::TranscodeExecutorStore::new(
+                self.datastore(),
+            ),
+        )
     }
 
     pub fn seeding_profiles(&self) -> Arc<dyn scryer_application::SeedingProfileRepository> {
@@ -1778,6 +1833,11 @@ impl DatastoreAssembly {
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -1917,6 +1977,11 @@ impl DatastoreAssembly {
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.

@@ -1076,6 +1076,63 @@ pub struct TitleMediaFilePayload {
     /// Indexer listing facts frozen when the release was grabbed, or null when
     /// the file was not grabbed by Scryer or the stored snapshot is unreadable.
     pub release_listing: Option<ReleaseListingPayload>,
+    /// What the file was produced from, as that file's row held it; read with the row.
+    #[graphql(skip)]
+    pub source: Option<Box<scryer_application::MediaFileSourceFacts>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// How a media file came to be produced from another file.
+pub enum MediaFileSourceKindValue {
+    /// An encode Scryer ran from a transcode profile.
+    Transcode,
+    /// A file a library scan found replaced in place by an encode Scryer did not run.
+    ExternalEncode,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The file a media file was produced from, as its row held it when the encode
+/// was recorded. The upgrade ladder judges the encode by these facts.
+pub struct MediaFileSourcePayload {
+    /// How the file was produced from this source.
+    pub kind: MediaFileSourceKindValue,
+    /// Where the source file lived.
+    pub file_path: String,
+    /// Source file size in bytes.
+    pub size_bytes: Long,
+    /// Human-readable quality label of the source, or null when unknown.
+    pub quality_label: Option<String>,
+    /// Parsed resolution label of the source, or null when unavailable.
+    pub resolution: Option<String>,
+    /// Parsed scene or release name of the source, or null when unavailable.
+    pub scene_name: Option<String>,
+    /// Parsed release group of the source, or null when unavailable.
+    pub release_group: Option<String>,
+    /// Parsed source type, such as a disc or web source, or null when unavailable.
+    pub source_type: Option<String>,
+    /// Parsed video codec label of the source, or null when unavailable.
+    pub video_codec_parsed: Option<String>,
+    /// Parsed audio codec label of the source, or null when unavailable.
+    pub audio_codec_parsed: Option<String>,
+    /// Parsed edition label of the source, or null when unavailable.
+    pub edition: Option<String>,
+    /// Release title that was grabbed for the source, or null when not recorded.
+    pub grabbed_release_title: Option<String>,
+    /// Indexer or provider that supplied the source's release, or null when unknown.
+    pub indexer_source: Option<String>,
+    /// Release identity hash of the source, or null when unavailable.
+    pub release_hash: Option<String>,
+    /// Acquisition score of the source, or null when not scored.
+    pub acquisition_score: Option<i32>,
+    /// Video codec the source's analysis reported, or null when it had no analysis.
+    pub video_codec: Option<String>,
+    /// Source video width in pixels, or null when it had no analysis.
+    pub video_width: Option<i32>,
+    /// Source video height in pixels, or null when it had no analysis.
+    pub video_height: Option<i32>,
+    /// Source duration in seconds, or null when it had no analysis.
+    pub duration_seconds: Option<i32>,
 }
 
 #[derive(SimpleObject, Clone)]

@@ -76,6 +76,8 @@ pub async fn start_background_download_delete_poller(
         recovery_interval_seconds = DOWNLOAD_DELETE_STALE_RECOVERY_SECONDS,
         "download delete poller started"
     );
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::DownloadDeletes);
     let wake = app.runtime.acquisition.download_delete_wake.clone();
     let recovery_interval =
         std::time::Duration::from_secs(DOWNLOAD_DELETE_STALE_RECOVERY_SECONDS.unsigned_abs());
@@ -94,6 +96,15 @@ pub async fn start_background_download_delete_poller(
         }
 
         let had_error = run_pending_delete_commands(&app, &worker).await;
+        if had_error {
+            services.failing(
+                crate::ServiceKey::DownloadDeletes,
+                "a queued removal failed and will be retried",
+                None,
+            );
+        } else {
+            services.idle(crate::ServiceKey::DownloadDeletes, None);
+        }
 
         // Idle: nothing is read again until a delete is queued or the next
         // stale-command recovery is due. A failed pass retries on the old cadence.

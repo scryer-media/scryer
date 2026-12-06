@@ -730,14 +730,18 @@ pub async fn start_storage_capacity_sampler(
 ) {
     info!("storage capacity sampler started");
     let capacity = app.runtime.health.storage_capacity.clone();
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::StorageCapacity);
     loop {
         match app.storage_capacity_roots().await {
             Ok(roots) => {
                 capacity.set_roots(&roots);
                 capacity.sample_roots().await;
+                services.idle(crate::ServiceKey::StorageCapacity, None);
             }
             Err(error) => {
                 warn!(error = %error, "storage capacity sampler could not read library roots");
+                services.failing(crate::ServiceKey::StorageCapacity, &error.to_string(), None);
             }
         }
         tokio::select! {

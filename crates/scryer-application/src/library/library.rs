@@ -40,9 +40,7 @@ use crate::library_scan_unmatched::{
 use crate::settings::settings::{
     effective_scan_roots_from_root_folders, root_folder_entries_from_library_roots,
 };
-use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, JobRunStartedEventData,
-};
+use scryer_domain::{DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData};
 use tracing::{debug, warn};
 
 const LIBRARY_SCAN_MOVIE_BATCH_SIZE: usize = 32;
@@ -1210,50 +1208,34 @@ impl AppUseCase {
                 )
             })?;
 
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            id: Id::new().0,
-            job_key: JobKey::LibraryDeletion,
-            operation_type: format!("library_deletion:{}", library.id),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&LibraryDeletionProgress {
-                status: JobRunStatus::Running.as_str(),
-                phase: LIBRARY_DELETION_PHASE_QUEUED,
-                library_id: &library.id,
-                total: 0,
-                processed: 0,
-            })
-            .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
-        let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event,
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: the delete has no point where stopping leaves
+        // less behind than finishing.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::LibraryDeletion,
+                    JobTriggerSource::Manual,
+                    DomainEventActor::from(actor),
+                )
+                .operation_type(format!("library_deletion:{}", library.id))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&LibraryDeletionProgress {
+                        status: JobRunStatus::Running.as_str(),
+                        phase: LIBRARY_DELETION_PHASE_QUEUED,
+                        library_id: &library.id,
+                        total: 0,
+                        processed: 0,
+                    })
+                    .ok(),
+                ),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();
@@ -1688,7 +1670,11 @@ impl AppUseCase {
                     "library scan session is not cancelable",
                 )
             })?;
-        token.cancel();
+        // A scan a job run started shares the run's token; cancel through the
+        // run so it shows as cancelling. Other scans have only the token.
+        if !self.request_job_run_cancel(session_id).await? {
+            token.cancel();
+        }
 
         Ok(CancelLibraryScanResult {
             session_id: session_id.to_string(),

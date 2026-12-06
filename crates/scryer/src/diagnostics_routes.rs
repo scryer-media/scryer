@@ -58,7 +58,7 @@ pub(crate) struct DiagnosticsProcessFacts {
 pub(crate) struct DiagnosticsHost {
     pub process: DiagnosticsProcessFacts,
     pub log_ring_buffer: LogRingBuffer,
-    pub metrics: Option<metrics_exporter_prometheus::PrometheusHandle>,
+    pub metrics: Option<crate::metrics_setup::ScryerMetrics>,
     pub installation: InstallationAssessment,
     pub data_dir: PathBuf,
     pub listening: SocketAddr,

@@ -43,6 +43,8 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
+    "crates/scryer-matroska-join",
+    "crates/scryer-interface-transcode-link",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -97,9 +99,25 @@ fixedbitset = "0.5"
 # location-operation copies. `ffi`/`panic-handler` (default) are for the crate's
 # C shared library and are deliberately off.
 crc-turbo = { version = "1.11", default-features = false, features = ["std"] }
+# Content digests of joined and source tracks in transcode verification.
+blake3 = "1.8"
 # The built-in MCP endpoint: a stateless Streamable HTTP server only. Tool
 # definitions are written by hand, so the derive macros are not needed.
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
+
+# Local override: proxy-tunnels' unreleased remote command and remote forward
+# support, from a sibling checkout. Remove this block once a release tag
+# carries it and `scryer-tunnel` above names that tag.
+[patch."https://github.com/scryer-media/proxy-tunnels.git"]
+proxy-tunnels = { path = "../../../proxy-tunnels/.worktrees/ssh-exec" }
+
+# Local override: the worker link's mapped-source fields and the shared
+# ffmpeg listing parser, unreleased, from a sibling checkout. Remove this
+# block once a commit carries them and the pins in
+# `scryer-interface-transcode-link` name it.
+[patch."https://github.com/scryer-media/scryer-transcode.git"]
+scryer-transcode-command = { path = "../../../scryer-transcode/.worktrees/mapped-storage/crates/command" }
+scryer-transcode-link = { path = "../../../scryer-transcode/.worktrees/mapped-storage/crates/link" }
 
 [profile.release]
 lto = "fat"

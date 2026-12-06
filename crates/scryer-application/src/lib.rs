@@ -11,6 +11,9 @@ mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
 pub mod diagnostics;
+/// Read a media file's analysis with the probe Scryer analyses files with.
+#[cfg(feature = "runtime-media-analysis")]
+pub use mediaprobe::probe as probe_media_file;
 mod discovery;
 pub mod disk;
 pub use discovery::{
@@ -118,6 +121,7 @@ mod library_scan_unmatched;
 pub mod lifecycle_claims;
 pub mod lists;
 pub mod media_file_profile_move_refusal;
+pub mod media_file_source;
 pub use lists::{ListPluginProvider, ListProviderClient, NullListPluginProvider};
 pub mod lifecycle_rules;
 pub mod location;
@@ -195,6 +199,8 @@ pub mod title_folder_keys;
 pub mod title_folder_repair;
 pub mod title_folder_rules;
 pub use title_folder_keys::{ExpectedTitleFolder, TitleFolderWrite};
+pub mod transcode_profiles;
+pub mod transcoding;
 mod types;
 pub mod upstream_scheduler;
 pub mod url_redaction;
@@ -356,6 +362,7 @@ pub use services::{
     PluginInstallState, RuntimeFeature, RuntimePerformanceClass, RuntimePerformanceSnapshot,
     describe_download_queue_metrics,
 };
+pub use transcoding::workers::metrics::describe_transcode_link_metrics;
 pub use types::canonicalize_jellyfin_user_id;
 pub use upstream_scheduler::{
     AccountQuotaKey, AdmissionReason, DeferralReason, EstimatedCost, ExpectedValueHint,
@@ -556,6 +563,7 @@ pub use media::language::{
     normalize_detected_subtitle_languages, normalize_known_audio_language_code,
     normalize_metadata_language_code, normalize_search_language_code, normalize_search_languages,
 };
+pub use media_file_source::{MediaFileSource, MediaFileSourceFacts, MediaFileSourceKind};
 pub use media_requests::snapshot::{
     MEDIA_REQUEST_SNAPSHOT_SCHEMA_VERSION, MediaRequestMetadataSnapshot,
     MediaRequestMetadataSnapshotExt,
@@ -613,6 +621,7 @@ pub use security::restore_job::{
     RESTORE_JOB_FILENAME, RestoreCoordinator, RestoreJobKind, RestoreJobPhase, RestoreJobStatus,
     read_restore_job,
 };
+pub use security::restore_run::RestoreRun;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DownloadClientRoutingSettingsEntry,
@@ -668,11 +677,15 @@ pub use indexer_requests::{
     IndexerRequestTally, newznab_call_label,
 };
 pub use jobs::definitions::{
-    JobCategory, JobDefinition, JobKey, JobRun, JobRunRecord, JobRunStatus, JobRunTracker,
-    JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
+    JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
+    JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunQueueSlot,
+    JobRunRecord, JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunTracker,
+    JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
     LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
     LibraryProbeSignature,
 };
+pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
+pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
     PolicyDeleteAuthorization,

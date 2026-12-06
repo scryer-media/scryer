@@ -700,8 +700,10 @@ impl AppUseCase {
                             &preview_context,
                         )
                     };
+                    // The facts shown are the ones scored: an encode's source.
+                    let ladder = file.ladder_view();
                     let listing = ListingFacts::grabbed_from_json(
-                        file.release_listing_json.as_deref(),
+                        ladder.release_listing_json.as_deref(),
                     );
                     Ok(ScoredSubject {
                         release_name: stored_file_release_name(&file),
@@ -712,8 +714,8 @@ impl AppUseCase {
                             &preview_context,
                         ),
                         size_bytes: Some(crate::canonical_scoring::size_basis_bytes(
-                            file.size_bytes,
-                            file.announced_size_bytes,
+                            ladder.size_bytes,
+                            ladder.announced_size_bytes,
                         )),
                         listing: listing.as_ref().map(RuleSetTestListingFacts::from_facts),
                         preview,

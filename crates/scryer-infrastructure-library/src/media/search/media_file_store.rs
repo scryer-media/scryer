@@ -1358,33 +1358,10 @@ impl MediaFileStore {
             return Ok(Vec::new());
         }
 
-        let dialect = dialect_for_datastore(&self.datastore);
-        let placeholders = placeholders(title_ids.len());
-        let normalized_quality = normalized_quality_expression("media_files");
-        let quality_rank = quality_rank_expression("media_files");
-        let sql = format!(
-            "SELECT title_id, quality_tier
-             FROM (
-                SELECT media_files.title_id AS title_id,
-                       {normalized_quality} AS quality_tier,
-                       ROW_NUMBER() OVER (
-                          PARTITION BY media_files.title_id
-                          ORDER BY CASE WHEN media_files.role = 'primary' THEN 0 ELSE 1 END ASC,
-                                   CASE WHEN media_files.role = 'primary' THEN -({quality_rank}) ELSE {quality_rank} END ASC,
-                                   media_files.created_at DESC,
-                                   media_files.id DESC
-                       ) AS quality_row
-                  FROM media_files
-                 WHERE media_files.title_id IN ({placeholders})
-                   AND {}
-                   AND media_files.profile_slot = ''
-                   AND media_files.role IN ('primary', 'additional')
-                   AND media_files.scan_status <> 'review_required'
-                   AND {normalized_quality} IS NOT NULL
-             ) ranked
-             WHERE quality_row = 1
-               AND quality_tier IS NOT NULL",
-            live_media_file_predicate(dialect, "media_files")
+        let sql = title_quality_summaries_sql(
+            dialect_for_datastore(&self.datastore),
+            DISPLAYED_QUALITY,
+            title_ids.len(),
         );
         let args = title_ids
             .iter()
@@ -1411,34 +1388,10 @@ impl MediaFileStore {
             return Ok(Vec::new());
         }
 
-        let placeholders = placeholders(title_ids.len());
-        let dialect = dialect_for_datastore(&self.datastore);
-        let resolution_expression = normalized_quality_expression("media_files");
-        let audio_codec_expression = "COALESCE(NULLIF(TRIM(media_files.audio_codec_parsed), ''), NULLIF(TRIM(media_files.audio_codec), ''))";
-        let hdr_expression = "NULLIF(TRIM(media_files.video_hdr_format), '')";
-        let sql = format!(
-            "SELECT title_id, resolution, hdr_format, audio_codec
-             FROM (
-                SELECT media_files.title_id AS title_id,
-                       {resolution_expression} AS resolution,
-                       {hdr_expression} AS hdr_format,
-                       {audio_codec_expression} AS audio_codec,
-                       ROW_NUMBER() OVER (
-                          PARTITION BY media_files.title_id
-                          ORDER BY CASE WHEN media_files.size_bytes > 0 THEN media_files.size_bytes ELSE 0 END DESC,
-                                   media_files.created_at DESC,
-                                   media_files.id DESC
-                       ) AS media_row
-                  FROM media_files
-                  JOIN titles ON titles.id = media_files.title_id
-                 WHERE media_files.title_id IN ({placeholders})
-                   AND titles.facet = 'movie'
-                   AND {}
-                   AND media_files.profile_slot = ''
-                   AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
-             ) ranked
-             WHERE media_row = 1",
-            live_media_file_predicate(dialect, "media_files")
+        let sql = title_movie_media_summaries_sql(
+            dialect_for_datastore(&self.datastore),
+            DISPLAYED_QUALITY,
+            title_ids.len(),
         );
         let args = title_ids
             .iter()
@@ -2180,17 +2133,13 @@ impl MediaFileRepository for MediaFileStore {
         title_id: &str,
     ) -> AppResult<Vec<scryer_application::MediaFileCutoffSummary>> {
         let dialect = dialect_for_datastore(&self.datastore);
-        let sql = format!(
-            "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
-                    mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
-                    mf.quality_id, mf.resolution, mf.created_at, mf.profile_slot
-             FROM media_files mf
-             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
-             WHERE mf.title_id = {{}} AND {}
-               AND COALESCE(fem.role, mf.role) = 'primary'
-             ORDER BY mf.created_at DESC",
-            series_movie_link_ids_aggregate(dialect),
-            live_media_file_predicate(dialect, "mf")
+        // A file produced from another meets or misses its cutoff by its source.
+        let sql = primary_file_cutoffs_sql(
+            dialect,
+            QualityFacts::Ranked {
+                alias: "mf",
+                source: "mfs",
+            },
         );
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
@@ -2619,8 +2568,11 @@ impl MediaFileRepository for MediaFileStore {
         }
 
         let dialect = dialect_for_datastore(&self.datastore);
-        let normalized_quality = normalized_quality_expression("media_files");
-        let quality_rank = quality_rank_expression("media_files");
+        // A file produced from another ranks by its source, as scoring judges it.
+        let ranked = QualityFacts::Ranked {
+            alias: "media_files",
+            source: "mfs",
+        };
         // Each ranked group (an episode, or a movie title, under one quality
         // profile) belongs to one title, so a chunk by title never splits one.
         // Each quality profile's best primary file is its own row: one
@@ -2628,40 +2580,7 @@ impl MediaFileRepository for MediaFileStore {
         let (title_ids, per_statement) = self.title_id_statements(title_ids);
         let mut summaries = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
-            let placeholders = placeholders(chunk.len());
-            let sql = format!(
-                "SELECT title_id, episode_id, season_number, episode_number, quality_tier, profile_slot
-                 FROM (
-                    SELECT media_files.title_id AS title_id,
-                           media_files.profile_slot AS profile_slot,
-                           fem.episode_id AS episode_id,
-                           e.season_number AS season_number,
-                           e.episode_number AS episode_number,
-                           {normalized_quality} AS quality_tier,
-                           ROW_NUMBER() OVER (
-                              PARTITION BY CASE
-                                  WHEN fem.episode_id IS NOT NULL THEN fem.episode_id
-                                  ELSE {}
-                              END, media_files.profile_slot
-                              ORDER BY {quality_rank} DESC,
-                                       media_files.created_at DESC,
-                                       media_files.id DESC
-                           ) AS quality_row
-                      FROM media_files
-                      LEFT JOIN file_episode_map fem ON fem.file_id = media_files.id
-                      LEFT JOIN episodes e ON e.id = fem.episode_id
-                     WHERE media_files.title_id IN ({placeholders})
-                       AND {}
-                       AND media_files.role = 'primary'
-                       AND {normalized_quality} IS NOT NULL
-                       AND (fem.episode_id IS NULL OR {})
-                 ) ranked
-                 WHERE quality_row = 1
-                   AND quality_tier IS NOT NULL",
-                title_partition_fallback(dialect, "media_files.title_id"),
-                live_media_file_predicate(dialect, "media_files"),
-                bool_column_is_true(dialect, "e.monitored")
-            );
+            let sql = cutoff_unmet_quality_sql(dialect, ranked, chunk.len());
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
                 summaries.push(CutoffUnmetQualitySummary {
@@ -3015,83 +2934,60 @@ impl MediaFileRepository for MediaFileStore {
         expected: &TitleMediaFile,
         analysis: MediaFileAnalysis,
     ) -> AppResult<bool> {
-        let disc_links = analysis
-            .details
-            .disc
-            .as_ref()
-            .map(|disc| {
-                let mut ids = std::collections::BTreeSet::new();
-                for mapping in &disc.selection.episode_mappings {
-                    if mapping.episode_ids.len() != 1
-                        || !disc.titles.iter().any(|title| {
-                            (title.id == mapping.disc_title_id
-                                || title.aliases.contains(&mapping.disc_title_id))
-                                && title.report.status == scryer_media_types::ProbeStatus::Complete
-                        })
-                    {
-                        return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_INVALID,
-                            "invalid or incomplete disc episode mapping",
-                        ));
-                    }
-                    for id in &mapping.episode_ids {
-                        if !ids.insert(id.clone()) {
-                            return Err(AppError::validation_refused(
-                                crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_DUPLICATE,
-                                "duplicate disc episode mapping",
-                            ));
-                        }
-                    }
-                }
-                Ok(ids.into_iter().collect::<Vec<_>>())
-            })
-            .transpose()?;
+        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, None).await
+    }
+
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &scryer_application::MediaFileSource,
+    ) -> AppResult<bool> {
+        let source_args = media_file_source_insert_args(&self.datastore, source)?;
+        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, Some(source_args))
+            .await
+    }
+
+    async fn record_media_file_source(
+        &self,
+        source: &scryer_application::MediaFileSource,
+    ) -> AppResult<bool> {
+        let args = media_file_source_insert_args(&self.datastore, source)?;
+        let recorded = execute_write(
+            &self.datastore,
+            "record_media_file_source",
+            INSERT_MEDIA_FILE_SOURCE_SQL,
+            args,
+        )
+        .await?;
+        Ok(recorded > 0)
+    }
+
+    async fn list_media_file_sources(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSource>> {
+        if file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
         let dialect = dialect_for_datastore(&self.datastore);
-        let update = media_analysis_update(&expected.id, analysis, dialect)?;
-        let query = format!(
-            "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
-            media_file_select_columns(dialect, "NULL", "mf.role"),
-            if matches!(dialect, SqlDialect::Postgres) {
-                " FOR UPDATE"
-            } else {
-                ""
+        let facts = media_file_source_facts_json(dialect);
+        let (file_ids, per_statement) = self.title_id_statements(file_ids);
+        let mut sources = Vec::new();
+        for chunk in file_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {MEDIA_FILE_SOURCE_COLUMNS}, {facts} AS source_facts,
+                        mfs.analysis AS source_analysis
+                   FROM media_file_sources mfs
+                  WHERE mfs.media_file_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                sources.push(row_to_media_file_source(&row)?);
             }
-        );
-        let expected = expected.clone();
-        SqlRuntime::run_in_transaction(&self.datastore, "publish_unchanged_media_analysis", move |tx| {
-            let (query, expected, update) = (query.clone(), expected.clone(), update.clone());
-            let disc_links = disc_links.clone();
-            Box::pin(async move {
-                let Some(current) = fetch_optional_media_file(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
-                if current.title_id != expected.title_id || current.file_path != expected.file_path
-                    || current.size_bytes != expected.size_bytes
-                    || current.source_signature_scheme != expected.source_signature_scheme
-                    || current.source_signature_value != expected.source_signature_value
-                    || current.analysis_details != expected.analysis_details
-                { return Ok(false); }
-                if let Some(episode_ids) = disc_links {
-                    for episode_id in &episode_ids {
-                        if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                            "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
-                            &[SqlArg::Text(episode_id.clone()), SqlArg::Text(expected.title_id.clone())]).await?.is_none()
-                        { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_DISC_EPISODE_TITLE_MISMATCH, "disc episode belongs to a different title or no longer exists")); }
-                    }
-                    let mut delete_args = vec![SqlArg::Text(expected.id.clone())];
-                    let delete_sql = if episode_ids.is_empty() { "DELETE FROM file_episode_map WHERE file_id = {}".to_string() }
-                        else {
-                            delete_args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
-                            format!("DELETE FROM file_episode_map WHERE file_id = {{}} AND episode_id NOT IN ({})", placeholders(episode_ids.len()))
-                        };
-                    SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
-                    for episode_id in episode_ids {
-                        SqlRuntime::execute(SqlExec::Tx(tx),
-                            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
-                            &insert_file_episode_link_with_profile_slot_args(&expected.id, &episode_id, current.profile_slot.as_str())).await?;
-                    }
-                }
-                apply_media_analysis_update_tx(tx, &update).await
-            })
-        }).await
+        }
+        Ok(sources)
     }
 
     async fn list_media_files_needing_analysis(
@@ -4323,35 +4219,227 @@ fn total_size_bytes_sum_expression(dialect: SqlDialect, expr: &str) -> String {
     }
 }
 
+/// The primary files of one title with the quality and resolution their
+/// cutoff is judged by, newest first.
+fn primary_file_cutoffs_sql(dialect: SqlDialect, facts: QualityFacts<'_>) -> String {
+    format!(
+        "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
+                mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
+                {} AS quality_id, {} AS resolution, mf.created_at, mf.profile_slot
+         FROM media_files mf
+         LEFT JOIN file_episode_map fem ON fem.file_id = mf.id{}
+         WHERE mf.title_id = {{}} AND {}
+           AND COALESCE(fem.role, mf.role) = 'primary'
+         ORDER BY mf.created_at DESC",
+        series_movie_link_ids_aggregate(dialect),
+        facts.column("quality_id"),
+        facts.column("resolution"),
+        facts.source_join("mf"),
+        live_media_file_predicate(dialect, "mf")
+    )
+}
+
+/// The best primary file's quality tier per episode, or per movie title, and
+/// quality profile, for `title_count` titles bound in order.
+fn cutoff_unmet_quality_sql(
+    dialect: SqlDialect,
+    facts: QualityFacts<'_>,
+    title_count: usize,
+) -> String {
+    let normalized_quality = normalized_quality_expression(facts);
+    let quality_rank = quality_rank_expression(facts);
+    let placeholders = placeholders(title_count);
+    format!(
+        "SELECT title_id, episode_id, season_number, episode_number, quality_tier, profile_slot
+         FROM (
+            SELECT media_files.title_id AS title_id,
+                   media_files.profile_slot AS profile_slot,
+                   fem.episode_id AS episode_id,
+                   e.season_number AS season_number,
+                   e.episode_number AS episode_number,
+                   {normalized_quality} AS quality_tier,
+                   ROW_NUMBER() OVER (
+                      PARTITION BY CASE
+                          WHEN fem.episode_id IS NOT NULL THEN fem.episode_id
+                          ELSE {}
+                      END, media_files.profile_slot
+                      ORDER BY {quality_rank} DESC,
+                               media_files.created_at DESC,
+                               media_files.id DESC
+                   ) AS quality_row
+              FROM media_files
+              LEFT JOIN file_episode_map fem ON fem.file_id = media_files.id
+              LEFT JOIN episodes e ON e.id = fem.episode_id{}
+             WHERE media_files.title_id IN ({placeholders})
+               AND {}
+               AND media_files.role = 'primary'
+               AND {normalized_quality} IS NOT NULL
+               AND (fem.episode_id IS NULL OR {})
+         ) ranked
+         WHERE quality_row = 1
+           AND quality_tier IS NOT NULL",
+        title_partition_fallback(dialect, "media_files.title_id"),
+        facts.source_join("media_files"),
+        live_media_file_predicate(dialect, "media_files"),
+        bool_column_is_true(dialect, "e.monitored")
+    )
+}
+
+/// Where shown quality comes from: a file made from another file shows the
+/// quality it came from.
+const DISPLAYED_QUALITY: QualityFacts<'static> = QualityFacts::Ranked {
+    alias: "media_files",
+    source: "mfs",
+};
+
+/// Each title's displayed quality tier, for `count` bound title ids: its
+/// lowest-quality primary file, or its best additional file when it has no
+/// primary, among the main quality profile's files.
+fn title_quality_summaries_sql(dialect: SqlDialect, facts: QualityFacts<'_>, count: usize) -> String {
+    let normalized_quality = normalized_quality_expression(facts);
+    let quality_rank = quality_rank_expression(facts);
+    format!(
+        "SELECT title_id, quality_tier
+         FROM (
+            SELECT media_files.title_id AS title_id,
+                   {normalized_quality} AS quality_tier,
+                   ROW_NUMBER() OVER (
+                      PARTITION BY media_files.title_id
+                      ORDER BY CASE WHEN media_files.role = 'primary' THEN 0 ELSE 1 END ASC,
+                               CASE WHEN media_files.role = 'primary' THEN -({quality_rank}) ELSE {quality_rank} END ASC,
+                               media_files.created_at DESC,
+                               media_files.id DESC
+                   ) AS quality_row
+              FROM media_files{}
+             WHERE media_files.title_id IN ({})
+               AND {}
+               AND media_files.profile_slot = ''
+               AND media_files.role IN ('primary', 'additional')
+               AND media_files.scan_status <> 'review_required'
+               AND {normalized_quality} IS NOT NULL
+         ) ranked
+         WHERE quality_row = 1
+           AND quality_tier IS NOT NULL",
+        facts.source_join("media_files"),
+        placeholders(count),
+        live_media_file_predicate(dialect, "media_files")
+    )
+}
+
+/// Each movie's displayed media facts from its largest primary file, for
+/// `count` bound title ids. The resolution follows `facts`; the HDR format
+/// and audio codec are the file's own.
+fn title_movie_media_summaries_sql(
+    dialect: SqlDialect,
+    facts: QualityFacts<'_>,
+    count: usize,
+) -> String {
+    let resolution_expression = normalized_quality_expression(facts);
+    let audio_codec_expression = "COALESCE(NULLIF(TRIM(media_files.audio_codec_parsed), ''), NULLIF(TRIM(media_files.audio_codec), ''))";
+    let hdr_expression = "NULLIF(TRIM(media_files.video_hdr_format), '')";
+    format!(
+        "SELECT title_id, resolution, hdr_format, audio_codec
+         FROM (
+            SELECT media_files.title_id AS title_id,
+                   {resolution_expression} AS resolution,
+                   {hdr_expression} AS hdr_format,
+                   {audio_codec_expression} AS audio_codec,
+                   ROW_NUMBER() OVER (
+                      PARTITION BY media_files.title_id
+                      ORDER BY CASE WHEN media_files.size_bytes > 0 THEN media_files.size_bytes ELSE 0 END DESC,
+                               media_files.created_at DESC,
+                               media_files.id DESC
+                   ) AS media_row
+              FROM media_files
+              JOIN titles ON titles.id = media_files.title_id{}
+             WHERE media_files.title_id IN ({})
+               AND titles.facet = 'movie'
+               AND {}
+               AND media_files.profile_slot = ''
+               AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
+         ) ranked
+         WHERE media_row = 1",
+        facts.source_join("media_files"),
+        placeholders(count),
+        live_media_file_predicate(dialect, "media_files")
+    )
+}
+
+/// Where a quality expression reads a media file's picture size and quality
+/// label: its source's when it has one, else its own. A file made
+/// from another file is ranked, shown and filtered by the quality it came from;
+/// its codec and size stay its own. A read of the source joins
+/// `LEFT JOIN media_file_sources {source} ON {source}.media_file_id = {alias}.id`,
+/// one probe of the source's primary key per file.
+#[derive(Clone, Copy)]
+pub(crate) enum QualityFacts<'a> {
+    /// The file's own columns only: how these reads ran before sources were
+    /// recorded, kept for tests that compare against it.
+    #[cfg(test)]
+    Own(&'a str),
+    Ranked { alias: &'a str, source: &'a str },
+}
+
+impl QualityFacts<'_> {
+    /// The join a ranking read needs, keyed on the source's primary key;
+    /// nothing for a read of the file's own columns. `alias` must be the
+    /// alias the facts were built with.
+    pub(crate) fn source_join(self, alias: &str) -> String {
+        match self {
+            #[cfg(test)]
+            Self::Own(_) => String::new(),
+            Self::Ranked { source, .. } => format!(
+                "\n              LEFT JOIN media_file_sources {source} ON {source}.media_file_id = {alias}.id"
+            ),
+        }
+    }
+
+    pub(crate) fn column(self, column: &str) -> String {
+        match self {
+            #[cfg(test)]
+            Self::Own(alias) => format!("{alias}.{column}"),
+            Self::Ranked { alias, source } => format!(
+                "(CASE WHEN {source}.media_file_id IS NULL THEN {alias}.{column} ELSE {source}.{column} END)"
+            ),
+        }
+    }
+}
+
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
-fn normalized_quality_expression(alias: &str) -> String {
+fn normalized_quality_expression(facts: QualityFacts<'_>) -> String {
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "CASE
-            WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN '4320P'
-            WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN '2160P'
-            WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN '1440P'
-            WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN '1080P'
-            WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN '720P'
-            WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN '576P'
-            WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN '480P'
-            WHEN trim(COALESCE({alias}.quality_id, '')) = '' THEN NULL
-            ELSE upper(trim({alias}.quality_id))
+            WHEN {width} >= 7680 OR {height} >= 4200 THEN '4320P'
+            WHEN {width} >= 3200 OR {height} >= 2100 THEN '2160P'
+            WHEN {width} >= 2400 OR {height} >= 1300 THEN '1440P'
+            WHEN {width} >= 1800 OR {height} >= 1000 THEN '1080P'
+            WHEN {width} >= 1200 OR {height} >= 700 THEN '720P'
+            WHEN {width} >= 1000 OR {height} >= 560 THEN '576P'
+            WHEN {width} > 0 AND {height} > 0 THEN '480P'
+            WHEN trim(COALESCE({quality_id}, '')) = '' THEN NULL
+            ELSE upper(trim({quality_id}))
          END"
     )
 }
 
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
-fn quality_rank_expression(alias: &str) -> String {
+fn quality_rank_expression(facts: QualityFacts<'_>) -> String {
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "CASE
-            WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN 0
-            WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN 1
-            WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN 2
-            WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN 3
-            WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN 5
-            WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN 6
-            WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN 7
-            ELSE CASE upper(trim(COALESCE({alias}.quality_id, '')))
+            WHEN {width} >= 7680 OR {height} >= 4200 THEN 0
+            WHEN {width} >= 3200 OR {height} >= 2100 THEN 1
+            WHEN {width} >= 2400 OR {height} >= 1300 THEN 2
+            WHEN {width} >= 1800 OR {height} >= 1000 THEN 3
+            WHEN {width} >= 1200 OR {height} >= 700 THEN 5
+            WHEN {width} >= 1000 OR {height} >= 560 THEN 6
+            WHEN {width} > 0 AND {height} > 0 THEN 7
+            ELSE CASE upper(trim(COALESCE({quality_id}, '')))
                 WHEN '4320P' THEN 0
                 WHEN '2160P' THEN 1
                 WHEN '1440P' THEN 2
@@ -4381,6 +4469,98 @@ const MEDIA_ANALYSIS_UPSERT: &str =
      ON CONFLICT(media_file_id) DO UPDATE SET analysis = excluded.analysis";
 
 /// Applies an analysis write inside `tx`. The document is stored only when
+/// Publishes `analysis` only while the source row and previous analysis still
+/// match `expected`. `source_args`, when given, record what the file was
+/// produced from in the same write, before the row takes its new analysis.
+async fn publish_media_analysis_if_unchanged(
+    datastore: &StoreDatastore,
+    expected: &TitleMediaFile,
+    analysis: MediaFileAnalysis,
+    source_args: Option<Vec<SqlArg>>,
+) -> AppResult<bool> {
+    let disc_links = analysis
+        .details
+        .disc
+        .as_ref()
+        .map(|disc| {
+            let mut ids = std::collections::BTreeSet::new();
+            for mapping in &disc.selection.episode_mappings {
+                if mapping.episode_ids.len() != 1
+                    || !disc.titles.iter().any(|title| {
+                        (title.id == mapping.disc_title_id
+                            || title.aliases.contains(&mapping.disc_title_id))
+                            && title.report.status == scryer_media_types::ProbeStatus::Complete
+                    })
+                {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_INVALID,
+                        "invalid or incomplete disc episode mapping",
+                    ));
+                }
+                for id in &mapping.episode_ids {
+                    if !ids.insert(id.clone()) {
+                        return Err(AppError::validation_refused(
+                            crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_DUPLICATE,
+                            "duplicate disc episode mapping",
+                        ));
+                    }
+                }
+            }
+            Ok(ids.into_iter().collect::<Vec<_>>())
+        })
+        .transpose()?;
+    let dialect = dialect_for_datastore(datastore);
+    let update = media_analysis_update(&expected.id, analysis, dialect)?;
+    let query = format!(
+        "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
+        media_file_select_columns(dialect, "NULL", "mf.role"),
+        if matches!(dialect, SqlDialect::Postgres) {
+            " FOR UPDATE"
+        } else {
+            ""
+        }
+    );
+    let expected = expected.clone();
+    SqlRuntime::run_in_transaction(datastore, "publish_unchanged_media_analysis", move |tx| {
+            let (query, expected, update) = (query.clone(), expected.clone(), update.clone());
+            let disc_links = disc_links.clone();
+            let source_args = source_args.clone();
+            Box::pin(async move {
+                let Some(current) = fetch_optional_media_file(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
+                if current.title_id != expected.title_id || current.file_path != expected.file_path
+                    || current.size_bytes != expected.size_bytes
+                    || current.source_signature_scheme != expected.source_signature_scheme
+                    || current.source_signature_value != expected.source_signature_value
+                    || current.analysis_details != expected.analysis_details
+                { return Ok(false); }
+                if let Some(episode_ids) = disc_links {
+                    for episode_id in &episode_ids {
+                        if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                            "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
+                            &[SqlArg::Text(episode_id.clone()), SqlArg::Text(expected.title_id.clone())]).await?.is_none()
+                        { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_DISC_EPISODE_TITLE_MISMATCH, "disc episode belongs to a different title or no longer exists")); }
+                    }
+                    let mut delete_args = vec![SqlArg::Text(expected.id.clone())];
+                    let delete_sql = if episode_ids.is_empty() { "DELETE FROM file_episode_map WHERE file_id = {}".to_string() }
+                        else {
+                            delete_args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
+                            format!("DELETE FROM file_episode_map WHERE file_id = {{}} AND episode_id NOT IN ({})", placeholders(episode_ids.len()))
+                        };
+                    SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
+                    for episode_id in episode_ids {
+                        SqlRuntime::execute(SqlExec::Tx(tx),
+                            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
+                            &insert_file_episode_link_with_profile_slot_args(&expected.id, &episode_id, current.profile_slot.as_str())).await?;
+                    }
+                }
+                if let Some(source_args) = &source_args {
+                    SqlRuntime::execute(SqlExec::Tx(tx), INSERT_MEDIA_FILE_SOURCE_SQL, source_args).await?;
+                }
+                apply_media_analysis_update_tx(tx, &update).await
+            })
+        }).await
+}
+
 /// the file row still exists, so a vanished file leaves nothing behind.
 async fn apply_media_analysis_update_tx(
     tx: &mut SqlTx<'_>,
@@ -4511,8 +4691,258 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.acquisition_score, mf.scoring_log,
             mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
             mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json,
-            mf.arr_file_evidence",
+            mf.arr_file_evidence,
+            (SELECT {source_facts} FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
+                AS source_facts,
+            (SELECT mfs.analysis FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
+                AS source_analysis",
+        source_facts = media_file_source_facts_json(dialect),
     )
+}
+
+/// The columns of a `media_file_sources` row (aliased `mfs`) that judge the
+/// file produced from it, as one JSON object. The analysis travels in its own
+/// column, compressed as it is stored.
+fn media_file_source_facts_json(dialect: SqlDialect) -> String {
+    const COLUMNS: [&str; 20] = [
+        "kind",
+        "file_path",
+        "size_bytes",
+        "announced_size_bytes",
+        "scan_status",
+        "quality_id",
+        "resolution",
+        "scene_name",
+        "release_group",
+        "source_type",
+        "video_codec_parsed",
+        "audio_codec_parsed",
+        "audio_channels_parsed",
+        "edition",
+        "grabbed_release_title",
+        "indexer_source",
+        "release_hash",
+        "release_listing_json",
+        "arr_file_evidence",
+        "acquisition_score",
+    ];
+    let pairs = COLUMNS
+        .iter()
+        .map(|column| format!("'{column}', mfs.{column}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    match dialect {
+        SqlDialect::Sqlite => format!("json_object({pairs})"),
+        SqlDialect::Postgres => format!("json_build_object({pairs})::text"),
+    }
+}
+
+/// The source columns of [`media_file_source_facts_json`], as decoded.
+#[derive(serde::Deserialize)]
+struct StoredMediaFileSourceFacts {
+    kind: String,
+    file_path: String,
+    size_bytes: i64,
+    announced_size_bytes: Option<i64>,
+    scan_status: String,
+    quality_id: Option<String>,
+    resolution: Option<String>,
+    scene_name: Option<String>,
+    release_group: Option<String>,
+    source_type: Option<String>,
+    video_codec_parsed: Option<String>,
+    audio_codec_parsed: Option<String>,
+    audio_channels_parsed: Option<String>,
+    edition: Option<String>,
+    grabbed_release_title: Option<String>,
+    indexer_source: Option<String>,
+    release_hash: Option<String>,
+    release_listing_json: Option<String>,
+    arr_file_evidence: Option<String>,
+    acquisition_score: Option<i64>,
+}
+
+/// Reads the source facts a media file read selected, `None` when the file
+/// has no source.
+fn media_file_source_facts_from_row(
+    row: &SqlRow,
+) -> AppResult<Option<scryer_application::MediaFileSourceFacts>> {
+    let Some(json) = row.opt_text("source_facts").ok().flatten() else {
+        return Ok(None);
+    };
+    let stored: StoredMediaFileSourceFacts = serde_json::from_str(&json).map_err(repo_err)?;
+    let kind =
+        scryer_application::MediaFileSourceKind::from_stored(&stored.kind).ok_or_else(|| {
+            repo_err(format!(
+                "invalid stored media file source kind {:?}",
+                stored.kind
+            ))
+        })?;
+    let analysis = row
+        .opt_bytes("source_analysis")?
+        .map(|stored| {
+            let json = scryer_infrastructure_sql::compressed_blob::decompress_text(
+                &stored,
+                ANALYSIS_MAX_BYTES,
+            )?;
+            serde_json::from_str::<MediaFileAnalysis>(&json).map_err(repo_err)
+        })
+        .transpose()?;
+    Ok(Some(scryer_application::MediaFileSourceFacts {
+        kind,
+        file_path: stored.file_path,
+        size_bytes: stored.size_bytes,
+        announced_size_bytes: stored.announced_size_bytes,
+        scan_status: stored.scan_status,
+        analysis,
+        quality_label: stored.quality_id,
+        resolution: stored.resolution,
+        scene_name: stored.scene_name,
+        release_group: stored.release_group,
+        source_type: stored.source_type,
+        video_codec_parsed: parse_stored_video_codec(stored.video_codec_parsed)?,
+        audio_codec_parsed: stored.audio_codec_parsed,
+        audio_channels_parsed: stored.audio_channels_parsed,
+        edition: stored.edition,
+        grabbed_release_title: stored.grabbed_release_title,
+        indexer_source: stored.indexer_source,
+        release_hash: stored.release_hash,
+        release_listing_json: stored.release_listing_json,
+        arr_file_evidence: stored
+            .arr_file_evidence
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(repo_err)?,
+        acquisition_score: stored
+            .acquisition_score
+            .map(i32::try_from)
+            .transpose()
+            .map_err(repo_err)?,
+    }))
+}
+
+const MEDIA_FILE_SOURCE_COLUMNS: &str = "media_file_id, kind, file_path, original_file_path,
+    size_bytes, announced_size_bytes, scan_status, analysis,
+    full_blake3, move_crc, move_crc_algorithm, hash_computed_at, full_hash_mark,
+    quality_id, resolution, scene_name, release_group, source_type,
+    video_codec_parsed, audio_codec_parsed, audio_channels_parsed, edition,
+    grabbed_release_title, grabbed_at, indexer_source, release_hash,
+    release_listing_json, arr_file_evidence, acquisition_score,
+    transcode_profile_id, transcode_profile_revision, executor, encoder_name,
+    encoder_version, started_at, finished_at, recorded_at";
+
+/// Records a source while its media file row exists; a file that already has
+/// one keeps it.
+const INSERT_MEDIA_FILE_SOURCE_SQL: &str = "INSERT INTO media_file_sources (
+    media_file_id, kind, file_path, original_file_path,
+    size_bytes, announced_size_bytes, scan_status, analysis, video_width, video_height,
+    full_blake3, move_crc, move_crc_algorithm, hash_computed_at, full_hash_mark,
+    quality_id, resolution, scene_name, release_group, source_type,
+    video_codec_parsed, audio_codec_parsed, audio_channels_parsed, edition,
+    grabbed_release_title, grabbed_at, indexer_source, release_hash,
+    release_listing_json, arr_file_evidence, acquisition_score,
+    transcode_profile_id, transcode_profile_revision, executor, encoder_name,
+    encoder_version, started_at, finished_at, recorded_at)
+ SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+  WHERE EXISTS (SELECT 1 FROM media_files WHERE id = {})
+ ON CONFLICT (media_file_id) DO NOTHING";
+
+fn media_file_source_insert_args(
+    datastore: &StoreDatastore,
+    source: &scryer_application::MediaFileSource,
+) -> AppResult<Vec<SqlArg>> {
+    let facts = &source.facts;
+    let hashes = source.content_hashes.as_ref();
+    let analysis = facts
+        .analysis
+        .as_ref()
+        .map(|analysis| encode_media_analysis(&serialized_media_analysis(analysis)?))
+        .transpose()?;
+    Ok(vec![
+        SqlArg::Text(source.media_file_id.clone()),
+        SqlArg::Text(facts.kind.as_str().to_string()),
+        SqlArg::Text(facts.file_path.clone()),
+        SqlArg::OptText(source.original_file_path.clone()),
+        SqlArg::I64(facts.size_bytes),
+        SqlArg::OptI64(facts.announced_size_bytes),
+        SqlArg::Text(facts.scan_status.clone()),
+        SqlArg::OptBytes(analysis),
+        SqlArg::OptI32(
+            facts
+                .analysis
+                .as_ref()
+                .and_then(|analysis| analysis.video_width),
+        ),
+        SqlArg::OptI32(
+            facts
+                .analysis
+                .as_ref()
+                .and_then(|analysis| analysis.video_height),
+        ),
+        SqlArg::OptText(hashes.map(|hashes| hashes.full_blake3.clone())),
+        SqlArg::OptText(hashes.and_then(|hashes| hashes.move_crc.map(|crc| crc.to_string()))),
+        SqlArg::OptText(
+            hashes
+                .and_then(|hashes| hashes.crc_algorithm)
+                .map(|algorithm| algorithm.as_str().to_string()),
+        ),
+        SqlArg::OptTimestamp(hashes.and_then(|hashes| hashes.hash_computed_at)),
+        SqlArg::OptText(hashes.and_then(|hashes| hashes.mark.clone())),
+        SqlArg::OptText(facts.quality_label.clone()),
+        SqlArg::OptText(facts.resolution.clone()),
+        SqlArg::OptText(facts.scene_name.clone()),
+        SqlArg::OptText(facts.release_group.clone()),
+        SqlArg::OptText(facts.source_type.clone()),
+        SqlArg::OptText(facts.video_codec_parsed.as_ref().map(ToString::to_string)),
+        SqlArg::OptText(facts.audio_codec_parsed.clone()),
+        SqlArg::OptText(facts.audio_channels_parsed.clone()),
+        SqlArg::OptText(facts.edition.clone()),
+        SqlArg::OptText(facts.grabbed_release_title.clone()),
+        datastore.opt_timestamp_text_arg(source.grabbed_at.as_deref())?,
+        SqlArg::OptText(facts.indexer_source.clone()),
+        SqlArg::OptText(facts.release_hash.clone()),
+        SqlArg::OptText(facts.release_listing_json.clone()),
+        SqlArg::OptText(
+            facts
+                .arr_file_evidence
+                .as_deref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(repo_err)?,
+        ),
+        SqlArg::OptI32(facts.acquisition_score),
+        SqlArg::OptText(source.transcode_profile_id.clone()),
+        SqlArg::OptI64(source.transcode_profile_revision),
+        SqlArg::OptText(source.executor.clone()),
+        SqlArg::OptText(source.encoder_name.clone()),
+        SqlArg::OptText(source.encoder_version.clone()),
+        SqlArg::OptTimestamp(source.started_at),
+        SqlArg::OptTimestamp(source.finished_at),
+        SqlArg::Timestamp(source.recorded_at),
+        SqlArg::Text(source.media_file_id.clone()),
+    ])
+}
+
+fn row_to_media_file_source(row: &SqlRow) -> AppResult<scryer_application::MediaFileSource> {
+    let facts = media_file_source_facts_from_row(row)?
+        .ok_or_else(|| repo_err("media file source row without its facts"))?;
+    Ok(scryer_application::MediaFileSource {
+        media_file_id: row.text("media_file_id")?,
+        facts,
+        content_hashes: row_to_persisted_content_hashes(row)?,
+        original_file_path: row.opt_text("original_file_path")?,
+        grabbed_at: row.opt_timestamp_text("grabbed_at")?,
+        transcode_profile_id: row.opt_text("transcode_profile_id")?,
+        transcode_profile_revision: row.opt_i64("transcode_profile_revision")?,
+        executor: row.opt_text("executor")?,
+        encoder_name: row.opt_text("encoder_name")?,
+        encoder_version: row.opt_text("encoder_version")?,
+        started_at: row.opt_timestamp("started_at")?,
+        finished_at: row.opt_timestamp("finished_at")?,
+        recorded_at: row.timestamp("recorded_at")?,
+    })
 }
 
 fn series_movie_link_ids_aggregate(dialect: SqlDialect) -> &'static str {
@@ -5013,6 +5443,7 @@ fn title_media_file_columns(
             .map(serde_json::from_str)
             .transpose()
             .map_err(repo_err)?,
+        source: media_file_source_facts_from_row(row)?.map(Box::new),
         ..Default::default()
     })
 }
@@ -5732,6 +6163,607 @@ mod tests {
 
     fn media_file_store(services: &SqliteServices) -> MediaFileStore {
         MediaFileStore::new(services.datastore())
+    }
+
+    #[tokio::test]
+    async fn media_file_source_round_trips_and_keeps_the_first_recorded() {
+        use scryer_application::location::model::PersistedContentHashes;
+        use scryer_application::{MediaFileSource, MediaFileSourceKind, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("sources.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("source-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+
+        let id = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/series/Sample.Show.S01E01.mkv".into(),
+                size_bytes: 30_000,
+                announced_size_bytes: Some(30_500),
+                quality_label: Some("1080p".into()),
+                scene_name: Some("Sample.Show.S01E01.1080p.BluRay.REMUX-SYNTH".into()),
+                release_group: Some("SYNTH".into()),
+                source_type: Some("Remux".into()),
+                video_codec_parsed: Some(VideoCodec::H264),
+                grabbed_release_title: Some("Sample.Show.S01E01.1080p.BluRay.REMUX-SYNTH".into()),
+                grabbed_at: Some("2026-01-02T03:04:05Z".into()),
+                acquisition_score: Some(1_234),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        store
+            .update_media_file_analysis(
+                &id,
+                MediaFileAnalysis {
+                    video_codec: Some(VideoCodec::H264),
+                    video_width: Some(1920),
+                    video_height: Some(1080),
+                    duration_seconds: Some(2_700),
+                    audio_languages: vec!["eng".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let original = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(original.source.is_none());
+
+        let mut source = MediaFileSource::external_encode_of(&original, Utc::now());
+        source.content_hashes = Some(PersistedContentHashes {
+            full_blake3: "synthetic-blake3".into(),
+            move_crc: None,
+            crc_algorithm: None,
+            hash_computed_at: Some(Utc::now()),
+            mark: None,
+        });
+        source.encoder_name = Some("synthetic-encoder".into());
+        assert!(store.record_media_file_source(&source).await.unwrap());
+
+        // A second source never replaces the first.
+        let mut later = source.clone();
+        later.facts.size_bytes = 1;
+        later.facts.kind = MediaFileSourceKind::Transcode;
+        assert!(!store.record_media_file_source(&later).await.unwrap());
+
+        // No source is recorded for a file that does not exist.
+        let mut orphan = source.clone();
+        orphan.media_file_id = "missing-file".into();
+        assert!(!store.record_media_file_source(&orphan).await.unwrap());
+
+        for file in [
+            store.get_media_file_by_id(&id).await.unwrap().unwrap(),
+            store
+                .list_media_files_for_title(&title.id)
+                .await
+                .unwrap()
+                .remove(0),
+        ] {
+            let facts = file.source.as_deref().expect("source facts are read");
+            assert_eq!(facts.kind, MediaFileSourceKind::ExternalEncode);
+            assert_eq!(facts.size_bytes, 30_000);
+            assert_eq!(facts.announced_size_bytes, Some(30_500));
+            assert_eq!(facts.quality_label.as_deref(), Some("1080p"));
+            assert_eq!(facts.release_group.as_deref(), Some("SYNTH"));
+            assert_eq!(facts.video_codec_parsed, Some(VideoCodec::H264));
+            assert_eq!(facts.acquisition_score, Some(1_234));
+            let analysis = facts.analysis.as_ref().expect("source analysis is read");
+            assert_eq!(analysis.video_codec, Some(VideoCodec::H264));
+            assert_eq!(analysis.duration_seconds, Some(2_700));
+            assert_eq!(analysis.audio_languages, ["eng"]);
+        }
+
+        let sources = store
+            .list_media_file_sources(&[id.clone(), "missing-file".into()])
+            .await
+            .unwrap();
+        assert_eq!(sources.len(), 1);
+        let stored = &sources[0];
+        assert_eq!(stored.media_file_id, id);
+        assert_eq!(stored.encoder_name.as_deref(), Some("synthetic-encoder"));
+        assert_eq!(
+            stored
+                .content_hashes
+                .as_ref()
+                .map(|hashes| hashes.full_blake3.as_str()),
+            Some("synthetic-blake3")
+        );
+        assert!(stored.grabbed_at.is_some());
+        assert_eq!(stored.transcode_profile_id, None);
+        assert_eq!(
+            stored.recorded_at.timestamp(),
+            source.recorded_at.timestamp()
+        );
+    }
+
+    /// The ranking reads reach a file's source through the source table's
+    /// primary key, one probe per media file row they already read, and plan
+    /// the rest of the statement as the own-column reads did.
+    #[tokio::test]
+    async fn ranking_reads_probe_the_source_by_its_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("ranking-plan.db").to_string_lossy())
+            .await
+            .unwrap();
+        let plan = |sql: String, binds: usize| {
+            let services = &services;
+            async move {
+                let args = (0..binds)
+                    .map(|index| SqlArg::Text(format!("title-{index}")))
+                    .collect::<Vec<_>>();
+                SqlRuntime::fetch_all(
+                    services.datastore().read_exec(),
+                    &format!("EXPLAIN QUERY PLAN {sql}"),
+                    &args,
+                )
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| row.text("detail").unwrap())
+                .collect::<Vec<_>>()
+            }
+        };
+        let probe = "SEARCH mfs USING INDEX sqlite_autoindex_media_file_sources_1 (media_file_id=?) LEFT-JOIN";
+        for (name, own, ranked, binds) in [
+            (
+                "primary file cutoffs",
+                primary_file_cutoffs_sql(SqlDialect::Sqlite, QualityFacts::Own("mf")),
+                primary_file_cutoffs_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Ranked {
+                        alias: "mf",
+                        source: "mfs",
+                    },
+                ),
+                1,
+            ),
+            (
+                "cutoff unmet quality",
+                cutoff_unmet_quality_sql(SqlDialect::Sqlite, QualityFacts::Own("media_files"), 3),
+                cutoff_unmet_quality_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Ranked {
+                        alias: "media_files",
+                        source: "mfs",
+                    },
+                    3,
+                ),
+                3,
+            ),
+            (
+                "title quality summaries",
+                title_quality_summaries_sql(SqlDialect::Sqlite, QualityFacts::Own("media_files"), 3),
+                title_quality_summaries_sql(SqlDialect::Sqlite, DISPLAYED_QUALITY, 3),
+                3,
+            ),
+            (
+                "title movie media summaries",
+                title_movie_media_summaries_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Own("media_files"),
+                    3,
+                ),
+                title_movie_media_summaries_sql(SqlDialect::Sqlite, DISPLAYED_QUALITY, 3),
+                3,
+            ),
+        ] {
+            let own = plan(own, binds).await;
+            let ranked = plan(ranked, binds).await;
+            println!("{name}, own columns:\n  {}", own.join("\n  "));
+            println!("{name}, ranked:\n  {}", ranked.join("\n  "));
+            assert_eq!(
+                ranked.iter().filter(|line| line.as_str() == probe).count(),
+                1,
+                "{name}: {ranked:?}"
+            );
+            let rest = ranked
+                .iter()
+                .filter(|line| line.as_str() != probe)
+                .cloned()
+                .collect::<Vec<_>>();
+            assert_eq!(rest, own, "{name}");
+        }
+    }
+
+    /// Ranking and display reads judge a file with a source by that source;
+    /// files without a source return what they did before, and a movie's HDR
+    /// format and audio codec stay its file's own.
+    #[tokio::test]
+    async fn ranking_reads_judge_a_file_by_its_source() {
+        use scryer_application::{MediaFileSource, MediaFileSourceKind};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("ranking.db").to_string_lossy())
+            .await
+            .unwrap();
+        let titles = title_store(&services);
+        let store = media_file_store(&services);
+
+        // (name, own quality label, own width x height or none)
+        let seeds: [(&str, Option<&str>, Option<(i32, i32)>); 5] = [
+            ("plain-labelled", Some("1080p"), None),
+            ("plain-measured", Some("720p"), Some((3840, 2160))),
+            ("plain-unknown", None, None),
+            ("plain-576", Some("576p"), Some((1024, 576))),
+            ("encoded", Some("720p"), Some((1280, 720))),
+        ];
+        let mut title_ids = Vec::new();
+        let mut file_ids = Vec::new();
+        for (name, quality, dimensions) in seeds {
+            let mut title = make_test_series_title(&format!("ranking-{name}"));
+            title.facet = MediaFacet::Movie;
+            title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+            title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+            titles.create(title.clone()).await.unwrap();
+            let id = store
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: format!("/data/movies/Sample Film {name} (2026).mkv"),
+                    size_bytes: 1_000,
+                    quality_label: quality.map(str::to_string),
+                    resolution: quality.map(str::to_string),
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            if let Some((width, height)) = dimensions {
+                store
+                    .update_media_file_analysis(
+                        &id,
+                        MediaFileAnalysis {
+                            video_width: Some(width),
+                            video_height: Some(height),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .unwrap();
+            }
+            title_ids.push(title.id);
+            file_ids.push(id);
+        }
+
+        let unmet = |summaries: Vec<scryer_application::CutoffUnmetQualitySummary>| {
+            summaries
+                .into_iter()
+                .map(|summary| (summary.title_id, summary.episode_id, summary.quality_tier))
+                .collect::<Vec<_>>()
+        };
+
+        let read_cutoffs = || async {
+            let mut rows = Vec::new();
+            for title_id in &title_ids {
+                rows.push(
+                    store
+                        .list_primary_file_cutoffs_for_title(title_id)
+                        .await
+                        .unwrap(),
+                );
+            }
+            rows
+        };
+        let display = || async {
+            store
+                .list_title_quality_summaries(&title_ids)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|summary| (summary.title_id, summary.quality_tier))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        let movie_media = || async {
+            store
+                .list_title_movie_media_summaries(&title_ids)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|summary| {
+                    (
+                        summary.title_id,
+                        summary.resolution,
+                        summary.hdr_format,
+                        summary.audio_codec,
+                    )
+                })
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        // The same statements reading the file's own columns: the reads as
+        // they were before sources were recorded.
+        let own_columns = |sql: String, column: &'static str| {
+            let services = &services;
+            let title_ids = &title_ids;
+            async move {
+                let args = title_ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                SqlRuntime::fetch_all(services.datastore().read_exec(), &sql, &args)
+                    .await
+                    .unwrap()
+                    .iter()
+                    .map(|row| {
+                        (
+                            row.text("title_id").unwrap(),
+                            row.opt_text(column).unwrap(),
+                        )
+                    })
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            }
+        };
+        let own_display = || {
+            own_columns(title_quality_summaries_sql(
+                SqlDialect::Sqlite,
+                QualityFacts::Own("media_files"),
+                title_ids.len(),
+            ), "quality_tier")
+        };
+        let own_resolution = || {
+            own_columns(title_movie_media_summaries_sql(
+                SqlDialect::Sqlite,
+                QualityFacts::Own("media_files"),
+                title_ids.len(),
+            ), "resolution")
+        };
+        let shown = |rows: Vec<(String, String)>| {
+            rows.into_iter()
+                .map(|(title_id, tier)| (title_id, Some(tier)))
+                .collect::<Vec<_>>()
+        };
+        let resolutions = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
+            rows.iter()
+                .map(|(title_id, resolution, ..)| (title_id.clone(), resolution.clone()))
+                .collect::<Vec<_>>()
+        };
+
+        // The ranked expressions equal the old, own-column ones for every row
+        // without a source.
+        let compare = format!(
+            "SELECT media_files.id AS id,
+                    {} AS own_tier, {} AS ranked_tier,
+                    {} AS own_rank, {} AS ranked_rank
+               FROM media_files
+               LEFT JOIN media_file_sources mfs ON mfs.media_file_id = media_files.id
+              ORDER BY media_files.id",
+            normalized_quality_expression(QualityFacts::Own("media_files")),
+            normalized_quality_expression(QualityFacts::Ranked {
+                alias: "media_files",
+                source: "mfs"
+            }),
+            quality_rank_expression(QualityFacts::Own("media_files")),
+            quality_rank_expression(QualityFacts::Ranked {
+                alias: "media_files",
+                source: "mfs"
+            }),
+        );
+        let rows = SqlRuntime::fetch_all(services.datastore().read_exec(), &compare, &[])
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), file_ids.len());
+        for row in &rows {
+            assert_eq!(
+                row.opt_text("own_tier").unwrap(),
+                row.opt_text("ranked_tier").unwrap()
+            );
+            assert_eq!(
+                row.i64("own_rank").unwrap(),
+                row.i64("ranked_rank").unwrap()
+            );
+        }
+
+        let unmet_before = unmet(
+            store
+                .list_cutoff_unmet_quality_summaries(&title_ids)
+                .await
+                .unwrap(),
+        );
+        let cutoffs_before = read_cutoffs().await;
+        let display_before = display().await;
+        let movie_media_before = movie_media().await;
+        // Without a source the reads return exactly what the own-column reads do.
+        assert_eq!(shown(display_before.clone()), own_display().await);
+        assert_eq!(resolutions(&movie_media_before), own_resolution().await);
+        assert_eq!(display_before.len(), 4);
+        assert_eq!(
+            unmet_before.len(),
+            4,
+            "the unknown-quality file has no tier"
+        );
+        let encoded_title = &title_ids[4];
+        let tier_of = |rows: &[(String, Option<String>, String)]| {
+            rows.iter()
+                .find(|(title_id, ..)| title_id == encoded_title)
+                .map(|(.., tier)| tier.clone())
+        };
+        assert_eq!(tier_of(&unmet_before).as_deref(), Some("720P"));
+
+        // The encode records the 2160p file it was made from.
+        let encoded = store
+            .get_media_file_by_id(&file_ids[4])
+            .await
+            .unwrap()
+            .unwrap();
+        let mut source = MediaFileSource::external_encode_of(&encoded, Utc::now());
+        source.facts.kind = MediaFileSourceKind::Transcode;
+        source.facts.quality_label = Some("2160p".into());
+        source.facts.resolution = Some("2160p".into());
+        source.facts.analysis = Some(MediaFileAnalysis {
+            video_width: Some(3840),
+            video_height: Some(2160),
+            ..Default::default()
+        });
+        assert!(store.record_media_file_source(&source).await.unwrap());
+
+        let unmet_after = unmet(
+            store
+                .list_cutoff_unmet_quality_summaries(&title_ids)
+                .await
+                .unwrap(),
+        );
+        assert_eq!(tier_of(&unmet_after).as_deref(), Some("2160P"));
+        let others = |rows: &[(String, Option<String>, String)]| {
+            rows.iter()
+                .filter(|(title_id, ..)| title_id != encoded_title)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(others(&unmet_after), others(&unmet_before));
+
+        let cutoffs_after = read_cutoffs().await;
+        assert_eq!(cutoffs_after[..4], cutoffs_before[..4]);
+        let encoded_cutoff = &cutoffs_after[4][0];
+        assert_eq!(encoded_cutoff.quality_label.as_deref(), Some("2160p"));
+        assert_eq!(encoded_cutoff.resolution.as_deref(), Some("2160p"));
+        let expected = scryer_application::MediaFileCutoffSummary {
+            quality_label: Some("2160p".into()),
+            resolution: Some("2160p".into()),
+            ..cutoffs_before[4][0].clone()
+        };
+        assert_eq!(*encoded_cutoff, expected);
+
+        // The title shows the quality the encode came from; every other
+        // title shows what it did, which is still the own-column result.
+        let encoded_shown = |rows: &[(String, String)]| {
+            rows.iter()
+                .find(|(title_id, _)| title_id == encoded_title)
+                .map(|(_, tier)| tier.clone())
+        };
+        let display_after = display().await;
+        assert_eq!(encoded_shown(&display_before).as_deref(), Some("720P"));
+        assert_eq!(encoded_shown(&display_after).as_deref(), Some("2160P"));
+        let not_encoded = |rows: Vec<(String, Option<String>)>| {
+            rows.into_iter()
+                .filter(|(title_id, _)| title_id != encoded_title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            not_encoded(shown(display_after.clone())),
+            not_encoded(shown(display_before.clone()))
+        );
+        assert_eq!(not_encoded(shown(display_after)), not_encoded(own_display().await));
+
+        let movie_media_after = movie_media().await;
+        let encoded_media = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
+            rows.iter()
+                .find(|(title_id, ..)| title_id == encoded_title)
+                .cloned()
+                .unwrap()
+        };
+        let (_, resolution_before, hdr_before, audio_before) = encoded_media(&movie_media_before);
+        let (_, resolution_after, hdr_after, audio_after) = encoded_media(&movie_media_after);
+        assert_eq!(resolution_before.as_deref(), Some("720P"));
+        assert_eq!(resolution_after.as_deref(), Some("2160P"));
+        assert_eq!((hdr_after, audio_after), (hdr_before, audio_before));
+        assert_eq!(
+            not_encoded(resolutions(&movie_media_after)),
+            not_encoded(resolutions(&movie_media_before))
+        );
+        assert_eq!(
+            not_encoded(resolutions(&movie_media_after)),
+            not_encoded(own_resolution().await)
+        );
+    }
+
+    #[tokio::test]
+    async fn media_file_source_is_recorded_with_the_analysis_it_replaces() {
+        use scryer_application::{MediaFileSource, MediaFileSourceKind, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("encode.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("encode-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+
+        let id = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/series/Sample.Show.S01E02.mkv".into(),
+                size_bytes: 40_000,
+                quality_label: Some("1080p".into()),
+                release_group: Some("SYNTH".into()),
+                video_codec_parsed: Some(VideoCodec::H264),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        store
+            .update_media_file_analysis(
+                &id,
+                MediaFileAnalysis {
+                    video_codec: Some(VideoCodec::H264),
+                    duration_seconds: Some(2_700),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let original = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        let source = MediaFileSource::external_encode_of(&original, Utc::now());
+        let encoded = MediaFileAnalysis {
+            video_codec: Some(VideoCodec::H265),
+            duration_seconds: Some(2_701),
+            ..Default::default()
+        };
+
+        // A row that moved on since it was read publishes nothing and records nothing.
+        let mut stale = original.clone();
+        stale.size_bytes += 1;
+        assert!(
+            !store
+                .update_media_file_analysis_recording_source(&stale, encoded.clone(), &source)
+                .await
+                .unwrap()
+        );
+        assert!(
+            store
+                .list_media_file_sources(std::slice::from_ref(&id))
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        assert!(
+            store
+                .update_media_file_analysis_recording_source(&original, encoded.clone(), &source)
+                .await
+                .unwrap()
+        );
+        let current = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(current.video_codec, Some(VideoCodec::H265));
+        let facts = current.source.as_deref().expect("source is recorded");
+        assert_eq!(facts.kind, MediaFileSourceKind::ExternalEncode);
+        assert_eq!(facts.size_bytes, 40_000);
+        assert_eq!(facts.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(
+            facts
+                .analysis
+                .as_ref()
+                .and_then(|analysis| analysis.video_codec),
+            Some(VideoCodec::H264)
+        );
+
+        // A later publish keeps the first source.
+        let mut later = MediaFileSource::external_encode_of(&current, Utc::now());
+        later.facts.size_bytes = 1;
+        assert!(
+            store
+                .update_media_file_analysis_recording_source(&current, encoded, &later)
+                .await
+                .unwrap()
+        );
+        let kept = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(
+            kept.source.as_deref().map(|facts| facts.size_bytes),
+            Some(40_000)
+        );
     }
 
     #[tokio::test]

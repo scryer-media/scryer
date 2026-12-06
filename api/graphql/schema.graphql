@@ -8686,6 +8686,198 @@ type FacetScoringPersonaSelectionPayload {
 }
 
 """
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+type FfmpegAudioSettings {
+	"""
+	The ffmpeg audio encoder.
+	"""
+	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
+	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
+	vbr: String
+	"""
+	Opus frame duration.
+	"""
+	frameDuration: String
+	"""
+	Opus application.
+	"""
+	application: String
+	"""
+	How channels are downmixed.
+	"""
+	downmix: String
+	"""
+	Loudness normalisation.
+	"""
+	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
+	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+input FfmpegAudioSettingsInput {
+	"""
+	The ffmpeg audio encoder.
+	"""
+	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
+	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
+	vbr: String
+	"""
+	Opus frame duration.
+	"""
+	frameDuration: String
+	"""
+	Opus application.
+	"""
+	application: String
+	"""
+	How channels are downmixed.
+	"""
+	downmix: String
+	"""
+	Loudness normalisation.
+	"""
+	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
+	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+type FfmpegVideoSettings {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
+	encoder: String
+	"""
+	Constant rate factor.
+	"""
+	crf: Int
+	"""
+	The encoder preset.
+	"""
+	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
+	tune: String
+	"""
+	Frames between keyframes.
+	"""
+	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
+	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
+	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
+	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
+	deinterlace: Boolean!
+	"""
+	Parameters passed to the encoder itself.
+	"""
+	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+input FfmpegVideoSettingsInput {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
+	encoder: String
+	"""
+	Constant rate factor.
+	"""
+	crf: Int
+	"""
+	The encoder preset.
+	"""
+	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
+	tune: String
+	"""
+	Frames between keyframes.
+	"""
+	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
+	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
+	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
+	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
+	deinterlace: Boolean! = false
+	"""
+	Parameters passed to the encoder itself.
+	"""
+	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
 type FileScoreEvaluationPayload {
@@ -11475,10 +11667,131 @@ enum JobKeyValue {
 	"""
 	EXTERNAL_RULE_IMPORT
 	"""
+	One import of a completed download into a library.
+	"""
+	DOWNLOAD_IMPORT
+	"""
+	One pass of a queued manual import of a download's files.
+	"""
+	MANUAL_IMPORT
+	"""
+	One pass of the wanted walk that had items due for a search.
+	"""
+	WANTED_WALK
+	"""
+	One pass that brings poster overlays up to date.
+	"""
+	POSTER_OVERLAY_RECONCILE
+	"""
+	One full match of library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK_RECONCILE
+	"""
+	One burst of background title metadata refresh, from its first batch
+	until nothing is due.
+	"""
+	TITLE_HYDRATION
+	"""
+	One backup restore attempt: checking an uploaded backup, or staging it
+	for the next restart.
+	"""
+	BACKUP_RESTORE
+	"""
+	One interactive release search, for a title or a typed query.
+	"""
+	INTERACTIVE_RELEASE_SEARCH
+	"""
+	One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+	"""
+	EXTERNAL_IMPORT_WARMUP
+	"""
+	One transcode of one media file with a transcode profile.
+	"""
+	TRANSCODE
+	"""
 	A user-defined scheduled script; each script is told apart by its
 	`customJobId`.
 	"""
 	CUSTOM_JOB
+}
+
+"""
+What a run's progress counts.
+"""
+enum JobProgressUnitValue {
+	"""
+	Generic work items.
+	"""
+	ITEMS
+	"""
+	Files.
+	"""
+	FILES
+	"""
+	Titles.
+	"""
+	TITLES
+	"""
+	Bytes.
+	"""
+	BYTES
+	"""
+	Video frames.
+	"""
+	FRAMES
+}
+
+"""
+Controls a run honours, so a client offers only what will work.
+"""
+type JobRunControlsPayload {
+	"""
+	Whether `cancelJobRun` can stop the run.
+	"""
+	cancellable: Boolean!
+	"""
+	Whether `pauseJobRun` and `resumeJobRun` apply to the run.
+	"""
+	pausable: Boolean!
+}
+
+"""
+The last run of the previous page; the next page holds the runs that
+started before it.
+"""
+input JobRunCursorInput {
+	"""
+	UTC start time of the last run of the previous page.
+	"""
+	startedAt: DateTime!
+	"""
+	ID of the last run of the previous page.
+	"""
+	id: ID!
+}
+
+"""
+Which runs a page of job-run history keeps. An omitted or empty field
+keeps every value.
+"""
+input JobRunHistoryFilterInput {
+	"""
+	Only runs of this job.
+	"""
+	jobKey: JobKeyValue
+	"""
+	Only runs in one of these states.
+	"""
+	statuses: [JobRunStatusValue!]
+	"""
+	Only runs started by one of these sources.
+	"""
+	triggerSources: [JobTriggerSourceValue!]
+	"""
+	Leave out routine passes of background services (runs whose
+	`servicePass` is true), unless `jobKey` names one. Omitted keeps them.
+	"""
+	excludeServicePasses: Boolean
 }
 
 """
@@ -11546,6 +11859,115 @@ type JobRunPayload {
 	Library-scan progress, or null for jobs without scan progress.
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
+	"""
+	ID of the rule or quality profile that started the run, or null.
+	"""
+	triggerRefId: ID
+	"""
+	Where the run executes.
+	"""
+	runsOn: JobRunsOnPayload!
+	"""
+	Typed progress common to every run.
+	"""
+	progress: JobRunProgressPayload!
+	"""
+	Where the run waits and for what, or null when it is not waiting.
+	"""
+	queue: JobRunQueuePayload
+	"""
+	How a transcode run reads its source, or null when there is nothing
+	to say beyond the usual read over the link.
+	"""
+	sourceRead: JobRunSourceReadPayload
+	"""
+	Reason code of how the run ended, or null when the outcome has none.
+	"""
+	outcomeReason: String
+	"""
+	Controls the run honours. Both are false once the run has ended.
+	"""
+	controls: JobRunControlsPayload!
+	"""
+	Whether the run is a routine pass of a background service, which
+	history can leave out with `excludeServicePasses`.
+	"""
+	servicePass: Boolean!
+}
+
+"""
+Progress every run reports in the same shape. Each field is null when the
+run does not report it.
+"""
+type JobRunProgressPayload {
+	"""
+	Units done so far.
+	"""
+	done: Long
+	"""
+	Units in all, when known.
+	"""
+	total: Long
+	"""
+	What `done` and `total` count.
+	"""
+	unit: JobProgressUnitValue
+	"""
+	Units per second.
+	"""
+	rate: Float
+	"""
+	UTC time the run is expected to finish.
+	"""
+	estimatedFinishAt: DateTime
+	"""
+	Stable code for the step the run is on.
+	"""
+	phase: String
+}
+
+"""
+A waiting or held run's place in its lane.
+"""
+type JobRunQueuePayload {
+	"""
+	1 for the next run of the lane to start; null for a held run that is
+	not waiting in order.
+	"""
+	position: Int
+	"""
+	Stable code for what the run waits for.
+	"""
+	waitingFor: String!
+}
+
+"""
+Where a transcode run's source is read from.
+"""
+enum JobRunSourceModeValue {
+	"""
+	Over the link from Scryer.
+	"""
+	LINK
+	"""
+	From storage the worker's host maps.
+	"""
+	MAPPED
+}
+
+"""
+How a transcode run reads its source.
+"""
+type JobRunSourceReadPayload {
+	"""
+	Where the source is read from.
+	"""
+	mode: JobRunSourceModeValue!
+	"""
+	Stable code for why the mapped source was not used or stopped being
+	used, or null.
+	"""
+	fallback: String
 }
 
 """
@@ -11576,6 +11998,29 @@ enum JobRunStatusValue {
 	Run failed.
 	"""
 	FAILED
+	"""
+	Run is paused and can be resumed.
+	"""
+	PAUSED
+	"""
+	Cancel was asked for; the run stops at its next safe point.
+	"""
+	CANCELLING
+	"""
+	Run ended because it was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+Where a run executes.
+"""
+type JobRunsOnPayload {
+	"""
+	Name of the worker the run executes on, or null when it runs in Scryer
+	itself.
+	"""
+	worker: String
 }
 
 """
@@ -11684,6 +12129,14 @@ enum JobTriggerSourceValue {
 	Started internally by the system.
 	"""
 	SYSTEM_INTERNAL
+	"""
+	Started by a rule; `triggerRefId` names the rule.
+	"""
+	RULE
+	"""
+	Started by a quality profile; `triggerRefId` names the profile.
+	"""
+	QUALITY_PROFILE
 }
 
 """
@@ -18748,6 +19201,103 @@ enum MediaFacetValue {
 }
 
 """
+How a media file came to be produced from another file.
+"""
+enum MediaFileSourceKindValue {
+	"""
+	An encode Scryer ran from a transcode profile.
+	"""
+	TRANSCODE
+	"""
+	A file a library scan found replaced in place by an encode Scryer did not run.
+	"""
+	EXTERNAL_ENCODE
+}
+
+"""
+The file a media file was produced from, as its row held it when the encode
+was recorded. The upgrade ladder judges the encode by these facts.
+"""
+type MediaFileSourcePayload {
+	"""
+	How the file was produced from this source.
+	"""
+	kind: MediaFileSourceKindValue!
+	"""
+	Where the source file lived.
+	"""
+	filePath: String!
+	"""
+	Source file size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Human-readable quality label of the source, or null when unknown.
+	"""
+	qualityLabel: String
+	"""
+	Parsed resolution label of the source, or null when unavailable.
+	"""
+	resolution: String
+	"""
+	Parsed scene or release name of the source, or null when unavailable.
+	"""
+	sceneName: String
+	"""
+	Parsed release group of the source, or null when unavailable.
+	"""
+	releaseGroup: String
+	"""
+	Parsed source type, such as a disc or web source, or null when unavailable.
+	"""
+	sourceType: String
+	"""
+	Parsed video codec label of the source, or null when unavailable.
+	"""
+	videoCodecParsed: String
+	"""
+	Parsed audio codec label of the source, or null when unavailable.
+	"""
+	audioCodecParsed: String
+	"""
+	Parsed edition label of the source, or null when unavailable.
+	"""
+	edition: String
+	"""
+	Release title that was grabbed for the source, or null when not recorded.
+	"""
+	grabbedReleaseTitle: String
+	"""
+	Indexer or provider that supplied the source's release, or null when unknown.
+	"""
+	indexerSource: String
+	"""
+	Release identity hash of the source, or null when unavailable.
+	"""
+	releaseHash: String
+	"""
+	Acquisition score of the source, or null when not scored.
+	"""
+	acquisitionScore: Int
+	"""
+	Video codec the source's analysis reported, or null when it had no analysis.
+	"""
+	videoCodec: String
+	"""
+	Source video width in pixels, or null when it had no analysis.
+	"""
+	videoWidth: Int
+	"""
+	Source video height in pixels, or null when it had no analysis.
+	"""
+	videoHeight: Int
+	"""
+	Source duration in seconds, or null when it had no analysis.
+	"""
+	durationSeconds: Int
+}
+
+"""
 Independent HDR capabilities; combinations are preserved and null means unknown.
 """
 type MediaHdrCapabilitiesPayload {
@@ -21754,6 +22304,37 @@ type MutationRoot {
 		customJobId: ID
 	): JobRunPayload!
 	"""
+	Ask an active run to stop. The run moves to `CANCELLING` and ends when its
+	work reaches a safe point. Allowed for the run's owner and for users who
+	manage system settings.
+	"""
+	cancelJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Pause an active run whose controls say it can be paused. Allowed for the
+	run's owner and for users who manage system settings.
+	"""
+	pauseJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Resume a paused run. Allowed for the run's owner and for users who manage
+	system settings.
+	"""
+	resumeJobRun(
+		"""
+		Id of the paused run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
 	Create an indexer configuration with provider, routing, and search defaults.
 	"""
 	createIndexerConfig(
@@ -24378,6 +24959,203 @@ type MutationRoot {
 		"""
 		expectedRevision: Long!
 	): IndexerClientPayload!
+	"""
+	Create a transcode profile.
+	"""
+	createTranscodeProfile(
+		"""
+		The profile to create.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
+	"""
+	Replace a transcode profile's name and settings.
+	"""
+	updateTranscodeProfile(
+		"""
+		The profile to replace.
+		"""
+		id: ID!,
+		"""
+		Its new name and settings.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
+	"""
+	Save the transcoding pause switch and schedule.
+	"""
+	updateTranscodeSettings(
+		"""
+		The pause switch and the full list of windows to save.
+		"""
+		input: UpdateTranscodeSettingsInput!
+	): TranscodeSettingsPayload!
+	"""
+	Delete a transcode profile no quality profile names.
+	"""
+	deleteTranscodeProfile(
+		"""
+		The profile to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Set the transcode profile a quality profile names and whether its
+	original is kept, or clear it by leaving out the transcode profile.
+	Only stored: nothing transcodes or deletes a file because of it.
+	"""
+	setQualityProfileTranscoding(
+		"""
+		The quality profile whose choice is set.
+		"""
+		qualityProfileId: ID!,
+		"""
+		Omit to clear the quality profile's choice.
+		"""
+		transcodeProfileId: ID,
+		"""
+		Defaults to KEEP.
+		"""
+		original: TranscodeOriginalValue
+	): QualityProfileTranscodingPayload
+	"""
+	Register a transcode worker and issue its single-use enrolment token.
+	"""
+	registerTranscodeWorker(
+		"""
+		The worker's name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): RegisterTranscodeWorkerPayload!
+	"""
+	Rename a transcode worker.
+	"""
+	renameTranscodeWorker(
+		"""
+		The worker to rename.
+		"""
+		id: ID!,
+		"""
+		The new name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): TranscodeWorker!
+	"""
+	Revoke a transcode worker: its enrolment token stops working and its
+	live connections end. The record is kept until it is removed.
+	"""
+	revokeTranscodeWorker(
+		"""
+		The worker to revoke.
+		"""
+		id: ID!
+	): TranscodeWorker!
+	"""
+	Release a job a transcode worker parked: it no longer counts against
+	the worker, and the worker may take it again. A connected worker is
+	told now, one that is not when it next connects.
+	"""
+	releaseTranscodeWorkerParkedJob(
+		"""
+		The worker holding the job.
+		"""
+		workerId: ID!,
+		"""
+		The parked job to release.
+		"""
+		jobId: String!
+	): TranscodeWorker!
+	"""
+	Remove a transcode worker's record. Its live connections end first.
+	"""
+	removeTranscodeWorker(
+		"""
+		The worker to remove.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Queue a media file to be encoded with a transcode profile. A file
+	holds at most one job that has not ended.
+	"""
+	queueTranscodeJob(
+		"""
+		The media file to encode.
+		"""
+		mediaFileId: ID!,
+		"""
+		The transcode profile to encode it with.
+		"""
+		profileId: ID!
+	): TranscodeJob!
+	"""
+	Cancel a transcode job. A queued job leaves the queue; a running one
+	is stopped on its worker. The source file is never touched.
+	"""
+	cancelTranscodeJob(
+		"""
+		The job to cancel.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	Replace all of a transcode executor's storage mappings; an empty list
+	removes them. At most 64, each path absolute and at most 4096
+	characters, and no Scryer prefix twice.
+	"""
+	setTranscodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,
+		"""
+		The mappings, in the order to keep them.
+		"""
+		mappings: [TranscodeStorageMappingInput!]!
+	): [TranscodeStorageMapping!]!
+	"""
+	Register an SSH transcode host.
+	"""
+	createTranscodeSshHost(input: TranscodeSshHostSettingsInput!): TranscodeSshHost!
+	"""
+	Replace an SSH transcode host's settings.
+	"""
+	updateTranscodeSshHost(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,		input: TranscodeSshHostSettingsInput!
+	): TranscodeSshHost!
+	"""
+	Turn an SSH transcode host on or off. Turning one on needs its proxy on.
+	"""
+	setTranscodeSshHostEnabled(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,		enabled: Boolean!
+	): TranscodeSshHost!
+	"""
+	Probe an SSH transcode host now: connect through its proxy, run
+	`ffmpeg -version`, and check that the scratch folder takes a file
+	(an empty file the probe creates and removes). The result is kept as
+	the host's `lastProbe` whatever it found; only an unknown host or an
+	unusable proxy configuration is refused.
+	"""
+	probeTranscodeSshHost(
+		"""
+		The SSH host to probe.
+		"""
+		id: ID!
+	): TranscodeSshHostProbe!
+	"""
+	Remove an SSH transcode host, its storage mappings and its last probe.
+	"""
+	removeTranscodeSshHost(id: ID!): Boolean!
 	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
@@ -28185,6 +28963,25 @@ type QualityProfileSettingsPayload {
 }
 
 """
+The transcode profile a quality profile names, and what is to happen to
+the original. Stored only; nothing transcodes or deletes a file because of it.
+"""
+type QualityProfileTranscodingPayload {
+	"""
+	The quality profile.
+	"""
+	qualityProfileId: ID!
+	"""
+	The transcode profile it names.
+	"""
+	transcodeProfileId: ID!
+	"""
+	What is to happen to the original.
+	"""
+	original: TranscodeOriginalValue!
+}
+
+"""
 Read-only GraphQL query root for authenticated HTTP requests.
 """
 type QueryRoot {
@@ -29051,6 +29848,11 @@ type QueryRoot {
 	"""
 	activeJobRuns: [JobRunPayload!]!
 	"""
+	The background services of this process and what each is doing. Empty
+	for callers without the system-settings permission.
+	"""
+	services: [ServiceStatusPayload!]!
+	"""
 	List recent runs for one job key, or for one scheduled script when the key is
 	`CUSTOM_JOB`; the limit defaults to 10 and is clamped to 1 through 500.
 	"""
@@ -29069,13 +29871,22 @@ type QueryRoot {
 		limit: Int
 	): [JobRunPayload!]!
 	"""
-	List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+	List recent job runs, newest first; the limit defaults to 50 and is
+	clamped to 1 through 500.
 	"""
 	recentJobRuns(
 		"""
 		Maximum runs to return; defaults to 50 and is clamped to 1 through 500.
 		"""
-		limit: Int
+		limit: Int,
+		"""
+		Which runs to keep; omitted keeps every run.
+		"""
+		filter: JobRunHistoryFilterInput,
+		"""
+		The last run of the previous page; omitted starts at the newest run.
+		"""
+		before: JobRunCursorInput
 	): [JobRunPayload!]!
 	"""
 	List the most recent run of each scheduled job; jobs that have never run are absent.
@@ -29562,6 +30373,106 @@ type QueryRoot {
 	privileged interactive sessions.
 	"""
 	indexerClients: [IndexerClientPayload!]!
+	"""
+	Every transcode profile, by name.
+	"""
+	transcodeProfiles: [TranscodeProfilePayload!]!
+	"""
+	The transcoding settings and whether transcoding is allowed now.
+	"""
+	transcodeSettings: TranscodeSettingsPayload!
+	"""
+	Each quality profile's choice of transcode profile.
+	"""
+	qualityProfileTranscodings: [QualityProfileTranscodingPayload!]!
+	"""
+	Every registered transcode worker and the newest release, as last looked up.
+	"""
+	transcodeWorkers: TranscodeWorkers!
+	"""
+	What one transcode worker's ffmpeg and hardware can do, as it
+	reported at its last check-in. Null before its first check-in that
+	carried them, and for a worker that is not registered.
+	"""
+	transcodeWorkerCapabilities(
+		"""
+		The worker whose capabilities to read.
+		"""
+		workerId: ID!
+	): TranscodeWorkerCapabilities
+	"""
+	A page of a transcode worker's parked jobs, newest first.
+	"""
+	transcodeWorkerParkedJobs(
+		"""
+		The worker whose parked jobs to list.
+		"""
+		workerId: ID!,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): [TranscodeWorkerParkedJob!]!
+	"""
+	A page of transcode jobs, newest queued first.
+	"""
+	transcodeJobs(
+		"""
+		Only jobs in these states; every state when empty or not given.
+		"""
+		states: [TranscodeJobState!],
+		"""
+		Only the jobs of this media file.
+		"""
+		mediaFileId: ID,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): TranscodeJobPage!
+	"""
+	One transcode job.
+	"""
+	transcodeJob(
+		"""
+		The job to read.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	Every SSH transcode host, by name.
+	"""
+	transcodeSshHosts: [TranscodeSshHost!]!
+	"""
+	One SSH transcode host's last probe; null before its first.
+	"""
+	transcodeSshHostProbe(
+		"""
+		The SSH host.
+		"""
+		sshHostId: ID!
+	): TranscodeSshHostProbe
+	"""
+	A transcode executor's storage mappings, in the order they were saved.
+	"""
+	transcodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!
+	): [TranscodeStorageMapping!]!
 	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
@@ -30770,6 +31681,96 @@ type QueueUnlinkedReleasePayload {
 }
 
 """
+rav1e's settings for an Expert in-Scryer profile.
+"""
+type Rav1ESettings {
+	"""
+	rav1e speed, 0 to 10.
+	"""
+	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
+	quantizer: Int
+	"""
+	Tile count.
+	"""
+	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
+	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
+	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
+	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
+	lowLatency: Boolean!
+}
+
+"""
+What rav1e tunes for.
+"""
+enum Rav1ETuneValue {
+	"""
+	Measured fidelity.
+	"""
+	PSNR
+	"""
+	How the picture looks to a viewer.
+	"""
+	PSYCHOVISUAL
+}
+
+"""
+rav1e's settings for an Expert in-Scryer profile.
+"""
+input Rav1eSettingsInput {
+	"""
+	rav1e speed, 0 to 10.
+	"""
+	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
+	quantizer: Int
+	"""
+	Tile count.
+	"""
+	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
+	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
+	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
+	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
+	lowLatency: Boolean! = false
+}
+
+"""
 Operator request to assign an imported series file to different episodes of
 its own title. The file is renamed on disk to the new episodes' name.
 """
@@ -31095,6 +32096,27 @@ type RecycledItemsPayload {
 	Total matching entries across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A newly registered worker and its enrolment token.
+"""
+type RegisterTranscodeWorkerPayload {
+	"""
+	The worker, awaiting enrolment.
+	"""
+	worker: TranscodeWorker!
+	"""
+	The single-use enrolment token. Returned only here and never again;
+	Scryer keeps only its hash.
+	"""
+	enrolmentToken: String!
+	"""
+	What the worker is given to enrol: Scryer's link address, the
+	fingerprint of its link key and the token. Null while the worker link
+	is not listening. Returned only here and never again.
+	"""
+	enrolmentString: String
 }
 
 """
@@ -34222,6 +35244,96 @@ type SeriesMovieScopePayload {
 }
 
 """
+A background loop that runs for as long as Scryer does.
+"""
+enum ServiceKeyValue {
+	"""
+	Searches indexers for wanted items that are due.
+	"""
+	WANTED_WALK
+	"""
+	Fetches metadata for titles that need it.
+	"""
+	TITLE_HYDRATION
+	"""
+	Keeps poster overlays up to date.
+	"""
+	POSTER_OVERLAYS
+	"""
+	Matches library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK
+	"""
+	Polls the download clients for queue and history.
+	"""
+	DOWNLOAD_QUEUE
+	"""
+	Keeps the realtime bridge to a primary Weaver client.
+	"""
+	WEAVER_BRIDGE
+	"""
+	Starts the built-in scheduled jobs when they are due.
+	"""
+	JOB_SCHEDULER
+	"""
+	Starts the background library refreshes when they are due.
+	"""
+	LIBRARY_REFRESH
+	"""
+	Starts artwork encoding in its nightly window.
+	"""
+	ARTWORK_SCHEDULE
+	"""
+	Starts the full-hash backfill in its window.
+	"""
+	FULL_HASH_BACKFILL
+	"""
+	Starts the subtitle search when it is due.
+	"""
+	SUBTITLE_SCHEDULE
+	"""
+	Starts the automatic backup when it is due.
+	"""
+	AUTO_BACKUP_SCHEDULE
+	"""
+	Starts scheduled user scripts.
+	"""
+	CUSTOM_JOB_SCHEDULE
+	"""
+	Runs queued manual imports.
+	"""
+	MANUAL_IMPORTS
+	"""
+	Runs queued removals from download clients.
+	"""
+	DOWNLOAD_DELETES
+	"""
+	Delivers notifications for new events.
+	"""
+	NOTIFICATIONS
+	"""
+	Keeps the navigation badge counts current.
+	"""
+	NAVIGATION_BADGES
+	"""
+	Samples free space on the library roots.
+	"""
+	STORAGE_CAPACITY
+	"""
+	Checks playback for lifecycle rules.
+	"""
+	LIFECYCLE_PLAYBACK_WATCH
+	"""
+	Watches the async runtime and the database pool.
+	"""
+	RUNTIME_HEALTH
+	"""
+	Saves image sources and trims the image cache.
+	"""
+	IMAGE_CACHE
+}
+
+"""
 Snapshot of the in-memory service log buffer.
 """
 type ServiceLogsPayload {
@@ -34355,6 +35467,60 @@ type ServiceSettingsPayload {
 	Users whose only second factor is a passkey; null when unknown.
 	"""
 	passkeyOnlyUserCount: Int
+}
+
+"""
+What a background service is doing.
+"""
+enum ServiceStateValue {
+	"""
+	Nothing to do until its next wake or a signal.
+	"""
+	IDLE
+	"""
+	Working on a pass.
+	"""
+	WORKING
+	"""
+	Has work but is held back until its next wake.
+	"""
+	WAITING
+	"""
+	Its last attempt failed; it retries at its next wake.
+	"""
+	FAILING
+}
+
+"""
+The current state of one background service. Held in memory, so it starts
+over when Scryer restarts.
+"""
+type ServiceStatusPayload {
+	"""
+	Which service.
+	"""
+	key: ServiceKeyValue!
+	"""
+	What it is doing.
+	"""
+	state: ServiceStateValue!
+	"""
+	UTC time it last did work, or null when it has not since Scryer started.
+	"""
+	lastActivityAt: DateTime
+	"""
+	UTC time it next wakes on its own, or null when only a signal wakes it.
+	"""
+	nextWakeAt: DateTime
+	"""
+	The error of its last attempt while it is failing, or null.
+	"""
+	lastError: String
+	"""
+	ID of the job run of the pass it is working on, or null when the pass
+	records no run.
+	"""
+	activeRunId: ID
 }
 
 """
@@ -35590,6 +36756,12 @@ type SubscriptionRoot {
 	downloadQueue(includeAllActivity: Boolean, includeHistoryOnly: Boolean, includeImportActivity: Boolean, titleId: ID, activityFilter: DownloadActivityFilterValue): [DownloadQueueItemPayload!]! @deprecated(reason: "use downloadQueueSync")
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
+	"""
+	Each background service's status as it changes, starting with every
+	service's current status. Carries nothing for callers without the
+	system-settings permission.
+	"""
+	serviceEvents: ServiceStatusPayload!
 	serviceLogLines: String!
 	"""
 	The signed-in user's recent toast notifications: the current list at once, then the
@@ -37795,6 +38967,17 @@ type TitleMediaFilePayload {
 	"""
 	releaseListing: ReleaseListingPayload
 	"""
+	Whether the file is an encode produced from another file. An encode is
+	ranked on the upgrade ladder by its source.
+	"""
+	transcoded: Boolean!
+	"""
+	The file this one was produced from, or null when it was not produced
+	from another file. Read with the file's row; selecting it costs no
+	further reads.
+	"""
+	source: MediaFileSourcePayload
+	"""
 	The title's quality profile this file is kept under.
 	"""
 	qualityProfile: QualityProfileAssignmentPayload!
@@ -39074,6 +40257,1677 @@ input TrackedRulePackTagFilterInput {
 	rule applies wherever its facts match.
 	"""
 	tags: [String!]!
+}
+
+"""
+Whether audio tracks are converted or a stereo track is added.
+"""
+enum TranscodeAudioActionValue {
+	"""
+	Convert every audio track.
+	"""
+	CONVERT_EVERY_TRACK
+	"""
+	Keep the tracks and add a stereo track.
+	"""
+	ADD_STEREO_TRACK
+}
+
+"""
+The channel layout converted audio gets.
+"""
+enum TranscodeAudioChannelsValue {
+	"""
+	Two channels.
+	"""
+	STEREO
+	"""
+	The source's channels.
+	"""
+	SAME_AS_SOURCE
+	"""
+	At most 5.1.
+	"""
+	SURROUND_51
+}
+
+"""
+The audio format an encode produces.
+"""
+enum TranscodeAudioFormatValue {
+	"""
+	Opus.
+	"""
+	OPUS
+	"""
+	AAC.
+	"""
+	AAC
+}
+
+"""
+How a profile converts audio. A setting left out takes the level's default:
+convert every track to Opus, Balanced at Simple, the source's channels,
+lossless tracks kept, and every language kept.
+"""
+input TranscodeAudioInput {
+	"""
+	Defaults to converting every track.
+	"""
+	action: TranscodeAudioActionValue
+	"""
+	Defaults to Opus.
+	"""
+	format: TranscodeAudioFormatValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s. Required at
+	those levels: 32, 48, 64, 80, 96, 128 or 160.
+	"""
+	bitratePerChannelKbps: Int
+	"""
+	Defaults to the source's channels.
+	"""
+	channels: TranscodeAudioChannelsValue
+	"""
+	Defaults to keeping lossless tracks.
+	"""
+	lossless: TranscodeLosslessAudioValue
+	"""
+	Defaults to every language.
+	"""
+	languages: TranscodeAudioLanguagesValue
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegAudioSettingsInput
+}
+
+"""
+Which audio languages an encode keeps.
+"""
+enum TranscodeAudioLanguagesValue {
+	"""
+	Every language.
+	"""
+	ALL
+	"""
+	The original language and the users' languages.
+	"""
+	ORIGINAL_AND_USER
+}
+
+"""
+How a profile converts audio.
+"""
+type TranscodeAudioPayload {
+	"""
+	Convert every track or add a stereo track.
+	"""
+	action: TranscodeAudioActionValue!
+	"""
+	The audio format.
+	"""
+	format: TranscodeAudioFormatValue!
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s.
+	"""
+	bitratePerChannelKbps: Int
+	"""
+	The channel layout.
+	"""
+	channels: TranscodeAudioChannelsValue!
+	"""
+	What happens to lossless tracks.
+	"""
+	lossless: TranscodeLosslessAudioValue!
+	"""
+	Which languages are kept.
+	"""
+	languages: TranscodeAudioLanguagesValue!
+	"""
+	Expert ffmpeg settings.
+	"""
+	ffmpeg: FfmpegAudioSettings
+}
+
+"""
+The bit depth an encode produces.
+"""
+enum TranscodeBitDepthValue {
+	"""
+	10-bit.
+	"""
+	TEN
+	"""
+	8-bit.
+	"""
+	EIGHT
+	"""
+	The source's bit depth.
+	"""
+	SAME_AS_SOURCE
+}
+
+"""
+Why transcoding is not allowed now.
+"""
+enum TranscodeBlockValue {
+	"""
+	The pause switch is on.
+	"""
+	PAUSED
+	"""
+	Now is outside every window.
+	"""
+	OUTSIDE_WINDOW
+}
+
+"""
+How much time an encode spends for a smaller file.
+"""
+enum TranscodeEffortValue {
+	"""
+	Slower, for the smallest file.
+	"""
+	SLOW
+	"""
+	A middle setting.
+	"""
+	NORMAL
+	"""
+	Faster, for a larger file.
+	"""
+	FAST
+}
+
+"""
+Where a transcode profile's encode runs.
+"""
+enum TranscodeEncoderValue {
+	"""
+	rav1e, in the Scryer process. AV1 only.
+	"""
+	IN_SCRYER
+	"""
+	ffmpeg on a remote worker. AV1 or HEVC.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+What runs a transcode job's ffmpeg.
+"""
+enum TranscodeExecutor {
+	"""
+	An enrolled remote worker, over the worker link.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Which kind of transcode executor.
+"""
+enum TranscodeExecutorKindValue {
+	"""
+	A transcode worker, connected over the worker link.
+	"""
+	WORKER
+	"""
+	An SSH transcode host, reached through an SSH tunnel proxy.
+	"""
+	SSH_HOST
+}
+
+"""
+Whether a remote worker encodes on a GPU.
+"""
+enum TranscodeHardwareValue {
+	"""
+	Use a GPU when the worker offers one.
+	"""
+	PREFER_GPU
+	"""
+	Only on a worker with a usable GPU encoder.
+	"""
+	GPU_ONLY
+	"""
+	Never use a GPU.
+	"""
+	CPU_ONLY
+}
+
+"""
+What an encode does with HDR and Dolby Vision.
+"""
+enum TranscodeHdrValue {
+	"""
+	Keep HDR where the output can carry it, otherwise convert to SDR.
+	"""
+	AUTOMATIC
+	"""
+	Convert HDR to SDR.
+	"""
+	TO_SDR
+	"""
+	Keep HDR and Dolby Vision.
+	"""
+	KEEP
+	"""
+	Keep HDR and drop Dolby Vision.
+	"""
+	KEEP_DROP_DOLBY_VISION
+}
+
+"""
+A transcode job: one media file encoded with one transcode profile.
+"""
+type TranscodeJob {
+	id: ID!
+	"""
+	The media file being encoded.
+	"""
+	mediaFileId: ID!
+	titleId: ID!
+	episodeId: ID
+	"""
+	The transcode profile, and the revision of it the job was planned from.
+	"""
+	profileId: ID!
+	profileRevision: Long!
+	executor: TranscodeExecutor!
+	state: TranscodeJobState!
+	"""
+	The worker the job is given to, while it has one.
+	"""
+	workerId: ID
+	"""
+	The current run; 0 until the job first starts.
+	"""
+	run: Long!
+	"""
+	Runs that ended in a failure a new run may get past.
+	"""
+	failedRuns: Int!
+	"""
+	Encoded video segments of the current run Scryer holds.
+	"""
+	confirmedSegments: Int!
+	"""
+	The source file's size in bytes when the job was queued.
+	"""
+	sourceSize: Long!
+	"""
+	The joined file's size in bytes, once assembled.
+	"""
+	outputSize: Long
+	"""
+	BLAKE3 of the joined file, hex, once assembled.
+	"""
+	outputBlake3: String
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
+	refused, is paused or is waiting.
+	"""
+	reason: String
+	"""
+	The facts behind the reason.
+	"""
+	reasonFacts: [TranscodeJobFact!]!
+	"""
+	What the output will not carry from the source.
+	"""
+	notices: [TranscodeJobNotice!]!
+	"""
+	The last error as ffmpeg or the worker reported it, for people to read.
+	"""
+	detail: String
+	"""
+	The job run Activity shows it under.
+	"""
+	jobRunId: ID
+	queuedAt: DateTime!
+	startedAt: DateTime
+	updatedAt: DateTime!
+	finishedAt: DateTime
+}
+
+"""
+One fact behind a transcode job's reason code.
+"""
+type TranscodeJobFact {
+	"""
+	Stable fact name, such as `guard`, `passEnd` or `maxRuns`.
+	"""
+	key: String!
+	"""
+	The value, when the fact holds one.
+	"""
+	value: String
+	"""
+	The values, when the fact holds a list; empty otherwise.
+	"""
+	values: [String!]!
+}
+
+"""
+Something a transcode job's output will not carry from its source. It
+does not stop the job.
+"""
+type TranscodeJobNotice {
+	"""
+	Stable code, prefixed `TRANSCODE_PLAN_`.
+	"""
+	code: String!
+	"""
+	The facts behind it.
+	"""
+	facts: [TranscodeJobFact!]!
+}
+
+"""
+A page of transcode jobs.
+"""
+type TranscodeJobPage {
+	jobs: [TranscodeJob!]!
+	"""
+	Whether more jobs follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+Where a transcode job is.
+"""
+enum TranscodeJobState {
+	"""
+	Waiting for a worker, the schedule or the jobs ahead of it.
+	"""
+	QUEUED
+	"""
+	Given to a worker. A worker that drops off leaves the job waiting for it.
+	"""
+	RUNNING
+	"""
+	Stopped by an administrator, a blocked schedule window or the pause
+	switch; it goes back to the queue when resumed or allowed again.
+	"""
+	PAUSED
+	"""
+	Every piece is in Scryer's scratch and they are being joined.
+	"""
+	ASSEMBLING
+	"""
+	The pieces were joined into one file in Scryer's scratch.
+	"""
+	ASSEMBLED
+	FAILED
+	"""
+	Refused before it ran: the profile or the source cannot be served.
+	"""
+	REFUSED
+	CANCELLED
+}
+
+"""
+What a transcode job transcodes, as people name it.
+"""
+type TranscodeJobSubject {
+	"""
+	The title's name.
+	"""
+	titleName: String!
+	"""
+	The episode's season number, for an episode.
+	"""
+	seasonNumber: String
+	"""
+	The episode's number, for an episode.
+	"""
+	episodeNumber: String
+}
+
+"""
+How much of the encoder a profile exposes.
+"""
+enum TranscodeLevelValue {
+	"""
+	A few plain choices.
+	"""
+	SIMPLE
+	"""
+	Adds a quality scale and the main encoder choices.
+	"""
+	INTERMEDIATE
+	"""
+	Every setting, including the encoder's own.
+	"""
+	EXPERT
+}
+
+"""
+Whether lossless audio tracks are kept or converted.
+"""
+enum TranscodeLosslessAudioValue {
+	"""
+	Keep lossless tracks as they are.
+	"""
+	KEEP
+	"""
+	Convert lossless tracks too.
+	"""
+	CONVERT
+}
+
+"""
+What a quality profile does with the file a transcode was made from.
+Stored only; nothing acts on it yet.
+"""
+enum TranscodeOriginalValue {
+	"""
+	Keep the original next to the transcode.
+	"""
+	KEEP
+	"""
+	Delete the original once the transcode is in place.
+	"""
+	DELETE
+}
+
+"""
+A transcode profile as sent to create or replace one.
+"""
+input TranscodeProfileInput {
+	"""
+	Unique ignoring case.
+	"""
+	name: String!
+	"""
+	Where the encode runs; decides which settings apply.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Omit to copy the video unchanged.
+	"""
+	video: TranscodeVideoInput
+	"""
+	Omit to copy every audio track unchanged.
+	"""
+	audio: TranscodeAudioInput
+}
+
+"""
+A saved transcode profile.
+"""
+type TranscodeProfilePayload {
+	"""
+	The profile's id.
+	"""
+	id: ID!
+	"""
+	The profile's name.
+	"""
+	name: String!
+	"""
+	Where the encode runs.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Null when the video is copied unchanged.
+	"""
+	video: TranscodeVideoPayload
+	"""
+	Null when every audio track is copied unchanged.
+	"""
+	audio: TranscodeAudioPayload
+	"""
+	Rises when what the profile produces changes; a rename leaves it.
+	"""
+	revision: Long!
+	"""
+	When it was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When it was last saved.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+Simple's quality choice.
+"""
+enum TranscodeQualityPresetValue {
+	"""
+	Close to the source, larger files.
+	"""
+	HIGH
+	"""
+	A balance of quality and size.
+	"""
+	BALANCED
+	"""
+	Smaller files at some cost to quality.
+	"""
+	SMALL_FILE
+}
+
+"""
+The picture size an encode produces. It never scales up.
+"""
+enum TranscodeResolutionValue {
+	"""
+	The source's size.
+	"""
+	SAME_AS_SOURCE
+	"""
+	At most 2160 lines.
+	"""
+	P2160
+	"""
+	At most 1080 lines.
+	"""
+	P1080
+	"""
+	At most 720 lines.
+	"""
+	P720
+	"""
+	At most 480 lines.
+	"""
+	P480
+}
+
+"""
+The transcoding settings and whether they allow transcoding at the moment
+they were read.
+"""
+type TranscodeSettingsPayload {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	No windows means transcoding is allowed at any time.
+	"""
+	windows: [TranscodeWindow!]!
+	"""
+	Whether transcoding is allowed at the moment the settings were read.
+	"""
+	allowedNow: Boolean!
+	"""
+	Null while allowed.
+	"""
+	blockedBy: TranscodeBlockValue
+	"""
+	When the answer next changes on its own; null when it never does.
+	"""
+	changesAt: DateTime
+}
+
+"""
+An SSH transcode host.
+"""
+type TranscodeSshHost {
+	id: ID!
+	name: String!
+	"""
+	The SSH tunnel proxy configuration the host is reached through.
+	"""
+	proxyConfigId: ID!
+	"""
+	That configuration's name; null when it no longer exists or is not an
+	SSH tunnel.
+	"""
+	proxyName: String
+	"""
+	Whether that configuration is turned on.
+	"""
+	proxyEnabled: Boolean!
+	"""
+	The ffmpeg the host runs: a program name on its PATH, or an absolute
+	path.
+	"""
+	ffmpegPath: String!
+	"""
+	The folder on the host a pass writes its output to.
+	"""
+	scratchDir: String!
+	isEnabled: Boolean!
+	createdAt: DateTime!
+	updatedAt: DateTime!
+	"""
+	The host's last probe; null before its first. Read only when asked
+	for.
+	"""
+	lastProbe: TranscodeSshHostProbe
+}
+
+type TranscodeSshHostProbe {
+	probedAt: DateTime!
+	"""
+	Whether every check passed.
+	"""
+	ok: Boolean!
+	"""
+	The stable code of the first check that failed (a
+	`TRANSCODE_SSH_HOST_*` reason); null when every check passed.
+	"""
+	reason: String
+	"""
+	The sentence for that failure.
+	"""
+	message: String
+	"""
+	The first line `ffmpeg -version` printed.
+	"""
+	ffmpegVersion: String
+	"""
+	The status ffmpeg exited with, when that was the failure.
+	"""
+	exitStatus: Int
+	"""
+	The signal that ended ffmpeg, without the `SIG` prefix, when that was
+	the failure.
+	"""
+	signal: String
+	"""
+	The output bound a probe command went past, in bytes.
+	"""
+	maxOutputBytes: Int
+	"""
+	The time bound the probe went past, in seconds.
+	"""
+	timeoutSeconds: Int
+	scratchCheck: TranscodeSshScratchCheckValue!
+	"""
+	What the host's ffmpeg can do, from a probe that ran it: its
+	version, listings and encoder options. A listing that could not be
+	read is named in `ffmpeg.unavailable`. No hardware is probed on an
+	SSH host, so no hardware path is offered. Read only when asked for.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+input TranscodeSshHostSettingsInput {
+	"""
+	At most 64 characters and unique ignoring case.
+	"""
+	name: String!
+	"""
+	An SSH tunnel proxy configuration. An enabled host needs it turned on.
+	"""
+	proxyConfigId: ID!
+	"""
+	A program name on the host's PATH, or an absolute path; `ffmpeg` when
+	omitted or blank.
+	"""
+	ffmpegPath: String
+	"""
+	An absolute folder on the host.
+	"""
+	scratchDir: String!
+	isEnabled: Boolean!
+}
+
+"""
+What a probe learned about an SSH host's scratch folder.
+"""
+enum TranscodeSshScratchCheckValue {
+	"""
+	The probe created an empty file in it and removed that file again.
+	"""
+	WRITABLE
+	"""
+	It is not a folder on the host.
+	"""
+	MISSING
+	"""
+	It is a folder, and no file could be created in it.
+	"""
+	NOT_WRITABLE
+	"""
+	Not checked: the probe stopped earlier, or the folder is a Windows
+	path.
+	"""
+	NOT_CHECKED
+}
+
+"""
+One storage mapping: a path prefix as Scryer sees it, and the same storage
+as the executor sees it.
+"""
+type TranscodeStorageMapping {
+	"""
+	The prefix as Scryer sees it, written in its own style.
+	"""
+	scryerPrefix: String!
+	"""
+	The same storage as the executor sees it, POSIX or Windows.
+	"""
+	hostPrefix: String!
+}
+
+input TranscodeStorageMappingInput {
+	"""
+	An absolute path prefix as Scryer sees it.
+	"""
+	scryerPrefix: String!
+	"""
+	An absolute path prefix on the executor: POSIX, a Windows drive path,
+	or a UNC share.
+	"""
+	hostPrefix: String!
+}
+
+"""
+The video format an encode produces.
+"""
+enum TranscodeVideoFormatValue {
+	"""
+	AV1.
+	"""
+	AV_1
+	"""
+	HEVC (H.265). Remote workers only.
+	"""
+	HEVC
+}
+
+"""
+How a profile converts video. A setting left out takes the level's default:
+AV1, the source's size, Balanced at Simple, the best result on HDR, bit
+depth and effort, and a GPU when one is offered.
+"""
+input TranscodeVideoInput {
+	"""
+	Defaults to AV1.
+	"""
+	format: TranscodeVideoFormatValue
+	"""
+	Defaults to the source's size.
+	"""
+	resolution: TranscodeResolutionValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10. Required at those levels.
+	"""
+	qualityScale: Int
+	"""
+	Defaults to the level's choice.
+	"""
+	hdr: TranscodeHdrValue
+	"""
+	Defaults to 10-bit.
+	"""
+	bitDepth: TranscodeBitDepthValue
+	"""
+	Defaults to Slow.
+	"""
+	effort: TranscodeEffortValue
+	"""
+	Defaults to a GPU when one is offered.
+	"""
+	hardware: TranscodeHardwareValue
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegVideoSettingsInput
+	"""
+	Expert, in Scryer only.
+	"""
+	rav1E: Rav1eSettingsInput
+}
+
+"""
+How a profile converts video.
+"""
+type TranscodeVideoPayload {
+	"""
+	The video format.
+	"""
+	format: TranscodeVideoFormatValue!
+	"""
+	The picture size.
+	"""
+	resolution: TranscodeResolutionValue!
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10.
+	"""
+	qualityScale: Int
+	"""
+	What happens to HDR.
+	"""
+	hdr: TranscodeHdrValue!
+	"""
+	The bit depth.
+	"""
+	bitDepth: TranscodeBitDepthValue!
+	"""
+	The encode effort.
+	"""
+	effort: TranscodeEffortValue!
+	"""
+	Whether a GPU is used.
+	"""
+	hardware: TranscodeHardwareValue!
+	"""
+	Expert ffmpeg settings.
+	"""
+	ffmpeg: FfmpegVideoSettings
+	"""
+	Expert rav1e settings.
+	"""
+	rav1E: Rav1ESettings
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+type TranscodeWindow {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+input TranscodeWindowInput {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+A registered transcode worker.
+"""
+type TranscodeWorker {
+	"""
+	Identifies the worker to the mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The name an administrator gave it.
+	"""
+	name: String!
+	"""
+	Its state from stored facts.
+	"""
+	status: TranscodeWorkerStatusValue!
+	"""
+	Its version against the newest release.
+	"""
+	standing: TranscodeWorkerStandingValue!
+	"""
+	When it was registered.
+	"""
+	createdAt: DateTime!
+	"""
+	When its enrolment token stops working; null once enrolled.
+	"""
+	enrolmentExpiresAt: DateTime
+	"""
+	When it was revoked.
+	"""
+	revokedAt: DateTime
+	"""
+	When it last checked in or sent a heartbeat.
+	"""
+	lastSeenAt: DateTime
+	"""
+	Whether it is connected to Scryer now.
+	"""
+	connected: Boolean!
+	"""
+	The version it reported.
+	"""
+	workerVersion: String
+	"""
+	The link protocol version it reported.
+	"""
+	protocolVersion: Long
+	"""
+	Whether it reported a job in progress.
+	"""
+	busy: Boolean!
+	"""
+	Whether it may be given jobs. A worker that may not stays listed;
+	`problems`, `standing` and `status` say why.
+	"""
+	takesJobs: Boolean!
+	"""
+	Problems Scryer found in its check-in. Its own reports are in
+	`checkIn.healthProblems`.
+	"""
+	problems: [TranscodeWorkerProblem!]!
+	"""
+	The release of the ffmpeg it chose, as `major.minor`; null when it
+	reported none or the release could not be read.
+	"""
+	ffmpegRelease: String
+	"""
+	Where the ffmpeg it chose came from.
+	"""
+	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
+	"""
+	Its last check-in.
+	"""
+	checkIn: TranscodeWorkerCheckIn
+	"""
+	Jobs it parked that wait for an administrator to release them; see
+	`transcodeWorkerParkedJobs`.
+	"""
+	parkedJobCount: Int!
+	"""
+	Whether the dispatcher may give it jobs: false once it holds more
+	than three parked jobs, or after it failed five passes in a row
+	across different jobs, until it checks in again. `takesJobs` covers
+	its version and ffmpeg.
+	"""
+	acceptsDispatch: Boolean!
+	"""
+	Why `acceptsDispatch` is false, as a stable reason code
+	(`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`,
+	`TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
+	"""
+	dispatchRefusalReason: String
+	"""
+	What its ffmpeg and hardware can do, as it reported at its last
+	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
+	hardware probe. Null before its first check-in that carried them.
+	Read only when asked for.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+"""
+What a worker's ffmpeg and hardware can do, as it reported at its last
+check-in.
+"""
+type TranscodeWorkerCapabilities {
+	ffmpeg: TranscodeWorkerFfmpegCapabilities!
+	"""
+	The hardware decode methods ffmpeg was built with.
+	"""
+	hwaccels: [String!]!
+	devices: [TranscodeWorkerGpuDevice!]!
+	"""
+	Every hardware probe, passed or not.
+	"""
+	probes: [TranscodeWorkerHardwareProbe!]!
+}
+
+"""
+A worker's last check-in. Bounded on arrival; holds no paths, host names
+or addresses.
+"""
+type TranscodeWorkerCheckIn {
+	"""
+	How the worker runs.
+	"""
+	runtime: TranscodeWorkerRuntimeValue!
+	"""
+	Which distribution it is.
+	"""
+	distribution: TranscodeWorkerDistributionValue!
+	"""
+	Operating system name.
+	"""
+	osName: String
+	"""
+	Operating system version.
+	"""
+	osVersion: String
+	"""
+	CPU architecture.
+	"""
+	architecture: String
+	"""
+	CPU model.
+	"""
+	cpuModel: String
+	"""
+	Logical CPU threads.
+	"""
+	cpuThreads: Int
+	"""
+	Total memory in bytes.
+	"""
+	memoryTotalBytes: Long
+	"""
+	Scratch space size in bytes.
+	"""
+	scratchTotalBytes: Long
+	"""
+	Free scratch space in bytes.
+	"""
+	scratchFreeBytes: Long
+	"""
+	The scratch folder write test.
+	"""
+	scratchWriteTest: TranscodeWorkerScratchTestValue!
+	"""
+	Whether free scratch space is below the worker's floor.
+	"""
+	scratchBelowFloor: Boolean!
+	"""
+	Whether ffmpeg was found.
+	"""
+	ffmpegFound: Boolean!
+	"""
+	The ffmpeg version.
+	"""
+	ffmpegVersion: String
+	"""
+	Encoders the worker's ffmpeg offers.
+	"""
+	encodersOffered: [String!]!
+	"""
+	Hardware encoders that passed the worker's probe.
+	"""
+	hardwareEncodersPassed: [String!]!
+	"""
+	Whether the worker takes only jobs that use a hardware encoder.
+	"""
+	hardwareOnly: Boolean!
+	"""
+	Stable health problem codes, prefixed `WORKER_`.
+	"""
+	healthProblems: [String!]!
+	"""
+	Jobs the worker parked since its state folder was made. The ones
+	Scryer holds are `TranscodeWorker.parkedJobCount`.
+	"""
+	parkedTotal: Long!
+}
+
+"""
+One decoder or encoder the worker's ffmpeg lists.
+"""
+type TranscodeWorkerCodec {
+	name: String!
+	kind: TranscodeWorkerMediaKind!
+	frameThreads: Boolean!
+	sliceThreads: Boolean!
+	experimental: Boolean!
+	"""
+	Whether it runs on hardware.
+	"""
+	hardware: Boolean!
+	"""
+	Its hardware family, when it has one.
+	"""
+	family: TranscodeWorkerHardwareFamily
+	"""
+	The codec it handles, when ffmpeg names one.
+	"""
+	codec: String
+	description: String!
+}
+
+"""
+Which worker distribution it is.
+"""
+enum TranscodeWorkerDistributionValue {
+	"""
+	The container with the worker, ffmpeg and the GPU libraries.
+	"""
+	CONTAINER
+	"""
+	The worker binary with an ffmpeg the operator provides.
+	"""
+	STANDALONE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+How the worker's ffmpeg was built.
+"""
+type TranscodeWorkerFfmpegBuild {
+	"""
+	Its configure flags.
+	"""
+	configuration: [String!]!
+	libraries: [TranscodeWorkerLibraryVersion!]!
+	licence: TranscodeWorkerFfmpegLicence!
+	compiler: String
+}
+
+"""
+Everything the worker's ffmpeg lists.
+"""
+type TranscodeWorkerFfmpegCapabilities {
+	decoders: [TranscodeWorkerCodec!]!
+	encoders: [TranscodeWorkerCodec!]!
+	"""
+	The video encoders a pass may name that this ffmpeg has.
+	"""
+	videoEncoders: [TranscodeWorkerVideoEncoderDetail!]!
+	demuxers: [String!]!
+	muxers: [String!]!
+	filters: [String!]!
+	bitstreamFilters: [String!]!
+	inputProtocols: [String!]!
+	outputProtocols: [String!]!
+	build: TranscodeWorkerFfmpegBuild!
+	"""
+	Listings the worker could not read.
+	"""
+	unavailable: [TranscodeWorkerFfmpegListing!]!
+}
+
+"""
+The licence an ffmpeg build is under, from its configure flags.
+"""
+enum TranscodeWorkerFfmpegLicence {
+	LGPL21_OR_LATER
+	LGPL3_OR_LATER
+	GPL2_OR_LATER
+	GPL3_OR_LATER
+	"""
+	Built with `--enable-nonfree`: it may not be redistributed.
+	"""
+	NONFREE
+	UNKNOWN
+}
+
+"""
+One of ffmpeg's listings.
+"""
+enum TranscodeWorkerFfmpegListing {
+	DECODERS
+	ENCODERS
+	ENCODER_HELP
+	HWACCELS
+	DEMUXERS
+	MUXERS
+	FILTERS
+	BITSTREAM_FILTERS
+	PROTOCOLS
+	BUILD_CONF
+	UNKNOWN
+}
+
+"""
+Where a worker's ffmpeg came from.
+"""
+enum TranscodeWorkerFfmpegSourceValue {
+	"""
+	Shipped in the container distribution.
+	"""
+	BUNDLED
+	"""
+	A binary the operator named in the worker's settings.
+	"""
+	OPERATOR
+	"""
+	Found on the worker's search path.
+	"""
+	PATH
+	"""
+	Jellyfin's ffmpeg build.
+	"""
+	JELLYFIN
+	"""
+	Not reported, or a source this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A GPU the worker found.
+"""
+type TranscodeWorkerGpuDevice {
+	"""
+	The id the worker gave it, such as `gpu0`.
+	"""
+	id: String!
+	"""
+	Families whose probes ran on it.
+	"""
+	families: [TranscodeWorkerHardwareFamily!]!
+	vendor: TranscodeWorkerGpuVendor!
+	"""
+	Its PCI vendor id, when the system shows it.
+	"""
+	vendorId: Int
+	"""
+	Its PCI device id, when the system shows it.
+	"""
+	deviceId: Int
+	"""
+	The kernel driver bound to it.
+	"""
+	driver: String
+	"""
+	Hardware encoders whose encode probe passed on it.
+	"""
+	encoders: [String!]!
+	"""
+	Codecs whose hardware decode probe passed on it.
+	"""
+	decoders: [String!]!
+}
+
+"""
+A GPU's maker, from its PCI vendor id.
+"""
+enum TranscodeWorkerGpuVendor {
+	INTEL
+	AMD
+	NVIDIA
+	APPLE
+	QUALCOMM
+	ARM
+	"""
+	A virtual GPU.
+	"""
+	VIRTIO
+	UNKNOWN
+}
+
+"""
+A hardware family a worker can run a pipeline on.
+"""
+enum TranscodeWorkerHardwareFamily {
+	VAAPI
+	QSV
+	NVENC
+	VIDEOTOOLBOX
+	VULKAN
+	AMF
+	"""
+	A family this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+One probe encode or decode on hardware.
+"""
+type TranscodeWorkerHardwareProbe {
+	kind: TranscodeWorkerProbeKind!
+	"""
+	The encoder (`hevc_vaapi`) or decoded codec.
+	"""
+	name: String!
+	family: TranscodeWorkerHardwareFamily!
+	"""
+	The GPU it ran on; null for families that need no device (NVENC,
+	VideoToolbox, Vulkan).
+	"""
+	device: String
+	"""
+	Why it failed; null when it passed.
+	"""
+	failure: TranscodeWorkerProbeFailure
+}
+
+"""
+A library version.
+"""
+type TranscodeWorkerLibVersion {
+	major: Int!
+	minor: Int!
+	micro: Int!
+}
+
+"""
+One of ffmpeg's libraries.
+"""
+type TranscodeWorkerLibraryVersion {
+	name: String!
+	"""
+	The version ffmpeg was built against.
+	"""
+	built: TranscodeWorkerLibVersion
+	"""
+	The version it runs with.
+	"""
+	linked: TranscodeWorkerLibVersion
+}
+
+"""
+What kind of stream a codec handles.
+"""
+enum TranscodeWorkerMediaKind {
+	VIDEO
+	AUDIO
+	SUBTITLE
+	DATA
+	ATTACHMENT
+	"""
+	Not reported, or a kind this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A job a worker parked: its passes kept failing in a way retrying does
+not fix, so the worker stopped working on it. It stays until an
+administrator releases it or the worker is removed.
+"""
+type TranscodeWorkerParkedJob {
+	"""
+	The worker holding it.
+	"""
+	workerId: ID!
+	"""
+	The parked job.
+	"""
+	jobId: String!
+	"""
+	The run whose passes failed.
+	"""
+	run: Long!
+	"""
+	The worker's stable reason code: `WORKER_PANIC_LOOP`,
+	`WORKER_CRASH_LOOP`, or `UNKNOWN` for one this Scryer does not know.
+	"""
+	reason: String!
+	"""
+	Failures in a row that parked it.
+	"""
+	strikes: Int!
+	"""
+	The last failure, as the worker reported it.
+	"""
+	error: String!
+	"""
+	When the worker parked it.
+	"""
+	parkedAt: DateTime!
+	"""
+	When Scryer received the report.
+	"""
+	receivedAt: DateTime!
+	"""
+	What the job transcodes; null when the job or its title is gone.
+	"""
+	subject: TranscodeJobSubject
+}
+
+"""
+Why a hardware probe failed.
+"""
+enum TranscodeWorkerProbeFailure {
+	"""
+	The family needs a device and none was found.
+	"""
+	DEVICE_MISSING
+	"""
+	ffmpeg could not be started.
+	"""
+	SPAWN_FAILED
+	"""
+	ffmpeg exited non-zero or was killed.
+	"""
+	EXITED_NON_ZERO
+	"""
+	The probe ran past its time limit.
+	"""
+	TIMEOUT
+	"""
+	ffmpeg exited cleanly but produced nothing.
+	"""
+	NO_OUTPUT
+	UNKNOWN
+}
+
+"""
+Whether a hardware probe encoded or decoded.
+"""
+enum TranscodeWorkerProbeKind {
+	ENCODE
+	DECODE
+	UNKNOWN
+}
+
+"""
+A problem Scryer found in a worker's check-in, with the facts behind it.
+"""
+type TranscodeWorkerProblem {
+	"""
+	Stable code, prefixed `WORKER_`.
+	"""
+	code: String!
+	"""
+	The ffmpeg release the worker reported, as `major.minor`; null when it
+	reported none.
+	"""
+	ffmpegRelease: String
+	"""
+	The oldest ffmpeg release Scryer uses, as `major.minor`.
+	"""
+	minimumFfmpegRelease: String!
+}
+
+"""
+What is known about the newest worker release.
+"""
+enum TranscodeWorkerReleaseStateValue {
+	"""
+	No lookup has succeeded yet.
+	"""
+	UNKNOWN
+	"""
+	The worker repository has no published release.
+	"""
+	NO_RELEASES
+	"""
+	The newest release is known; see `latestVersion`.
+	"""
+	KNOWN
+}
+
+"""
+How a worker runs.
+"""
+enum TranscodeWorkerRuntimeValue {
+	"""
+	In a container.
+	"""
+	CONTAINER
+	"""
+	Directly on its host.
+	"""
+	NATIVE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+The result of a worker's write test on its scratch folder.
+"""
+enum TranscodeWorkerScratchTestValue {
+	"""
+	A file was written and read back.
+	"""
+	PASSED
+	"""
+	The write test failed.
+	"""
+	FAILED
+	"""
+	No test was reported.
+	"""
+	NOT_RUN
+}
+
+"""
+Where a worker's version stands against the newest release.
+"""
+enum TranscodeWorkerStandingValue {
+	"""
+	It has not reported a version.
+	"""
+	NOT_REPORTED
+	"""
+	Its link protocol is older than Scryer accepts; it needs an upgrade before it is used.
+	"""
+	REFUSED
+	"""
+	Its oldest link protocol is newer than Scryer speaks; Scryer needs an upgrade before it is used.
+	"""
+	TOO_NEW
+	"""
+	The newest release is not known, so the version is not judged.
+	"""
+	LATEST_UNKNOWN
+	"""
+	At or ahead of the newest release.
+	"""
+	CURRENT
+	"""
+	A newer release exists; the worker is still used.
+	"""
+	BEHIND
+}
+
+"""
+A worker's state, from what Scryer has stored about it.
+"""
+enum TranscodeWorkerStatusValue {
+	"""
+	Revoked; it can no longer connect.
+	"""
+	REVOKED
+	"""
+	Registered; its enrolment token has not been used yet.
+	"""
+	AWAITING_ENROLMENT
+	"""
+	Its enrolment token expired unused.
+	"""
+	ENROLMENT_EXPIRED
+	"""
+	Enrolled but it has not checked in.
+	"""
+	NEVER_CONNECTED
+	"""
+	It has checked in; see `lastSeenAt` and `connected`.
+	"""
+	SEEN
+}
+
+"""
+A video encoder a pass may name.
+"""
+enum TranscodeWorkerVideoEncoder {
+	SVT_AV1
+	AOM
+	X265
+	AV1_VAAPI
+	HEVC_VAAPI
+	AV1_QSV
+	HEVC_QSV
+	AV1_NVENC
+	HEVC_NVENC
+	HEVC_VIDEOTOOLBOX
+	AV1_VULKAN
+	HEVC_VULKAN
+	AV1_AMF
+	HEVC_AMF
+	"""
+	An encoder this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What one of the video encoders a pass may name supports.
+"""
+type TranscodeWorkerVideoEncoderDetail {
+	"""
+	ffmpeg's name for it.
+	"""
+	name: String!
+	encoder: TranscodeWorkerVideoEncoder!
+	hardware: Boolean!
+	"""
+	The hardware device types it takes.
+	"""
+	hardwareDevices: [String!]!
+	pixelFormats: [String!]!
+	bitDepths: [Int!]!
+	profiles: [String!]!
+}
+
+"""
+The registered workers and the newest release they are judged against.
+"""
+type TranscodeWorkers {
+	"""
+	Every worker, by name.
+	"""
+	workers: [TranscodeWorker!]!
+	"""
+	What is known about the newest worker release.
+	"""
+	latestReleaseState: TranscodeWorkerReleaseStateValue!
+	"""
+	The newest worker release's version, when known.
+	"""
+	latestVersion: String
+	"""
+	The oldest link protocol version Scryer accepts.
+	"""
+	minimumProtocolVersion: Long!
+	"""
+	The oldest ffmpeg release a worker may run and be given jobs, as
+	`major.minor`.
+	"""
+	minimumFfmpegRelease: String!
 }
 
 """
@@ -41162,6 +44016,20 @@ input UpdateTitleTagsInput {
 	Labels to remove. A label the registry no longer defines may still be removed, so a deleted tag can always be cleared off a title.
 	"""
 	remove: [String!]
+}
+
+"""
+The transcoding settings to save.
+"""
+input UpdateTranscodeSettingsInput {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	At most 28 windows; an empty list allows transcoding at any time.
+	"""
+	windows: [TranscodeWindowInput!]!
 }
 
 """

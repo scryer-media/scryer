@@ -1511,6 +1511,19 @@ impl MediaFileRepository for NullMediaFileRepository {
         ))
     }
 
+    async fn record_media_file_source(&self, _source: &crate::MediaFileSource) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media file repository is not configured".to_string(),
+        ))
+    }
+
+    async fn list_media_file_sources(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileSource>> {
+        Ok(Vec::new())
+    }
+
     async fn claim_import_destination(
         &self,
         _input: &InsertMediaFileInput,

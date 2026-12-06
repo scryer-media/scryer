@@ -326,6 +326,8 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
         shutdown.cancel();
     });
 
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::ArtworkSchedule);
     let mut pending_wake = true;
     let mut consecutive_failures = 0;
     let mut previous_open = false;
@@ -350,16 +352,17 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
             .has_active_job(JobKey::ArtworkEncoding)
             .await;
         if !active {
+            let waiting_on_scans = open
+                && !app
+                    .runtime
+                    .library
+                    .library_scan_tracker
+                    .list_active()
+                    .await
+                    .is_empty();
             let reason = if !open {
                 "Waiting for the nightly window"
-            } else if !app
-                .runtime
-                .library
-                .library_scan_tracker
-                .list_active()
-                .await
-                .is_empty()
-            {
+            } else if waiting_on_scans {
                 "Waiting for library scans"
             } else {
                 "Waiting for pending artwork"
@@ -377,6 +380,11 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
             {
                 app.set_job_next_run_at(JobKey::ArtworkEncoding, next).await;
             }
+            if !open {
+                services.scheduled(crate::ServiceKey::ArtworkSchedule, next);
+            } else if waiting_on_scans {
+                services.waiting(crate::ServiceKey::ArtworkSchedule, None);
+            }
             if open
                 && pending_wake
                 && app
@@ -390,16 +398,26 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
                 pending_wake = false;
                 let result = match app.has_pending_artwork().await {
                     Ok(true) => {
-                        app.run_scheduled_job_now(
-                            JobKey::ArtworkEncoding,
-                            JobTriggerSource::ScheduledDaily,
-                        )
-                        .await
+                        services.busy(crate::ServiceKey::ArtworkSchedule);
+                        let result = app
+                            .run_scheduled_job_now(
+                                JobKey::ArtworkEncoding,
+                                JobTriggerSource::ScheduledDaily,
+                            )
+                            .await;
+                        if result.is_ok() {
+                            services.finished(crate::ServiceKey::ArtworkSchedule, None);
+                        }
+                        result
                     }
-                    Ok(_) => Ok(()),
+                    Ok(_) => {
+                        services.idle(crate::ServiceKey::ArtworkSchedule, None);
+                        Ok(())
+                    }
                     Err(error) => Err(error),
                 };
                 if let Err(error) = result {
+                    services.failing(crate::ServiceKey::ArtworkSchedule, &error.to_string(), None);
                     consecutive_failures += 1;
                     pending_wake = consecutive_failures < 3;
                     warn!(%error, consecutive_failures, retrying = pending_wake, "scheduled artwork attempt failed");
