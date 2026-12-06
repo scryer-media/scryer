@@ -416,9 +416,18 @@ fn ffmpeg_with(encoders: &[&str]) -> WorkerFfmpeg {
     }
 }
 
+/// Every pass field this build knows, as a current worker names them.
+fn every_pass_field() -> Vec<String> {
+    scryer_transcode_command::fields::ALL
+        .iter()
+        .map(|field| field.to_string())
+        .collect()
+}
+
 fn software_worker() -> WorkerCheckIn {
     WorkerCheckIn {
         ffmpeg: ffmpeg_with(&[PlannedEncoder::SvtAv1.ffmpeg_name()]),
+        pass_fields: every_pass_field(),
         ..WorkerCheckIn::default()
     }
 }
@@ -431,6 +440,7 @@ fn hardware_only_worker() -> WorkerCheckIn {
         ]),
         hardware_encoders_passed: vec![PlannedEncoder::Av1Nvenc.ffmpeg_name().to_string()],
         hardware_only: true,
+        pass_fields: every_pass_field(),
         ..WorkerCheckIn::default()
     }
 }
@@ -682,16 +692,18 @@ async fn a_deep_source_waits_for_an_encoder_that_lists_ten_bits() {
         video.bit_depth,
         crate::transcoding::jobs::plan::PlannedBitDepth::Source
     );
-    // A worker not known to read the newer pass fields gets none of them.
-    assert_eq!(video.stream, None);
-    assert!(!start.pass.attachments);
+    assert_eq!(video.stream, Some(0));
 }
 
 #[tokio::test]
 async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_depth() {
     let f = fixture();
     let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
-    f.worker("Cpu box", software_worker()).await;
+    let mut older = software_worker();
+    older
+        .pass_fields
+        .retain(|field| field != scryer_transcode_command::fields::BIT_DEPTH);
+    f.worker("Cpu box", older).await;
     let file = f.media_file("file-one").await;
     for stored in f.files.store.lock().await.iter_mut() {
         stored.analysis_details.streams[0].metadata.bit_depth = Some(8);
@@ -705,6 +717,14 @@ async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_dep
         Some((Some(1), refusal::WAITING_FOR_NEWER_WORKER.to_string()))
     );
     assert!(f.started().is_empty());
+
+    // A worker that reads the field takes it.
+    let newer = f.worker("Newer box", software_worker()).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.worker_id.as_deref(),
+        Some(newer.as_str())
+    );
 }
 
 #[tokio::test]

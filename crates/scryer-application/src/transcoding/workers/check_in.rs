@@ -210,6 +210,10 @@ pub struct WorkerCheckIn {
     /// Jobs the worker parked since its state folder was made. The ones
     /// Scryer holds are kept beside the worker, not here.
     pub parked_total: u64,
+    /// The pass fields the worker reads, by the names in
+    /// [`scryer_transcode_command::fields`]; names this build does not know
+    /// are dropped.
+    pub pass_fields: Vec<String>,
 }
 
 impl WorkerCheckIn {
@@ -235,6 +239,11 @@ impl WorkerCheckIn {
                 short_name,
             ),
             health_problems: clean_list(self.health_problems, MAX_PROBLEMS, health_code),
+            pass_fields: scryer_transcode_command::fields::ALL
+                .iter()
+                .filter(|field| self.pass_fields.iter().any(|read| read == *field))
+                .map(|field| field.to_string())
+                .collect(),
             ..self
         }
     }

@@ -222,6 +222,7 @@ fn report(end: PassEnd) -> PassReport {
         problems: Vec::new(),
         guard: None,
         guard_filter: None,
+        guard_stream: None,
         source: None,
         attachments: None,
     }

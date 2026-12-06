@@ -86,6 +86,7 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
         hardware_only: value.hardware_only,
         health_problems: live.health_problems,
         parked_total: live.parked_total,
+        pass_fields: value.pass_fields.clone(),
     }
 }
 
@@ -256,6 +257,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         source: command::Source {
             format: source_format(pass.source_format),
             seek_cs: 0,
+            probe: None,
         },
         video: pass.video.as_ref().map(|video| command::VideoEncode {
             encoder: pass_encoder(video.encoder),
@@ -316,6 +318,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 PlannedBitDepth::Ten => command::BitDepth::Ten,
             },
             stream: video.stream,
+            stream_id: None,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -327,7 +330,11 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             .map(|track| match *track {
                 PlannedTrack::Copy { stream } => command::SideTrack::Copy {
                     stream,
+                    stream_id: None,
                     drop_before: None,
+                    subtitle: None,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
                 },
                 PlannedTrack::Opus {
                     stream,
@@ -335,15 +342,18 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     bits_per_second,
                 } => command::SideTrack::Opus {
                     stream,
+                    stream_id: None,
                     channels,
                     bits_per_second,
                     resume: None,
                     trim_samples: None,
                     preroll_packets: 0,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
                 },
             })
             .collect(),
-        attachments: false,
+        attachments: pass.attachments,
     }
 }
 
@@ -472,17 +482,46 @@ mod tests {
             vec![
                 command::SideTrack::Copy {
                     stream: 2,
-                    drop_before: None
+                    stream_id: None,
+                    drop_before: None,
+                    subtitle: None,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
                 },
                 command::SideTrack::Opus {
                     stream: 1,
+                    stream_id: None,
                     channels: 6,
                     bits_per_second: 256_000,
                     resume: None,
                     trim_samples: None,
                     preroll_packets: 0,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
                 },
             ]
         );
+        assert!(spec.attachments);
+    }
+
+    /// The core decides which worker reads a pass from its own list of the
+    /// fields the pass sets; it must be the list the worker's spec names.
+    #[test]
+    fn the_fields_a_pass_sets_are_the_ones_its_spec_names() {
+        let mut passes = vec![pass(PlannedEncoder::SvtAv1)];
+        let mut plain = pass(PlannedEncoder::SvtAv1);
+        plain.attachments = false;
+        if let Some(video) = &mut plain.video {
+            video.bit_depth = PlannedBitDepth::Source;
+            video.stream = None;
+        }
+        passes.push(plain);
+        for pass in passes {
+            let mut planned = pass.fields_used();
+            let mut named = pass_spec(&pass).fields_used();
+            planned.sort_unstable();
+            named.sort_unstable();
+            assert_eq!(planned, named, "{pass:?}");
+        }
     }
 }

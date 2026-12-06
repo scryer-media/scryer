@@ -555,19 +555,9 @@ fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<Str
         .or(reason.map(str::to_string))
 }
 
-/// The pass for a worker: one that does not read the newer pass fields gets
-/// it without them.
-fn worker_pass(
-    plan: &super::TranscodePlan,
-    encoder: Option<PlannedEncoder>,
-    check_in: Option<&WorkerCheckIn>,
-) -> TranscodePass {
-    let pass = plan::resolve(plan, encoder);
-    if check_in.is_some_and(plan::worker_reads_newer_pass_fields) {
-        pass
-    } else {
-        pass.for_older_worker()
-    }
+/// The pass for a worker.
+fn worker_pass(plan: &super::TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
+    plan::resolve(plan, encoder)
 }
 
 /// The workers able to run plans of one capability key.
@@ -1442,7 +1432,6 @@ impl AppUseCase {
             let capable = capable_by_key
                 .entry(capability_key(&job.plan))
                 .or_insert_with(|| {
-                    let newer = plan::needs_newer_pass_fields(&job.plan);
                     let mut lacks_only_fields = false;
                     let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
                         .iter()
@@ -1454,7 +1443,7 @@ impl AppUseCase {
                                 check_in,
                                 Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
                             )?;
-                            if newer && !plan::worker_reads_newer_pass_fields(check_in) {
+                            if !plan::resolve(&job.plan, encoder).read_by(check_in) {
                                 lacks_only_fields = true;
                                 return None;
                             }
@@ -1638,7 +1627,7 @@ impl AppUseCase {
             run: job.run,
             source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
             source_size: job.source_size,
-            pass: worker_pass(&job.plan, encoder, view.worker.check_in.as_ref()),
+            pass: worker_pass(&job.plan, encoder),
             mapped,
         };
         let job_id = job.id.clone();
@@ -1693,21 +1682,15 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        Ok(worker
-            .check_in
-            .as_ref()
-            .filter(|check_in| {
-                !plan::needs_newer_pass_fields(&job.plan)
-                    || plan::worker_reads_newer_pass_fields(check_in)
-            })
-            .and_then(|check_in| {
-                let depths = self
-                    .transcode_queue()
-                    .encoder_depths(worker_id)
-                    .unwrap_or_default();
-                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
-                    .map(|encoder| worker_pass(&job.plan, encoder, Some(check_in)))
-            }))
+        Ok(worker.check_in.as_ref().and_then(|check_in| {
+            let depths = self
+                .transcode_queue()
+                .encoder_depths(worker_id)
+                .unwrap_or_default();
+            plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+                .map(|encoder| worker_pass(&job.plan, encoder))
+                .filter(|pass| pass.read_by(check_in))
+        }))
     }
 
     /// Start the job's next run on the worker it is given to. A worker that
@@ -2143,7 +2126,6 @@ impl AppUseCase {
             .filter_map(|job| job.worker_id.as_deref())
             .collect();
         let queue = self.transcode_queue();
-        let newer = plan::needs_newer_pass_fields(&job.plan);
         Ok(self
             .transcode_worker_views_for_dispatch()
             .await?
@@ -2160,8 +2142,8 @@ impl AppUseCase {
                     return false;
                 };
                 let depths = queue.encoder_depths(&view.worker.id).unwrap_or_default();
-                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref())).is_some()
-                    && (!newer || plan::worker_reads_newer_pass_fields(check_in))
+                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+                    .is_some_and(|encoder| plan::resolve(&job.plan, encoder).read_by(check_in))
             }))
     }
 

@@ -418,32 +418,33 @@ pub struct TranscodePass {
 }
 
 impl TranscodePass {
-    /// The pass as a worker that does not read the newer pass fields gets
-    /// it: the video stream is left for the worker to find. A plan that
-    /// needs one of those fields (see [`needs_newer_pass_fields`]) is never
-    /// given to such a worker.
-    pub fn for_older_worker(mut self) -> Self {
-        if let Some(video) = &mut self.video {
-            video.stream = None;
+    /// The pass fields this pass sets that a worker must name in its
+    /// check-in before it is given the pass, by the names in
+    /// [`scryer_transcode_command::fields`]. A worker that does not know a
+    /// field ignores it without saying so.
+    pub fn fields_used(&self) -> Vec<&'static str> {
+        use scryer_transcode_command::fields;
+        let mut used = Vec::new();
+        if let Some(video) = &self.video {
+            if video.bit_depth != PlannedBitDepth::Source {
+                used.push(fields::BIT_DEPTH);
+            }
+            if video.stream.is_some() {
+                used.push(fields::VIDEO_STREAM);
+            }
         }
-        self
+        if self.attachments {
+            used.push(fields::ATTACHMENTS);
+        }
+        used
     }
-}
 
-/// Whether the plan needs pass fields an older worker ignores without
-/// saying so: a bit depth other than the source's, or attachments.
-pub fn needs_newer_pass_fields(plan: &TranscodePlan) -> bool {
-    plan.attachments > 0
-        || plan
-            .video
-            .as_ref()
-            .is_some_and(|video| video.bit_depth != PlannedBitDepth::Source)
-}
-
-/// Whether a worker reads the newer pass fields. No check-in field reports
-/// that yet, so no worker is known to.
-pub fn worker_reads_newer_pass_fields(_check_in: &WorkerCheckIn) -> bool {
-    false
+    /// Whether a worker with this check-in reads every field the pass sets.
+    pub fn read_by(&self, check_in: &WorkerCheckIn) -> bool {
+        self.fields_used()
+            .iter()
+            .all(|field| check_in.pass_fields.iter().any(|read| read == field))
+    }
 }
 
 fn unsupported(setting: &str) -> AppError {
@@ -1628,11 +1629,18 @@ mod tests {
         );
         let plan = compose(&profile, &with_audio, &[]).unwrap();
         assert_eq!(plan.attachments, 1);
-        assert!(needs_newer_pass_fields(&plan));
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
         assert!(pass.attachments);
         assert_eq!(pass.video.as_ref().and_then(|video| video.stream), Some(0));
-        assert_eq!(pass.for_older_worker().video.unwrap().stream, None);
+        use scryer_transcode_command::fields;
+        assert!(pass.fields_used().contains(&fields::ATTACHMENTS));
+        let older = WorkerCheckIn::default();
+        assert!(!pass.read_by(&older));
+        let newer = WorkerCheckIn {
+            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            ..WorkerCheckIn::default()
+        };
+        assert!(pass.read_by(&newer));
 
         // With no track beside the video there is no side stream to carry
         // them, which the pass builder refuses.
