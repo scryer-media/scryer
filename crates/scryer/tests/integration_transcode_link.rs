@@ -241,6 +241,7 @@ fn check_in() -> CheckIn {
                 },
             ],
             hwaccels: vec!["vaapi".into(), "cuda".into()],
+            encoder_depths: Vec::new(),
         },
         hardware_only: false,
         cache_ram_cap_bytes: 1 << 30,
@@ -249,7 +250,16 @@ fn check_in() -> CheckIn {
             floor_bytes: 1 << 30,
         },
         status: status(1, Vec::new()),
+        pass_fields: every_pass_field(),
     }
+}
+
+/// Every pass field this build knows, as a current worker names them.
+fn every_pass_field() -> Vec<String> {
+    scryer_interface_transcode_link::command::fields::ALL
+        .iter()
+        .map(|field| field.to_string())
+        .collect()
 }
 
 /// One connected worker: its h2 handle and the task driving the connection,
@@ -794,6 +804,30 @@ fn source_bytes(size: usize, seed: u8) -> Vec<u8> {
 /// A title and its media file, analysed as an HEVC film with stereo AAC,
 /// whose file is `bytes` written under `dir`. Returns the media file's id.
 async fn seed_source(ctx: &TestContext, dir: &Path, name: &str, bytes: &[u8]) -> String {
+    seed_source_with(
+        ctx,
+        dir,
+        name,
+        bytes,
+        serde_json::json!({
+            "container_format": "matroska",
+            "streams": [
+                { "kind": "video", "codec": "hevc", "width": 1920, "height": 1080 },
+                { "kind": "audio", "codec": "aac", "channels": 2 },
+            ],
+        }),
+    )
+    .await
+}
+
+/// [`seed_source`] with the analysis details given.
+async fn seed_source_with(
+    ctx: &TestContext,
+    dir: &Path,
+    name: &str,
+    bytes: &[u8],
+    details: serde_json::Value,
+) -> String {
     let title_id = format!("title-{name}");
     ctx.titles
         .create(Title {
@@ -850,13 +884,7 @@ async fn seed_source(ctx: &TestContext, dir: &Path, name: &str, bytes: &[u8]) ->
         .await
         .expect("media file stored");
     let analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
-        "details": {
-            "container_format": "matroska",
-            "streams": [
-                { "kind": "video", "codec": "hevc", "width": 1920, "height": 1080 },
-                { "kind": "audio", "codec": "aac", "channels": 2 },
-            ],
-        },
+        "details": details,
     }))
     .expect("an analysis");
     ctx.media_files
@@ -954,6 +982,11 @@ fn report(end: PassEnd) -> Vec<u8> {
 
 /// A pass report that says how the pass read its source.
 fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
+    report_with(end, source, None)
+}
+
+/// A pass report that also says how many attachments the side piece holds.
+fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
         end,
         detail: "synthetic pass".to_string(),
@@ -963,7 +996,10 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
         cache: CacheFacts::default(),
         problems: Vec::new(),
         guard: None,
+        guard_filter: None,
+        guard_stream: None,
         source,
+        attachments,
     }
     .encode()
     .expect("report")
@@ -1477,4 +1513,301 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         .await
         .expect("the dispatcher stopped")
         .expect("dispatcher");
+}
+
+/// The link listening and the dispatcher running for one test.
+struct Wire {
+    address: SocketAddr,
+    stop: CancellationToken,
+    dispatcher: JoinHandle<()>,
+}
+
+impl Wire {
+    async fn start(ctx: &TestContext) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(
+            ctx.transcode_link
+                .start_on(
+                    ctx.app.clone(),
+                    listener,
+                    address.to_string(),
+                    ServeLimits::default(),
+                )
+                .await
+                .expect("the link listens"),
+        );
+        let stop = CancellationToken::new();
+        let dispatcher = {
+            let app = ctx.app.clone();
+            let stop = stop.clone();
+            tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
+        };
+        Self {
+            address,
+            stop,
+            dispatcher,
+        }
+    }
+
+    /// Enrol a worker, check it in with `check_in` and open its control
+    /// stream. Returns its connection, control stream and id.
+    async fn enrol(
+        &self,
+        ctx: &TestContext,
+        admin: &scryer_domain::User,
+        name: &str,
+        check_in: CheckIn,
+    ) -> (Connected, Control, String) {
+        let registered = ctx
+            .app
+            .register_transcode_worker(admin, name)
+            .await
+            .expect("registered");
+        let pin = CorePin::Fingerprint(
+            ctx.transcode_link
+                .fingerprint()
+                .expect("listening")
+                .to_string(),
+        );
+        let me = Identity::generate();
+        let connected = connect(self.address, &me, &pin, Some(&registered.enrolment_token))
+            .await
+            .expect("enrolled");
+        assert_eq!(
+            call(&connected.send, &Route::CheckIn, check_in.encode().unwrap()).await,
+            (204, None)
+        );
+        let mut control = Control::open(&connected.send).await;
+        // A job waiting for a worker like this one may be given to it as
+        // soon as it checks in, before its control stream opens.
+        assert!(matches!(control.next().await, Push::Retain { .. }));
+        beat(&connected.send, 1, JobState::Idle).await;
+        (connected, control, registered.worker.worker.id)
+    }
+
+    async fn stop(self) {
+        self.stop.cancel();
+        tokio::time::timeout(BOUND, self.dispatcher)
+            .await
+            .expect("the dispatcher stopped")
+            .expect("dispatcher");
+    }
+}
+
+/// The spec of the pass pushed for a job given to the worker.
+async fn given_spec(
+    control: &mut Control,
+    job_id: &str,
+) -> (u32, scryer_interface_transcode_link::command::PassSpec) {
+    match control.next().await {
+        Push::Job { job, .. } => assert_eq!(job, job_id),
+        other => panic!("expected the job, got {other:?}"),
+    }
+    match control.next().await {
+        Push::Pass { job, run, spec, .. } => {
+            assert_eq!(job, job_id);
+            (run, *spec)
+        }
+        other => panic!("expected the pass, got {other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_depth() {
+    use scryer_interface_transcode_link::command::{BitDepth, fields};
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let wire = Wire::start(&ctx).await;
+    let library = tempfile::tempdir().expect("library folder");
+    // The profile asks for 10 bits.
+    let profile = seed_profile(&ctx, &admin).await;
+
+    // A worker that does not read `bit_depth` would encode at 8 bits and
+    // say nothing; it is not given the job.
+    let mut older = check_in();
+    older.pass_fields.retain(|field| field != fields::BIT_DEPTH);
+    let (_older, _older_control, older_id) = wire.enrol(&ctx, &admin, "Older worker", older).await;
+    let source = source_bytes(UNIT as usize, 7);
+    let file = seed_source_with(
+        &ctx,
+        library.path(),
+        "Eight",
+        &source,
+        serde_json::json!({
+            "container_format": "matroska",
+            "streams": [
+                { "kind": "video", "codec": "h264", "width": 1920, "height": 1080,
+                  "metadata": { "bit_depth": 8 } },
+                { "kind": "audio", "codec": "aac", "channels": 2 },
+            ],
+        }),
+    )
+    .await;
+    let job_id = ctx
+        .app
+        .queue_transcode_job(&admin, &file, &profile)
+        .await
+        .expect("queued")
+        .id;
+    wait_until("the job waits for a newer worker", || {
+        let ctx = &ctx;
+        let admin = &admin;
+        let job_id = &job_id;
+        async move {
+            let held = job(ctx, admin, job_id).await;
+            let Some(run_id) = held.job_run_id.as_deref() else {
+                return false;
+            };
+            let waiting = ctx
+                .app
+                .active_job_runs(admin)
+                .await
+                .expect("active runs")
+                .into_iter()
+                .find(|run| run.id == run_id)
+                .and_then(|run| run.activity.queue)
+                .map(|slot| slot.waiting_for);
+            held.state == TranscodeJobState::Queued
+                && waiting.as_deref()
+                    == Some(
+                        scryer_application::transcoding::jobs::refusal::WAITING_FOR_NEWER_WORKER,
+                    )
+        }
+    })
+    .await;
+
+    // A worker that reads it is given the pass with the output depth.
+    let (_newer, mut control, newer_id) =
+        wire.enrol(&ctx, &admin, "Newer worker", check_in()).await;
+    let (_, spec) = given_spec(&mut control, &job_id).await;
+    let video = spec.video.as_ref().expect("an encoded video");
+    assert_eq!(video.bit_depth, BitDepth::Ten);
+    assert!(spec.fields_used().contains(&fields::BIT_DEPTH));
+    let held = job(&ctx, &admin, &job_id).await;
+    assert_eq!(held.worker_id.as_deref(), Some(newer_id.as_str()));
+    assert_ne!(held.worker_id.as_deref(), Some(older_id.as_str()));
+
+    ctx.app
+        .cancel_transcode_job(&admin, &job_id)
+        .await
+        .expect("cancelled");
+    assert_eq!(
+        control.next().await,
+        Push::Cancel {
+            job: job_id.clone()
+        }
+    );
+    wire.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_source_with_an_attachment_is_joined_with_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let wire = Wire::start(&ctx).await;
+    let library = tempfile::tempdir().expect("library folder");
+    let profile = seed_profile(&ctx, &admin).await;
+    let (worker, mut control, _) = wire.enrol(&ctx, &admin, "Worker", check_in()).await;
+
+    let source = source_bytes(UNIT as usize, 8);
+    let file = seed_source_with(
+        &ctx,
+        library.path(),
+        "Fonts",
+        &source,
+        serde_json::json!({
+            "container_format": "matroska",
+            "streams": [
+                { "kind": "video", "codec": "hevc", "width": 1920, "height": 1080,
+                  "metadata": { "bit_depth": 10 } },
+                { "kind": "audio", "codec": "aac", "channels": 2 },
+            ],
+            "attachments": [
+                { "id": "1", "name": "synthetic.ttf", "media_type": "font/ttf", "size_bytes": 512 },
+            ],
+        }),
+    )
+    .await;
+    let job_id = ctx
+        .app
+        .queue_transcode_job(&admin, &file, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let (run, spec) = given_spec(&mut control, &job_id).await;
+    assert!(
+        spec.attachments,
+        "the pass carries the source's attachments"
+    );
+
+    // The worker writes the video and a side piece that holds the font.
+    let video = synthetic_video_segment();
+    let font = scryer_matroska_join::synth::packet_bytes(9, 0, 512);
+    let side = {
+        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::opus(1, 0xB1)],
+            attachments: vec![(
+                "synthetic.ttf".into(),
+                "font/ttf".into(),
+                font.clone(),
+                0xC1,
+            )],
+            ..Default::default()
+        };
+        let packets: Vec<SynthPacket> = (0..50)
+            .map(|k| SynthPacket::simple(1, k * 20, true, packet_bytes(2, k as u64, 24)))
+            .collect();
+        file.to_bytes(&packets)
+    };
+    let finished = upload(
+        &worker.send,
+        &job_id,
+        Target::Video { run, index: 0 },
+        0,
+        &video,
+        1000,
+    )
+    .await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    let finished = upload(&worker.send, &job_id, Target::Side { run }, 0, &side, 500).await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    let done = request(
+        &worker.send,
+        &Route::Report {
+            job: job_id.clone(),
+            run,
+        },
+        None,
+        report_with(PassEnd::PassDone, None, Some(1)),
+    )
+    .await;
+    assert_eq!(done.status, 204, "{:?}", done.reason());
+    assert_eq!(
+        control.next().await,
+        Push::Cancel {
+            job: job_id.clone()
+        }
+    );
+
+    wait_until("the job is assembled", || {
+        let ctx = &ctx;
+        let admin = &admin;
+        let job_id = &job_id;
+        async move { job(ctx, admin, job_id).await.state == TranscodeJobState::Assembled }
+    })
+    .await;
+    let assembled = job(&ctx, &admin, &job_id).await;
+    let output = PathBuf::from(assembled.output_path.as_deref().expect("output recorded"));
+    let details = scryer_application::probe_media_file(&output).expect("the joined file reads");
+    assert_eq!(details.attachments.len(), 1, "{:?}", details.attachments);
+    assert_eq!(
+        details.attachments[0].name.as_deref(),
+        Some("synthetic.ttf")
+    );
+    assert_eq!(details.attachments[0].size_bytes, font.len() as u64);
+
+    wire.stop().await;
 }

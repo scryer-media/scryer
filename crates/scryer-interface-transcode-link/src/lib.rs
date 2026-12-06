@@ -45,6 +45,8 @@ use tracing::{info, warn};
 
 pub use assemble::MatroskaJoinAssembler;
 pub use config::{LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkConfig, LinkConfigError};
+/// The pass spec a worker runs, as the link sends it.
+pub use scryer_transcode_command as command;
 /// The link crate, and the h2 and bytes it speaks, for a caller that drives
 /// a worker's side against this listener.
 pub use scryer_transcode_link as link;
