@@ -654,11 +654,20 @@ pub async fn run_ssh_pass(
     let mut detail = report.stderr_tail.clone();
     detail.push_str(&note);
     let mut hold = None;
-    let gone = host_gone(&report.end);
+    // The host gave no answer while segments were brought back: it is gone
+    // even when ffmpeg's exit had already arrived.
+    let pull_lost = matches!(pulled, Err(PullFailure::Host { lost: true, .. }));
+    let end_gone = host_gone(&report.end);
+    let gone = end_gone || pull_lost;
+    // ffmpeg's own failure, reported by the host before it stopped answering,
+    // stays the pass's end.
+    let own_failure =
+        stopped_by.is_none() && !end_gone && matches!(report.end, RemoteFfmpegEnd::Failed(_));
     // A run Scryer stopped for a stall or a failed host step, whose exit the
-    // host never reported: the host stopped answering, which is what stalled
-    // the pass or failed the step.
-    let lost = gone && stopped_by != Some(Ended::Cancelled);
+    // host never reported, or one whose segments could not be brought back
+    // because the host gave no answer: the host stopped answering, which is
+    // what stalled the pass or failed the step.
+    let lost = gone && stopped_by != Some(Ended::Cancelled) && !own_failure;
     let mut outcome = match pass_end {
         PassEnd::PassDone => TranscodePassOutcome::Done,
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
@@ -669,19 +678,19 @@ pub async fn run_ssh_pass(
         // The connection went, not the pass: the job starts again as a new
         // run, on this host once it answers a probe again.
         let reason = match &report.end {
-            RemoteFfmpegEnd::Failed(_) => report.end.reason(),
+            RemoteFfmpegEnd::Failed(_) if end_gone => report.end.reason(),
             _ => refusal::CONNECTION_LOST,
         };
         outcome = TranscodePassOutcome::NotHeld;
         code = reason.to_string();
         hold = Some(probe_hold(reason));
-        if stopped_by.is_some() {
+        if stopped_by.is_some() || pull_lost {
             detail = report.stderr_tail.clone();
             detail.push_str("the host stopped answering\n");
         }
     } else if gone {
-        // Cancelled, and the host never reported the exit: it is probed
-        // before its next job.
+        // Cancelled or failed by itself, and the host stopped answering: it
+        // is probed before its next job.
         hold = Some(probe_hold(refusal::CONNECTION_LOST));
     } else if let Err(PullFailure::ScratchLow(space, floor)) = &pulled {
         code = refusal::RUN_SCRATCH_FULL.to_string();
@@ -911,12 +920,28 @@ impl Pieces {
 enum PullFailure {
     /// The host's scratch fell below the floor.
     ScratchLow(host_ops::HostSpace, u64),
-    /// A host command failed.
-    Host(&'static str),
+    /// A host command failed. `lost` when the host gave no answer at all: the
+    /// command timed out or its connection went.
+    Host { reason: &'static str, lost: bool },
     /// Writing or keeping a piece failed on Scryer's side.
     Piece(String),
     /// The pass was stopped first.
     Stopped,
+}
+
+fn host_failure(error: &HostStepError) -> PullFailure {
+    let lost = match error {
+        HostStepError::TimedOut => true,
+        HostStepError::Failed(failure) => !matches!(
+            failure.kind,
+            SshFailureKind::ExitStatus { .. } | SshFailureKind::Signal { .. }
+        ),
+        HostStepError::TooLarge | HostStepError::Unreadable => false,
+    };
+    PullFailure::Host {
+        reason: error.reason(),
+        lost,
+    }
 }
 
 /// Brings closed segments back while ffmpeg runs, and the rest once it has
@@ -962,7 +987,7 @@ impl SegmentPuller<'_> {
             let list = self
                 .step(host_ops::read_segment_list(self.session, self.run_dir))
                 .await?
-                .map_err(|error| PullFailure::Host(error.reason()))?;
+                .map_err(|error| host_failure(&error))?;
             if let Some(csv) = list {
                 for name in closed_segments(&csv) {
                     let Some(index) = segment_index(name) else {
@@ -983,7 +1008,7 @@ impl SegmentPuller<'_> {
                 let space = self
                     .step(host_ops::scratch_space(self.session, self.scratch_dir))
                     .await?
-                    .map_err(|error| PullFailure::Host(error.reason()))?;
+                    .map_err(|error| host_failure(&error))?;
                 self.watch
                     .scratch_now
                     .store(space.free_bytes, Ordering::Relaxed);
@@ -1037,7 +1062,7 @@ impl SegmentPuller<'_> {
             (Ok(pulled), Ok(())) => pulled,
             (Err(PullError::Host(error)), _) => {
                 self.pieces.discard(&part).await;
-                return Err(PullFailure::Host(error.reason()));
+                return Err(host_failure(&error));
             }
             (Err(PullError::Write(kind)), _) => {
                 self.pieces.discard(&part).await;
@@ -1062,7 +1087,7 @@ impl SegmentPuller<'_> {
             &name,
         ))
         .await?
-        .map_err(|error| PullFailure::Host(error.reason()))
+        .map_err(|error| host_failure(&error))
     }
 }
 
@@ -1072,7 +1097,7 @@ impl std::fmt::Display for PullFailure {
             Self::ScratchLow(space, _) => {
                 write!(f, "the host's scratch has {} bytes free", space.free_bytes)
             }
-            Self::Host(reason) => write!(f, "a command on the host failed ({reason})"),
+            Self::Host { reason, .. } => write!(f, "a command on the host failed ({reason})"),
             Self::Piece(why) => write!(f, "a piece could not be kept: {why}"),
             Self::Stopped => write!(f, "the pass was stopped"),
         }

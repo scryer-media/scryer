@@ -2045,6 +2045,40 @@ libx265 AVOptions:\n\
         }
 
         #[tokio::test]
+        async fn a_segment_the_host_stops_sending_ends_the_run_as_a_lost_host() {
+            let case = Case::new("pass-pull-idle").await;
+            // ffmpeg ends cleanly; its one segment is a pipe nobody writes
+            // to, so the host's `cat` never sends a byte.
+            let ffmpeg = fake(
+                &case.bench,
+                &case.seen,
+                "printf 'frame=1\\nout_time_us=1000000\\nprogress=end\\n' >&2\n\
+                 mkfifo v0000.mkv\n\
+                 printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+                 printf 'side stream bytes'\n\
+                 exit 0",
+            );
+            let sink = Sink::default();
+            let limits = SshPassLimits {
+                stall: Duration::from_secs(1),
+                ..limits()
+            };
+
+            let result = case
+                .run(&ffmpeg, None, limits, &sink, never_cancelled())
+                .await;
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::NotHeld,
+                "{result:?}"
+            );
+            assert_eq!(result.end.code, refusal::CONNECTION_LOST);
+            assert!(result.hold.is_some(), "{result:?}");
+            assert!(sink.pieces.lock().expect("pieces").is_empty());
+        }
+
+        #[tokio::test]
         async fn a_pass_that_does_no_work_is_stopped_as_stalled() {
             let case = Case::new("pass-stall").await;
             let ffmpeg = case.bench.script(
