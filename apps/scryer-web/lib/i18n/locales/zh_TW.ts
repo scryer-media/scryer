@@ -12794,6 +12794,10 @@ const zh_TW: LocaleDictionary = {
     "標誌可以是 PNG、JPEG 或 WebP 圖片。",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "標誌必須來自提供者或上傳的圖片，或者不使用標誌。",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "單集疊加層僅適用於影集和動畫媒體庫。",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "無法擷取該集劇照。稍後會再次嘗試。",
   "settings.posterOverlays.revertAll": "全部還原為原圖",
   "settings.posterOverlays.revertConfirmTitle": "還原所有海報？",
   "settings.posterOverlays.revertConfirm":
@@ -12804,6 +12808,46 @@ const zh_TW: LocaleDictionary = {
   "settings.posterOverlays.template": "範本",
   "settings.posterOverlays.enabled": "已啟用",
   "settings.posterOverlays.enableFor": "{{library}} 的海報疊加層",
+  "settings.posterOverlays.episodes":
+    "單集",
+  "settings.posterOverlays.episodesFor":
+    "{{library}} 的單集疊加層",
+  "settings.posterOverlays.enablePostersTitle":
+    "開啟海報疊加層？",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer 會在資料夾中為 {{library}} 的每個影視項目儲存一張繪製好的海報。請確認有足夠空間。",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "開啟單集疊加層？",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer 會在資料夾中為 {{library}} 中每個有檔案的單集儲存一張自己的圖片，這可能佔用大量磁碟空間。Scryer 會用自己複製的原始劇照替換媒體伺服器上的單集圖片。之後關閉此項時，恢復的是普通劇照，而不是之前存在的自訂標題卡。",
+  "settings.posterOverlays.diskEstimatePosters":
+    "預估磁碟空間：{{size}}（{{count}} 個影視項目）",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "預估磁碟空間：{{size}}（{{count}} 個有檔案的單集）",
+  "settings.posterOverlays.diskEstimateLoading":
+    "正在估算磁碟空間…",
+  "settings.posterOverlays.diskEstimateError":
+    "無法估算磁碟空間。",
+  "settings.posterOverlays.episodeStillsTitle":
+    "單集劇照",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer 會保留每一集劇照的副本，用來繪製單集疊加層。統計會讀取這些媒體庫中的每一集，因此只會在你要求時執行。",
+  "settings.posterOverlays.episodeStillsFailed":
+    "擷取失敗：{{count}}。最常見原因：{{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "沒有擷取失敗的劇照。",
+  "settings.posterOverlays.episodeStillsCount":
+    "統計單集",
+  "settings.posterOverlays.episodeStillsCounting":
+    "正在統計…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "有檔案的單集：{{withFile}}。已保留劇照：{{ready}}。等待中：{{pending}}。",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "無法載入單集劇照進度。",
+  "settings.posterOverlays.episodeStillsCountError":
+    "無法統計單集。",
+  "settings.posterOverlays.turnOn":
+    "開啟",
   "settings.posterOverlays.builtinTemplate": "內建",
   "settings.posterOverlays.countdownTitle": "刪除倒數",
   "settings.posterOverlays.countdownTemplate": "倒數範本",

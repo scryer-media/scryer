@@ -6,16 +6,17 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio, OverlayHdr,
-    OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
+    CHANNEL_LAYOUTS, EpisodeMasterLibraryCounts, ItemArtworkKind, ItemBadgeCounts, LogoChoice,
+    OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
+    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
     PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
     PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
     PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
-    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
+    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
-use scryer_domain::MediaServerProvider;
+use scryer_domain::{MediaFacet, MediaServerProvider};
 
-use super::MediaServerProviderValue;
+use super::{Long, MediaServerProviderValue};
 
 /// Render settings shared by every library.
 #[derive(SimpleObject, Clone)]
@@ -110,6 +111,11 @@ pub struct PosterOverlayLibraryPayload {
     pub facet: String,
     /// Whether posters in this library carry overlays.
     pub enabled: bool,
+    /// Whether every episode with a file carries an overlay of its own.
+    pub episodes_enabled: bool,
+    /// Whether the library can switch episode overlays on: true for series
+    /// and anime libraries.
+    pub episodes_offered: bool,
     /// Null when the library uses the built-in template.
     pub template_id: Option<ID>,
 }
@@ -118,9 +124,12 @@ impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
     fn from(value: PosterOverlayLibraryConfig) -> Self {
         Self {
             library_id: ID(value.library_id),
+            episodes_offered: MediaFacet::parse(&value.facet)
+                .is_some_and(|facet| episode_overlays_offered(&facet)),
             library_name: value.library_name,
             facet: value.facet,
             enabled: value.enabled,
+            episodes_enabled: value.episodes_enabled,
             template_id: value.template_id.map(ID),
         }
     }
@@ -310,6 +319,85 @@ impl From<PosterOverlayPassProgress> for PosterOverlayPassPayload {
     }
 }
 
+/// Items overlays are kept for in one library and the disk space they are
+/// estimated to take.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayDiskUsage")]
+pub struct PosterOverlayDiskUsagePayload {
+    /// Titles for posters; episodes with a file for episode overlays.
+    pub items: Long,
+    /// The estimated disk space in bytes: a fixed average per item built
+    /// into Scryer, times `items`. Nothing on the instance is measured.
+    pub bytes: Long,
+}
+
+impl From<OverlayDiskUsage> for PosterOverlayDiskUsagePayload {
+    fn from(value: OverlayDiskUsage) -> Self {
+        let long = |value: u64| Long(i64::try_from(value).unwrap_or(i64::MAX));
+        Self {
+            items: long(value.items),
+            bytes: long(value.bytes),
+        }
+    }
+}
+
+/// The disk space overlays are estimated to take in one library, shown
+/// before poster or episode overlays are switched on.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayDiskEstimate")]
+pub struct PosterOverlayDiskEstimatePayload {
+    /// The library's identifier.
+    pub library_id: ID,
+    /// Poster overlays, one per title.
+    pub posters: PosterOverlayDiskUsagePayload,
+    /// Episode overlays, one per episode with a file. Null for a library
+    /// that does not take episode overlays.
+    pub episodes: Option<PosterOverlayDiskUsagePayload>,
+}
+
+impl From<OverlayDiskEstimate> for PosterOverlayDiskEstimatePayload {
+    fn from(value: OverlayDiskEstimate) -> Self {
+        Self {
+            library_id: ID(value.library_id),
+            posters: value.posters.into(),
+            episodes: value.episodes.map(Into::into),
+        }
+    }
+}
+
+/// Episode master progress in one library with episode overlays on: the
+/// copies of upstream episode stills Scryer keeps to draw episode overlays
+/// from.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayEpisodeMasters")]
+pub struct PosterOverlayEpisodeMastersPayload {
+    /// The library's identifier.
+    pub library_id: ID,
+    /// Episodes with a file.
+    pub with_file: Long,
+    /// Of those, episodes whose still is kept.
+    pub ready: Long,
+    /// Of those, episodes whose last still fetch failed.
+    pub failed: Long,
+    /// Of those, episodes with an upstream still not fetched yet.
+    pub pending: Long,
+    /// The reason code most failed fetches carry, or null when none failed.
+    pub top_failure_reason: Option<String>,
+}
+
+impl From<EpisodeMasterLibraryCounts> for PosterOverlayEpisodeMastersPayload {
+    fn from(value: EpisodeMasterLibraryCounts) -> Self {
+        Self {
+            library_id: ID(value.library_id),
+            with_file: Long(value.with_file),
+            ready: Long(value.ready),
+            failed: Long(value.failed),
+            pending: Long(value.pending),
+            top_failure_reason: value.top_failure_reason,
+        }
+    }
+}
+
 /// Everything the poster overlay settings page shows.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterOverlayOverview")]
@@ -457,6 +545,10 @@ pub struct SetPosterOverlayLibraryInput {
     pub library_id: ID,
     /// Whether posters in the library carry overlays.
     pub enabled: bool,
+    /// Whether every episode with a file carries an overlay of its own.
+    /// Omitted keeps the current value. Only series and anime libraries can
+    /// switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
+    pub episodes_enabled: Option<bool>,
     /// Null selects the built-in template.
     pub template_id: Option<ID>,
 }

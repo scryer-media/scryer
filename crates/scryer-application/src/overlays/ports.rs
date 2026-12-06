@@ -4,6 +4,10 @@ use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::episode_masters::{
+    EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
+    EpisodeMasterServed,
+};
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
 use super::item_artwork::{
     ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts,
@@ -99,6 +103,9 @@ pub struct PosterOverlayLibraryConfig {
     pub library_name: String,
     pub facet: String,
     pub enabled: bool,
+    /// Every episode with a file carries an overlay of its own. Only series
+    /// and anime libraries take it.
+    pub episodes_enabled: bool,
     /// `None` selects the built-in template.
     pub template_id: Option<String>,
 }
@@ -451,6 +458,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()>;
 
@@ -630,6 +638,112 @@ pub trait PosterOverlayRepository: Send + Sync {
         Ok(Vec::new())
     }
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
+    /// Titles in one library, for the disk estimate: one `COUNT`.
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64>;
+    /// Episodes in one library that have at least one file linked, for the
+    /// disk estimate: one `COUNT`.
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64>;
+    /// The files linked to every episode of one series, by episode id, in
+    /// one read and in file id order. Every `file_episode_map` link counts,
+    /// whatever its role or quality profile; a file covering several
+    /// episodes counts for each. Episodes without a file are left out.
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>>;
+
+    /// Titles in libraries with episode overlays on, or in `library_id` only
+    /// when given, keyset-paged by id, leaving out titles of
+    /// `excluded_facets`.
+    async fn list_episode_master_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+        _excluded_facets: &[String],
+        _library_id: Option<&str>,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Up to `limit` failed masters whose retry is due by `now`, in the
+    /// order they fell due, keyset-paged after `after` (a retry time and
+    /// episode id). Each still qualifies as a candidate: its library has
+    /// episode overlays on, its facet is not in `excluded_facets`, and it
+    /// has at least one file and a stored still URL.
+    async fn list_due_episode_master_retries(
+        &self,
+        _after: Option<&(DateTime<Utc>, String)>,
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
+        Ok(Vec::new())
+    }
+    /// Up to `limit` episodes of `title_ids` whose master is to be fetched:
+    /// each belongs to a library with episode overlays on and a facet not in
+    /// `excluded_facets`, has at least one file and a stored still URL, and has
+    /// either no master row or a failed one whose retry is due by `now`.
+    /// Ordered by title and episode id. A fetch recorded for a candidate
+    /// takes it out of the next read, so a caller reads again until a read
+    /// comes back short.
+    async fn list_episode_master_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterCandidate>> {
+        Ok(Vec::new())
+    }
+    /// Record every fetch in one transaction. A fetch whose episode was
+    /// deleted in the meantime is skipped.
+    async fn save_episode_master_fetches(&self, _fetches: &[EpisodeMasterFetch]) -> AppResult<()> {
+        Err(crate::AppError::Repository(
+            "episode masters are not stored here".into(),
+        ))
+    }
+    /// The ready masters among `episode_ids` whose library has the episode
+    /// switch on, read by primary key. These are the masters to serve.
+    async fn ready_episode_masters(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMasterServed>> {
+        Ok(Vec::new())
+    }
+    /// Episode master counts of each library with the episode switch on
+    /// that has an episode with a file, counted in one statement. The
+    /// failure reason is left out.
+    async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>> {
+        Ok(Vec::new())
+    }
+    /// How many failed masters carry each failure reason, per library with
+    /// the episode switch on: `(library id, reason, failures)`.
+    async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
+        Ok(Vec::new())
+    }
+    /// Remove the master rows of episodes of `title_ids` that have no file
+    /// linked, leaving out titles of `excluded_facets`. A file's role or
+    /// quality profile never matters. One read per chunk of titles; the
+    /// removal is one transaction, written only when the read found
+    /// something, and checks again that each episode still has no file.
+    /// Returns the rows the read found, as `(episode id, title id)`; one
+    /// whose episode gained a file before the removal keeps its row.
+    async fn remove_episode_masters_without_file(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
+    /// The master rows whose episode id equals one of `episode_ids` when
+    /// ASCII letter case is ignored, read in chunks through an index on the
+    /// lowered id, as `(episode id as stored, title id)`. An id without such
+    /// a row is left out; one id can match several rows.
+    async fn episode_master_titles_ignoring_case(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
 
     /// Every connection with a stored push switch.
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>>;

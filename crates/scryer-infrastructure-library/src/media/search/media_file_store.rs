@@ -614,36 +614,8 @@ async fn reassign_file_episode_links_tx(
         .await?;
     }
 
-    // An episode the file served may be left with only an additional file in
-    // the same quality profile; that file serves it now, as it would after the
-    // primary was deleted.
-    let mut promoted_links = Vec::new();
-    for left in previous_links
-        .iter()
-        .filter(|link| link.role.is_primary() && !request.episode_ids.contains(&link.episode_id))
-    {
-        let remaining = SqlRuntime::fetch_all(
-            SqlExec::Tx(tx),
-            &format!(
-                "SELECT {FILE_EPISODE_LINK_COLUMNS} FROM file_episode_map
-                  WHERE episode_id = {{}} AND profile_slot = {{}}{lock}"
-            ),
-            &[
-                SqlArg::Text(left.episode_id.clone()),
-                SqlArg::Text(profile_slot.as_str().to_string()),
-            ],
-        )
-        .await?
-        .iter()
-        .map(row_to_file_episode_link)
-        .collect::<AppResult<Vec<_>>>()?;
-        if let [sole] = remaining.as_slice()
-            && sole.role.is_additional()
-        {
-            set_file_episode_link_role_tx(tx, sole, MediaFileRole::Primary).await?;
-            promoted_links.push(sole.clone());
-        }
-    }
+    // An episode the file leaves keeps its other files in the role they have.
+    // An additional file there stays additional: only the operator promotes one.
 
     Ok(EpisodeFileReassignOutcome::Reassigned(
         EpisodeFileReassignment {
@@ -651,15 +623,14 @@ async fn reassign_file_episode_links_tx(
             previous_links,
             episode_ids: request.episode_ids.clone(),
             demoted_links: contested,
-            promoted_links,
         },
     ))
 }
 
 /// Undo [`reassign_file_episode_links_tx`]. Roles go back in the order the
 /// one-primary-per-episode index needs: the file's new links leave first, then
-/// the promoted files step down, then the demoted files take their role back,
-/// and only then do the file's old links return.
+/// the demoted files take their role back, and only then do the file's old
+/// links return.
 async fn restore_file_episode_links_tx(
     tx: &mut SqlTx<'_>,
     reassignment: &EpisodeFileReassignment,
@@ -670,9 +641,6 @@ async fn restore_file_episode_links_tx(
         &[SqlArg::Text(reassignment.file_id.clone())],
     )
     .await?;
-    for link in &reassignment.promoted_links {
-        set_file_episode_link_role_tx(tx, link, MediaFileRole::Additional).await?;
-    }
     for link in &reassignment.demoted_links {
         set_file_episode_link_role_tx(tx, link, MediaFileRole::Primary).await?;
     }
@@ -3610,10 +3578,19 @@ impl MediaFileRepository for MediaFileStore {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         let old_file_id = old_file_id.to_string();
         let replacement_file_id = replacement_file_id.to_string();
         let replacement_file_path = replacement_file_path.to_string();
+        // The old file and every other file the upgrade replaces. One
+        // upgrade replaces the few files of one release's episodes.
+        let mut replaced_file_ids = vec![old_file_id.clone()];
+        for file_id in superseded_file_ids {
+            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
+                replaced_file_ids.push(file_id.clone());
+            }
+        }
 
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -3622,6 +3599,7 @@ impl MediaFileRepository for MediaFileStore {
                 let old_file_id = old_file_id.clone();
                 let replacement_file_id = replacement_file_id.clone();
                 let replacement_file_path = replacement_file_path.clone();
+                let replaced_file_ids = replaced_file_ids.clone();
                 Box::pin(async move {
                     // A replacement takes over only within its own quality
                     // profile; one for another quality profile is refused
@@ -3644,25 +3622,67 @@ impl MediaFileRepository for MediaFileStore {
                             "A file replaces only a file kept for the same quality profile.",
                         ));
                     }
-                    let primary_episode_ids = SqlRuntime::fetch_all(
+                    // The episodes the replacement takes over: each one it is
+                    // linked to in the same quality profile whose primary is a
+                    // file this upgrade replaces. Read before the old row and
+                    // its links go.
+                    let mut primary_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                    primary_args.extend(replaced_file_ids.iter().cloned().map(SqlArg::Text));
+                    let mut primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
-                        "SELECT old_link.episode_id
-                           FROM file_episode_map old_link
-                           INNER JOIN file_episode_map replacement_link
-                                   ON replacement_link.episode_id = old_link.episode_id
-                                  AND replacement_link.profile_slot = old_link.profile_slot
-                                  AND replacement_link.file_id = {}
-                          WHERE old_link.file_id = {}
-                            AND old_link.role = 'primary'",
-                        &[
-                            SqlArg::Text(replacement_file_id.clone()),
-                            SqlArg::Text(old_file_id.clone()),
-                        ],
+                        &format!(
+                            "SELECT replaced_link.episode_id
+                               FROM file_episode_map replaced_link
+                               INNER JOIN file_episode_map replacement_link
+                                       ON replacement_link.episode_id = replaced_link.episode_id
+                                      AND replacement_link.profile_slot = replaced_link.profile_slot
+                                      AND replacement_link.file_id = {{}}
+                              WHERE replaced_link.file_id IN ({})
+                                AND replaced_link.role = 'primary'",
+                            placeholders(replaced_file_ids.len())
+                        ),
+                        &primary_args,
                     )
                     .await?
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.sort();
+                    primary_episode_ids.dedup();
+
+                    // The other replaced files step down for those episodes
+                    // first: one primary per episode and quality profile is a
+                    // unique index. They keep their role for any episode the
+                    // replacement does not hold.
+                    let superseded = replaced_file_ids
+                        .iter()
+                        .filter(|file_id| **file_id != old_file_id)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    if !superseded.is_empty() && !primary_episode_ids.is_empty() {
+                        let mut demote_args = superseded
+                            .iter()
+                            .cloned()
+                            .map(SqlArg::Text)
+                            .collect::<Vec<_>>();
+                        demote_args.extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        demote_args.push(SqlArg::Text(replacement_file_id.clone()));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'additional'
+                                  WHERE file_id IN ({})
+                                    AND episode_id IN ({})
+                                    AND role = 'primary'
+                                    AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}",
+                                placeholders(superseded.len()),
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &demote_args,
+                        )
+                        .await?;
+                    }
 
                     let deleted = SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -3683,22 +3703,26 @@ impl MediaFileRepository for MediaFileStore {
                         )));
                     }
 
-                    for episode_id in primary_episode_ids {
-                        let promoted = SqlRuntime::execute(
+                    if !primary_episode_ids.is_empty() {
+                        let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                        transfer_args
+                            .extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        let transferred = SqlRuntime::execute(
                             SqlExec::Tx(tx),
-                            "UPDATE file_episode_map
-                                SET role = 'primary'
-                              WHERE file_id = {}
-                                AND episode_id = {}",
-                            &[
-                                SqlArg::Text(replacement_file_id.clone()),
-                                SqlArg::Text(episode_id.clone()),
-                            ],
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'primary'
+                                  WHERE file_id = {{}}
+                                    AND episode_id IN ({})",
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &transfer_args,
                         )
                         .await?;
-                        if promoted != 1 {
+                        if transferred != primary_episode_ids.len() as u64 {
                             return Err(AppError::Repository(format!(
-                                "expected to transfer one episode primary role, transferred {promoted}: {episode_id}"
+                                "expected to transfer {} episode primary roles, transferred {transferred}: {replacement_file_id}",
+                                primary_episode_ids.len()
                             )));
                         }
                     }
@@ -8409,7 +8433,7 @@ mod tests {
         // Once the swap commits the replacement row carries the final path and
         // becomes the single live file for the episode.
         media_files
-            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path)
+            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path, &[])
             .await
             .expect("upgrade swap should succeed");
         let swapped = media_files
@@ -9104,8 +9128,9 @@ mod tests {
         );
         assert_eq!(rows_now().await, before);
 
-        // With `replace`, the holder is demoted, the sibling left behind on the
-        // first episode becomes its primary, and the file is primary on the target.
+        // With `replace`, the holder is demoted and the file is primary on the
+        // target. The sibling left behind on the first episode stays additional:
+        // a reassignment promotes no other file.
         let EpisodeFileReassignOutcome::Reassigned(reassignment) = media_files
             .reassign_file_episode_links(&request("episode-reassign-2", true))
             .await
@@ -9118,21 +9143,13 @@ mod tests {
             vec!["episode-reassign-1"]
         );
         assert_eq!(reassignment.demoted_file_ids(), vec![holder_id.clone()]);
-        assert_eq!(
-            reassignment
-                .promoted_links
-                .iter()
-                .map(|link| link.file_id.as_str())
-                .collect::<Vec<_>>(),
-            vec![sibling_id.as_str()]
-        );
         let primary = |episode: &str| (episode.to_string(), "primary".to_string(), false);
         let additional = |episode: &str| (episode.to_string(), "additional".to_string(), false);
         assert_eq!(
             rows_now().await,
             [
                 vec![primary("episode-reassign-2")],
-                vec![primary("episode-reassign-1")],
+                vec![additional("episode-reassign-1")],
                 vec![additional("episode-reassign-2")],
             ]
         );

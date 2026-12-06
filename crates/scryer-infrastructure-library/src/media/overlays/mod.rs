@@ -4,6 +4,8 @@
 #[cfg(feature = "image-processing")]
 mod engine;
 #[cfg(feature = "image-processing")]
+mod episode_masters;
+#[cfg(feature = "image-processing")]
 mod render;
 mod store;
 #[cfg(feature = "image-processing")]
@@ -16,6 +18,8 @@ pub use engine::{
     HttpOverlaySourceFetch, MAX_COLLECTION_LOGO_BYTES, OverlayEngine, OverlaySourceFetch,
 };
 #[cfg(feature = "image-processing")]
+pub use episode_masters::EpisodeMasterEngine;
+#[cfg(feature = "image-processing")]
 pub use render::{
     BUILTIN_TEMPLATE, COLLECTION_POSTER_HEIGHT, COLLECTION_POSTER_WIDTH, EMBEDDED_FONT_FAMILY,
     MARKER_PREFIX, MAX_COLLECTION_LOGO_DIMENSION, OverlayRenderer, PREVIEW_HEIGHT, PREVIEW_WIDTH,
@@ -24,5 +28,6 @@ pub use render::{
 pub use store::PosterOverlayStore;
 #[cfg(feature = "image-processing")]
 pub use template::{
-    LOGO_ID_PREFIX, LOGOS, TEMPLATE_FIELDS, evaluate_condition, preprocess, substitute, validate,
+    EPISODE_BUILTIN_TEMPLATE, LOGO_ID_PREFIX, LOGOS, TEMPLATE_FIELDS, evaluate_condition,
+    preprocess, substitute, validate,
 };

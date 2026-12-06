@@ -11091,8 +11091,9 @@ pub trait MediaFileRepository: Send + Sync {
     /// Make `request.episode_ids` the episodes `request.file_id` serves, in one
     /// transaction. The file becomes primary for every target. Another file that is
     /// primary for a target either refuses the request or, with `replace`,
-    /// stays linked as an additional file. On an episode the file leaves, a
-    /// sole remaining additional file is promoted to primary. Nothing on disk
+    /// stays linked as an additional file. On an episode the file leaves, the
+    /// other files keep their role: no additional file is promoted, so the
+    /// episode may be left with no primary file. Nothing on disk
     /// is touched and no file row is deleted. Every outcome but
     /// [`EpisodeFileReassignOutcome::Reassigned`] wrote nothing.
     async fn reassign_file_episode_links(
@@ -11105,8 +11106,7 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Undo [`Self::reassign_file_episode_links`]: restore the file's previous
-    /// links and the roles of the files it demoted or promoted, in one
-    /// transaction.
+    /// links and the roles of the files it demoted, in one transaction.
     async fn restore_file_episode_links(
         &self,
         _reassignment: &EpisodeFileReassignment,
@@ -11614,11 +11614,19 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Swap `old_file_id` for `replacement_file_id` and give the replacement
+    /// its final path. The replacement takes the role each replaced file held
+    /// for every episode it is linked to in the same quality profile: the
+    /// old file's, and that of each of `superseded_file_ids`, the other files
+    /// the same upgrade replaces, which step down to additional for those
+    /// episodes. The SQL store does this in the transaction of the swap.
+    /// The default keeps no roles.
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        _superseded_file_ids: &[String],
     ) -> AppResult<()> {
         self.delete_media_file(old_file_id).await?;
         self.update_media_file_path(replacement_file_id, replacement_file_path)

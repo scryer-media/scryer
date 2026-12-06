@@ -557,15 +557,23 @@ pub(crate) async fn link_into_other_side(
 
     match target_side {
         FilmSide::Series => {
-            if let Some(episode_id) = linked_episode_id.as_deref()
-                && let Err(error) = app
+            if let Some(episode_id) = linked_episode_id.as_deref() {
+                match app
                     .services
                     .library
                     .media_files
                     .set_media_file_roles_for_episode(&target.id, episode_id, &file_id, &[])
                     .await
-            {
-                tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                {
+                    // The series title's episode now has its primary file;
+                    // the film link event names the other title.
+                    Ok(()) => {
+                        app.request_episode_masters_for_titles(std::slice::from_ref(&target.id))
+                    }
+                    Err(error) => {
+                        tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                    }
+                }
             }
             mark_wanted_completed_for_series_movie_link(app, &target.id, &pair.link.id, true).await;
         }

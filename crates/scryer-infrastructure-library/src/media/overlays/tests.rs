@@ -199,6 +199,26 @@ fn builtin_template_satisfies_the_contract() {
         .expect("built-in template must validate");
 }
 
+#[test]
+fn builtin_episode_template_satisfies_the_contract_and_draws_on_a_still() {
+    let renderer = OverlayRenderer::new();
+    renderer
+        .validate(EPISODE_BUILTIN_TEMPLATE)
+        .expect("built-in episode template must validate");
+    let original = poster(ImageFormat::Png, 1280, 720);
+    let composed = renderer
+        .compose(&original, EPISODE_BUILTIN_TEMPLATE, &sample_fields())
+        .expect("compose");
+    assert_eq!((composed.width(), composed.height()), (1280, 720));
+    let source = image::load_from_memory(&original).unwrap().to_rgba8();
+    // The resolution badge sits over the top-left corner.
+    assert_ne!(composed.get_pixel(60, 40), *source.get_pixel(60, 40));
+    // The bottom band is left to the countdown.
+    for x in (0..1280).step_by(64) {
+        assert_eq!(composed.get_pixel(x, 700), *source.get_pixel(x, 700));
+    }
+}
+
 // ── Marker detection ──────────────────────────────────────────────────────
 
 /// An opaque image of seeded noise: lossless copies of it grow with their

@@ -14436,6 +14436,10 @@ const de: LocaleDictionary = {
     "Logos können PNG-, JPEG- oder WebP-Bilder sein.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "Das Logo muss vom Anbieter oder aus einem Upload stammen oder weggelassen werden.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "Episoden-Overlays gibt es nur für Serien- und Anime-Bibliotheken.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Das Episodenbild konnte nicht abgerufen werden. Es wird später erneut versucht.",
   "settings.posterOverlays.revertAll": "Alle auf Originale zurücksetzen",
   "settings.posterOverlays.revertConfirmTitle": "Alle Poster zurücksetzen?",
   "settings.posterOverlays.revertConfirm":
@@ -14447,6 +14451,46 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.template": "Vorlage",
   "settings.posterOverlays.enabled": "Aktiviert",
   "settings.posterOverlays.enableFor": "Poster-Overlays für {{library}}",
+  "settings.posterOverlays.episodes":
+    "Episoden",
+  "settings.posterOverlays.episodesFor":
+    "Episoden-Overlays für {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Poster-Overlays einschalten?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer speichert für jeden Titel in {{library}} ein gezeichnetes Poster in seinem Datenordner. Achte darauf, dass dafür Platz frei ist.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Episoden-Overlays einschalten?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer speichert für jede Episode mit Datei in {{library}} ein eigenes Bild in seinem Datenordner; das kann viel Speicherplatz belegen. Scryer ersetzt die Episodenbilder des Medienservers durch seine eigene Kopie des Original-Standbilds der Episode. Schaltest du das später aus, kommt das schlichte Standbild zurück, nicht eine eigene Titelkarte, die vorher dort war.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Geschätzter Speicherplatz: {{size}} für {{count}} Titel.",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Geschätzter Speicherplatz: {{size}} für {{count}} Episoden mit Datei.",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Speicherplatz wird geschätzt…",
+  "settings.posterOverlays.diskEstimateError":
+    "Der Speicherplatz konnte nicht geschätzt werden.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Episodenbilder",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer behält eine Kopie des Bildes jeder Episode, um darauf Episoden-Overlays zu zeichnen. Das Zählen liest jede Episode dieser Bibliotheken und läuft daher nur auf Anfrage.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Abruf fehlgeschlagen: {{count}}. Am häufigsten: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Keine fehlgeschlagenen Abrufe.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Episoden zählen",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Wird gezählt…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Episoden mit Datei: {{withFile}}. Gespeicherte Bilder: {{ready}}. Ausstehend: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Der Stand der Episodenbilder konnte nicht geladen werden.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Die Episoden konnten nicht gezählt werden.",
+  "settings.posterOverlays.turnOn":
+    "Einschalten",
   "settings.posterOverlays.builtinTemplate": "Integriert",
   "settings.posterOverlays.countdownTitle": "Lösch-Countdown",
   "settings.posterOverlays.countdownTemplate": "Countdown-Vorlage",

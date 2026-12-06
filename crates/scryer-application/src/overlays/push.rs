@@ -1349,9 +1349,6 @@ impl AppPosterOverlayServices {
             if files.is_empty() {
                 continue;
             }
-            for facts in &mut files {
-                facts.additional = false;
-            }
             let fields = inputs.fields_for(&files);
             let input = push_change_key(
                 &input_hash(&original_hash, &version_tag, &fields.without_countdown()),

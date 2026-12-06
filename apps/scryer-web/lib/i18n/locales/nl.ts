@@ -14351,6 +14351,10 @@ const nl: LocaleDictionary = {
     "Logo’s kunnen PNG-, JPEG- of WebP-afbeeldingen zijn.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "Het logo moet van de provider of uit een upload komen, of worden weggelaten.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "Afleveringsoverlays zijn alleen voor serie- en animebibliotheken.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "De afleveringsafbeelding kon niet worden opgehaald. Er wordt later opnieuw geprobeerd.",
   "settings.posterOverlays.revertAll": "Alles terugzetten naar originelen",
   "settings.posterOverlays.revertConfirmTitle": "Alle posters terugzetten?",
   "settings.posterOverlays.revertConfirm":
@@ -14362,6 +14366,46 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.template": "Template",
   "settings.posterOverlays.enabled": "Ingeschakeld",
   "settings.posterOverlays.enableFor": "Posteroverlays voor {{library}}",
+  "settings.posterOverlays.episodes":
+    "Afleveringen",
+  "settings.posterOverlays.episodesFor":
+    "Afleveringsoverlays voor {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Posteroverlays inschakelen?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer bewaart voor elke titel in {{library}} een getekende poster in zijn datamap. Zorg dat daar ruimte voor is.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Afleveringsoverlays inschakelen?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer bewaart voor elke aflevering met een bestand in {{library}} een eigen afbeelding in zijn datamap; dat kan veel schijfruimte kosten. Scryer vervangt de afleveringsafbeeldingen van de mediaserver door zijn eigen kopie van de oorspronkelijke still van de aflevering. Zet je dit later uit, dan komt de gewone still terug, niet een eigen titelkaart die er eerder stond.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Geschatte schijfruimte: {{size}} voor {{count}} titels.",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Geschatte schijfruimte: {{size}} voor {{count}} afleveringen met een bestand.",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Schijfruimte schatten…",
+  "settings.posterOverlays.diskEstimateError":
+    "De schijfruimte kon niet worden geschat.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Afleveringsafbeeldingen",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer bewaart een kopie van de afbeelding van elke aflevering om daarop afleveringsoverlays te tekenen. Tellen leest elke aflevering in deze bibliotheken en gebeurt daarom alleen op verzoek.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Ophalen mislukt: {{count}}. Meestal: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Geen mislukte ophaalpogingen.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Afleveringen tellen",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Bezig met tellen…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Afleveringen met een bestand: {{withFile}}. Bewaarde afbeeldingen: {{ready}}. Wachtend: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "De voortgang van de afleveringsafbeeldingen kon niet worden geladen.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "De afleveringen konden niet worden geteld.",
+  "settings.posterOverlays.turnOn":
+    "Inschakelen",
   "settings.posterOverlays.builtinTemplate": "Ingebouwd",
   "settings.posterOverlays.countdownTitle": "Verwijderaftelling",
   "settings.posterOverlays.countdownTemplate": "Aftel-template",

@@ -255,7 +255,10 @@ async fn render_then_rebuild_only_when_inputs_change(
     assert_eq!(fetch.fetches(), 0);
 
     // First render.
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let first = rendered_hash(overlays.process_title(TITLE).await);
     let served = overlays
         .image(TITLE, "w250")
@@ -395,11 +398,17 @@ async fn render_then_rebuild_only_when_inputs_change(
             .is_some()
     );
 
-    // Revert: overlays off and the stored poster URL restored. The master
-    // and rendered copies stay, marked, until housekeeping removes them.
+    // Revert: poster and episode overlays off and the stored poster URL
+    // restored. The master and rendered copies stay, marked, until
+    // housekeeping removes them. A library with only its episode switch on
+    // is switched off too.
     let master_path = data_dir
         .join("overlays/masters")
         .join(format!("{TITLE}.avif"));
+    store
+        .set_library_config(LIBRARY, false, true, None)
+        .await
+        .unwrap();
     assert_eq!(overlays.revert_all().await.unwrap(), 1);
     assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
@@ -420,7 +429,7 @@ async fn render_then_rebuild_only_when_inputs_change(
             .await
             .unwrap()
             .iter()
-            .all(|library| !library.enabled)
+            .all(|library| !library.enabled && !library.episodes_enabled)
     );
 }
 
@@ -507,7 +516,10 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
         store.clone(),
         Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let titles = vec![TITLE.to_string(), "title-2".into(), "title-3".into()];
     let dates = Arc::new(ScriptedDates::default());
     // Noon in the local zone, so three days on is three calendar days on.
@@ -647,10 +659,14 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         store.clone(),
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
-    // A second cut beside the primary file: its edition comes only from the
-    // `{edition-...}` tag in its name.
+    // A second cut beside the first file, stored as an additional version:
+    // its edition comes only from the `{edition-...}` tag in its name, and
+    // its role does not matter.
     exec(
         &datastore,
         "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
@@ -672,8 +688,8 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         .unwrap();
     assert!(fields.contains("\"edition\":\"theatrical\""), "{fields}");
     assert!(
-        fields.contains("\"resolution\":\"1080p\""),
-        "the additional 4K cut must not raise the primary's resolution: {fields}"
+        fields.contains("\"resolution\":\"2160p\""),
+        "every file counts for quality, whatever its role: {fields}"
     );
     assert!(
         overlays
@@ -971,7 +987,10 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
         .with_plex(Arc::new(FakeConnections { mapped: true }), plex)
     };
     let overlays = services_for(plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     // WebP is refused, so the same pass sends PNG once.
@@ -1218,7 +1237,10 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
     // Push off: rendering never touches Plex.
     rendered_hash(overlays.process_title(TITLE).await);
@@ -1334,7 +1356,7 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     plex.select(chosen.clone());
     overlays.reconcile(&[]).await.unwrap();
     store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     overlays.reconcile(&[]).await.unwrap();
@@ -1581,7 +1603,10 @@ async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     // Each version gets a poster of its own, built from its own file.
@@ -1740,7 +1765,10 @@ async fn a_version_without_an_edition_gets_its_own_poster(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     let summary = overlays.reconcile(&[]).await.unwrap();
@@ -2098,7 +2126,10 @@ async fn pushes_to_jellyfin_only_on_change(
         }),
         server.clone(),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
     // Push off: rendering never touches the server.
     rendered_hash(overlays.process_title(TITLE).await);
@@ -2256,7 +2287,10 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     )
     .with_plex(connections.clone(), Arc::new(FakePlex::default()))
     .with_jellyfin(connections, silo.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let silo_record = || push_records(&store, SILO_CONNECTION);
 
     // Push off: rendering never touches Silo.
@@ -2494,7 +2528,10 @@ async fn plex_kept_fixture() -> (KeptFixture, Arc<FakePlex>) {
         Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
     (
         KeptFixture {
@@ -2534,7 +2571,10 @@ async fn jellyfin_kept_fixture() -> (KeptFixture, Arc<FakeJellyfin>) {
         }),
         server.clone(),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
     (
         KeptFixture {
@@ -2745,7 +2785,10 @@ async fn a_render_failing_the_same_way_is_written_once() {
         store.clone(),
         Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let error = || async { store.get_state(TITLE).await.unwrap().unwrap().last_error };
     let failed = || async {
         matches!(
@@ -3344,7 +3387,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
 
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     let poster_path = || {
@@ -3455,7 +3498,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
 async fn overlays_off_without_dates_does_nothing() {
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     let dates = Arc::new(ScriptedDates::default());
@@ -3528,7 +3571,7 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
         Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
     );
     store
-        .set_library_config("library-2", true, None)
+        .set_library_config("library-2", true, false, None)
         .await
         .unwrap();
     let now = local_noon();
@@ -3718,6 +3761,216 @@ async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
     assert_eq!(std::fs::read(&output).unwrap(), served);
     for (title, before) in titles.iter().zip(before) {
         assert_eq!(stored_state(&f, title).await, before, "{title}");
+    }
+}
+
+#[tokio::test]
+async fn the_episode_switch_starts_off_and_is_stored_apart_from_the_poster_switch() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    seed(&services.datastore()).await;
+    let store = PosterOverlayStore::new(services.datastore());
+    let library = |configs: Vec<scryer_application::overlays::PosterOverlayLibraryConfig>| {
+        configs
+            .into_iter()
+            .find(|config| config.library_id == LIBRARY)
+            .expect("library is listed")
+    };
+
+    let initial = library(store.list_library_configs().await.unwrap());
+    assert!(!initial.enabled && !initial.episodes_enabled);
+
+    for (enabled, episodes_enabled) in [(false, true), (true, true), (true, false)] {
+        store
+            .set_library_config(LIBRARY, enabled, episodes_enabled, None)
+            .await
+            .unwrap();
+        let stored = library(store.list_library_configs().await.unwrap());
+        assert_eq!(
+            (stored.enabled, stored.episodes_enabled),
+            (enabled, episodes_enabled)
+        );
+    }
+}
+
+/// The disk estimate counts a library's titles, and its episodes with at
+/// least one file once each, from indexes on SQLite.
+#[tokio::test]
+async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let now = SqlArg::Timestamp(Utc::now());
+    exec(
+        &datastore,
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ('library-other', 'series', 'Other Fixture', 'other-fixture', {}, {})",
+        vec![now.clone(), now.clone()],
+    )
+    .await;
+    for (title, library) in [("series-a", LIBRARY), ("series-other", "library-other")] {
+        exec(
+            &datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, 'Fixture Series', 'series', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(title.into()),
+                now.clone(),
+                SqlArg::Text(library.into()),
+            ],
+        )
+        .await;
+    }
+    for (episode, title) in [
+        ("ep-primary", "series-a"),
+        ("ep-additional", "series-a"),
+        ("ep-missing", "series-a"),
+        ("ep-other", "series-other"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO episodes (id, title_id, episode_type, created_at)
+             VALUES ({}, {}, 'standard', {})",
+            vec![
+                SqlArg::Text(episode.into()),
+                SqlArg::Text(title.into()),
+                now.clone(),
+            ],
+        )
+        .await;
+    }
+    for (file, title) in [
+        ("file-a-main", "series-a"),
+        ("file-a-slot", "series-a"),
+        ("file-a-extra", "series-a"),
+        ("file-other", "series-other"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ({}, {}, {}, 1, {})",
+            vec![
+                SqlArg::Text(file.into()),
+                SqlArg::Text(title.into()),
+                SqlArg::Text(format!("/overlay-fixture/{file}.mkv")),
+                now.clone(),
+            ],
+        )
+        .await;
+    }
+    // The first episode has a primary file in two quality profiles; the
+    // second only additional ones, one of them the first episode's primary.
+    for (file, episode, role, slot) in [
+        ("file-a-main", "ep-primary", "primary", ""),
+        ("file-a-slot", "ep-primary", "primary", "uhd"),
+        ("file-a-extra", "ep-additional", "additional", ""),
+        ("file-a-main", "ep-additional", "additional", ""),
+        ("file-other", "ep-other", "primary", ""),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+             VALUES ({}, {}, {}, {})",
+            vec![
+                SqlArg::Text(file.into()),
+                SqlArg::Text(episode.into()),
+                SqlArg::Text(role.into()),
+                SqlArg::Text(slot.into()),
+            ],
+        )
+        .await;
+    }
+
+    let store = PosterOverlayStore::new(datastore.clone());
+
+    // Per-episode facts: every file linked to the episode, whatever its role
+    // or quality profile, in file id order; an episode with no file is left
+    // out.
+    let episodes = store.load_episode_media_facts("series-a").await.unwrap();
+    let mut keys = episodes.keys().collect::<Vec<_>>();
+    keys.sort();
+    assert_eq!(keys, vec!["ep-additional", "ep-primary"]);
+    let paths = |episode: &str| {
+        episodes[episode]
+            .iter()
+            .map(|facts| facts.file_path.as_deref().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        paths("ep-primary"),
+        vec![
+            "/overlay-fixture/file-a-main.mkv",
+            "/overlay-fixture/file-a-slot.mkv",
+        ]
+    );
+    assert_eq!(
+        paths("ep-additional"),
+        vec![
+            "/overlay-fixture/file-a-extra.mkv",
+            "/overlay-fixture/file-a-main.mkv",
+        ]
+    );
+    assert!(
+        store
+            .load_episode_media_facts("series-none")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    assert_eq!(store.count_library_titles(LIBRARY).await.unwrap(), 2);
+    assert_eq!(
+        store
+            .count_library_episodes_with_file(LIBRARY)
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!(store.count_library_titles("library-none").await.unwrap(), 0);
+
+    // Same statements as the store's: every table is read through an index.
+    for sql in [
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) AS items FROM titles WHERE library_id = {}",
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) AS items
+           FROM titles t
+           JOIN episodes e ON e.title_id = t.id
+          WHERE t.library_id = {}
+            AND EXISTS (
+                SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
+            )",
+        "EXPLAIN QUERY PLAN SELECT e.id AS episode_id, f.video_width
+           FROM episodes e
+           JOIN file_episode_map m ON m.episode_id = e.id
+           JOIN media_files f ON f.id = m.file_id
+          WHERE e.title_id = {}
+          ORDER BY e.id, f.id",
+    ] {
+        let plan =
+            SqlRuntime::fetch_all(datastore.read_exec(), sql, &[SqlArg::Text(LIBRARY.into())])
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| row.text("detail").unwrap())
+                .collect::<Vec<_>>();
+        assert!(
+            plan.iter()
+                .filter(|step| step.starts_with("SCAN") || step.starts_with("SEARCH"))
+                .all(|step| step.contains("USING")),
+            "{plan:?}"
+        );
+        if sql.contains("file_episode_map") {
+            for index in ["idx_episodes_title", "idx_file_episode_map_episode "] {
+                assert!(
+                    plan.iter().any(|step| step.contains(index)),
+                    "{index}: {plan:?}"
+                );
+            }
+        }
     }
 }
 
@@ -4562,7 +4815,10 @@ async fn purge_fixture() -> PurgeFixture {
         store.clone(),
         Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     assert_eq!(overlays.reconcile(&[]).await.unwrap().rendered, 1);
     let fixture = PurgeFixture {
         _services: services,
@@ -4587,7 +4843,7 @@ async fn purge_fixture() -> PurgeFixture {
 async fn turning_overlays_off_marks_the_files_and_housekeeping_removes_them() {
     let f = purge_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     assert!(
@@ -4616,12 +4872,12 @@ async fn turning_overlays_back_on_before_housekeeping_reuses_the_files() {
     let served = f.overlays.image(TITLE, "w250").await.unwrap().unwrap();
     let fetches = f.fetch.fetches();
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
     f.store
-        .set_library_config(LIBRARY, true, None)
+        .set_library_config(LIBRARY, true, false, None)
         .await
         .unwrap();
     assert_eq!(
@@ -4656,7 +4912,7 @@ async fn reverting_marks_the_files_and_housekeeping_removes_them() {
 async fn a_database_failure_before_the_purge_keeps_the_files() {
     let f = purge_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     exec(
@@ -4680,7 +4936,7 @@ async fn a_database_failure_before_the_purge_keeps_the_files() {
 async fn a_file_already_missing_does_not_stop_the_purge() {
     let f = purge_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     std::fs::remove_file(f.master()).unwrap();
@@ -4697,7 +4953,7 @@ async fn a_file_already_missing_does_not_stop_the_purge() {
 async fn a_countdown_row_loses_its_old_overlay_and_keeps_its_master() {
     let f = purge_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     exec(
@@ -4723,13 +4979,13 @@ async fn a_countdown_row_loses_its_old_overlay_and_keeps_its_master() {
 
     // Turned back on before housekeeping: nothing is cleared.
     f.store
-        .set_library_config(LIBRARY, true, None)
+        .set_library_config(LIBRARY, true, false, None)
         .await
         .unwrap();
     assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
     assert!(f.outputs().join("full.avif").is_file());
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
 
@@ -4755,7 +5011,7 @@ async fn a_failed_server_revert_keeps_the_master_until_it_succeeds() {
 
     plex.upload_fails.store(true, Ordering::SeqCst);
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     f.overlays.reconcile(&[]).await.unwrap();

@@ -224,6 +224,7 @@ impl AppUseCase {
 
         let mut title_updates = Vec::new();
         let mut episode_updates = Vec::new();
+        let mut still_titles = std::collections::BTreeSet::new();
 
         if !movie_targets.is_empty() {
             let refs = movie_targets
@@ -281,6 +282,7 @@ impl AppUseCase {
                             &mut summary,
                             &mut title_updates,
                             &mut episode_updates,
+                            &mut still_titles,
                         )
                         .await?;
                     }
@@ -301,6 +303,12 @@ impl AppUseCase {
             .shows
             .update_episode_image_urls(&episode_updates)
             .await?;
+        // Episodes given their first still may have a file whose still is
+        // kept; the episodes already holding one keep their master.
+        if !still_titles.is_empty() {
+            let still_titles: Vec<String> = still_titles.into_iter().collect();
+            self.request_episode_masters_for_titles(&still_titles);
+        }
         Ok(summary)
     }
 
@@ -314,6 +322,7 @@ impl AppUseCase {
         summary: &mut TitleImageCacheRefreshSummary,
         title_updates: &mut Vec<TitleArtworkUrlUpdate>,
         episode_updates: &mut Vec<EpisodeImageUrlUpdate>,
+        still_titles: &mut std::collections::BTreeSet<String>,
     ) -> AppResult<()> {
         if urls.poster_url.is_none() && urls.background_url.is_none() {
             summary.missing_artwork_results += 1;
@@ -392,6 +401,12 @@ impl AppUseCase {
                 continue;
             };
             if let Some(update) = episode_image_url_update(existing, incoming.image_url.as_ref()) {
+                if crate::overlays::still_arrived(
+                    existing.image_url.as_deref(),
+                    update.image_url.as_deref(),
+                ) {
+                    still_titles.insert(title.id.clone());
+                }
                 episode_updates.push(update);
             }
         }

@@ -1,6 +1,7 @@
-//! A poster overlay service whose store holds only the settings and the push
-//! switches, for tests that read whether posters show lifecycle deletion
-//! dates and whether anything is pushed to.
+//! A poster overlay service whose store holds only the settings, the push
+//! switches and the library switches, for tests that read whether posters
+//! show lifecycle deletion dates, whether anything is pushed to, and which
+//! library switches can be set.
 
 use std::sync::Mutex;
 
@@ -15,6 +16,16 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) settings_reads: std::sync::atomic::AtomicUsize,
     pub(crate) push_connections: Mutex<Vec<PosterPushConnection>>,
     pub(crate) push_connection_reads: std::sync::atomic::AtomicUsize,
+    pub(crate) libraries: Mutex<Vec<PosterOverlayLibraryConfig>>,
+    /// Titles and episodes with a file, per library.
+    pub(crate) library_sizes: Mutex<std::collections::HashMap<String, (u64, u64)>>,
+    /// Count statements read, so a test can tell which parts were read.
+    pub(crate) count_reads: std::sync::atomic::AtomicUsize,
+    /// What the episode master statements answer, and how often each ran.
+    pub(crate) master_counts: Mutex<Vec<EpisodeMasterLibraryCounts>>,
+    pub(crate) master_failures: Mutex<Vec<(String, String, i64)>>,
+    pub(crate) master_walks: std::sync::atomic::AtomicUsize,
+    pub(crate) master_failure_reads: std::sync::atomic::AtomicUsize,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -22,6 +33,37 @@ pub(crate) fn settings_only_overlays(
     store: std::sync::Arc<SettingsOnlyOverlayStore>,
 ) -> AppPosterOverlayServices {
     AppPosterOverlayServices::new(store, std::sync::Arc::new(UnusedOverlayEngine))
+}
+
+/// [`settings_only_overlays`] keeping episode masters through files that are
+/// never called, so a test can read what masters were asked for.
+pub(crate) fn settings_only_overlays_keeping_masters(
+    store: std::sync::Arc<SettingsOnlyOverlayStore>,
+) -> AppPosterOverlayServices {
+    settings_only_overlays(store).with_episode_masters(std::sync::Arc::new(UnusedMasterFiles))
+}
+
+struct UnusedMasterFiles;
+
+#[async_trait]
+impl EpisodeMasterFiles for UnusedMasterFiles {
+    async fn make_master(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _source_url: &str,
+    ) -> AppResult<EpisodeMasterMade> {
+        panic!("no master is fetched in this test")
+    }
+
+    async fn read_master(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _variant: EpisodeMasterVariant,
+    ) -> AppResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
 }
 
 /// [`settings_only_overlays`] able to push to `connections` through a
@@ -188,16 +230,25 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
-        unimplemented!("only settings are stored")
+        Ok(self.libraries.lock().expect("libraries").clone())
     }
 
     async fn set_library_config(
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()> {
-        unimplemented!("only settings are stored")
+        let mut libraries = self.libraries.lock().expect("libraries");
+        let library = libraries
+            .iter_mut()
+            .find(|library| library.library_id == library_id)
+            .expect("only listed libraries are switched");
+        library.enabled = enabled;
+        library.episodes_enabled = episodes_enabled;
+        library.template_id = template_id.map(str::to_string);
+        Ok(())
     }
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
@@ -272,6 +323,51 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
 
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
         unimplemented!("only settings are stored")
+    }
+
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        self.count_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .library_sizes
+            .lock()
+            .expect("library sizes")
+            .get(library_id)
+            .map_or(0, |(titles, _)| *titles))
+    }
+
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, Vec<OverlayMediaFacts>>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        self.count_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .library_sizes
+            .lock()
+            .expect("library sizes")
+            .get(library_id)
+            .map_or(0, |(_, episodes)| *episodes))
+    }
+
+    async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>> {
+        self.master_walks
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self.master_counts.lock().expect("master counts").clone())
+    }
+
+    async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
+        self.master_failure_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .master_failures
+            .lock()
+            .expect("master failures")
+            .clone())
     }
 
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {

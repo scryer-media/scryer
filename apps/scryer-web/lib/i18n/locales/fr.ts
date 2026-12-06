@@ -14545,6 +14545,10 @@ const fr: LocaleDictionary = {
     "Les logos peuvent être des images PNG, JPEG ou WebP.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "Le logo doit provenir du fournisseur ou d’un envoi de fichier, ou être omis.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "Les superpositions d’épisodes sont réservées aux bibliothèques de séries et d’anime.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "L’image de l’épisode n’a pas pu être récupérée. Une nouvelle tentative aura lieu plus tard.",
   "settings.posterOverlays.revertAll": "Tout rétablir aux originaux",
   "settings.posterOverlays.revertConfirmTitle":
     "Rétablir toutes les affiches ?",
@@ -14558,6 +14562,46 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.enabled": "Activé",
   "settings.posterOverlays.enableFor":
     "Superpositions d’affiches pour {{library}}",
+  "settings.posterOverlays.episodes":
+    "Épisodes",
+  "settings.posterOverlays.episodesFor":
+    "Superpositions d’épisodes pour {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Activer les superpositions d’affiches ?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer enregistre dans son dossier de données une affiche rendue pour chaque titre de {{library}}. Vérifiez qu’il y a la place.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Activer les superpositions d’épisodes ?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer enregistre dans son dossier de données sa propre image pour chaque épisode doté d’un fichier dans {{library}}, ce qui peut occuper beaucoup d’espace disque. Scryer remplace les images d’épisodes du serveur multimédia par sa propre copie de l’image fixe d’origine de l’épisode. Si vous désactivez cette option plus tard, c’est l’image fixe simple qui revient, et non une carte de titre personnalisée qui s’y trouvait avant.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Espace disque estimé : {{size}} pour {{count}} titres.",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Espace disque estimé : {{size}} pour {{count}} épisodes dotés d’un fichier.",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Estimation de l’espace disque…",
+  "settings.posterOverlays.diskEstimateError":
+    "L’espace disque n’a pas pu être estimé.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Images d’épisodes",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer conserve une copie de l’image de chaque épisode pour y dessiner les superpositions d’épisodes. Le comptage lit tous les épisodes de ces bibliothèques ; il ne s’exécute donc qu’à votre demande.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Échec de récupération : {{count}}. Le plus souvent : {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Aucune récupération en échec.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Compter les épisodes",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Comptage…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Épisodes avec un fichier : {{withFile}}. Images conservées : {{ready}}. En attente : {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "L’état des images d’épisodes n’a pas pu être chargé.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Les épisodes n’ont pas pu être comptés.",
+  "settings.posterOverlays.turnOn":
+    "Activer",
   "settings.posterOverlays.builtinTemplate": "Intégré",
   "settings.posterOverlays.countdownTitle": "Compte à rebours de suppression",
   "settings.posterOverlays.countdownTemplate": "Modèle de compte à rebours",

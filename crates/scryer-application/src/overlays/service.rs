@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
-use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
+use scryer_domain::{AppPermission, Id, MediaFacet, MediaServerProvider, User};
 
 use super::fields::{
     OverlayCountdown, OverlayFields, OverlaySampleValues, countdown_version, input_hash,
@@ -87,6 +87,13 @@ pub struct AppPosterOverlayServices {
     pub(crate) wake: Arc<tokio::sync::Notify>,
     /// Asks the worker for a Plex list collection sync.
     pub(crate) collections_wake: Arc<tokio::sync::Notify>,
+    /// Asks the episode master loop to run [`Self::masters_request`].
+    pub(crate) masters_wake: Arc<tokio::sync::Notify>,
+    /// The episode masters asked for and not yet fetched.
+    pub(crate) masters_request: Arc<Mutex<super::episode_masters::EpisodeMasterRequest>>,
+    /// Counts the requests the master loop has finished, for those that
+    /// wait on one.
+    pub(crate) masters_runs: Arc<tokio::sync::watch::Sender<u64>>,
     /// The library-wide pass in progress, if any. Kept in memory so the
     /// settings page can follow a rebuild without querying the database.
     pass: Arc<Mutex<PosterOverlayPassProgress>>,
@@ -104,6 +111,10 @@ pub struct AppPosterOverlayServices {
     /// entirely on installs that draw nothing. Starts `true` so nothing is
     /// missed before the first refresh.
     any_library_enabled: Arc<AtomicBool>,
+    /// Whether any library has the episode switch on. Lets the image route
+    /// skip the episode master lookup on installs that keep none. Starts
+    /// `true` for the same reason.
+    pub(super) any_episodes_enabled: Arc<AtomicBool>,
     /// Dated posters drawn for the image route, kept a while.
     pub(super) dated_posters: super::dated::DatedPosterCache,
     /// Held shared by each page of titles being brought up to date, and
@@ -111,6 +122,8 @@ pub struct AppPosterOverlayServices {
     /// so a master or copy written for a title is never removed by a purge
     /// that decided on that title before it was written.
     purge_gate: Arc<tokio::sync::RwLock<()>>,
+    /// Episode master files; absent where none are kept.
+    pub(crate) episode_masters: Option<Arc<dyn super::episode_masters::EpisodeMasterFiles>>,
 }
 
 impl AppPosterOverlayServices {
@@ -123,15 +136,30 @@ impl AppPosterOverlayServices {
             engine,
             wake: Arc::new(tokio::sync::Notify::new()),
             collections_wake: Arc::new(tokio::sync::Notify::new()),
+            masters_wake: Arc::new(tokio::sync::Notify::new()),
+            masters_request: Arc::default(),
+            masters_runs: Arc::new(tokio::sync::watch::Sender::new(0)),
             pass: Arc::new(Mutex::new(PosterOverlayPassProgress::default())),
             media_servers: None,
             plex: None,
             jellyfin: None,
             push_targets: Arc::new(Mutex::new(None)),
             any_library_enabled: Arc::new(AtomicBool::new(true)),
+            any_episodes_enabled: Arc::new(AtomicBool::new(true)),
             dated_posters: Arc::default(),
             purge_gate: Arc::default(),
+            episode_masters: None,
         }
+    }
+
+    /// Keep episode masters through `files` for libraries with episode
+    /// overlays on.
+    pub fn with_episode_masters(
+        mut self,
+        files: Arc<dyn super::episode_masters::EpisodeMasterFiles>,
+    ) -> Self {
+        self.episode_masters = Some(files);
+        self
     }
 
     /// Push rendered posters to the Plex connections in `connections`
@@ -176,15 +204,14 @@ impl AppPosterOverlayServices {
         }
     }
 
-    /// Re-read whether any library has overlays enabled.
+    /// Re-read whether any library has overlays or the episode switch on.
     pub async fn refresh_enabled_flag(&self) -> AppResult<()> {
-        let any = self
-            .repository
-            .list_library_configs()
-            .await?
-            .iter()
-            .any(|library| library.enabled);
+        let libraries = self.repository.list_library_configs().await?;
+        let any = libraries.iter().any(|library| library.enabled);
+        let any_episodes = libraries.iter().any(|library| library.episodes_enabled);
         self.any_library_enabled.store(any, Ordering::Relaxed);
+        self.any_episodes_enabled
+            .store(any_episodes, Ordering::Relaxed);
         Ok(())
     }
 
@@ -986,6 +1013,19 @@ impl AppPosterOverlayServices {
             after = Some(last);
         }
 
+        // Masters are fetched by their own loop, so the network never holds
+        // up poster work. Missing masters are asked for by the events that
+        // give an episode its file, by a library's episode switch turning
+        // on and by a rebuild; a pass only retries failures that are due,
+        // through their index.
+        self.request_episode_masters(super::EpisodeMasterScope::DueRetries);
+        // Master files left without a master (an episode, title or library
+        // deleted, a removal that failed), and the masters of episodes left
+        // with no file linked whose cleanup was dropped, go in one sweep of
+        // every title directory, after that request's fetches have saved
+        // their rows.
+        self.request_episode_master_cleanup(super::EpisodeMasterCleanup::Sweep);
+
         summary.push.merge(self.restore_inactive_posters().await);
         if !matches!(pass.item_badges, ItemBadges::Skip) {
             summary
@@ -1033,18 +1073,40 @@ impl AppPosterOverlayServices {
         Ok(summary)
     }
 
-    /// Disable overlays in every library and point every poster back at
-    /// its plain image. Turning a library off marks its titles' masters and
-    /// rendered copies, which housekeeping removes later; turning it back on
-    /// first keeps and reuses them. Returns how many titles had an overlay
-    /// to revert.
+    /// The badge fields of every episode of one series that has a file, by
+    /// episode id, from one read. Each episode's fields come from the files
+    /// linked to it, whatever their role; title-wide fields (series status,
+    /// ratings, the countdown) are not filled here.
+    pub async fn episode_overlay_fields(
+        &self,
+        series_id: &str,
+    ) -> AppResult<HashMap<String, OverlayFields>> {
+        Ok(self
+            .repository
+            .load_episode_media_facts(series_id)
+            .await?
+            .into_iter()
+            .map(|(episode_id, files)| (episode_id, OverlayFields::aggregate(&files)))
+            .collect())
+    }
+
+    /// Disable poster and episode overlays in every library and point every
+    /// poster back at its plain image. Turning a library off marks its
+    /// titles' masters and rendered copies, which housekeeping removes
+    /// later; turning it back on first keeps and reuses them. Returns how
+    /// many titles had an overlay to revert.
     pub async fn revert_all(&self) -> AppResult<usize> {
         let repository = &self.repository;
         // Disable first so a concurrent pass cannot render behind the revert.
         for library in repository.list_library_configs().await? {
-            if library.enabled {
+            if library.enabled || library.episodes_enabled {
                 repository
-                    .set_library_config(&library.library_id, false, library.template_id.as_deref())
+                    .set_library_config(
+                        &library.library_id,
+                        false,
+                        false,
+                        library.template_id.as_deref(),
+                    )
                     .await?;
             }
         }
@@ -1345,6 +1407,22 @@ pub fn overlay_title_for_proxy_source(source: &ImageProxySourceRecord) -> Option
     .filter(|title_id| !title_id.is_empty())
 }
 
+/// The episode whose still an image-proxy source stands for, if any. Only
+/// episode stills are served from episode masters.
+pub fn master_episode_for_proxy_source(source: &ImageProxySourceRecord) -> Option<&str> {
+    (source.owner_type.as_deref() == Some("episode")
+        && source.image_kind == ImageProxyKind::EpisodeStill.as_str())
+    .then_some(source.owner_id.as_deref())
+    .flatten()
+    .filter(|episode_id| !episode_id.is_empty())
+}
+
+/// Whether a library of this facet can switch episode overlays on: only
+/// facets with episodes can.
+pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
+    matches!(facet, MediaFacet::Series | MediaFacet::Anime)
+}
+
 /// A library-wide pass as the settings page shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PosterOverlayPassProgress {
@@ -1427,7 +1505,7 @@ impl AppUseCase {
         self.services.poster_overlays.as_ref()
     }
 
-    fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
+    pub(super) fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
             AppError::validation_refused(reasons::UNAVAILABLE, "poster overlays are not available")
         })
@@ -1595,22 +1673,44 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Set a library's poster switch and template, and its episode switch
+    /// when `episodes_enabled` is given (`None` keeps it). Episode overlays
+    /// are offered only for series and anime libraries, and cannot be
+    /// switched on while the instance has the library's facet turned off.
+    /// Switching either off only clears the flag.
     pub async fn set_poster_overlay_library(
         &self,
         actor: &User,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: Option<bool>,
         template_id: Option<&str>,
     ) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
         let overlays = self.require_poster_overlays()?;
         let libraries = overlays.repository.list_library_configs().await?;
-        if !libraries
+        let Some(library) = libraries
             .iter()
-            .any(|library| library.library_id == library_id)
-        {
+            .find(|library| library.library_id == library_id)
+        else {
             return Err(AppError::NotFound(format!("library {library_id}")));
+        };
+        let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);
+        if episodes_enabled && !library.episodes_enabled {
+            let facet = MediaFacet::parse(&library.facet)
+                .filter(episode_overlays_offered)
+                .ok_or_else(|| {
+                    AppError::validation_refused(
+                        reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
+                        format!(
+                            "episode overlays are offered only for series and anime libraries, not {}",
+                            library.library_name
+                        ),
+                    )
+                })?;
+            self.ensure_facet_enabled(&facet, "episode overlays")
+                .await?;
         }
         if let Some(template_id) = template_id
             && overlays
@@ -1623,12 +1723,16 @@ impl AppUseCase {
                 "overlay template {template_id}"
             )));
         }
+        let episodes_switched_on = episodes_enabled && !library.episodes_enabled;
         overlays
             .repository
-            .set_library_config(library_id, enabled, template_id)
+            .set_library_config(library_id, enabled, episodes_enabled, template_id)
             .await?;
         overlays.refresh_enabled_flag().await?;
         overlays.request_pass();
+        if episodes_switched_on {
+            overlays.request_episode_masters(super::EpisodeMasterScope::Library(library_id));
+        }
         Ok(())
     }
 
@@ -1853,10 +1957,13 @@ impl AppUseCase {
     }
 
     /// Queue a library-wide pass. Unchanged posters are skipped by hash.
+    /// Every episode master still missing is fetched too.
     pub async fn request_poster_overlay_rebuild(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
-        self.require_poster_overlays()?.request_pass();
+        let overlays = self.require_poster_overlays()?;
+        overlays.request_pass();
+        overlays.request_episode_masters(super::EpisodeMasterScope::All);
         Ok(())
     }
 
@@ -1899,11 +2006,13 @@ impl AppUseCase {
         }
     }
 
-    /// The overlaid poster behind a `/images/media/{token}` URL. Title posters
-    /// reach the client through the image proxy, keyed by a token that
-    /// records the owning title; when that title has an overlay it is served
-    /// in place of the proxied original. As on the title route, a matching
-    /// revalidation is answered from the ETag without reading the image.
+    /// The overlaid poster or episode master behind a `/images/media/{token}`
+    /// URL. Title posters and episode stills reach the client through the
+    /// image proxy, keyed by a token that records the owner. When that title
+    /// has an overlay, or that episode a master in a library with the
+    /// episode switch on, it is served in place of the proxied original. As
+    /// on the title route, a matching revalidation is answered from the ETag
+    /// without reading the image.
     pub async fn poster_overlay_image_for_media_token<A: Send>(
         &self,
         token: &str,
@@ -1914,7 +2023,10 @@ impl AppUseCase {
             return Ok(PosterOverlayImageRead::Original);
         };
         // Installs without overlays never pay for the token lookup.
-        if !overlays.any_library_enabled.load(Ordering::Relaxed) {
+        let posters = overlays.any_library_enabled.load(Ordering::Relaxed);
+        let episodes = overlays.episode_masters.is_some()
+            && overlays.any_episodes_enabled.load(Ordering::Relaxed);
+        if !posters && !episodes {
             return Ok(PosterOverlayImageRead::Original);
         }
         let Some(source) = self
@@ -1924,14 +2036,17 @@ impl AppUseCase {
         else {
             return Ok(PosterOverlayImageRead::Original);
         };
-        match overlay_title_for_proxy_source(&source) {
-            Some(title_id) => {
-                overlays
-                    .image_or_answer(title_id, variant, answer_current)
-                    .await
-            }
-            None => Ok(PosterOverlayImageRead::Original),
+        if let Some(title_id) = overlay_title_for_proxy_source(&source).filter(|_| posters) {
+            return overlays
+                .image_or_answer(title_id, variant, answer_current)
+                .await;
         }
+        if let Some(episode_id) = master_episode_for_proxy_source(&source).filter(|_| episodes) {
+            return overlays
+                .episode_master_image_or_answer(episode_id, variant, answer_current)
+                .await;
+        }
+        Ok(PosterOverlayImageRead::Original)
     }
 
     pub async fn reconcile_poster_overlays(&self) -> AppResult<PosterOverlayPassSummary> {

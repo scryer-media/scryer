@@ -20,11 +20,11 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState,
     ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan, ItemBadgeSource,
-    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayPass, PosterOverlayDeletionDates,
-    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
+    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayMediaFacts, OverlayPass,
+    PosterOverlayDeletionDates, PosterOverlayInputs, PosterOverlayJellyfinClient,
+    PosterOverlayLibraryConfig, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -517,10 +517,11 @@ impl PosterOverlayRepository for CountingStore {
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()> {
         self.inner
-            .set_library_config(library_id, enabled, template_id)
+            .set_library_config(library_id, enabled, episodes_enabled, template_id)
             .await
     }
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
@@ -587,6 +588,20 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
         self.inner.status_counts().await
+    }
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        self.inner.count_library_titles(library_id).await
+    }
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        self.inner.load_episode_media_facts(title_id).await
+    }
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        self.inner
+            .count_library_episodes_with_file(library_id)
+            .await
     }
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
         self.inner.list_push_connections().await
@@ -735,7 +750,10 @@ impl Harness {
             Arc::new(Connections(vec![connection(JELLYFIN), connection(SILO)])),
             server.clone(),
         );
-        store.set_library_config(LIBRARY, true, None).await.unwrap();
+        store
+            .set_library_config(LIBRARY, true, false, None)
+            .await
+            .unwrap();
         let harness = Self {
             _dir: dir,
             data_dir,
@@ -1308,7 +1326,7 @@ impl PosterOverlayDeletionDates for DatedTitles {
 async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
     let h = Harness::new(&[TITLE, "title-2"]).await;
     h.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     let season = season_art(40);
@@ -1378,7 +1396,7 @@ async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
 async fn a_library_with_overlays_off_and_no_dates_makes_no_call() {
     let h = Harness::new(&[TITLE]).await;
     h.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     h.server.show("jf-season-1", Some(season_art(40)));

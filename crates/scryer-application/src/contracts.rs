@@ -1633,9 +1633,6 @@ pub struct EpisodeFileReassignment {
     /// Other files' links that were primary for a target episode and are now
     /// additional, as they were before.
     pub demoted_links: Vec<FileEpisodeLinkRecord>,
-    /// Other files' links on an episode the file left that were the sole
-    /// additional file there and are now primary, as they were before.
-    pub promoted_links: Vec<FileEpisodeLinkRecord>,
 }
 
 impl EpisodeFileReassignment {

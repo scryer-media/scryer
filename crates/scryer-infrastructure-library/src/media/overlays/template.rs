@@ -17,6 +17,11 @@ use scryer_application::{AppError, AppResult};
 
 pub const MAX_TEMPLATE_BYTES: usize = 256 * 1024;
 
+/// The built-in episode overlay: badges for a 1280x720 episode still,
+/// kept clear of the bottom band the landscape countdown draws in.
+pub static EPISODE_BUILTIN_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/episode-default.svg");
+
 const VERSION_ATTR: &str = "data-scryer-version";
 const IF_ATTR: &str = "data-scryer-if";
 const UNLESS_ATTR: &str = "data-scryer-unless";

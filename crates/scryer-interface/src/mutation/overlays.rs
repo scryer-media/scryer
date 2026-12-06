@@ -17,8 +17,9 @@ pub struct PosterOverlayMutations;
 
 #[Object]
 impl PosterOverlayMutations {
-    /// Turn overlays on or off for a library and choose its template.
-    /// Enabling starts a render pass; disabling serves originals at once.
+    /// Turn poster and episode overlays on or off for a library and choose
+    /// its template. Enabling starts a render pass; disabling serves
+    /// originals at once.
     async fn set_poster_overlay_library(
         &self,
         ctx: &Context<'_>,
@@ -31,6 +32,7 @@ impl PosterOverlayMutations {
             &actor,
             input.library_id.as_str(),
             input.enabled,
+            input.episodes_enabled,
             input.template_id.as_ref().map(|id| id.as_str()),
         )
         .await

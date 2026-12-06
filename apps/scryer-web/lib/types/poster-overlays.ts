@@ -54,9 +54,48 @@ export type PosterOverlayLibrary = {
   libraryName: string;
   facet: string;
   enabled: boolean;
+  /** Whether episode images in this library get overlays. */
+  episodesEnabled: boolean;
+  /** Whether the library can take episode overlays (series and anime). */
+  episodesOffered: boolean;
   /** Null when the library uses the built-in template. */
   templateId: string | null;
 };
+
+/** Items and the disk space they are estimated to take. */
+export type PosterOverlayDiskUsage = {
+  items: number;
+  bytes: number;
+};
+
+/** Estimated disk space for one library's poster and episode overlays. */
+export type PosterOverlayDiskEstimate = {
+  posters?: PosterOverlayDiskUsage;
+  /** Null when the library takes no episode overlays. */
+  episodes?: PosterOverlayDiskUsage | null;
+};
+
+/** Episode stills that failed to fetch in one library. */
+export type PosterOverlayEpisodeMasterFailures = {
+  libraryId: string;
+  failed: number;
+  /** The reason code most failures carry; null when none failed. */
+  topFailureReason: string | null;
+};
+
+/** Episode still counts in one library, read on the operator's request. */
+export type PosterOverlayEpisodeMasterCounts = {
+  libraryId: string;
+  /** Episodes with a file. */
+  withFile: number;
+  /** Of those, episodes whose still is kept. */
+  ready: number;
+  /** Of those, episodes with a still not fetched yet. */
+  pending: number;
+};
+
+/** Which of a library's overlay switches is being turned on. */
+export type PosterOverlaySwitch = "posters" | "episodes";
 
 /** A custom template as the template list shows it; its SVG is read on edit. */
 export type PosterOverlayTemplate = {

@@ -154,6 +154,7 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
         old_score,
         None,
         target_episode_ids,
+        &[],
         media_root,
         old_file_media_root.as_deref().or(media_root),
         recycle_config,

@@ -14234,6 +14234,10 @@ const ja: LocaleDictionary = {
     "ロゴには PNG、JPEG、WebP の画像を使えます。",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "エピソードオーバーレイはシリーズとアニメのライブラリでのみ使えます。",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "エピソード画像を取得できませんでした。後で再試行されます。",
   "settings.posterOverlays.revertAll": "すべて元に戻す",
   "settings.posterOverlays.revertConfirmTitle":
     "すべてのポスターを元に戻しますか？",
@@ -14246,6 +14250,46 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.template": "テンプレート",
   "settings.posterOverlays.enabled": "有効",
   "settings.posterOverlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.posterOverlays.episodes":
+    "エピソード",
+  "settings.posterOverlays.episodesFor":
+    "{{library}} のエピソードオーバーレイ",
+  "settings.posterOverlays.enablePostersTitle":
+    "ポスターオーバーレイをオンにしますか？",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer は {{library}} のすべてのタイトルについて、描画したポスターをデータフォルダーに保存します。十分な空き容量があることを確認してください。",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "エピソードオーバーレイをオンにしますか？",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer は {{library}} のファイルがあるすべてのエピソードについて、独自の画像をデータフォルダーに保存します。多くのディスク容量を使うことがあります。Scryer はメディアサーバーのエピソード画像を、元のエピソードスチルを Scryer がコピーした画像に置き換えます。あとでオフにすると、元のスチルだけが戻り、以前あったカスタムのタイトルカードは戻りません。",
+  "settings.posterOverlays.diskEstimatePosters":
+    "推定ディスク容量: {{size}}（タイトル {{count}} 件）",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "推定ディスク容量: {{size}}（ファイルがあるエピソード {{count}} 件）",
+  "settings.posterOverlays.diskEstimateLoading":
+    "ディスク容量を推定しています…",
+  "settings.posterOverlays.diskEstimateError":
+    "ディスク容量を推定できませんでした。",
+  "settings.posterOverlays.episodeStillsTitle":
+    "エピソード画像",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
+  "settings.posterOverlays.episodeStillsFailed":
+    "取得失敗: {{count}}。主な理由: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "取得に失敗したものはありません。",
+  "settings.posterOverlays.episodeStillsCount":
+    "エピソードを集計",
+  "settings.posterOverlays.episodeStillsCounting":
+    "集計中…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "ファイルのあるエピソード: {{withFile}}。保持済みの画像: {{ready}}。待機中: {{pending}}。",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "エピソード画像の状況を読み込めませんでした。",
+  "settings.posterOverlays.episodeStillsCountError":
+    "エピソードを集計できませんでした。",
+  "settings.posterOverlays.turnOn":
+    "オンにする",
   "settings.posterOverlays.builtinTemplate": "組み込み",
   "settings.posterOverlays.countdownTitle": "削除カウントダウン",
   "settings.posterOverlays.countdownTemplate": "カウントダウンのテンプレート",

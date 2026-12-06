@@ -1,6 +1,6 @@
 use super::*;
 
-async fn set_disabled_facets(app: &AppUseCase, facets: &[MediaFacet]) {
+pub(super) async fn set_disabled_facets(app: &AppUseCase, facets: &[MediaFacet]) {
     let facets = facets.iter().map(MediaFacet::as_str).collect::<Vec<_>>();
     app.services
         .config

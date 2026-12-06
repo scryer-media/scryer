@@ -22,6 +22,7 @@ use super::{Access, Open, OpenMode, OwnerOnly, Replace};
 
 #[cfg(windows)]
 pub(crate) mod by_handle;
+mod unfollowed_dir;
 #[cfg(any(windows, test))]
 pub(crate) mod win_facts;
 
@@ -175,6 +176,37 @@ impl RawVisit for std::fs::DirEntry {
 /// The entries of an open directory, read one at a time.
 pub(crate) type DirEntries = Box<dyn Iterator<Item = io::Result<Box<dyn RawVisit>>> + Send>;
 
+/// What opening a folder without following a link at its name found.
+pub(crate) enum FolderOpen {
+    /// The folder, its entries read as the iterator is driven.
+    Opened(DirEntries),
+    /// A link at the name, refused; nothing behind it was opened.
+    Link,
+    /// Something at the name that is not a folder.
+    NotAFolder,
+}
+
+/// A folder held open, opened without following a link at its name. Names
+/// are looked up in the folder the handle holds, whatever takes its name
+/// later.
+pub(crate) trait HeldFolder: Send {
+    /// The kind of the entry `name` in the held folder, not following a
+    /// link.
+    fn kind_of(&self, name: &std::ffi::OsStr) -> io::Result<EntryKind>;
+    /// Remove the entry `name` from the held folder. A link there is
+    /// removed itself, never what it points at; a folder is refused.
+    fn remove_file(&self, name: &std::ffi::OsStr) -> io::Result<()>;
+}
+
+/// What holding a folder without following a link at its name found.
+pub(crate) enum FolderHold {
+    Held(Box<dyn HeldFolder>),
+    /// A link at the name, refused; nothing behind it was opened.
+    Link,
+    /// Something at the name that is not a folder.
+    NotAFolder,
+}
+
 /// The entries of a directory opened for a listing, read one at a time.
 pub(crate) type Listing = Box<dyn Iterator<Item = io::Result<RawEntry>> + Send>;
 
@@ -318,6 +350,14 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
     /// Opens a directory. Its entries are read in listing order as the
     /// iterator is driven, an entry the listing failed on as its error.
     fn open_dir(&self, path: &Path) -> io::Result<DirEntries>;
+    /// Opens a folder as [`Self::open_dir`] does, refusing a link at its own
+    /// name instead of following it, and anything there that is not a
+    /// folder. A link in a parent component is followed as any lookup
+    /// follows it.
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<FolderOpen>;
+    /// Holds a folder open as [`Self::open_dir_unfollowed`] opens it, for
+    /// lookups and removals relative to it.
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<FolderHold>;
     /// Whether a directory holds any entry, reading at most one.
     fn has_entries(&self, path: &Path) -> io::Result<bool>;
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
@@ -552,6 +592,14 @@ impl DiskBackend for SystemBackend {
         Ok(Box::new(entries.map(|entry| {
             entry.map(|entry| Box::new(entry) as Box<dyn RawVisit>)
         })))
+    }
+
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<FolderOpen> {
+        unfollowed_dir::open(path)
+    }
+
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<FolderHold> {
+        unfollowed_dir::hold(path)
     }
 
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {

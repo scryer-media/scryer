@@ -6788,6 +6788,32 @@ export const posterOverlayProgressQuery = `query PosterOverlayProgress {
   }
 }`;
 
+/** Disk space one library's posters are estimated to take, before they are switched on. */
+export const posterOverlayPosterDiskEstimateQuery = `query PosterOverlayPosterDiskEstimate($libraryId: ID!) {
+  posterOverlayDiskEstimate(libraryId: $libraryId) { posters { items bytes } }
+}`;
+
+/** Disk space one library's episode images are estimated to take, before they are switched on. */
+export const posterOverlayEpisodeDiskEstimateQuery = `query PosterOverlayEpisodeDiskEstimate($libraryId: ID!) {
+  posterOverlayDiskEstimate(libraryId: $libraryId) { episodes { items bytes } }
+}`;
+
+/**
+ * Episode stills that failed to fetch, per library with episode overlays on,
+ * read when the overlay settings open. Reads the failed rows only.
+ */
+export const posterOverlayEpisodeMasterFailuresQuery = `query PosterOverlayEpisodeMasterFailures {
+  posterOverlayEpisodeMasters { libraryId failed topFailureReason }
+}`;
+
+/**
+ * Episode still counts per library, read only when the operator asks for
+ * them: the server counts every episode of those libraries.
+ */
+export const posterOverlayEpisodeMasterCountsQuery = `query PosterOverlayEpisodeMasterCounts {
+  posterOverlayEpisodeMasters { libraryId withFile ready pending }
+}`;
+
 /** One template with its SVG, when it is opened for editing. */
 export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
   posterOverlayTemplate(id: $id) { id name svg }
@@ -6809,7 +6835,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
     settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
-    libraries { libraryId libraryName facet enabled templateId }
+    libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId }
     templates { id name }
     counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
     pass {${POSTER_OVERLAY_PASS_FIELDS}}

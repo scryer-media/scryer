@@ -418,6 +418,10 @@ pub enum HashDomain {
     PosterOverlayPushedBytes,
     /// What a lifecycle deletion badge on one poster or card shows.
     LifecyclePosterBadgeState,
+    /// Upstream URL an episode master was fetched from.
+    EpisodeMasterSource,
+    /// Bytes of a stored episode master or its small copy.
+    EpisodeMasterBytes,
 }
 
 impl HashDomain {
@@ -456,6 +460,8 @@ impl HashDomain {
             Self::PosterOverlayCollectionPoster => "scryer.poster-overlay.collection-poster.v1",
             Self::PosterOverlayPushedBytes => "scryer.poster-overlay.pushed-bytes.v1",
             Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
+            Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
+            Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
         }
     }
 }

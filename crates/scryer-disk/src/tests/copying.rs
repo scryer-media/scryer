@@ -972,6 +972,12 @@ impl DiskBackend for Lacking {
     fn open_dir(&self, path: &Path) -> io::Result<crate::backend::DirEntries> {
         SystemBackend.open_dir(path)
     }
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<crate::backend::FolderOpen> {
+        SystemBackend.open_dir_unfollowed(path)
+    }
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<crate::backend::FolderHold> {
+        SystemBackend.hold_dir_unfollowed(path)
+    }
     fn has_entries(&self, path: &Path) -> io::Result<bool> {
         SystemBackend.has_entries(path)
     }

@@ -13884,6 +13884,10 @@ const ko: LocaleDictionary = {
     "로고는 PNG, JPEG 또는 WebP 이미지여야 합니다.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "에피소드 오버레이는 시리즈와 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "에피소드 이미지를 가져올 수 없습니다. 나중에 다시 시도합니다.",
   "settings.posterOverlays.revertAll": "모두 원본으로 되돌리기",
   "settings.posterOverlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
   "settings.posterOverlays.revertConfirm":
@@ -13895,6 +13899,46 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.template": "템플릿",
   "settings.posterOverlays.enabled": "사용",
   "settings.posterOverlays.enableFor": "{{library}}의 포스터 오버레이",
+  "settings.posterOverlays.episodes":
+    "에피소드",
+  "settings.posterOverlays.episodesFor":
+    "{{library}}의 에피소드 오버레이",
+  "settings.posterOverlays.enablePostersTitle":
+    "포스터 오버레이를 켤까요?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "에피소드 오버레이를 켤까요?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. Scryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 Scryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "예상 디스크 공간: {{size}} (타이틀 {{count}}개)",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "예상 디스크 공간: {{size}} (파일이 있는 에피소드 {{count}}개)",
+  "settings.posterOverlays.diskEstimateLoading":
+    "디스크 공간을 예상하는 중…",
+  "settings.posterOverlays.diskEstimateError":
+    "디스크 공간을 예상할 수 없습니다.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "에피소드 이미지",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "가져오기에 실패한 항목이 없습니다.",
+  "settings.posterOverlays.episodeStillsCount":
+    "에피소드 집계",
+  "settings.posterOverlays.episodeStillsCounting":
+    "집계 중…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "파일이 있는 에피소드: {{withFile}}. 보관된 이미지: {{ready}}. 대기 중: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "에피소드 이미지 상태를 불러올 수 없습니다.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "에피소드를 집계할 수 없습니다.",
+  "settings.posterOverlays.turnOn":
+    "켜기",
   "settings.posterOverlays.builtinTemplate": "기본 제공",
   "settings.posterOverlays.countdownTitle": "삭제 카운트다운",
   "settings.posterOverlays.countdownTemplate": "카운트다운 템플릿",

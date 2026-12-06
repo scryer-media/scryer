@@ -40,9 +40,6 @@ pub struct OverlayMediaFacts {
     /// The file's path; its `{edition-...}` tag names the edition when the
     /// parsed `edition` is empty.
     pub file_path: Option<String>,
-    /// An additional version beside the primary file (another cut in the
-    /// same folder). It contributes its edition, not its quality.
-    pub additional: bool,
 }
 
 impl OverlayMediaFacts {
@@ -764,7 +761,7 @@ pub struct OverlayFields {
     pub hdr: Option<OverlayHdr>,
     pub audio: Option<OverlayAudio>,
     pub audio_channels: Option<String>,
-    /// Every distinct edition present, primary first.
+    /// Every distinct edition present, in file order.
     pub editions: Vec<String>,
     pub series_status: Option<OverlaySeriesStatus>,
     pub video_codec: Option<OverlayVideoCodec>,
@@ -814,22 +811,14 @@ impl OverlayCountdown {
 }
 
 impl OverlayFields {
-    /// Best available value per field across the title's primary files. For
-    /// a series this is the best quality present in any episode.
+    /// Best available value per field across the title's files, whatever
+    /// their role or quality profile. For a series this is the best quality
+    /// present in any episode.
     ///
-    /// Editions come from every file, additional versions included, so a
-    /// folder holding a theatrical cut and a director's cut lists both.
+    /// Editions come from every file, so a folder holding a theatrical cut
+    /// and a director's cut lists both.
     pub fn aggregate(files: &[OverlayMediaFacts]) -> Self {
-        let primary = files
-            .iter()
-            .filter(|facts| !facts.additional)
-            .collect::<Vec<_>>();
-        // A title whose only files are additional still gets quality badges.
-        let quality = if primary.is_empty() {
-            files.iter().collect::<Vec<_>>()
-        } else {
-            primary
-        };
+        let quality = files.iter().collect::<Vec<_>>();
         let resolution = quality
             .iter()
             .copied()
@@ -863,14 +852,9 @@ impl OverlayFields {
         let audio_channels = best_audio
             .and_then(|(_, facts)| facts.audio_channels)
             .and_then(channel_layout);
-        // Primary files first, then additional versions; one entry per
-        // distinct edition.
+        // In file order; one entry per distinct edition.
         let mut editions: Vec<String> = Vec::new();
-        for facts in files
-            .iter()
-            .filter(|facts| !facts.additional)
-            .chain(files.iter().filter(|facts| facts.additional))
-        {
+        for facts in files {
             if let Some(name) = facts.edition_name()
                 && !edition_token(&name).is_empty()
                 && !editions

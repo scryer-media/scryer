@@ -29,13 +29,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useFacets } from "@/lib/facets/use-facets";
+import { usePosterOverlayEpisodeMasters } from "@/lib/hooks/use-poster-overlays";
+import { episodeStillFailureKey } from "@/lib/utils/overlay-error-message";
 import type {
   PosterCountdownChoice,
   PosterCountdownStyle,
+  PosterOverlayLibrary,
   PosterOverlayOverview,
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
   PosterOverlaySample,
+  PosterOverlaySwitch,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
   PosterPushTarget,
@@ -78,6 +83,12 @@ type SettingsPosterOverlaysSectionProps = {
     libraryId: string,
     enabled: boolean,
     templateId: string | null,
+    episodesEnabled?: boolean,
+  ) => void;
+  /** Turning a switch on first shows its disk estimate and warning. */
+  onRequestEnable: (
+    library: PosterOverlayLibrary,
+    which: PosterOverlaySwitch,
   ) => void;
   settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
@@ -119,6 +130,7 @@ export function SettingsPosterOverlaysSection({
   busy,
   canManage,
   onSetLibrary,
+  onRequestEnable,
   settingsDraft,
   setSettingsDraft,
   onSaveSettings,
@@ -179,6 +191,10 @@ export function SettingsPosterOverlaysSection({
 
   const { counts, libraries, templates, pass } = overview;
   const disabled = busy || !canManage;
+  // A switch already on stays shown so it can be turned off.
+  const showsEpisodeSwitch = (library: PosterOverlayLibrary) =>
+    library.episodesOffered || library.episodesEnabled;
+  const episodesOffered = libraries.some(showsEpisodeSwitch);
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
@@ -346,6 +362,11 @@ export function SettingsPosterOverlaysSection({
                   <TableHead className="w-[1%] whitespace-nowrap text-center">
                     {t("settings.posterOverlays.enabled")}
                   </TableHead>
+                  {episodesOffered ? (
+                    <TableHead className="w-[1%] whitespace-nowrap text-center">
+                      {t("settings.posterOverlays.episodes")}
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -411,19 +432,54 @@ export function SettingsPosterOverlaysSection({
                         checked={library.enabled}
                         disabled={disabled}
                         onCheckedChange={(checked) =>
-                          onSetLibrary(
-                            library.libraryId,
-                            checked === true,
-                            library.templateId,
-                          )
+                          checked === true
+                            ? onRequestEnable(library, "posters")
+                            : onSetLibrary(
+                                library.libraryId,
+                                false,
+                                library.templateId,
+                              )
                         }
                       />
                     </TableCell>
+                    {episodesOffered ? (
+                      <TableCell className="text-center">
+                        {showsEpisodeSwitch(library) ? (
+                          <Checkbox
+                            id={selectorId(
+                              "settings-poster-overlays-episodes",
+                              library.libraryId,
+                            )}
+                            size="large"
+                            aria-label={t(
+                              "settings.posterOverlays.episodesFor",
+                              {
+                                library: library.libraryName,
+                              },
+                            )}
+                            checked={library.episodesEnabled}
+                            disabled={disabled}
+                            onCheckedChange={(checked) =>
+                              checked === true
+                                ? onRequestEnable(library, "episodes")
+                                : onSetLibrary(
+                                    library.libraryId,
+                                    library.enabled,
+                                    library.templateId,
+                                    false,
+                                  )
+                            }
+                          />
+                        ) : null}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </section>
+
+          <EpisodeStillsPanel libraries={libraries} />
 
           <section
             id="settings-poster-overlays-countdown"
@@ -581,6 +637,131 @@ export function SettingsPosterOverlaysSection({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Episode still progress for the libraries with episode overlays on. Mounted
+ * only while the library pane is open and such a library exists, so the
+ * failures are read then and never polled. The per-episode counts are read
+ * only when the operator presses Count, once per press.
+ */
+function EpisodeStillsPanel({
+  libraries,
+}: {
+  libraries: readonly PosterOverlayLibrary[];
+}) {
+  const { filter } = useFacets();
+  const switchedOn = React.useMemo(
+    () =>
+      filter(
+        libraries.filter((library) => library.episodesEnabled),
+        (library) => library.facet,
+      ),
+    [filter, libraries],
+  );
+  if (switchedOn.length === 0) {
+    return null;
+  }
+  return <EpisodeStillsProgress libraries={switchedOn} />;
+}
+
+function EpisodeStillsProgress({
+  libraries,
+}: {
+  libraries: readonly PosterOverlayLibrary[];
+}) {
+  const t = useTranslate();
+  const libraryIds = React.useMemo(
+    () => libraries.map((library) => library.libraryId),
+    [libraries],
+  );
+  const { failures, failuresError, counts, counting, countsError, count } =
+    usePosterOverlayEpisodeMasters(libraryIds);
+  return (
+    <section
+      id="settings-poster-overlays-episode-stills"
+      className={PANEL_CLASS}
+    >
+      <div className={PANEL_HEADER_CLASS}>
+        <h3 className={PANEL_TITLE_CLASS}>
+          {t("settings.posterOverlays.episodeStillsTitle")}
+        </h3>
+        <Button
+          id="settings-poster-overlays-episode-stills-count"
+          variant="secondary"
+          size="sm"
+          disabled={counting}
+          aria-busy={counting}
+          onClick={() => void count()}
+        >
+          <RefreshCw className={counting ? "size-4 animate-spin" : "size-4"} />
+          {t(
+            counting
+              ? "settings.posterOverlays.episodeStillsCounting"
+              : "settings.posterOverlays.episodeStillsCount",
+          )}
+        </Button>
+      </div>
+      <div className={`${PANEL_BODY_CLASS} space-y-3`}>
+        <p className={MUTED_TEXT_CLASS}>
+          {t("settings.posterOverlays.episodeStillsHelp")}
+        </p>
+        {failuresError ? (
+          <p className="text-destructive">
+            {t("settings.posterOverlays.episodeStillsLoadError")}
+          </p>
+        ) : null}
+        {countsError ? (
+          <p className="text-destructive">
+            {t("settings.posterOverlays.episodeStillsCountError")}
+          </p>
+        ) : null}
+        <ul className="divide-y divide-[var(--scry-border3)]">
+          {libraries.map((library) => {
+            const failed = failures.get(library.libraryId);
+            const counted = counts?.get(library.libraryId);
+            return (
+              <li
+                key={library.libraryId}
+                id={selectorId(
+                  "settings-poster-overlays-episode-stills",
+                  library.libraryId,
+                )}
+                className="space-y-0.5 py-2"
+              >
+                <span className="font-medium text-[var(--scry-ink2)]">
+                  {library.libraryName}
+                </span>
+                {failed && failed.failed > 0 ? (
+                  <p className="text-xs text-destructive">
+                    {t("settings.posterOverlays.episodeStillsFailed", {
+                      count: failed.failed,
+                      reason: t(
+                        episodeStillFailureKey(failed.topFailureReason),
+                      ),
+                    })}
+                  </p>
+                ) : failed ? (
+                  <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                    {t("settings.posterOverlays.episodeStillsNoFailures")}
+                  </p>
+                ) : null}
+                {counted ? (
+                  <p className="text-xs">
+                    {t("settings.posterOverlays.episodeStillsCounts", {
+                      withFile: counted.withFile,
+                      ready: counted.ready,
+                      pending: counted.pending,
+                    })}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
   );
 }
 

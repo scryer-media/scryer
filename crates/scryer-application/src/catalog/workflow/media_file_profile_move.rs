@@ -236,6 +236,11 @@ impl AppUseCase {
                 )
             })?;
         self.settle_profile_move_scopes(&title, &moved).await;
+        if promotes_an_episode_primary(&moved) {
+            // An episode gained its primary file here: its still may need
+            // keeping.
+            self.request_episode_masters_for_titles(std::slice::from_ref(&title.id));
+        }
         self.emit_title_updated_activity(actor, &title).await;
         // The profile the file left may be missing it now; the acquisition
         // loop re-reads availability from the files and links.
@@ -402,6 +407,18 @@ fn profile_move_primary_scopes(
         .collect()
 }
 
+/// Whether the move made the file primary for an episode it did not serve
+/// as primary before.
+fn promotes_an_episode_primary(moved: &MediaFileProfileMove) -> bool {
+    moved.links.iter().any(|link| {
+        link.role.is_primary()
+            && !moved
+                .previous_links
+                .iter()
+                .any(|before| before.episode_id == link.episode_id && before.role.is_primary())
+    })
+}
+
 fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalFact>) -> AppError {
     match rename {
         ReassignedFileRename::Placed { .. } => {
@@ -440,5 +457,63 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
                 facts,
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod master_request_tests {
+    use super::*;
+
+    fn link(
+        episode_id: &str,
+        role: crate::MediaFileRole,
+        slot: &ProfileSlot,
+    ) -> crate::FileEpisodeLinkRecord {
+        crate::FileEpisodeLinkRecord {
+            file_id: "file-fixture".into(),
+            episode_id: episode_id.into(),
+            role,
+            profile_slot: slot.clone(),
+            is_filler: false,
+        }
+    }
+
+    fn moved(
+        previous: Vec<crate::FileEpisodeLinkRecord>,
+        now: Vec<crate::FileEpisodeLinkRecord>,
+    ) -> MediaFileProfileMove {
+        MediaFileProfileMove {
+            file_id: "file-fixture".into(),
+            from_profile_slot: ProfileSlot::main(),
+            to_profile_slot: ProfileSlot::main(),
+            previous_role: crate::MediaFileRole::Primary,
+            role: crate::MediaFileRole::Primary,
+            previous_links: previous,
+            links: now,
+            series_movie_link_ids: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn only_a_newly_primary_episode_asks_for_masters() {
+        use crate::MediaFileRole::{Additional, Primary};
+        let slot = ProfileSlot::main();
+        // Additional before, primary now: promoted.
+        assert!(promotes_an_episode_primary(&moved(
+            vec![link("episode-a", Additional, &slot)],
+            vec![link("episode-a", Primary, &slot)],
+        )));
+        // Primary on both sides: the episode already had its file.
+        assert!(!promotes_an_episode_primary(&moved(
+            vec![link("episode-a", Primary, &slot)],
+            vec![link("episode-a", Primary, &slot)],
+        )));
+        // Arrived additional: nothing promoted.
+        assert!(!promotes_an_episode_primary(&moved(
+            vec![link("episode-a", Primary, &slot)],
+            vec![link("episode-a", Additional, &slot)],
+        )));
+        // A film file with no episode links promotes no episode.
+        assert!(!promotes_an_episode_primary(&moved(Vec::new(), Vec::new())));
     }
 }

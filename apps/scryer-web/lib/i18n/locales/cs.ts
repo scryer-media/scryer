@@ -14050,6 +14050,10 @@ const cs: LocaleDictionary = {
     "Loga mohou být obrázky PNG, JPEG nebo WebP.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "Logo musí pocházet od poskytovatele nebo z nahraného souboru, případně být vynecháno.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "Překryvy epizod jsou jen pro knihovny seriálů a anime.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Snímek epizody se nepodařilo stáhnout. Zkusí se to znovu později.",
   "settings.posterOverlays.revertAll": "Vrátit vše na originály",
   "settings.posterOverlays.revertConfirmTitle": "Vrátit všechny plakáty?",
   "settings.posterOverlays.revertConfirm":
@@ -14061,6 +14065,46 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.template": "Šablona",
   "settings.posterOverlays.enabled": "Zapnuto",
   "settings.posterOverlays.enableFor": "Překryvy plakátů pro {{library}}",
+  "settings.posterOverlays.episodes":
+    "Epizody",
+  "settings.posterOverlays.episodesFor":
+    "Překryvy epizod pro {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Zapnout překryvy plakátů?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer uloží do své datové složky vykreslený plakát pro každý titul v knihovně {{library}}. Ověřte, že je na disku dost místa.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Zapnout překryvy epizod?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer uloží do své datové složky vlastní obrázek pro každou epizodu se souborem v knihovně {{library}}, což může zabrat hodně místa na disku. Scryer nahradí obrázky epizod na mediálním serveru vlastní kopií původního záběru z epizody. Když tuto volbu později vypnete, vrátí se prostý záběr, ne vlastní titulní karta, která tam byla předtím.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Odhadované místo na disku: {{size}} (titulů: {{count}}).",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Odhadované místo na disku: {{size}} (epizod se souborem: {{count}}).",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Odhaduje se místo na disku…",
+  "settings.posterOverlays.diskEstimateError":
+    "Místo na disku se nepodařilo odhadnout.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Snímky epizod",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer si uchovává kopii snímku každé epizody, na který kreslí překryvy epizod. Počítání čte všechny epizody v těchto knihovnách, proto se spouští jen na vyžádání.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Žádná neúspěšná stažení.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Spočítat epizody",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Počítání…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Epizody se souborem: {{withFile}}. Uložené snímky: {{ready}}. Čeká: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Stav snímků epizod se nepodařilo načíst.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Epizody se nepodařilo spočítat.",
+  "settings.posterOverlays.turnOn":
+    "Zapnout",
   "settings.posterOverlays.builtinTemplate": "Vestavěná",
   "settings.posterOverlays.countdownTitle": "Odpočet smazání",
   "settings.posterOverlays.countdownTemplate": "Šablona odpočtu",

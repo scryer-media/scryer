@@ -864,8 +864,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The request queue pages bad-media reports across the selected
     // libraries through `mediaIssueQueue`: 225->226.
     assert!(query_field_names.contains(&"mediaIssueQueue"));
+    // Poster overlay settings read their disk estimate through
+    // `posterOverlayDiskEstimate` and episode still progress through
+    // `posterOverlayEpisodeMasters`: 226->228.
+    assert!(query_field_names.contains(&"posterOverlayDiskEstimate"));
+    assert!(query_field_names.contains(&"posterOverlayEpisodeMasters"));
     assert_eq!(
-        query_field_count, 226,
+        query_field_count, 228,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1850,9 +1855,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Episode overlays add PosterOverlayDiskEstimate, PosterOverlayDiskUsage
+    // and PosterOverlayEpisodeMasters: 1175->1178.
+    for name in [
+        "PosterOverlayDiskEstimate",
+        "PosterOverlayDiskUsage",
+        "PosterOverlayEpisodeMasters",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1175,
+        1178,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1896,8 +1910,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Toast history adds three objects and the poster countdown style one:
-    // OBJECT 618->622.
-    assert_eq!(kind_count("OBJECT"), 622);
+    // OBJECT 618->622. Episode overlays add three objects: 622->625.
+    assert_eq!(kind_count("OBJECT"), 625);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

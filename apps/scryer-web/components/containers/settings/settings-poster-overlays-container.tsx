@@ -13,11 +13,15 @@ import {
   usePosterPushTargets,
 } from "@/lib/hooks/use-poster-overlays";
 import type {
+  PosterOverlayDiskUsage,
+  PosterOverlayLibrary,
   PosterOverlayPreviewFacet,
   PosterOverlaySample,
+  PosterOverlaySwitch,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
+import { formatBytes } from "@/lib/utils/activity-utils";
 
 const SECONDS_PER_HOUR = 3600;
 
@@ -31,6 +35,14 @@ const EMPTY_SAMPLE: PosterOverlaySample = {
   videoCodec: "",
   source: "",
   lifecycleDaysLeft: "",
+};
+
+/** A switch waiting for its disk warning to be confirmed. */
+type PendingEnable = {
+  library: PosterOverlayLibrary;
+  which: PosterOverlaySwitch;
+  /** Undefined while it is read; null when it could not be. */
+  estimate: PosterOverlayDiskUsage | null | undefined;
 };
 
 type SettingsPosterOverlaysContainerProps = {
@@ -62,6 +74,31 @@ export function SettingsPosterOverlaysContainer({
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
     null,
   );
+  const [pendingEnable, setPendingEnable] =
+    React.useState<PendingEnable | null>(null);
+
+  // Turning a switch on shows the disk it is estimated to take first. A
+  // reply for a request the viewer has since closed or replaced is dropped.
+  const { estimateDisk } = overlays;
+  const latestEstimate = React.useRef(0);
+  const requestEnable = React.useCallback(
+    (library: PosterOverlayLibrary, which: PosterOverlaySwitch) => {
+      const request = ++latestEstimate.current;
+      setPendingEnable({ library, which, estimate: undefined });
+      void estimateDisk(library.libraryId, which).then((estimate) => {
+        if (request === latestEstimate.current) {
+          setPendingEnable((current) =>
+            current ? { ...current, estimate } : current,
+          );
+        }
+      });
+    },
+    [estimateDisk],
+  );
+  const closePendingEnable = React.useCallback(() => {
+    latestEstimate.current += 1;
+    setPendingEnable(null);
+  }, []);
 
   // Mirror stored settings into the form whenever the server copy changes.
   const storedInterval = overview?.settings.reconcileIntervalSeconds;
@@ -219,9 +256,15 @@ export function SettingsPosterOverlaysContainer({
         loadError={overlays.loadError}
         busy={overlays.busy}
         canManage={canManageCatalogSettings}
-        onSetLibrary={(libraryId, enabled, templateId) =>
-          void overlays.setLibrary(libraryId, enabled, templateId)
+        onSetLibrary={(libraryId, enabled, templateId, episodesEnabled) =>
+          void overlays.setLibrary(
+            libraryId,
+            enabled,
+            templateId,
+            episodesEnabled,
+          )
         }
+        onRequestEnable={requestEnable}
         settingsDraft={settingsDraft}
         setSettingsDraft={setSettingsDraft}
         onSaveSettings={saveSettings}
@@ -271,6 +314,69 @@ export function SettingsPosterOverlaysContainer({
         }}
         onCancel={() => setConfirmRevert(false)}
       />
+      <ConfirmDialog
+        open={pendingEnable !== null}
+        title={t(
+          pendingEnable?.which === "episodes"
+            ? "settings.posterOverlays.enableEpisodesTitle"
+            : "settings.posterOverlays.enablePostersTitle",
+        )}
+        description={t(
+          pendingEnable?.which === "episodes"
+            ? "settings.posterOverlays.enableEpisodesConfirm"
+            : "settings.posterOverlays.enablePostersConfirm",
+          { library: pendingEnable?.library.libraryName ?? "" },
+        )}
+        confirmLabel={t("settings.posterOverlays.turnOn")}
+        cancelLabel={t("label.cancel")}
+        confirmButtonId="settings-poster-overlays-enable-confirm"
+        confirmButtonVariant="default"
+        isBusy={overlays.busy}
+        // The estimate is read before the switch can be turned on.
+        confirmDisabled={pendingEnable?.estimate === undefined}
+        onConfirm={async () => {
+          if (!pendingEnable) {
+            return;
+          }
+          const { library, which } = pendingEnable;
+          const saved =
+            which === "episodes"
+              ? await overlays.setLibrary(
+                  library.libraryId,
+                  library.enabled,
+                  library.templateId,
+                  true,
+                )
+              : await overlays.setLibrary(
+                  library.libraryId,
+                  true,
+                  library.templateId,
+                );
+          if (saved) {
+            closePendingEnable();
+          }
+        }}
+        onCancel={closePendingEnable}
+      >
+        <p
+          id="settings-poster-overlays-disk-estimate"
+          className="text-sm font-medium"
+        >
+          {pendingEnable?.estimate === undefined
+            ? t("settings.posterOverlays.diskEstimateLoading")
+            : pendingEnable.estimate === null
+              ? t("settings.posterOverlays.diskEstimateError")
+              : t(
+                  pendingEnable.which === "episodes"
+                    ? "settings.posterOverlays.diskEstimateEpisodes"
+                    : "settings.posterOverlays.diskEstimatePosters",
+                  {
+                    size: formatBytes(pendingEnable.estimate.bytes),
+                    count: pendingEnable.estimate.items,
+                  },
+                )}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={pendingDeleteTemplate !== null}
         title={t("settings.posterOverlays.deleteTemplateTitle")}

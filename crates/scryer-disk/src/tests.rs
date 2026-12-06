@@ -295,6 +295,33 @@ impl DiskBackend for Scripted {
             },
         )))
     }
+    /// A link, or anything else not a folder, is a path whose scripted stat
+    /// says so; it is refused before its listing is read.
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<super::backend::FolderOpen> {
+        use super::backend::FolderOpen;
+        self.record("visit_unfollowed", path)?;
+        let scripted = self.stats.lock().unwrap().get(path).copied();
+        match scripted {
+            Some(Ok(stat)) if stat.kind == EntryKind::Symlink => return Ok(FolderOpen::Link),
+            Some(Ok(stat)) if stat.kind != EntryKind::Directory => {
+                return Ok(FolderOpen::NotAFolder);
+            }
+            _ => {}
+        }
+        let listing = self.listings.lock().unwrap().get(path).cloned();
+        let listing = listing.ok_or(io::ErrorKind::NotFound)?;
+        Ok(FolderOpen::Opened(Box::new(listing.into_iter().map(
+            |entry| match entry.name.is_empty() {
+                true => Err(io::ErrorKind::InvalidData.into()),
+                false => Ok(Box::new(entry) as Box<dyn RawVisit>),
+            },
+        ))))
+    }
+    /// Not scripted: removals from a held folder are tested on a real one.
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<super::backend::FolderHold> {
+        self.record("hold_unfollowed", path)?;
+        Err(io::ErrorKind::Unsupported.into())
+    }
     fn has_entries(&self, path: &Path) -> io::Result<bool> {
         self.record("has_entries", path)?;
         let listings = self.listings.lock().unwrap();
@@ -2508,6 +2535,65 @@ async fn a_follow_that_does_not_answer_in_time_reads_timed_out() {
     open.send(()).unwrap();
 }
 
+/// A folder visited without following a link: a scripted link is refused
+/// before anything behind it is read, and no probe is made on the way.
+#[test]
+fn an_unfollowed_visit_refuses_a_link_without_reading_behind_it() {
+    let clock = ManualClock::at(at(0));
+    let (disk, backend) = owner(&clock);
+    let folder = "/srv/fixture-media/fixture-folder";
+    let linked = "/srv/fixture-media/fixture-linked";
+    let file_there = "/srv/fixture-media/fixture-file";
+    backend.lists(folder, &[("a.webp", Some(EntryKind::File)), ("b", None)]);
+    // What a link would list if it were followed.
+    backend.lists(linked, &[("behind.webp", Some(EntryKind::File))]);
+    backend.stat_is(
+        linked,
+        Ok(RawStat {
+            kind: EntryKind::Symlink,
+            ..dir()
+        }),
+    );
+    backend.stat_is(file_there, Ok(file(3)));
+
+    let mut seen = Vec::new();
+    let listed = disk.visit_folder_unfollowed_blocking(&p(folder), |entry| {
+        seen.push(entry.unwrap().name().to_string_lossy().into_owned());
+        ControlFlow::Continue(())
+    });
+    assert_matches!(listed, FolderVisit::Listed);
+    assert_eq!(seen, ["a.webp", "b"]);
+
+    let mut behind = 0;
+    let refused = disk.visit_folder_unfollowed_blocking(&p(linked), |_| {
+        behind += 1;
+        ControlFlow::Continue(())
+    });
+    assert_matches!(refused, FolderVisit::Link);
+    assert_eq!(behind, 0);
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p(file_there), |_| ControlFlow::Continue(())),
+        FolderVisit::NotAFolder
+    );
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p("/srv/fixture-media/fixture-missing"), |_| {
+            ControlFlow::Continue(())
+        }),
+        FolderVisit::NotFound
+    );
+    backend.fails("visit_unfollowed", folder, io::ErrorKind::PermissionDenied);
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p(folder), |_| ControlFlow::Continue(())),
+        FolderVisit::Failed { kind: io::ErrorKind::PermissionDenied, ref error }
+            if error.reason() == reason::DISK_PERMISSION_DENIED
+    );
+
+    // Only the opens: no stat of any name, no followed listing.
+    assert_eq!(backend.calls_of("visit_unfollowed"), 5);
+    assert_eq!(backend.calls_of("lstat") + backend.calls_of("stat"), 0);
+    assert_eq!(backend.calls_of("visit"), 0);
+}
+
 #[tokio::test]
 async fn a_visit_reads_names_first_stops_when_asked_and_passes_a_bad_entry_on() {
     let clock = ManualClock::at(at(0));
@@ -2761,6 +2847,177 @@ mod system {
         assert_eq!(gone.unwrap_err().reason(), reason::DISK_PATH_MISSING);
         #[cfg(windows)]
         let _ = gone;
+    }
+
+    /// The names and kinds an unfollowed visit of `dir` passes on, sorted,
+    /// and how it ended.
+    fn unfollowed(disk: &Disk, dir: &Path) -> (FolderVisit, Vec<(String, EntryKind)>) {
+        let mut seen = Vec::new();
+        let ended = disk.visit_folder_unfollowed_blocking(dir, |entry| {
+            let entry = entry.expect("entry");
+            let kind = entry.kind().expect("kind");
+            seen.push((entry.name().to_string_lossy().into_owned(), kind));
+            ControlFlow::Continue(())
+        });
+        seen.sort_by(|a, b| a.0.cmp(&b.0));
+        (ended, seen)
+    }
+
+    #[test]
+    fn an_unfollowed_visit_lists_a_real_folder_and_refuses_what_is_not_one() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        std::fs::create_dir(folder.join("inner")).unwrap();
+        let (ended, seen) = unfollowed(&disk, &folder);
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(
+            seen,
+            [
+                ("a.webp".to_owned(), EntryKind::File),
+                ("inner".to_owned(), EntryKind::Directory)
+            ]
+        );
+
+        let regular = temp.path().join("fixture-file");
+        std::fs::write(&regular, b"x").unwrap();
+        let (ended, seen) = unfollowed(&disk, &regular);
+        assert_matches!(ended, FolderVisit::NotAFolder);
+        assert!(seen.is_empty());
+
+        let (ended, _) = unfollowed(&disk, &temp.path().join("fixture-missing"));
+        assert_matches!(ended, FolderVisit::NotFound);
+    }
+
+    /// A link to a folder is refused and nothing behind it is passed on; a
+    /// link to a file is refused as a link too. A link inside the folder is
+    /// an entry whose kind is a link, never followed.
+    #[cfg(unix)]
+    #[test]
+    fn an_unfollowed_visit_refuses_links_at_the_name() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let target = temp.path().join("fixture-target");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("behind.webp"), b"behind").unwrap();
+        let regular = temp.path().join("fixture-file");
+        std::fs::write(&regular, b"x").unwrap();
+        let to_folder = temp.path().join("fixture-link-to-folder");
+        let to_file = temp.path().join("fixture-link-to-file");
+        std::os::unix::fs::symlink(&target, &to_folder).unwrap();
+        std::os::unix::fs::symlink(&regular, &to_file).unwrap();
+
+        let (ended, seen) = unfollowed(&disk, &to_folder);
+        assert_matches!(ended, FolderVisit::Link);
+        assert!(seen.is_empty());
+        let (ended, seen) = unfollowed(&disk, &to_file);
+        assert_matches!(ended, FolderVisit::Link);
+        assert!(seen.is_empty());
+
+        let holder = temp.path().join("fixture-holder");
+        std::fs::create_dir(&holder).unwrap();
+        std::os::unix::fs::symlink(&target, holder.join("inner-link")).unwrap();
+        let (ended, seen) = unfollowed(&disk, &holder);
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(seen, [("inner-link".to_owned(), EntryKind::Symlink)]);
+    }
+
+    /// Entries kept past the visit still read their kind: the folder's
+    /// handle stays open while any of them is held, and closes after.
+    #[cfg(unix)]
+    #[test]
+    fn unfollowed_entries_kept_after_the_visit_still_read_their_kind() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        let mut kept = Vec::new();
+        let ended = disk.visit_folder_unfollowed_blocking(&folder, |entry| {
+            kept.push(entry.expect("entry"));
+            ControlFlow::Break(())
+        });
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].kind().expect("kind"), EntryKind::File);
+        assert_eq!(kept[0].path(), folder.join("a.webp"));
+    }
+
+    /// Only regular files go; a link, a folder, a missing name and a name
+    /// that is not one plain file name leave everything as it was, and a
+    /// link at the folder's own name is refused before anything is removed.
+    #[cfg(unix)]
+    #[test]
+    fn removals_from_a_held_folder_take_only_regular_files() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        let outside = temp.path().join("fixture-outside");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("behind.webp"), b"behind").unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        std::fs::write(folder.join("keep.webp"), b"keep").unwrap();
+        std::fs::create_dir(folder.join("inner.webp")).unwrap();
+        std::os::unix::fs::symlink(outside.join("behind.webp"), folder.join("link.webp")).unwrap();
+        let names = [
+            "a.webp",
+            "inner.webp",
+            "link.webp",
+            "gone.webp",
+            "../keep.webp",
+            "..",
+        ]
+        .map(std::ffi::OsString::from);
+
+        let FolderFilesRemoval::Held(outcomes) =
+            disk.remove_files_in_folder_unfollowed_blocking(&folder, &names)
+        else {
+            panic!("the folder is held");
+        };
+        assert_matches!(outcomes[0], FileInFolderRemoval::Removed);
+        assert_matches!(outcomes[1], FileInFolderRemoval::Kept(EntryKind::Directory));
+        assert_matches!(outcomes[2], FileInFolderRemoval::Kept(EntryKind::Symlink));
+        assert_matches!(outcomes[3], FileInFolderRemoval::AlreadyAbsent);
+        assert_matches!(outcomes[4], FileInFolderRemoval::Failed(_));
+        assert_matches!(outcomes[5], FileInFolderRemoval::Failed(_));
+        assert!(!folder.join("a.webp").exists());
+        assert!(folder.join("keep.webp").exists());
+        assert!(folder.join("inner.webp").is_dir());
+        assert!(
+            std::fs::symlink_metadata(folder.join("link.webp"))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            std::fs::read(outside.join("behind.webp")).unwrap(),
+            b"behind"
+        );
+
+        // A link at the folder's name: refused, nothing behind it removed.
+        let linked = temp.path().join("fixture-linked");
+        std::os::unix::fs::symlink(&outside, &linked).unwrap();
+        let behind = [std::ffi::OsString::from("behind.webp")];
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(&linked, &behind),
+            FolderFilesRemoval::Link
+        );
+        assert!(outside.join("behind.webp").exists());
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(&outside.join("behind.webp"), &behind),
+            FolderFilesRemoval::NotAFolder
+        );
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(
+                &temp.path().join("fixture-missing"),
+                &behind
+            ),
+            FolderFilesRemoval::NotFound
+        );
+        assert!(outside.join("behind.webp").exists());
     }
 
     #[test]
