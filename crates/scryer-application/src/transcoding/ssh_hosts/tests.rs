@@ -1,0 +1,52 @@
+use super::*;
+
+#[test]
+fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
+    assert_eq!(checked_ffmpeg_path(None).unwrap(), DEFAULT_FFMPEG_PATH);
+    assert_eq!(
+        checked_ffmpeg_path(Some("  ")).unwrap(),
+        DEFAULT_FFMPEG_PATH
+    );
+    assert_eq!(checked_ffmpeg_path(Some("ffmpeg7")).unwrap(), "ffmpeg7");
+    assert_eq!(
+        checked_ffmpeg_path(Some("ffmpeg.exe")).unwrap(),
+        "ffmpeg.exe"
+    );
+    assert_eq!(
+        checked_ffmpeg_path(Some("/opt/ffmpeg/bin/ffmpeg")).unwrap(),
+        "/opt/ffmpeg/bin/ffmpeg"
+    );
+    assert_eq!(
+        checked_ffmpeg_path(Some("C:\\Program Files\\ffmpeg\\ffmpeg.exe")).unwrap(),
+        "C:\\Program Files\\ffmpeg\\ffmpeg.exe"
+    );
+    for bad in ["bin/ffmpeg", "..", "C:ffmpeg", "ff\nmpeg", "/opt/../ffmpeg"] {
+        let error = checked_ffmpeg_path(Some(bad)).expect_err(bad);
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::FFMPEG_PATH_INVALID),
+            "{bad:?}"
+        );
+    }
+    let long = format!("/{}", "f".repeat(MAX_FFMPEG_PATH_CHARS));
+    assert_eq!(
+        checked_ffmpeg_path(Some(&long))
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::FFMPEG_PATH_INVALID)
+    );
+}
+
+#[test]
+fn scratch_dir_is_absolute_and_stored_in_its_own_style() {
+    assert_eq!(checked_scratch_dir(" /var/tmp/x/ ").unwrap(), "/var/tmp/x");
+    assert_eq!(checked_scratch_dir("e:/scratch").unwrap(), "E:\\scratch");
+    assert_eq!(
+        checked_scratch_dir("").unwrap_err().validation_reason(),
+        Some(refusal::SCRATCH_DIR_REQUIRED)
+    );
+    assert_eq!(
+        checked_scratch_dir("tmp").unwrap_err().validation_reason(),
+        Some(refusal::SCRATCH_DIR_INVALID)
+    );
+}

@@ -7,30 +7,48 @@
 mod common;
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use common::TestContext;
+use common::{TestContext, wait_until};
+use scryer_application::transcode_profiles::{
+    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
+    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeEncoder,
+    TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeLosslessAudio, TranscodeProfileDraft,
+    TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
+};
+use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState};
 use scryer_application::transcoding::workers::{TranscodeWorkerView, WorkerStatus};
+use scryer_application::{
+    InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository, TitleRepository,
+};
+use scryer_domain::{MediaFacet, Title};
 use scryer_interface_transcode_link::bytes::Bytes;
 use scryer_interface_transcode_link::h2;
 use scryer_interface_transcode_link::link as scryer_transcode_link;
 use scryer_transcode_link::accept::{ServeLimits, h2_client_builder};
-use scryer_transcode_link::api::{REASON_HEADER, Route};
+use scryer_transcode_link::api::{
+    CRC_HEADER, KEEP_FROM_HEADER, REASON_HEADER, RECEIVED_HEADER, Route, Target, UNIT,
+    crc_header_value, parse_crc_header,
+};
 use scryer_transcode_link::body::send_all;
 use scryer_transcode_link::checkin::{
     CheckIn, CodecEntry, Ffmpeg, FfmpegBuild, FfmpegCapabilities, FfmpegRelease, FfmpegSource,
-    GpuDevice, GpuVendor, Hardware, Heartbeat, HwProbe, LibVersion, LibraryVersion, Licence,
-    Listing, MediaKind, ProbeFailure, ProbeKind, Problem, ProblemCode, Runtime, RuntimeEvidence,
-    RuntimeKind, ScratchConfig, ScratchStatus, Status, System, WriteTest,
+    GpuDevice, GpuVendor, Hardware, Heartbeat, HwProbe, JobState, LibVersion, LibraryVersion,
+    Licence, Listing, MediaKind, ProbeFailure, ProbeKind, Problem, ProblemCode, Runtime,
+    RuntimeEvidence, RuntimeKind, ScratchConfig, ScratchStatus, Status, System, WriteTest,
 };
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
 use scryer_transcode_link::log::{Batch, Level, Record, Source};
-use scryer_transcode_link::messages::{HwFamily, Push, PushReader};
+use scryer_transcode_link::messages::{
+    CacheFacts, HwFamily, PassEnd, PassReport, Push, PushReader, UploadFinish,
+};
 use scryer_transcode_link::version::{Distribution, HelloFacts, Platform, ProtocolRange, Semver};
-use scryer_transcode_link::{ErrorKind, Identity, worker_id};
+use scryer_transcode_link::{ErrorKind, Identity, crc64, worker_id};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 /// A bound on every wait; a correct run never comes near it.
 const BOUND: Duration = Duration::from_secs(30);
@@ -615,4 +633,674 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
         .await,
         (400, Some(ErrorKind::CheckinMismatch.code().to_string()))
     );
+}
+
+/// A full answer: status, headers and body.
+struct Answer {
+    status: u16,
+    headers: http::HeaderMap,
+    body: Vec<u8>,
+}
+
+impl Answer {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|value| value.to_str().ok())
+    }
+
+    fn reason(&self) -> Option<&str> {
+        self.header(REASON_HEADER)
+    }
+}
+
+/// Make one request, with the CRC64-NVMe header when `crc` is given, and
+/// read the whole answer.
+async fn request(
+    send: &h2::client::SendRequest<Bytes>,
+    route: &Route,
+    crc: Option<u64>,
+    body: Vec<u8>,
+) -> Answer {
+    let mut builder = http::Request::builder()
+        .method(route.method())
+        .uri(format!("https://core{}", route.path()));
+    if let Some(crc) = crc {
+        builder = builder.header(CRC_HEADER, crc_header_value(crc));
+    }
+    let request = builder.body(()).expect("request");
+    let mut send = send.clone().ready().await.expect("ready");
+    let (response, mut stream) = send.send_request(request, body.is_empty()).expect("send");
+    if !body.is_empty() {
+        send_all(&mut stream, Bytes::from(body), true)
+            .await
+            .expect("body");
+    }
+    let response = tokio::time::timeout(BOUND, response)
+        .await
+        .expect("answered in time")
+        .expect("answer");
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    let mut recv = response.into_body();
+    let mut body = Vec::new();
+    while let Some(chunk) = tokio::time::timeout(BOUND, recv.data())
+        .await
+        .expect("body in time")
+    {
+        let chunk = chunk.expect("chunk");
+        let _ = recv.flow_control().release_capacity(chunk.len());
+        body.extend_from_slice(&chunk);
+    }
+    Answer {
+        status,
+        headers,
+        body,
+    }
+}
+
+/// A worker's control stream: the pushes Scryer sends down it.
+struct Control {
+    pushes: h2::RecvStream,
+    reader: PushReader,
+    // Held so the worker's side of the stream stays open.
+    _notices: h2::SendStream<Bytes>,
+}
+
+impl Control {
+    async fn open(send: &h2::client::SendRequest<Bytes>) -> Self {
+        let request = http::Request::builder()
+            .method("POST")
+            .uri(format!("https://core{}", Route::Control.path()))
+            .body(())
+            .expect("request");
+        let mut send = send.clone().ready().await.expect("ready");
+        let (response, notices) = send.send_request(request, false).expect("send");
+        let response = tokio::time::timeout(BOUND, response)
+            .await
+            .expect("answered in time")
+            .expect("answer");
+        assert_eq!(response.status(), 200);
+        Self {
+            pushes: response.into_body(),
+            reader: PushReader::default(),
+            _notices: notices,
+        }
+    }
+
+    async fn next(&mut self) -> Push {
+        loop {
+            if let Some((push, _)) = self.reader.next_push().expect("a well-formed push") {
+                return push;
+            }
+            let chunk = tokio::time::timeout(BOUND, self.pushes.data())
+                .await
+                .expect("a push in time")
+                .expect("a push")
+                .expect("chunk");
+            let _ = self.pushes.flow_control().release_capacity(chunk.len());
+            self.reader.feed(&chunk);
+        }
+    }
+}
+
+async fn beat(send: &h2::client::SendRequest<Bytes>, seq: u64, job: JobState) {
+    let mut status = status(1, Vec::new());
+    status.job = job;
+    let heartbeat = Heartbeat { seq, status };
+    assert_eq!(
+        call(send, &Route::Heartbeat, heartbeat.encode().unwrap()).await,
+        (204, None)
+    );
+}
+
+/// A synthetic source of `size` bytes.
+/// One encoded video segment as a worker writes it: 40 frames.
+fn synthetic_video_segment() -> Vec<u8> {
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    let file = SynthFile {
+        scale: 1_000_000,
+        tracks: vec![SynthTrack::video(1, 0xA1)],
+        ..Default::default()
+    };
+    let packets: Vec<SynthPacket> = (0..40)
+        .map(|k| SynthPacket::simple(1, k * 40, k == 0, packet_bytes(1, k as u64, 96)))
+        .collect();
+    file.to_bytes(&packets)
+}
+
+/// The run's side stream: the one Opus track the plan names.
+fn synthetic_side_stream() -> Vec<u8> {
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    let file = SynthFile {
+        scale: 1_000_000,
+        tracks: vec![SynthTrack::opus(1, 0xB1)],
+        ..Default::default()
+    };
+    let packets: Vec<SynthPacket> = (0..50)
+        .map(|k| SynthPacket::simple(1, k * 20, true, packet_bytes(2, k as u64, 24)))
+        .collect();
+    file.to_bytes(&packets)
+}
+
+fn source_bytes(size: usize, seed: u8) -> Vec<u8> {
+    (0..size)
+        .map(|index| (index as u64 * 31 + u64::from(seed)) as u8 ^ (index / 251) as u8)
+        .collect()
+}
+
+/// A title and its media file, analysed as an HEVC film with stereo AAC,
+/// whose file is `bytes` written under `dir`. Returns the media file's id.
+async fn seed_source(ctx: &TestContext, dir: &Path, name: &str, bytes: &[u8]) -> String {
+    let title_id = format!("title-{name}");
+    ctx.titles
+        .create(Title {
+            id: title_id.clone(),
+            name: format!("Synthetic Film {name}"),
+            facet: MediaFacet::Movie,
+            library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+            monitored: true,
+            tags: vec![],
+            canonical_tags: vec![],
+            external_ids: vec![],
+            created_by: None,
+            created_at: chrono::Utc::now(),
+            year: Some(2024),
+            overview: None,
+            poster_url: None,
+            poster_source_url: None,
+            background_url: None,
+            background_source_url: None,
+            sort_title: None,
+            catalog_sort_key: String::new(),
+            slug: None,
+            imdb_id: None,
+            runtime_minutes: None,
+            popularity: None,
+            content_status: None,
+            language: None,
+            first_aired: None,
+            network: None,
+            studio: None,
+            country: None,
+            aliases: vec![],
+            tagged_aliases: vec![],
+            metadata_language: None,
+            metadata_fetched_at: None,
+            min_availability: None,
+            digital_release_date: None,
+            movie_release_dates: None,
+            root_folder_id: scryer_domain::root_folder_id_for_path("/synthetic-library"),
+            folder_path: None,
+        })
+        .await
+        .expect("title stored");
+    let path = dir.join(format!("Synthetic.Film.{name}.2024.mkv"));
+    std::fs::write(&path, bytes).expect("source written");
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id,
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: bytes.len() as i64,
+            ..Default::default()
+        })
+        .await
+        .expect("media file stored");
+    let analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
+        "details": {
+            "container_format": "matroska",
+            "streams": [
+                { "kind": "video", "codec": "hevc", "width": 1920, "height": 1080 },
+                { "kind": "audio", "codec": "aac", "channels": 2 },
+            ],
+        },
+    }))
+    .expect("an analysis");
+    ctx.media_files
+        .update_media_file_analysis(&file_id, analysis)
+        .await
+        .expect("analysis stored");
+    file_id
+}
+
+/// A remote-worker AV1 profile the synthetic worker's libsvtav1 and libopus
+/// can run.
+async fn seed_profile(ctx: &TestContext, admin: &scryer_domain::User) -> String {
+    ctx.app
+        .create_transcode_profile(
+            admin,
+            TranscodeProfileDraft {
+                name: "Synthetic AV1".to_string(),
+                encoder: TranscodeEncoder::RemoteWorker,
+                level: TranscodeLevel::Intermediate,
+                video: Some(TranscodeVideo {
+                    format: TranscodeVideoFormat::Av1,
+                    resolution: TranscodeResolution::SameAsSource,
+                    quality_preset: None,
+                    quality_scale: Some(7),
+                    hdr: TranscodeHdr::Keep,
+                    bit_depth: TranscodeBitDepth::Ten,
+                    effort: TranscodeEffort::Slow,
+                    hardware: TranscodeHardware::CpuOnly,
+                    ffmpeg: None,
+                    rav1e: None,
+                }),
+                audio: Some(TranscodeAudio {
+                    action: TranscodeAudioAction::ConvertEveryTrack,
+                    format: TranscodeAudioFormat::Opus,
+                    quality_preset: None,
+                    bitrate_per_channel_kbps: Some(64),
+                    channels: TranscodeAudioChannels::SameAsSource,
+                    lossless: TranscodeLosslessAudio::Keep,
+                    languages: TranscodeAudioLanguages::All,
+                    ffmpeg: None,
+                }),
+            },
+        )
+        .await
+        .expect("profile created")
+        .id
+}
+
+async fn job(ctx: &TestContext, admin: &scryer_domain::User, id: &str) -> TranscodeJob {
+    ctx.app.transcode_job(admin, id).await.expect("job read")
+}
+
+/// Upload all of `bytes` to `target` in blocks of `block`, then finish it;
+/// the finish's answer.
+async fn upload(
+    send: &h2::client::SendRequest<Bytes>,
+    job: &str,
+    target: Target,
+    from: usize,
+    bytes: &[u8],
+    block: usize,
+) -> Answer {
+    let mut at = from;
+    while at < bytes.len() {
+        let end = (at + block).min(bytes.len());
+        let piece = bytes[at..end].to_vec();
+        let route = Route::UploadBlock {
+            job: job.to_string(),
+            target,
+            offset: at as u64,
+        };
+        let answer = request(send, &route, Some(crc64(&piece)), piece).await;
+        assert_eq!(answer.status, 204, "{:?}", answer.reason());
+        at = end;
+    }
+    let finish = UploadFinish {
+        size: bytes.len() as u64,
+        crc: crc64(bytes),
+    };
+    request(
+        send,
+        &Route::UploadFinish {
+            job: job.to_string(),
+            target,
+        },
+        None,
+        serde_json::to_vec(&finish).expect("finish"),
+    )
+    .await
+}
+
+fn report(end: PassEnd) -> Vec<u8> {
+    PassReport {
+        end,
+        detail: "synthetic pass".to_string(),
+        exit_code: Some(0),
+        wall_ms: 1,
+        peak_scratch_bytes: 0,
+        cache: CacheFacts::default(),
+        problems: Vec::new(),
+        guard: None,
+    }
+    .encode()
+    .expect("report")
+}
+
+/// The job and pass pushed for a job given to the worker: the handle and
+/// size the worker reads by, and the pass's run.
+async fn given(control: &mut Control, job_id: &str) -> (String, u64, u32) {
+    let (handle, size) = match control.next().await {
+        Push::Job {
+            job, handle, size, ..
+        } => {
+            assert_eq!(job, job_id);
+            (handle, size)
+        }
+        other => panic!("expected the job, got {other:?}"),
+    };
+    match control.next().await {
+        Push::Pass {
+            job,
+            run,
+            keep_from,
+            ..
+        } => {
+            assert_eq!(job, job_id);
+            assert_eq!(keep_from, Some(0));
+            (handle, size, run)
+        }
+        other => panic!("expected the pass, got {other:?}"),
+    }
+}
+
+/// Read `length` bytes at `offset` and check them and their CRC64-NVMe
+/// header against the source.
+async fn read_checked(
+    send: &h2::client::SendRequest<Bytes>,
+    handle: &str,
+    source: &[u8],
+    offset: u64,
+    length: u64,
+) {
+    let answer = request(
+        send,
+        &Route::Read {
+            handle: handle.to_string(),
+            offset,
+            length,
+        },
+        None,
+        Vec::new(),
+    )
+    .await;
+    assert_eq!(answer.status, 200, "{:?}", answer.reason());
+    let crc = answer
+        .header(CRC_HEADER)
+        .and_then(|value| parse_crc_header(value.as_bytes()))
+        .expect("a CRC64-NVMe header");
+    assert_eq!(crc, crc64(&answer.body));
+    assert_eq!(
+        answer.body,
+        source[offset as usize..(offset + length) as usize]
+    );
+}
+
+fn scratch(ctx: &TestContext) -> PathBuf {
+    ctx.app_data_dir.path().join("transcode-scratch")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(
+        ctx.transcode_link
+            .start_on(
+                ctx.app.clone(),
+                listener,
+                address.to_string(),
+                ServeLimits::default(),
+            )
+            .await
+            .expect("the link listens"),
+    );
+    let stop = CancellationToken::new();
+    let dispatcher = {
+        let app = ctx.app.clone();
+        let stop = stop.clone();
+        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
+    };
+    let library = tempfile::tempdir().expect("library folder");
+    let profile = seed_profile(&ctx, &admin).await;
+
+    // Enrol, check in with libsvtav1 and libopus, and open the control
+    // stream before any job is queued.
+    let registered = ctx
+        .app
+        .register_transcode_worker(&admin, "Synthetic worker")
+        .await
+        .expect("registered");
+    let pin = CorePin::Fingerprint(
+        ctx.transcode_link
+            .fingerprint()
+            .expect("listening")
+            .to_string(),
+    );
+    let me = Identity::generate();
+    let first = connect(address, &me, &pin, Some(&registered.enrolment_token))
+        .await
+        .expect("enrolled");
+    assert_eq!(
+        call(&first.send, &Route::CheckIn, check_in().encode().unwrap()).await,
+        (204, None)
+    );
+    let mut control = Control::open(&first.send).await;
+    assert_eq!(control.next().await, Push::Retain { jobs: Vec::new() });
+    beat(&first.send, 1, JobState::Idle).await;
+
+    // A job queued now is pushed with its pass.
+    let source_a = source_bytes(2 * UNIT as usize + 1000, 1);
+    let file_a = seed_source(&ctx, library.path(), "A", &source_a).await;
+    let job_a = ctx
+        .app
+        .queue_transcode_job(&admin, &file_a, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let (handle, size, run) = given(&mut control, &job_a).await;
+    assert_eq!(size, source_a.len() as u64);
+    assert_eq!(run, 1);
+    assert_eq!(
+        job(&ctx, &admin, &job_a).await.state,
+        TranscodeJobState::Running
+    );
+
+    // Reads come with the CRC64-NVMe of what they carry.
+    read_checked(&first.send, &handle, &source_a, 0, UNIT).await;
+
+    // A block that does not match its CRC is refused and taken again.
+    let video = synthetic_video_segment();
+    assert!(video.len() > 3000);
+    let video_target = Target::Video { run, index: 0 };
+    let block = |offset: u64| Route::UploadBlock {
+        job: job_a.clone(),
+        target: video_target,
+        offset,
+    };
+    let bad = request(
+        &first.send,
+        &block(0),
+        Some(crc64(&video[..2000]) ^ 1),
+        video[..2000].to_vec(),
+    )
+    .await;
+    assert_eq!(
+        (bad.status, bad.reason()),
+        (409, Some(ErrorKind::UploadMismatch.code()))
+    );
+    let good = request(
+        &first.send,
+        &block(0),
+        Some(crc64(&video[..2000])),
+        video[..2000].to_vec(),
+    )
+    .await;
+    assert_eq!(good.status, 204, "{:?}", good.reason());
+    // A block below what was received in order is refused with where to
+    // go on from.
+    let behind = request(
+        &first.send,
+        &block(1000),
+        Some(crc64(&video[1000..1500])),
+        video[1000..1500].to_vec(),
+    )
+    .await;
+    assert_eq!(
+        (behind.status, behind.reason()),
+        (409, Some(ErrorKind::UploadOffset.code()))
+    );
+    assert_eq!(behind.header(RECEIVED_HEADER), Some("2000"));
+
+    // The connection drops mid-job. The worker comes back by its key, is
+    // told to keep the job, given it again, and goes on with its run.
+    drop(control);
+    first.driver.abort();
+    drop(first.send);
+    let second = connect(address, &me, &CorePin::Key(first.core_public), None)
+        .await
+        .expect("reconnected by key");
+    assert_eq!(
+        call(&second.send, &Route::CheckIn, check_in().encode().unwrap()).await,
+        (204, None)
+    );
+    let mut control = Control::open(&second.send).await;
+    assert_eq!(
+        control.next().await,
+        Push::Retain {
+            jobs: vec![job_a.clone()]
+        }
+    );
+    match control.next().await {
+        Push::Job {
+            job, handle: again, ..
+        } => {
+            assert_eq!(job, job_a);
+            assert_eq!(again, handle);
+        }
+        other => panic!("expected the job again, got {other:?}"),
+    }
+    beat(
+        &second.send,
+        2,
+        JobState::Running {
+            job: job_a.clone(),
+            run: Some(run),
+        },
+    )
+    .await;
+    read_checked(&second.send, &handle, &source_a, UNIT, UNIT).await;
+    read_checked(&second.send, &handle, &source_a, 2 * UNIT, 1000).await;
+
+    // The upload goes on from the bytes received, and the side piece
+    // follows. Each finish asks the worker to keep the whole source.
+    let finished = upload(&second.send, &job_a, video_target, 2000, &video, 1000).await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    assert_eq!(finished.header(KEEP_FROM_HEADER), Some("0"));
+    let side = synthetic_side_stream();
+    let finished = upload(&second.send, &job_a, Target::Side { run }, 0, &side, 500).await;
+    assert_eq!(finished.status, 204, "{:?}", finished.reason());
+    assert_eq!(finished.header(KEEP_FROM_HEADER), Some("0"));
+    let pieces_a = scratch(&ctx).join(&job_a);
+    let held = job(&ctx, &admin, &job_a).await;
+    assert_eq!(held.confirmed_segments, 1);
+    assert_eq!(held.ledger.pieces.len(), 2);
+    assert_eq!(
+        std::fs::read(pieces_a.join("r1-v0.mkv")).expect("video piece"),
+        video
+    );
+    assert_eq!(
+        std::fs::read(pieces_a.join("r1-side.mkv")).expect("side piece"),
+        side
+    );
+
+    // The pass ends: the job goes to its join and the worker drops it.
+    let done = request(
+        &second.send,
+        &Route::Report {
+            job: job_a.clone(),
+            run,
+        },
+        None,
+        report(PassEnd::PassDone),
+    )
+    .await;
+    assert_eq!(done.status, 204, "{:?}", done.reason());
+    assert_eq!(control.next().await, Push::Cancel { job: job_a.clone() });
+
+    // The pieces are joined into one file in scratch, and the pieces go.
+    wait_until("job A is assembled", || {
+        let ctx = &ctx;
+        let admin = &admin;
+        let job_a = &job_a;
+        async move { job(ctx, admin, job_a).await.state == TranscodeJobState::Assembled }
+    })
+    .await;
+    let assembled = job(&ctx, &admin, &job_a).await;
+    let output = PathBuf::from(assembled.output_path.as_deref().expect("output recorded"));
+    assert_eq!(output, pieces_a.join("r1-joined.mkv"));
+    let joined = std::fs::read(&output).expect("joined file");
+    assert_eq!(assembled.output_size, Some(joined.len() as u64));
+    // The hash itself is checked against the bytes in the assembler's own
+    // tests.
+    let digest = assembled.output_blake3.as_deref().expect("output hash");
+    assert_eq!(digest.len(), 64);
+    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    let packets = scryer_matroska_join::synth::read_packets(&joined).expect("joined matroska");
+    assert_eq!(
+        packets.iter().filter(|packet| packet.track == 1).count(),
+        40
+    );
+    assert_eq!(
+        packets.iter().filter(|packet| packet.track == 2).count(),
+        50
+    );
+    assert!(!pieces_a.join("r1-v0.mkv").exists());
+    assert!(!pieces_a.join("r1-side.mkv").exists());
+
+    // A second job goes to the freed worker; cancelling it pushes a cancel
+    // and deletes only the upload file that job created.
+    let source_b = source_bytes(UNIT as usize, 2);
+    let file_b = seed_source(&ctx, library.path(), "B", &source_b).await;
+    let job_b = ctx
+        .app
+        .queue_transcode_job(&admin, &file_b, &profile)
+        .await
+        .expect("queued")
+        .id;
+    let (_, _, run_b) = given(&mut control, &job_b).await;
+    let partial = source_bytes(1000, 3);
+    let answer = request(
+        &second.send,
+        &Route::UploadBlock {
+            job: job_b.clone(),
+            target: Target::Video {
+                run: run_b,
+                index: 0,
+            },
+            offset: 0,
+        },
+        Some(crc64(&partial)),
+        partial,
+    )
+    .await;
+    assert_eq!(answer.status, 204, "{:?}", answer.reason());
+    let folder_b = scratch(&ctx).join(&job_b);
+    let part_b = folder_b.join(format!("r{run_b}-v0.part"));
+    assert!(part_b.exists());
+    let unrelated = folder_b.join("synthetic-note.txt");
+    std::fs::write(&unrelated, b"not the job's").expect("unrelated file");
+
+    ctx.app
+        .cancel_transcode_job(&admin, &job_b)
+        .await
+        .expect("cancelled");
+    assert_eq!(control.next().await, Push::Cancel { job: job_b.clone() });
+    wait_until("the cancelled job's upload file is deleted", || {
+        let part_b = part_b.clone();
+        async move { !part_b.exists() }
+    })
+    .await;
+    assert!(unrelated.exists());
+    assert_eq!(
+        job(&ctx, &admin, &job_b).await.state,
+        TranscodeJobState::Cancelled
+    );
+    // The sources are never touched.
+    for (name, bytes) in [("A", &source_a), ("B", &source_b)] {
+        let path = library
+            .path()
+            .join(format!("Synthetic.Film.{name}.2024.mkv"));
+        assert_eq!(&std::fs::read(path).expect("source kept"), bytes);
+    }
+
+    stop.cancel();
+    tokio::time::timeout(BOUND, dispatcher)
+        .await
+        .expect("the dispatcher stopped")
+        .expect("dispatcher");
 }

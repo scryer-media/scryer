@@ -1,0 +1,708 @@
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use chrono::Utc;
+use scryer_application::transcoding::jobs::TranscodePass;
+use scryer_application::transcoding::jobs::plan::{PlannedSourceFormat, PlannedTrack};
+use scryer_transcode_link::accept::{Authorized, Closer};
+use scryer_transcode_link::api::Route;
+use scryer_transcode_link::messages::CacheFacts;
+use tokio::sync::mpsc;
+
+use super::*;
+use crate::registry::{CONTROL_QUEUE, Known};
+
+const WORKER: &str = "worker-a";
+const JOB: &str = "job-a";
+
+/// A folder of the test's own under the system's temporary folder,
+/// removed when the test ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "scryer-link-jobs-{name}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[derive(Default)]
+struct Sink {
+    progress: Mutex<Vec<u64>>,
+    pieces: Mutex<Vec<TranscodePiece>>,
+    refuse_pieces: AtomicBool,
+    answer: Mutex<Option<TranscodeRunAnswer>>,
+    ends: Mutex<Vec<TranscodePassEnd>>,
+    changed: Mutex<Vec<(String, Option<u64>)>>,
+}
+
+#[async_trait]
+impl JobSink for Sink {
+    async fn read_progress(&self, _job_id: &str, done: u64) {
+        self.progress.lock().unwrap().push(done);
+    }
+
+    async fn record_piece(
+        &self,
+        _worker_id: &str,
+        _job_id: &str,
+        piece: TranscodePiece,
+    ) -> AppResult<bool> {
+        if self.refuse_pieces.load(Ordering::Relaxed) {
+            return Ok(false);
+        }
+        self.pieces.lock().unwrap().push(piece);
+        Ok(true)
+    }
+
+    async fn pass_ended(
+        &self,
+        _worker_id: &str,
+        _job_id: &str,
+        _run: u32,
+        end: TranscodePassEnd,
+    ) -> AppResult<TranscodeRunAnswer> {
+        self.ends.lock().unwrap().push(end);
+        Ok(self
+            .answer
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap_or(TranscodeRunAnswer::Nothing))
+    }
+
+    async fn source_changed(&self, _worker_id: &str, job_id: &str, found: Option<u64>) {
+        self.changed
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), found));
+    }
+}
+
+/// A fixed pseudo-random pattern.
+fn pattern(len: usize) -> Vec<u8> {
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    (0..len)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed as u8
+        })
+        .collect()
+}
+
+struct Fixture {
+    folder: Folder,
+    source: PathBuf,
+    data: Vec<u8>,
+    jobs: LinkJobs,
+    pushes: mpsc::Receiver<Push>,
+    sink: Sink,
+}
+
+impl Fixture {
+    fn new(name: &str, size: usize) -> Self {
+        let folder = Folder::new(name);
+        let data = pattern(size);
+        let source = folder.0.join("Synthetic Source (2001).mkv");
+        std::fs::write(&source, &data).unwrap();
+        let registry = Arc::new(Registry::default());
+        registry.remember(
+            "fp-a",
+            Known {
+                worker_id: WORKER.to_string(),
+                name: "synthetic worker".to_string(),
+            },
+        );
+        registry
+            .open(1, "fp-a", Closer::default(), Utc::now())
+            .unwrap();
+        let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
+        registry.set_control(1, sender);
+        let jobs = LinkJobs::new(registry, Some(folder.0.join("scratch")));
+        Self {
+            folder,
+            source,
+            data,
+            jobs,
+            pushes,
+            sink: Sink::default(),
+        }
+    }
+
+    fn grant(&self) -> String {
+        match self
+            .jobs
+            .grant(WORKER, JOB, &self.source, self.data.len() as u64)
+        {
+            Push::Job { handle, .. } => handle,
+            other => panic!("not a job push: {other:?}"),
+        }
+    }
+
+    fn source_lease(&self, handle: &str, offset: u64, length: u64) -> SourceLease {
+        match self.jobs.leases().authorize(
+            WORKER,
+            Route::Read {
+                handle: handle.to_string(),
+                offset,
+                length,
+            },
+        ) {
+            Ok(Authorized::Read { source, .. }) => source,
+            other => panic!("not a read: {other:?}"),
+        }
+    }
+
+    fn upload_lease(&self, target: Target) -> UploadLease {
+        match self.jobs.leases().authorize(
+            WORKER,
+            Route::UploadFinish {
+                job: JOB.to_string(),
+                target,
+            },
+        ) {
+            Ok(Authorized::UploadFinish { upload }) => upload,
+            other => panic!("not an upload: {other:?}"),
+        }
+    }
+
+    fn pass_lease(&self, run: u32) -> PassLease {
+        match self.jobs.leases().authorize(
+            WORKER,
+            Route::Report {
+                job: JOB.to_string(),
+                run,
+            },
+        ) {
+            Ok(Authorized::Report { pass }) => pass,
+            other => panic!("not a report: {other:?}"),
+        }
+    }
+
+    async fn upload(&self, target: Target, bytes: &[u8], block: usize) -> UploadLease {
+        let upload = self.upload_lease(target);
+        for (index, chunk) in bytes.chunks(block).enumerate() {
+            let data = Bytes::copy_from_slice(chunk);
+            let crc = crc64(&data);
+            self.jobs
+                .upload_block(WORKER, &upload, (index * block) as u64, data, Some(crc))
+                .await
+                .map_err(|refusal| refusal.error)
+                .unwrap();
+        }
+        upload
+    }
+
+    fn job_folder(&self) -> PathBuf {
+        self.folder.0.join("scratch").join(JOB)
+    }
+}
+
+fn report(end: PassEnd) -> PassReport {
+    PassReport {
+        end,
+        detail: "synthetic detail".to_string(),
+        exit_code: Some(0),
+        wall_ms: 1,
+        peak_scratch_bytes: 0,
+        cache: CacheFacts::default(),
+        problems: Vec::new(),
+        guard: None,
+    }
+}
+
+fn copy_pass() -> TranscodePass {
+    TranscodePass {
+        source_format: PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: vec![PlannedTrack::Copy { stream: 0 }],
+    }
+}
+
+#[tokio::test]
+async fn a_source_of_another_size_ends_its_job() {
+    let fixture = Fixture::new("grown", 100);
+    let handle = fixture.grant();
+    std::fs::write(&fixture.source, pattern(150)).unwrap();
+    let source = fixture.source_lease(&handle, 0, 100);
+    let refused = fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 0, 100)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
+    assert_eq!(
+        *fixture.sink.changed.lock().unwrap(),
+        [(JOB.to_string(), Some(150))]
+    );
+}
+
+#[tokio::test]
+async fn a_source_cut_short_after_it_was_opened_ends_its_job() {
+    let fixture = Fixture::new("shrunk", 2 * UNIT as usize);
+    let handle = fixture.grant();
+    let source = fixture.source_lease(&handle, 0, 10);
+    fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 0, 10)
+        .await
+        .unwrap();
+    // The file stays open; it is cut short under it.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&fixture.source)
+        .unwrap()
+        .set_len(UNIT)
+        .unwrap();
+    let source = fixture.source_lease(&handle, UNIT, UNIT);
+    let refused = fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, UNIT, UNIT)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
+    assert_eq!(
+        *fixture.sink.changed.lock().unwrap(),
+        [(JOB.to_string(), None)]
+    );
+}
+
+#[tokio::test]
+async fn reads_carry_their_crc_and_the_crcs_of_whole_units_are_kept() {
+    let fixture = Fixture::new("read", 3 * UNIT as usize + 100);
+    let handle = fixture.grant();
+    let size = fixture.data.len() as u64;
+
+    let source = fixture.source_lease(&handle, 0, 2 * UNIT);
+    let (data, crc) = fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 0, 2 * UNIT)
+        .await
+        .unwrap();
+    assert_eq!(&data[..], &fixture.data[..2 * UNIT as usize]);
+    assert_eq!(crc, crc64(&data));
+
+    // A read that does not start on a unit keeps no unit CRC.
+    let source = fixture.source_lease(&handle, 2 * UNIT + 1, 10);
+    fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 2 * UNIT + 1, 10)
+        .await
+        .unwrap();
+    // The source's last unit is short; it is kept whole all the same.
+    let source = fixture.source_lease(&handle, 3 * UNIT, 100);
+    fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 3 * UNIT, 100)
+        .await
+        .unwrap();
+
+    let query = br#"{"runs":[[0,4]]}"#;
+    let answer: CrcAnswer =
+        decode_link_json(&fixture.jobs.crcs(WORKER, &source, query).unwrap()).unwrap();
+    let unit = |index: u64| {
+        let start = (index * UNIT) as usize;
+        let end = (start + UNIT as usize).min(fixture.data.len());
+        Some(crc64(&fixture.data[start..end]))
+    };
+    assert_eq!(
+        answer,
+        CrcAnswer {
+            known: true,
+            crcs: vec![unit(0), unit(1), None, unit(3)],
+        }
+    );
+    // Reading to the end reports the whole source read.
+    assert_eq!(fixture.sink.progress.lock().unwrap().last(), Some(&size));
+    assert!(
+        fixture
+            .jobs
+            .crcs(WORKER, &source, br#"{"runs":[[0,5]]}"#)
+            .is_err(),
+        "a query past the source is refused"
+    );
+}
+
+#[tokio::test]
+async fn a_job_granted_again_keeps_its_served_crcs_and_a_fresh_one_knows_none() {
+    let fixture = Fixture::new("crcs", UNIT as usize);
+    let handle = fixture.grant();
+    let source = fixture.source_lease(&handle, 0, UNIT);
+    let query = br#"{"runs":[[0,1]]}"#;
+    let known = |fixture: &Fixture, source: &SourceLease| {
+        decode_link_json::<CrcAnswer>(&fixture.jobs.crcs(WORKER, source, query).unwrap())
+            .unwrap()
+            .known
+    };
+    assert!(!known(&fixture, &source));
+    fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &source, 0, UNIT)
+        .await
+        .unwrap();
+    assert_eq!(fixture.grant(), handle);
+    let source = fixture.source_lease(&handle, 0, UNIT);
+    assert!(known(&fixture, &source));
+}
+
+#[tokio::test]
+async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
+    let fixture = Fixture::new("upload", 10);
+    fixture.grant();
+    assert!(fixture.jobs.leases().allow_run(WORKER, JOB, 1));
+    let output = pattern(2500);
+    let target = Target::Video { run: 1, index: 0 };
+    let upload = fixture.upload(target, &output, 1000).await;
+    let finish = UploadFinish {
+        size: output.len() as u64,
+        crc: crc64(&output),
+    };
+    let keep_from = fixture
+        .jobs
+        .finish(&fixture.sink, WORKER, &upload, finish)
+        .await
+        .unwrap();
+    assert_eq!(keep_from, 0);
+
+    let piece_path = fixture.job_folder().join("r1-v0.mkv");
+    assert_eq!(std::fs::read(&piece_path).unwrap(), output);
+    assert!(!fixture.job_folder().join("r1-v0.part").exists());
+    let recorded = fixture.sink.pieces.lock().unwrap().clone();
+    assert_eq!(
+        recorded,
+        vec![TranscodePiece {
+            run: 1,
+            segment: Some(0),
+            path: piece_path.to_string_lossy().into_owned(),
+            size: output.len() as u64,
+            crc: crc64(&output),
+        }]
+    );
+
+    // A finish sent again, its answer lost, is answered alike.
+    let keep_from = fixture
+        .jobs
+        .finish(&fixture.sink, WORKER, &upload, finish)
+        .await
+        .unwrap();
+    assert_eq!(keep_from, 0);
+    assert_eq!(fixture.sink.pieces.lock().unwrap().len(), 2);
+
+    // The piece belongs to the job now: ending the lease keeps it.
+    fixture.jobs.end(WORKER, JOB);
+    assert!(piece_path.exists());
+}
+
+#[tokio::test]
+async fn an_empty_side_stream_finishes_as_an_empty_piece() {
+    let fixture = Fixture::new("side", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 2);
+    let upload = fixture.upload_lease(Target::Side { run: 2 });
+    fixture
+        .jobs
+        .finish(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            UploadFinish {
+                size: 0,
+                crc: crc64(&[]),
+            },
+        )
+        .await
+        .unwrap();
+    let pieces = fixture.sink.pieces.lock().unwrap().clone();
+    assert_eq!(pieces.len(), 1);
+    assert_eq!(pieces[0].segment, None);
+    assert_eq!(
+        std::fs::metadata(fixture.job_folder().join("r2-side.mkv"))
+            .unwrap()
+            .len(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn a_block_that_fails_its_crc_or_lands_out_of_order_is_refused() {
+    let fixture = Fixture::new("blocks", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let data = Bytes::from(pattern(100));
+
+    let refused = fixture
+        .jobs
+        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data) ^ 1))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(refused.error.kind(), ErrorKind::UploadMismatch);
+    // The refused block gave its range back: the same block goes in now.
+    fixture
+        .jobs
+        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data)))
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    // Below the bytes held in order: refused with how many are held.
+    let again = fixture
+        .jobs
+        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data)))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(again.error.kind(), ErrorKind::UploadOffset);
+    assert_eq!(again.received, Some(100));
+}
+
+#[tokio::test]
+async fn a_bad_finish_is_refused_and_ending_the_job_deletes_only_its_upload_files() {
+    let fixture = Fixture::new("bad-finish", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let output = pattern(300);
+    let upload = fixture
+        .upload(Target::Video { run: 1, index: 0 }, &output, 100)
+        .await;
+    let unrelated = fixture.job_folder().join("unrelated.mkv");
+    std::fs::write(&unrelated, b"not the job's").unwrap();
+
+    let refused = fixture
+        .jobs
+        .finish(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            UploadFinish {
+                size: output.len() as u64,
+                crc: crc64(&output) ^ 1,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+    let part = fixture.job_folder().join("r1-v0.part");
+    assert!(part.exists());
+    assert!(!fixture.job_folder().join("r1-v0.mkv").exists());
+    assert!(fixture.sink.pieces.lock().unwrap().is_empty());
+
+    fixture.jobs.end(WORKER, JOB);
+    // The deletion runs off the runtime; wait for it by the file itself.
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while part.exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the upload file is deleted");
+    assert!(unrelated.exists(), "a file the job did not create is kept");
+    assert!(fixture.source.exists());
+}
+
+#[tokio::test]
+async fn a_piece_the_job_no_longer_wants_is_deleted_and_refused() {
+    let fixture = Fixture::new("unwanted", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    fixture.sink.refuse_pieces.store(true, Ordering::Relaxed);
+    let output = pattern(50);
+    let upload = fixture
+        .upload(Target::Video { run: 1, index: 0 }, &output, 50)
+        .await;
+    let refused = fixture
+        .jobs
+        .finish(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            UploadFinish {
+                size: 50,
+                crc: crc64(&output),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
+    let piece = fixture.job_folder().join("r1-v0.mkv");
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while piece.exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the unwanted piece is deleted");
+}
+
+#[tokio::test]
+async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
+    let mut fixture = Fixture::new("report", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+
+    *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Start {
+        job_id: JOB.to_string(),
+        run: 2,
+        pass: copy_pass(),
+    });
+    let pass = fixture.pass_lease(1);
+    fixture
+        .jobs
+        .report(
+            &fixture.sink,
+            WORKER,
+            &pass,
+            report(PassEnd::PassFfmpegFailed),
+        )
+        .await
+        .unwrap();
+    let ends = fixture.sink.ends.lock().unwrap().clone();
+    assert_eq!(ends[0].outcome, TranscodePassOutcome::Failed);
+    assert_eq!(ends[0].code, "PASS_FFMPEG_FAILED");
+    match fixture.pushes.try_recv().unwrap() {
+        Push::Pass {
+            job,
+            run,
+            keep_from,
+            spec,
+        } => {
+            assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
+            assert!(spec.video.is_none());
+        }
+        other => panic!("not a pass: {other:?}"),
+    }
+
+    // The queue drops the job: the worker is told and the lease ends.
+    *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Drop {
+        job_id: JOB.to_string(),
+    });
+    let pass = fixture.pass_lease(2);
+    fixture
+        .jobs
+        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassDone))
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Cancel {
+            job: JOB.to_string()
+        }
+    );
+    assert!(fixture.jobs.leased_jobs(WORKER).is_empty());
+    assert!(
+        fixture
+            .jobs
+            .leases()
+            .authorize(
+                WORKER,
+                Route::Report {
+                    job: JOB.to_string(),
+                    run: 2
+                }
+            )
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn starting_a_job_pushes_the_job_then_its_pass() {
+    let mut fixture = Fixture::new("start", 4096);
+    let start = TranscodeStart {
+        job_id: JOB.to_string(),
+        run: 1,
+        source_path: fixture.source.clone(),
+        source_size: 4096,
+        pass: copy_pass(),
+    };
+    assert!(fixture.jobs.start(WORKER, &start));
+    assert!(matches!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Job { job, size: 4096, .. } if job == JOB
+    ));
+    assert!(matches!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Pass { job, run: 1, keep_from: Some(0), .. } if job == JOB
+    ));
+    assert!(fixture.jobs.leases().allow_run(WORKER, JOB, 1));
+
+    // Without a scratch folder no job is given.
+    let registry = Arc::new(Registry::default());
+    assert!(!LinkJobs::new(registry, None).start(WORKER, &start));
+}
+
+#[test]
+fn pass_ends_map_to_what_the_queue_does() {
+    let outcome = |end| pass_end(report(end)).outcome;
+    assert_eq!(outcome(PassEnd::PassDone), TranscodePassOutcome::Done);
+    assert_eq!(outcome(PassEnd::PassRefused), TranscodePassOutcome::Refused);
+    assert_eq!(outcome(PassEnd::PassNotHeld), TranscodePassOutcome::NotHeld);
+    assert_eq!(
+        outcome(PassEnd::PassCancelled),
+        TranscodePassOutcome::Cancelled
+    );
+    for end in [
+        PassEnd::PassFfmpegFailed,
+        PassEnd::PassStalled,
+        PassEnd::PassUploadFailed,
+        PassEnd::PassWorkerError,
+        PassEnd::PassSourceFailed,
+        PassEnd::PassScratchLow,
+        PassEnd::PassWorkerPanicked,
+        PassEnd::Unknown,
+    ] {
+        assert_eq!(outcome(end), TranscodePassOutcome::Failed, "{end:?}");
+    }
+}
+
+#[test]
+fn source_handles_are_opaque_valid_ids_bound_to_the_source() {
+    let path = Path::new("/library/Synthetic Show/episode.mkv");
+    let handle = source_handle(JOB, path, 10);
+    assert!(scryer_transcode_link::api::valid_id(&handle));
+    assert!(!handle.contains("Synthetic"));
+    assert_eq!(handle, source_handle(JOB, path, 10));
+    assert_ne!(handle, source_handle(JOB, path, 11));
+    assert_ne!(handle, source_handle("job-b", path, 10));
+}
+
+#[test]
+fn upload_files_outside_the_scratch_folder_are_never_deleted() {
+    let folder = Folder::new("guard");
+    let scratch = folder.0.join("scratch");
+    std::fs::create_dir_all(scratch.join(JOB)).unwrap();
+    let outside = folder.0.join("Synthetic Library File.mkv");
+    let climbing = scratch
+        .join(JOB)
+        .join("..")
+        .join("..")
+        .join("Synthetic Library File.mkv");
+    let inside = scratch.join(JOB).join("r1-v0.part");
+    std::fs::write(&outside, b"keep").unwrap();
+    std::fs::write(&inside, b"part").unwrap();
+    // Outside a runtime the deletion runs in place.
+    delete_parts(
+        Some(&scratch),
+        vec![outside.clone(), climbing, inside.clone()],
+    );
+    assert!(outside.exists());
+    assert!(!inside.exists());
+    std::fs::write(&inside, b"part").unwrap();
+    delete_parts(None, vec![inside.clone()]);
+    assert!(
+        inside.exists(),
+        "nothing is deleted without a scratch folder"
+    );
+}

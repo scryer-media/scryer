@@ -51,7 +51,98 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.tooManyParkedJobs",
   TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND:
     "transcoding.refusal.parkedJobNotFound",
+  // Storage mappings (`transcoding/storage_mappings/refusal.rs`).
+  TRANSCODE_STORAGE_MAPPING_TOO_MANY: "transcoding.refusal.mappingTooMany",
+  TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED:
+    "transcoding.refusal.mappingPathRequired",
+  TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG:
+    "transcoding.refusal.mappingPathTooLong",
+  TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE:
+    "transcoding.refusal.mappingPathNotAbsolute",
+  TRANSCODE_STORAGE_MAPPING_PATH_INVALID:
+    "transcoding.refusal.mappingPathInvalid",
+  TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX:
+    "transcoding.refusal.mappingDuplicate",
+  // SSH hosts (`transcoding/ssh_hosts/refusal.rs`).
+  TRANSCODE_SSH_HOST_NAME_REQUIRED: "transcoding.refusal.nameRequired",
+  TRANSCODE_SSH_HOST_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
+  TRANSCODE_SSH_HOST_NAME_TAKEN: "transcoding.refusal.sshHostNameTaken",
+  TRANSCODE_SSH_HOST_NOT_FOUND: "transcoding.refusal.sshHostNotFound",
+  TRANSCODE_SSH_HOST_LIMIT_REACHED: "transcoding.refusal.sshHostLimitReached",
+  TRANSCODE_SSH_HOST_PROXY_REQUIRED: "transcoding.refusal.sshHostProxyRequired",
+  TRANSCODE_SSH_HOST_PROXY_NOT_FOUND:
+    "transcoding.refusal.sshHostProxyNotFound",
+  TRANSCODE_SSH_HOST_PROXY_NOT_SSH_TUNNEL:
+    "transcoding.refusal.sshHostProxyNotSshTunnel",
+  TRANSCODE_SSH_HOST_PROXY_DISABLED: "transcoding.refusal.sshHostProxyDisabled",
+  TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID:
+    "transcoding.refusal.sshHostFfmpegPathInvalid",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_REQUIRED:
+    "transcoding.refusal.sshHostScratchDirRequired",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID:
+    "transcoding.refusal.sshHostScratchDirInvalid",
+  // Connecting to an SSH host and testing its ffmpeg (`ssh_hosts/refusal.rs`).
+  TRANSCODE_SSH_HOST_PROXY_UNUSABLE: "transcoding.refusal.sshHostProxyUnusable",
+  TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH:
+    "transcoding.refusal.sshHostKeyMismatch",
+  TRANSCODE_SSH_HOST_CONNECT_FAILED: "transcoding.refusal.sshHostConnectFailed",
+  TRANSCODE_SSH_HOST_AUTH_FAILED: "transcoding.refusal.sshHostAuthFailed",
+  TRANSCODE_SSH_HOST_EXEC_REFUSED: "transcoding.refusal.sshHostExecRefused",
+  TRANSCODE_SSH_HOST_FORWARD_REFUSED:
+    "transcoding.refusal.sshHostForwardRefused",
+  TRANSCODE_SSH_HOST_CHANNEL_CLOSED: "transcoding.refusal.sshHostChannelClosed",
+  TRANSCODE_SSH_HOST_CONNECTION_LOST:
+    "transcoding.refusal.sshHostConnectionLost",
+  TRANSCODE_SSH_HOST_FFMPEG_NOT_FOUND:
+    "transcoding.refusal.sshHostFfmpegNotFound",
+  TRANSCODE_SSH_HOST_FFMPEG_NOT_EXECUTABLE:
+    "transcoding.refusal.sshHostFfmpegNotExecutable",
+  TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO:
+    "transcoding.refusal.sshHostFfmpegExited",
+  TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED:
+    "transcoding.refusal.sshHostFfmpegSignalled",
+  TRANSCODE_SSH_HOST_FFMPEG_NO_VERSION:
+    "transcoding.refusal.sshHostFfmpegNoVersion",
+  TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE:
+    "transcoding.refusal.sshHostProbeOutputTooLarge",
+  TRANSCODE_SSH_HOST_PROBE_TIMED_OUT:
+    "transcoding.refusal.sshHostProbeTimedOut",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_MISSING:
+    "transcoding.refusal.sshHostScratchDirMissing",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_NOT_WRITABLE:
+    "transcoding.refusal.sshHostScratchDirNotWritable",
 };
+
+/** Storage mapping refusals whose copy names the mapping and its side. */
+const MAPPING_PATH_REASONS = new Set([
+  "TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED",
+  "TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG",
+  "TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE",
+  "TRANSCODE_STORAGE_MAPPING_PATH_INVALID",
+]);
+
+/** The label of each side a storage mapping refusal names. */
+const MAPPING_SIDE_KEYS: Readonly<Record<string, string>> = {
+  scryer: "transcoding.mappings.scryerPath",
+  host: "transcoding.mappings.hostPath",
+};
+
+/** A refusal's numeric fact, or `fallback` when it is missing or malformed. */
+function numberFact(value: unknown, fallback: number): number {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0 ? number : fallback;
+}
+
+/**
+ * The storage mapping a refusal is about, as its 0-based position in the list
+ * sent, if it names one.
+ */
+export function transcodeRefusalMappingIndex(error: unknown): number | null {
+  const index = transcodeRefusal(error)?.facts.mappingIndex;
+  if (index === undefined || index === null || index === "") return null;
+  const number = Number(index);
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
 
 /**
  * The label of each profile setting a refusal can name in its `field` fact,
@@ -179,7 +270,108 @@ export function transcodeErrorMessage(
   if (refusal.reason === "TRANSCODE_WORKER_LIMIT_REACHED") {
     return t(key, { max: Number(maxWorkers) || 256 });
   }
+  return transcodeExecutorRefusalMessage(refusal.reason, key, refusal.facts, t);
+}
+
+/** Copy for the storage mapping and SSH host refusals, filled from their facts. */
+function transcodeExecutorRefusalMessage(
+  reason: string,
+  key: string,
+  facts: Record<string, unknown>,
+  t: Translate,
+): string {
+  const {
+    mappingIndex,
+    side,
+    maxMappings,
+    maxPathChars,
+    maxSshHosts,
+    exitStatus,
+    signal,
+    maxOutputBytes,
+    timeoutSeconds,
+  } = facts;
+  if (MAPPING_PATH_REASONS.has(reason)) {
+    const sideKey =
+      typeof side === "string" && Object.hasOwn(MAPPING_SIDE_KEYS, side)
+        ? MAPPING_SIDE_KEYS[side]
+        : null;
+    return t(key, {
+      row: numberFact(mappingIndex, -1) + 1 || "?",
+      side: sideKey ? t(sideKey) : t("transcoding.mappings.path"),
+      max: numberFact(maxPathChars, 4096),
+    });
+  }
+  if (reason === "TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX") {
+    return t(key, { row: numberFact(mappingIndex, -1) + 1 || "?" });
+  }
+  if (reason === "TRANSCODE_STORAGE_MAPPING_TOO_MANY") {
+    return t(key, { max: numberFact(maxMappings, 64) });
+  }
+  if (reason === "TRANSCODE_SSH_HOST_LIMIT_REACHED") {
+    return t(key, { max: numberFact(maxSshHosts, 256) });
+  }
+  if (
+    reason === "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID" ||
+    reason === "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID"
+  ) {
+    return t(key, {
+      max: numberFact(
+        maxPathChars,
+        reason === "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID" ? 1024 : 4096,
+      ),
+    });
+  }
+  if (reason === "TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO") {
+    const status = numberFact(exitStatus, -1);
+    return t(key, { status: status < 0 ? "?" : status });
+  }
+  if (reason === "TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED") {
+    return t(key, {
+      signal: typeof signal === "string" && signal !== "" ? signal : "?",
+    });
+  }
+  if (reason === "TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE") {
+    return t(key, { max: numberFact(maxOutputBytes, 16 * 1024 * 1024) });
+  }
+  if (reason === "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT") {
+    return t(key, { seconds: numberFact(timeoutSeconds, 60) });
+  }
   return t(key);
+}
+
+/**
+ * Why an SSH host's last test failed, from the stored reason and the facts
+ * kept beside it, or `null` when it passed. A reason this client does not
+ * know shows the server's sentence.
+ */
+export function transcodeSshProbeProblem(
+  probe: {
+    reason: string | null;
+    message: string | null;
+    exitStatus: number | null;
+    signal: string | null;
+    maxOutputBytes: number | null;
+    timeoutSeconds: number | null;
+  },
+  t: Translate,
+): string | null {
+  const { reason } = probe;
+  if (reason === null) return null;
+  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
+    return probe.message ?? reason;
+  }
+  return transcodeExecutorRefusalMessage(
+    reason,
+    TRANSCODE_REFUSAL_KEYS[reason],
+    {
+      exitStatus: probe.exitStatus,
+      signal: probe.signal,
+      maxOutputBytes: probe.maxOutputBytes,
+      timeoutSeconds: probe.timeoutSeconds,
+    },
+    t,
+  );
 }
 
 /**

@@ -52,6 +52,48 @@ async fn seed_user(users: &UserStore, id: &str) {
 }
 
 #[tokio::test]
+async fn many_job_runs_are_created_in_one_batch_keeping_their_ids_and_order() {
+    let (services, _db) = temp_services("workflow_operation_batch_create").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    // More than two insert chunks, so the batch spans several statements.
+    let runs: Vec<JobRunRecord> = (0..1_201)
+        .rev()
+        .map(|index| {
+            let mut run = test_job_run_record(
+                &format!("batch-run-{index:04}"),
+                JobKey::Transcode,
+                JobRunStatus::Queued,
+                now,
+                now,
+                None,
+            );
+            run.activity.progress.phase = Some(format!("SYNTHETIC_PHASE_{index}"));
+            run
+        })
+        .collect();
+
+    let created = store.create_job_runs(&runs).await.expect("batch created");
+
+    assert_eq!(created.len(), runs.len());
+    for (made, asked) in created.iter().zip(&runs) {
+        assert_eq!(
+            made.id, asked.id,
+            "each run keeps its id, in the order given"
+        );
+        assert_eq!(made.status, JobRunStatus::Queued);
+        assert_eq!(made.activity.progress.phase, asked.activity.progress.phase);
+    }
+    assert!(
+        store
+            .create_job_runs(&[])
+            .await
+            .expect("an empty batch")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn job_run_history_orders_by_started_at_not_created_at() {
     let (services, _db) = temp_services("workflow_operation_started_order").await;
     let store = workflow_operation_store(&services);

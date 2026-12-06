@@ -12,6 +12,8 @@ import {
   transcodeFieldLabel,
   transcodeParkedReasonMessage,
   transcodeRefusalField,
+  transcodeRefusalMappingIndex,
+  transcodeSshProbeProblem,
   transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
@@ -192,4 +194,172 @@ test("an ffmpeg below the floor names the release and the floor", () => {
   for (const keys of Object.values(TRANSCODE_WORKER_PROBLEM_KEYS)) {
     assert.ok(keys.withRelease in en && keys.withoutRelease in en);
   }
+});
+
+test("a storage mapping path refusal names its row and side from the facts", () => {
+  const error = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE",
+    mappingIndex: "2",
+    side: "host",
+  });
+  assert.equal(transcodeRefusalMappingIndex(error), 2);
+  assert.equal(
+    transcodeErrorMessage(error, t, "Save failed"),
+    "Mapping 3, Path on this machine: enter a full path, starting from the root of a drive or share.",
+  );
+  const tooLong = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG",
+    mappingIndex: "0",
+    side: "scryer",
+    maxPathChars: "4096",
+  });
+  assert.equal(
+    transcodeErrorMessage(tooLong, t, "Save failed"),
+    "Mapping 1, Path in Scryer: the path is longer than 4096 characters.",
+  );
+});
+
+test("a storage mapping refusal with missing facts still reads", () => {
+  const error = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_STORAGE_MAPPING_PATH_INVALID",
+    mappingIndex: "not a number",
+  });
+  assert.equal(transcodeRefusalMappingIndex(error), null);
+  assert.equal(
+    transcodeErrorMessage(error, t, "Save failed"),
+    "Mapping ?, Path: this is not a path that can be mapped.",
+  );
+  const duplicate = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX",
+    mappingIndex: "1",
+  });
+  assert.equal(
+    transcodeErrorMessage(duplicate, t, "Save failed"),
+    en["transcoding.refusal.mappingDuplicate"].replace("{{row}}", "2"),
+  );
+});
+
+test("SSH host refusals follow their reason and limits", () => {
+  const taken = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_SSH_HOST_NAME_TAKEN",
+  });
+  assert.equal(
+    transcodeErrorMessage(taken, t, "Save failed"),
+    en["transcoding.refusal.sshHostNameTaken"],
+  );
+  const missing = refusal("not found: x", {
+    code: "NOT_FOUND",
+    reason: "TRANSCODE_SSH_HOST_NOT_FOUND",
+  });
+  assert.equal(
+    transcodeErrorMessage(missing, t, "Save failed"),
+    en["transcoding.refusal.sshHostNotFound"],
+  );
+  const limit = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_SSH_HOST_LIMIT_REACHED",
+    maxSshHosts: "256",
+  });
+  assert.equal(
+    transcodeErrorMessage(limit, t, "Save failed"),
+    en["transcoding.refusal.sshHostLimitReached"].replace("{{max}}", "256"),
+  );
+  const scratch = refusal("validation: x", {
+    code: "VALIDATION_ERROR",
+    reason: "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID",
+  });
+  assert.equal(
+    transcodeErrorMessage(scratch, t, "Save failed"),
+    en["transcoding.refusal.sshHostScratchDirInvalid"].replace(
+      "{{max}}",
+      "4096",
+    ),
+  );
+});
+
+const passedProbe = {
+  reason: null,
+  message: null,
+  exitStatus: null,
+  signal: null,
+  maxOutputBytes: null,
+  timeoutSeconds: null,
+};
+
+test("a passed SSH host test has no problem", () => {
+  assert.equal(transcodeSshProbeProblem(passedProbe, t), null);
+});
+
+test("a failed SSH host test is said from its code and facts", () => {
+  assert.equal(
+    transcodeSshProbeProblem(
+      {
+        ...passedProbe,
+        reason: "TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO",
+        message: "ffmpeg exited with status 3.",
+        exitStatus: 3,
+      },
+      t,
+    ),
+    "ffmpeg ended with exit status 3.",
+  );
+  assert.equal(
+    transcodeSshProbeProblem(
+      {
+        ...passedProbe,
+        reason: "TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED",
+        signal: "KILL",
+      },
+      t,
+    ),
+    "ffmpeg was stopped by signal KILL.",
+  );
+  assert.equal(
+    transcodeSshProbeProblem(
+      {
+        ...passedProbe,
+        reason: "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT",
+        timeoutSeconds: 45,
+      },
+      t,
+    ),
+    "The test did not finish within 45 seconds.",
+  );
+  assert.equal(
+    transcodeSshProbeProblem(
+      {
+        ...passedProbe,
+        reason: "TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE",
+        maxOutputBytes: 1024,
+      },
+      t,
+    ),
+    "A test command printed more than 1024 bytes.",
+  );
+  assert.equal(
+    transcodeSshProbeProblem(
+      { ...passedProbe, reason: "TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH" },
+      t,
+    ),
+    dictionary["transcoding.refusal.sshHostKeyMismatch"],
+  );
+});
+
+test("an SSH host test failure this client does not know shows the server's sentence", () => {
+  assert.equal(
+    transcodeSshProbeProblem(
+      {
+        ...passedProbe,
+        reason: "TRANSCODE_SSH_HOST_SOMETHING_NEW",
+        message: "Something new went wrong.",
+      },
+      t,
+    ),
+    "Something new went wrong.",
+  );
 });

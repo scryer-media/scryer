@@ -14,9 +14,9 @@ use serde::{Deserialize, Serialize};
 use super::refusal;
 use crate::transcode_profiles::{
     TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
-    TranscodeBitDepth, TranscodeEffort, TranscodeEncoder, TranscodeHardware, TranscodeHdr,
-    TranscodeLosslessAudio, TranscodeProfile, TranscodeQualityPreset, TranscodeResolution,
-    TranscodeVideo, TranscodeVideoFormat,
+    TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeEncoder,
+    TranscodeHardware, TranscodeHdr, TranscodeLosslessAudio, TranscodeProfile,
+    TranscodeQualityPreset, TranscodeResolution, TranscodeVideo, TranscodeVideoFormat,
 };
 use crate::transcoding::workers::WorkerCheckIn;
 use crate::{AppError, AppResult, RefusalFact};
@@ -382,7 +382,16 @@ fn unsupported(setting: &str) -> AppError {
 }
 
 /// Make the plan for `source` with `profile`.
-pub fn compose(profile: &TranscodeProfile, source: &AnalysisDetails) -> AppResult<TranscodePlan> {
+///
+/// `keep_languages` holds the normalized audio languages a profile that
+/// keeps the original and preferred languages writes: the title's original
+/// language and its preferred, optional and required languages. Other
+/// profiles ignore it.
+pub fn compose(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
     if profile.encoder != TranscodeEncoder::RemoteWorker {
         return Err(AppError::validation_refused(
             refusal::EXECUTOR_UNAVAILABLE,
@@ -405,6 +414,14 @@ pub fn compose(profile: &TranscodeProfile, source: &AnalysisDetails) -> AppResul
                 "The media file's container is not one a transcode reads.",
             )
         })?;
+    if !source.attachments.is_empty() {
+        // The worker's side stream carries no attachments, so the join has
+        // none to copy; refusing keeps fonts from being dropped silently.
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_ATTACHMENTS_UNSUPPORTED,
+            "The media file has attached files, which a transcode cannot copy yet.",
+        ));
+    }
     let main_video = main_video_index(source);
     let mut tracks = Vec::new();
     let mut video = None;
@@ -422,7 +439,7 @@ pub fn compose(profile: &TranscodeProfile, source: &AnalysisDetails) -> AppResul
             StreamKind::Audio => {}
         }
     }
-    plan_audio(profile.audio.as_ref(), source, &mut tracks)?;
+    plan_audio(profile.audio.as_ref(), source, keep_languages, &mut tracks)?;
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -492,9 +509,15 @@ fn plan_video(
             return Err(unsupported("video.hdr"));
         }
     }
-    if settings.bit_depth == TranscodeBitDepth::Eight
-        && stream.metadata.bit_depth.is_some_and(|depth| depth > 8)
-    {
+    // A pass encodes at the source's own bit depth: it sets no pixel
+    // format, so a depth the source does not have cannot be produced yet.
+    let source_depth = stream.metadata.bit_depth;
+    let depth_unmet = match settings.bit_depth {
+        TranscodeBitDepth::Eight => source_depth.is_some_and(|depth| depth > 8),
+        TranscodeBitDepth::Ten => source_depth.is_some_and(|depth| depth < 10),
+        TranscodeBitDepth::SameAsSource => false,
+    };
+    if depth_unmet {
         return Err(unsupported("video.bitDepth"));
     }
     let mut planned = PlannedVideo {
@@ -714,6 +737,33 @@ fn is_opus(stream: &StreamDetail) -> bool {
         .is_some_and(|codec| codec.as_str() == "opus")
 }
 
+/// Keep the audio tracks in `keep` and those whose language is not stated.
+/// When nothing is known to keep, or no track would remain, every track is
+/// kept: a transcode never writes a file without the source's audio.
+fn keep_audio_languages(audio: &mut Vec<(u32, &StreamDetail)>, keep: &[String]) {
+    if keep.is_empty() {
+        return;
+    }
+    let kept: Vec<(u32, &StreamDetail)> = audio
+        .iter()
+        .copied()
+        .filter(|(_, detail)| {
+            match detail
+                .language
+                .as_deref()
+                .and_then(crate::normalize_detected_audio_language_code)
+                .filter(|code| code != "und")
+            {
+                Some(code) => keep.iter().any(|language| *language == code),
+                None => true,
+            }
+        })
+        .collect();
+    if !kept.is_empty() {
+        *audio = kept;
+    }
+}
+
 /// Opus bounds, as the pass checks them.
 const OPUS_MAX_CHANNELS: u8 = 8;
 const OPUS_MIN_BPS: u32 = 6_000;
@@ -722,9 +772,10 @@ const OPUS_MAX_BPS: u32 = 510_000;
 fn plan_audio(
     settings: Option<&TranscodeAudio>,
     source: &AnalysisDetails,
+    keep_languages: &[String],
     tracks: &mut Vec<PlannedTrack>,
 ) -> AppResult<()> {
-    let audio: Vec<(u32, &StreamDetail)> = source
+    let mut audio: Vec<(u32, &StreamDetail)> = source
         .streams
         .iter()
         .enumerate()
@@ -741,6 +792,9 @@ fn plan_audio(
     };
     if settings.format == TranscodeAudioFormat::Aac {
         return Err(unsupported("audio.format"));
+    }
+    if settings.languages == TranscodeAudioLanguages::OriginalAndUser {
+        keep_audio_languages(&mut audio, keep_languages);
     }
     let mut total_bitrate_kbps = None;
     if let Some(ffmpeg) = &settings.ffmpeg {
@@ -1028,5 +1082,213 @@ mod tests {
         }
         assert_eq!(PlannedEncoder::from_ffmpeg_name("libx264"), None);
         assert_eq!(PlannedEncoder::from_ffmpeg_name("h264_nvenc"), None);
+    }
+
+    fn profile(video: TranscodeVideo, audio: TranscodeAudio) -> TranscodeProfile {
+        TranscodeProfile {
+            id: "synthetic-profile".into(),
+            name: "Synthetic".into(),
+            encoder: TranscodeEncoder::RemoteWorker,
+            level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+            video: Some(video),
+            audio: Some(audio),
+            revision: 1,
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    fn video_stream(bit_depth: Option<i32>) -> StreamDetail {
+        let mut stream = StreamDetail {
+            kind: StreamKind::Video,
+            codec: Some("hevc".into()),
+            width: Some(1920),
+            height: Some(1080),
+            ..Default::default()
+        };
+        stream.metadata.bit_depth = bit_depth;
+        stream
+    }
+
+    fn audio_stream(language: Option<&str>) -> StreamDetail {
+        StreamDetail {
+            kind: StreamKind::Audio,
+            codec: Some("aac".into()),
+            channels: Some(2),
+            language: language.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
+    fn source(streams: Vec<StreamDetail>) -> AnalysisDetails {
+        AnalysisDetails {
+            container_format: Some("matroska".into()),
+            streams,
+            ..Default::default()
+        }
+    }
+
+    fn intermediate_video() -> TranscodeVideo {
+        let mut video = crate::transcode_profiles::tests::simple_video();
+        video.quality_preset = None;
+        video.quality_scale = Some(7);
+        video.hdr = TranscodeHdr::Keep;
+        video
+    }
+
+    fn refused_setting(error: AppError) -> (Option<&'static str>, Vec<String>) {
+        let facts = error
+            .refusal_facts()
+            .iter()
+            .map(|fact| format!("{}={:?}", fact.key, fact.value))
+            .collect();
+        (error.validation_reason(), facts)
+    }
+
+    fn audio_streams_planned(plan: &TranscodePlan) -> Vec<u32> {
+        plan.tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus { stream, .. } => Some(*stream),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn original_and_preferred_keeps_those_languages_and_unlabelled_tracks() {
+        let mut audio = crate::transcode_profiles::tests::simple_audio();
+        audio.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let source = source(vec![
+            video_stream(Some(10)),
+            audio_stream(Some("ja")),
+            audio_stream(Some("eng")),
+            audio_stream(Some("fre")),
+            audio_stream(None),
+        ]);
+        let keep = vec!["jpn".to_string(), "eng".to_string()];
+        let plan = compose(
+            &profile(intermediate_video(), audio.clone()),
+            &source,
+            &keep,
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2, 4]);
+
+        // Every language is kept when the profile keeps all of them.
+        audio.languages = TranscodeAudioLanguages::All;
+        let plan = compose(
+            &profile(intermediate_video(), audio.clone()),
+            &source,
+            &keep,
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2, 3, 4]);
+
+        // A filter that would leave no audio keeps it all instead.
+        audio.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let only_french = source_with_languages(&[Some("fre"), Some("ger")]);
+        let plan = compose(
+            &profile(intermediate_video(), audio),
+            &only_french,
+            &["jpn".to_string()],
+        )
+        .unwrap();
+        assert_eq!(audio_streams_planned(&plan), vec![1, 2]);
+    }
+
+    fn source_with_languages(languages: &[Option<&str>]) -> AnalysisDetails {
+        let mut streams = vec![video_stream(Some(10))];
+        streams.extend(languages.iter().map(|language| audio_stream(*language)));
+        source(streams)
+    }
+
+    #[test]
+    fn a_bit_depth_the_source_does_not_have_is_refused_by_setting() {
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        for (depth, setting, refused) in [
+            (Some(8), TranscodeBitDepth::Ten, true),
+            (Some(10), TranscodeBitDepth::Ten, false),
+            (Some(10), TranscodeBitDepth::Eight, true),
+            (Some(8), TranscodeBitDepth::Eight, false),
+            (Some(8), TranscodeBitDepth::SameAsSource, false),
+            (None, TranscodeBitDepth::Ten, false),
+        ] {
+            let mut video = intermediate_video();
+            video.bit_depth = setting;
+            let result = compose(
+                &profile(video, audio.clone()),
+                &source(vec![video_stream(depth), audio_stream(None)]),
+                &[],
+            );
+            match result {
+                Err(error) if refused => {
+                    let (reason, facts) = refused_setting(error);
+                    assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+                    assert!(
+                        facts.iter().any(|fact| fact.contains("video.bitDepth")),
+                        "{facts:?}"
+                    );
+                }
+                Ok(_) if !refused => {}
+                other => panic!("{depth:?} {setting:?}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_source_with_attachments_is_refused_by_code() {
+        let mut source = source_with_languages(&[None]);
+        source.attachments = vec![scryer_media_types::Attachment {
+            id: "1".into(),
+            name: Some("synthetic.ttf".into()),
+            media_type: Some("font/ttf".into()),
+            size_bytes: 512,
+        }];
+        let error = compose(
+            &profile(
+                intermediate_video(),
+                crate::transcode_profiles::tests::simple_audio(),
+            ),
+            &source,
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::SOURCE_ATTACHMENTS_UNSUPPORTED)
+        );
+    }
+
+    #[test]
+    fn scaling_tone_mapping_and_tune_are_refused_by_setting() {
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        let mut scaled = intermediate_video();
+        scaled.resolution = TranscodeResolution::P720;
+        let mut tuned = intermediate_video();
+        tuned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+            tune: Some("grain".into()),
+            ..Default::default()
+        });
+        let mut tone_mapped = intermediate_video();
+        tone_mapped.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+            tone_map: Some("hable".into()),
+            ..Default::default()
+        });
+        for (video, setting) in [
+            (scaled, "video.resolution"),
+            (tuned, "video.ffmpeg.tune"),
+            (tone_mapped, "video.ffmpeg.toneMap"),
+        ] {
+            let error = compose(
+                &profile(video, audio.clone()),
+                &source(vec![video_stream(Some(10)), audio_stream(None)]),
+                &[],
+            )
+            .unwrap_err();
+            let (reason, facts) = refused_setting(error);
+            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+            assert!(facts.iter().any(|fact| fact.contains(setting)), "{facts:?}");
+        }
     }
 }

@@ -391,6 +391,7 @@ impl AppUseCase {
         }
         if update.is_enabled == Some(false) && config.is_enabled {
             self.refuse_if_solvers_reach_through(id, true).await?;
+            self.refuse_if_transcode_ssh_hosts_use(id, true).await?;
             let assigned_count = self
                 .services
                 .integrations
@@ -486,6 +487,7 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::integration::PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS, "proxy config is assigned to one or more download clients"));
         }
         self.refuse_if_solvers_reach_through(id, false).await?;
+        self.refuse_if_transcode_ssh_hosts_use(id, false).await?;
         self.services.integrations.proxy_configs.delete(id).await?;
         drop(proxy_assignment);
         // Reject retained snapshots as well as closing the current front.

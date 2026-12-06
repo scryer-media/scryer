@@ -4,6 +4,7 @@
 //! nothing races a background dispatcher.
 
 use std::sync::Mutex as StdMutex;
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 use chrono::Utc;
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
@@ -14,9 +15,9 @@ use crate::transcode_profiles::{TranscodeEncoder, TranscodeHardware, TranscodePr
 use crate::transcoding::TranscodeSettings;
 use crate::transcoding::jobs::plan::PlannedEncoder;
 use crate::transcoding::jobs::{
-    InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
-    refusal,
+    InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobFilter, TranscodeJobQuery,
+    TranscodeJobRepository, TranscodeJobState, TranscodePassEnd, TranscodePassOutcome,
+    TranscodePiece, TranscodeRunAnswer, TranscodeStart, refusal,
 };
 use crate::transcoding::workers::check_in::WorkerFfmpeg;
 use crate::transcoding::workers::{
@@ -93,12 +94,77 @@ impl RecordingLink {
     }
 }
 
+/// The in-memory job store, counting every write.
+#[derive(Default)]
+struct CountingJobs {
+    inner: InMemoryTranscodeJobRepository,
+    writes: AtomicUsize,
+}
+
+impl CountingJobs {
+    fn writes(&self) -> usize {
+        self.writes.load(AtomicOrdering::SeqCst)
+    }
+
+    fn wrote(&self) {
+        self.writes.fetch_add(1, AtomicOrdering::SeqCst);
+    }
+}
+
+#[async_trait::async_trait]
+impl TranscodeJobRepository for CountingJobs {
+    async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
+        self.wrote();
+        self.inner.insert_if_none_open(job).await
+    }
+
+    async fn update(&self, job: &TranscodeJob) -> AppResult<()> {
+        self.wrote();
+        self.inner.update(job).await
+    }
+
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
+        self.wrote();
+        self.inner.set_job_run_ids(runs).await
+    }
+
+    async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>> {
+        self.inner.get(id).await
+    }
+
+    async fn subjects(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<crate::transcoding::jobs::TranscodeJobSubjectIds>> {
+        self.inner.subjects(ids).await
+    }
+
+    async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>> {
+        self.inner.list_open(limit).await
+    }
+
+    async fn list(
+        &self,
+        filter: &TranscodeJobFilter,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<TranscodeJob>> {
+        self.inner.list(filter, limit, offset).await
+    }
+
+    async fn delete_ended_before(&self, before: chrono::DateTime<Utc>) -> AppResult<u64> {
+        self.wrote();
+        self.inner.delete_ended_before(before).await
+    }
+}
+
 struct Fixture {
     app: AppUseCase,
     admin: User,
     workers: Arc<InMemoryTranscodeWorkerRepository>,
     link: Arc<RecordingLink>,
     files: Arc<MockMediaFileRepo>,
+    jobs: Arc<CountingJobs>,
 }
 
 fn fixture() -> Fixture {
@@ -114,7 +180,8 @@ fn fixture() -> Fixture {
     let link = Arc::new(RecordingLink::default());
     app.services.config.transcode_workers = workers.clone();
     app.services.config.transcode_worker_connections = link.clone();
-    app.services.config.transcode_jobs = Arc::new(InMemoryTranscodeJobRepository::default());
+    let jobs = Arc::new(CountingJobs::default());
+    app.services.config.transcode_jobs = jobs.clone();
     app.services.config.transcode_queue = Arc::default();
     // Never reached: nothing here looks the newest release up.
     app.services.config.transcode_worker_releases = Arc::new(
@@ -126,6 +193,7 @@ fn fixture() -> Fixture {
         workers,
         link,
         files,
+        jobs,
     }
 }
 
@@ -406,6 +474,80 @@ async fn each_worker_runs_one_job_and_the_rest_wait_in_order() {
 }
 
 #[tokio::test]
+async fn a_dispatch_pass_with_nothing_new_writes_nothing() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let mut jobs = Vec::new();
+    for name in ["file-a", "file-b", "file-c"] {
+        let file = f.media_file(name).await;
+        jobs.push(f.queue(&file, &profile).await);
+    }
+    f.pass().await;
+    assert_eq!(f.job(&jobs[0].id).await.state, TranscodeJobState::Running);
+    assert_eq!(
+        f.waiting_for(&jobs[2]).await,
+        Some((Some(2), refusal::WAITING_IN_QUEUE.to_string()))
+    );
+
+    let writes = f.jobs.writes();
+    let started = f.link.started.lock().unwrap().len();
+    let mut activity = f.app.runtime.jobs.job_run_tracker.subscribe();
+    f.pass().await;
+    f.pass().await;
+    assert_eq!(f.jobs.writes(), writes, "an idle pass writes no job");
+    assert_eq!(f.link.started.lock().unwrap().len(), started);
+    assert!(
+        activity.try_recv().is_err(),
+        "an idle pass announces no activity change"
+    );
+
+    // A change is still seen: a second worker takes the next job.
+    f.worker("Second", software_worker()).await;
+    f.pass().await;
+    assert_eq!(f.job(&jobs[1].id).await.state, TranscodeJobState::Running);
+    assert_eq!(
+        f.waiting_for(&jobs[2]).await,
+        Some((Some(1), refusal::WAITING_FOR_FREE_WORKER.to_string()))
+    );
+}
+
+#[tokio::test]
+async fn open_jobs_reloaded_at_startup_get_their_runs_in_one_write() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut queued = Vec::new();
+    for name in ["file-a", "file-b", "file-c"] {
+        let file = f.media_file(name).await;
+        queued.push(f.queue(&file, &profile).await);
+    }
+    // A new process: the queue is read again from the store.
+    let mut app = f.app.clone();
+    app.services.config.transcode_queue = Arc::default();
+    let writes = f.jobs.writes();
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    assert_eq!(
+        f.jobs.writes(),
+        writes + 1,
+        "one write sets every new run id"
+    );
+    for job in &queued {
+        let reloaded = f.job(&job.id).await;
+        let run_id = reloaded.job_run_id.clone().expect("a new run");
+        assert_ne!(Some(run_id.clone()), job.job_run_id);
+        assert!(
+            app.runtime
+                .jobs
+                .job_run_tracker
+                .active_run(&run_id)
+                .await
+                .is_some(),
+            "the stored run id is the run that shows the job"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_hardware_only_worker_never_gets_a_software_job() {
     let f = fixture();
     let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
@@ -456,7 +598,10 @@ async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
         TranscodeJobState::Paused,
         "paused, never cancelled"
     );
-    assert_eq!(held.reason.as_deref(), Some(refusal::PAUSED_BY_SCHEDULE));
+    assert_eq!(
+        held.reason.as_deref(),
+        Some(refusal::PAUSED_BY_PAUSE_SWITCH)
+    );
     assert!(f.link.was_stopped(&worker, &first.id));
     assert_eq!(
         f.run(&first).await.expect("active").status,
@@ -678,6 +823,101 @@ async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
             .any(|fact| fact.key == refusal::GUARD_FACT
                 && *fact == RefusalFact::new(refusal::GUARD_FACT, "SYNTHETIC_GUARD"))
     );
+}
+
+#[tokio::test]
+async fn a_source_of_another_size_fails_the_job_with_both_sizes() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    // Another worker's word does not end the job.
+    f.app
+        .transcode_source_changed("someone-else", &job.id, Some(7))
+        .await
+        .expect("ignored");
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+
+    let found = job.source_size + 1;
+    f.app
+        .transcode_source_changed(&worker, &job.id, Some(found))
+        .await
+        .expect("recorded");
+    let failed = f.job(&job.id).await;
+    assert_eq!(failed.state, TranscodeJobState::Failed);
+    assert_eq!(failed.reason.as_deref(), Some(refusal::SOURCE_CHANGED));
+    assert_eq!(
+        failed.reason_facts,
+        [
+            RefusalFact::new(refusal::EXPECTED_SIZE_FACT, job.source_size.to_string()),
+            RefusalFact::new(refusal::FOUND_SIZE_FACT, found.to_string()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn parked_jobs_are_named_by_their_title() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.app
+        .services
+        .catalog
+        .titles
+        .create(Title {
+            id: job.title_id.clone(),
+            library_id: "synthetic-library".to_string(),
+            name: "Synthetic Film".to_string(),
+            facet: MediaFacet::Movie,
+            monitored: true,
+            tags: Vec::new(),
+            canonical_tags: Vec::new(),
+            external_ids: Vec::new(),
+            root_folder_id: "synthetic-root".to_string(),
+            created_by: None,
+            created_at: Utc::now(),
+            year: None,
+            overview: None,
+            poster_url: None,
+            poster_source_url: None,
+            background_url: None,
+            background_source_url: None,
+            sort_title: None,
+            catalog_sort_key: String::new(),
+            slug: None,
+            imdb_id: None,
+            runtime_minutes: None,
+            popularity: None,
+            content_status: None,
+            language: None,
+            first_aired: None,
+            network: None,
+            studio: None,
+            country: None,
+            aliases: Vec::new(),
+            tagged_aliases: Vec::new(),
+            metadata_language: None,
+            metadata_fetched_at: None,
+            min_availability: None,
+            digital_release_date: None,
+            movie_release_dates: None,
+            folder_path: None,
+        })
+        .await
+        .expect("title stored");
+
+    let subjects = f
+        .app
+        .transcode_job_subjects(&f.admin, &[job.id.clone(), "no-such-job".to_string()])
+        .await
+        .expect("named");
+    assert_eq!(subjects.len(), 1);
+    let subject = &subjects[&job.id];
+    assert_eq!(subject.title_name, "Synthetic Film");
+    assert_eq!(subject.season_number, None);
+    assert_eq!(subject.episode_number, None);
 }
 
 #[tokio::test]

@@ -41,7 +41,11 @@ export type ActivityJobRun = {
     total: number | null;
     unit: JobProgressUnit | null;
     estimatedFinishAt: string | null;
+    /** Stable code for the step the run is on. */
+    phase: string | null;
   };
+  /** Where a waiting or held run stands, or null when it is not waiting. */
+  queue: { position: number | null; waitingFor: string } | null;
   controls: { cancellable: boolean; pausable: boolean };
   /** A routine pass of a background service, left out of history by default. */
   servicePass: boolean;
@@ -86,6 +90,8 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
   const progress = isRecord(value.progress) ? value.progress : {};
   const controls = isRecord(value.controls) ? value.controls : {};
   const runsOn = isRecord(value.runsOn) ? value.runsOn : {};
+  const queue = isRecord(value.queue) ? value.queue : null;
+  const waitingFor = queue ? optionalString(queue.waitingFor) : null;
   return {
     id: value.id,
     jobKey: value.jobKey as JobKey,
@@ -105,7 +111,12 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       total: optionalCount(progress.total),
       unit: normalizeUnit(progress.unit),
       estimatedFinishAt: optionalString(progress.estimatedFinishAt),
+      phase: optionalString(progress.phase),
     },
+    queue:
+      queue && waitingFor !== null
+        ? { position: optionalCount(queue.position), waitingFor }
+        : null,
     controls: {
       cancellable: controls.cancellable === true,
       pausable: controls.pausable === true,
@@ -253,6 +264,7 @@ export const JOB_KIND_OPTIONS: readonly JobKey[] = [
   "SUBTITLE_SEARCH",
   "TITLE_RENAME",
   "LOCATION_OPERATION",
+  "TRANSCODE",
   "MEDIA_FILE_RESCORE",
   "MEDIA_FILE_DELETION",
   "TITLE_DELETION",
@@ -498,9 +510,85 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
 };
 
+/**
+ * What a transcode job waits for, why it is held, or why it ended, by the
+ * reason code the server records
+ * (`crates/scryer-application/src/transcoding/jobs/refusal.rs`).
+ */
+export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_JOB_PASS_FAILED: "transcoding.job.reason.passFailed",
+  TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
+  TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
+  TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
+    "transcoding.job.reason.sourceSizeOutOfRange",
+  TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
+  TRANSCODE_JOB_SOURCE_CHANGED: "transcoding.job.reason.sourceChanged",
+  TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE:
+    "transcoding.job.reason.assemblyUnavailable",
+  TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
+  TRANSCODE_JOB_SCRATCH_UNAVAILABLE:
+    "transcoding.job.reason.scratchUnavailable",
+  TRANSCODE_JOB_PAUSED_BY_OPERATOR: "transcoding.job.reason.pausedByOperator",
+  TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
+  TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:
+    "transcoding.job.reason.pausedByPauseSwitch",
+  TRANSCODE_JOB_WAITING_FOR_SCHEDULE:
+    "transcoding.job.reason.waitingForSchedule",
+  TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH:
+    "transcoding.job.reason.waitingForPauseSwitch",
+  TRANSCODE_JOB_WAITING_FOR_WORKER: "transcoding.job.reason.waitingForWorker",
+  TRANSCODE_JOB_WAITING_FOR_FREE_WORKER:
+    "transcoding.job.reason.waitingForFreeWorker",
+  TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER:
+    "transcoding.job.reason.waitingForCapableWorker",
+  TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
+  TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
+    "transcoding.job.reason.waitingForWorkerReturn",
+};
+
+/** The step a run is on, by the phase code it reports. */
+export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
+  TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
+};
+
+function keyFor(
+  table: Readonly<Record<string, string>>,
+  code: string | null,
+): string | null {
+  return code !== null && Object.hasOwn(table, code) ? table[code] : null;
+}
+
 /** The translation key for a run's outcome reason, or null when unknown. */
 export function jobRunOutcomeKey(reason: string | null): string | null {
-  return reason !== null && Object.hasOwn(JOB_RUN_OUTCOME_KEYS, reason)
-    ? JOB_RUN_OUTCOME_KEYS[reason]
-    : null;
+  return (
+    keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+  );
+}
+
+/** The translation key for the step a run is on, or null when unknown. */
+export function jobRunPhaseKey(phase: string | null): string | null {
+  return keyFor(JOB_RUN_PHASE_KEYS, phase);
+}
+
+/**
+ * What a waiting or held run waits for, in the viewer's language, with its
+ * place in line when it has one. A code this client does not know shows the
+ * run's own summary sentence, and nothing when it has none.
+ */
+export function jobRunWaitingText(
+  run: Pick<ActivityJobRun, "queue" | "summaryText">,
+  t: Translate,
+): string | null {
+  if (run.queue === null) return null;
+  const key = keyFor(TRANSCODE_JOB_REASON_KEYS, run.queue.waitingFor);
+  const reason = key ? t(key) : run.summaryText;
+  if (reason === null) return null;
+  return run.queue.position === null
+    ? reason
+    : t("activity.jobs.queuePosition", {
+        position: run.queue.position,
+        reason,
+      });
 }

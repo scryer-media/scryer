@@ -1,0 +1,170 @@
+//! Stable names for the conditions an SSH transcode host request is refused
+//! on.
+//!
+//! Each one travels beside the English sentence as `extensions.reason`, so a
+//! client can say the same thing in its own language instead of showing or
+//! matching the sentence. A name states the condition, never the wording, and
+//! is API once released.
+
+/// The host has no name.
+pub const NAME_REQUIRED: &str = "TRANSCODE_SSH_HOST_NAME_REQUIRED";
+/// The host's name is longer than a name may be.
+pub const NAME_TOO_LONG: &str = "TRANSCODE_SSH_HOST_NAME_TOO_LONG";
+/// Another SSH host already has this name.
+pub const NAME_TAKEN: &str = "TRANSCODE_SSH_HOST_NAME_TAKEN";
+/// No SSH host has the given id.
+pub const NOT_FOUND: &str = "TRANSCODE_SSH_HOST_NOT_FOUND";
+/// As many SSH hosts are registered as an instance may hold.
+pub const LIMIT_REACHED: &str = "TRANSCODE_SSH_HOST_LIMIT_REACHED";
+/// No proxy configuration was chosen.
+pub const PROXY_REQUIRED: &str = "TRANSCODE_SSH_HOST_PROXY_REQUIRED";
+/// No proxy configuration has the chosen id.
+pub const PROXY_NOT_FOUND: &str = "TRANSCODE_SSH_HOST_PROXY_NOT_FOUND";
+/// The chosen proxy configuration is not an SSH tunnel.
+pub const PROXY_NOT_SSH_TUNNEL: &str = "TRANSCODE_SSH_HOST_PROXY_NOT_SSH_TUNNEL";
+/// An enabled host was given a proxy configuration that is turned off.
+pub const PROXY_DISABLED: &str = "TRANSCODE_SSH_HOST_PROXY_DISABLED";
+/// The ffmpeg path is empty, too long, holds a control character, or is
+/// neither a bare program name nor an absolute path.
+pub const FFMPEG_PATH_INVALID: &str = "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID";
+/// No scratch folder was given.
+pub const SCRATCH_DIR_REQUIRED: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_REQUIRED";
+/// The scratch folder is too long or is not an absolute path.
+pub const SCRATCH_DIR_INVALID: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_INVALID";
+
+// Why talking to an SSH host, or a command run on it, failed. A probe stores
+// one of these as its result; a remote ffmpeg run ends with one.
+
+/// The proxy configuration cannot be turned into an SSH session: no
+/// username, no usable private key, or an unusable address.
+pub const PROXY_UNUSABLE: &str = "TRANSCODE_SSH_HOST_PROXY_UNUSABLE";
+/// The host presented a host key other than the one pinned for its proxy.
+pub const HOST_KEY_MISMATCH: &str = "TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH";
+/// No SSH session could be set up: the host did not answer, or the
+/// transport or key exchange failed.
+pub const CONNECT_FAILED: &str = "TRANSCODE_SSH_HOST_CONNECT_FAILED";
+/// The host refused the proxy configuration's credentials.
+pub const AUTH_FAILED: &str = "TRANSCODE_SSH_HOST_AUTH_FAILED";
+/// The host refused to run a command.
+pub const EXEC_REFUSED: &str = "TRANSCODE_SSH_HOST_EXEC_REFUSED";
+/// The host refused a remote port forward.
+pub const FORWARD_REFUSED: &str = "TRANSCODE_SSH_HOST_FORWARD_REFUSED";
+/// A command's channel closed before the command reported how it ended.
+pub const CHANNEL_CLOSED: &str = "TRANSCODE_SSH_HOST_CHANNEL_CLOSED";
+/// The SSH connection ended while a command was running.
+pub const CONNECTION_LOST: &str = "TRANSCODE_SSH_HOST_CONNECTION_LOST";
+/// The host's shell found no program at the ffmpeg path.
+pub const FFMPEG_NOT_FOUND: &str = "TRANSCODE_SSH_HOST_FFMPEG_NOT_FOUND";
+/// The program at the ffmpeg path is not executable.
+pub const FFMPEG_NOT_EXECUTABLE: &str = "TRANSCODE_SSH_HOST_FFMPEG_NOT_EXECUTABLE";
+/// ffmpeg exited with a status other than 0; see `exitStatus`.
+pub const FFMPEG_EXITED_NON_ZERO: &str = "TRANSCODE_SSH_HOST_FFMPEG_EXITED_NON_ZERO";
+/// ffmpeg was ended by a signal; see `signal`.
+pub const FFMPEG_SIGNALLED: &str = "TRANSCODE_SSH_HOST_FFMPEG_SIGNALLED";
+/// ffmpeg ran and printed no version line.
+pub const FFMPEG_NO_VERSION: &str = "TRANSCODE_SSH_HOST_FFMPEG_NO_VERSION";
+/// A probe command printed more than a probe reads; see `maxOutputBytes`.
+pub const PROBE_OUTPUT_TOO_LARGE: &str = "TRANSCODE_SSH_HOST_PROBE_OUTPUT_TOO_LARGE";
+/// The probe did not finish in time; see `timeoutSeconds`.
+pub const PROBE_TIMED_OUT: &str = "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT";
+/// The scratch folder does not exist on the host.
+pub const SCRATCH_DIR_MISSING: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_MISSING";
+/// The scratch folder exists, and the probe could not create a file in it.
+pub const SCRATCH_DIR_NOT_WRITABLE: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_NOT_WRITABLE";
+/// A remote ffmpeg run was cancelled.
+pub const RUN_CANCELLED: &str = "TRANSCODE_SSH_HOST_RUN_CANCELLED";
+/// Not a refusal: a remote ffmpeg run exited with status 0. Listed so every
+/// way a run ends has a code.
+pub const RUN_FINISHED: &str = "TRANSCODE_SSH_HOST_RUN_FINISHED";
+
+/// Every reason owned by SSH transcode hosts.
+pub const ALL: &[&str] = &[
+    NAME_REQUIRED,
+    NAME_TOO_LONG,
+    NAME_TAKEN,
+    NOT_FOUND,
+    LIMIT_REACHED,
+    PROXY_REQUIRED,
+    PROXY_NOT_FOUND,
+    PROXY_NOT_SSH_TUNNEL,
+    PROXY_DISABLED,
+    FFMPEG_PATH_INVALID,
+    SCRATCH_DIR_REQUIRED,
+    SCRATCH_DIR_INVALID,
+    PROXY_UNUSABLE,
+    HOST_KEY_MISMATCH,
+    CONNECT_FAILED,
+    AUTH_FAILED,
+    EXEC_REFUSED,
+    FORWARD_REFUSED,
+    CHANNEL_CLOSED,
+    CONNECTION_LOST,
+    FFMPEG_NOT_FOUND,
+    FFMPEG_NOT_EXECUTABLE,
+    FFMPEG_EXITED_NON_ZERO,
+    FFMPEG_SIGNALLED,
+    FFMPEG_NO_VERSION,
+    PROBE_OUTPUT_TOO_LARGE,
+    PROBE_TIMED_OUT,
+    SCRATCH_DIR_MISSING,
+    SCRATCH_DIR_NOT_WRITABLE,
+    RUN_CANCELLED,
+    RUN_FINISHED,
+];
+
+/// The most SSH hosts an instance may hold.
+pub const MAX_SSH_HOSTS_FACT: &str = "maxSshHosts";
+/// The longest a name may be, in characters.
+pub const MAX_NAME_CHARS_FACT: &str = "maxNameChars";
+/// The longest a path may be, in characters.
+pub const MAX_PATH_CHARS_FACT: &str = "maxPathChars";
+/// The status a remote command exited with.
+pub const EXIT_STATUS_FACT: &str = "exitStatus";
+/// The signal that ended a remote command, without the `SIG` prefix.
+pub const SIGNAL_FACT: &str = "signal";
+/// The most bytes a probe reads from one command's output.
+pub const MAX_OUTPUT_BYTES_FACT: &str = "maxOutputBytes";
+/// How long a probe may take, in seconds.
+pub const TIMEOUT_SECONDS_FACT: &str = "timeoutSeconds";
+
+/// Every refusal fact key this area publishes.
+pub const ALL_FACTS: &[&str] = &[
+    MAX_SSH_HOSTS_FACT,
+    MAX_NAME_CHARS_FACT,
+    MAX_PATH_CHARS_FACT,
+    EXIT_STATUS_FACT,
+    SIGNAL_FACT,
+    MAX_OUTPUT_BYTES_FACT,
+    TIMEOUT_SECONDS_FACT,
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+        let mut unique = BTreeSet::new();
+        for reason in ALL {
+            assert!(reason.starts_with("TRANSCODE_SSH_HOST_"), "{reason}");
+            assert!(
+                reason
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte == b'_'),
+                "{reason}"
+            );
+            assert!(unique.insert(reason), "{reason} is listed twice");
+        }
+    }
+
+    #[test]
+    fn every_fact_key_is_a_distinct_camel_case_extension_name() {
+        let distinct = ALL_FACTS.iter().collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), ALL_FACTS.len());
+        for key in ALL_FACTS {
+            assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
+            assert!(!matches!(*key, "code" | "reason"), "{key}");
+        }
+    }
+}

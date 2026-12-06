@@ -321,6 +321,88 @@ impl AppUseCase {
             .await
     }
 
+    /// What each listed job transcodes, by job id, in three reads whatever
+    /// the number of jobs. A job that no longer exists, or whose title is
+    /// gone, is left out.
+    pub async fn transcode_job_subjects(
+        &self,
+        actor: &User,
+        job_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::transcoding::jobs::TranscodeJobSubject>>
+    {
+        use std::collections::{BTreeSet, HashMap};
+        self.require_transcode_worker_admin(actor).await?;
+        if job_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let ids = self
+            .services
+            .config
+            .transcode_jobs
+            .subjects(job_ids)
+            .await?;
+        let title_ids: Vec<String> = ids
+            .iter()
+            .map(|subject| subject.title_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let episode_ids: Vec<String> = ids
+            .iter()
+            .filter_map(|subject| subject.episode_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let names: HashMap<String, String> = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids_with_projection(
+                &title_ids,
+                crate::TitleListProjection {
+                    include_external_ids: false,
+                    include_canonical_tags: false,
+                    row: SUBJECT_TITLE_ROW,
+                },
+            )
+            .await?
+            .into_iter()
+            .map(|title| (title.id, title.name))
+            .collect();
+        let episodes: HashMap<String, (Option<String>, Option<String>)> = if episode_ids.is_empty()
+        {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .shows
+                .get_episodes_by_ids(&episode_ids)
+                .await?
+                .into_iter()
+                .map(|episode| (episode.id, (episode.season_number, episode.episode_number)))
+                .collect()
+        };
+        Ok(ids
+            .into_iter()
+            .filter_map(|subject| {
+                let title_name = names.get(&subject.title_id)?.clone();
+                let (season_number, episode_number) = subject
+                    .episode_id
+                    .as_ref()
+                    .and_then(|id| episodes.get(id).cloned())
+                    .unwrap_or((None, None));
+                Some((
+                    subject.job_id,
+                    crate::transcoding::jobs::TranscodeJobSubject {
+                        title_name,
+                        season_number,
+                        episode_number,
+                    },
+                ))
+            })
+            .collect())
+    }
+
     /// Release a parked job: it stops counting against the worker, and the
     /// worker forgets its strikes and may take it again. A connected worker
     /// is told now; one that is not is told when it next connects.
@@ -364,3 +446,37 @@ impl AppUseCase {
 
 #[cfg(test)]
 mod tests;
+
+/// The one title value a job's subject shows: its name.
+const SUBJECT_TITLE_ROW: crate::TitleRowProjection = crate::TitleRowProjection {
+    name: true,
+    slug: false,
+    monitored: false,
+    tags: false,
+    root_folder_id: false,
+    created_by: false,
+    created_at: false,
+    year: false,
+    overview: false,
+    poster: false,
+    background: false,
+    sort_title: false,
+    catalog_sort_key: false,
+    imdb_id: false,
+    runtime_minutes: false,
+    popularity: false,
+    content_status: false,
+    language: false,
+    first_aired: false,
+    network: false,
+    studio: false,
+    country: false,
+    aliases: false,
+    tagged_aliases: false,
+    metadata_language: false,
+    metadata_fetched_at: false,
+    min_availability: false,
+    digital_release_date: false,
+    movie_release_dates: false,
+    folder_path: false,
+};

@@ -3,10 +3,11 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobRepository,
-    TranscodeJobState, TranscodeLedger, facts_from_stored, facts_to_stored, not_found,
+    TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger, facts_from_stored, facts_to_stored,
+    not_found,
 };
 
-use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore, repo_err};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
 const JOB_COLUMNS: &str = "id, media_file_id, title_id, episode_id, profile_id, profile_revision, \
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
@@ -23,6 +24,12 @@ const PURGED_STATES: &str = "('failed', 'refused', 'cancelled')";
 
 /// Ended jobs deleted per statement.
 const PURGE_CHUNK: i64 = 500;
+
+/// Jobs whose run id one statement sets: three binds each.
+const RUN_ID_CHUNK: usize = 500;
+
+/// Jobs whose subject one statement reads.
+const SUBJECT_CHUNK: usize = 500;
 
 /// Transcode jobs.
 #[derive(Clone)]
@@ -130,6 +137,43 @@ impl TranscodeJobRepository for TranscodeJobStore {
         Ok(())
     }
 
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
+        if runs.is_empty() {
+            return Ok(());
+        }
+        let runs = runs.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_transcode_job_run_ids", move |tx| {
+            let runs = runs.clone();
+            Box::pin(async move {
+                for chunk in runs.chunks(RUN_ID_CHUNK) {
+                    let cases = std::iter::repeat_n("WHEN {} THEN {}", chunk.len())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let ids = std::iter::repeat_n("{}", chunk.len())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let mut args = Vec::with_capacity(chunk.len() * 3);
+                    for (job_id, run_id) in chunk {
+                        args.push(SqlArg::Text(job_id.clone()));
+                        args.push(SqlArg::Text(run_id.clone()));
+                    }
+                    args.extend(chunk.iter().map(|(job_id, _)| SqlArg::Text(job_id.clone())));
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "UPDATE transcode_jobs SET job_run_id = CASE id {cases} END
+                             WHERE id IN ({ids})"
+                        ),
+                        &args,
+                    )
+                    .await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>> {
         SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -140,6 +184,32 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .as_ref()
         .map(row_to_job)
         .transpose()
+    }
+
+    async fn subjects(&self, ids: &[String]) -> AppResult<Vec<TranscodeJobSubjectIds>> {
+        let mut found = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(SUBJECT_CHUNK) {
+            let marks = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let args: Vec<SqlArg> = chunk.iter().map(|id| SqlArg::Text(id.clone())).collect();
+            for row in SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, title_id, episode_id FROM transcode_jobs WHERE id IN ({marks})"
+                ),
+                &args,
+            )
+            .await?
+            {
+                found.push(TranscodeJobSubjectIds {
+                    job_id: row.text("id")?,
+                    title_id: row.text("title_id")?,
+                    episode_id: row.opt_text("episode_id")?,
+                });
+            }
+        }
+        Ok(found)
     }
 
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>> {

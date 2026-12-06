@@ -2,6 +2,7 @@ import {
   Ban,
   Copy,
   Cpu,
+  FolderTree,
   Inbox,
   Pencil,
   Plus,
@@ -25,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
+import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -120,6 +122,12 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const capabilitiesWorker =
     workers?.workers.find((worker) => worker.id === capabilitiesWorkerId) ??
     null;
+  /** The worker whose storage mappings are open, by id. */
+  const [mappingsWorkerId, setMappingsWorkerId] = useState<string | null>(
+    null,
+  );
+  const mappingsWorker =
+    workers?.workers.find((worker) => worker.id === mappingsWorkerId) ?? null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -431,6 +439,16 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                         {t("transcoding.workers.capabilities")}
                       </Button>
                     ) : null}
+                    <Button
+                      id={selectorId(idPrefix, "mappings")}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setMappingsWorkerId(worker.id)}
+                    >
+                      <FolderTree className="h-4 w-4" />
+                      {t("transcoding.mappings.open")}
+                    </Button>
                     <Button
                       id={selectorId(idPrefix, "rename")}
                       type="button"
@@ -828,6 +846,17 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           key={capabilitiesWorker.id}
           worker={capabilitiesWorker}
           onClose={() => setCapabilitiesWorkerId(null)}
+        />
+      ) : null}
+
+      {mappingsWorker ? (
+        <TranscodeStorageMappingsDialog
+          key={mappingsWorker.id}
+          executorKind="WORKER"
+          executorId={mappingsWorker.id}
+          executorName={mappingsWorker.name}
+          canManage={canManage}
+          onClose={() => setMappingsWorkerId(null)}
         />
       ) : null}
     </section>

@@ -9209,6 +9209,16 @@ pub enum LifecycleSearchJobRunCreation {
 pub trait JobRunRepository: Send + Sync {
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Create many runs in one write, each keeping the id it names. Returned
+    /// in the order given. Stores without a batch path create them one by one.
+    async fn create_job_runs(&self, runs: &[JobRunRecord]) -> AppResult<Vec<JobRunRecord>> {
+        let mut created = Vec::with_capacity(runs.len());
+        for run in runs {
+            created.push(self.create_job_run(run).await?);
+        }
+        Ok(created)
+    }
+
     /// Accept an idempotent job and its encrypted private input atomically.
     async fn accept_private_job(
         &self,

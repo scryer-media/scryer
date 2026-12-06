@@ -66,6 +66,23 @@ impl WorkflowOperationRepository for WorkflowOperationStore {
     }
 }
 
+fn new_job_run_operation(run: &JobRunRecord) -> NewWorkflowOperation {
+    NewWorkflowOperation {
+        operation_type: run.operation_type.clone(),
+        status: run.status.as_str().to_string(),
+        job_key: Some(run.job_key.as_str().to_string()),
+        trigger_source: Some(run.trigger_source.as_str().to_string()),
+        actor_user_id: run.actor_user_id.clone(),
+        progress_json: run.progress_json.clone(),
+        summary_json: run.summary_json.clone(),
+        summary_text: run.summary_text.clone(),
+        error_text: run.error_text.clone(),
+        started_at: Some(run.started_at.to_rfc3339()),
+        completed_at: run.completed_at.map(|value| value.to_rfc3339()),
+        activity: run.activity.clone(),
+    }
+}
+
 #[async_trait]
 impl JobRunRepository for WorkflowOperationStore {
     async fn accept_private_job(
@@ -151,25 +168,27 @@ impl JobRunRepository for WorkflowOperationStore {
     }
 
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
-        let record = create_workflow_operation(
+        // The run keeps the id it was registered with.
+        let record = create_workflow_operations(
             &self.datastore,
-            NewWorkflowOperation {
-                operation_type: run.operation_type.clone(),
-                status: run.status.as_str().to_string(),
-                job_key: Some(run.job_key.as_str().to_string()),
-                trigger_source: Some(run.trigger_source.as_str().to_string()),
-                actor_user_id: run.actor_user_id.clone(),
-                progress_json: run.progress_json.clone(),
-                summary_json: run.summary_json.clone(),
-                summary_text: run.summary_text.clone(),
-                error_text: run.error_text.clone(),
-                started_at: Some(run.started_at.to_rfc3339()),
-                completed_at: run.completed_at.map(|value| value.to_rfc3339()),
-                activity: run.activity.clone(),
-            },
+            vec![(run.id.clone(), new_job_run_operation(run))],
         )
-        .await?;
+        .await?
+        .pop()
+        .ok_or_else(|| AppError::Repository("failed to reload job run".into()))?;
         job_run_record_from_workflow(record)
+    }
+
+    async fn create_job_runs(&self, runs: &[JobRunRecord]) -> AppResult<Vec<JobRunRecord>> {
+        let operations = runs
+            .iter()
+            .map(|run| (run.id.clone(), new_job_run_operation(run)))
+            .collect();
+        create_workflow_operations(&self.datastore, operations)
+            .await?
+            .into_iter()
+            .map(job_run_record_from_workflow)
+            .collect()
     }
 
     async fn list_unresolved_private_jobs(&self, job_key: JobKey) -> AppResult<Vec<JobRunRecord>> {

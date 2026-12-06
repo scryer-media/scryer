@@ -78,6 +78,7 @@ export type JobKey =
   | "BACKUP_RESTORE"
   | "INTERACTIVE_RELEASE_SEARCH"
   | "EXTERNAL_IMPORT_WARMUP"
+  | "TRANSCODE"
   | "CUSTOM_JOB";
 
 export type JobScheduleInfo = {

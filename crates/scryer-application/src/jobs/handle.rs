@@ -264,6 +264,45 @@ impl AppUseCase {
         Ok(self.attach_job_run(record, controls, true).await)
     }
 
+    /// Register many runs at once: one write creates every row, each with its
+    /// registration's run id, and one write announces them all. Handles come
+    /// back in the order given.
+    pub async fn register_job_runs(
+        &self,
+        registrations: Vec<JobRunRegistration>,
+    ) -> AppResult<Vec<JobRunHandle>> {
+        if registrations.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (records, controls): (Vec<_>, Vec<_>) = registrations
+            .into_iter()
+            .map(JobRunRegistration::into_record)
+            .unzip();
+        let records = self
+            .services
+            .events
+            .job_runs
+            .create_job_runs(&records)
+            .await?;
+        let mut events = Vec::with_capacity(records.len());
+        let mut handles = Vec::with_capacity(records.len());
+        for (record, controls) in records.into_iter().zip(controls) {
+            events.push(new_job_run_domain_event(
+                controls.event_actor.clone(),
+                record.id.clone(),
+                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+                    run_id: record.id.clone(),
+                    job_key: record.job_key.as_str().to_string(),
+                    operation_type: record.operation_type.clone(),
+                    trigger_source: record.trigger_source.as_str().to_string(),
+                }),
+            ));
+            handles.push(self.attach_job_run(record, controls, false).await);
+        }
+        let _ = self.append_domain_events(events).await;
+        Ok(handles)
+    }
+
     /// Take charge of a run whose row already exists: enter its controls and
     /// the run in the tracker, announce it when `announce` is set, and hand
     /// back its handle.

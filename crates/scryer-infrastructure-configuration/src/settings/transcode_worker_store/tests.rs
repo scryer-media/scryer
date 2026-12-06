@@ -19,13 +19,26 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
         include_str!("../../../../scryer/src/db/migrations/0396_transcode_worker_parked_jobs.sql"),
         include_str!("../../../../scryer/src/db/migrations/0397_transcode_worker_capabilities.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0399_transcode_executors.sql"),
     ]
     .into_iter()
-    .flat_map(|migration| migration.split(';'))
-    .map(str::trim)
-    .filter(|statement| !statement.is_empty())
+    // Comment lines go first: their prose may hold a semicolon.
+    .map(|migration| {
+        migration
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+    .flat_map(|migration| {
+        migration
+            .split(';')
+            .map(|statement| statement.trim().to_string())
+            .filter(|statement| !statement.is_empty())
+            .collect::<Vec<_>>()
+    })
     {
-        sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
+        sqlx::query(sqlx::AssertSqlSafe(statement))
             .execute(&pool)
             .await
             .expect("transcode worker schema should apply");

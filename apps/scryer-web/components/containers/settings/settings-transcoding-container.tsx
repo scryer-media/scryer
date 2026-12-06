@@ -7,6 +7,7 @@ import {
   type RulePaneTab,
 } from "@/components/views/settings/rule-pane-tabs";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
+import { TranscodeSshHostsPanel } from "@/components/views/settings/transcoding/transcode-ssh-hosts-panel";
 import { TranscodeWorkersPanel } from "@/components/views/settings/transcoding/transcode-workers-panel";
 import { TranscodingPreviewNotice } from "@/components/views/settings/transcoding/transcoding-preview-notice";
 import { TranscodingSettingsPane } from "@/components/views/settings/transcoding/transcoding-settings-pane";
@@ -45,6 +46,11 @@ export function SettingsTranscodingContainer() {
   const canManage = hasAnyAppPermission(user, [
     APP_PERMISSIONS.manageCatalogSettings,
   ]);
+  // SSH hosts are reached through proxy configurations, which only system
+  // administrators can read.
+  const canManageSshHosts = hasAnyAppPermission(user, [
+    APP_PERMISSIONS.manageSystemSettings,
+  ]);
   const section = transcodingSectionFromPath(pathname);
 
   if (!featuresLoaded) {
@@ -82,6 +88,7 @@ export function SettingsTranscodingContainer() {
         <div className="space-y-8">
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
+          {canManageSshHosts ? <TranscodeSshHostsPanel /> : null}
         </div>
       )}
     </div>

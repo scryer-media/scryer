@@ -24,6 +24,8 @@ import {
   jobKindFacet,
   jobRunCancelOffered,
   jobRunOutcomeKey,
+  jobRunPhaseKey,
+  jobRunWaitingText,
   type ActivityJobFilters,
   type ActivityJobRun,
   type JobRunControl,
@@ -145,6 +147,8 @@ const RunningJobRow = memo(function RunningJobRow({
   const dateTimeFormat = useUiDateTimeFormat();
   const percent = progressPercent(run);
   const progress = progressText(run, t);
+  const phaseKey = jobRunPhaseKey(run.progress.phase);
+  const waiting = jobRunWaitingText(run, t);
   const paused = run.status === "PAUSED";
   const cancelling = run.status === "CANCELLING";
   const rowId = selectorId("activity-job-run", run.id);
@@ -179,6 +183,14 @@ const RunningJobRow = memo(function RunningJobRow({
               })}
             </span>
           </div>
+          {waiting && (
+            <p
+              id={`${rowId}-waiting`}
+              className="break-words text-xs text-muted-foreground"
+            >
+              {waiting}
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           {run.controls.pausable && !paused && !cancelling && (
@@ -227,7 +239,11 @@ const RunningJobRow = memo(function RunningJobRow({
             className="h-1.5"
           />
           <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-            <span>{progress ?? ""}</span>
+            <span>
+              {[phaseKey ? t(phaseKey) : null, progress]
+                .filter((part) => part !== null)
+                .join(" · ")}
+            </span>
             {run.progress.estimatedFinishAt && !paused && (
               <span>
                 {t("activity.jobs.finishesAt", {

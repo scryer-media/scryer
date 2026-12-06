@@ -116,6 +116,7 @@ mod transcode_jobs;
 mod transcode_profiles;
 mod transcoding_settings;
 mod transcoding_workers;
+mod transcoding_executors;
 mod unconfirmed_grab_release;
 mod user_permissions;
 mod users_admin_titles;

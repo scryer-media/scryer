@@ -1,5 +1,7 @@
 mod indexer_clients;
 mod mutation;
+mod transcode_jobs;
+mod transcode_executors;
 mod transcode_profiles;
 mod transcode_worker_capabilities;
 mod transcode_workers;
@@ -23,6 +25,8 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
+pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};
 pub use transcode_workers::{TranscodeWorkerMutations, TranscodeWorkerQueries};
 

@@ -156,11 +156,7 @@ export type TranscodeWorkerProblem = {
 
 /** Where a worker's ffmpeg came from. */
 export type TranscodeWorkerFfmpegSource =
-  | "BUNDLED"
-  | "OPERATOR"
-  | "PATH"
-  | "JELLYFIN"
-  | "UNKNOWN";
+  "BUNDLED" | "OPERATOR" | "PATH" | "JELLYFIN" | "UNKNOWN";
 
 export type TranscodeWorker = {
   id: string;
@@ -195,6 +191,12 @@ export type TranscodeWorkerParkedJob = {
   strikes: number;
   error: string;
   parkedAt: string;
+  /** What the job transcodes; null when the job or its title is gone. */
+  subject: {
+    titleName: string;
+    seasonNumber: string | null;
+    episodeNumber: string | null;
+  } | null;
 };
 
 export type TranscodeWorkerHardwareFamily =
@@ -403,12 +405,16 @@ export const transcodeWorkerParkedJobsQuery = `query TranscodeWorkerParkedJobs($
     strikes
     error
     parkedAt
+    subject {
+      titleName
+      seasonNumber
+      episodeNumber
+    }
   }
 }`;
 
-/** What one worker's ffmpeg and hardware can do. */
-export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabilities($workerId: ID!) {
-  transcodeWorkerCapabilities(workerId: $workerId) {
+/** Every capability field, shared by the worker and SSH host views. */
+const CAPABILITIES_FIELDS = `
     ffmpeg {
       decoders { name hardware description }
       encoders { name hardware description }
@@ -437,7 +443,11 @@ export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabiliti
     devices {
       id families vendor vendorId deviceId driver encoders decoders
     }
-    probes { kind name family device failure }
+    probes { kind name family device failure }`;
+
+/** What one worker's ffmpeg and hardware can do. */
+export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabilities($workerId: ID!) {
+  transcodeWorkerCapabilities(workerId: $workerId) {${CAPABILITIES_FIELDS}
   }
 }`;
 
@@ -494,4 +504,145 @@ export const releaseTranscodeWorkerParkedJobMutation = `mutation ReleaseTranscod
 
 export const removeTranscodeWorkerMutation = `mutation RemoveTranscodeWorker($id: ID!) {
   removeTranscodeWorker(id: $id)
+}`;
+
+// Transcode executors: storage mappings for workers and SSH hosts, and the
+// SSH hosts themselves.
+
+export type TranscodeExecutorKind = "WORKER" | "SSH_HOST";
+
+export type TranscodeStorageMapping = {
+  scryerPrefix: string;
+  hostPrefix: string;
+};
+
+export type TranscodeSshHost = {
+  id: string;
+  name: string;
+  proxyConfigId: string;
+  proxyName: string | null;
+  proxyEnabled: boolean;
+  ffmpegPath: string;
+  scratchDir: string;
+  isEnabled: boolean;
+  lastProbe: TranscodeSshHostProbe | null;
+};
+
+export type TranscodeSshScratchCheck =
+  "WRITABLE" | "MISSING" | "NOT_WRITABLE" | "NOT_CHECKED";
+
+/** The last test of an SSH host's ffmpeg and scratch folder. */
+export type TranscodeSshHostProbe = {
+  probedAt: string;
+  ok: boolean;
+  reason: string | null;
+  message: string | null;
+  ffmpegVersion: string | null;
+  exitStatus: number | null;
+  signal: string | null;
+  maxOutputBytes: number | null;
+  timeoutSeconds: number | null;
+  scratchCheck: TranscodeSshScratchCheck;
+};
+
+export type TranscodeSshHostSettingsInput = {
+  name: string;
+  proxyConfigId: string;
+  ffmpegPath: string | null;
+  scratchDir: string;
+  isEnabled: boolean;
+};
+
+/** An SSH tunnel proxy, as the SSH host picker lists it. */
+export type TranscodeSshProxyOption = {
+  id: string;
+  name: string;
+  providerType: string;
+  isEnabled: boolean;
+};
+
+const SSH_HOST_PROBE_FIELDS = `
+      probedAt
+      ok
+      reason
+      message
+      ffmpegVersion
+      exitStatus
+      signal
+      maxOutputBytes
+      timeoutSeconds
+      scratchCheck`;
+
+const SSH_HOST_FIELDS = `
+    id
+    name
+    proxyConfigId
+    proxyName
+    proxyEnabled
+    ffmpegPath
+    scratchDir
+    isEnabled
+    lastProbe {${SSH_HOST_PROBE_FIELDS}
+    }`;
+
+export const transcodeStorageMappingsQuery = `query TranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!) {
+  transcodeStorageMappings(executorKind: $executorKind, executorId: $executorId) {
+    scryerPrefix
+    hostPrefix
+  }
+}`;
+
+export const setTranscodeStorageMappingsMutation = `mutation SetTranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!, $mappings: [TranscodeStorageMappingInput!]!) {
+  setTranscodeStorageMappings(executorKind: $executorKind, executorId: $executorId, mappings: $mappings) {
+    scryerPrefix
+    hostPrefix
+  }
+}`;
+
+export const transcodeSshHostsQuery = `query TranscodeSshHosts {
+  transcodeSshHosts {${SSH_HOST_FIELDS}
+  }
+}`;
+
+/** The proxies the SSH host picker offers; it keeps only SSH tunnels. */
+export const transcodeSshProxyOptionsQuery = `query TranscodeSshProxyOptions {
+  proxyConfigs {
+    id
+    name
+    providerType
+    isEnabled
+  }
+}`;
+
+export const createTranscodeSshHostMutation = `mutation CreateTranscodeSshHost($input: TranscodeSshHostSettingsInput!) {
+  createTranscodeSshHost(input: $input) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const updateTranscodeSshHostMutation = `mutation UpdateTranscodeSshHost($id: ID!, $input: TranscodeSshHostSettingsInput!) {
+  updateTranscodeSshHost(id: $id, input: $input) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const setTranscodeSshHostEnabledMutation = `mutation SetTranscodeSshHostEnabled($id: ID!, $enabled: Boolean!) {
+  setTranscodeSshHostEnabled(id: $id, enabled: $enabled) {${SSH_HOST_FIELDS}
+  }
+}`;
+
+export const removeTranscodeSshHostMutation = `mutation RemoveTranscodeSshHost($id: ID!) {
+  removeTranscodeSshHost(id: $id)
+}`;
+
+/** Test an SSH host's ffmpeg and scratch folder now, and keep the result. */
+export const probeTranscodeSshHostMutation = `mutation ProbeTranscodeSshHost($id: ID!) {
+  probeTranscodeSshHost(id: $id) {${SSH_HOST_PROBE_FIELDS}
+  }
+}`;
+
+/** What an SSH host's ffmpeg reported when it was last tested. */
+export const transcodeSshHostCapabilitiesQuery = `query TranscodeSshHostCapabilities($sshHostId: ID!) {
+  transcodeSshHostProbe(sshHostId: $sshHostId) {
+    capabilities {${CAPABILITIES_FIELDS}
+    }
+  }
 }`;

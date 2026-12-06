@@ -11,17 +11,23 @@
 //! in-memory hub; releasing a parked job is pushed down the worker's control
 //! stream, or at its next connection when it has none.
 //!
-//! The check-in, heartbeat, log, park, metrics and control routes are
-//! served. Every job route is refused: no worker holds a job here.
+//! Jobs the queue gives a worker are served by [`jobs`]: the source is
+//! read through an opaque handle, output pieces are uploaded into Scryer's
+//! scratch, and the end of each pass goes back to the queue. A worker that
+//! drops off keeps its job; it is given again when the worker reconnects.
 
+mod assemble;
 mod config;
 mod convert;
+mod crc;
 mod gate;
 mod handler;
+mod jobs;
 mod policy;
 mod registry;
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
@@ -37,6 +43,7 @@ use scryer_transcode_link::messages::Push;
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
+pub use assemble::MatroskaJoinAssembler;
 pub use config::{LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkConfig, LinkConfigError};
 /// The link crate, and the h2 and bytes it speaks, for a caller that drives
 /// a worker's side against this listener.
@@ -44,6 +51,7 @@ pub use scryer_transcode_link as link;
 pub use {bytes, h2};
 
 use handler::LinkHandler;
+use jobs::LinkJobs;
 use policy::LinkPolicy;
 use registry::Registry;
 
@@ -59,6 +67,7 @@ struct Endpoint {
 pub struct TranscodeLink {
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
+    jobs: Arc<LinkJobs>,
     endpoint: OnceLock<Endpoint>,
 }
 
@@ -70,11 +79,20 @@ impl Default for TranscodeLink {
 
 impl TranscodeLink {
     pub fn new() -> Self {
+        let registry = Arc::new(Registry::default());
         Self {
-            registry: Arc::new(Registry::default()),
+            jobs: Arc::new(LinkJobs::new(registry.clone(), None)),
+            registry,
             logs: Arc::new(LogIntake::default()),
             endpoint: OnceLock::new(),
         }
+    }
+
+    /// Serve jobs, uploading their pieces under `root`: one folder per job.
+    /// Without it no job is given to a worker.
+    pub fn with_scratch(mut self, root: PathBuf) -> Self {
+        self.jobs = Arc::new(LinkJobs::new(self.registry.clone(), Some(root)));
+        self
     }
 
     /// Load or create Scryer's link identity, bind `config.bind` and serve
@@ -134,6 +152,7 @@ impl TranscodeLink {
             app,
             self.registry.clone(),
             self.logs.clone(),
+            self.jobs.clone(),
         ));
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
@@ -155,6 +174,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         for fingerprint in self.registry.end(worker_id) {
             self.logs.forget(&fingerprint);
         }
+        self.jobs.end_worker(worker_id);
         workers::metrics::set_connected_workers(self.registry.connected_workers());
     }
 
@@ -184,6 +204,18 @@ impl TranscodeWorkerConnections for TranscodeLink {
                 job: job_id.to_string(),
             },
         )
+    }
+
+    fn start_transcode_job(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::transcoding::jobs::TranscodeStart,
+    ) -> bool {
+        self.jobs.start(worker_id, start)
+    }
+
+    fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
+        self.jobs.stop(worker_id, job_id);
     }
 }
 

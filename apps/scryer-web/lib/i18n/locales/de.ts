@@ -7620,6 +7620,47 @@ const de: LocaleDictionary = {
   "activity.jobs.refusal.sharedCancelDenied": "Dieser Job läuft für alle Benutzer, daher kann ihn nur ein Administrator abbrechen.",
   "activity.jobs.outcome.cancelled": "Abgebrochen",
   "activity.jobs.outcome.abandoned": "Ohne Ergebnis beendet",
+  "activity.jobs.queuePosition":
+    "Nr. {{position}} in der Warteschlange · {{reason}}",
+  "transcoding.job.reason.passFailed":
+    "Die Kodierung ist wiederholt fehlgeschlagen.",
+  "transcoding.job.reason.passRefused":
+    "Der Worker hat die Kodierung abgelehnt.",
+  "transcoding.job.reason.workerRefused":
+    "Der Worker hat den Auftrag nicht angenommen.",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "Die Quelldatei ist größer oder kleiner, als ein Worker annimmt.",
+  "transcoding.job.reason.sourceUnreadable":
+    "Die Quelldatei konnte nicht gelesen werden.",
+  "transcoding.job.reason.sourceChanged":
+    "Die Quelldatei hat ihre Größe geändert, nachdem der Auftrag eingereiht wurde.",
+  "transcoding.job.reason.assemblyUnavailable":
+    "Alle Teile sind da, aber dieser Scryer kann sie noch nicht zu einer Datei zusammenfügen.",
+  "transcoding.job.reason.assemblyFailed":
+    "Das Zusammenfügen der Teile zu einer Datei ist fehlgeschlagen.",
+  "transcoding.job.reason.scratchUnavailable":
+    "Der Scryer-Arbeitsordner für Transkodierungen konnte nicht verwendet werden.",
+  "transcoding.job.reason.pausedByOperator":
+    "Von einem Administrator pausiert.",
+  "transcoding.job.reason.pausedBySchedule":
+    "Außerhalb des Transkodierungsplans pausiert.",
+  "transcoding.job.reason.pausedByPauseSwitch":
+    "Pausiert, weil die Transkodierung pausiert ist.",
+  "transcoding.job.reason.waitingForSchedule":
+    "Wartet, bis der Transkodierungsplan es zulässt.",
+  "transcoding.job.reason.waitingForPauseSwitch":
+    "Wartet, bis die Transkodierung fortgesetzt wird.",
+  "transcoding.job.reason.waitingForWorker":
+    "Wartet auf die Verbindung eines Workers.",
+  "transcoding.job.reason.waitingForFreeWorker":
+    "Wartet auf einen freien Worker.",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "Wartet auf einen Worker mit dem Encoder des Profils.",
+  "transcoding.job.reason.waitingInQueue": "Wartet auf frühere Aufträge.",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "Wartet, bis sich sein Worker wieder verbindet.",
+  "transcoding.job.phase.encoding": "Kodierung",
+  "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "activity.importFilter.pending": "Ausstehend",
   "activity.importFilter.blocked": "Blockiert",
   "activity.importFilter.failed": "Fehlgeschlagen",
@@ -14040,6 +14081,9 @@ const de: LocaleDictionary = {
   "jobs.builtin.ExternalImportWarmup.name": "Importquelle lesen",
   "jobs.builtin.ExternalImportWarmup.description":
     "Liest vor einem Import Titel und Einstellungen aus Sonarr, Radarr oder Prowlarr.",
+  "jobs.builtin.Transcode.name": "Transkodierung",
+  "jobs.builtin.Transcode.description":
+    "Kodiert eine Mediendatei mit einem Transkodierungsprofil neu.",
   "jobs.builtin.CustomJob.name": "Benutzerdefinierter Job",
   "jobs.builtin.CustomJob.description":
     "Ein benutzerdefiniertes Skript nach seinem eigenen Zeitplan ausführen.",
@@ -15309,6 +15353,7 @@ const de: LocaleDictionary = {
   "transcoding.workers.parkedHelp": "Der Worker hat diese Aufträge zurückgestellt, weil er immer wieder auf dieselbe Weise daran gescheitert ist. Geben Sie einen Auftrag frei, damit er wieder übernommen werden kann.",
   "transcoding.workers.parkedEmpty": "Dieser Worker hält keine zurückgestellten Aufträge.",
   "transcoding.workers.parkedJob": "Auftrag",
+  "transcoding.workers.parkedJobGone": "Ein Auftrag, der nicht mehr existiert",
   "transcoding.workers.parkedRun": "Durchlauf",
   "transcoding.workers.parkedReason": "Grund",
   "transcoding.workers.parkedStrikes": "Fehlschläge in Folge",
@@ -15383,6 +15428,82 @@ const de: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "Build-Konfiguration",
   "transcoding.capabilities.listing.UNKNOWN": "Unbekannte Liste",
   "transcoding.capabilities.vendor.virtio": "Virtuelle GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "SSH-Transcodierungshosts werden über diesen Proxy erreicht.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "Aktivierte SSH-Transcodierungshosts werden über diesen Proxy erreicht.",
+  "error.proxyUsedByTranscodeSshHostsNamed": "Der SSH-Transcodierungshost {{name}} wird über diesen Proxy erreicht. Wählen Sie zuerst einen anderen Proxy für ihn aus oder entfernen Sie ihn.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "Der aktivierte SSH-Transcodierungshost {{name}} wird über diesen Proxy erreicht. Schalten Sie ihn zuerst aus oder wählen Sie einen anderen Proxy für ihn aus.",
+  "transcoding.refusal.mappingTooMany": "Ein Worker oder SSH-Host hat höchstens {{max}} Speicherzuordnungen.",
+  "transcoding.refusal.mappingPathRequired": "Zuordnung {{row}}, {{side}}: Geben Sie einen Pfad ein.",
+  "transcoding.refusal.mappingPathTooLong": "Zuordnung {{row}}, {{side}}: Der Pfad ist länger als {{max}} Zeichen.",
+  "transcoding.refusal.mappingPathNotAbsolute": "Zuordnung {{row}}, {{side}}: Geben Sie einen vollständigen Pfad ab dem Stamm eines Laufwerks oder einer Freigabe ein.",
+  "transcoding.refusal.mappingPathInvalid": "Zuordnung {{row}}, {{side}}: Dieser Pfad kann nicht zugeordnet werden.",
+  "transcoding.refusal.mappingDuplicate": "Zuordnung {{row}} ordnet einen Scryer-Pfad zu, den bereits eine andere Zuordnung zuordnet.",
+  "transcoding.refusal.sshHostNameTaken": "Ein SSH-Host mit diesem Namen existiert bereits.",
+  "transcoding.refusal.sshHostNotFound": "Dieser SSH-Host existiert nicht mehr.",
+  "transcoding.refusal.sshHostLimitReached": "Sie können höchstens {{max}} SSH-Hosts hinzufügen.",
+  "transcoding.refusal.sshHostProxyRequired": "Wählen Sie den SSH-Tunnel-Proxy, über den dieser Host erreicht wird.",
+  "transcoding.refusal.sshHostProxyNotFound": "Dieser Proxy existiert nicht mehr.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel": "Ein SSH-Host wird über einen SSH-Tunnel-Proxy erreicht. Wählen Sie einen aus.",
+  "transcoding.refusal.sshHostProxyDisabled": "Schalten Sie den Proxy ein, bevor Sie diesen Host einschalten.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid": "Geben Sie einen Programmnamen wie ffmpeg oder einen vollständigen Pfad mit höchstens {{max}} Zeichen ein.",
+  "transcoding.refusal.sshHostScratchDirRequired": "Geben Sie einen Ordner auf dem Host für die Ausgabe der Kodierung ein.",
+  "transcoding.refusal.sshHostScratchDirInvalid": "Der Arbeitsordner muss ein vollständiger Pfad auf dem Host mit höchstens {{max}} Zeichen sein.",
+  "transcoding.refusal.sshHostProxyUnusable": "Dem Proxy dieses Hosts fehlt eine Einstellung, die Scryer zum Verbinden braucht. Prüfen Sie den Proxy.",
+  "transcoding.refusal.sshHostKeyMismatch": "Der SSH-Schlüssel des Hosts stimmt nicht mit dem im Proxy hinterlegten Schlüssel überein.",
+  "transcoding.refusal.sshHostConnectFailed": "Scryer konnte keine Verbindung zum Host herstellen.",
+  "transcoding.refusal.sshHostAuthFailed": "Der Host hat Benutzer und Schlüssel des Proxys nicht akzeptiert.",
+  "transcoding.refusal.sshHostExecRefused": "Der Host hat das Ausführen des Befehls abgelehnt.",
+  "transcoding.refusal.sshHostForwardRefused": "Der Host hat das Weiterleiten eines Ports abgelehnt.",
+  "transcoding.refusal.sshHostChannelClosed": "Der Host hat den Befehl beendet, bevor er fertig war.",
+  "transcoding.refusal.sshHostConnectionLost": "Die Verbindung zum Host ist abgebrochen.",
+  "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg wurde unter dem eingestellten Pfad nicht gefunden.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable": "Der ffmpeg-Pfad existiert, lässt sich aber nicht ausführen.",
+  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg wurde mit Exit-Status {{status}} beendet.",
+  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg wurde durch das Signal {{signal}} beendet.",
+  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg hat keine Version gemeldet.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge": "Ein Testbefehl hat mehr als {{max}} Bytes ausgegeben.",
+  "transcoding.refusal.sshHostProbeTimedOut": "Der Test wurde nicht innerhalb von {{seconds}} Sekunden fertig.",
+  "transcoding.refusal.sshHostScratchDirMissing": "Der Arbeitsordner existiert auf dem Host nicht.",
+  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer kann nicht in den Arbeitsordner auf dem Host schreiben.",
+  "transcoding.mappings.open": "Speicherzuordnungen",
+  "transcoding.mappings.title": "Speicherzuordnungen für {{name}}",
+  "transcoding.mappings.help": "Wenn dieser Rechner den Medienspeicher von Scryer eingebunden hat, ordnen Sie jeden Ordner, wie Scryer ihn sieht, demselben Ordner zu, wie dieser Rechner ihn sieht. Kodierungen lesen die Datei dann dort, statt sie über die Verbindung zu senden.",
+  "transcoding.mappings.checkHelp": "Bevor eine zugeordnete Datei verwendet wird, prüft der Rechner, dass es dieselbe Datei ist, die Scryer hat. Weicht sie ab oder ist sie nicht lesbar, wird die Datei stattdessen über die Verbindung gesendet.",
+  "transcoding.mappings.empty": "Keine Speicherzuordnungen. Dateien werden über die Verbindung gesendet.",
+  "transcoding.mappings.add": "Zuordnung hinzufügen",
+  "transcoding.mappings.removeRow": "Zuordnung {{row}} entfernen",
+  "transcoding.mappings.scryerPath": "Pfad in Scryer",
+  "transcoding.mappings.hostPath": "Pfad auf diesem Rechner",
+  "transcoding.mappings.path": "Pfad",
+  "transcoding.sshHosts.title": "SSH-Hosts",
+  "transcoding.sshHosts.help": "Ein Rechner, den Scryer über einen SSH-Tunnel-Proxy erreicht, um dort ffmpeg auszuführen. Jeder Host führt wie ein Worker eine Kodierung nach der anderen aus.",
+  "transcoding.sshHosts.add": "SSH-Host hinzufügen",
+  "transcoding.sshHosts.edit": "SSH-Host bearbeiten",
+  "transcoding.sshHosts.empty": "Keine SSH-Hosts hinzugefügt.",
+  "transcoding.sshHosts.noProxies": "Ein SSH-Host wird über einen SSH-Tunnel-Proxy erreicht, und es ist noch keiner eingerichtet.",
+  "transcoding.sshHosts.openProxies": "Proxys einrichten",
+  "transcoding.sshHosts.enabledFor": "{{name}} aktiviert",
+  "transcoding.sshHosts.through": "Über {{proxy}}",
+  "transcoding.sshHosts.proxyMissing": "einen Proxy, der nicht mehr existiert",
+  "transcoding.sshHosts.proxyMissingHelp": "Der Proxy dieses Hosts existiert nicht mehr. Bearbeiten Sie den Host und wählen Sie einen anderen aus.",
+  "transcoding.sshHosts.proxyOffHelp": "Der Proxy dieses Hosts ist ausgeschaltet, daher wird der Host nicht verwendet.",
+  "transcoding.sshHosts.dialogHelp": "Scryer verbindet sich mit dem Benutzer, dem Schlüssel und dem angehefteten Hostschlüssel des Proxys.",
+  "transcoding.sshHosts.proxy": "SSH-Tunnel-Proxy",
+  "transcoding.sshHosts.proxyPlaceholder": "Proxy auswählen",
+  "transcoding.sshHosts.proxyOffOption": "{{name}} (aus)",
+  "transcoding.sshHosts.proxyHelp": "Es werden nur SSH-Tunnel-Proxys aufgeführt.",
+  "transcoding.sshHosts.ffmpegPath": "ffmpeg-Pfad",
+  "transcoding.sshHosts.ffmpegPathHelp": "Ein Programmname im PATH des Hosts oder ein vollständiger Pfad. Für ffmpeg leer lassen.",
+  "transcoding.sshHosts.scratchDir": "Arbeitsordner",
+  "transcoding.sshHosts.scratchDirHelp": "Ein Ordner auf dem Host, in den Kodierungen ihre Ausgabe schreiben.",
+  "transcoding.sshHosts.removeTitle": "{{name}} entfernen?",
+  "transcoding.sshHosts.removeHelp": "Der Host und seine Speicherzuordnungen verschwinden aus dieser Liste. Auf dem Host wird nichts geändert.",
+  "transcoding.sshHosts.test": "Testen",
+  "transcoding.sshHosts.capabilitiesHelp": "Was ffmpeg auf diesem Host beim letzten Test gemeldet hat. Bisher wird nur die Version gelesen.",
+  "transcoding.sshHosts.neverTested": "Noch nicht getestet.",
+  "transcoding.sshHosts.lastTestPassed": "Letzter Test bestanden {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed": "Letzter Test fehlgeschlagen {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked": "Der Arbeitsordner konnte nicht geprüft werden.",
 };
 
 export default de;

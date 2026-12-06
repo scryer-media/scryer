@@ -27,6 +27,21 @@ import {
   transcodeParkedReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 
+/** What a parked job transcodes, as people name it. */
+function parkedJobName(
+  subject: TranscodeWorkerParkedJob["subject"],
+  t: ReturnType<typeof useTranslate>,
+): string {
+  if (!subject) return t("transcoding.workers.parkedJobGone");
+  if (subject.seasonNumber === null || subject.episodeNumber === null) {
+    return subject.titleName;
+  }
+  return `${subject.titleName} · ${t("calendar.seasonEpisode", {
+    season: subject.seasonNumber,
+    episode: subject.episodeNumber,
+  })}`;
+}
+
 /** Parked jobs read per page. */
 const PAGE_SIZE = 50;
 
@@ -167,8 +182,8 @@ export function TranscodeWorkerParkedJobsDialog({
                       <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("transcoding.workers.parkedJob")}
                       </dt>
-                      <dd className="break-all font-mono text-xs text-foreground">
-                        {job.jobId}
+                      <dd className="break-words text-foreground">
+                        {parkedJobName(job.subject, t)}
                       </dd>
                     </div>
                     <div>

@@ -5019,3 +5019,37 @@ kind = "sql"
 file = "postgres/migrations/0398_transcode_jobs.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 399
+description = "transcode executors"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_transcode_executors.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_transcode_executors.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "transcode ssh host probes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_transcode_ssh_host_probes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_transcode_ssh_host_probes.sql"
+engine = "postgres"
+scope = "all"

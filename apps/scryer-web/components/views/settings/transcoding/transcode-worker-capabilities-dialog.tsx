@@ -15,7 +15,9 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  transcodeSshHostCapabilitiesQuery,
   transcodeWorkerCapabilitiesQuery,
+  type TranscodeSshHost,
   type TranscodeWorker,
   type TranscodeWorkerCapabilities,
   type TranscodeWorkerCodec,
@@ -26,9 +28,21 @@ import {
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 
-type CapabilitiesResult = {
+type WorkerCapabilitiesResult = {
   transcodeWorkerCapabilities?: TranscodeWorkerCapabilities | null;
 };
+
+type SshHostCapabilitiesResult = {
+  transcodeSshHostProbe?: {
+    capabilities: TranscodeWorkerCapabilities | null;
+  } | null;
+};
+
+const pickWorkerCapabilities = (data: WorkerCapabilitiesResult | undefined) =>
+  data?.transcodeWorkerCapabilities ?? null;
+
+const pickSshHostCapabilities = (data: SshHostCapabilitiesResult | undefined) =>
+  data?.transcodeSshHostProbe?.capabilities ?? null;
 
 /** Product names, shown as they are in every language. */
 const VENDOR_NAMES: Partial<Record<TranscodeWorkerGpuVendor, string>> = {
@@ -157,27 +171,82 @@ export function TranscodeWorkerCapabilitiesDialog({
   onClose: () => void;
 }) {
   const t = useTranslate();
+  return (
+    <TranscodeCapabilitiesDialog
+      name={worker.name}
+      help={t("transcoding.capabilities.help")}
+      query={transcodeWorkerCapabilitiesQuery}
+      variableName="workerId"
+      id={worker.id}
+      pick={pickWorkerCapabilities}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * What an SSH host's ffmpeg reported when it was last tested, read only when
+ * the dialog opens.
+ */
+export function TranscodeSshHostCapabilitiesDialog({
+  host,
+  onClose,
+}: {
+  host: TranscodeSshHost;
+  onClose: () => void;
+}) {
+  const t = useTranslate();
+  return (
+    <TranscodeCapabilitiesDialog
+      name={host.name}
+      help={t("transcoding.sshHosts.capabilitiesHelp")}
+      query={transcodeSshHostCapabilitiesQuery}
+      variableName="sshHostId"
+      id={host.id}
+      pick={pickSshHostCapabilities}
+      onClose={onClose}
+    />
+  );
+}
+
+function TranscodeCapabilitiesDialog<Result>({
+  name,
+  help,
+  query,
+  variableName,
+  id,
+  pick,
+  onClose,
+}: {
+  name: string;
+  help: string;
+  query: string;
+  variableName: string;
+  id: string;
+  pick: (data: Result | undefined) => TranscodeWorkerCapabilities | null;
+  onClose: () => void;
+}) {
+  const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const [loading, setLoading] = useState(true);
   const [capabilities, setCapabilities] =
     useState<TranscodeWorkerCapabilities | null>(null);
-  const workerId = worker.id;
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         const { data, error } = await client
-          .query<CapabilitiesResult>(
-            transcodeWorkerCapabilitiesQuery,
-            { workerId },
+          .query<Result>(
+            query,
+            { [variableName]: id },
             { requestPolicy: "network-only" },
           )
           .toPromise();
         if (error) throw error;
         if (cancelled) return;
-        setCapabilities(data?.transcodeWorkerCapabilities ?? null);
+        setCapabilities(pick(data));
       } catch (error) {
         if (cancelled) return;
         setGlobalStatus(
@@ -191,7 +260,7 @@ export function TranscodeWorkerCapabilitiesDialog({
     return () => {
       cancelled = true;
     };
-  }, [client, setGlobalStatus, t, workerId]);
+  }, [client, id, pick, query, setGlobalStatus, t, variableName]);
 
   const family = (value: TranscodeWorkerHardwareFamily) =>
     FAMILY_NAMES[value] ?? t("label.unknown");
@@ -518,11 +587,9 @@ export function TranscodeWorkerCapabilitiesDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {t("transcoding.capabilities.title", { name: worker.name })}
+            {t("transcoding.capabilities.title", { name })}
           </DialogTitle>
-          <DialogDescription>
-            {t("transcoding.capabilities.help")}
-          </DialogDescription>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         {body}
         <DialogFooter>

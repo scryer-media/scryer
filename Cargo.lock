@@ -2644,6 +2644,18 @@ dependencies = [
 [[package]]
 name = "h3"
 version = "0.0.8"
+dependencies = [
+ "bytes",
+ "fastrand",
+ "futures-util",
+ "http",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
+name = "h3"
+version = "0.0.8"
 source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4#5b0abc9305f270b0e9cb600be396987fa2fb55e0"
 dependencies = [
  "bytes",
@@ -2657,11 +2669,23 @@ dependencies = [
 [[package]]
 name = "h3-quinn"
 version = "0.0.10"
+dependencies = [
+ "bytes",
+ "futures",
+ "h3 0.0.8",
+ "quinn",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "h3-quinn"
+version = "0.0.10"
 source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4#5b0abc9305f270b0e9cb600be396987fa2fb55e0"
 dependencies = [
  "bytes",
  "futures",
- "h3",
+ "h3 0.0.8 (git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4)",
  "quinn",
  "tokio",
  "tokio-util",
@@ -4942,14 +4966,13 @@ dependencies = [
 [[package]]
 name = "proxy-tunnels"
 version = "0.8.4"
-source = "git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4#5b0abc9305f270b0e9cb600be396987fa2fb55e0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
  "gotatun",
- "h3",
- "h3-quinn",
+ "h3 0.0.8",
+ "h3-quinn 0.0.10",
  "http",
  "ipnetwork",
  "quinn",
@@ -5872,6 +5895,7 @@ dependencies = [
  "scryer-interface",
  "scryer-interface-transcode-link",
  "scryer-logging",
+ "scryer-matroska-join",
  "scryer-outbound-http",
  "scryer-plugins",
  "scryer-rules",
@@ -5919,8 +5943,8 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "futures-util",
- "h3",
- "h3-quinn",
+ "h3 0.0.8 (git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4)",
+ "h3-quinn 0.0.10 (git+https://github.com/scryer-media/proxy-tunnels.git?tag=v0.8.4)",
  "http",
  "jsonwebtoken",
  "libc",
@@ -6495,6 +6519,7 @@ dependencies = [
  "h2",
  "http",
  "scryer-application",
+ "scryer-matroska-join",
  "scryer-transcode-command",
  "scryer-transcode-link",
  "tokio",

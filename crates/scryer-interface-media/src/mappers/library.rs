@@ -737,6 +737,12 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
             estimated_finish_at: run.activity.progress.estimated_finish_at,
             phase: run.activity.progress.phase,
         },
+        queue: run.activity.queue.map(|slot| JobRunQueuePayload {
+            position: slot
+                .position
+                .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
+            waiting_for: slot.waiting_for,
+        }),
         outcome_reason: run.activity.outcome_reason,
         controls: JobRunControlsPayload {
             cancellable: run.controls.cancellable && !run.status.is_terminal(),

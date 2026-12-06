@@ -8,6 +8,7 @@ import {
   applyActivityJobEvent,
   EMPTY_ACTIVITY_JOB_FILTERS,
   JOB_RUN_OUTCOME_KEYS,
+  JOB_RUN_PHASE_KEYS,
   JOB_RUN_REFUSAL_KEYS,
   JOB_RUN_STATUS_KEYS,
   JOB_STARTER_KEYS,
@@ -16,9 +17,12 @@ import {
   jobRunCancelOffered,
   jobRunErrorMessage,
   jobRunOutcomeKey,
+  jobRunPhaseKey,
   jobRunRefusalKey,
+  jobRunWaitingText,
   matchesActivityJobFilters,
   normalizeActivityJobRun,
+  TRANSCODE_JOB_REASON_KEYS,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
 
@@ -39,7 +43,14 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     errorText: null,
     outcomeReason: null,
     worker: null,
-    progress: { done: null, total: null, unit: null, estimatedFinishAt: null },
+    progress: {
+      done: null,
+      total: null,
+      unit: null,
+      estimatedFinishAt: null,
+      phase: null,
+    },
+    queue: null,
     controls: { cancellable: false, pausable: false },
     servicePass: false,
     ...overrides,
@@ -69,7 +80,9 @@ test("a run payload keeps its controls, worker and typed progress", () => {
     total: 40,
     unit: "FILES",
     estimatedFinishAt: null,
+    phase: null,
   });
+  assert.equal(normalized?.queue, null);
   assert.deepEqual(normalized?.controls, { cancellable: true, pausable: true });
   assert.equal(normalizeActivityJobRun({ id: "missing-key" }), null);
 });
@@ -333,8 +346,67 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   assert.equal(jobRunOutcomeKey(null), null);
 });
 
+test("a waiting transcode run says what it waits for and where it stands", () => {
+  const normalized = normalizeActivityJobRun({
+    id: "run-transcode",
+    jobKey: "TRANSCODE",
+    progress: { phase: "TRANSCODE_ENCODING" },
+    queue: { position: 2, waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER" },
+  });
+  assert.deepEqual(normalized?.queue, {
+    position: 2,
+    waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+  });
+  assert.equal(normalized?.progress.phase, "TRANSCODE_ENCODING");
+  assert.equal(
+    jobRunPhaseKey("TRANSCODE_ASSEMBLING"),
+    "transcoding.job.phase.assembling",
+  );
+  assert.equal(jobRunPhaseKey("SOMETHING_NEW"), null);
+
+  const fill = (key: string, values?: Record<string, unknown>) =>
+    (dictionary[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+      String(values?.[name] ?? ""),
+    );
+  assert.equal(
+    jobRunWaitingText(normalized!, fill),
+    "#2 in line · Waiting for a worker to be free.",
+  );
+  // A held run has no place in line.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: null,
+          waitingFor: "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
+        },
+      }),
+      fill,
+    ),
+    "Paused because transcoding is paused.",
+  );
+  // A code this client does not know shows the server's sentence.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        summaryText: "Synthetic server sentence",
+        queue: { position: null, waitingFor: "TRANSCODE_JOB_SOMETHING_NEW" },
+      }),
+      fill,
+    ),
+    "Synthetic server sentence",
+  );
+  assert.equal(jobRunWaitingText(run(), fill), null);
+  assert.equal(
+    jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_CHANGED"),
+    "transcoding.job.reason.sourceChanged",
+  );
+});
+
 test("every key the section uses has English text", () => {
   for (const table of [
+    TRANSCODE_JOB_REASON_KEYS,
+    JOB_RUN_PHASE_KEYS,
     JOB_RUN_REFUSAL_KEYS,
     JOB_RUN_OUTCOME_KEYS,
     JOB_RUN_STATUS_KEYS,

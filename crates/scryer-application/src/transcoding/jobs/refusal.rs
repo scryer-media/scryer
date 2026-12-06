@@ -21,6 +21,9 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
+/// The media file carries attached files (fonts, cover art) that a
+/// transcode cannot copy into its output yet.
+pub const SOURCE_ATTACHMENTS_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_ATTACHMENTS_UNSUPPORTED";
 /// The profile asks for a setting a transcode cannot carry out yet; the
 /// `setting` fact names it.
 pub const SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_SETTING_UNSUPPORTED";
@@ -46,8 +49,17 @@ pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
 /// An administrator paused the job.
 pub const PAUSED_BY_OPERATOR: &str = "TRANSCODE_JOB_PAUSED_BY_OPERATOR";
-/// A blocked schedule window or the pause switch stopped the job.
+/// A blocked schedule window stopped the job.
 pub const PAUSED_BY_SCHEDULE: &str = "TRANSCODE_JOB_PAUSED_BY_SCHEDULE";
+/// The pause switch stopped the job.
+pub const PAUSED_BY_PAUSE_SWITCH: &str = "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH";
+/// The source file's size changed after the job was queued; the
+/// `expectedSize` fact holds the size queued and `foundSize` the size found,
+/// when it was read.
+pub const SOURCE_CHANGED: &str = "TRANSCODE_JOB_SOURCE_CHANGED";
+/// A recorded scratch path lies outside Scryer's transcode scratch folder,
+/// so it was not deleted.
+pub const SCRATCH_PATH_OUTSIDE: &str = "TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE";
 /// Waiting: transcoding is outside its allowed weekly windows.
 pub const WAITING_FOR_SCHEDULE: &str = "TRANSCODE_JOB_WAITING_FOR_SCHEDULE";
 /// Waiting: transcoding is paused by the pause switch.
@@ -73,6 +85,7 @@ pub const ALL: &[&str] = &[
     EXECUTOR_UNAVAILABLE,
     SOURCE_NOT_ANALYZED,
     SOURCE_FORMAT_UNSUPPORTED,
+    SOURCE_ATTACHMENTS_UNSUPPORTED,
     SETTING_UNSUPPORTED,
     STATE_CONFLICT,
     PASS_FAILED,
@@ -85,6 +98,9 @@ pub const ALL: &[&str] = &[
     SCRATCH_UNAVAILABLE,
     PAUSED_BY_OPERATOR,
     PAUSED_BY_SCHEDULE,
+    PAUSED_BY_PAUSE_SWITCH,
+    SOURCE_CHANGED,
+    SCRATCH_PATH_OUTSIDE,
     WAITING_FOR_SCHEDULE,
     WAITING_FOR_PAUSE_SWITCH,
     WAITING_FOR_WORKER,
@@ -108,6 +124,10 @@ pub const MAX_OPEN_JOBS_FACT: &str = "maxOpenJobs";
 pub const STATE_FACT: &str = "state";
 /// The join's own reason code for a failed assembly.
 pub const JOIN_REASON_FACT: &str = "joinReason";
+/// The source's size, in bytes, when the job was queued.
+pub const EXPECTED_SIZE_FACT: &str = "expectedSize";
+/// The source's size, in bytes, as found when it was read.
+pub const FOUND_SIZE_FACT: &str = "foundSize";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -118,6 +138,8 @@ pub const ALL_FACTS: &[&str] = &[
     MAX_OPEN_JOBS_FACT,
     STATE_FACT,
     JOIN_REASON_FACT,
+    EXPECTED_SIZE_FACT,
+    FOUND_SIZE_FACT,
 ];
 
 #[cfg(test)]

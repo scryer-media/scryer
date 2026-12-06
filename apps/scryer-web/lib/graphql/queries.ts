@@ -2814,6 +2814,11 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     total
     unit
     estimatedFinishAt
+    phase
+  }
+  queue {
+    position
+    waitingFor
   }
   controls {
     cancellable

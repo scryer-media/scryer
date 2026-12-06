@@ -378,6 +378,21 @@ pub async fn probe_tunnel_handshake(config: &ProxyConfig) -> Result<TunnelHandsh
         .map_err(|error| error.to_string())
 }
 
+/// An SSH provider for running commands on the server an SSH tunnel
+/// configuration reaches. It is built exactly as a tunnel's provider is: the
+/// same spec, the same host-key pin and first-use ledger, the same observer.
+/// It holds its own session, separate from the tunnel's SOCKS front, and
+/// connects on first use.
+pub(crate) fn ssh_command_provider(
+    config: &ProxyConfig,
+) -> Result<scryer_tunnel::SshTunnelProvider, String> {
+    let spec = tunnel_spec(config)?;
+    Ok(scryer_tunnel::SshTunnelProvider::new(
+        spec,
+        Arc::new(LedgerObserver::new(config)?),
+    ))
+}
+
 /// The WireGuard counterpart: bring a device and stack up, read what the
 /// handshake established, tear both down.
 ///

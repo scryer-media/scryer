@@ -220,6 +220,22 @@ pub struct TranscodeJobFilter {
     pub media_file_id: Option<String>,
 }
 
+/// The title and episode a job transcodes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobSubjectIds {
+    pub job_id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+}
+
+/// What a job transcodes, as people name it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobSubject {
+    pub title_name: String,
+    pub season_number: Option<String>,
+    pub episode_number: Option<String>,
+}
+
 /// Storage for transcode jobs.
 #[async_trait]
 pub trait TranscodeJobRepository: Send + Sync {
@@ -228,7 +244,13 @@ pub trait TranscodeJobRepository: Send + Sync {
     async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool>;
     /// Write every column of the job but its id, media file and queue time.
     async fn update(&self, job: &TranscodeJob) -> AppResult<()>;
+    /// Point each job at the activity run that shows it now, `(job id, run
+    /// id)`, in one write. Jobs that no longer exist are skipped.
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()>;
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>>;
+    /// What each listed job transcodes, `(job id, title id, episode id)`, in
+    /// no particular order. Ids with no job are left out.
+    async fn subjects(&self, ids: &[String]) -> AppResult<Vec<TranscodeJobSubjectIds>>;
     /// Jobs that have not ended, oldest queued first and then by id; at
     /// most `limit`.
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>>;
@@ -300,6 +322,31 @@ pub fn facts_from_stored(stored: Option<&str>) -> Vec<RefusalFact> {
         .collect()
 }
 
+/// A JSON body the worker link carries, decoded for the link adapter, which
+/// has no JSON codec of its own. `None` when it does not parse.
+pub fn decode_link_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    serde_json::from_slice(bytes).ok()
+}
+
+/// A JSON body the worker link carries, encoded for the link adapter.
+pub fn encode_link_json<T: Serialize>(value: &T) -> Option<Vec<u8>> {
+    serde_json::to_vec(value).ok()
+}
+
+/// Whether `path` lies inside the transcode scratch folder `root`, judged on
+/// the paths alone: no stat, no symlink resolution. Both must be absolute,
+/// `path` must name something below `root` by whole components, and neither
+/// may hold `.` or `..`. A transcode deletes only paths this accepts.
+pub fn inside_transcode_scratch(root: &std::path::Path, path: &std::path::Path) -> bool {
+    use std::path::Component;
+    let plain = |p: &std::path::Path| {
+        p.is_absolute()
+            && p.components()
+                .all(|part| !matches!(part, Component::ParentDir | Component::CurDir))
+    };
+    plain(root) && plain(path) && path != root && path.starts_with(root)
+}
+
 /// What joining a finished run's pieces needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssemblyRequest {
@@ -308,6 +355,9 @@ pub struct AssemblyRequest {
     pub video_segments: Vec<PathBuf>,
     /// The run's side stream.
     pub side: Option<PathBuf>,
+    /// How many tracks the side stream holds, numbered from 1 in the
+    /// plan's order.
+    pub side_tracks: u32,
     /// Where the joined file goes. It does not exist yet.
     pub output: PathBuf,
 }
@@ -386,8 +436,31 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         Ok(())
     }
 
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
+        let mut jobs = self.jobs.lock().await;
+        for (job_id, run_id) in runs {
+            if let Some(job) = jobs.get_mut(job_id) {
+                job.job_run_id = Some(run_id.clone());
+            }
+        }
+        Ok(())
+    }
+
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>> {
         Ok(self.jobs.lock().await.get(id).cloned())
+    }
+
+    async fn subjects(&self, ids: &[String]) -> AppResult<Vec<TranscodeJobSubjectIds>> {
+        let jobs = self.jobs.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| jobs.get(id))
+            .map(|job| TranscodeJobSubjectIds {
+                job_id: job.id.clone(),
+                title_id: job.title_id.clone(),
+                episode_id: job.episode_id.clone(),
+            })
+            .collect())
     }
 
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>> {

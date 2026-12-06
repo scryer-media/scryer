@@ -272,10 +272,6 @@ async fn the_queue_list_and_purge_reads_are_served_by_indexes() {
     let (_store, pool) = store().await;
     for (sql, index) in [
         (
-            "SELECT id FROM transcode_jobs WHERE state IN ('queued', 'running', 'paused', 'assembling') ORDER BY queued_at ASC, id ASC LIMIT 10",
-            "idx_transcode_jobs_state_listing",
-        ),
-        (
             "SELECT id FROM transcode_jobs ORDER BY queued_at DESC, id DESC LIMIT 10 OFFSET 0",
             "idx_transcode_jobs_listing",
         ),
@@ -294,12 +290,108 @@ async fn the_queue_list_and_purge_reads_are_served_by_indexes() {
     ] {
         let plan = plan_of(&pool, sql).await;
         assert!(plan.contains(index), "{sql}\nplan: {plan}");
-        // The queue's open jobs are read once per process and sorted then;
-        // every other read is in index order.
-        let read_once = sql.contains("'assembling'");
+        assert!(!plan.contains("TEMP B-TREE"), "{sql}\nplan: {plan}");
+    }
+}
+
+/// The plan of `list_open`'s statement over 2,000 jobs, one in `open_every`
+/// of them open, with the statistics `ANALYZE` gathers.
+async fn open_read_plan(open_every: u32) -> String {
+    let (store, pool) = store().await;
+    let ended = [
+        TranscodeJobState::Assembled,
+        TranscodeJobState::Failed,
+        TranscodeJobState::Cancelled,
+        TranscodeJobState::Refused,
+    ];
+    for index in 0..2_000u32 {
+        let mut row = job(
+            &format!("job-{index:04}"),
+            &format!("file-{index}"),
+            index % 60,
+        );
+        store.insert_if_none_open(&row).await.unwrap();
+        if index % open_every != 0 {
+            row.state = ended[(index % 4) as usize];
+            store.update(&row).await.unwrap();
+        }
+    }
+    sqlx::query("ANALYZE")
+        .execute(&pool)
+        .await
+        .expect("analyzed");
+    let sql = format!(
+        "SELECT {JOB_COLUMNS} FROM transcode_jobs WHERE state IN {OPEN_STATES} \
+         ORDER BY queued_at ASC, id ASC LIMIT 100000"
+    );
+    plan_of(&pool, &sql).await
+}
+
+#[tokio::test]
+async fn the_open_jobs_read_never_walks_the_ended_jobs() {
+    // An index on the state finds the open jobs, few or many, and only they
+    // are sorted; the read runs once per process.
+    for open_every in [40, 2] {
+        let plan = open_read_plan(open_every).await;
         assert!(
-            read_once || !plan.contains("TEMP B-TREE"),
-            "{sql}\nplan: {plan}"
+            plan.starts_with("SEARCH transcode_jobs USING") && plan.contains("(state=?)"),
+            "plan: {plan}"
         );
     }
+}
+
+#[tokio::test]
+async fn run_ids_of_many_jobs_are_set_in_one_write() {
+    let (store, _pool) = store().await;
+    // More than one statement's worth.
+    let count = 1_101u32;
+    for index in 0..count {
+        store
+            .insert_if_none_open(&job(
+                &format!("job-{index:04}"),
+                &format!("file-{index}"),
+                0,
+            ))
+            .await
+            .unwrap();
+    }
+    let mut runs: Vec<(String, String)> = (0..count)
+        .map(|index| (format!("job-{index:04}"), format!("new-run-{index}")))
+        .collect();
+    runs.push(("job-gone".to_string(), "new-run-gone".to_string()));
+    store.set_job_run_ids(&runs).await.unwrap();
+    store.set_job_run_ids(&[]).await.unwrap();
+
+    for index in [0, 499, 500, 1_000, count - 1] {
+        let read = store
+            .get(&format!("job-{index:04}"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(read.job_run_id, Some(format!("new-run-{index}")));
+    }
+    assert!(store.get("job-gone").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn subjects_of_a_page_of_jobs_are_read_in_chunks() {
+    let (store, _pool) = store().await;
+    // More than one statement's worth.
+    let count = 501u32;
+    for index in 0..count {
+        let mut job = job(&format!("job-{index:04}"), &format!("file-{index}"), 0);
+        job.title_id = format!("title-{index}");
+        job.episode_id = (index % 2 == 1).then(|| format!("episode-{index}"));
+        store.insert_if_none_open(&job).await.unwrap();
+    }
+    let mut ids: Vec<String> = (0..count).map(|index| format!("job-{index:04}")).collect();
+    ids.push("job-gone".to_string());
+    let mut subjects = store.subjects(&ids).await.unwrap();
+    subjects.sort_by(|a, b| a.job_id.cmp(&b.job_id));
+    assert_eq!(subjects.len(), count as usize);
+    assert_eq!(subjects[0].title_id, "title-0");
+    assert_eq!(subjects[0].episode_id, None);
+    assert_eq!(subjects[500].title_id, "title-500");
+    assert_eq!(subjects[499].episode_id.as_deref(), Some("episode-499"));
+    assert!(store.subjects(&[]).await.unwrap().is_empty());
 }

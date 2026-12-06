@@ -105,6 +105,12 @@ blake3 = "1.8"
 # definitions are written by hand, so the derive macros are not needed.
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
+# Local override: proxy-tunnels' unreleased remote command and remote forward
+# support, from a sibling checkout. Remove this block once a release tag
+# carries it and `scryer-tunnel` above names that tag.
+[patch."https://github.com/scryer-media/proxy-tunnels.git"]
+proxy-tunnels = { path = "../../../proxy-tunnels/.worktrees/ssh-exec" }
+
 [profile.release]
 lto = "fat"
 codegen-units = 1

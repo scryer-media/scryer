@@ -12,12 +12,20 @@ use scryer_application::transcoding::worker_logs::WorkerLogSource;
 use scryer_application::transcoding::workers::WorkerProtocolRange;
 use scryer_application::transcoding::workers::metrics::set_connected_workers;
 use scryer_transcode_link::accept::{Authorized, BoxFuture, Closer, Handler, take_worker_report};
-use scryer_transcode_link::api::{REASON_HEADER, Route};
+use scryer_transcode_link::api::{
+    CRC_HEADER, KEEP_FROM_HEADER, MAX_JSON_BODY, MAX_UPLOAD_BLOCK, REASON_HEADER, RECEIVED_HEADER,
+    Route, crc_header_value, parse_crc_header,
+};
 use scryer_transcode_link::body::{read_body, send_all};
-use scryer_transcode_link::checkin::{CheckIn, Heartbeat, MAX_CHECKIN, MAX_HEARTBEAT, Status};
+use scryer_transcode_link::checkin::{
+    CheckIn, Heartbeat, JobState, MAX_CHECKIN, MAX_HEARTBEAT, Status,
+};
 use scryer_transcode_link::handshake::Accepted;
 use scryer_transcode_link::log::{LogIntake, MAX_BATCH_BYTES};
-use scryer_transcode_link::messages::{NoticeReader, Push, encode_push};
+use scryer_transcode_link::messages::{
+    MAX_REPORT, MAX_UPLOAD_FINISH, Notice, NoticeReader, PassReport, Push, UploadFinish,
+    encode_push,
+};
 use scryer_transcode_link::metrics::MetricsSnapshot;
 use scryer_transcode_link::park::{MAX_PARK_REPORT, ParkReport};
 use scryer_transcode_link::{ErrorKind, LinkError};
@@ -25,20 +33,28 @@ use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
 use crate::convert;
+use crate::jobs::{LinkJobs, worker_refusal};
 use crate::registry::{CONTROL_QUEUE, ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
     app: AppUseCase,
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
+    jobs: Arc<LinkJobs>,
 }
 
 impl LinkHandler {
-    pub fn new(app: AppUseCase, registry: Arc<Registry>, logs: Arc<LogIntake>) -> Self {
+    pub fn new(
+        app: AppUseCase,
+        registry: Arc<Registry>,
+        logs: Arc<LogIntake>,
+        jobs: Arc<LinkJobs>,
+    ) -> Self {
         Self {
             app,
             registry,
             logs,
+            jobs,
         }
     }
 }
@@ -67,10 +83,28 @@ fn refuse(respond: &mut SendResponse<Bytes>, error: &LinkError) {
         ErrorKind::BodyTooLarge | ErrorKind::UploadQuota | ErrorKind::LogQuota => 413,
         ErrorKind::UploadOffset | ErrorKind::UploadMismatch | ErrorKind::UploadCommitted => 409,
         ErrorKind::LogRate => 429,
-        ErrorKind::Busy => 503,
+        // A file Scryer could not read or write: the worker sends it again.
+        ErrorKind::Busy | ErrorKind::Io => 503,
         _ => 400,
     };
     answer(respond, status, Some(error.code()));
+}
+
+/// A 200 carrying `body` and its CRC64-NVMe.
+async fn with_body(respond: &mut SendResponse<Bytes>, crc: u64, body: Bytes) {
+    let response = http::Response::builder()
+        .status(200)
+        .header(CRC_HEADER, crc_header_value(crc))
+        .body(());
+    let Ok(response) = response else {
+        return;
+    };
+    let Ok(mut stream) = respond.send_response(response, body.is_empty()) else {
+        return;
+    };
+    if !body.is_empty() {
+        let _ = send_all(&mut stream, body, true).await;
+    }
 }
 
 fn ended() -> LinkError {
@@ -125,6 +159,10 @@ impl Handler for LinkHandler {
             let Some(worker) = self.registry.worker(id) else {
                 return refuse(&mut respond, &ended());
             };
+            let crc = request
+                .headers()
+                .get(CRC_HEADER)
+                .and_then(|value| parse_crc_header(value.as_bytes()));
             let mut body = request.into_body();
             let result = match route {
                 Route::CheckIn => self.check_in(id, &who, &worker, &mut body).await,
@@ -135,16 +173,21 @@ impl Handler for LinkHandler {
                     .await
                     .unwrap_or(Ok(())),
                 Route::Control => return self.control(id, &worker, body, respond).await,
-                // No job is ever granted here, so nothing a job route names
-                // is leased to this worker.
+                // Nothing below reaches a job except through the worker's lease.
                 Route::Read { .. }
                 | Route::UploadBlock { .. }
                 | Route::UploadFinish { .. }
                 | Route::Crcs { .. }
-                | Route::Report { .. } => Err(LinkError::new(
-                    ErrorKind::LeaseUnknown,
-                    "no job is leased to this worker",
-                )),
+                | Route::Report { .. } => {
+                    match self.jobs.leases().authorize(&worker.worker_id, route) {
+                        Ok(authorized) => {
+                            return self
+                                .job_route(&worker, authorized, crc, body, respond)
+                                .await;
+                        }
+                        Err(error) => Err(error),
+                    }
+                }
             };
             match result {
                 Ok(()) => answer(&mut respond, 204, None),
@@ -218,6 +261,7 @@ impl LinkHandler {
         let Some(worker_id) = self.registry.check_in(id, digest, status, Utc::now()) else {
             return if self.registry.worker(id).is_some() {
                 self.reconcile_parked(id, &check_in.status).await;
+                self.settle(&worker.worker_id, &check_in.status).await;
                 Ok(())
             } else {
                 Err(ended())
@@ -249,6 +293,7 @@ impl LinkHandler {
         }
         debug!(worker_id = %worker.worker_id, "a transcode worker checked in");
         self.reconcile_parked(id, &check_in.status).await;
+        self.settle(&worker.worker_id, &check_in.status).await;
         Ok(())
     }
 
@@ -267,7 +312,155 @@ impl LinkHandler {
             return Err(ended());
         }
         self.reconcile_parked(id, &heartbeat.status).await;
+        if let Some(worker) = self.registry.worker(id) {
+            self.settle(&worker.worker_id, &heartbeat.status).await;
+        }
         Ok(())
+    }
+
+    /// After the control stream opened, the first status says which job and
+    /// run the worker is on; the queue answers what it runs next.
+    async fn settle(&self, worker_id: &str, status: &Status) {
+        let running = match &status.job {
+            JobState::Running { job, run } => Some((job.as_str(), *run)),
+            JobState::Idle => None,
+            // A state this build does not know settles nothing.
+            JobState::Unknown => return,
+        };
+        if !self.jobs.take_settle(worker_id) {
+            return;
+        }
+        match self.app.transcode_worker_status(worker_id, running).await {
+            Ok(answer) => self.jobs.act(worker_id, answer),
+            Err(error) => {
+                warn!(worker_id, error = %error, "could not settle a transcode worker's job");
+                self.jobs.settle_later(worker_id);
+            }
+        }
+    }
+
+    /// A notice from the worker's control stream.
+    async fn notice(&self, worker_id: &str, notice: Notice) {
+        match notice {
+            Notice::JobRefused { job, reason, .. } => {
+                if let Err(error) = self
+                    .app
+                    .transcode_job_refused_by_worker(worker_id, &job, worker_refusal(reason))
+                    .await
+                {
+                    warn!(worker_id, job_id = %job, error = %error, "could not record a transcode job its worker refused");
+                }
+                self.jobs.end(worker_id, &job);
+            }
+            Notice::Unknown => {}
+        }
+    }
+
+    /// A request on a job the worker holds a lease on.
+    async fn job_route(
+        &self,
+        worker: &Known,
+        authorized: Authorized,
+        crc: Option<u64>,
+        mut body: h2::RecvStream,
+        mut respond: SendResponse<Bytes>,
+    ) {
+        let worker_id = worker.worker_id.as_str();
+        let result = match authorized {
+            Authorized::Read {
+                source,
+                offset,
+                length,
+            } => match self
+                .jobs
+                .read(&self.app, worker_id, &source, offset, length)
+                .await
+            {
+                Ok((data, crc)) => return with_body(&mut respond, crc, data).await,
+                Err(error) => Err(error),
+            },
+            Authorized::Crcs { source } => match read_body(&mut body, MAX_JSON_BODY).await {
+                Ok(query) => match self.jobs.crcs(worker_id, &source, &query) {
+                    Ok(answer) => {
+                        let crc = scryer_transcode_link::crc64(&answer);
+                        return with_body(&mut respond, crc, answer).await;
+                    }
+                    Err(error) => Err(error),
+                },
+                Err(error) => Err(error),
+            },
+            Authorized::UploadBlock { upload, offset } => {
+                let data = match read_body(&mut body, MAX_UPLOAD_BLOCK).await {
+                    Ok(data) => data,
+                    Err(error) => return refuse(&mut respond, &error),
+                };
+                match self
+                    .jobs
+                    .upload_block(worker_id, &upload, offset, data, crc)
+                    .await
+                {
+                    Ok(()) => Ok(()),
+                    Err(refusal) => {
+                        // The bytes held in order go back beside the refusal,
+                        // so a worker resending after a lost answer goes on
+                        // from there.
+                        if let Some(received) = refusal.received {
+                            let response = http::Response::builder()
+                                .status(409)
+                                .header(REASON_HEADER, refusal.error.code())
+                                .header(RECEIVED_HEADER, received.to_string())
+                                .body(());
+                            if let Ok(response) = response {
+                                let _ = respond.send_response(response, true);
+                            }
+                            return;
+                        }
+                        Err(refusal.error)
+                    }
+                }
+            }
+            Authorized::UploadFinish { upload } => {
+                let finish = match read_body(&mut body, MAX_UPLOAD_FINISH)
+                    .await
+                    .and_then(|bytes| UploadFinish::decode(&bytes))
+                {
+                    Ok(finish) => finish,
+                    Err(error) => return refuse(&mut respond, &error),
+                };
+                match self
+                    .jobs
+                    .finish(&self.app, worker_id, &upload, finish)
+                    .await
+                {
+                    Ok(keep_from) => {
+                        let response = http::Response::builder()
+                            .status(204)
+                            .header(KEEP_FROM_HEADER, keep_from.to_string())
+                            .body(());
+                        if let Ok(response) = response {
+                            let _ = respond.send_response(response, true);
+                        }
+                        return;
+                    }
+                    Err(error) => Err(error),
+                }
+            }
+            Authorized::Report { pass } => {
+                match read_body(&mut body, MAX_REPORT)
+                    .await
+                    .and_then(|bytes| PassReport::decode(&bytes))
+                {
+                    Ok(report) => self.jobs.report(&self.app, worker_id, &pass, report).await,
+                    Err(error) => Err(error),
+                }
+            }
+            // Only job routes are sent here.
+            _ => Err(LinkError::new(ErrorKind::Protocol, "not a job route")),
+        };
+        match result {
+            Ok(()) => answer(&mut respond, 204, None),
+            Err(error) => refuse(&mut respond, &error),
+        }
     }
 
     /// Compare the parked jobs the worker lists with the ones Scryer holds,
@@ -330,6 +523,12 @@ impl LinkHandler {
             warn!(worker_id = %worker.worker_id, error = %error, "could not store a transcode worker's parked job");
             return Err(busy());
         }
+        // The queue fails the job only if it is the one given to this worker.
+        if let Err(error) = self.app.transcode_job_parked(&worker.worker_id, job).await {
+            warn!(worker_id = %worker.worker_id, error = %error, "could not end a transcode job its worker parked");
+            return Err(busy());
+        }
+        self.jobs.end(&worker.worker_id, job);
         Ok(())
     }
 
@@ -357,10 +556,12 @@ impl LinkHandler {
         Ok(())
     }
 
-    /// The control stream. It opens with the jobs the worker may keep, none,
-    /// then the parked jobs released while it was away, and stays open:
-    /// releases made while it is open are pushed down it, and the worker's
-    /// notices are read and logged until it ends its side.
+    /// The control stream. It opens with the jobs the worker may keep (the
+    /// job the queue gave it, if any), then that job again, then the parked
+    /// jobs released while it was away, and stays open: jobs, passes,
+    /// cancels and releases made while it is open are pushed down it, and
+    /// the worker's notices are acted on until it ends its side. The
+    /// worker's first status after this settles which run it is on.
     async fn control(
         &self,
         id: ConnectionId,
@@ -368,22 +569,53 @@ impl LinkHandler {
         mut body: h2::RecvStream,
         mut respond: SendResponse<Bytes>,
     ) {
+        let assignment = match self
+            .app
+            .transcode_assignment_for_worker(&worker.worker_id)
+            .await
+        {
+            Ok(assignment) => assignment,
+            Err(error) => {
+                // Without it the worker cannot be told which job to keep;
+                // it opens the stream again.
+                warn!(worker_id = %worker.worker_id, error = %error, "could not read a transcode worker's job");
+                return refuse(&mut respond, &busy());
+            }
+        };
         let Ok(response) = http::Response::builder().status(200).body(()) else {
             return;
         };
         let Ok(mut stream) = respond.send_response(response, false) else {
             return;
         };
-        let Ok(retain) = encode_push(&Push::Retain { jobs: Vec::new() }, &[]) else {
-            return;
-        };
-        if send_all(&mut stream, retain, false).await.is_err() {
+        let retained: Vec<String> = assignment
+            .iter()
+            .map(|assignment| assignment.job_id.clone())
+            .collect();
+        for held in self.jobs.leased_jobs(&worker.worker_id) {
+            if !retained.contains(&held) {
+                self.jobs.end(&worker.worker_id, &held);
+            }
+        }
+        if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
             return;
         }
-        // Take pushes before reading what was released, so a release made
-        // in between is pushed rather than missed.
+        // Take pushes before giving the job and reading what was released,
+        // so a push made in between is sent rather than missed.
         let (sender, mut pushes) = mpsc::channel(CONTROL_QUEUE);
         self.registry.set_control(id, sender);
+        self.jobs.settle_later(&worker.worker_id);
+        if let Some(assignment) = assignment {
+            let job = self.jobs.grant(
+                &worker.worker_id,
+                &assignment.job_id,
+                &assignment.source_path,
+                assignment.source_size,
+            );
+            if !send_push(&mut stream, &job).await {
+                return;
+            }
+        }
         match self
             .app
             .released_transcode_worker_parked_jobs(&worker.worker_id)
@@ -412,6 +644,7 @@ impl LinkHandler {
                         match notices.next_notice() {
                             Ok(Some(notice)) => {
                                 debug!(worker_id = %worker.worker_id, notice = ?notice, "a transcode worker sent a notice");
+                                self.notice(&worker.worker_id, notice).await;
                             }
                             Ok(None) => break,
                             Err(error) => {

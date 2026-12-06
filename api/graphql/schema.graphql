@@ -11705,6 +11705,10 @@ enum JobKeyValue {
 	"""
 	EXTERNAL_IMPORT_WARMUP
 	"""
+	One transcode of one media file with a transcode profile.
+	"""
+	TRANSCODE
+	"""
 	A user-defined scheduled script; each script is told apart by its
 	`customJobId`.
 	"""
@@ -11868,6 +11872,10 @@ type JobRunPayload {
 	"""
 	progress: JobRunProgressPayload!
 	"""
+	Where the run waits and for what, or null when it is not waiting.
+	"""
+	queue: JobRunQueuePayload
+	"""
 	Reason code of how the run ended, or null when the outcome has none.
 	"""
 	outcomeReason: String
@@ -11911,6 +11919,21 @@ type JobRunProgressPayload {
 	Stable code for the step the run is on.
 	"""
 	phase: String
+}
+
+"""
+A waiting or held run's place in its lane.
+"""
+type JobRunQueuePayload {
+	"""
+	1 for the next run of the lane to start; null for a held run that is
+	not waiting in order.
+	"""
+	position: Int
+	"""
+	Stable code for what the run waits for.
+	"""
+	waitingFor: String!
 }
 
 """
@@ -25017,6 +25040,88 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Queue a media file to be encoded with a transcode profile. A file
+	holds at most one job that has not ended.
+	"""
+	queueTranscodeJob(
+		"""
+		The media file to encode.
+		"""
+		mediaFileId: ID!,
+		"""
+		The transcode profile to encode it with.
+		"""
+		profileId: ID!
+	): TranscodeJob!
+	"""
+	Cancel a transcode job. A queued job leaves the queue; a running one
+	is stopped on its worker. The source file is never touched.
+	"""
+	cancelTranscodeJob(
+		"""
+		The job to cancel.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	Replace all of a transcode executor's storage mappings; an empty list
+	removes them. At most 64, each path absolute and at most 4096
+	characters, and no Scryer prefix twice.
+	"""
+	setTranscodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,
+		"""
+		The mappings, in the order to keep them.
+		"""
+		mappings: [TranscodeStorageMappingInput!]!
+	): [TranscodeStorageMapping!]!
+	"""
+	Register an SSH transcode host.
+	"""
+	createTranscodeSshHost(input: TranscodeSshHostSettingsInput!): TranscodeSshHost!
+	"""
+	Replace an SSH transcode host's settings.
+	"""
+	updateTranscodeSshHost(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,		input: TranscodeSshHostSettingsInput!
+	): TranscodeSshHost!
+	"""
+	Turn an SSH transcode host on or off. Turning one on needs its proxy on.
+	"""
+	setTranscodeSshHostEnabled(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,		enabled: Boolean!
+	): TranscodeSshHost!
+	"""
+	Probe an SSH transcode host now: connect through its proxy, run
+	`ffmpeg -version`, and check that the scratch folder takes a file
+	(an empty file the probe creates and removes). The result is kept as
+	the host's `lastProbe` whatever it found; only an unknown host or an
+	unusable proxy configuration is refused.
+	"""
+	probeTranscodeSshHost(
+		"""
+		The SSH host to probe.
+		"""
+		id: ID!
+	): TranscodeSshHostProbe!
+	"""
+	Remove an SSH transcode host, its storage mappings and its last probe.
+	"""
+	removeTranscodeSshHost(id: ID!): Boolean!
+	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
 	startListAccountLink(
@@ -30240,6 +30345,62 @@ type QueryRoot {
 		"""
 		offset: Int! = 0
 	): [TranscodeWorkerParkedJob!]!
+	"""
+	A page of transcode jobs, newest queued first.
+	"""
+	transcodeJobs(
+		"""
+		Only jobs in these states; every state when empty or not given.
+		"""
+		states: [TranscodeJobState!],
+		"""
+		Only the jobs of this media file.
+		"""
+		mediaFileId: ID,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): TranscodeJobPage!
+	"""
+	One transcode job.
+	"""
+	transcodeJob(
+		"""
+		The job to read.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	Every SSH transcode host, by name.
+	"""
+	transcodeSshHosts: [TranscodeSshHost!]!
+	"""
+	One SSH transcode host's last probe; null before its first.
+	"""
+	transcodeSshHostProbe(
+		"""
+		The SSH host.
+		"""
+		sshHostId: ID!
+	): TranscodeSshHostProbe
+	"""
+	A transcode executor's storage mappings, in the order they were saved.
+	"""
+	transcodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!
+	): [TranscodeStorageMapping!]!
 	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
@@ -40214,6 +40375,30 @@ enum TranscodeEncoderValue {
 }
 
 """
+What runs a transcode job's ffmpeg.
+"""
+enum TranscodeExecutor {
+	"""
+	An enrolled remote worker, over the worker link.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Which kind of transcode executor.
+"""
+enum TranscodeExecutorKindValue {
+	"""
+	A transcode worker, connected over the worker link.
+	"""
+	WORKER
+	"""
+	An SSH transcode host, reached through an SSH tunnel proxy.
+	"""
+	SSH_HOST
+}
+
+"""
 Whether a remote worker encodes on a GPU.
 """
 enum TranscodeHardwareValue {
@@ -40251,6 +40436,155 @@ enum TranscodeHdrValue {
 	Keep HDR and drop Dolby Vision.
 	"""
 	KEEP_DROP_DOLBY_VISION
+}
+
+"""
+A transcode job: one media file encoded with one transcode profile.
+"""
+type TranscodeJob {
+	id: ID!
+	"""
+	The media file being encoded.
+	"""
+	mediaFileId: ID!
+	titleId: ID!
+	episodeId: ID
+	"""
+	The transcode profile, and the revision of it the job was planned from.
+	"""
+	profileId: ID!
+	profileRevision: Long!
+	executor: TranscodeExecutor!
+	state: TranscodeJobState!
+	"""
+	The worker the job is given to, while it has one.
+	"""
+	workerId: ID
+	"""
+	The current run; 0 until the job first starts.
+	"""
+	run: Long!
+	"""
+	Runs that ended in a failure a new run may get past.
+	"""
+	failedRuns: Int!
+	"""
+	Encoded video segments of the current run Scryer holds.
+	"""
+	confirmedSegments: Int!
+	"""
+	The source file's size in bytes when the job was queued.
+	"""
+	sourceSize: Long!
+	"""
+	The joined file's size in bytes, once assembled.
+	"""
+	outputSize: Long
+	"""
+	BLAKE3 of the joined file, hex, once assembled.
+	"""
+	outputBlake3: String
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
+	refused, is paused or is waiting.
+	"""
+	reason: String
+	"""
+	The facts behind the reason.
+	"""
+	reasonFacts: [TranscodeJobFact!]!
+	"""
+	The last error as ffmpeg or the worker reported it, for people to read.
+	"""
+	detail: String
+	"""
+	The job run Activity shows it under.
+	"""
+	jobRunId: ID
+	queuedAt: DateTime!
+	startedAt: DateTime
+	updatedAt: DateTime!
+	finishedAt: DateTime
+}
+
+"""
+One fact behind a transcode job's reason code.
+"""
+type TranscodeJobFact {
+	"""
+	Stable fact name, such as `guard`, `passEnd` or `maxRuns`.
+	"""
+	key: String!
+	"""
+	The value, when the fact holds one.
+	"""
+	value: String
+	"""
+	The values, when the fact holds a list; empty otherwise.
+	"""
+	values: [String!]!
+}
+
+"""
+A page of transcode jobs.
+"""
+type TranscodeJobPage {
+	jobs: [TranscodeJob!]!
+	"""
+	Whether more jobs follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+Where a transcode job is.
+"""
+enum TranscodeJobState {
+	"""
+	Waiting for a worker, the schedule or the jobs ahead of it.
+	"""
+	QUEUED
+	"""
+	Given to a worker. A worker that drops off leaves the job waiting for it.
+	"""
+	RUNNING
+	"""
+	Stopped by an administrator, a blocked schedule window or the pause
+	switch; it goes back to the queue when resumed or allowed again.
+	"""
+	PAUSED
+	"""
+	Every piece is in Scryer's scratch and they are being joined.
+	"""
+	ASSEMBLING
+	"""
+	The pieces were joined into one file in Scryer's scratch.
+	"""
+	ASSEMBLED
+	FAILED
+	"""
+	Refused before it ran: the profile or the source cannot be served.
+	"""
+	REFUSED
+	CANCELLED
+}
+
+"""
+What a transcode job transcodes, as people name it.
+"""
+type TranscodeJobSubject {
+	"""
+	The title's name.
+	"""
+	titleName: String!
+	"""
+	The episode's season number, for an episode.
+	"""
+	seasonNumber: String
+	"""
+	The episode's number, for an episode.
+	"""
+	episodeNumber: String
 }
 
 """
@@ -40437,6 +40771,160 @@ type TranscodeSettingsPayload {
 	When the answer next changes on its own; null when it never does.
 	"""
 	changesAt: DateTime
+}
+
+"""
+An SSH transcode host.
+"""
+type TranscodeSshHost {
+	id: ID!
+	name: String!
+	"""
+	The SSH tunnel proxy configuration the host is reached through.
+	"""
+	proxyConfigId: ID!
+	"""
+	That configuration's name; null when it no longer exists or is not an
+	SSH tunnel.
+	"""
+	proxyName: String
+	"""
+	Whether that configuration is turned on.
+	"""
+	proxyEnabled: Boolean!
+	"""
+	The ffmpeg the host runs: a program name on its PATH, or an absolute
+	path.
+	"""
+	ffmpegPath: String!
+	"""
+	The folder on the host a pass writes its output to.
+	"""
+	scratchDir: String!
+	isEnabled: Boolean!
+	createdAt: DateTime!
+	updatedAt: DateTime!
+	"""
+	The host's last probe; null before its first. Read only when asked
+	for.
+	"""
+	lastProbe: TranscodeSshHostProbe
+}
+
+type TranscodeSshHostProbe {
+	probedAt: DateTime!
+	"""
+	Whether every check passed.
+	"""
+	ok: Boolean!
+	"""
+	The stable code of the first check that failed (a
+	`TRANSCODE_SSH_HOST_*` reason); null when every check passed.
+	"""
+	reason: String
+	"""
+	The sentence for that failure.
+	"""
+	message: String
+	"""
+	The first line `ffmpeg -version` printed.
+	"""
+	ffmpegVersion: String
+	"""
+	The status ffmpeg exited with, when that was the failure.
+	"""
+	exitStatus: Int
+	"""
+	The signal that ended ffmpeg, without the `SIG` prefix, when that was
+	the failure.
+	"""
+	signal: String
+	"""
+	The output bound a probe command went past, in bytes.
+	"""
+	maxOutputBytes: Int
+	"""
+	The time bound the probe went past, in seconds.
+	"""
+	timeoutSeconds: Int
+	scratchCheck: TranscodeSshScratchCheckValue!
+	"""
+	What the host's ffmpeg can do, from a probe that ran it. Only
+	`ffmpeg -version` is read, so every listing is named in
+	`ffmpeg.unavailable`.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+input TranscodeSshHostSettingsInput {
+	"""
+	At most 64 characters and unique ignoring case.
+	"""
+	name: String!
+	"""
+	An SSH tunnel proxy configuration. An enabled host needs it turned on.
+	"""
+	proxyConfigId: ID!
+	"""
+	A program name on the host's PATH, or an absolute path; `ffmpeg` when
+	omitted or blank.
+	"""
+	ffmpegPath: String
+	"""
+	An absolute folder on the host.
+	"""
+	scratchDir: String!
+	isEnabled: Boolean!
+}
+
+"""
+What a probe learned about an SSH host's scratch folder.
+"""
+enum TranscodeSshScratchCheckValue {
+	"""
+	The probe created an empty file in it and removed that file again.
+	"""
+	WRITABLE
+	"""
+	It is not a folder on the host.
+	"""
+	MISSING
+	"""
+	It is a folder, and no file could be created in it.
+	"""
+	NOT_WRITABLE
+	"""
+	Not checked: the probe stopped earlier, or the folder is a Windows
+	path.
+	"""
+	NOT_CHECKED
+}
+
+"""
+One storage mapping: a path prefix as Scryer sees it, and the same storage
+as the executor sees it.
+"""
+type TranscodeStorageMapping {
+	"""
+	The prefix as Scryer sees it, written in its own style.
+	"""
+	scryerPrefix: String!
+	"""
+	The same storage as the executor sees it, POSIX or Windows.
+	"""
+	hostPrefix: String!
+}
+
+input TranscodeStorageMappingInput {
+	"""
+	An absolute path prefix as Scryer sees it.
+	"""
+	scryerPrefix: String!
+	"""
+	An absolute path prefix on the executor: POSIX, a Windows drive path,
+	or a UNC share.
+	"""
+	hostPrefix: String!
 }
 
 """
@@ -41090,6 +41578,10 @@ type TranscodeWorkerParkedJob {
 	When Scryer received the report.
 	"""
 	receivedAt: DateTime!
+	"""
+	What the job transcodes; null when the job or its title is gone.
+	"""
+	subject: TranscodeJobSubject
 }
 
 """

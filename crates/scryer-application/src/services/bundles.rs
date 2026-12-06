@@ -159,6 +159,8 @@ pub struct AppConfigServices {
     pub(crate) delay_profiles: Arc<dyn crate::ports::DelayProfileRepository>,
     pub(crate) transcode_profiles: Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>,
     pub(crate) transcode_workers: Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>,
+    pub(crate) transcode_executors:
+        Arc<dyn crate::transcoding::executors::TranscodeExecutorRepository>,
     pub(crate) transcode_worker_releases: Arc<crate::transcoding::workers::WorkerReleaseLookup>,
     pub(crate) transcode_worker_connections:
         Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>,
@@ -167,6 +169,9 @@ pub struct AppConfigServices {
     pub(crate) transcode_jobs: Arc<dyn crate::transcoding::jobs::TranscodeJobRepository>,
     pub(crate) transcode_queue: Arc<crate::transcoding::jobs::TranscodeQueue>,
     pub(crate) transcode_assembler: Arc<dyn crate::transcoding::jobs::TranscodeAssembler>,
+    /// Scryer's transcode scratch folder; a transcode deletes nothing
+    /// outside it, and nothing at all without it.
+    pub(crate) transcode_scratch: Option<PathBuf>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -495,6 +500,9 @@ impl AppServices {
                 transcode_workers: Arc::new(
                     crate::transcoding::workers::InMemoryTranscodeWorkerRepository::default(),
                 ),
+                transcode_executors: Arc::new(
+                    crate::transcoding::executors::InMemoryTranscodeExecutorRepository::new(),
+                ),
                 transcode_worker_releases:
                     crate::transcoding::workers::github_worker_release_lookup(),
                 transcode_worker_connections: Arc::new(
@@ -509,6 +517,7 @@ impl AppServices {
                 transcode_assembler: Arc::new(
                     crate::transcoding::jobs::UnavailableTranscodeAssembler,
                 ),
+                transcode_scratch: None,
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

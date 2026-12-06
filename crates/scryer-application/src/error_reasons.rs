@@ -4826,6 +4826,18 @@ pub mod integration {
     /// Fact on `PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS`: how many solvers
     /// stand in the way.
     pub const PROXY_REACHED_THROUGH_SOLVER_COUNT_FACT: &str = "solverCount";
+    /// The proxy config is how one or more SSH transcode hosts are reached, so
+    /// it cannot be deleted.
+    pub const PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS: &str =
+        "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS";
+    /// The proxy config is how one or more enabled SSH transcode hosts are
+    /// reached, so it cannot be disabled.
+    pub const PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS: &str =
+        "INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS";
+    /// Fact on the SSH transcode host guards: the name of the first such host.
+    pub const TRANSCODE_SSH_HOST_NAME_FACT: &str = "hostName";
+    /// Fact on the SSH transcode host guards: how many such hosts there are.
+    pub const TRANSCODE_SSH_HOST_COUNT_FACT: &str = "hostCount";
     /// Only SSH tunnel proxies pin a host key.
     pub const ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY: &str =
         "INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY";
@@ -5098,6 +5110,8 @@ pub mod integration {
         PROXY_REACH_THROUGH_DISABLED,
         PROXY_REACH_THROUGH_REQUIRES_SOLVER,
         PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS,
+        PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS,
+        PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS,
         ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY,
         WIREGUARD_TUNNELS_NO_HOST_KEY_RESET,
         ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE,
@@ -7044,6 +7058,18 @@ mod tests {
                 crate::transcoding::workers::refusal::ALL,
             ),
             ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
+            (
+                "TRANSCODE_STORAGE_MAPPING_",
+                crate::transcoding::storage_mappings::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_MAPPED_SOURCE_",
+                crate::transcoding::storage_mappings::refusal::unavailable::ALL,
+            ),
+            (
+                "TRANSCODE_SSH_HOST_",
+                crate::transcoding::ssh_hosts::refusal::ALL,
+            ),
             // The worker link's own health codes, passed through unchanged.
             (
                 "WORKER_",

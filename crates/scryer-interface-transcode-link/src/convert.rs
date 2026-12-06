@@ -1,6 +1,11 @@
 //! The link's wire types as the worker use cases take them.
 
 use chrono::{DateTime, Utc};
+use scryer_application::transcoding::jobs::TranscodePass;
+use scryer_application::transcoding::jobs::plan::{
+    PassPreset, PassRate, PlannedEncoder, PlannedMatrix, PlannedPrimaries, PlannedRange,
+    PlannedSourceFormat, PlannedTrack, PlannedTransfer, X265Preset,
+};
 use scryer_application::transcoding::worker_logs::{
     WorkerLogBatch, WorkerLogLevel, WorkerLogOrigin, WorkerLogRecord,
 };
@@ -18,6 +23,7 @@ use scryer_application::transcoding::workers::{
     FfmpegRelease, FfmpegSource, ParkedJobReport, WorkerCheckIn, WorkerLiveStatus,
     WorkerMetricBucket, WorkerMetricKind, WorkerMetricSample, WorkerMetricsSnapshot,
 };
+use scryer_transcode_command as command;
 use scryer_transcode_link::checkin::{
     self, CheckIn, CodecEntry, GpuVendor, LibVersion, Licence, Listing, MediaKind, ProbeFailure,
     ProbeKind, RuntimeKind, Status,
@@ -365,5 +371,234 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
             })
             .collect(),
         dropped: admitted.dropped,
+    }
+}
+
+/// A pass as the worker runs it: always Matroska out, the video encoded
+/// with an AV1 or HEVC encoder or copied as a side track, decoded in
+/// software, read from the start of the source.
+pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
+    command::PassSpec {
+        source: command::Source {
+            format: source_format(pass.source_format),
+            seek_cs: 0,
+        },
+        video: pass.video.as_ref().map(|video| command::VideoEncode {
+            encoder: pass_encoder(video.encoder),
+            decode: command::Decode::Software,
+            rate: Some(match video.rate {
+                PassRate::Crf { value } => command::RateControl::Crf { value },
+                PassRate::Cq { value } => command::RateControl::Cq { value },
+                PassRate::Bitrate { bits_per_second } => {
+                    command::RateControl::Bitrate { bits_per_second }
+                }
+            }),
+            preset: video.preset.map(|preset| match preset {
+                PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
+                PassPreset::Aom { cpu_used } => command::Preset::Aom { cpu_used },
+                PassPreset::X265 { speed } => command::Preset::X265 {
+                    speed: x265_speed(speed),
+                },
+                PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
+            }),
+            tune: None,
+            film_grain: video.film_grain,
+            key_interval: video.key_interval,
+            colour: video.colour.map(|colour| command::Colour {
+                primaries: colour.primaries.map(|value| match value {
+                    PlannedPrimaries::Bt709 => command::Primaries::Bt709,
+                    PlannedPrimaries::Bt2020 => command::Primaries::Bt2020,
+                }),
+                transfer: colour.transfer.map(|value| match value {
+                    PlannedTransfer::Bt709 => command::Transfer::Bt709,
+                    PlannedTransfer::Smpte2084 => command::Transfer::Smpte2084,
+                    PlannedTransfer::AribStdB67 => command::Transfer::AribStdB67,
+                }),
+                matrix: colour.matrix.map(|value| match value {
+                    PlannedMatrix::Bt709 => command::Matrix::Bt709,
+                    PlannedMatrix::Bt2020Nc => command::Matrix::Bt2020Nc,
+                }),
+                range: colour.range.map(|value| match value {
+                    PlannedRange::Tv => command::Range::Tv,
+                    PlannedRange::Pc => command::Range::Pc,
+                }),
+            }),
+            hdr: video.hdr.map(|hdr| command::Hdr {
+                mastering: hdr.mastering.map(|mastering| command::MasteringDisplay {
+                    red: mastering.red,
+                    green: mastering.green,
+                    blue: mastering.blue,
+                    white: mastering.white,
+                    max_luminance: mastering.max_luminance,
+                    min_luminance: mastering.min_luminance,
+                }),
+                content_light: hdr
+                    .content_light
+                    .map(|[max_cll, max_fall]| command::ContentLight { max_cll, max_fall }),
+            }),
+            trim_us: None,
+            key_frames_us: Vec::new(),
+            cuts_us: Vec::new(),
+            first_segment: 0,
+        }),
+        tracks: pass
+            .tracks
+            .iter()
+            .map(|track| match *track {
+                PlannedTrack::Copy { stream } => command::SideTrack::Copy {
+                    stream,
+                    drop_before: None,
+                },
+                PlannedTrack::Opus {
+                    stream,
+                    channels,
+                    bits_per_second,
+                } => command::SideTrack::Opus {
+                    stream,
+                    channels,
+                    bits_per_second,
+                    resume: None,
+                    trim_samples: None,
+                    preroll_packets: 0,
+                },
+            })
+            .collect(),
+    }
+}
+
+fn source_format(value: PlannedSourceFormat) -> command::SourceFormat {
+    match value {
+        PlannedSourceFormat::Matroska => command::SourceFormat::Matroska,
+        PlannedSourceFormat::Mov => command::SourceFormat::Mov,
+        PlannedSourceFormat::Mpegts => command::SourceFormat::Mpegts,
+        PlannedSourceFormat::Avi => command::SourceFormat::Avi,
+        PlannedSourceFormat::Flv => command::SourceFormat::Flv,
+        PlannedSourceFormat::Asf => command::SourceFormat::Asf,
+        PlannedSourceFormat::Ogg => command::SourceFormat::Ogg,
+        PlannedSourceFormat::Mxf => command::SourceFormat::Mxf,
+        PlannedSourceFormat::Mpeg => command::SourceFormat::Mpeg,
+    }
+}
+
+fn pass_encoder(value: PlannedEncoder) -> command::VideoEncoder {
+    match value {
+        PlannedEncoder::SvtAv1 => command::VideoEncoder::SvtAv1,
+        PlannedEncoder::Aom => command::VideoEncoder::Aom,
+        PlannedEncoder::X265 => command::VideoEncoder::X265,
+        PlannedEncoder::Av1Vaapi => command::VideoEncoder::Av1Vaapi,
+        PlannedEncoder::HevcVaapi => command::VideoEncoder::HevcVaapi,
+        PlannedEncoder::Av1Qsv => command::VideoEncoder::Av1Qsv,
+        PlannedEncoder::HevcQsv => command::VideoEncoder::HevcQsv,
+        PlannedEncoder::Av1Nvenc => command::VideoEncoder::Av1Nvenc,
+        PlannedEncoder::HevcNvenc => command::VideoEncoder::HevcNvenc,
+        PlannedEncoder::HevcVideotoolbox => command::VideoEncoder::HevcVideotoolbox,
+        PlannedEncoder::Av1Vulkan => command::VideoEncoder::Av1Vulkan,
+        PlannedEncoder::HevcVulkan => command::VideoEncoder::HevcVulkan,
+        PlannedEncoder::Av1Amf => command::VideoEncoder::Av1Amf,
+        PlannedEncoder::HevcAmf => command::VideoEncoder::HevcAmf,
+    }
+}
+
+fn x265_speed(value: X265Preset) -> command::X265Speed {
+    match value {
+        X265Preset::Ultrafast => command::X265Speed::Ultrafast,
+        X265Preset::Superfast => command::X265Speed::Superfast,
+        X265Preset::Veryfast => command::X265Speed::Veryfast,
+        X265Preset::Faster => command::X265Speed::Faster,
+        X265Preset::Fast => command::X265Speed::Fast,
+        X265Preset::Medium => command::X265Speed::Medium,
+        X265Preset::Slow => command::X265Speed::Slow,
+        X265Preset::Slower => command::X265Speed::Slower,
+        X265Preset::Veryslow => command::X265Speed::Veryslow,
+        X265Preset::Placebo => command::X265Speed::Placebo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use scryer_application::transcoding::jobs::plan::{PassVideo, PlannedColour, PlannedHdr};
+
+    use super::*;
+
+    fn pass(encoder: PlannedEncoder) -> TranscodePass {
+        TranscodePass {
+            source_format: PlannedSourceFormat::Mov,
+            video: Some(PassVideo {
+                encoder,
+                rate: PassRate::Crf { value: 30 },
+                preset: Some(PassPreset::SvtAv1 { level: 6 }),
+                film_grain: Some(8),
+                key_interval: Some(240),
+                colour: Some(PlannedColour {
+                    primaries: Some(PlannedPrimaries::Bt2020),
+                    transfer: Some(PlannedTransfer::Smpte2084),
+                    matrix: Some(PlannedMatrix::Bt2020Nc),
+                    range: Some(PlannedRange::Tv),
+                }),
+                hdr: Some(PlannedHdr {
+                    mastering: None,
+                    content_light: Some([1000, 400]),
+                }),
+            }),
+            tracks: vec![
+                PlannedTrack::Copy { stream: 2 },
+                PlannedTrack::Opus {
+                    stream: 1,
+                    channels: 6,
+                    bits_per_second: 256_000,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn every_planned_encoder_is_an_av1_or_hevc_encoder_the_worker_knows() {
+        for encoder in PlannedEncoder::ALL {
+            let mapped = pass_encoder(encoder);
+            assert_eq!(mapped.is_software(), encoder.is_software(), "{encoder:?}");
+            let codec = mapped.codec().expect("a known encoder has a codec");
+            let expected = match encoder.format() {
+                scryer_application::transcode_profiles::TranscodeVideoFormat::Av1 => {
+                    command::Codec::Av1
+                }
+                _ => command::Codec::Hevc,
+            };
+            assert_eq!(codec, expected, "{encoder:?}");
+        }
+    }
+
+    #[test]
+    fn a_planned_pass_becomes_a_spec_the_worker_accepts() {
+        let spec = pass_spec(&pass(PlannedEncoder::SvtAv1));
+        spec.validate().expect("the spec is valid");
+        assert_eq!(spec.source.format, command::SourceFormat::Mov);
+        let video = spec.video.as_ref().expect("an encoded video");
+        assert_eq!(video.encoder, command::VideoEncoder::SvtAv1);
+        assert_eq!(video.decode, command::Decode::Software);
+        assert_eq!(video.rate, Some(command::RateControl::Crf { value: 30 }));
+        assert_eq!(
+            video.hdr.and_then(|hdr| hdr.content_light),
+            Some(command::ContentLight {
+                max_cll: 1000,
+                max_fall: 400
+            })
+        );
+        assert_eq!(
+            spec.tracks,
+            vec![
+                command::SideTrack::Copy {
+                    stream: 2,
+                    drop_before: None
+                },
+                command::SideTrack::Opus {
+                    stream: 1,
+                    channels: 6,
+                    bits_per_second: 256_000,
+                    resume: None,
+                    trim_samples: None,
+                    preroll_packets: 0,
+                },
+            ]
+        );
     }
 }

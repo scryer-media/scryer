@@ -58,6 +58,8 @@ pub struct MutationRoot(
     scryer_interface_settings::IndexerClientMutations,
     scryer_interface_settings::TranscodeProfileMutations,
     scryer_interface_settings::TranscodeWorkerMutations,
+    scryer_interface_settings::TranscodeJobMutations,
+    scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
     overlays::PosterOverlayMutations,
     quality_profiles::QualityProfileMutations,

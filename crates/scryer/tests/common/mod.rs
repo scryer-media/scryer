@@ -1264,7 +1264,10 @@ impl TestContext {
                 .with_encryption_key(db.encryption_key_state()),
         );
         // Wired as production wires it; only tests that start it listen.
-        let transcode_link = Arc::new(scryer_interface_transcode_link::TranscodeLink::new());
+        let transcode_link = Arc::new(
+            scryer_interface_transcode_link::TranscodeLink::new()
+                .with_scratch(app_data_dir.path().join("transcode-scratch")),
+        );
         let services = AppServices::builder(
             titles,
             shows,
@@ -1313,6 +1316,15 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
+        .with_transcode_assembler(Arc::new(
+            scryer_interface_transcode_link::MatroskaJoinAssembler,
+        ))
+        .with_transcode_jobs(Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                datastore.clone(),
+            ),
+        ))
+        .with_transcode_scratch(Some(app_data_dir.path().join("transcode-scratch")))
         .with_external_account_store(Arc::new(user_store.clone()))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)

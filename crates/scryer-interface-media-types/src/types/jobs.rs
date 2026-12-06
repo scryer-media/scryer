@@ -225,6 +225,16 @@ pub struct JobRunProgressPayload {
     pub phase: Option<String>,
 }
 
+/// A waiting or held run's place in its lane.
+#[derive(SimpleObject, Clone)]
+pub struct JobRunQueuePayload {
+    /// 1 for the next run of the lane to start; null for a held run that is
+    /// not waiting in order.
+    pub position: Option<i32>,
+    /// Stable code for what the run waits for.
+    pub waiting_for: String,
+}
+
 /// A background loop that runs for as long as Scryer does.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -509,6 +519,8 @@ pub struct JobRunPayload {
     pub runs_on: JobRunsOnPayload,
     /// Typed progress common to every run.
     pub progress: JobRunProgressPayload,
+    /// Where the run waits and for what, or null when it is not waiting.
+    pub queue: Option<JobRunQueuePayload>,
     /// Reason code of how the run ended, or null when the outcome has none.
     pub outcome_reason: Option<String>,
     /// Controls the run honours. Both are false once the run has ended.

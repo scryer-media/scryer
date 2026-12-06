@@ -430,6 +430,32 @@ pub struct TranscodeWorkerParkedJobPayload {
     parked_at: chrono::DateTime<chrono::Utc>,
     /// When Scryer received the report.
     received_at: chrono::DateTime<chrono::Utc>,
+    /// What the job transcodes; null when the job or its title is gone.
+    subject: Option<TranscodeJobSubjectPayload>,
+}
+
+/// What a transcode job transcodes, as people name it.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeJobSubject")]
+pub struct TranscodeJobSubjectPayload {
+    /// The title's name.
+    title_name: String,
+    /// The episode's season number, for an episode.
+    season_number: Option<String>,
+    /// The episode's number, for an episode.
+    episode_number: Option<String>,
+}
+
+impl From<scryer_application::transcoding::jobs::TranscodeJobSubject>
+    for TranscodeJobSubjectPayload
+{
+    fn from(value: scryer_application::transcoding::jobs::TranscodeJobSubject) -> Self {
+        Self {
+            title_name: value.title_name,
+            season_number: value.season_number,
+            episode_number: value.episode_number,
+        }
+    }
 }
 
 impl From<domain::ParkedJob> for TranscodeWorkerParkedJobPayload {
@@ -443,6 +469,7 @@ impl From<domain::ParkedJob> for TranscodeWorkerParkedJobPayload {
             error: value.error,
             parked_at: value.parked_at,
             received_at: value.received_at,
+            subject: None,
         }
     }
 }
@@ -528,10 +555,23 @@ impl TranscodeWorkerQueries {
         let actor = actor_from_ctx(ctx)?;
         let limit = limit.map(|limit| usize::try_from(limit.max(1)).unwrap_or(1));
         let offset = usize::try_from(offset.max(0)).unwrap_or(0);
-        app.list_transcode_worker_parked_jobs(&actor, worker_id.as_str(), limit, offset)
+        let mut jobs: Vec<TranscodeWorkerParkedJobPayload> = app
+            .list_transcode_worker_parked_jobs(&actor, worker_id.as_str(), limit, offset)
             .await
             .map(|jobs| jobs.into_iter().map(Into::into).collect())
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        // One lookup for the page, and only when asked for.
+        if ctx.look_ahead().field("subject").exists() && !jobs.is_empty() {
+            let ids: Vec<String> = jobs.iter().map(|job| job.job_id.clone()).collect();
+            let mut subjects = app
+                .transcode_job_subjects(&actor, &ids)
+                .await
+                .map_err(to_gql_error)?;
+            for job in &mut jobs {
+                job.subject = subjects.remove(&job.job_id).map(Into::into);
+            }
+        }
+        Ok(jobs)
     }
 }
 

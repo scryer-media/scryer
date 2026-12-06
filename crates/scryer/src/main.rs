@@ -1885,11 +1885,17 @@ async fn bootstrap_application(
         };
     // The port transcode workers dial: built before the services, which end
     // a revoked worker's connections through it, and started once the use
-    // cases exist.
-    let transcode_link = Arc::new(scryer_interface_transcode_link::TranscodeLink::new());
+    // cases exist. Jobs upload their pieces into its scratch folder.
+    let transcode_link = Arc::new(
+        scryer_interface_transcode_link::TranscodeLink::new()
+            .with_scratch(datastore.transcode_scratch_dir()),
+    );
     let services = datastore
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
+        .with_transcode_assembler(Arc::new(
+            scryer_interface_transcode_link::MatroskaJoinAssembler,
+        ))
         .with_runtime_environment(
             compiled_binary_lane(),
             data_dir.clone(),

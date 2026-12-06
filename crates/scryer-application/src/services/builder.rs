@@ -673,6 +673,11 @@ impl AppServicesBuilder {
         Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>
     );
     app_services_builder_setter!(
+        with_transcode_executors,
+        config.transcode_executors,
+        Arc<dyn crate::transcoding::executors::TranscodeExecutorRepository>
+    );
+    app_services_builder_setter!(
         with_transcode_worker_releases,
         config.transcode_worker_releases,
         Arc<crate::transcoding::workers::WorkerReleaseLookup>
@@ -691,6 +696,11 @@ impl AppServicesBuilder {
         with_transcode_assembler,
         config.transcode_assembler,
         Arc<dyn crate::transcoding::jobs::TranscodeAssembler>
+    );
+    app_services_builder_setter!(
+        with_transcode_scratch,
+        config.transcode_scratch,
+        Option<PathBuf>
     );
     app_services_builder_setter!(
         with_seeding_profiles,

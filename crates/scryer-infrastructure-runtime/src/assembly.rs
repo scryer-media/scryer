@@ -158,6 +158,11 @@ impl DatastoreConfig {
         self.data_dir.join("backups")
     }
 
+    /// Where transcode jobs keep their pieces and joined output.
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.data_dir.join("transcode-scratch")
+    }
+
     pub fn scripts_dir(&self) -> PathBuf {
         let dir = self.data_dir.join("scripts");
         std::path::absolute(&dir).unwrap_or(dir)
@@ -1222,6 +1227,10 @@ impl DatastoreAssembly {
         self.config.backup_dir()
     }
 
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.config.transcode_scratch_dir()
+    }
+
     pub fn scripts_dir(&self) -> PathBuf {
         self.config.scripts_dir()
     }
@@ -1511,6 +1520,16 @@ impl DatastoreAssembly {
     ) -> Arc<dyn scryer_application::transcoding::jobs::TranscodeJobRepository> {
         Arc::new(
             scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_executors(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::executors::TranscodeExecutorRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_executor_store::TranscodeExecutorStore::new(
                 self.datastore(),
             ),
         )
@@ -1817,6 +1836,8 @@ impl DatastoreAssembly {
                 .with_transcode_profiles(self.transcode_profiles())
                 .with_transcode_workers(self.transcode_workers())
                 .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -1956,6 +1977,8 @@ impl DatastoreAssembly {
                 .with_transcode_profiles(self.transcode_profiles())
                 .with_transcode_workers(self.transcode_workers())
                 .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.

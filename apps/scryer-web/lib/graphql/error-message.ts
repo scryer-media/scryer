@@ -631,6 +631,21 @@ export function refusalReasonMessage(
     }
     return translate(key);
   }
+  if (
+    reason === "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS" ||
+    reason === "INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS"
+  ) {
+    // The first host by name is enough to act on; `hostCount` says how many.
+    const { hostName } = facts;
+    if (typeof hostName === "string" && hostName !== "") {
+      const named =
+        reason === "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS"
+          ? "error.proxyUsedByTranscodeSshHostsNamed"
+          : "error.proxyUsedByEnabledTranscodeSshHostsNamed";
+      return translate(named, { name: hostName });
+    }
+    return translate(key);
+  }
   return translate(key);
 }
 

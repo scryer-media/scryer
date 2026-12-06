@@ -1297,8 +1297,150 @@ pub async fn create_workflow_operation(
     .await
 }
 
+/// Rows written by one multi-row insert: 28 binds each, far below both
+/// engines' bind limits.
+const WORKFLOW_OPERATION_INSERT_CHUNK: usize = 500;
+
+/// Create many operations, each with the id it names, in one transaction:
+/// one multi-row insert and one read back per chunk, never one per row.
+/// Returned in the order given.
+pub async fn create_workflow_operations(
+    datastore: &StoreDatastore,
+    operations: Vec<(String, NewWorkflowOperation)>,
+) -> AppResult<Vec<WorkflowOperationRecord>> {
+    if operations.is_empty() {
+        return Ok(Vec::new());
+    }
+    let now = Utc::now();
+    let mut rows = Vec::with_capacity(operations.len());
+    for (id, operation) in operations {
+        rows.push(WorkflowOperationInsert {
+            id,
+            progress_json: json_arg_for_datastore(datastore, operation.progress_json.as_deref())?,
+            summary_json: json_arg_for_datastore(datastore, operation.summary_json.as_deref())?,
+            operation_type: operation.operation_type,
+            status: operation.status,
+            job_key: operation.job_key,
+            trigger_source: operation.trigger_source,
+            actor_user_id: operation.actor_user_id,
+            summary_text: operation.summary_text,
+            error_text: operation.error_text,
+            started_at: opt_timestamp_arg(operation.started_at.as_deref()).or_timestamp(now),
+            completed_at: opt_timestamp_arg(operation.completed_at.as_deref()),
+            created_at: SqlArg::Timestamp(now),
+            updated_at: SqlArg::Timestamp(now),
+            activity: operation.activity,
+        });
+    }
+    let ids: Vec<String> = rows.iter().map(|row| row.id.clone()).collect();
+    let mut records =
+        SqlRuntime::run_in_transaction(datastore, "create_workflow_operations", move |tx| {
+            let rows = rows.clone();
+            Box::pin(async move {
+                let mut rows = rows.into_iter().peekable();
+                let mut records = Vec::new();
+                while rows.peek().is_some() {
+                    let chunk: Vec<WorkflowOperationInsert> = rows
+                        .by_ref()
+                        .take(WORKFLOW_OPERATION_INSERT_CHUNK)
+                        .collect();
+                    let chunk_ids: Vec<SqlArg> = chunk
+                        .iter()
+                        .map(|row| SqlArg::Text(row.id.clone()))
+                        .collect();
+                    let values = std::iter::repeat_n(
+                        format!("({})", placeholders(WORKFLOW_OPERATION_COLUMNS)),
+                        chunk.len(),
+                    )
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                    let args: Vec<SqlArg> = chunk
+                        .into_iter()
+                        .flat_map(workflow_operation_args)
+                        .collect();
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!("{WORKFLOW_OPERATION_INSERT} VALUES {values}"),
+                        &args,
+                    )
+                    .await?;
+                    let read = format!(
+                        "SELECT * FROM workflow_operations WHERE id IN ({})",
+                        placeholders(chunk_ids.len())
+                    );
+                    for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &read, &chunk_ids).await? {
+                        records.push(workflow_operation_from_row(&row)?);
+                    }
+                }
+                Ok(records)
+            })
+        })
+        .await?;
+    let order: std::collections::HashMap<&str, usize> = ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id.as_str(), index))
+        .collect();
+    records.sort_by_key(|record| order.get(record.id.as_str()).copied());
+    if records.len() != ids.len() {
+        return Err(AppError::Repository(
+            "failed to reload workflow operations".into(),
+        ));
+    }
+    Ok(records)
+}
+
+const WORKFLOW_OPERATION_COLUMNS: usize = 28;
+const WORKFLOW_OPERATION_INSERT: &str = "INSERT INTO workflow_operations
+         (id, operation_type, status, job_key, trigger_source, actor_user_id,
+          progress_json, summary_json, summary_text, error_text, started_at,
+          completed_at, created_at, updated_at, trigger_ref_id, runs_on_worker,
+          outcome_reason, title_id, collection_id, episode_id, release_id,
+          media_file_id, progress_done, progress_total, progress_unit,
+          progress_rate, progress_estimated_finish_at, progress_phase)";
+
+/// One row's binds, in [`WORKFLOW_OPERATION_INSERT`]'s column order.
+fn workflow_operation_args(row: WorkflowOperationInsert) -> Vec<SqlArg> {
+    vec![
+        SqlArg::Text(row.id),
+        SqlArg::Text(row.operation_type),
+        SqlArg::Text(row.status),
+        SqlArg::OptText(row.job_key),
+        SqlArg::OptText(row.trigger_source),
+        SqlArg::OptText(row.actor_user_id),
+        row.progress_json,
+        row.summary_json,
+        SqlArg::OptText(row.summary_text),
+        SqlArg::OptText(row.error_text),
+        row.started_at,
+        row.completed_at,
+        row.created_at,
+        row.updated_at,
+        SqlArg::OptText(row.activity.trigger_ref_id),
+        SqlArg::OptText(row.activity.runs_on.worker().map(str::to_owned)),
+        SqlArg::OptText(row.activity.outcome_reason),
+        SqlArg::OptText(row.activity.subject.title_id),
+        SqlArg::OptText(row.activity.subject.collection_id),
+        SqlArg::OptText(row.activity.subject.episode_id),
+        SqlArg::OptText(row.activity.subject.release_id),
+        SqlArg::OptText(row.activity.subject.media_file_id),
+        SqlArg::OptI64(row.activity.progress.done),
+        SqlArg::OptI64(row.activity.progress.total),
+        SqlArg::OptText(
+            row.activity
+                .progress
+                .unit
+                .map(|unit| unit.as_str().to_owned()),
+        ),
+        SqlArg::OptF64(row.activity.progress.rate),
+        SqlArg::OptTimestamp(row.activity.progress.estimated_finish_at),
+        SqlArg::OptText(row.activity.progress.phase),
+    ]
+}
+
 /// A `workflow_operations` row as it is first written. Timestamps and JSON
 /// arrive as bound arguments, already in the datastore's form.
+#[derive(Clone)]
 pub struct WorkflowOperationInsert {
     pub id: String,
     pub operation_type: String,
@@ -1323,50 +1465,11 @@ pub async fn insert_workflow_operation_tx(
 ) -> AppResult<()> {
     SqlRuntime::execute(
         SqlExec::Tx(tx),
-        "INSERT INTO workflow_operations
-         (id, operation_type, status, job_key, trigger_source, actor_user_id,
-          progress_json, summary_json, summary_text, error_text, started_at,
-          completed_at, created_at, updated_at, trigger_ref_id, runs_on_worker,
-          outcome_reason, title_id, collection_id, episode_id, release_id,
-          media_file_id, progress_done, progress_total, progress_unit,
-          progress_rate, progress_estimated_finish_at, progress_phase)
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                 {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
-        &[
-            SqlArg::Text(row.id),
-            SqlArg::Text(row.operation_type),
-            SqlArg::Text(row.status),
-            SqlArg::OptText(row.job_key),
-            SqlArg::OptText(row.trigger_source),
-            SqlArg::OptText(row.actor_user_id),
-            row.progress_json,
-            row.summary_json,
-            SqlArg::OptText(row.summary_text),
-            SqlArg::OptText(row.error_text),
-            row.started_at,
-            row.completed_at,
-            row.created_at,
-            row.updated_at,
-            SqlArg::OptText(row.activity.trigger_ref_id),
-            SqlArg::OptText(row.activity.runs_on.worker().map(str::to_owned)),
-            SqlArg::OptText(row.activity.outcome_reason),
-            SqlArg::OptText(row.activity.subject.title_id),
-            SqlArg::OptText(row.activity.subject.collection_id),
-            SqlArg::OptText(row.activity.subject.episode_id),
-            SqlArg::OptText(row.activity.subject.release_id),
-            SqlArg::OptText(row.activity.subject.media_file_id),
-            SqlArg::OptI64(row.activity.progress.done),
-            SqlArg::OptI64(row.activity.progress.total),
-            SqlArg::OptText(
-                row.activity
-                    .progress
-                    .unit
-                    .map(|unit| unit.as_str().to_owned()),
-            ),
-            SqlArg::OptF64(row.activity.progress.rate),
-            SqlArg::OptTimestamp(row.activity.progress.estimated_finish_at),
-            SqlArg::OptText(row.activity.progress.phase),
-        ],
+        &format!(
+            "{WORKFLOW_OPERATION_INSERT} VALUES ({})",
+            placeholders(WORKFLOW_OPERATION_COLUMNS)
+        ),
+        &workflow_operation_args(row),
     )
     .await?;
     Ok(())
