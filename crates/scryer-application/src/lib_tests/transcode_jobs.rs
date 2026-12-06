@@ -873,6 +873,69 @@ fn used(
 }
 
 #[tokio::test]
+async fn a_proof_read_does_not_hold_up_the_queue() {
+    use std::sync::Arc;
+
+    use crate::transcoding::jobs::ProofGate;
+
+    let f = fixture();
+    let library = Scratch::new("gated");
+    let source = library.0.join("Synthetic Gated.mkv");
+    std::fs::write(&source, vec![5u8; 4096]).unwrap();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, &library.0.to_string_lossy(), "/mnt/synthetic")
+        .await;
+    let job = f
+        .queue(&f.media_file_at("file-gated", &source).await, &profile)
+        .await;
+    let gate = Arc::new(ProofGate::default());
+    f.app.hold_transcode_proofs(gate.clone());
+
+    let app = f.app.clone();
+    let pass = tokio::spawn(async move { app.transcode_dispatch_pass().await });
+    let bound = std::time::Duration::from_secs(60);
+    tokio::time::timeout(bound, gate.entered.acquire())
+        .await
+        .expect("the proof read began")
+        .expect("gate open")
+        .forget();
+
+    // While the read is held, the queue still takes other work.
+    let other = tokio::time::timeout(bound, f.queue(&f.media_file("file-other").await, &profile))
+        .await
+        .expect("queueing finished while the proof read was held");
+    assert_eq!(other.state, TranscodeJobState::Queued);
+    assert!(f.started().is_empty(), "nothing starts before its proof");
+    assert!(!pass.is_finished());
+
+    gate.release.add_permits(1);
+    tokio::time::timeout(bound, pass)
+        .await
+        .expect("the pass finished")
+        .expect("joined")
+        .expect("dispatch pass");
+    let started = f.started();
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0].job_id, job.id);
+    let mapped = started[0]
+        .mapped
+        .as_ref()
+        .expect("a mapped source is offered");
+    assert_eq!(mapped.size_bytes, 4096);
+    // The proof is kept on the job; a later start does not read again.
+    let kept = f.job(&job.id).await;
+    assert_eq!(
+        kept.ledger
+            .mapped
+            .as_ref()
+            .map(|choice| choice.worker_id.as_str()),
+        Some(worker.as_str())
+    );
+    assert_eq!(gate.entered.available_permits(), 0, "one read for the pair");
+}
+
+#[tokio::test]
 async fn a_mapped_source_is_offered_and_a_failed_mapped_read_is_no_strike() {
     use crate::transcoding::jobs::TranscodeSourceMode;
     let f = fixture();

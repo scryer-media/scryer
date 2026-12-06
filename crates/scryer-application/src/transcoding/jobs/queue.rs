@@ -6,6 +6,13 @@
 //! never interleaved with another. Nothing here polls: the dispatcher waits
 //! for its wake, or for the instant the schedule next changes while jobs are
 //! open.
+//!
+//! A mapped source's content proof reads the source, which may sit on a
+//! network share, so it is never taken under the queue lock. A pass that
+//! would start a job on an executor with no proof yet leaves the job queued
+//! and names the pair; the proof is taken with the lock released, kept in
+//! [`TranscodeQueue::proofs`], and the next round starts the job with it. A
+//! worker's status takes the proof for its job the same way before it locks.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -49,6 +56,42 @@ const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
 pub struct TranscodeQueue {
     state: Mutex<QueueState>,
     wake: Notify,
+    /// Mapped-source choices taken with the queue lock released, by job and
+    /// executor, until the job's next start keeps one on its ledger. Callers
+    /// for the same pair share one read.
+    proofs: std::sync::Mutex<HashMap<ProofKey, Arc<tokio::sync::OnceCell<TranscodeMappedChoice>>>>,
+    /// Holds each proof read open until a test lets it go.
+    #[cfg(test)]
+    proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
+}
+
+/// A test's hold on proof reads: each read adds a permit to `entered`, then
+/// waits for one on `release`.
+#[cfg(test)]
+pub(crate) struct ProofGate {
+    pub(crate) entered: tokio::sync::Semaphore,
+    pub(crate) release: tokio::sync::Semaphore,
+}
+
+#[cfg(test)]
+impl Default for ProofGate {
+    fn default() -> Self {
+        Self {
+            entered: tokio::sync::Semaphore::new(0),
+            release: tokio::sync::Semaphore::new(0),
+        }
+    }
+}
+
+/// A job and the worker its proof is for.
+type ProofKey = (String, String);
+
+/// A proof a start needs and does not have: taken after the lock is
+/// released.
+struct ProofWanted {
+    job_id: String,
+    worker_id: String,
+    source_path: String,
 }
 
 impl TranscodeQueue {
@@ -56,6 +99,43 @@ impl TranscodeQueue {
     /// none is lost.
     pub fn ring(&self) {
         self.wake.notify_one();
+    }
+
+    fn proof_cell(&self, key: &ProofKey) -> Arc<tokio::sync::OnceCell<TranscodeMappedChoice>> {
+        let mut proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        proofs.entry(key.clone()).or_default().clone()
+    }
+
+    /// A taken choice for this pair, removed: it is kept on the job's ledger
+    /// from here on.
+    fn take_proof(&self, key: &ProofKey) -> Option<TranscodeMappedChoice> {
+        let mut proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        let ready = proofs.get(key)?.get().cloned()?;
+        proofs.remove(key);
+        Some(ready)
+    }
+
+    fn has_proof(&self, key: &ProofKey) -> bool {
+        let proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        proofs.get(key).is_some_and(|cell| cell.initialized())
+    }
+
+    /// Forget choices for jobs no longer open.
+    fn prune_proofs(&self, open: &HashMap<String, TranscodeJob>) {
+        let mut proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        proofs.retain(|(job_id, _), _| open.contains_key(job_id));
     }
 }
 
@@ -1051,11 +1131,28 @@ impl AppUseCase {
     /// One pass over the open jobs. Returns when the schedule next changes,
     /// when that matters to an open job.
     pub(crate) async fn transcode_dispatch_pass(&self) -> AppResult<Option<DateTime<Utc>>> {
+        loop {
+            let (next, wanted) = self.transcode_dispatch_round().await?;
+            if wanted.is_empty() {
+                return Ok(next);
+            }
+            // Each pair is read once, so the rounds end.
+            for wanted in wanted {
+                self.prepare_transcode_proof(wanted).await;
+            }
+        }
+    }
+
+    /// One locked round of a pass, and the proofs its starts still need.
+    async fn transcode_dispatch_round(
+        &self,
+    ) -> AppResult<(Option<DateTime<Utc>>, Vec<ProofWanted>)> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        queue.prune_proofs(&state.jobs);
         if state.order.is_empty() {
-            return Ok(None);
+            return Ok((None, Vec::new()));
         }
         let settings = self.load_transcode_settings().await?;
         let now = Utc::now();
@@ -1080,8 +1177,9 @@ impl AppUseCase {
             holding_elsewhere,
         };
         if state.last_pass.as_ref() == Some(&inputs) {
-            return Ok(allowance.changes_at);
+            return Ok((allowance.changes_at, Vec::new()));
         }
+        let mut wanted = Vec::new();
         let views_by_id: HashMap<&str, &TranscodeWorkerView> = views
             .iter()
             .map(|view| (view.worker.id.as_str(), view))
@@ -1201,6 +1299,17 @@ impl AppUseCase {
                 let worker_id = worker_id.to_string();
                 let view = views_by_id[worker_id.as_str()];
                 let job = job.clone();
+                if needs_proof(&queue, &job, &worker_id) {
+                    // The job stays queued for this round and the worker is
+                    // kept for it; the proof is taken with the lock released.
+                    wanted.push(ProofWanted {
+                        job_id: job.id.clone(),
+                        worker_id: worker_id.clone(),
+                        source_path: job.source_path.clone(),
+                    });
+                    busy.insert(worker_id);
+                    continue;
+                }
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
                 busy.insert(worker_id);
@@ -1228,8 +1337,79 @@ impl AppUseCase {
             .await;
         }
         inputs.version = state.version;
-        state.last_pass = Some(inputs);
-        Ok(allowance.changes_at)
+        // A round that left a start for its proof decides again once it is
+        // taken.
+        state.last_pass = wanted.is_empty().then_some(inputs);
+        Ok((allowance.changes_at, wanted))
+    }
+
+    /// Hold every proof read at `gate` from now on.
+    #[cfg(test)]
+    pub(crate) fn hold_transcode_proofs(&self, gate: Arc<ProofGate>) {
+        *self
+            .transcode_queue()
+            .proof_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
+    /// Take the mapped-source choice for a job on a worker, with the queue
+    /// lock released. Concurrent callers for the same pair share one read;
+    /// the result waits in [`TranscodeQueue::proofs`] for the job's start.
+    async fn prepare_transcode_proof(&self, wanted: ProofWanted) {
+        let queue = self.transcode_queue();
+        let key = (wanted.job_id.clone(), wanted.worker_id.clone());
+        let cell = queue.proof_cell(&key);
+        #[cfg(test)]
+        let gate = queue
+            .proof_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone();
+        cell.get_or_init(|| async {
+            #[cfg(test)]
+            if let Some(gate) = gate {
+                gate.entered.add_permits(1);
+                if let Ok(permit) = gate.release.acquire().await {
+                    permit.forget();
+                }
+            }
+            let ProofWanted {
+                job_id,
+                worker_id,
+                source_path,
+            } = wanted;
+            let mappings = match self
+                .transcode_storage_mappings_for(&ExecutorRef::Worker(worker_id.clone()))
+                .await
+            {
+                Ok(mappings) => mappings,
+                Err(error) => {
+                    warn!(job_id = %job_id, worker_id = %worker_id, error = %error, "could not read a transcode worker's storage mappings");
+                    Vec::new()
+                }
+            };
+            let source_path = crate::stored_paths::stored_path_to_path_buf(&source_path);
+            let outcome =
+                storage_mappings::mapped_source(&mappings, &source_path.to_string_lossy(), None)
+                    .await;
+            match outcome {
+                Ok(mapped) => TranscodeMappedChoice {
+                    worker_id,
+                    source: Some(KeptMappedSource::from_mapped(&mapped)),
+                    unavailable: None,
+                },
+                Err(why) => {
+                    debug!(job_id = %job_id, worker_id = %worker_id, reason = why.code(), "a transcode pass reads its source over the link");
+                    TranscodeMappedChoice {
+                        worker_id,
+                        source: None,
+                        unavailable: Some(why.code().to_string()),
+                    }
+                }
+            }
+        })
+        .await;
     }
 
     /// Give a queued job to a worker and start its first run there.
@@ -1247,9 +1427,7 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
-        let mapped = self
-            .transcode_mapped_source(&mut job, &view.worker.id)
-            .await;
+        let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
         let start = TranscodeStart {
             job_id: job.id.clone(),
@@ -1345,7 +1523,7 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
-        let mapped = self.transcode_mapped_source(&mut job, worker_id).await;
+        let mapped = self.transcode_mapped_source(&mut job, worker_id);
         self.store_transcode_job(state, job).await?;
         state.marks.remove(job_id);
         Ok(TranscodeRunAnswer::Start {
@@ -1357,10 +1535,13 @@ impl AppUseCase {
     }
 
     /// The mapped source for the job on `worker_id`. It is taken once per
-    /// job and worker and kept on the job, so a later run reuses it without
-    /// reading the source again; a job with no mapping keeps the code of
-    /// why.
-    async fn transcode_mapped_source(
+    /// job and worker, with the queue lock released
+    /// ([`Self::prepare_transcode_proof`]), and kept on the job, so a later run
+    /// reuses it without reading the source again; a job with no mapping
+    /// keeps the code of why. Nothing here reads the source: a start with no
+    /// choice taken reads over the link and keeps nothing, so a later start
+    /// takes the proof.
+    fn transcode_mapped_source(
         &self,
         job: &mut TranscodeJob,
         worker_id: &str,
@@ -1373,32 +1554,14 @@ impl AppUseCase {
         {
             return choice.source.as_ref().and_then(KeptMappedSource::to_mapped);
         }
-        let mappings = match self
-            .transcode_storage_mappings_for(&ExecutorRef::Worker(worker_id.to_string()))
-            .await
-        {
-            Ok(mappings) => mappings,
-            Err(error) => {
-                warn!(job_id = %job.id, worker_id, error = %error, "could not read a transcode worker's storage mappings");
-                Vec::new()
-            }
+        let queue = self.transcode_queue();
+        let Some(choice) = queue.take_proof(&(job.id.clone(), worker_id.to_string())) else {
+            debug!(job_id = %job.id, worker_id, "a transcode start had no proof taken; it reads over the link");
+            return None;
         };
-        let source_path = crate::stored_paths::stored_path_to_path_buf(&job.source_path);
-        let outcome =
-            storage_mappings::mapped_source(&mappings, &source_path.to_string_lossy(), None).await;
-        let (source, unavailable) = match &outcome {
-            Ok(mapped) => (Some(KeptMappedSource::from_mapped(mapped)), None),
-            Err(why) => (None, Some(why.code().to_string())),
-        };
-        if let Some(code) = &unavailable {
-            debug!(job_id = %job.id, worker_id, reason = %code, "a transcode pass reads its source over the link");
-        }
-        job.ledger.mapped = Some(TranscodeMappedChoice {
-            worker_id: worker_id.to_string(),
-            source,
-            unavailable,
-        });
-        outcome.ok()
+        let mapped = choice.source.as_ref().and_then(KeptMappedSource::to_mapped);
+        job.ledger.mapped = Some(choice);
+        mapped
     }
 
     /// The job a worker holds, when its control stream opens. Its run is
@@ -1432,6 +1595,23 @@ impl AppUseCase {
         running: Option<(&str, Option<u32>)>,
     ) -> AppResult<TranscodeRunAnswer> {
         let queue = self.transcode_queue();
+        // A next run may need its proof: taken before the lock, not under it.
+        let wanted = {
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            state.job_of_worker(worker_id).and_then(|job| {
+                let continues =
+                    running.is_some_and(|(running, run)| running == job.id && run == Some(job.run));
+                (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
+                    job_id: job.id.clone(),
+                    worker_id: worker_id.to_string(),
+                    source_path: job.source_path.clone(),
+                })
+            })
+        };
+        if let Some(wanted) = wanted {
+            self.prepare_transcode_proof(wanted).await;
+        }
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
         if running.is_none() && state.holding_elsewhere.remove(worker_id) {
@@ -2129,4 +2309,15 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
         mode,
         fallback: used.fallback.clone(),
     })
+}
+
+/// Whether a start of `job` on `worker_id` still needs its mapped-source
+/// choice taken.
+fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
+    let kept = job
+        .ledger
+        .mapped
+        .as_ref()
+        .is_some_and(|choice| choice.worker_id == worker_id);
+    !kept && !queue.has_proof(&(job.id.clone(), worker_id.to_string()))
 }

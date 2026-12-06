@@ -30,6 +30,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 pub use plan::{TranscodePass, TranscodePlan};
+#[cfg(test)]
+pub(crate) use queue::ProofGate;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
