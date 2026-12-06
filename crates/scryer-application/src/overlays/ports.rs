@@ -754,6 +754,18 @@ pub trait PosterOverlayRepository: Send + Sync {
     ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
         Ok(Vec::new())
     }
+    /// Up to `limit` title ids, after `after_title_id` in id order, of
+    /// `library_id` alone when given, with an episode overlay drawn in a
+    /// library whose episode switch is on and whose poster switch is off: a
+    /// pass over poster titles does not reach them.
+    async fn list_episode_overlay_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// [`Self::load_episode_media_facts`] for every series of `title_ids`
     /// at once, by episode id.
     async fn load_episode_media_facts_for_titles(
@@ -778,7 +790,8 @@ pub trait PosterOverlayRepository: Send + Sync {
     }
     /// Up to `limit` episode ids, after `after_episode_id` in id order, whose
     /// master carries the purge mark while its library has the episode
-    /// switch off. A read only.
+    /// switch off, and that no item on a connection with push on still shows
+    /// drawn on that master. A read only.
     async fn list_purgeable_episode_masters(
         &self,
         _after_episode_id: Option<&str>,
@@ -1115,7 +1128,7 @@ pub struct PosterOverlayPreviewPoster {
 pub struct PosterOverlayPreviewRequest {
     /// Poster to draw on; a neutral placeholder when absent.
     pub background: Option<Vec<u8>>,
-    /// Draw the template alone on a transparent PNG, ignoring `background`.
+    /// Draw the template alone on a transparent WebP, ignoring `background`.
     pub layer_only: bool,
     pub template_svg: String,
     pub values: std::collections::BTreeMap<&'static str, String>,
@@ -1415,7 +1428,8 @@ pub trait PosterOverlayEngine: Send + Sync {
     fn has_marker(&self, bytes: &[u8]) -> bool;
     /// CPU work off the artwork pool, for a request. Returns a lossy WebP
     /// without the overlay marker, sized for the editor, or with
-    /// `layer_only` a PNG of the template alone; it is never stored.
+    /// `layer_only` a transparent lossy WebP of the template alone; it is
+    /// never stored.
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.
@@ -1576,12 +1590,26 @@ pub struct PosterOverlayLayerImage {
     pub content_type: &'static str,
 }
 
-/// A countdown badge to draw over a season or episode image.
+/// A countdown badge to draw over a season or episode image. With no
+/// countdown the image is only fitted and encoded for the push, as an episode
+/// overlay or plain master is.
 #[derive(Clone, Debug)]
 pub struct ItemBadgeRenderRequest {
     pub original: Vec<u8>,
-    pub countdown: OverlayCountdown,
+    /// Drawn over `original` before the countdown: the episode template
+    /// with the episode's badge fields, for a dated episode drawn from its
+    /// plain master in one pass.
+    pub template: Option<ItemBadgeTemplate>,
+    pub countdown: Option<OverlayCountdown>,
     pub shape: PushShape,
-    /// Written into the copy's metadata marker.
-    pub input_hash: String,
+    /// Written into the copy's metadata marker; `None` leaves the marker
+    /// out, as for a plain episode master put back on a server.
+    pub input_hash: Option<String>,
+}
+
+/// The episode template and the badge fields it is drawn with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemBadgeTemplate {
+    pub svg: Arc<str>,
+    pub fields: OverlayFields,
 }

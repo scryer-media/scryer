@@ -1033,8 +1033,9 @@ fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
     let pushed = renderer
         .render_badge_push(
             &still,
+            None,
             &values,
-            "input-7",
+            Some("input-7"),
             PushShape::Landscape,
             PushImageFormat::Png,
         )
@@ -1236,6 +1237,7 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
         !has_marker(&jpeg),
         "previews are never stored, so carry no marker"
     );
+    assert_eq!(image::guess_format(&jpeg).unwrap(), ImageFormat::WebP);
     let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
     assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
     // viewBox (500, 750) is preview pixel (250, 375): the block covers the
@@ -1257,19 +1259,26 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
 }
 
 #[test]
-fn a_preview_layer_is_a_transparent_png_of_the_template_alone() {
-    let png = OverlayRenderer::new()
+fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
+    let webp = OverlayRenderer::new()
         .render_preview_layer(&preview_template(), &values(&[("resolution", "2160p")]))
         .expect("layer");
 
-    assert_eq!(
-        image::guess_format(&png).unwrap(),
-        ImageFormat::Png,
+    assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
+    assert!(!has_marker(&webp), "previews are never stored");
+    let image = image::load_from_memory(&webp).unwrap();
+    assert!(
+        image.color().has_alpha(),
         "the editor stacks the layer over a poster, so it keeps its alpha"
     );
-    let image = image::load_from_memory(&png).unwrap().to_rgba8();
+    let image = image.to_rgba8();
     assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
-    assert_eq!(image.get_pixel(100, 100).0, [255, 255, 255, 255]);
+    let [r, g, b, a] = image.get_pixel(100, 100).0;
+    assert_eq!(a, 255);
+    assert!(
+        [r, g, b].iter().all(|channel| *channel > 240),
+        "{r} {g} {b}"
+    );
     assert_eq!(
         image.get_pixel(400, 600).0[3],
         0,

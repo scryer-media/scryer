@@ -3297,10 +3297,19 @@ async fn purgeable_masters_are_read_through_the_mark_index() {
                   JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                  WHERE t.id = em.title_id AND pol.episodes_enabled = {}
             )
+            AND NOT EXISTS (
+                SELECT 1 FROM poster_overlay_item_state i
+                  JOIN poster_overlay_push_connections pc ON pc.connection_id = i.connection_id
+                 WHERE i.entity_id = em.episode_id AND i.entity_kind = 'episode'
+                   AND i.master_base = {} AND i.pushed_bytes_digest IS NOT NULL
+                   AND pc.enabled = {}
+            )
           ORDER BY em.episode_id
           LIMIT {}",
         &[
             SqlArg::Text(String::new()),
+            SqlArg::Bool(true),
+            SqlArg::Bool(true),
             SqlArg::Bool(true),
             SqlArg::I64(10),
         ],
@@ -3316,9 +3325,148 @@ async fn purgeable_masters_are_read_through_the_mark_index() {
         "{steps:?}"
     );
     assert!(
-        steps.iter().all(|step| !step.contains("TEMP B-TREE")),
+        steps.iter().any(|step| step.starts_with("SEARCH i USING")
+            && step.contains("idx_poster_overlay_item_state_entity")),
         "{steps:?}"
     );
+    assert!(
+        steps
+            .iter()
+            .all(|step| !step.contains("TEMP B-TREE") && !step.starts_with("SCAN")),
+        "{steps:?}"
+    );
+}
+
+/// An item of `connection_id` drawn on the master of `episode_id`, with
+/// bytes sent when `pushed`.
+async fn master_item(
+    datastore: &StoreDatastore,
+    connection_id: &str,
+    episode_id: &str,
+    pushed: bool,
+) {
+    exec(
+        datastore,
+        "INSERT INTO poster_overlay_item_state
+            (connection_id, entity_kind, entity_id, title_id, provider_item_id,
+             pushed_bytes_digest, master_base, updated_at)
+         VALUES ({}, 'episode', {}, 'series-a', {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(connection_id.into()),
+            SqlArg::Text(episode_id.into()),
+            SqlArg::Text(format!("{connection_id}-{episode_id}")),
+            SqlArg::OptText(pushed.then(|| "pushed".to_string())),
+            SqlArg::Bool(true),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await;
+}
+
+async fn push_switch(datastore: &StoreDatastore, connection_id: &str, enabled: bool) {
+    exec(
+        datastore,
+        "INSERT INTO media_server_connections
+            (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'jellyfin', {}, {}, {}, {})
+         ON CONFLICT (id) DO NOTHING",
+        vec![
+            SqlArg::Text(connection_id.into()),
+            SqlArg::Text(connection_id.into()),
+            SqlArg::Text(format!("http://{connection_id}.local:8096")),
+            SqlArg::Timestamp(Utc::now()),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO poster_overlay_push_connections (connection_id, enabled, updated_at)
+         VALUES ({}, {}, {})
+         ON CONFLICT (connection_id) DO UPDATE SET enabled = excluded.enabled",
+        vec![
+            SqlArg::Text(connection_id.into()),
+            SqlArg::Bool(enabled),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_marked_master_waits_for_its_server_reverts() {
+    let (_dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    store
+        .save_episode_master_fetches(&[ready("ep-ready", "series-a")])
+        .await
+        .unwrap();
+    push_switch(&datastore, "connection-on", true).await;
+    push_switch(&datastore, "connection-off", false).await;
+    // A revert pending on a connection with push off, and one with nothing
+    // sent: neither holds the purge.
+    master_item(&datastore, "connection-off", "ep-ready", true).await;
+    master_item(&datastore, "connection-on", "ep-ready", false).await;
+    store
+        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .await
+        .unwrap();
+    let marked = vec!["ep-ready".to_string()];
+    assert_eq!(
+        store
+            .list_purgeable_episode_masters(None, 10)
+            .await
+            .unwrap(),
+        marked
+    );
+
+    // Bytes sent on a connection with push on: held until the revert lands.
+    exec(
+        &datastore,
+        "UPDATE poster_overlay_item_state SET pushed_bytes_digest = 'pushed'
+          WHERE connection_id = 'connection-on'",
+        Vec::new(),
+    )
+    .await;
+    assert!(
+        store
+            .list_purgeable_episode_masters(None, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        store
+            .purge_marked_episode_masters(&marked)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(overlay_row(&datastore, "ep-ready").await.is_some());
+
+    // That connection's push switched off: nothing more to revert there.
+    push_switch(&datastore, "connection-on", false).await;
+    assert_eq!(
+        store
+            .list_purgeable_episode_masters(None, 10)
+            .await
+            .unwrap(),
+        marked
+    );
+    push_switch(&datastore, "connection-on", true).await;
+
+    // The revert done, its row is released and the master goes.
+    exec(
+        &datastore,
+        "DELETE FROM poster_overlay_item_state WHERE connection_id = 'connection-on'",
+        Vec::new(),
+    )
+    .await;
+    assert_eq!(
+        store.purge_marked_episode_masters(&marked).await.unwrap(),
+        vec![("ep-ready".to_string(), "series-a".to_string())]
+    );
+    assert_eq!(overlay_row(&datastore, "ep-ready").await, None);
 }
 
 #[tokio::test]

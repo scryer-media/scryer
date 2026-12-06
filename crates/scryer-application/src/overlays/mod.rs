@@ -64,7 +64,7 @@ pub use item_badges::{
 pub use plex::maintenance_remaining;
 pub use ports::{
     CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
-    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PlexCollectionList,
+    ItemBadgeTemplate, MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PlexCollectionList,
     PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle,
     PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PosterCountdownStyle,
     PosterOverlayDeletionDates, PosterOverlayEngine, PosterOverlayInputs,

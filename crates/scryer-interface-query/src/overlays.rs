@@ -262,14 +262,9 @@ impl PosterOverlayQueries {
                     .poster
                     .as_ref()
                     .and_then(|poster| poster.poster_url.clone());
-                let mime = if background_url.is_some() {
-                    "image/png"
-                } else {
-                    "image/webp"
-                };
                 Ok(PosterOverlayTemplatePreviewPayload {
                     image: Some(format!(
-                        "data:{mime};base64,{}",
+                        "data:image/webp;base64,{}",
                         BASE64.encode(&preview.image)
                     )),
                     background_url,

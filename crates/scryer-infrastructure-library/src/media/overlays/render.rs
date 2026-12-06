@@ -60,6 +60,9 @@ const MARKER_VERSION: &str = "v1";
 
 /// Lossy WebP, for pushed copies and for images drawn for one request.
 const WEBP_QUALITY: f32 = 90.0;
+/// Lossy WebP for the template editor's previews, which are shown once and
+/// never stored.
+const PREVIEW_WEBP_QUALITY: f32 = 70.0;
 /// A title's poster master is kept no larger than this, shape kept, never
 /// enlarged.
 pub const MASTER_BOUNDS: (u32, u32) = (1000, 1500);
@@ -326,26 +329,40 @@ impl OverlayRenderer {
         )
     }
 
-    /// A countdown badge alone, drawn over a season poster or an episode
-    /// title card at its own size, then fitted and encoded as
-    /// [`Self::encode_push`] does. A portrait image gets the countdown
-    /// template in use; a landscape one gets
-    /// [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line that reads on a small card.
+    /// A countdown badge, drawn over a season poster or an episode title
+    /// card at its own size, then fitted and encoded as
+    /// [`Self::encode_push`] does. With `template`, that template is drawn
+    /// first and the countdown only where it shows no lifecycle field
+    /// itself, so an episode master gets its overlay and countdown in one
+    /// pass and one encode. A portrait image gets the countdown template in
+    /// use; a landscape one gets [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line
+    /// that reads on a small card.
     pub fn render_badge_push(
         &self,
         original: &[u8],
+        template: Option<&str>,
         values: &BTreeMap<&'static str, String>,
-        input_hash: &str,
+        input_hash: Option<&str>,
         shape: PushShape,
         format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
         let mut canvas = Canvas::decode(original)?;
-        self.render_layer(&mut canvas.pixmap, &self.badge_template(shape), values)?;
+        let countdown = match template {
+            Some(template_svg) => {
+                self.render_layer(&mut canvas.pixmap, template_svg, values)?;
+                dates_on_top(template_svg, values)
+            }
+            None => is_dated(values),
+        };
+        // Undated, the image is only fitted and encoded with the marker.
+        if countdown {
+            self.render_layer(&mut canvas.pixmap, &self.badge_template(shape), values)?;
+        }
         encode_push(
             PushImage::Owned(canvas.into_image()?),
             shape,
             format,
-            Some(input_hash),
+            input_hash,
             scryer_application::overlays::MAX_PUSH_BYTES,
         )
     }
@@ -621,6 +638,28 @@ pub(crate) fn encode_image(
     }
 }
 
+/// An editor preview as lossy WebP at [`PREVIEW_WEBP_QUALITY`], alpha kept,
+/// with no marker.
+fn encode_preview(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
+    let packed;
+    let data = match image.as_packed() {
+        Some(data) => data,
+        None => {
+            packed = image.to_owned();
+            packed.as_bytes()
+        }
+    };
+    webp::encode_webp_lossy(
+        data,
+        image.width(),
+        image.height(),
+        PREVIEW_WEBP_QUALITY,
+        webp::WebpChroma::Standard,
+        None,
+    )
+    .map_err(artwork_error)
+}
+
 impl OverlayRenderer {
     /// Draw a template onto `pixmap` in place, then the countdown template
     /// when the title has a deletion date and the template shows none of
@@ -667,8 +706,8 @@ impl OverlayRenderer {
         Ok(())
     }
 
-    /// The template alone at `PREVIEW_WIDTH` x `PREVIEW_HEIGHT`, as a PNG
-    /// with a transparent background, for the editor to show over a poster
+    /// The template alone at `PREVIEW_WIDTH` x `PREVIEW_HEIGHT`, as a lossy
+    /// WebP with a transparent background, for the editor to show over a poster
     /// image the browser already has. Carries no marker; never stored.
     pub fn render_preview_layer(
         &self,
@@ -679,7 +718,7 @@ impl OverlayRenderer {
         let mut pixmap = tiny_skia::Pixmap::new(PREVIEW_WIDTH, PREVIEW_HEIGHT)
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
         self.draw(&mut pixmap, template_svg, values)?;
-        encode_image(demultiplied(&pixmap)?.view(), PushImageFormat::Png, None)
+        encode_preview(demultiplied(&pixmap)?.view())
     }
 
     /// The countdown template for a badge of `shape`: the portrait one in
@@ -710,8 +749,8 @@ impl OverlayRenderer {
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x
     /// `PREVIEW_HEIGHT`. The background is cropped to fill; an unreadable or
-    /// absent one falls back to a neutral placeholder. The lossy WebP
-    /// carries no marker because it is never stored.
+    /// absent one falls back to a neutral placeholder. The lossy WebP, at
+    /// [`PREVIEW_WEBP_QUALITY`], carries no marker because it is never stored.
     pub fn render_preview(
         &self,
         background: Option<&[u8]>,
@@ -728,7 +767,7 @@ impl OverlayRenderer {
         };
         let mut canvas = Canvas::from_image(base)?;
         self.draw(&mut canvas.pixmap, template_svg, values)?;
-        encode_image(canvas.into_image()?.view(), PushImageFormat::Webp, None)
+        encode_preview(canvas.into_image()?.view())
     }
 }
 

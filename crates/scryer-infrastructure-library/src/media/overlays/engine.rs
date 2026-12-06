@@ -583,7 +583,7 @@ impl PosterOverlayEngine for OverlayEngine {
     }
 
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>> {
-        // An editor preview is one small PNG or WebP with no AVIF encode, so
+        // An editor preview is one small WebP with no AVIF encode, so
         // it runs on its own blocking thread instead of queueing on the
         // artwork pool behind a library's worth of renders.
         self.on_request("overlay preview", move |renderer| {
@@ -833,14 +833,17 @@ impl PosterOverlayEngine for OverlayEngine {
         request: ItemBadgeRenderRequest,
         format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
-        let values = OverlayFields::default()
-            .with_countdown(Some(request.countdown))
-            .template_values();
+        let (template, fields) = match request.template {
+            Some(template) => (Some(template.svg), template.fields),
+            None => (None, OverlayFields::default()),
+        };
+        let values = fields.with_countdown(request.countdown).template_values();
         self.on_pool("season or episode badge render", move |renderer| {
             renderer.render_badge_push(
                 &request.original,
+                template.as_deref(),
                 &values,
-                &request.input_hash,
+                request.input_hash.as_deref(),
                 request.shape,
                 format,
             )

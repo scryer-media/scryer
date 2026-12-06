@@ -10,6 +10,8 @@
 //! An overlay is drawn onto the decoded master and encoded once, so an
 //! episode image goes through at most two lossy encodes; the overlay's
 //! in-app copy is shrunk from the drawn pixels, never from encoded bytes.
+//! The overlay carries Scryer's marker, so a media server sent it as it is
+//! still shows an image Scryer knows as its own; the master carries none.
 //!
 //! Names are built from ids alone, each checked to be ASCII letters, digits,
 //! `-` and `_`; nothing from upstream text reaches a path. Files are only
@@ -56,7 +58,7 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
 use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch};
-use super::render::OverlayRenderer;
+use super::render::{OverlayRenderer, marker_exif};
 use super::template::EPISODE_BUILTIN_TEMPLATE;
 use crate::media::images::pixels::{artwork_error, load};
 use crate::media::images::processor::{HttpTitleImageProcessor, source_pixel_limit};
@@ -192,12 +194,15 @@ pub(crate) fn encode_master(bytes: &[u8]) -> AppResult<EncodedMaster> {
 /// is drawn on and that canvas is encoded as it is: the master's size is
 /// kept, so there is no resize and no copy at full size. The in-app copy is
 /// one resize from the drawn pixels. Each is the second and last lossy
-/// encode of the image. CPU work: run it on the artwork pool.
+/// encode of the image. The overlay carries Scryer's marker with
+/// `input_hash`, since it is sent to media servers as it is; the in-app copy
+/// never leaves Scryer. CPU work: run it on the artwork pool.
 pub(crate) fn encode_overlay(
     renderer: &OverlayRenderer,
     master: &[u8],
     template_svg: &str,
     values: &BTreeMap<&'static str, String>,
+    input_hash: &str,
 ) -> AppResult<EncodedMaster> {
     let composed = renderer.compose(master, template_svg, values)?;
     let (width, height) = (composed.width(), composed.height());
@@ -210,7 +215,7 @@ pub(crate) fn encode_overlay(
             resize(composed.view(), small_width, small_height).map_err(artwork_error)?;
         encode_master_webp(small.view())?
     };
-    let overlay_bytes = encode_master_webp(composed.view())?;
+    let overlay_bytes = encode_episode_webp(composed.view(), Some(&marker_exif(input_hash)))?;
     Ok(EncodedMaster {
         master: (width, height, overlay_bytes),
         small: (small_width, small_height, small_bytes),
@@ -220,6 +225,12 @@ pub(crate) fn encode_overlay(
 /// Encode master pixels as lossy WebP at [`EPISODE_MASTER_WEBP_QUALITY`]:
 /// the first of the two lossy generations an episode image goes through.
 pub(crate) fn encode_master_webp(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
+    encode_episode_webp(image, None)
+}
+
+/// Episode image pixels as lossy WebP at [`EPISODE_MASTER_WEBP_QUALITY`],
+/// with `exif` attached when given.
+fn encode_episode_webp(image: Rgba8View<'_>, exif: Option<&[u8]>) -> AppResult<Vec<u8>> {
     let packed;
     let data = match image.as_packed() {
         Some(data) => data,
@@ -234,7 +245,7 @@ pub(crate) fn encode_master_webp(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
         image.height(),
         EPISODE_MASTER_WEBP_QUALITY,
         WebpChroma::Standard,
-        None,
+        exif,
     )
     .map_err(artwork_error)
 }
@@ -286,6 +297,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         episode_id: &str,
         template_svg: &str,
         values: BTreeMap<&'static str, String>,
+        input_hash: &str,
     ) -> AppResult<EpisodeMasterImage> {
         let dir = self.title_dir(title_id)?;
         let overlay_name = master_file_name(episode_id, EpisodeMasterVariant::Overlay)?;
@@ -296,10 +308,11 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
             .ok_or_else(|| AppError::Repository("episode master file is missing".into()))?;
         let renderer = self.renderer.clone();
         let template_svg = template_svg.to_string();
+        let input_hash = input_hash.to_string();
         let encoded = self
             .processor
             .run_on_artwork_pool("episode overlay", move || {
-                encode_overlay(&renderer, &master, &template_svg, &values)
+                encode_overlay(&renderer, &master, &template_svg, &values, &input_hash)
             })
             .await?;
         let (width, height, overlay_bytes) = encoded.master;

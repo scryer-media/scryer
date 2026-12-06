@@ -68,6 +68,9 @@ pub const EPISODE_OVERLAYS_FACET_UNSUPPORTED: &str = "OVERLAY_EPISODE_FACET_UNSU
 /// its master, and the failure named no reason of its own. It is tried
 /// again later.
 pub const EPISODE_STILL_FETCH_FAILED: &str = "OVERLAY_EPISODE_STILL_FETCH_FAILED";
+/// An episode's stored master or overlay is missing, so nothing is drawn on
+/// it or pushed for it. It is tried again on a later pass.
+pub const EPISODE_MASTER_UNAVAILABLE: &str = "OVERLAY_EPISODE_MASTER_UNAVAILABLE";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -98,6 +101,7 @@ pub const ALL: &[&str] = &[
     COUNTDOWN_TEMPLATE_UNKNOWN,
     EPISODE_OVERLAYS_FACET_UNSUPPORTED,
     EPISODE_STILL_FETCH_FAILED,
+    EPISODE_MASTER_UNAVAILABLE,
 ];
 
 #[cfg(test)]

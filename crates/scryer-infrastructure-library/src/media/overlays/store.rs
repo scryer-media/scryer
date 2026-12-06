@@ -239,13 +239,28 @@ fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
         last_error: row.opt_text("last_error")?,
         captured_at: row.opt_timestamp("captured_at")?,
         pushed_at: row.opt_timestamp("pushed_at")?,
+        master_base: row.bool("master_base")?,
     })
 }
 
 const ITEM_STATE_COLUMNS: &str = "connection_id, entity_kind, entity_id, title_id,
                     provider_item_id, original_tag, original_digest, original_format, state_key,
                     pushed_format, pushed_bytes_digest, pushed_tag, skip_reason,
-                    changed_on_server, last_error, captured_at, pushed_at";
+                    changed_on_server, last_error, captured_at, pushed_at, master_base";
+
+/// A subquery finding an item row that still owes a restore to the plain
+/// episode master of `episode_column`: drawn on that master, bytes sent, on
+/// a connection whose push switch is on. Binds `true` twice. Served by
+/// `idx_poster_overlay_item_state_entity` and the switch row's primary key.
+fn pending_master_restore(episode_column: &str) -> String {
+    format!(
+        "SELECT 1 FROM poster_overlay_item_state i
+           JOIN poster_overlay_push_connections pc ON pc.connection_id = i.connection_id
+          WHERE i.entity_id = {episode_column} AND i.entity_kind = 'episode'
+            AND i.master_base = {{}} AND i.pushed_bytes_digest IS NOT NULL
+            AND pc.enabled = {{}}"
+    )
+}
 
 fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
     Ok(OverlayMediaFacts {
@@ -1610,7 +1625,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
         // `idx_file_episode_map_episode`. Callers pass one small page of
         // titles, so the statement grows with that page only.
         let sql = format!(
-            "SELECT em.episode_id, em.title_id, em.master_digest, em.render_input_hash
+            "SELECT em.episode_id, em.title_id, em.master_digest, em.render_input_hash,
+                    em.render_output_digest
                FROM titles t
                JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                JOIN episodes e ON e.title_id = t.id
@@ -1634,8 +1650,52 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     title_id: row.text("title_id")?,
                     master_digest: row.text("master_digest")?,
                     render_input_hash: row.opt_text("render_input_hash")?,
+                    render_output_digest: row.opt_text("render_output_digest")?,
                 })
             })
+            .collect()
+    }
+
+    async fn list_episode_overlay_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Walks `idx_poster_overlay_episode_masters_title_rendered` in title
+        // order from the keyset; the GROUP BY folds a title's episodes on
+        // that order without a sort, and each title and its library row are
+        // checked by primary key. The CROSS JOINs keep SQLite on that walk.
+        let library_filter = if library_id.is_some() {
+            " AND t.library_id = {}"
+        } else {
+            ""
+        };
+        let sql = format!(
+            "SELECT em.title_id
+               FROM poster_overlay_episode_masters em
+              CROSS JOIN titles t
+              CROSS JOIN poster_overlay_libraries pol
+              WHERE em.render_output_digest IS NOT NULL AND em.title_id > {{}}
+                AND t.id = em.title_id AND pol.library_id = t.library_id
+                AND pol.episodes_enabled = {{}} AND pol.enabled = {{}}{library_filter}
+              GROUP BY em.title_id
+              ORDER BY em.title_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![
+            SqlArg::Text(after_title_id.unwrap_or_default().to_string()),
+            SqlArg::Bool(true),
+            SqlArg::Bool(false),
+        ];
+        if let Some(library_id) = library_id {
+            args.push(SqlArg::Text(library_id.to_string()));
+        }
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
             .collect()
     }
 
@@ -1710,22 +1770,29 @@ impl PosterOverlayRepository for PosterOverlayStore {
     ) -> AppResult<Vec<String>> {
         // Marked rows through `idx_poster_overlay_episode_masters_purge_marked`
         // in episode id order, so no sort; each one's title and library row
-        // by primary key. With nothing marked the index is empty and no row
-        // is read.
+        // by primary key, and its item rows through
+        // `idx_poster_overlay_item_state_entity`. With nothing marked the
+        // index is empty and no row is read.
         SqlRuntime::fetch_all(
             self.read(),
-            "SELECT em.episode_id
-               FROM poster_overlay_episode_masters em
-              WHERE em.purge_marked_at IS NOT NULL AND em.episode_id > {}
-                AND NOT EXISTS (
-                    SELECT 1 FROM titles t
-                      JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-                     WHERE t.id = em.title_id AND pol.episodes_enabled = {}
-                )
-              ORDER BY em.episode_id
-              LIMIT {}",
+            &format!(
+                "SELECT em.episode_id
+                   FROM poster_overlay_episode_masters em
+                  WHERE em.purge_marked_at IS NOT NULL AND em.episode_id > {{}}
+                    AND NOT EXISTS (
+                        SELECT 1 FROM titles t
+                          JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                         WHERE t.id = em.title_id AND pol.episodes_enabled = {{}}
+                    )
+                    AND NOT EXISTS ({})
+                  ORDER BY em.episode_id
+                  LIMIT {{}}",
+                pending_master_restore("em.episode_id")
+            ),
             &[
                 SqlArg::Text(after_episode_id.unwrap_or("").to_string()),
+                SqlArg::Bool(true),
+                SqlArg::Bool(true),
                 SqlArg::Bool(true),
                 SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
             ],
@@ -1744,9 +1811,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
             return Ok(Vec::new());
         }
         // Rows by primary key, in one transaction. A row unmarked since the
-        // read, or whose library's switch came back on, stays.
+        // read, whose library's switch came back on, or with a restore to
+        // the plain master still due since, stays.
         let (ids, per_statement) =
-            id_list_statements(episode_ids, 1, 1, max_binds(&self.read()), ID_CHUNK);
+            id_list_statements(episode_ids, 1, 3, max_binds(&self.read()), ID_CHUNK);
+        let pending = pending_master_restore("poster_overlay_episode_masters.episode_id");
         let statements = ids
             .chunks(per_statement)
             .map(|chunk| {
@@ -1761,11 +1830,12 @@ impl PosterOverlayRepository for PosterOverlayStore {
                              WHERE t.id = poster_overlay_episode_masters.title_id
                                AND pol.episodes_enabled = {{}}
                         )
+                        AND NOT EXISTS ({pending})
                       RETURNING episode_id, title_id",
                     bind_placeholders(chunk.len())
                 );
                 let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
-                args.push(SqlArg::Bool(true));
+                args.extend([SqlArg::Bool(true), SqlArg::Bool(true), SqlArg::Bool(true)]);
                 (sql, args)
             })
             .collect::<Vec<_>>();
@@ -2283,8 +2353,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     (connection_id, entity_kind, entity_id, title_id, provider_item_id,
                      original_tag, original_digest, original_format, state_key, pushed_format,
                      pushed_bytes_digest, pushed_tag, skip_reason, changed_on_server,
-                     last_error, captured_at, pushed_at, updated_at)
-                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                     last_error, captured_at, pushed_at, master_base, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
                   WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
                  ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
                     title_id = excluded.title_id,
@@ -2301,6 +2371,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     last_error = excluded.last_error,
                     captured_at = excluded.captured_at,
                     pushed_at = excluded.pushed_at,
+                    master_base = excluded.master_base,
                     updated_at = excluded.updated_at"
                     .to_string(),
                 vec![
@@ -2325,6 +2396,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::OptText(state.last_error.clone()),
                     SqlArg::OptTimestamp(state.captured_at),
                     SqlArg::OptTimestamp(state.pushed_at),
+                    SqlArg::Bool(state.master_base),
                     SqlArg::Timestamp(now),
                     SqlArg::Text(state.connection_id.clone()),
                 ],

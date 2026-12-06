@@ -27159,8 +27159,8 @@ A rendered template preview, or why it could not be rendered.
 type PosterOverlayTemplatePreview {
 	"""
 	`data:image/webp;base64,...`, the template drawn on a poster; or,
-	when `backgroundUrl` is set, `data:image/png;base64,...`, the template
-	alone on a transparent background. Null when the template or sample
+	when `backgroundUrl` is set, the template alone on a transparent
+	background. Null when the template or sample
 	was rejected.
 	"""
 	image: String

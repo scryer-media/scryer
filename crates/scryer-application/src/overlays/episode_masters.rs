@@ -154,6 +154,20 @@ pub struct EpisodeOverlayCandidate {
     pub master_digest: String,
     /// The inputs the stored overlay was drawn from, if one was.
     pub render_input_hash: Option<String>,
+    /// BLAKE3 digest of the stored overlay; `None` when none was drawn, or
+    /// when no badge applies and the plain master is served.
+    pub render_output_digest: Option<String>,
+}
+
+impl EpisodeOverlayCandidate {
+    /// The stored image a media server is sent for this episode, with its
+    /// digest: the overlay when one is drawn, the plain master otherwise.
+    pub fn pushed_variant(&self) -> (EpisodeMasterVariant, &str) {
+        match self.render_output_digest.as_deref() {
+            Some(digest) => (EpisodeMasterVariant::Overlay, digest),
+            None => (EpisodeMasterVariant::Master, self.master_digest.as_str()),
+        }
+    }
 }
 
 /// An episode overlay drawn and stored, to record. It is recorded only while
@@ -205,13 +219,16 @@ pub trait EpisodeMasterFiles: Send + Sync {
     /// Read the stored master, then on the artwork pool draw `template_svg`
     /// with `values` over its pixels, encode the overlay and its small copy
     /// made from the drawn pixels, and store both atomically, replacing
-    /// earlier ones. Returns the stored overlay; the master is left as it is.
+    /// earlier ones. The overlay carries Scryer's marker with `input_hash`,
+    /// since media servers are sent it as it is. Returns the stored overlay;
+    /// the master is left as it is.
     async fn render_overlay(
         &self,
         _title_id: &str,
         _episode_id: &str,
         _template_svg: &str,
         _values: std::collections::BTreeMap<&'static str, String>,
+        _input_hash: &str,
     ) -> AppResult<EpisodeMasterImage> {
         Err(crate::AppError::Repository(
             "episode overlays are not drawn here".into(),
@@ -1347,6 +1364,8 @@ impl super::AppPosterOverlayServices {
         let version = super::template_version(&template);
         let mut rendered = 0usize;
         let mut failed = 0usize;
+        // Episodes whose overlay went because no badge applies any more.
+        let mut changed = 0usize;
         for page in title_ids.chunks(RENDER_TITLE_PAGE) {
             let candidates = self
                 .repository
@@ -1393,6 +1412,7 @@ impl super::AppPosterOverlayServices {
             drop(facts);
             if !plain.is_empty() {
                 self.repository.save_episode_overlay_renders(&plain).await?;
+                changed += plain.len();
             }
             let mut work = work.into_iter().peekable();
             while work.peek().is_some() {
@@ -1437,12 +1457,18 @@ impl super::AppPosterOverlayServices {
         if rendered + failed > 0 {
             tracing::info!(rendered, failed, "episode overlays drawn");
         }
+        // Media servers show the new images after the pass this asks for.
+        if rendered + changed > 0 && self.push_targets().await.is_ok_and(|t| !t.is_empty()) {
+            self.request_pass();
+        }
         Ok(())
     }
 
     /// Housekeeping: remove the masters, small copies and overlays of
     /// episodes marked when their library's episode overlays were turned
-    /// off, while they stay off. Each page's rows are deleted in one
+    /// off, while they stay off. A master still shown, drawn on, by an item
+    /// on a connection with push on is kept until that item has the plain
+    /// master back. Each page's rows are deleted in one
     /// transaction, and only then are the files of exactly the rows it
     /// returned removed, every name built again from the ids. Files stay
     /// and are left for the sweep when their removal fails. With nothing
@@ -1519,6 +1545,7 @@ async fn draw_one(
             &candidate.episode_id,
             &template,
             fields.template_values(),
+            &input_hash,
         )
         .await;
     (candidate, input_hash, drawn)
