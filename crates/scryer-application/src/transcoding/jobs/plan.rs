@@ -355,6 +355,15 @@ pub enum PlannedTrack {
     },
 }
 
+impl PlannedTrack {
+    /// The source stream the track is made from.
+    pub fn stream(&self) -> u32 {
+        match self {
+            Self::Copy { stream } | Self::Opus { stream, .. } => *stream,
+        }
+    }
+}
+
 /// What a job encodes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodePlan {
@@ -505,6 +514,9 @@ pub fn compose(
         }
     }
     plan_audio(profile.audio.as_ref(), source, keep_languages, &mut tracks)?;
+    // The side stream keeps the source's track order; a track made from
+    // another (the added stereo track) follows the one it is made from.
+    tracks.sort_by_key(PlannedTrack::stream);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -1819,6 +1831,38 @@ mod tests {
         assert_eq!(rate(Some(1_500_000)), 500_000);
         assert_eq!(rate(Some(20_000_000)), 5_000_000);
         assert_eq!(rate(None), 2_000_000);
+    }
+
+    #[test]
+    fn side_tracks_keep_the_source_order() {
+        let subtitle = StreamDetail {
+            kind: StreamKind::Subtitle,
+            codec: Some("subrip".into()),
+            ..Default::default()
+        };
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![
+                video_stream(Some(10)),
+                audio_track("eng", 6),
+                subtitle.clone(),
+                audio_track("fre", 2),
+                subtitle,
+            ]),
+            &[],
+        )
+        .unwrap();
+        let order: Vec<(u32, bool)> = plan
+            .tracks
+            .iter()
+            .map(|track| (track.stream(), matches!(track, PlannedTrack::Opus { .. })))
+            .collect();
+        assert_eq!(
+            order,
+            vec![(1, false), (1, true), (2, false), (3, false), (4, false)]
+        );
     }
 
     #[test]
