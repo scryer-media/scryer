@@ -4429,6 +4429,8 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.sourceUnreadable": "Zdrojový soubor nelze přečíst.",
   "transcoding.job.reason.sourceChanged":
     "Zdrojový soubor po zařazení úlohy změnil velikost.",
+  "transcoding.job.reason.sourceMoved":
+    "Zdrojový soubor byl po zařazení úlohy nahrazen, přesunut nebo smazán.",
   "transcoding.job.reason.assemblyUnavailable":
     "Všechny části jsou hotové, ale tento Scryer je zatím neumí spojit do jednoho souboru.",
   "transcoding.job.reason.assemblyFailed":

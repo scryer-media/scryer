@@ -2128,14 +2128,7 @@ impl AppUseCase {
                 .append_domain_event(new_title_domain_event(
                     actor,
                     &title,
-                    DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
-                        title: title_context_snapshot(&title),
-                        media_updates: vec![deleted_media_update(media_file.file_path.clone())],
-                        file_id: Some(media_file.id.clone()),
-                        reason: MediaFileDeletedReason::Deleted,
-                        episode_ids: media_file.episode_id.iter().cloned().collect(),
-                        profile_slot: media_file.profile_slot.clone(),
-                    }),
+                    media_file_deleted_payload(&title, &media_file),
                 ))
                 .await;
         }
@@ -2798,4 +2791,19 @@ mod title_delete_guard_tests {
         })
         .await;
     }
+}
+
+/// The deleted event for one media file removed from disk on request.
+pub(crate) fn media_file_deleted_payload(
+    title: &Title,
+    media_file: &TitleMediaFile,
+) -> DomainEventPayload {
+    DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
+        title: title_context_snapshot(title),
+        media_updates: vec![deleted_media_update(media_file.file_path.clone())],
+        file_id: Some(media_file.id.clone()),
+        reason: MediaFileDeletedReason::Deleted,
+        episode_ids: media_file.episode_id.iter().cloned().collect(),
+        profile_slot: media_file.profile_slot.clone(),
+    })
 }

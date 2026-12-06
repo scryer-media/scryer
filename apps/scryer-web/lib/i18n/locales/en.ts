@@ -7195,6 +7195,8 @@ const en: LocaleDictionary = {
     "The source file could not be read.",
   "transcoding.job.reason.sourceChanged":
     "The source file changed size after the job was queued.",
+  "transcoding.job.reason.sourceMoved":
+    "The source file was replaced, moved or deleted after the job was queued.",
   "transcoding.job.reason.assemblyUnavailable":
     "Every piece is in, but this Scryer cannot join them into one file yet.",
   "transcoding.job.reason.assemblyFailed":

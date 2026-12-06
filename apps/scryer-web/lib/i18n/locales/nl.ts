@@ -7522,6 +7522,8 @@ const nl: LocaleDictionary = {
     "Het bronbestand kon niet worden gelezen.",
   "transcoding.job.reason.sourceChanged":
     "Het bronbestand is van grootte veranderd nadat de taak in de wachtrij is gezet.",
+  "transcoding.job.reason.sourceMoved":
+    "Het bronbestand is vervangen, verplaatst of verwijderd nadat de taak in de wachtrij is gezet.",
   "transcoding.job.reason.assemblyUnavailable":
     "Alle delen zijn binnen, maar deze Scryer kan ze nog niet samenvoegen tot één bestand.",
   "transcoding.job.reason.assemblyFailed":

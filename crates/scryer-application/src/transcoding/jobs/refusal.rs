@@ -67,6 +67,9 @@ pub const PAUSED_BY_PAUSE_SWITCH: &str = "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH";
 /// `expectedSize` fact holds the size queued and `foundSize` the size found,
 /// when it was read.
 pub const SOURCE_CHANGED: &str = "TRANSCODE_JOB_SOURCE_CHANGED";
+/// A media-file event said the source was replaced, moved or deleted
+/// before the job finished reading it; the job was cancelled.
+pub const SOURCE_MOVED: &str = "TRANSCODE_JOB_SOURCE_MOVED";
 /// A recorded scratch path lies outside Scryer's transcode scratch folder,
 /// so it was not deleted.
 pub const SCRATCH_PATH_OUTSIDE: &str = "TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE";
@@ -120,6 +123,7 @@ pub const ALL: &[&str] = &[
     PAUSED_BY_SCHEDULE,
     PAUSED_BY_PAUSE_SWITCH,
     SOURCE_CHANGED,
+    SOURCE_MOVED,
     SCRATCH_PATH_OUTSIDE,
     WAITING_FOR_SCHEDULE,
     WAITING_FOR_PAUSE_SWITCH,

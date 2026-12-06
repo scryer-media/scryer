@@ -7091,6 +7091,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.sourceUnreadable": "无法读取源文件。",
   "transcoding.job.reason.sourceChanged":
     "任务加入队列后，源文件的大小发生了变化。",
+  "transcoding.job.reason.sourceMoved":
+    "任务加入队列后，源文件已被替换、移动或删除。",
   "transcoding.job.reason.assemblyUnavailable":
     "所有分段均已就绪，但此 Scryer 暂时无法将其合并为一个文件。",
   "transcoding.job.reason.assemblyFailed": "将分段合并为一个文件失败。",

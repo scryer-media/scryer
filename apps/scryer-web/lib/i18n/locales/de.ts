@@ -7634,6 +7634,8 @@ const de: LocaleDictionary = {
     "Die Quelldatei konnte nicht gelesen werden.",
   "transcoding.job.reason.sourceChanged":
     "Die Quelldatei hat ihre Größe geändert, nachdem der Auftrag eingereiht wurde.",
+  "transcoding.job.reason.sourceMoved":
+    "Die Quelldatei wurde ersetzt, verschoben oder gelöscht, nachdem der Auftrag eingereiht wurde.",
   "transcoding.job.reason.assemblyUnavailable":
     "Alle Teile sind da, aber dieser Scryer kann sie noch nicht zu einer Datei zusammenfügen.",
   "transcoding.job.reason.assemblyFailed":

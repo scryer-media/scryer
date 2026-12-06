@@ -7636,6 +7636,8 @@ const it: LocaleDictionary = {
     "Impossibile leggere il file di origine.",
   "transcoding.job.reason.sourceChanged":
     "Il file di origine ha cambiato dimensione dopo che il lavoro è stato accodato.",
+  "transcoding.job.reason.sourceMoved":
+    "Il file di origine è stato sostituito, spostato o eliminato dopo che il lavoro è stato accodato.",
   "transcoding.job.reason.assemblyUnavailable":
     "Tutte le parti sono pronte, ma questo Scryer non può ancora unirle in un unico file.",
   "transcoding.job.reason.assemblyFailed":

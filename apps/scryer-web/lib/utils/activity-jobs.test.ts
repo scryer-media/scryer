@@ -418,6 +418,10 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     "transcoding.job.reason.guardSubtitle",
   );
   assert.equal(
+    jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_MOVED"),
+    "transcoding.job.reason.sourceMoved",
+  );
+  assert.equal(
     jobRunOutcomeKey("TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE"),
     "transcoding.job.reason.waitingForScratchSpace",
   );

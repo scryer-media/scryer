@@ -3092,27 +3092,11 @@ impl AppUseCase {
                 continue;
             }
 
-            let renamed_files = updates
-                .iter()
-                .filter(|u| u.update_type == "created")
-                .count();
-            let domain_updates = updates
-                .iter()
-                .map(|update| match update.update_type {
-                    "deleted" => deleted_media_update(update.path.clone()),
-                    _ => created_media_update(update.path.clone()),
-                })
-                .collect();
             if let Err(error) = self
                 .append_domain_event(new_title_domain_event(
                     actor,
                     &title,
-                    DomainEventPayload::MediaFileRenamed(MediaFileRenamedEventData {
-                        title: title_context_snapshot(&title),
-                        media_updates: domain_updates,
-                        renamed_count: renamed_files as i32,
-                        episode_ids,
-                    }),
+                    media_file_renamed_payload(&title, &updates, episode_ids),
                 ))
                 .await
             {
@@ -8475,4 +8459,30 @@ impl AppUseCase {
             .await;
         Ok(())
     }
+}
+
+/// The renamed event for one title's applied renames: each file's old path
+/// as deleted and its new path as created, in the order they were applied.
+pub(crate) fn media_file_renamed_payload(
+    title: &Title,
+    updates: &[NotificationMediaUpdate],
+    episode_ids: Vec<String>,
+) -> DomainEventPayload {
+    let renamed_files = updates
+        .iter()
+        .filter(|u| u.update_type == "created")
+        .count();
+    let media_updates = updates
+        .iter()
+        .map(|update| match update.update_type {
+            "deleted" => deleted_media_update(update.path.clone()),
+            _ => created_media_update(update.path.clone()),
+        })
+        .collect();
+    DomainEventPayload::MediaFileRenamed(MediaFileRenamedEventData {
+        title: title_context_snapshot(title),
+        media_updates,
+        renamed_count: renamed_files as i32,
+        episode_ids,
+    })
 }

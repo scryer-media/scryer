@@ -1480,6 +1480,319 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
     );
 }
 
+/// A movie title for the media-file events the emitters build.
+fn synthetic_title() -> Title {
+    super::make_due_hydration_title("title-synthetic", scryer_domain::MediaFacet::Movie, 1)
+}
+
+/// A stored media file as the source watch sees it.
+async fn stored_file(f: &Fixture, id: &str) -> TitleMediaFile {
+    f.files
+        .store
+        .lock()
+        .await
+        .iter()
+        .find(|file| file.id == id)
+        .cloned()
+        .expect("a stored file")
+}
+
+/// A source-watch fixture: a running job on `file-a` and a queued one on
+/// `file-c`, with the event log the watch reads.
+struct SourceWatch {
+    f: Fixture,
+    events: Arc<super::MockDomainEventRepo>,
+    running: TranscodeJob,
+    kept: TranscodeJob,
+}
+
+async fn source_watch() -> SourceWatch {
+    let mut f = fixture();
+    let events = Arc::new(super::MockDomainEventRepo::default());
+    f.app.services.events.domain_events = events.clone();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let running = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let kept = f.queue(&f.media_file("file-c").await, &profile).await;
+    assert_eq!(f.job(&running.id).await.state, TranscodeJobState::Running);
+    SourceWatch {
+        f,
+        events,
+        running,
+        kept,
+    }
+}
+
+impl SourceWatch {
+    /// Append `payloads` as the emitters do and run the watch over them.
+    async fn watch(&self, payloads: Vec<scryer_domain::DomainEventPayload>) -> i64 {
+        let title = synthetic_title();
+        let appended = self
+            .events
+            .append_many(
+                payloads
+                    .into_iter()
+                    .map(|payload| {
+                        crate::domain_events::new_title_domain_event(&self.f.admin, &title, payload)
+                    })
+                    .collect(),
+            )
+            .await
+            .expect("appended");
+        let last = appended
+            .last()
+            .map(|event| event.sequence)
+            .expect("a sequence");
+        let read_to = self
+            .f
+            .app
+            .end_transcode_jobs_whose_source_moved(0, Some(last))
+            .await
+            .expect("read");
+        assert_eq!(read_to, last);
+        read_to
+    }
+
+    /// The running job was ended for its source and its worker stopped; the
+    /// queued job on another file is untouched.
+    async fn assert_running_ended(&self) {
+        let job = self.f.job(&self.running.id).await;
+        assert_eq!(job.state, TranscodeJobState::Cancelled);
+        assert_eq!(job.reason.as_deref(), Some(refusal::SOURCE_MOVED));
+        assert_eq!(job.worker_id, None);
+        assert!(
+            self.f
+                .link
+                .stopped
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(_, job_id)| job_id == &self.running.id),
+            "the worker is told to stop"
+        );
+        assert_eq!(
+            self.f.job(&self.kept.id).await.state,
+            TranscodeJobState::Queued
+        );
+    }
+
+    async fn assert_nothing_ended(&self) {
+        assert_eq!(
+            self.f.job(&self.running.id).await.state,
+            TranscodeJobState::Running
+        );
+        assert_eq!(
+            self.f.job(&self.kept.id).await.state,
+            TranscodeJobState::Queued
+        );
+    }
+}
+
+fn upgrade_details<'a>(
+    dest_path: &'a str,
+    episode_ids: &'a [String],
+) -> crate::import::upgrade::UpgradeEventDetails<'a> {
+    crate::import::upgrade::UpgradeEventDetails {
+        new_file_id: "file-a-upgraded",
+        new_size_bytes: 8_000_000,
+        dest_path_string: dest_path,
+        old_score: 10,
+        final_score: 20,
+        episode_ids,
+        import_id: "import-synthetic",
+        source_ref: None,
+    }
+}
+
+#[tokio::test]
+async fn a_job_whose_source_is_deleted_is_cancelled() {
+    let w = source_watch().await;
+    let start =
+        w.f.app
+            .end_transcode_jobs_whose_source_moved(0, None)
+            .await
+            .expect("read");
+    assert_eq!(start, 0, "with nothing in the log nothing is read");
+
+    let file = stored_file(&w.f, "file-a").await;
+    let read_to = w
+        .watch(vec![crate::catalog::workflow::media_file_deleted_payload(
+            &synthetic_title(),
+            &file,
+        )])
+        .await;
+    w.assert_running_ended().await;
+
+    // The same events are not read again.
+    let writes = w.f.jobs.writes();
+    w.f.app
+        .end_transcode_jobs_whose_source_moved(read_to, Some(read_to))
+        .await
+        .expect("read");
+    assert_eq!(w.f.jobs.writes(), writes);
+}
+
+#[tokio::test]
+async fn a_job_whose_source_is_upgraded_to_a_new_path_is_cancelled() {
+    let w = source_watch().await;
+    let file = stored_file(&w.f, "file-a").await;
+    let episodes = Vec::new();
+    // The new file lands beside the old one, which is deleted.
+    let payload = crate::import::upgrade::media_file_upgraded_payload(
+        &synthetic_title(),
+        &file,
+        &upgrade_details("/synthetic-library/file-a.2160p.mkv", &episodes),
+    );
+    w.watch(vec![payload]).await;
+    w.assert_running_ended().await;
+}
+
+#[tokio::test]
+async fn a_job_whose_source_is_upgraded_in_place_is_cancelled() {
+    let w = source_watch().await;
+    let file = stored_file(&w.f, "file-a").await;
+    let episodes = Vec::new();
+    let payload = crate::import::upgrade::media_file_upgraded_payload(
+        &synthetic_title(),
+        &file,
+        &upgrade_details(&file.file_path, &episodes),
+    );
+    let scryer_domain::DomainEventPayload::MediaFileUpgraded(data) = &payload else {
+        panic!("an upgrade event");
+    };
+    assert_eq!(
+        data.media_updates
+            .iter()
+            .map(|update| update.update_type)
+            .collect::<Vec<_>>(),
+        vec![scryer_domain::MediaUpdateType::Modified],
+        "an upgrade in place names the path as modified"
+    );
+    w.watch(vec![payload]).await;
+    w.assert_running_ended().await;
+}
+
+#[tokio::test]
+async fn a_job_whose_source_is_renamed_is_cancelled() {
+    let w = source_watch().await;
+    let file = stored_file(&w.f, "file-a").await;
+    let payload = crate::library_rename::media_file_renamed_payload(
+        &synthetic_title(),
+        &[
+            crate::activity::NotificationMediaUpdate::deleted(file.file_path.clone()),
+            crate::activity::NotificationMediaUpdate::created(
+                "/synthetic-library/Synthetic Film (2024).mkv",
+            ),
+        ],
+        Vec::new(),
+    );
+    w.watch(vec![payload]).await;
+    w.assert_running_ended().await;
+}
+
+#[tokio::test]
+async fn a_rename_onto_a_path_ends_no_job_reading_that_path() {
+    let w = source_watch().await;
+    // Another file renamed to the queued job's path: the created path is
+    // where a file landed, not one a job read before the event.
+    let kept = stored_file(&w.f, "file-c").await;
+    let payload = crate::library_rename::media_file_renamed_payload(
+        &synthetic_title(),
+        &[
+            crate::activity::NotificationMediaUpdate::deleted("/synthetic-library/elsewhere.mkv"),
+            crate::activity::NotificationMediaUpdate::created(kept.file_path.clone()),
+        ],
+        Vec::new(),
+    );
+    w.watch(vec![payload]).await;
+    w.assert_nothing_ended().await;
+}
+
+#[tokio::test]
+async fn a_job_whose_source_is_reassigned_under_a_new_name_is_cancelled() {
+    let w = source_watch().await;
+    let file = stored_file(&w.f, "file-a").await;
+    let kept = stored_file(&w.f, "file-c").await;
+    w.watch(vec![
+        crate::catalog::workflow::media_file_reassigned_payload(
+            &synthetic_title(),
+            &file.id,
+            &file.file_path,
+            "/synthetic-library/file-a - S01E02.mkv",
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        ),
+        // A reassignment that kept the name leaves the file where it was.
+        crate::catalog::workflow::media_file_reassigned_payload(
+            &synthetic_title(),
+            &kept.id,
+            &kept.file_path,
+            &kept.file_path,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        ),
+    ])
+    .await;
+    w.assert_running_ended().await;
+}
+
+#[tokio::test]
+async fn the_source_watch_ends_jobs_page_by_page() {
+    let w = source_watch().await;
+    let file = stored_file(&w.f, "file-a").await;
+    let kept = stored_file(&w.f, "file-c").await;
+    // A first page of renames that name neither job, then the deletion of
+    // the running job's source on the next page.
+    let mut payloads: Vec<_> = (0..500)
+        .map(|n| {
+            crate::library_rename::media_file_renamed_payload(
+                &synthetic_title(),
+                &[
+                    crate::activity::NotificationMediaUpdate::deleted(format!(
+                        "/synthetic-library/other-{n}.mkv"
+                    )),
+                    crate::activity::NotificationMediaUpdate::created(format!(
+                        "/synthetic-library/other-{n} renamed.mkv"
+                    )),
+                ],
+                Vec::new(),
+            )
+        })
+        .collect();
+    payloads.push(crate::catalog::workflow::media_file_deleted_payload(
+        &synthetic_title(),
+        &file,
+    ));
+    let lists = w.events.list_calls.load(AtomicOrdering::SeqCst);
+    w.watch(payloads).await;
+    w.assert_running_ended().await;
+    assert!(
+        w.events.list_calls.load(AtomicOrdering::SeqCst) - lists >= 2,
+        "the log is read in pages"
+    );
+
+    // With the queued job still open a later rename of its file on a fresh
+    // page ends it too.
+    let read_to = w
+        .watch(vec![crate::library_rename::media_file_renamed_payload(
+            &synthetic_title(),
+            &[
+                crate::activity::NotificationMediaUpdate::deleted(kept.file_path.clone()),
+                crate::activity::NotificationMediaUpdate::created("/synthetic-library/c2.mkv"),
+            ],
+            Vec::new(),
+        )])
+        .await;
+    assert!(read_to > 0);
+    assert_eq!(
+        w.f.job(&w.kept.id).await.state,
+        TranscodeJobState::Cancelled
+    );
+}
+
 /// A join that is always there and counts what it is asked to do.
 #[derive(Default)]
 struct CountingAssembler {

@@ -7579,6 +7579,8 @@ const ja: LocaleDictionary = {
     "ソースファイルを読み取れませんでした。",
   "transcoding.job.reason.sourceChanged":
     "ジョブを登録した後にソースファイルのサイズが変わりました。",
+  "transcoding.job.reason.sourceMoved":
+    "ジョブを登録した後にソースファイルが置き換えられたか、移動または削除されました。",
   "transcoding.job.reason.assemblyUnavailable":
     "すべての部分がそろいましたが、この Scryer はまだ 1 つのファイルに結合できません。",
   "transcoding.job.reason.assemblyFailed":

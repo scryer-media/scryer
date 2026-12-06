@@ -539,6 +539,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.sourceSizeOutOfRange",
   TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
   TRANSCODE_JOB_SOURCE_CHANGED: "transcoding.job.reason.sourceChanged",
+  TRANSCODE_JOB_SOURCE_MOVED: "transcoding.job.reason.sourceMoved",
   TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE:
     "transcoding.job.reason.assemblyUnavailable",
   TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",

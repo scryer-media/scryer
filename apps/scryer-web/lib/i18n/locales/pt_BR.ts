@@ -7643,6 +7643,8 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível ler o arquivo de origem.",
   "transcoding.job.reason.sourceChanged":
     "O arquivo de origem mudou de tamanho depois que a tarefa entrou na fila.",
+  "transcoding.job.reason.sourceMoved":
+    "O arquivo de origem foi substituído, movido ou excluído depois que a tarefa entrou na fila.",
   "transcoding.job.reason.assemblyUnavailable":
     "Todas as partes chegaram, mas este Scryer ainda não consegue juntá-las em um único arquivo.",
   "transcoding.job.reason.assemblyFailed":

@@ -4160,6 +4160,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.sourceUnreadable": "無法讀取來源檔案。",
   "transcoding.job.reason.sourceChanged":
     "工作加入佇列後，來源檔案的大小已變更。",
+  "transcoding.job.reason.sourceMoved":
+    "工作加入佇列後，來源檔案已被取代、移動或刪除。",
   "transcoding.job.reason.assemblyUnavailable":
     "所有分段皆已就緒，但此 Scryer 目前還無法將它們合併成一個檔案。",
   "transcoding.job.reason.assemblyFailed": "將分段合併成一個檔案失敗。",

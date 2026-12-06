@@ -2097,6 +2097,8 @@ const ru: LocaleDictionary = {
     "Не удалось прочитать исходный файл.",
   "transcoding.job.reason.sourceChanged":
     "Размер исходного файла изменился после постановки задания в очередь.",
+  "transcoding.job.reason.sourceMoved":
+    "Исходный файл был заменён, перемещён или удалён после постановки задания в очередь.",
   "transcoding.job.reason.assemblyUnavailable":
     "Все части получены, но этот Scryer пока не умеет объединять их в один файл.",
   "transcoding.job.reason.assemblyFailed":

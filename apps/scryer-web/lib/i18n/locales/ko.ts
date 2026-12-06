@@ -7424,6 +7424,8 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceUnreadable": "원본 파일을 읽을 수 없습니다.",
   "transcoding.job.reason.sourceChanged":
     "작업을 대기열에 넣은 뒤 원본 파일의 크기가 바뀌었습니다.",
+  "transcoding.job.reason.sourceMoved":
+    "작업을 대기열에 넣은 뒤 원본 파일이 교체되거나 이동되거나 삭제되었습니다.",
   "transcoding.job.reason.assemblyUnavailable":
     "모든 부분이 준비되었지만 이 Scryer는 아직 하나의 파일로 합칠 수 없습니다.",
   "transcoding.job.reason.assemblyFailed":

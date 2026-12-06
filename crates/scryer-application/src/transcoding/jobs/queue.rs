@@ -25,6 +25,8 @@ use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+mod source_watch;
+
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
     AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
@@ -1330,8 +1332,19 @@ impl AppUseCase {
         }
     }
 
-    /// Run the dispatcher until `stop`.
+    /// Run the dispatcher until `stop`, with the watch that ends a job whose
+    /// source file was replaced, moved or deleted.
     pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
+        let watch = {
+            let app = self.clone();
+            let stop = stop.child_token();
+            tokio::spawn(async move { app.run_transcode_source_watch(stop).await })
+        };
+        self.run_transcode_dispatch_loop(stop).await;
+        watch.abort();
+    }
+
+    async fn run_transcode_dispatch_loop(&self, stop: CancellationToken) {
         let queue = self.transcode_queue();
         loop {
             let wait = match self.transcode_dispatch_pass().await {

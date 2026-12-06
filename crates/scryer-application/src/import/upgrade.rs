@@ -2495,17 +2495,17 @@ async fn remove_old_file_after_verified_upgrade(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-struct UpgradeEventDetails<'a> {
-    new_file_id: &'a str,
-    new_size_bytes: i64,
-    dest_path_string: &'a str,
-    old_score: i32,
-    final_score: i32,
-    episode_ids: &'a [String],
+pub(crate) struct UpgradeEventDetails<'a> {
+    pub(crate) new_file_id: &'a str,
+    pub(crate) new_size_bytes: i64,
+    pub(crate) dest_path_string: &'a str,
+    pub(crate) old_score: i32,
+    pub(crate) final_score: i32,
+    pub(crate) episode_ids: &'a [String],
     /// Identity of the import that caused the upgrade, carried onto the event
     /// exactly as the matching import-complete event records it.
-    import_id: &'a str,
-    source_ref: Option<&'a str>,
+    pub(crate) import_id: &'a str,
+    pub(crate) source_ref: Option<&'a str>,
 }
 
 async fn append_upgrade_event(
@@ -2515,6 +2515,21 @@ async fn append_upgrade_event(
     existing_file: &TitleMediaFile,
     details: UpgradeEventDetails<'_>,
 ) -> AppResult<()> {
+    app.append_domain_event(new_title_domain_event(
+        actor,
+        title,
+        media_file_upgraded_payload(title, existing_file, &details),
+    ))
+    .await
+    .map(|_| ())
+}
+
+/// The upgraded event for `existing_file` replaced as `details` describes.
+pub(crate) fn media_file_upgraded_payload(
+    title: &Title,
+    existing_file: &TitleMediaFile,
+    details: &UpgradeEventDetails<'_>,
+) -> DomainEventPayload {
     let media_updates = upgrade_media_updates(
         (existing_file.file_path != details.dest_path_string)
             .then_some(existing_file.file_path.as_str()),
@@ -2528,25 +2543,19 @@ async fn append_upgrade_event(
     }
     episode_ids.sort();
     episode_ids.dedup();
-    app.append_domain_event(new_title_domain_event(
-        actor,
-        title,
-        DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
-            title: title_context_snapshot(title),
-            media_updates,
-            episode_ids,
-            previous_file_id: Some(existing_file.id.clone()),
-            current_file_id: Some(details.new_file_id.to_string()),
-            old_score: Some(details.old_score),
-            new_score: Some(details.final_score),
-            size_bytes: Some(details.new_size_bytes),
-            import_id: Some(details.import_id.to_string()),
-            source_ref: details.source_ref.map(str::to_string),
-            profile_slot: existing_file.profile_slot.clone(),
-        }),
-    ))
-    .await
-    .map(|_| ())
+    DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
+        title: title_context_snapshot(title),
+        media_updates,
+        episode_ids,
+        previous_file_id: Some(existing_file.id.clone()),
+        current_file_id: Some(details.new_file_id.to_string()),
+        old_score: Some(details.old_score),
+        new_score: Some(details.final_score),
+        size_bytes: Some(details.new_size_bytes),
+        import_id: Some(details.import_id.to_string()),
+        source_ref: details.source_ref.map(str::to_string),
+        profile_slot: existing_file.profile_slot.clone(),
+    })
 }
 
 async fn append_upgrade_recycle_event(
