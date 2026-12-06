@@ -344,23 +344,23 @@ impl MediaServerConnectionRepository for FakeConnections {
     async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
     }
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        Ok(
-            (entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == MAPPED_TITLE)
-                .then(|| MediaServerPlaybackItem {
-                    connection_id: CONNECTION.into(),
-                    entity_kind,
-                    entity_id: entity_id.into(),
-                    provider_item_id: MAPPED_ITEM.into(),
-                    last_seen_at: Utc::now(),
-                })
-                .into_iter()
-                .collect(),
-        )
+        Ok(entities
+            .iter()
+            .filter(|(entity_kind, entity_id)| {
+                *entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == MAPPED_TITLE
+            })
+            .map(|(entity_kind, entity_id)| MediaServerPlaybackItem {
+                connection_id: CONNECTION.into(),
+                entity_kind: *entity_kind,
+                entity_id: entity_id.clone(),
+                provider_item_id: MAPPED_ITEM.into(),
+                last_seen_at: Utc::now(),
+            })
+            .collect())
     }
     async fn replace_playback_items_for_connection(
         &self,

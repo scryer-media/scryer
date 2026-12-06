@@ -14,6 +14,9 @@ use crate::{MediaServerCatalogItem, MediaServerCatalogItemKind};
 const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_hours(24);
 const PLAYBACK_EVENT_SUBSCRIBER: &str = "media-server-playback-refresh";
 const PLAYBACK_EVENT_BATCH_LIMIT: usize = 100;
+/// Titles matched per page of a full scan; the episodes of a page's matched
+/// series are read in one batched statement.
+const PLAYBACK_MAPPING_TITLE_PAGE: usize = 500;
 const PLAYBACK_INCREMENTAL_DELAYS: [Duration; 3] = [
     Duration::from_mins(2),
     Duration::from_mins(5),
@@ -579,49 +582,75 @@ impl AppUseCase {
         let now = Utc::now();
         let mut mappings = Vec::new();
 
-        for title in titles {
-            let kind = catalog_kind_for_title(&title);
-            let matched_item = unique_title_match(&title, kind, catalog);
-            if let Some(item) = matched_item {
-                mappings.push(playback_item(
-                    connection,
-                    MediaServerPlaybackEntityKind::Title,
-                    title.id.clone(),
-                    item.provider_item_id.clone(),
-                    now,
-                ));
+        // Titles are matched a page at a time, and the episodes of a page's
+        // matched series are read in one batched statement.
+        for page in titles.chunks(PLAYBACK_MAPPING_TITLE_PAGE) {
+            let matched = page
+                .iter()
+                .map(|title| {
+                    let kind = catalog_kind_for_title(title);
+                    (title, kind, unique_title_match(title, kind, catalog))
+                })
+                .collect::<Vec<_>>();
+            let series_ids = matched
+                .iter()
+                .filter(|(_, kind, item)| {
+                    *kind == MediaServerCatalogItemKind::Series && item.is_some()
+                })
+                .map(|(title, _, _)| title.id.clone())
+                .collect::<Vec<_>>();
+            let mut episodes_by_title = HashMap::<String, Vec<scryer_domain::Episode>>::new();
+            if !series_ids.is_empty() {
+                for episode in self
+                    .services
+                    .catalog
+                    .shows
+                    .list_episodes_for_titles(&series_ids)
+                    .await?
+                {
+                    episodes_by_title
+                        .entry(episode.title_id.clone())
+                        .or_default()
+                        .push(episode);
+                }
             }
-            if kind != MediaServerCatalogItemKind::Series {
-                continue;
-            }
-            let Some(series_provider_item_id) =
-                matched_item.map(|item| item.provider_item_id.as_str())
-            else {
-                continue;
-            };
-            let mut seasons = SeasonItems::default();
-            for episode in self
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(&title.id)
-                .await?
-            {
-                let Some(provider_episode) =
-                    unique_episode_match(&episode, series_provider_item_id, catalog)
+
+            for (title, kind, matched_item) in matched {
+                if let Some(item) = matched_item {
+                    mappings.push(playback_item(
+                        connection,
+                        MediaServerPlaybackEntityKind::Title,
+                        title.id.clone(),
+                        item.provider_item_id.clone(),
+                        now,
+                    ));
+                }
+                if kind != MediaServerCatalogItemKind::Series {
+                    continue;
+                }
+                let Some(series_provider_item_id) =
+                    matched_item.map(|item| item.provider_item_id.as_str())
                 else {
                     continue;
                 };
-                seasons.record(&episode, provider_episode);
-                mappings.push(playback_item(
-                    connection,
-                    MediaServerPlaybackEntityKind::Episode,
-                    episode.id,
-                    provider_episode.provider_item_id.clone(),
-                    now,
-                ));
+                let mut seasons = SeasonItems::default();
+                for episode in episodes_by_title.remove(&title.id).unwrap_or_default() {
+                    let Some(provider_episode) =
+                        unique_episode_match(&episode, series_provider_item_id, catalog)
+                    else {
+                        continue;
+                    };
+                    seasons.record(&episode, provider_episode);
+                    mappings.push(playback_item(
+                        connection,
+                        MediaServerPlaybackEntityKind::Episode,
+                        episode.id,
+                        provider_episode.provider_item_id.clone(),
+                        now,
+                    ));
+                }
+                seasons.push_into(&mut mappings, connection, now);
             }
-            seasons.push_into(&mut mappings, connection, now);
         }
         Ok(mappings)
     }
@@ -663,12 +692,51 @@ impl AppUseCase {
         let mut mappings = Vec::new();
         let now = Utc::now();
 
-        for title_id in title_ids {
-            let Some(title) = self.services.catalog.titles.get_by_id(&title_id).await? else {
-                continue;
-            };
-            let kind = catalog_kind_for_title(&title);
-            let matched_title = unique_title_match(&title, kind, catalog);
+        // One read for the titles, and one for the stored series items of the
+        // series the catalog no longer matches by itself.
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&title_ids.iter().cloned().collect::<Vec<_>>())
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>();
+        let matched = title_ids
+            .iter()
+            .filter_map(|title_id| titles.get(title_id))
+            .map(|title| {
+                let kind = catalog_kind_for_title(title);
+                (title, kind, unique_title_match(title, kind, catalog))
+            })
+            .collect::<Vec<_>>();
+        let unmatched_series = matched
+            .iter()
+            .filter(|(_, kind, item)| *kind == MediaServerCatalogItemKind::Series && item.is_none())
+            .map(|(title, _, _)| (MediaServerPlaybackEntityKind::Title, title.id.clone()))
+            .collect::<Vec<_>>();
+        let stored_series_items = if unmatched_series.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .integrations
+                .media_server_connections
+                .list_playback_items_for_entities_on_connection(
+                    Some(&connection.id),
+                    &unmatched_series,
+                )
+                .await?
+                .into_iter()
+                .filter(|item| {
+                    item.connection_id == connection.id
+                        && item.entity_kind == MediaServerPlaybackEntityKind::Title
+                })
+                .map(|item| (item.entity_id, item.provider_item_id))
+                .collect::<HashMap<_, _>>()
+        };
+
+        for (title, kind, matched_title) in matched {
             if requested_titles.contains(&title.id)
                 && let Some(item) = matched_title
             {
@@ -685,15 +753,7 @@ impl AppUseCase {
             }
             let series_provider_item_id = match matched_title {
                 Some(item) => Some(item.provider_item_id.clone()),
-                None => self
-                    .services
-                    .integrations
-                    .media_server_connections
-                    .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, &title.id)
-                    .await?
-                    .into_iter()
-                    .find(|item| item.connection_id == connection.id)
-                    .map(|item| item.provider_item_id),
+                None => stored_series_items.get(&title.id).cloned(),
             };
             let Some(series_provider_item_id) = series_provider_item_id else {
                 continue;

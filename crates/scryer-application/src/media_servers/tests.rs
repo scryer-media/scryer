@@ -103,21 +103,6 @@ impl MediaServerConnectionRepository for TestMediaServerConnectionRepository {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        Ok(self
-            .playback_items
-            .lock()
-            .await
-            .iter()
-            .filter(|item| item.entity_kind == entity_kind && item.entity_id == entity_id)
-            .cloned()
-            .collect())
-    }
-
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(MediaServerPlaybackEntityKind, String)],
@@ -1748,11 +1733,17 @@ async fn playback_mapping_upsert_preserves_untouched_items_and_full_replace_remo
         .await
         .expect("incremental upsert");
     let incrementally_refreshed_title = repository
-        .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, "title-1")
+        .list_playback_items_for_entities(&[(
+            MediaServerPlaybackEntityKind::Title,
+            "title-1".to_string(),
+        )])
         .await
         .expect("list incrementally refreshed title mappings");
     let incrementally_refreshed_episode = repository
-        .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Episode, "episode-1")
+        .list_playback_items_for_entities(&[(
+            MediaServerPlaybackEntityKind::Episode,
+            "episode-1".to_string(),
+        )])
         .await
         .expect("list incrementally refreshed episode mappings");
     assert!(incrementally_refreshed_title.contains(&title));
@@ -1764,14 +1755,20 @@ async fn playback_mapping_upsert_preserves_untouched_items_and_full_replace_remo
         .expect("full reconciliation");
     assert_eq!(
         repository
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, "title-1")
+            .list_playback_items_for_entities(&[(
+                MediaServerPlaybackEntityKind::Title,
+                "title-1".to_string()
+            )])
             .await
             .expect("list reconciled mappings"),
         vec![title]
     );
     assert!(
         repository
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Episode, "episode-1")
+            .list_playback_items_for_entities(&[(
+                MediaServerPlaybackEntityKind::Episode,
+                "episode-1".to_string()
+            )])
             .await
             .expect("list stale episode mappings")
             .is_empty()

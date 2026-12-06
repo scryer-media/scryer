@@ -5586,11 +5586,6 @@ pub trait MediaServerConnectionRepository: Send + Sync {
         &self,
         connection: scryer_domain::MediaServerConnection,
     ) -> AppResult<scryer_domain::MediaServerConnection>;
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: scryer_domain::MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
     /// Mappings for provider items, as `(connection id, provider item id)`
     /// pairs: the reverse of [`Self::list_playback_items_for_entities`], used
     /// to place a live session on a Scryer title. A pair with no mapping is
@@ -5602,19 +5597,12 @@ pub trait MediaServerConnectionRepository: Send + Sync {
     ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
         Ok(Vec::new())
     }
+    /// Every connection's mappings for `(kind, id)` pairs, in one batched
+    /// read however many pairs there are.
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
-        let mut items = Vec::new();
-        for (entity_kind, entity_id) in entities {
-            items.extend(
-                self.list_playback_items_for_entity(*entity_kind, entity_id)
-                    .await?,
-            );
-        }
-        Ok(items)
-    }
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
     /// [`Self::list_playback_items_for_entities`], narrowed to one connection
     /// when `connection_id` is given.
     async fn list_playback_items_for_entities_on_connection(

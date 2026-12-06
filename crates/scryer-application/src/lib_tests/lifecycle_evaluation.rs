@@ -3610,14 +3610,6 @@ impl crate::MediaServerConnectionRepository for BadgeMappings {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
-        &self,
-        _: scryer_domain::MediaServerPlaybackEntityKind,
-        _: &str,
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
-        panic!("badges read every subject's items in one batch");
-    }
-
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],

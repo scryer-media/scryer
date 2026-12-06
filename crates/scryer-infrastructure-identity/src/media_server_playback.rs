@@ -566,10 +566,9 @@ mod tests {
             unreachable!("the playback probe never writes")
         }
 
-        async fn list_playback_items_for_entity(
+        async fn list_playback_items_for_entities(
             &self,
-            _: scryer_domain::MediaServerPlaybackEntityKind,
-            _: &str,
+            _: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
         ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
             Ok(Vec::new())
         }

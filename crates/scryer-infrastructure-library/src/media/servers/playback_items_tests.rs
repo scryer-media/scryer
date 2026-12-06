@@ -329,3 +329,187 @@ async fn provider_items_read_back_to_their_mapped_entities_on_their_own_connecti
             .is_empty()
     );
 }
+
+/// Rows sqlite changed on the store's one connection since it opened.
+async fn total_changes(store: &MediaServerConnectionStore) -> i64 {
+    SqlRuntime::fetch_all(
+        store.datastore.read_exec(),
+        "SELECT total_changes() AS changes",
+        &[],
+    )
+    .await
+    .expect("total changes")[0]
+        .i64("changes")
+        .expect("changes column")
+}
+
+/// Every stored row of `connection_id`, in key order.
+async fn stored_rows(
+    store: &MediaServerConnectionStore,
+    connection_id: &str,
+) -> Vec<MediaServerPlaybackItem> {
+    SqlRuntime::fetch_all(
+        store.datastore.read_exec(),
+        "SELECT connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
+           FROM media_server_playback_items
+          WHERE connection_id = {}
+          ORDER BY entity_kind, entity_id",
+        &[SqlArg::Text(connection_id.to_string())],
+    )
+    .await
+    .expect("stored rows")
+    .iter()
+    .map(|row| super::row_to_playback_item(row).expect("row"))
+    .collect()
+}
+
+/// A scan's mapping of every entity on `connection_id`, seen at `seen`.
+fn scan(
+    connection_id: &str,
+    seen: chrono::DateTime<Utc>,
+    provider: impl Fn(usize) -> Option<String>,
+) -> Vec<MediaServerPlaybackItem> {
+    entities()
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, (entity_kind, entity_id))| {
+            provider(index).map(|provider_item_id| MediaServerPlaybackItem {
+                connection_id: connection_id.to_string(),
+                entity_kind,
+                entity_id,
+                provider_item_id,
+                last_seen_at: seen,
+            })
+        })
+        .collect()
+}
+
+fn sorted(mut items: Vec<MediaServerPlaybackItem>) -> Vec<MediaServerPlaybackItem> {
+    items.sort_by(|left, right| {
+        (left.entity_kind.as_str(), &left.entity_id)
+            .cmp(&(right.entity_kind.as_str(), &right.entity_id))
+    });
+    items
+}
+
+#[tokio::test]
+async fn a_rescan_that_maps_what_is_stored_writes_nothing() {
+    let store = store().await;
+    let first = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let later = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+    let mapping = |index: usize| Some(format!("item-{index}"));
+    store
+        .replace_playback_items_for_connection("connection-a", scan("connection-a", first, mapping))
+        .await
+        .expect("first scan");
+    let stored = stored_rows(&store, "connection-a").await;
+    assert_eq!(stored.len(), EPISODES + TITLES + SEASONS);
+
+    let before = total_changes(&store).await;
+    store
+        .replace_playback_items_for_connection("connection-a", scan("connection-a", later, mapping))
+        .await
+        .expect("same scan again");
+    assert_eq!(total_changes(&store).await, before, "no row was written");
+    assert_eq!(
+        stored_rows(&store, "connection-a").await,
+        stored,
+        "unchanged rows keep their stored last_seen_at"
+    );
+
+    // An empty connection stays empty without a write either.
+    store
+        .replace_playback_items_for_connection("connection-b", Vec::new())
+        .await
+        .expect("empty scan");
+    assert_eq!(total_changes(&store).await, before);
+}
+
+#[tokio::test]
+async fn a_changed_rescan_ends_where_the_full_replace_ended_in_one_statement_or_split() {
+    for bind_limit in [None, Some(7)] {
+        let store = store().await;
+        let first = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+        let later = Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap();
+        // Every fifth entity is unmapped at first.
+        let before = |index: usize| (!index.is_multiple_of(5)).then(|| format!("item-{index}"));
+        // Then every third stored row is gone, every fourth names another
+        // item, and the first-scan gaps are mapped.
+        let after = |index: usize| {
+            if index.is_multiple_of(3) && !index.is_multiple_of(5) {
+                None
+            } else if index.is_multiple_of(4) {
+                Some(format!("moved-{index}"))
+            } else {
+                Some(format!("item-{index}"))
+            }
+        };
+        store
+            .replace_playback_items_for_connection(
+                "connection-a",
+                scan("connection-a", first, before),
+            )
+            .await
+            .expect("first scan");
+        let untouched = scan("connection-b", first, before);
+        store
+            .replace_playback_items_for_connection("connection-b", untouched.clone())
+            .await
+            .expect("other connection");
+
+        let _lowered = bind_limit.map(crate::media::id_list_statements::lower_max_binds_for_tests);
+        let wanted = scan("connection-a", later, after);
+        store
+            .replace_playback_items_for_connection("connection-a", wanted.clone())
+            .await
+            .expect("changed scan");
+        drop(_lowered);
+
+        // The full replace left exactly the wanted rows; an unchanged row now
+        // keeps its first-scan time instead of the rescan's.
+        let first_scan = scan("connection-a", first, before);
+        let expected = sorted(
+            wanted
+                .into_iter()
+                .map(|mut item| {
+                    if first_scan.iter().any(|old| {
+                        old.entity_kind == item.entity_kind
+                            && old.entity_id == item.entity_id
+                            && old.provider_item_id == item.provider_item_id
+                    }) {
+                        item.last_seen_at = first;
+                    }
+                    item
+                })
+                .collect(),
+        );
+        assert_eq!(
+            stored_rows(&store, "connection-a").await,
+            expected,
+            "{bind_limit:?}"
+        );
+        assert_eq!(
+            stored_rows(&store, "connection-b").await,
+            sorted(untouched),
+            "{bind_limit:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_replacement_naming_an_entity_twice_is_refused_and_writes_nothing() {
+    let store = store().await;
+    let seen = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let mut items = scan("connection-a", seen, |index| Some(format!("item-{index}")));
+    let mut twice = items[0].clone();
+    twice.provider_item_id = "item-other".to_string();
+    items.push(twice);
+    let before = total_changes(&store).await;
+    assert!(
+        store
+            .replace_playback_items_for_connection("connection-a", items)
+            .await
+            .is_err()
+    );
+    assert_eq!(total_changes(&store).await, before);
+}

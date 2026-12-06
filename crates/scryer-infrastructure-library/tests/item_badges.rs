@@ -178,16 +178,19 @@ impl MediaServerConnectionRepository for Connections {
     async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
     }
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         // No title item is mapped: only season and episode images are in play.
         Ok(self
             .1
             .iter()
-            .filter(|item| item.entity_kind == entity_kind && item.entity_id == entity_id)
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
             .cloned()
             .collect())
     }

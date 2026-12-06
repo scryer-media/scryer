@@ -1084,22 +1084,24 @@ impl MediaServerConnectionRepository for FakeConnections {
     async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
     }
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        Ok((self.mapped
-            && entity_kind == MediaServerPlaybackEntityKind::Title
-            && entity_id == TITLE)
-            .then(|| MediaServerPlaybackItem {
+        Ok(entities
+            .iter()
+            .filter(|(entity_kind, entity_id)| {
+                self.mapped
+                    && *entity_kind == MediaServerPlaybackEntityKind::Title
+                    && entity_id == TITLE
+            })
+            .map(|(entity_kind, entity_id)| MediaServerPlaybackItem {
                 connection_id: PLEX_CONNECTION.into(),
-                entity_kind,
-                entity_id: entity_id.into(),
+                entity_kind: *entity_kind,
+                entity_id: entity_id.clone(),
                 provider_item_id: PLEX_ITEM.into(),
                 last_seen_at: Utc::now(),
             })
-            .into_iter()
             .collect())
     }
     async fn replace_playback_items_for_connection(
@@ -2030,22 +2032,25 @@ impl MediaServerConnectionRepository for ListedConnections {
     async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
     }
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        Ok(self
-            .mapped
-            .filter(|_| entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == TITLE)
-            .map(|(connection_id, item_id)| MediaServerPlaybackItem {
-                connection_id: connection_id.into(),
-                entity_kind,
-                entity_id: entity_id.into(),
-                provider_item_id: item_id.into(),
-                last_seen_at: Utc::now(),
+        Ok(entities
+            .iter()
+            .filter(|(entity_kind, entity_id)| {
+                *entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == TITLE
             })
-            .into_iter()
+            .filter_map(|(entity_kind, entity_id)| {
+                self.mapped
+                    .map(|(connection_id, item_id)| MediaServerPlaybackItem {
+                        connection_id: connection_id.into(),
+                        entity_kind: *entity_kind,
+                        entity_id: entity_id.clone(),
+                        provider_item_id: item_id.into(),
+                        last_seen_at: Utc::now(),
+                    })
+            })
             .collect())
     }
     async fn replace_playback_items_for_connection(
