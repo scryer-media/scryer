@@ -12,9 +12,13 @@
 //! [`executor::ProxySshTranscodeExecutor`] implements it, and
 //! [`remote_ffmpeg::RemoteFfmpeg`] runs ffmpeg on a host.
 
+pub mod dispatch;
 pub mod executor;
+pub mod host_ops;
 pub mod refusal;
 pub mod remote_ffmpeg;
+pub mod run;
+pub mod source_server;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -423,6 +427,8 @@ impl AppUseCase {
             .await?;
         drop(proxy_assignment);
         info!(ssh_host_id = %host.id, "registered an SSH transcode host");
+        // The dispatcher acts on host changes at its next pass: wake it.
+        self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
     }
 
@@ -462,6 +468,7 @@ impl AppUseCase {
             .update_ssh_host(host.clone())
             .await?;
         drop(proxy_assignment);
+        self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
     }
 
@@ -491,6 +498,8 @@ impl AppUseCase {
             .set_ssh_host_enabled(id, enabled, now)
             .await?;
         drop(proxy_assignment);
+        // A host turned off gives its running job back at the next pass.
+        self.ring_transcode_queue();
         host.is_enabled = enabled;
         host.updated_at = now;
         self.transcode_ssh_host_view(host).await
@@ -505,6 +514,7 @@ impl AppUseCase {
             .remove_ssh_host(id)
             .await?;
         info!(ssh_host_id = %id, "removed an SSH transcode host");
+        self.ring_transcode_queue();
         Ok(())
     }
 

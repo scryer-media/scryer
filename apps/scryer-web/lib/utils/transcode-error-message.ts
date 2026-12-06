@@ -123,6 +123,30 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_SHELL_UNSUPPORTED:
     "transcoding.refusal.sshHostShellUnsupported",
   TRANSCODE_SSH_HOST_OS_UNSUPPORTED: "transcoding.refusal.sshHostOsUnsupported",
+  // Running a pass on an SSH host.
+  TRANSCODE_SSH_HOST_RUN_SIDE_WRITE_FAILED:
+    "transcoding.refusal.sshHostRunSideWriteFailed",
+  TRANSCODE_SSH_HOST_RUN_DIR_UNUSABLE:
+    "transcoding.refusal.sshHostRunDirUnusable",
+  TRANSCODE_SSH_HOST_RUN_PID_FILE_UNWRITABLE:
+    "transcoding.refusal.sshHostRunPidFileUnwritable",
+  TRANSCODE_SSH_HOST_RUN_TIMED_OUT: "transcoding.refusal.sshHostRunTimedOut",
+  TRANSCODE_SSH_HOST_HOST_ANSWER_UNREADABLE:
+    "transcoding.refusal.sshHostAnswerUnreadable",
+  TRANSCODE_SSH_HOST_PRIOR_RUN_UNVERIFIED:
+    "transcoding.refusal.sshHostPriorRunUnverified",
+  TRANSCODE_SSH_HOST_PRIOR_RUN_STUCK:
+    "transcoding.refusal.sshHostPriorRunStuck",
+  TRANSCODE_SSH_HOST_SCRATCH_LOW: "transcoding.refusal.sshHostScratchLow",
+  TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
+    "transcoding.refusal.sshHostRunScratchFull",
+  TRANSCODE_SSH_HOST_RUN_STALLED: "transcoding.refusal.sshHostRunStalled",
+  TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE:
+    "transcoding.refusal.sshHostForwardUnavailable",
+  TRANSCODE_SSH_HOST_MAPPED_SOURCE_DIFFERS:
+    "transcoding.refusal.sshHostMappedSourceDiffers",
+  TRANSCODE_SSH_HOST_MAPPED_SOURCE_UNREADABLE:
+    "transcoding.refusal.sshHostMappedSourceUnreadable",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */

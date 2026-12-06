@@ -18,6 +18,7 @@
 //! itself can be added beside it.
 
 pub mod notice;
+pub mod pass_spec;
 pub mod plan;
 mod queue;
 pub mod refusal;

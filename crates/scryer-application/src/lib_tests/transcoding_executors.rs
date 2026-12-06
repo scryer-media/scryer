@@ -641,3 +641,48 @@ async fn probing_an_unknown_ssh_host_is_refused() {
         .expect_err("refused");
     assert_eq!(error.reason(), Some(ssh_refusal::NOT_FOUND));
 }
+
+#[tokio::test]
+async fn changing_an_ssh_host_wakes_the_dispatcher() {
+    let f = fixture().await;
+    let queue = f.app.transcode_queue();
+    let host = f
+        .app
+        .create_transcode_ssh_host(&f.admin, host_input("Box", "transcode-test-tunnel-a"))
+        .await
+        .expect("created")
+        .host;
+    assert!(queue.take_ring().await, "a new host wakes the dispatcher");
+    assert!(!queue.take_ring().await);
+
+    f.app
+        .set_transcode_ssh_host_enabled(&f.admin, &host.id, false)
+        .await
+        .expect("disabled");
+    assert!(
+        queue.take_ring().await,
+        "a host turned off gives its job back at the next pass"
+    );
+
+    f.app
+        .update_transcode_ssh_host(
+            &f.admin,
+            &host.id,
+            host_input("Box", "transcode-test-tunnel-a"),
+        )
+        .await
+        .expect("updated");
+    assert!(
+        queue.take_ring().await,
+        "a changed host wakes the dispatcher"
+    );
+
+    f.app
+        .remove_transcode_ssh_host(&f.admin, &host.id)
+        .await
+        .expect("removed");
+    assert!(
+        queue.take_ring().await,
+        "a removed host wakes the dispatcher"
+    );
+}

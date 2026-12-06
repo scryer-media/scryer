@@ -1976,3 +1976,301 @@ async fn ended_jobs_go_with_history_retention_and_open_ones_stay() {
     assert!(f.app.transcode_job(&f.admin, &ended.id).await.is_err());
     assert_eq!(f.job(&open.id).await.state, TranscodeJobState::Queued);
 }
+
+#[cfg(unix)]
+mod ssh_hosts {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    use scryer_tunnel::test_support::{SshServerDouble, SshServerOptions};
+
+    use super::*;
+    use crate::transcoding::ssh_hosts::TranscodeSshHost;
+    use crate::transcoding::ssh_hosts::dispatch::executor_id;
+    use crate::transcoding::ssh_hosts::executor::tests::{LedgerEntry, OneProxy, proxy_for};
+    use crate::transcoding::ssh_hosts::executor::{SshFfmpegProbe, SshProbeFacts};
+    use crate::transcoding::ssh_hosts::host_ops::PID_FILE_NAME;
+    use crate::transcoding::workers::capabilities::WorkerCodec;
+
+    /// Two segments, progress and a side stream, then a clean exit.
+    const FINISHING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+         printf 'segment zero' > v0000.mkv\n\
+         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+         printf 'segment one!' > v0001.mkv\n\
+         printf 'v0001.mkv,6.0,12.0\\n' >> v.csv\n\
+         printf 'side stream bytes'\n\
+         exit 0";
+
+    /// One segment, then a wait to be ended.
+    const WAITING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+         printf 'segment zero' > v0000.mkv\n\
+         printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+         trap 'kill \"$s\" 2>/dev/null; exit 0' TERM\n\
+         sleep 600 </dev/null >/dev/null 2>&1 &\n\
+         s=$!\n\
+         wait \"$s\"";
+
+    struct Lab {
+        f: Fixture,
+        _server: SshServerDouble,
+        _ledger: LedgerEntry,
+        dir: tempfile::TempDir,
+        host: TranscodeSshHost,
+        assembler: Arc<CountingAssembler>,
+    }
+
+    impl Lab {
+        async fn new(name: &str, ffmpeg_body: &str) -> Self {
+            let lab = Self::build(name, ffmpeg_body, true).await;
+            lab.f.app.transcode_queue().ssh.mark_ready(&lab.host.id);
+            lab
+        }
+
+        /// A host whose SSH server refuses remote forwards, not yet probed.
+        async fn without_forwarding(name: &str, ffmpeg_body: &str) -> Self {
+            Self::build(name, ffmpeg_body, false).await
+        }
+
+        async fn build(name: &str, ffmpeg_body: &str, forwarding: bool) -> Self {
+            let mut f = fixture();
+            let server = SshServerDouble::start(SshServerOptions {
+                allow_exec: true,
+                allow_remote_forwarding: forwarding,
+                ..SshServerOptions::default()
+            })
+            .await;
+            let ledger = LedgerEntry::new(name);
+            let dir = tempfile::tempdir().expect("dir");
+            let scryer_scratch = dir.path().join("scryer-scratch");
+            let host_scratch = dir.path().join("host-scratch");
+            std::fs::create_dir_all(&scryer_scratch).expect("scratch");
+            std::fs::create_dir_all(&host_scratch).expect("host scratch");
+            let ffmpeg = dir.path().join("fake-ffmpeg");
+            std::fs::write(&ffmpeg, format!("#!/bin/sh\n{ffmpeg_body}\n")).expect("ffmpeg");
+            std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod");
+            f.app.services.integrations.proxy_configs =
+                Arc::new(OneProxy(Some(proxy_for(&ledger.0, server.addr()))));
+            f.app.services.config.transcode_scratch = Some(scryer_scratch);
+            let assembler = Arc::new(CountingAssembler::default());
+            f.app.services.config.transcode_assembler = assembler.clone();
+            let now = Utc::now();
+            let host = TranscodeSshHost {
+                id: format!("synthetic-host-{name}"),
+                name: format!("Synthetic {name}"),
+                proxy_config_id: ledger.0.clone(),
+                ffmpeg_path: ffmpeg.to_string_lossy().into_owned(),
+                scratch_dir: host_scratch.to_string_lossy().into_owned(),
+                is_enabled: true,
+                created_at: now,
+                updated_at: now,
+            };
+            let executors = &f.app.services.config.transcode_executors;
+            executors.create_ssh_host(host.clone()).await.expect("host");
+            let svt = PlannedEncoder::SvtAv1.ffmpeg_name().to_string();
+            let probe = SshFfmpegProbe {
+                probed_at: now,
+                reason: None,
+                message: None,
+                facts: SshProbeFacts {
+                    ffmpeg_version: Some(
+                        "ffmpeg version 8.1-synthetic Copyright (c) 2000-2026".to_string(),
+                    ),
+                    capabilities: Some(WorkerCapabilities {
+                        ffmpeg: WorkerFfmpegCapabilities {
+                            encoders: [svt.as_str(), "libopus"]
+                                .into_iter()
+                                .map(|name| WorkerCodec {
+                                    name: name.to_string(),
+                                    ..WorkerCodec::default()
+                                })
+                                .collect(),
+                            // The fake ffmpeg lists no filters or decoders:
+                            // nothing is claimed about them.
+                            unavailable: vec![
+                                crate::transcoding::workers::capabilities::WorkerFfmpegListing::Filters,
+                                crate::transcoding::workers::capabilities::WorkerFfmpegListing::Decoders,
+                            ],
+                            video_encoders: vec![WorkerVideoEncoderDetail {
+                                name: svt,
+                                bit_depths: vec![8, 10],
+                                ..WorkerVideoEncoderDetail::default()
+                            }],
+                            ..WorkerFfmpegCapabilities::default()
+                        },
+                        ..WorkerCapabilities::default()
+                    }),
+                    ..SshProbeFacts::default()
+                },
+            };
+            executors
+                .record_ssh_host_probe(&host.id, &probe)
+                .await
+                .expect("probe kept");
+            Self {
+                f,
+                _server: server,
+                _ledger: ledger,
+                dir,
+                host,
+                assembler,
+            }
+        }
+
+        /// A job on a synthetic source file.
+        async fn job(&self) -> TranscodeJob {
+            let source = self.dir.path().join("source.mkv");
+            let bytes: Vec<u8> = (0..300_000u32).map(|index| (index % 241) as u8).collect();
+            std::fs::write(&source, bytes).expect("source");
+            let profile = self
+                .f
+                .profile("Archive", TranscodeHardware::PreferGpu)
+                .await;
+            let file = self.f.media_file_at("file-ssh", &source).await;
+            self.f.queue(&file, &profile).await
+        }
+
+        /// Only the pid file is left in the host's scratch folder.
+        fn host_scratch_left(&self) -> Vec<String> {
+            let mut left: Vec<String> = std::fs::read_dir(&self.host.scratch_dir)
+                .expect("host scratch")
+                .map(|entry| {
+                    entry
+                        .expect("entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .filter(|name| name != PID_FILE_NAME)
+                .collect();
+            left.sort();
+            left
+        }
+    }
+
+    #[tokio::test]
+    async fn an_ssh_host_runs_a_queued_job_and_its_pieces_reach_the_join() {
+        let lab = Lab::new("done", FINISHING).await;
+        let job = lab.job().await;
+
+        lab.f.pass().await;
+
+        assert_eq!(
+            lab.f.job(&job.id).await.worker_id.as_deref(),
+            Some(executor_id(&lab.host.id).as_str())
+        );
+        wait_until(
+            "the join to be asked for, or the job to leave the host",
+            || async {
+                lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
+                    || lab.f.job(&job.id).await.worker_id.is_none()
+            },
+        )
+        .await;
+        let after = lab.f.job(&job.id).await;
+        assert_eq!(
+            lab.assembler.calls.load(AtomicOrdering::SeqCst),
+            1,
+            "{:?} {:?} {:?}",
+            after.state,
+            after.reason,
+            after.detail
+        );
+        wait_until("the host's run folder to go", || async {
+            lab.host_scratch_left().is_empty()
+        })
+        .await;
+        assert!(
+            Path::new(&lab.host.scratch_dir)
+                .join(PID_FILE_NAME)
+                .exists()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_job_ends_its_ssh_run_and_leaves_nothing_on_the_host() {
+        let lab = Lab::new("cancel", WAITING).await;
+        let job = lab.job().await;
+        lab.f.pass().await;
+        wait_until("the first segment to be kept", || async {
+            lab.f.job(&job.id).await.ledger.pieces.len() == 1
+        })
+        .await;
+
+        lab.f
+            .app
+            .cancel_transcode_job(&lab.f.admin, &job.id)
+            .await
+            .expect("cancelled");
+
+        assert_eq!(lab.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+        wait_until("the host's run to end and be cleaned up", || async {
+            lab.host_scratch_left().is_empty()
+                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+        })
+        .await;
+        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_host_disabled_mid_job_gives_the_job_back_to_the_queue() {
+        let lab = Lab::new("disable", WAITING).await;
+        let job = lab.job().await;
+        lab.f.pass().await;
+        wait_until("the first segment to be kept", || async {
+            lab.f.job(&job.id).await.ledger.pieces.len() == 1
+        })
+        .await;
+
+        lab.f
+            .app
+            .services
+            .config
+            .transcode_executors
+            .set_ssh_host_enabled(&lab.host.id, false, Utc::now())
+            .await
+            .expect("disabled");
+        lab.f.pass().await;
+
+        let requeued = lab.f.job(&job.id).await;
+        assert_eq!(requeued.state, TranscodeJobState::Queued);
+        assert_eq!(requeued.worker_id, None);
+        assert!(requeued.ledger.pieces.is_empty());
+        wait_until("the host's run to end and be cleaned up", || async {
+            lab.host_scratch_left().is_empty()
+                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_host_that_fails_its_probe_is_not_probed_again_at_once() {
+        use crate::transcoding::ssh_hosts::refusal;
+
+        // The probe runs this ffmpeg outside any run folder: it writes nothing.
+        let lab = Lab::without_forwarding("probe-retry", "exit 0").await;
+        let job = lab.job().await;
+        let ssh = &lab.f.app.transcode_queue().ssh;
+
+        lab.f.pass().await;
+        wait_until("the probe to fail", || async {
+            matches!(ssh.probe_state(&lab.host.id), (false, Some(_)))
+        })
+        .await;
+        let failed = ssh.probe_state(&lab.host.id);
+        assert!(
+            refusal::ALL.contains(&failed.1.expect("held")),
+            "{failed:?}"
+        );
+
+        // A pass starts a probe synchronously when it wants one; none is
+        // started before the retry interval has gone by.
+        for _ in 0..3 {
+            lab.f.pass().await;
+            assert_eq!(ssh.probe_state(&lab.host.id), failed);
+        }
+        let held = lab.f.job(&job.id).await;
+        assert_eq!(held.state, TranscodeJobState::Queued);
+        assert_eq!(held.worker_id, None);
+    }
+}

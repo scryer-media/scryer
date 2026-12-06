@@ -641,7 +641,7 @@ impl AppUseCase {
         let live = self.services.config.transcode_worker_connections.live();
         let queue = self.transcode_queue();
         let now = Utc::now();
-        Ok(self
+        let mut views: Vec<TranscodeWorkerView> = self
             .services
             .config
             .transcode_workers
@@ -657,7 +657,9 @@ impl AppUseCase {
                 view.parked_for_failures = parked_for_failures;
                 view
             })
-            .collect())
+            .collect();
+        views.extend(self.transcode_ssh_views_for_dispatch().await?);
+        Ok(views)
     }
 
     /// Register a worker and issue its single-use enrolment token.

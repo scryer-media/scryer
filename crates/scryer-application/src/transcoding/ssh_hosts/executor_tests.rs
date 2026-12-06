@@ -22,7 +22,7 @@ async fn bounded<F: Future>(future: F) -> F::Output {
 }
 
 /// The one proxy configuration the executor can find, if any.
-struct OneProxy(Option<ProxyConfig>);
+pub(crate) struct OneProxy(pub(crate) Option<ProxyConfig>);
 
 #[async_trait]
 impl ProxyConfigRepository for OneProxy {
@@ -74,7 +74,7 @@ impl ProxyConfigRepository for OneProxy {
     }
 }
 
-fn proxy_for(id: &str, addr: std::net::SocketAddr) -> ProxyConfig {
+pub(crate) fn proxy_for(id: &str, addr: std::net::SocketAddr) -> ProxyConfig {
     let mut config = crate::tunnel_proxy::tests::tunnel_config();
     config.id = id.to_string();
     config.base_url = format!("ssh://{addr}");
@@ -97,10 +97,10 @@ fn host(proxy_id: &str, ffmpeg_path: &str, scratch_dir: &str) -> TranscodeSshHos
 
 /// A proxy id no other test uses, so the shared host-key ledger keeps each
 /// test's pin apart; forgotten again when the test's guard drops.
-struct LedgerEntry(String);
+pub(crate) struct LedgerEntry(pub(crate) String);
 
 impl LedgerEntry {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         Self(format!(
             "ssh-executor-test-{name}-{}",
             uuid::Uuid::new_v4().simple()
@@ -122,10 +122,12 @@ mod unix {
     use scryer_tunnel::test_support::{SshServerDouble, SshServerOptions};
 
     use super::*;
+    use crate::transcoding::ssh_hosts::host_ops;
     use crate::transcoding::ssh_hosts::remote_ffmpeg::{
-        RemoteFfmpeg, RemoteFfmpegEnd, RemoteFfmpegOptions,
+        self, RemoteFfmpeg, RemoteFfmpegEnd, RemoteFfmpegOptions, RemoteRun, SideSink,
     };
     use scryer_transcode_link::listings::Listings;
+    use scryer_transcode_link::pass::PassWatch;
 
     /// A temporary folder holding fake ffmpeg scripts and a scratch folder.
     struct Bench {
@@ -755,77 +757,445 @@ libx265 AVOptions:\n\
         .await;
     }
 
-    async fn run(
-        server: &SshServerDouble,
-        ledger: &LedgerEntry,
-        argv: Vec<String>,
-    ) -> RemoteFfmpeg {
-        let session = executor(proxy_for(&ledger.0, server.addr()))
-            .session(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
+    /// A fake ffmpeg that says it started, then waits to be ended: on `TERM`
+    /// it writes `marker` and exits 0. Its wait is a child that does not hold
+    /// the channel's streams.
+    fn waiting_ffmpeg(bench: &Bench, marker: &str) -> String {
+        bench.script(
+            "fake-ffmpeg",
+            &format!(
+                "trap 'kill \"$s\" 2>/dev/null; echo stopped > \"{marker}\"; exit 0' TERM\n\
+                 sleep 600 </dev/null >/dev/null 2>&1 &\n\
+                 s=$!\n\
+                 echo started >&2\n\
+                 wait \"$s\""
+            ),
+        )
+    }
+
+    /// A fake ffmpeg that ignores `TERM`, so only `KILL` ends it.
+    const DEAF_FFMPEG: &str = "trap '' TERM\necho started >&2\nexec sleep 600";
+
+    struct Run {
+        session: SshHostSession,
+        run_dir: String,
+        pid_file: String,
+        side_path: PathBuf,
+        watch: Arc<PassWatch>,
+        quiet: Duration,
+        heartbeat: Duration,
+    }
+
+    impl Run {
+        async fn new(server: &SshServerDouble, ledger: &LedgerEntry, bench: &Bench) -> Self {
+            let session = executor(proxy_for(&ledger.0, server.addr()))
+                .session(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
+                .await
+                .expect("session");
+            let run_dir = bench.scratch().join(".scryer-job-synthetic");
+            std::fs::create_dir_all(&run_dir).expect("run dir");
+            Self {
+                session,
+                run_dir: run_dir.to_string_lossy().into_owned(),
+                pid_file: bench
+                    .scratch()
+                    .join(".scryer-ffmpeg.pid")
+                    .to_string_lossy()
+                    .into_owned(),
+                side_path: bench.dir.path().join("side.mkv"),
+                watch: Arc::new(PassWatch::default()),
+                quiet: remote_ffmpeg::DEFAULT_QUIET,
+                heartbeat: remote_ffmpeg::DEFAULT_HEARTBEAT,
+            }
+        }
+
+        async fn start_with(
+            &self,
+            argv: Vec<String>,
+            writer: Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
+        ) -> Result<RemoteFfmpeg, SshFailure> {
+            bounded(RemoteFfmpeg::start(
+                &self.session,
+                RemoteRun {
+                    run_dir: &self.run_dir,
+                    pid_file: &self.pid_file,
+                    argv: &argv,
+                    grace: Duration::from_secs(1),
+                    quiet: self.quiet,
+                    stop_margin: remote_ffmpeg::CANCEL_MARGIN,
+                },
+                SideSink {
+                    writer,
+                    scan_attachments: false,
+                },
+                Arc::clone(&self.watch),
+                RemoteFfmpegOptions {
+                    heartbeat: self.heartbeat,
+                    ..RemoteFfmpegOptions::default()
+                },
+            ))
             .await
-            .expect("session");
-        bounded(RemoteFfmpeg::start(
-            &session,
-            &argv,
-            RemoteFfmpegOptions::default(),
-        ))
-        .await
-        .expect("start")
+        }
+
+        async fn start(&self, argv: Vec<String>) -> RemoteFfmpeg {
+            let side = tokio::fs::File::create(&self.side_path)
+                .await
+                .expect("side file");
+            self.start_with(argv, Box::new(side)).await.expect("start")
+        }
+    }
+
+    async fn wait_for_line(lines: &mut tokio::sync::mpsc::Receiver<String>, wanted: &str) {
+        loop {
+            let line = bounded(lines.recv()).await.expect("the log ended first");
+            if line == wanted {
+                return;
+            }
+        }
+    }
+
+    fn crc64(bytes: &[u8]) -> u64 {
+        let mut crc = crc_turbo::Digest::new(crc_turbo::CrcAlgorithm::Crc64Nvme);
+        crc.update(bytes);
+        crc.finalize()
     }
 
     #[tokio::test]
-    async fn a_run_delivers_lines_from_both_streams() {
+    async fn a_run_streams_its_side_bytes_and_reads_its_log() {
         let server = exec_server().await;
-        let ledger = LedgerEntry::new("lines");
+        let ledger = LedgerEntry::new("streams");
         let bench = Bench::new();
+        // Bytes a line reader would mangle: line breaks, NUL, high bytes.
+        let source: Vec<u8> = (0..300_000u32)
+            .map(|index| (index.wrapping_mul(31) % 256) as u8)
+            .collect();
+        let source_path = bench.path("side-source.bin");
+        std::fs::write(&source_path, &source).expect("source");
         let ffmpeg = bench.script(
             "fake-ffmpeg",
-            "echo \"argument: $1\"\nprintf 'frame=1\\rframe=2\\n' >&2\necho done",
+            "cat \"$1\"\n\
+             printf 'argument: %s\\n' \"$2\" >&2\n\
+             pwd -P >&2\n\
+             printf 'frame=5\\nout_time_us=1000\\nprogress=continue\\n' >&2\n\
+             echo 'last log line' >&2",
         );
-        let mut running = run(&server, &ledger, vec![ffmpeg, "a b; $(c)".to_string()]).await;
-        let mut stdout = running.take_stdout_lines().expect("stdout");
-        let mut stderr = running.take_stderr_lines().expect("stderr");
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run
+            .start(vec![ffmpeg, source_path, "a b; $(c)".to_string()])
+            .await;
+        let mut lines = running.take_log_lines().expect("lines");
 
         let report = bounded(running.finish()).await;
 
         assert_eq!(report.end, RemoteFfmpegEnd::Finished);
         assert_eq!(report.end.reason(), refusal::RUN_FINISHED);
-        let mut out = Vec::new();
-        while let Some(line) = bounded(stdout.recv()).await {
-            out.push(line);
+        // The side stream arrived byte for byte, and its CRC is the bytes'.
+        let side = std::fs::read(&run.side_path).expect("side");
+        assert_eq!(side, source);
+        assert_eq!(report.side.bytes, source.len() as u64);
+        assert_eq!(report.side.crc64, crc64(&source));
+        assert_eq!(report.side.write_failed, None);
+        assert!(!report.side.cut_short);
+        assert_eq!(
+            run.watch
+                .side_bytes
+                .load(std::sync::atomic::Ordering::Relaxed),
+            source.len() as u64
+        );
+        // The progress block went to the watch, not to the log.
+        assert_eq!(
+            run.watch
+                .progress_advances
+                .load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        let run_dir = std::fs::canonicalize(&run.run_dir)
+            .expect("canonical run dir")
+            .to_string_lossy()
+            .into_owned();
+        let mut log = Vec::new();
+        while let Some(line) = bounded(lines.recv()).await {
+            log.push(line);
         }
-        let mut err = Vec::new();
-        while let Some(line) = bounded(stderr.recv()).await {
-            err.push(line);
-        }
-        // The argument reached the program as one word, untouched by a shell.
-        assert_eq!(out, vec!["argument: a b; $(c)", "done"]);
-        assert_eq!(err, vec!["frame=1", "frame=2"]);
-        assert_eq!(report.stdout.lines, 2);
-        assert_eq!(report.stderr.lines, 2);
-        assert_eq!(report.stdout.dropped_lines, 0);
+        // The argument reached ffmpeg as one word, and ffmpeg ran in the run
+        // folder.
+        assert_eq!(
+            log,
+            vec![
+                "argument: a b; $(c)".to_string(),
+                run_dir.clone(),
+                "last log line".to_string()
+            ]
+        );
+        assert_eq!(report.stderr.lines, 3);
+        assert_eq!(report.stderr.dropped_lines, 0);
+        assert_eq!(
+            report.stderr_tail,
+            format!("argument: a b; $(c)\n{run_dir}\nlast log line\n")
+        );
+        // The pid file names the process, its start and the run folder.
+        let pid_file = std::fs::read_to_string(&run.pid_file).expect("pid file");
+        let recorded: Vec<&str> = pid_file.lines().collect();
+        assert_eq!(recorded.len(), 3, "{pid_file:?}");
+        assert!(recorded[0].parse::<u32>().is_ok(), "{pid_file:?}");
+        assert_ne!(recorded[1], "none", "{pid_file:?}");
+        assert_eq!(recorded[2], run_dir);
+        // Only the pid file was written beside the run folder.
+        let mut scratch = entries(&bench.scratch());
+        scratch.sort();
+        assert_eq!(scratch, vec![".scryer-ffmpeg.pid", ".scryer-job-synthetic"]);
+    }
+
+    /// A server whose closed channels leave their commands running, as sshd
+    /// does without a terminal.
+    async fn lingering_server() -> SshServerDouble {
+        SshServerDouble::start(SshServerOptions {
+            allow_exec: true,
+            allow_remote_forwarding: true,
+            close_kills_command: false,
+            ..SshServerOptions::default()
+        })
+        .await
     }
 
     #[tokio::test]
-    async fn cancelling_a_run_ends_the_remote_process() {
-        let server = exec_server().await;
+    async fn cancelling_a_run_ends_ffmpeg_and_waits_for_its_exit() {
+        let server = lingering_server().await;
         let ledger = LedgerEntry::new("cancel");
         let bench = Bench::new();
-        let ffmpeg = bench.script("fake-ffmpeg", "echo started\nexec sleep 600");
-        let mut running = run(&server, &ledger, vec![ffmpeg]).await;
-        let mut stdout = running.take_stdout_lines().expect("stdout");
-        assert_eq!(bounded(stdout.recv()).await.as_deref(), Some("started"));
+        let marker = bench.path("stopped");
+        let ffmpeg = waiting_ffmpeg(&bench, &marker);
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run.start(vec![ffmpeg]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
 
         running.cancel();
         let report = bounded(running.finish()).await;
 
-        assert_eq!(report.end, RemoteFfmpegEnd::Cancelled);
+        assert_eq!(report.end, RemoteFfmpegEnd::Cancelled { confirmed: true });
         assert_eq!(report.end.reason(), refusal::RUN_CANCELLED);
-        let finished =
-            bounded(server.wait_for_remote(|records| records.finished.first().cloned())).await;
-        assert_ne!(
+        // ffmpeg was sent TERM and had stopped before the run reported.
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("marker"),
+            "stopped\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_closed_channel_ends_ffmpeg_even_when_the_server_does_not() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("closed");
+        let bench = Bench::new();
+        let marker = bench.path("stopped");
+        let ffmpeg = waiting_ffmpeg(&bench, &marker);
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run.start(vec![ffmpeg]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
+
+        // Scryer goes away without a word: the channel closes.
+        drop(running);
+
+        // The supervisor saw its input end, ended ffmpeg, waited for it and
+        // exited as it did.
+        let finished = bounded(server.wait_for_remote(|records| {
+            records
+                .finished
+                .iter()
+                .find(|record| record.command.contains("scryer-run"))
+                .cloned()
+        }))
+        .await;
+        assert_eq!(
             finished.outcome,
             scryer_tunnel::test_support::CommandOutcome::Exited(0)
+        );
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("marker"),
+            "stopped\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_ffmpeg_that_ignores_term_is_killed_after_the_grace() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("deaf");
+        let bench = Bench::new();
+        let ffmpeg = bench.script("fake-ffmpeg", DEAF_FFMPEG);
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run.start(vec![ffmpeg]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
+
+        running.cancel();
+        let report = bounded(running.finish()).await;
+
+        assert_eq!(report.end, RemoteFfmpegEnd::Cancelled { confirmed: true });
+        // ffmpeg died of KILL, and the supervisor passed the signal on.
+        let finished = bounded(server.wait_for_remote(|records| {
+            records
+                .finished
+                .iter()
+                .find(|record| record.command.contains("scryer-run"))
+                .cloned()
+        }))
+        .await;
+        assert_eq!(
+            finished.outcome,
+            scryer_tunnel::test_support::CommandOutcome::Signalled(9)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_supervisor_that_hears_nothing_ends_ffmpeg() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("quiet");
+        let bench = Bench::new();
+        let marker = bench.path("stopped");
+        let ffmpeg = waiting_ffmpeg(&bench, &marker);
+        let mut run = Run::new(&server, &ledger, &bench).await;
+        // One line as the run starts, then none: the channel stays open and
+        // nothing cancels the run.
+        run.heartbeat = Duration::from_secs(24 * 60 * 60);
+        run.quiet = Duration::from_secs(2);
+        let mut running = run.start(vec![ffmpeg]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
+
+        let report = bounded(running.finish()).await;
+
+        // The host ended ffmpeg with TERM, and the run ended as ffmpeg did.
+        assert_eq!(report.end, RemoteFfmpegEnd::Finished);
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("marker"),
+            "stopped\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn heartbeats_keep_a_run_going_past_the_quiet_limit() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("heard");
+        let bench = Bench::new();
+        // Ended by TERM this would end as a signal, not as status 0.
+        let ffmpeg = bench.script("fake-ffmpeg", "echo started >&2\nsleep 5");
+        let mut run = Run::new(&server, &ledger, &bench).await;
+        run.heartbeat = Duration::from_millis(50);
+        run.quiet = Duration::from_secs(2);
+        let running = run.start(vec![ffmpeg]).await;
+
+        let report = bounded(running.finish()).await;
+
+        assert_eq!(report.end, RemoteFfmpegEnd::Finished);
+    }
+
+    /// A side writer whose every write fails.
+    struct FailingWriter;
+
+    impl tokio::io::AsyncWrite for FailingWriter {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+            _buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::task::Poll::Ready(Err(std::io::ErrorKind::StorageFull.into()))
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_side_stream_that_cannot_be_written_stops_the_run() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("sidefail");
+        let bench = Bench::new();
+        let marker = bench.path("stopped");
+        let ffmpeg = bench.script(
+            "fake-ffmpeg",
+            &format!(
+                "printf 'side bytes'\n\
+                 trap 'kill \"$s\" 2>/dev/null; echo stopped > \"{marker}\"; exit 0' TERM\n\
+                 sleep 600 </dev/null >/dev/null 2>&1 &\n\
+                 s=$!\n\
+                 wait \"$s\""
+            ),
+        );
+        let run = Run::new(&server, &ledger, &bench).await;
+        let running = run
+            .start_with(vec![ffmpeg], Box::new(FailingWriter))
+            .await
+            .expect("start");
+
+        let report = bounded(running.finish()).await;
+
+        assert_eq!(
+            report.end,
+            RemoteFfmpegEnd::SideWriteFailed {
+                kind: std::io::ErrorKind::StorageFull,
+                confirmed: true
+            }
+        );
+        assert_eq!(report.end.reason(), refusal::RUN_SIDE_WRITE_FAILED);
+        assert_eq!(
+            report.side.write_failed,
+            Some(std::io::ErrorKind::StorageFull)
+        );
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("marker"),
+            "stopped\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_run_folder_that_cannot_be_entered_is_typed() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("nodir");
+        let bench = Bench::new();
+        let marker = bench.path("ran");
+        let ffmpeg = bench.script("fake-ffmpeg", &format!("echo ran > \"{marker}\""));
+        let mut run = Run::new(&server, &ledger, &bench).await;
+        run.run_dir = bench.path("missing-run-dir");
+
+        let report = bounded(run.start(vec![ffmpeg]).await.finish()).await;
+
+        assert_eq!(report.end.reason(), refusal::RUN_DIR_UNUSABLE);
+        assert!(!Path::new(&marker).exists());
+    }
+
+    #[tokio::test]
+    async fn a_pid_file_that_cannot_be_written_ends_ffmpeg_at_once() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("nopid");
+        let bench = Bench::new();
+        let ffmpeg = bench.script("fake-ffmpeg", DEAF_FFMPEG);
+        let mut run = Run::new(&server, &ledger, &bench).await;
+        run.pid_file = bench.path("missing-folder/.scryer-ffmpeg.pid");
+
+        let report = bounded(run.start(vec![ffmpeg]).await.finish()).await;
+
+        assert_eq!(report.end.reason(), refusal::RUN_PID_FILE_UNWRITABLE);
+        assert!(
+            matches!(
+                &report.end,
+                RemoteFfmpegEnd::Failed(SshFailure {
+                    kind: SshFailureKind::ExitStatus {
+                        code: remote_ffmpeg::EXIT_PID_FILE
+                    },
+                    ..
+                })
+            ),
+            "{report:?}"
         );
     }
 
@@ -835,7 +1205,8 @@ libx265 AVOptions:\n\
         let ledger = LedgerEntry::new("runstatus");
         let bench = Bench::new();
         let ffmpeg = bench.script("fake-ffmpeg", "exit 4");
-        let running = run(&server, &ledger, vec![ffmpeg]).await;
+        let run = Run::new(&server, &ledger, &bench).await;
+        let running = run.start(vec![ffmpeg]).await;
 
         let report = bounded(running.finish()).await;
 
@@ -856,7 +1227,8 @@ libx265 AVOptions:\n\
         let ledger = LedgerEntry::new("runsignal");
         let bench = Bench::new();
         let ffmpeg = bench.script("fake-ffmpeg", "kill -TERM $$");
-        let running = run(&server, &ledger, vec![ffmpeg]).await;
+        let run = Run::new(&server, &ledger, &bench).await;
+        let running = run.start(vec![ffmpeg]).await;
 
         let report = bounded(running.finish()).await;
 
@@ -875,10 +1247,12 @@ libx265 AVOptions:\n\
         let server = exec_server().await;
         let ledger = LedgerEntry::new("dropped");
         let bench = Bench::new();
-        let ffmpeg = bench.script("fake-ffmpeg", "echo started\nexec sleep 600");
-        let mut running = run(&server, &ledger, vec![ffmpeg]).await;
-        let mut stdout = running.take_stdout_lines().expect("stdout");
-        assert_eq!(bounded(stdout.recv()).await.as_deref(), Some("started"));
+        let marker = bench.path("stopped");
+        let ffmpeg = waiting_ffmpeg(&bench, &marker);
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run.start(vec![ffmpeg]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
 
         server.drop_connections();
         let report = bounded(running.finish()).await;
@@ -894,19 +1268,14 @@ libx265 AVOptions:\n\
     async fn a_refused_run_is_typed() {
         let server = SshServerDouble::start(SshServerOptions::default()).await;
         let ledger = LedgerEntry::new("runrefused");
-        let session = executor(proxy_for(&ledger.0, server.addr()))
-            .session(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
-            .await
-            .expect("session");
+        let bench = Bench::new();
+        let run = Run::new(&server, &ledger, &bench).await;
 
-        let failure = bounded(RemoteFfmpeg::start(
-            &session,
-            &["ffmpeg".to_string()],
-            RemoteFfmpegOptions::default(),
-        ))
-        .await
-        .err()
-        .expect("refused");
+        let failure = run
+            .start_with(vec!["ffmpeg".to_string()], Box::new(tokio::io::sink()))
+            .await
+            .err()
+            .expect("refused");
 
         assert_eq!(failure.kind, SshFailureKind::ExecRefused);
         assert_eq!(failure.reason(), refusal::EXEC_REFUSED);
@@ -948,6 +1317,865 @@ libx265 AVOptions:\n\
             }),
         )
         .await;
+    }
+
+    async fn plain_session(server: &SshServerDouble, ledger: &LedgerEntry) -> SshHostSession {
+        executor(proxy_for(&ledger.0, server.addr()))
+            .session(&host(&ledger.0, "ffmpeg", "/synthetic/scratch"))
+            .await
+            .expect("session")
+    }
+
+    #[tokio::test]
+    async fn a_prior_run_still_going_is_tied_to_its_pid_file_and_ended() {
+        let server = lingering_server().await;
+        let ledger = LedgerEntry::new("prior");
+        let bench = Bench::new();
+        let marker = bench.path("stopped");
+        let ffmpeg = waiting_ffmpeg(&bench, &marker);
+        let run = Run::new(&server, &ledger, &bench).await;
+        let mut running = run.start(vec![ffmpeg.clone()]).await;
+        let mut lines = running.take_log_lines().expect("lines");
+        wait_for_line(&mut lines, "started").await;
+        let checker = plain_session(&server, &ledger).await;
+
+        // Another ffmpeg path does not tie the process to the run: it is left
+        // alone.
+        let other = bounded(host_ops::end_prior_run(
+            &checker,
+            &run.pid_file,
+            &bench.path("another-ffmpeg"),
+            Duration::from_secs(1),
+        ))
+        .await
+        .expect("prior run");
+        assert_eq!(other, host_ops::PriorRun::Unverified);
+        assert_eq!(other.reason(), Some(refusal::PRIOR_RUN_UNVERIFIED));
+        assert!(!Path::new(&marker).exists());
+
+        // The run's own ffmpeg path, pid, start and folder tie it: it is ended.
+        let prior = bounded(host_ops::end_prior_run(
+            &checker,
+            &run.pid_file,
+            &ffmpeg,
+            Duration::from_secs(1),
+        ))
+        .await
+        .expect("prior run");
+        assert_eq!(prior, host_ops::PriorRun::Ended);
+        assert!(prior.clear());
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("marker"),
+            "stopped\n"
+        );
+        let report = bounded(running.finish()).await;
+        assert_eq!(report.end, RemoteFfmpegEnd::Finished);
+
+        // Once it is gone, the same pid file reads as clear.
+        let after = bounded(host_ops::end_prior_run(
+            &checker,
+            &run.pid_file,
+            &ffmpeg,
+            Duration::from_secs(1),
+        ))
+        .await
+        .expect("prior run");
+        assert_eq!(after, host_ops::PriorRun::Clear);
+        // The pid file is kept; it is never removed.
+        assert!(Path::new(&run.pid_file).exists());
+    }
+
+    #[tokio::test]
+    async fn a_pid_file_that_cannot_be_trusted_is_never_acted_on() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("untrusted");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+        let pid_file = bench.path("pid");
+        let ffmpeg = bench.path("fake-ffmpeg");
+        let check = async |contents: Option<&str>| {
+            match contents {
+                Some(contents) => std::fs::write(&pid_file, contents).expect("pid file"),
+                None => {
+                    let _ = std::fs::remove_file(&pid_file);
+                }
+            }
+            host_ops::end_prior_run(&session, &pid_file, &ffmpeg, Duration::from_secs(1)).await
+        };
+        // A process this test started and owns.
+        let mut own = tokio::process::Command::new("sleep")
+            .arg("600")
+            .kill_on_drop(true)
+            .spawn()
+            .expect("spawn");
+        let own_pid = own.id().expect("pid");
+
+        assert_eq!(
+            bounded(check(None)).await.expect("no file"),
+            host_ops::PriorRun::Clear
+        );
+        assert_eq!(
+            bounded(check(Some("not a pid\nx\n/\n")))
+                .await
+                .expect("garbage"),
+            host_ops::PriorRun::Unverified
+        );
+        assert_eq!(
+            bounded(check(Some(""))).await.expect("empty"),
+            host_ops::PriorRun::Unverified
+        );
+        // A live process whose start was never recorded is left alone.
+        assert_eq!(
+            bounded(check(Some(&format!("{own_pid}\nnone\n/\n"))))
+                .await
+                .expect("no token"),
+            host_ops::PriorRun::Unverified
+        );
+        // A live process that started at another time is not the run's: the
+        // pid was reused.
+        assert_eq!(
+            bounded(check(Some(&format!("{own_pid}\n0\n/\n"))))
+                .await
+                .expect("other start"),
+            host_ops::PriorRun::Clear
+        );
+        // The process was never signalled.
+        assert!(own.try_wait().expect("try wait").is_none());
+        own.kill().await.expect("kill own sleep");
+    }
+
+    #[tokio::test]
+    async fn the_scratch_space_is_read_from_df() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("df");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+
+        let space = bounded(host_ops::scratch_space(
+            &session,
+            &bench.scratch().to_string_lossy(),
+        ))
+        .await
+        .expect("df");
+
+        assert!(space.total_bytes > 0);
+        assert!(space.free_bytes <= space.total_bytes);
+        let missing = bounded(host_ops::scratch_space(&session, &bench.path("missing")))
+            .await
+            .expect_err("missing folder");
+        assert_eq!(missing, host_ops::HostStepError::Unreadable);
+    }
+
+    #[tokio::test]
+    async fn only_the_pass_files_are_removed_and_only_an_empty_run_folder() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("cleanup");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+        let run_dir = host_ops::run_dir(&bench.scratch().to_string_lossy(), "job-1").expect("dir");
+
+        let listed = bounded(host_ops::prepare_run_dir(&session, &run_dir))
+            .await
+            .expect("prepare");
+        assert!(listed.is_empty());
+        for name in ["v.csv", "v0000.mkv", "v0001.mkv", "operator.mkv"] {
+            std::fs::write(Path::new(&run_dir).join(name), name).expect("file");
+        }
+        let mut listed = bounded(host_ops::prepare_run_dir(&session, &run_dir))
+            .await
+            .expect("prepare again");
+        listed.sort();
+        assert_eq!(listed, ["operator.mkv", "v.csv", "v0000.mkv", "v0001.mkv"]);
+
+        assert_eq!(
+            bounded(host_ops::read_segment_list(&session, &run_dir))
+                .await
+                .expect("list")
+                .as_deref(),
+            Some("v.csv")
+        );
+        bounded(host_ops::remove_pass_files(&session, &run_dir, &listed))
+            .await
+            .expect("remove");
+
+        // A file the pass does not write stays, and so does its folder.
+        assert_eq!(entries(Path::new(&run_dir)), vec!["operator.mkv"]);
+        assert!(
+            !bounded(host_ops::remove_run_dir(&session, &run_dir))
+                .await
+                .expect("rmdir")
+        );
+        assert!(Path::new(&run_dir).is_dir());
+        assert_eq!(
+            bounded(host_ops::read_segment_list(&session, &run_dir))
+                .await
+                .expect("no list"),
+            None
+        );
+        std::fs::remove_file(Path::new(&run_dir).join("operator.mkv")).expect("test cleanup");
+        assert!(
+            bounded(host_ops::remove_run_dir(&session, &run_dir))
+                .await
+                .expect("rmdir")
+        );
+        assert!(!Path::new(&run_dir).exists());
+        // Nothing to remove sends no command.
+        let before = server.remote_records().exec_commands.len();
+        bounded(host_ops::remove_pass_files(
+            &session,
+            &run_dir,
+            &["operator.mkv".to_string()],
+        ))
+        .await
+        .expect("nothing");
+        assert_eq!(server.remote_records().exec_commands.len(), before);
+    }
+
+    #[tokio::test]
+    async fn a_pulled_file_arrives_byte_for_byte() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("pull");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+        let run_dir = bench.scratch();
+        let bytes: Vec<u8> = (0..200_000u32).map(|index| (index % 251) as u8).collect();
+        std::fs::write(run_dir.join("v0000.mkv"), &bytes).expect("segment");
+
+        let mut pulled = Vec::new();
+        let stats = bounded(host_ops::pull_file(
+            &session,
+            &run_dir.to_string_lossy(),
+            "v0000.mkv",
+            &mut pulled,
+        ))
+        .await
+        .expect("pull");
+
+        assert_eq!(pulled, bytes);
+        assert_eq!(stats.bytes, bytes.len() as u64);
+        assert_eq!(stats.crc64, crc64(&bytes));
+        let missing = bounded(host_ops::pull_file(
+            &session,
+            &run_dir.to_string_lossy(),
+            "v0001.mkv",
+            &mut Vec::new(),
+        ))
+        .await;
+        assert!(missing.is_err());
+    }
+
+    fn proof_of(path: &str) -> crate::transcoding::storage_mappings::MappedSource {
+        let mut file = std::fs::File::open(path).expect("open");
+        let size = file.metadata().expect("size").len();
+        let sample = scryer_disk::sample_reader(&mut file, size).expect("sample");
+        crate::transcoding::storage_mappings::MappedSource {
+            host_path: path.to_string(),
+            size_bytes: sample.size_bytes,
+            sample_bytes: sample.sample_bytes,
+            sample_blake3: *blake3::Hash::from_hex(&sample.sample_blake3)
+                .expect("hex")
+                .as_bytes(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mapped_source_is_checked_against_its_proof() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("mapped");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+        let large = bench.path("large.mkv");
+        let big: Vec<u8> = (0..(2 * 1024 * 1024 + 4096u32))
+            .map(|index| (index % 253) as u8)
+            .collect();
+        std::fs::write(&large, &big).expect("large");
+        let small = bench.path("small.mkv");
+        std::fs::write(&small, b"a small synthetic source").expect("small");
+
+        let large_proof = proof_of(&large);
+        let small_proof = proof_of(&small);
+        let before = server.remote_records().exec_commands.len();
+        assert_eq!(
+            bounded(host_ops::check_mapped_source(&session, &large_proof)).await,
+            host_ops::MappedCheck::Matches
+        );
+        // The size, then the first and the last window: three commands.
+        assert_eq!(server.remote_records().exec_commands.len() - before, 3);
+        assert_eq!(
+            bounded(host_ops::check_mapped_source(&session, &small_proof)).await,
+            host_ops::MappedCheck::Matches
+        );
+
+        // The last window changed on the host.
+        let mut changed = big.clone();
+        *changed.last_mut().expect("byte") ^= 0xff;
+        std::fs::write(&large, &changed).expect("change");
+        assert_eq!(
+            bounded(host_ops::check_mapped_source(&session, &large_proof)).await,
+            host_ops::MappedCheck::Differs
+        );
+        // Another size is told by the first command alone.
+        std::fs::write(&large, &big[..big.len() - 1]).expect("shorten");
+        let before = server.remote_records().exec_commands.len();
+        assert_eq!(
+            bounded(host_ops::check_mapped_source(&session, &large_proof)).await,
+            host_ops::MappedCheck::Differs
+        );
+        assert_eq!(server.remote_records().exec_commands.len() - before, 1);
+        std::fs::remove_file(&large).expect("test cleanup");
+        let gone = bounded(host_ops::check_mapped_source(&session, &large_proof)).await;
+        assert_eq!(gone, host_ops::MappedCheck::Unreadable);
+        assert_eq!(gone.reason(), Some(refusal::MAPPED_SOURCE_UNREADABLE));
+    }
+
+    mod passes {
+        use std::sync::Mutex;
+
+        use async_trait::async_trait;
+        use tokio::sync::{Notify, watch};
+
+        use super::*;
+        use crate::transcoding::jobs::plan::{
+            PassRate, PassVideo, PlannedBitDepth, PlannedEncoder, PlannedSourceFormat, PlannedTrack,
+        };
+        use crate::transcoding::jobs::{
+            TranscodePass, TranscodePassOutcome, TranscodePiece, TranscodeSourceMode, pass_spec,
+        };
+        use crate::transcoding::ssh_hosts::run::{
+            SshPass, SshPassLimits, SshPassResult, SshPassSink, run_ssh_pass,
+        };
+
+        const JOB: &str = "synthetic-job";
+        const VERSION: &str = "ffmpeg version 8.1-synthetic Copyright (c) 2000-2026";
+
+        fn spec() -> scryer_transcode_command::PassSpec {
+            pass_spec::pass_spec(&TranscodePass {
+                source_format: PlannedSourceFormat::Matroska,
+                video: Some(PassVideo {
+                    encoder: PlannedEncoder::SvtAv1,
+                    rate: PassRate::Crf { value: 30 },
+                    preset: None,
+                    film_grain: None,
+                    key_interval: Some(240),
+                    colour: None,
+                    hdr: None,
+                    bit_depth: PlannedBitDepth::Ten,
+                    stream: Some(0),
+                }),
+                tracks: vec![PlannedTrack::copy(1)],
+                attachments: false,
+                stream_ids: Default::default(),
+            })
+        }
+
+        /// Takes every piece and keeps a note of what the run reported.
+        #[derive(Default)]
+        struct Sink {
+            pieces: Mutex<Vec<TranscodePiece>>,
+            progress: Mutex<Vec<u64>>,
+            piece_kept: Notify,
+        }
+
+        #[async_trait]
+        impl SshPassSink for Sink {
+            async fn read_progress(&self, done: u64) {
+                self.progress.lock().expect("progress").push(done);
+            }
+            async fn record_piece(&self, piece: TranscodePiece) -> bool {
+                self.pieces.lock().expect("pieces").push(piece);
+                self.piece_kept.notify_one();
+                true
+            }
+            async fn scratch_room(&self) -> bool {
+                true
+            }
+        }
+
+        /// A fake ffmpeg that reads its input (over the forward with curl, or
+        /// the mapped file), writes `input` to `seen`, then `body`.
+        fn fake(bench: &Bench, seen: &str, body: &str) -> String {
+            bench.script(
+                "fake-ffmpeg",
+                &format!(
+                    "input=\nprev=\n\
+                     for a in \"$@\"; do [ \"$prev\" = \"-i\" ] && input=$a; prev=$a; done\n\
+                     printf '%s\\n' \"$input\" > \"{seen}\"\n\
+                     case \"$input\" in\n\
+                       http*) curl -sf -o /dev/null \"$input\" || exit 3 ;;\n\
+                       *) cat \"${{input#file:}}\" > /dev/null || exit 3 ;;\n\
+                     esac\n\
+                     {body}"
+                ),
+            )
+        }
+
+        /// Two segments, progress and a side stream, then a clean exit.
+        const FINISHING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+             printf 'segment zero' > v0000.mkv\n\
+             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+             printf 'segment one!' > v0001.mkv\n\
+             printf 'v0001.mkv,6.0,12.0\\n' >> v.csv\n\
+             printf 'frame=2\\nout_time_us=2000000\\nprogress=end\\n' >&2\n\
+             printf 'side stream bytes'\n\
+             exit 0";
+
+        /// One segment, then a wait to be ended.
+        const WAITING: &str = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+             printf 'segment zero' > v0000.mkv\n\
+             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+             trap 'kill \"$s\" 2>/dev/null; exit 0' TERM\n\
+             sleep 600 </dev/null >/dev/null 2>&1 &\n\
+             s=$!\n\
+             wait \"$s\"";
+
+        struct Case {
+            server: SshServerDouble,
+            _ledger: LedgerEntry,
+            bench: Bench,
+            source: String,
+            seen: String,
+        }
+
+        impl Case {
+            async fn new(name: &str) -> Self {
+                let server = exec_server().await;
+                let ledger = LedgerEntry::new(name);
+                let bench = Bench::new();
+                let source = bench.path("source.mkv");
+                let bytes: Vec<u8> = (0..300_000u32).map(|index| (index % 241) as u8).collect();
+                std::fs::write(&source, bytes).expect("source");
+                let seen = bench.path("seen");
+                Self {
+                    server,
+                    _ledger: ledger,
+                    bench,
+                    source,
+                    seen,
+                }
+            }
+
+            fn host(&self, ffmpeg: &str) -> TranscodeSshHost {
+                host(
+                    &self._ledger.0,
+                    ffmpeg,
+                    &self.bench.scratch().to_string_lossy(),
+                )
+            }
+
+            fn pieces_dir(&self) -> PathBuf {
+                self.bench.dir.path().join("pieces")
+            }
+
+            async fn run(
+                &self,
+                ffmpeg: &str,
+                mapped: Option<&crate::transcoding::storage_mappings::MappedSource>,
+                limits: SshPassLimits,
+                sink: &Sink,
+                cancel: watch::Receiver<bool>,
+            ) -> SshPassResult {
+                let session = plain_session(&self.server, &self._ledger).await;
+                self.run_on(&session, ffmpeg, mapped, limits, sink, cancel)
+                    .await
+            }
+
+            async fn run_on(
+                &self,
+                session: &SshHostSession,
+                ffmpeg: &str,
+                mapped: Option<&crate::transcoding::storage_mappings::MappedSource>,
+                limits: SshPassLimits,
+                sink: &Sink,
+                cancel: watch::Receiver<bool>,
+            ) -> SshPassResult {
+                let host = self.host(ffmpeg);
+                let spec = spec();
+                let pieces_dir = self.pieces_dir();
+                bounded(run_ssh_pass(
+                    session,
+                    SshPass {
+                        host: &host,
+                        job_id: JOB,
+                        run: 1,
+                        spec: &spec,
+                        source_path: Path::new(&self.source),
+                        source_size: 300_000,
+                        mapped,
+                        pieces_dir: &pieces_dir,
+                        ffmpeg_version: Some(VERSION),
+                        capabilities: None,
+                    },
+                    limits,
+                    sink,
+                    cancel,
+                ))
+                .await
+            }
+
+            /// Only the host's pid file is left in its scratch folder.
+            fn host_scratch_is_clean(&self) {
+                let mut left = entries(&self.bench.scratch());
+                left.retain(|name| name != host_ops::PID_FILE_NAME);
+                assert!(left.is_empty(), "left on the host: {left:?}");
+            }
+
+            /// The piece files are exactly the recorded pieces.
+            fn pieces_are_the_recorded_ones(&self, sink: &Sink) {
+                let mut recorded: Vec<String> = sink
+                    .pieces
+                    .lock()
+                    .expect("pieces")
+                    .iter()
+                    .map(|piece| {
+                        Path::new(&piece.path)
+                            .file_name()
+                            .expect("name")
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect();
+                recorded.sort();
+                let mut on_disk = if self.pieces_dir().exists() {
+                    entries(&self.pieces_dir())
+                } else {
+                    Vec::new()
+                };
+                on_disk.sort();
+                assert_eq!(on_disk, recorded);
+            }
+        }
+
+        fn limits() -> SshPassLimits {
+            SshPassLimits {
+                grace: Duration::from_secs(1),
+                poll: Duration::from_millis(100),
+                ..SshPassLimits::default()
+            }
+        }
+
+        fn never_cancelled() -> watch::Receiver<bool> {
+            let (sender, receiver) = watch::channel(false);
+            std::mem::forget(sender);
+            receiver
+        }
+
+        #[tokio::test]
+        async fn a_pass_over_the_forward_brings_every_piece_back_and_leaves_nothing() {
+            let case = Case::new("pass-forward").await;
+            let ffmpeg = fake(&case.bench, &case.seen, FINISHING);
+            let sink = Sink::default();
+
+            let result = case
+                .run(&ffmpeg, None, limits(), &sink, never_cancelled())
+                .await;
+
+            assert_eq!(result.end.outcome, TranscodePassOutcome::Done, "{result:?}");
+            assert_eq!(result.hold, None);
+            let used = result.end.source.expect("source use");
+            assert_eq!(used.mode, TranscodeSourceMode::Link);
+            assert_eq!(used.fallback, None);
+            let seen = std::fs::read_to_string(&case.seen).expect("seen");
+            assert!(seen.starts_with("http://127.0.0.1:"), "{seen}");
+
+            let mut pieces = sink.pieces.lock().expect("pieces").clone();
+            pieces.sort_by_key(|piece| piece.segment);
+            let expected: [(Option<u32>, &[u8]); 3] = [
+                (None, b"side stream bytes"),
+                (Some(0), b"segment zero"),
+                (Some(1), b"segment one!"),
+            ];
+            assert_eq!(pieces.len(), expected.len());
+            for (piece, (segment, bytes)) in pieces.iter().zip(expected) {
+                assert_eq!(piece.segment, segment);
+                assert_eq!(piece.run, 1);
+                assert_eq!(piece.size, bytes.len() as u64);
+                assert_eq!(piece.crc, crc64(bytes));
+                assert_eq!(std::fs::read(&piece.path).expect("piece"), bytes);
+            }
+            case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_mapped_source_that_matches_is_read_on_the_host() {
+            let case = Case::new("pass-mapped").await;
+            let ffmpeg = fake(&case.bench, &case.seen, FINISHING);
+            let sink = Sink::default();
+            let proof = proof_of(&case.source);
+
+            let result = case
+                .run(&ffmpeg, Some(&proof), limits(), &sink, never_cancelled())
+                .await;
+
+            assert_eq!(result.end.outcome, TranscodePassOutcome::Done, "{result:?}");
+            let used = result.end.source.expect("source use");
+            assert_eq!(used.mode, TranscodeSourceMode::Mapped);
+            assert_eq!(
+                std::fs::read_to_string(&case.seen).expect("seen"),
+                format!("file:{}\n", case.source)
+            );
+            assert_eq!(sink.pieces.lock().expect("pieces").len(), 3);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_mapped_source_that_differs_falls_back_to_the_forward_with_a_code() {
+            let case = Case::new("pass-differs").await;
+            let ffmpeg = fake(&case.bench, &case.seen, FINISHING);
+            let sink = Sink::default();
+            let mut proof = proof_of(&case.source);
+            proof.sample_blake3[0] ^= 0xff;
+
+            let result = case
+                .run(&ffmpeg, Some(&proof), limits(), &sink, never_cancelled())
+                .await;
+
+            assert_eq!(result.end.outcome, TranscodePassOutcome::Done, "{result:?}");
+            let used = result.end.source.expect("source use");
+            assert_eq!(used.mode, TranscodeSourceMode::Link);
+            assert_eq!(
+                used.fallback.as_deref(),
+                Some(refusal::MAPPED_SOURCE_DIFFERS)
+            );
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_cancelled_pass_ends_ffmpeg_and_removes_what_it_left() {
+            let case = Case::new("pass-cancel").await;
+            let ffmpeg = fake(&case.bench, &case.seen, WAITING);
+            let sink = Sink::default();
+            let (cancel, cancelled) = watch::channel(false);
+
+            let run = case.run(&ffmpeg, None, limits(), &sink, cancelled);
+            let stop = async {
+                bounded(sink.piece_kept.notified()).await;
+                cancel.send_replace(true);
+            };
+            let (result, ()) = tokio::join!(run, stop);
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::Cancelled,
+                "{result:?}"
+            );
+            assert_eq!(result.hold, None);
+            // The segment kept before the cancel is the job's to keep or drop.
+            assert_eq!(sink.pieces.lock().expect("pieces").len(), 1);
+            case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_pass_that_does_no_work_is_stopped_as_stalled() {
+            let case = Case::new("pass-stall").await;
+            let ffmpeg = case.bench.script(
+                "fake-ffmpeg",
+                "trap 'kill \"$s\" 2>/dev/null; exit 0' TERM\n\
+                 sleep 600 </dev/null >/dev/null 2>&1 &\n\
+                 s=$!\n\
+                 wait \"$s\"",
+            );
+            let sink = Sink::default();
+            let limits = SshPassLimits {
+                stall: Duration::from_secs(1),
+                ..limits()
+            };
+
+            let result = case
+                .run(&ffmpeg, None, limits, &sink, never_cancelled())
+                .await;
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::Failed,
+                "{result:?}"
+            );
+            assert_eq!(result.end.code, refusal::RUN_STALLED);
+            assert!(sink.pieces.lock().expect("pieces").is_empty());
+            case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        /// A relay in front of the server that can stop carrying bytes both
+        /// ways while its sockets stay open.
+        struct Relay {
+            addr: std::net::SocketAddr,
+            frozen: watch::Sender<bool>,
+        }
+
+        impl Relay {
+            async fn start(target: std::net::SocketAddr) -> Self {
+                let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+                    .await
+                    .expect("relay bind");
+                let addr = listener.local_addr().expect("relay address");
+                let (frozen, thawed) = watch::channel(false);
+                tokio::spawn(async move {
+                    while let Ok((inbound, _)) = listener.accept().await {
+                        let Ok(outbound) = tokio::net::TcpStream::connect(target).await else {
+                            return;
+                        };
+                        let (from_client, to_client) = inbound.into_split();
+                        let (from_server, to_server) = outbound.into_split();
+                        tokio::spawn(Self::carry(from_client, to_server, thawed.clone()));
+                        tokio::spawn(Self::carry(from_server, to_client, thawed.clone()));
+                    }
+                });
+                Self { addr, frozen }
+            }
+
+            fn freeze(&self) {
+                self.frozen.send_replace(true);
+            }
+
+            async fn carry(
+                mut from: tokio::net::tcp::OwnedReadHalf,
+                mut to: tokio::net::tcp::OwnedWriteHalf,
+                mut frozen: watch::Receiver<bool>,
+            ) {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut buffer = vec![0u8; 64 * 1024];
+                loop {
+                    let read = match from.read(&mut buffer).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(read) => read,
+                    };
+                    if frozen.wait_for(|frozen| !*frozen).await.is_err() {
+                        // The test is over; hold the sockets until dropped.
+                        std::future::pending::<()>().await;
+                    }
+                    if to.write_all(&buffer[..read]).await.is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+
+        #[tokio::test]
+        async fn a_connection_that_stops_carrying_bytes_is_lost_and_the_host_ends_ffmpeg() {
+            let case = Case::new("pass-frozen").await;
+            let relay = Relay::start(case.server.addr()).await;
+            let marker = case.bench.path("stopped");
+            // One segment, then progress for as long as it runs, so the pass
+            // never stalls while the connection carries it.
+            let ffmpeg = fake(
+                &case.bench,
+                &case.seen,
+                &format!(
+                    "printf 'segment zero' > v0000.mkv\n\
+                     printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+                     trap 'echo stopped > \"{marker}\"; exit 0' TERM\n\
+                     i=0\n\
+                     while :; do\n\
+                       i=$((i + 1))\n\
+                       printf 'frame=%s\\nout_time_us=%s000000\\nprogress=continue\\n' \"$i\" \"$i\" >&2\n\
+                       sleep 0.1\n\
+                     done"
+                ),
+            );
+            let sink = Sink::default();
+            let limits = SshPassLimits {
+                stall: Duration::from_secs(2),
+                stop_margin: Duration::from_secs(1),
+                heartbeat: Duration::from_millis(50),
+                quiet: Duration::from_secs(5),
+                ..limits()
+            };
+            let session = executor(proxy_for(&case._ledger.0, relay.addr))
+                .session(&case.host(&ffmpeg))
+                .await
+                .expect("session");
+
+            let run = case.run_on(&session, &ffmpeg, None, limits, &sink, never_cancelled());
+            let freeze = async {
+                bounded(sink.piece_kept.notified()).await;
+                relay.freeze();
+            };
+            let (result, ()) = tokio::join!(run, freeze);
+
+            // The pass stalled and the host never reported the stop: the
+            // connection is what went, so the job is not charged with the run.
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::NotHeld,
+                "{result:?}"
+            );
+            assert_eq!(result.end.code, refusal::CONNECTION_LOST);
+            let hold = result.hold.expect("a hold");
+            assert!(hold.until_probe);
+            assert_eq!(hold.reason, refusal::CONNECTION_LOST);
+            assert!(result.end.detail.contains("the host stopped answering"));
+            case.pieces_are_the_recorded_ones(&sink);
+
+            // Nothing reached the host after the freeze, yet its supervisor
+            // ended ffmpeg once it had heard nothing for the quiet limit.
+            let finished = bounded(case.server.wait_for_remote(|records| {
+                records
+                    .finished
+                    .iter()
+                    .find(|record| record.command.contains("scryer-run"))
+                    .cloned()
+            }))
+            .await;
+            assert_eq!(
+                finished.outcome,
+                scryer_tunnel::test_support::CommandOutcome::Exited(0)
+            );
+            assert_eq!(
+                std::fs::read_to_string(&marker).expect("marker"),
+                "stopped\n"
+            );
+        }
+
+        #[tokio::test]
+        async fn an_ffmpeg_that_fails_before_any_work_holds_the_host_for_a_probe() {
+            let case = Case::new("pass-early").await;
+            let ffmpeg = case
+                .bench
+                .script("fake-ffmpeg", "echo 'Unrecognized option' >&2\nexit 8");
+            let sink = Sink::default();
+
+            let result = case
+                .run(&ffmpeg, None, limits(), &sink, never_cancelled())
+                .await;
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::Failed,
+                "{result:?}"
+            );
+            let hold = result.hold.expect("a hold");
+            assert!(hold.until_probe);
+            assert_eq!(hold.reason, refusal::FFMPEG_EXITED_NON_ZERO);
+            assert!(result.end.detail.contains("Unrecognized option"));
+            case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_host_short_of_scratch_runs_nothing_and_is_held_with_its_facts() {
+            let case = Case::new("pass-low").await;
+            let ffmpeg = fake(&case.bench, &case.seen, FINISHING);
+            let sink = Sink::default();
+            let limits = SshPassLimits {
+                scratch_floor: u64::MAX,
+                ..limits()
+            };
+
+            let result = case
+                .run(&ffmpeg, None, limits, &sink, never_cancelled())
+                .await;
+
+            assert_eq!(result.end.outcome, TranscodePassOutcome::NotHeld);
+            assert_eq!(result.end.code, refusal::SCRATCH_LOW);
+            let hold = result.hold.expect("a hold");
+            assert!(!hold.until_probe);
+            let names: Vec<&str> = hold.facts.iter().map(|fact| fact.key).collect();
+            assert_eq!(names, [refusal::FREE_BYTES_FACT, refusal::FLOOR_BYTES_FACT]);
+            assert!(!Path::new(&case.seen).exists(), "ffmpeg ran");
+            case.host_scratch_is_clean();
+        }
     }
 }
 

@@ -91,6 +91,39 @@ pub const RUN_CANCELLED: &str = "TRANSCODE_SSH_HOST_RUN_CANCELLED";
 /// Not a refusal: a remote ffmpeg run exited with status 0. Listed so every
 /// way a run ends has a code.
 pub const RUN_FINISHED: &str = "TRANSCODE_SSH_HOST_RUN_FINISHED";
+/// Writing the stream a remote ffmpeg sent back failed on Scryer's side, so
+/// the run was stopped.
+pub const RUN_SIDE_WRITE_FAILED: &str = "TRANSCODE_SSH_HOST_RUN_SIDE_WRITE_FAILED";
+/// The run folder on the host could not be entered.
+pub const RUN_DIR_UNUSABLE: &str = "TRANSCODE_SSH_HOST_RUN_DIR_UNUSABLE";
+/// The pid file on the host could not be written, so ffmpeg was ended
+/// before it did any work.
+pub const RUN_PID_FILE_UNWRITABLE: &str = "TRANSCODE_SSH_HOST_RUN_PID_FILE_UNWRITABLE";
+/// A command on the host did not finish within its time bound.
+pub const RUN_TIMED_OUT: &str = "TRANSCODE_SSH_HOST_RUN_TIMED_OUT";
+/// A command on the host gave an answer that could not be read.
+pub const HOST_ANSWER_UNREADABLE: &str = "TRANSCODE_SSH_HOST_HOST_ANSWER_UNREADABLE";
+/// A process still runs under the pid an earlier run recorded and cannot be
+/// tied to that run, so it was left alone and no run starts on the host.
+pub const PRIOR_RUN_UNVERIFIED: &str = "TRANSCODE_SSH_HOST_PRIOR_RUN_UNVERIFIED";
+/// An earlier run's ffmpeg is still running on the host and did not end.
+pub const PRIOR_RUN_STUCK: &str = "TRANSCODE_SSH_HOST_PRIOR_RUN_STUCK";
+/// The host's scratch folder has less free space than a run needs. The job
+/// waits.
+pub const SCRATCH_LOW: &str = "TRANSCODE_SSH_HOST_SCRATCH_LOW";
+/// The host's scratch folder fell below the free-space floor during a run,
+/// so the run was stopped.
+pub const RUN_SCRATCH_FULL: &str = "TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL";
+/// A remote ffmpeg made no progress for too long and was stopped.
+pub const RUN_STALLED: &str = "TRANSCODE_SSH_HOST_RUN_STALLED";
+/// The host could not reach the source through the SSH connection.
+pub const FORWARD_UNAVAILABLE: &str = "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE";
+/// The mapped source on the host is not the file Scryer holds, so the pass
+/// read the source through the SSH connection instead.
+pub const MAPPED_SOURCE_DIFFERS: &str = "TRANSCODE_SSH_HOST_MAPPED_SOURCE_DIFFERS";
+/// The mapped source could not be read on the host, so the pass read the
+/// source through the SSH connection instead.
+pub const MAPPED_SOURCE_UNREADABLE: &str = "TRANSCODE_SSH_HOST_MAPPED_SOURCE_UNREADABLE";
 
 /// Every reason owned by SSH transcode hosts.
 pub const ALL: &[&str] = &[
@@ -130,6 +163,19 @@ pub const ALL: &[&str] = &[
     HOST_OS_UNSUPPORTED,
     RUN_CANCELLED,
     RUN_FINISHED,
+    RUN_SIDE_WRITE_FAILED,
+    RUN_DIR_UNUSABLE,
+    RUN_PID_FILE_UNWRITABLE,
+    RUN_TIMED_OUT,
+    HOST_ANSWER_UNREADABLE,
+    PRIOR_RUN_UNVERIFIED,
+    PRIOR_RUN_STUCK,
+    SCRATCH_LOW,
+    RUN_SCRATCH_FULL,
+    RUN_STALLED,
+    FORWARD_UNAVAILABLE,
+    MAPPED_SOURCE_DIFFERS,
+    MAPPED_SOURCE_UNREADABLE,
 ];
 
 /// The most SSH hosts an instance may hold.
@@ -146,9 +192,18 @@ pub const SIGNAL_FACT: &str = "signal";
 pub const MAX_OUTPUT_BYTES_FACT: &str = "maxOutputBytes";
 /// How long a probe may take, in seconds.
 pub const TIMEOUT_SECONDS_FACT: &str = "timeoutSeconds";
+/// The free bytes in a host's scratch folder.
+pub const FREE_BYTES_FACT: &str = "freeBytes";
+/// The free bytes a host's scratch folder must keep.
+pub const FLOOR_BYTES_FACT: &str = "floorBytes";
+/// How long a run went without progress, in seconds.
+pub const STALL_SECONDS_FACT: &str = "stallSeconds";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
+    FREE_BYTES_FACT,
+    FLOOR_BYTES_FACT,
+    STALL_SECONDS_FACT,
     MAX_SSH_HOSTS_FACT,
     MAX_NAME_CHARS_FACT,
     MAX_PATH_CHARS_FACT,

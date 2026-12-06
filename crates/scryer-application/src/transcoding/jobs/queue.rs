@@ -14,6 +14,7 @@
 //! [`TranscodeQueue::proofs`], and the next round starts the job with it. A
 //! worker's status takes the proof for its job the same way before it locks.
 
+use crate::transcoding::ssh_hosts::dispatch as ssh_dispatch;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -71,6 +72,8 @@ pub struct TranscodeQueue {
     /// Each worker's failed passes since its last good one, by worker id.
     /// Kept in memory: a restart, a new check-in or a good pass clears it.
     failing: std::sync::Mutex<HashMap<String, FailStreak>>,
+    /// The SSH hosts' runs, holds and probes.
+    pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
     /// Holds each proof read open until a test lets it go.
     #[cfg(test)]
     proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
@@ -110,6 +113,14 @@ impl TranscodeQueue {
     /// none is lost.
     pub fn ring(&self) {
         self.wake.notify_one();
+    }
+
+    /// Whether a ring is waiting for the dispatcher; takes it.
+    #[cfg(test)]
+    pub(crate) async fn take_ring(&self) -> bool {
+        tokio::time::timeout(StdDuration::ZERO, self.wake.notified())
+            .await
+            .is_ok()
     }
 
     fn proof_cell(&self, key: &ProofKey) -> Arc<tokio::sync::OnceCell<TranscodeMappedChoice>> {
@@ -503,6 +514,14 @@ fn run_status_of(state: TranscodeJobState) -> JobRunStatus {
 
 /// Whether the dispatcher may give a worker a job, apart from what the job
 /// needs of it.
+/// The executor a dispatcher id names: an SSH host or a worker.
+fn executor_ref(executor: &str) -> ExecutorRef {
+    match ssh_dispatch::host_of(executor) {
+        Some(host_id) => ExecutorRef::SshHost(host_id.to_string()),
+        None => ExecutorRef::Worker(executor.to_string()),
+    }
+}
+
 fn worker_eligible(view: &TranscodeWorkerView) -> bool {
     view.connected
         && view.takes_jobs
@@ -637,7 +656,7 @@ async fn remove_scratch_file(scratch: Option<&Path>, job_id: &str, path: &str) {
 }
 
 impl AppUseCase {
-    fn transcode_scratch(&self) -> Option<&Path> {
+    pub(crate) fn transcode_scratch(&self) -> Option<&Path> {
         self.services.config.transcode_scratch.as_deref()
     }
 
@@ -1103,6 +1122,19 @@ impl AppUseCase {
         }
     }
 
+    /// Tell the executor running a job to stop it: a worker over its link, an
+    /// SSH host's run here.
+    fn stop_transcode_job_on(&self, executor: &str, job_id: &str) {
+        match ssh_dispatch::host_of(executor) {
+            Some(host_id) => self.transcode_queue().ssh.stop(host_id, job_id),
+            None => self
+                .services
+                .config
+                .transcode_worker_connections
+                .stop_transcode_job(executor, job_id),
+        }
+    }
+
     /// Take a job off its worker and put it back in the queue, keeping its
     /// place. Its pieces go: the next run starts over.
     async fn requeue_transcode_job(
@@ -1116,10 +1148,7 @@ impl AppUseCase {
         };
         let worker = job.worker_id.take();
         if tell_worker && let Some(worker) = &worker {
-            self.services
-                .config
-                .transcode_worker_connections
-                .stop_transcode_job(worker, &job.id);
+            self.stop_transcode_job_on(worker, &job.id);
         }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Queued;
@@ -1157,10 +1186,7 @@ impl AppUseCase {
         };
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
-            self.services
-                .config
-                .transcode_worker_connections
-                .stop_transcode_job(worker, &job.id);
+            self.stop_transcode_job_on(worker, &job.id);
         }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         if let Some(output) = job.output_path.take() {
@@ -1261,10 +1287,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
-            self.services
-                .config
-                .transcode_worker_connections
-                .stop_transcode_job(worker, &job.id);
+            self.stop_transcode_job_on(worker, &job.id);
         }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Paused;
@@ -1439,9 +1462,17 @@ impl AppUseCase {
                     let gone = worker.is_none_or(|view| {
                         view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
                     });
+                    let ssh_run_lost = job.worker_id.as_deref().is_some_and(|executor| {
+                        ssh_dispatch::host_of(executor)
+                            .is_some_and(|host_id| !queue.ssh.runs(host_id, &job.id))
+                    });
                     if gone {
                         info!(job_id = %job.id, "a transcode job's worker was removed or revoked; it goes back to the queue");
                         self.requeue_transcode_job(&mut state, &job.id, true)
+                            .await?;
+                    } else if ssh_run_lost {
+                        info!(job_id = %job.id, "a transcode job's SSH run is no longer held by this Scryer; it goes back to the queue");
+                        self.requeue_transcode_job(&mut state, &job.id, false)
                             .await?;
                     } else if !allowance.allowed {
                         let reason = match allowance.blocked_by {
@@ -1671,7 +1702,7 @@ impl AppUseCase {
                 source_path,
             } = wanted;
             let mappings = match self
-                .transcode_storage_mappings_for(&ExecutorRef::Worker(worker_id.clone()))
+                .transcode_storage_mappings_for(&executor_ref(&worker_id))
                 .await
             {
                 Ok(mappings) => mappings,
@@ -1753,7 +1784,9 @@ impl AppUseCase {
             .await;
         }
         info!(job_id = %job_id, worker_id = %view.worker.id, run = start.run, "gave a transcode job to a worker");
-        if !self
+        if let Some(host_id) = ssh_dispatch::host_of(&view.worker.id) {
+            self.start_ssh_transcode_job(host_id, start);
+        } else if !self
             .services
             .config
             .transcode_worker_connections
@@ -1772,6 +1805,15 @@ impl AppUseCase {
         worker_id: &str,
         job: &TranscodeJob,
     ) -> AppResult<Option<TranscodePass>> {
+        if let Some(host_id) = ssh_dispatch::host_of(worker_id) {
+            let queue = self.transcode_queue();
+            let depths = queue.encoder_depths(worker_id).unwrap_or_default();
+            return Ok(queue.ssh.check_in(host_id).and_then(|check_in| {
+                plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
+                    .map(|encoder| worker_pass(&job.plan, encoder))
+                    .filter(|pass| pass.read_by(&check_in))
+            }));
+        }
         let Some(worker) = self
             .services
             .config

@@ -73,6 +73,26 @@ const SHELL_NOT_FOUND: u32 = 127;
 /// The exit status a POSIX shell gives a command it found and cannot run.
 const SHELL_NOT_EXECUTABLE: u32 = 126;
 
+/// Runs its arguments at the lowest CPU priority when the host has `nice`,
+/// and as they are otherwise. Every short command Scryer sends a host goes
+/// through it, as the pass's ffmpeg does through the supervisor: a transcode
+/// host is often a shared machine.
+pub const NICE_SCRIPT: &str =
+    r#"if command -v nice >/dev/null 2>&1; then exec nice -n 19 "$@"; fi; exec "$@""#;
+
+/// `argv` run through [`NICE_SCRIPT`]; every value stays a positional
+/// parameter.
+pub(crate) fn niced(argv: &[String]) -> Vec<String> {
+    let mut command = vec![
+        "sh".to_string(),
+        "-c".to_string(),
+        NICE_SCRIPT.to_string(),
+        "scryer-nice".to_string(),
+    ];
+    command.extend(argv.iter().cloned());
+    command
+}
+
 /// A task that is aborted when its handle is dropped, so nothing a probe or a
 /// run started outlives it.
 pub(crate) struct AbortOnDrop<T>(JoinHandle<T>);
@@ -859,7 +879,7 @@ async fn run_listing(
     limit: Duration,
 ) -> Option<ListingRun> {
     let deadline = tokio::time::Instant::now() + limit;
-    let mut command = tokio::time::timeout_at(deadline, provider.exec(&argv))
+    let mut command = tokio::time::timeout_at(deadline, provider.exec(&niced(&argv)))
         .await
         .ok()?
         .ok()?;
@@ -1070,12 +1090,12 @@ fn is_probe_file(path: &str, stem: &str) -> bool {
 }
 
 /// What a short command printed and how it ended.
-struct Captured {
-    stdout: Vec<u8>,
-    exit: RemoteExit,
+pub(super) struct Captured {
+    pub(super) stdout: Vec<u8>,
+    pub(super) exit: RemoteExit,
 }
 
-enum CaptureError {
+pub(super) enum CaptureError {
     /// A stream went past the bound; the command was ended.
     TooLarge,
     Failed(SshFailure),
@@ -1089,13 +1109,13 @@ enum ReadError {
 
 /// Run a short command and keep its standard output, reading standard
 /// output and standard error on separate tasks, each up to `max_bytes`.
-async fn capture(
+pub(super) async fn capture(
     provider: &SshTunnelProvider,
     argv: &[String],
     max_bytes: usize,
 ) -> Result<Captured, CaptureError> {
     let mut command = provider
-        .exec(argv)
+        .exec(&niced(argv))
         .await
         .map_err(|error| CaptureError::Failed(classify_tunnel_error(&error)))?;
     // No input: end standard input at once.
@@ -1167,4 +1187,4 @@ async fn read_bounded(
 
 #[cfg(test)]
 #[path = "executor_tests.rs"]
-mod tests;
+pub(crate) mod tests;
