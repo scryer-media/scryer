@@ -90,8 +90,8 @@ act on each quality profile’s files separately:
   the whole-title evaluation matches, apart from any one quality profile.
 - **Per-quality-profile heads** are decided by each quality profile’s own
   evaluation: `delete_files`, `delete_season_files`, `delete_episode_files`,
-  `search`, `set_quality_profile`, `fetch_subtitles` and its season and
-  episode forms.
+  `search`, `set_quality_profile`, `fetch_subtitles`, `transcode_keep`,
+  `transcode_replace`, and their season and episode forms.
 - `input.quality_profile` limits a rule to one quality profile:
   `input.quality_profile.name == "Ultra-HD"` and
   `not input.quality_profile.main` (see
