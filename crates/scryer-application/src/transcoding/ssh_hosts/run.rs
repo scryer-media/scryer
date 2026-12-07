@@ -211,7 +211,7 @@ pub fn forward_unavailable(failure: &SshFailure) -> HostHold {
 /// Where a forward listens on the host.
 pub(crate) const FORWARD_ADDRESS: &str = "127.0.0.1";
 
-fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> TranscodeSourceUse {
+pub(crate) fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> TranscodeSourceUse {
     TranscodeSourceUse {
         mode,
         fallback: fallback.map(str::to_string),
@@ -262,7 +262,11 @@ fn scratch_low(space: host_ops::HostSpace, floor: u64) -> HostHold {
     }
 }
 
-fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshPassResult {
+pub(crate) fn simple_end(
+    outcome: TranscodePassOutcome,
+    code: &str,
+    detail: String,
+) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
             outcome,
@@ -283,7 +287,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
 
 /// The context ffmpeg's command is resolved against: the host's listings
 /// where the last probe read them, and nothing claimed where it did not.
-fn pass_context<'a>(
+pub(crate) fn pass_context<'a>(
     input: Input<'a>,
     capabilities: Option<&'a WorkerCapabilities>,
     devices: &'a std::collections::HashMap<String, String>,
@@ -315,14 +319,14 @@ fn pass_context<'a>(
 
 /// The names the host's listings hold.
 #[derive(Default)]
-struct ListedNames {
+pub(crate) struct ListedNames {
     filters: Vec<String>,
     decoders: Vec<String>,
     encoders: Vec<String>,
 }
 
 impl ListedNames {
-    fn of(capabilities: Option<&WorkerCapabilities>) -> Self {
+    pub(crate) fn of(capabilities: Option<&WorkerCapabilities>) -> Self {
         let Some(caps) = capabilities else {
             return Self::default();
         };
@@ -348,7 +352,7 @@ impl ListedNames {
 const CHECK_URL: &str = "http://127.0.0.1:1/source.mkv";
 
 /// Wait until Scryer's scratch has room. `false` when cancelled first.
-async fn wait_for_room(sink: &dyn SshPassSink, stop: &CancellationToken) -> bool {
+pub(crate) async fn wait_for_room(sink: &dyn SshPassSink, stop: &CancellationToken) -> bool {
     loop {
         if stop.is_cancelled() {
             return false;
@@ -820,7 +824,7 @@ fn host_gone(end: &RemoteFfmpegEnd) -> bool {
     }
 }
 
-fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
+pub(crate) fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Refused,
@@ -839,7 +843,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
     }
 }
 
-fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
+pub(crate) fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Cancelled,
@@ -912,13 +916,13 @@ async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
 
 /// Piece files of one run in the job's folder in Scryer's scratch. Only the
 /// files this run creates are ever deleted, each by its exact path.
-struct Pieces {
+pub(crate) struct Pieces {
     dir: PathBuf,
     run: u32,
 }
 
 impl Pieces {
-    fn new(dir: &Path, run: u32) -> Self {
+    pub(crate) fn new(dir: &Path, run: u32) -> Self {
         Self {
             dir: dir.to_path_buf(),
             run,
@@ -927,7 +931,7 @@ impl Pieces {
 
     /// The part file of the side stream (`None`) or of a segment, named as
     /// the link names its uploads.
-    fn part(&self, segment: Option<u32>) -> PathBuf {
+    pub(crate) fn part(&self, segment: Option<u32>) -> PathBuf {
         let name = match segment {
             Some(index) => format!("r{}-v{index}", self.run),
             None => format!("r{}-side", self.run),
@@ -935,7 +939,7 @@ impl Pieces {
         self.dir.join(format!("{name}.part"))
     }
 
-    async fn create(&self, path: &Path) -> io::Result<tokio::fs::File> {
+    pub(crate) async fn create(&self, path: &Path) -> io::Result<tokio::fs::File> {
         tokio::fs::create_dir_all(&self.dir).await?;
         tokio::fs::OpenOptions::new()
             .create(true)
@@ -946,7 +950,7 @@ impl Pieces {
     }
 
     /// Delete a part file this run created.
-    async fn discard(&self, path: &Path) {
+    pub(crate) async fn discard(&self, path: &Path) {
         match tokio::fs::remove_file(path).await {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -958,7 +962,7 @@ impl Pieces {
 
     /// Check a written part file's size, sync it, rename it to its piece
     /// name and record it. A piece the job does not take is deleted.
-    async fn commit(
+    pub(crate) async fn commit(
         &self,
         part: &Path,
         segment: Option<u32>,

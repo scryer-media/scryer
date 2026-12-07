@@ -215,14 +215,28 @@ impl SshRuns {
 
 /// A check-in for the dispatcher, from a host's probe.
 fn check_in_of(probe: &KnownProbe, scratch_low: bool) -> WorkerCheckIn {
-    let release = probe
-        .version
-        .as_deref()
+    probed_check_in(
+        probe.version.as_deref(),
+        probe.capabilities.as_deref(),
+        FfmpegSource::Operator,
+        scratch_low,
+    )
+}
+
+/// A check-in for the dispatcher from an ffmpeg Scryer probed itself: its
+/// version line and what its listings said. Hardware is not probed: only
+/// software encoders are offered. The pass is built in this build, so every
+/// field it reads is known.
+pub(crate) fn probed_check_in(
+    version: Option<&str>,
+    capabilities: Option<&WorkerCapabilities>,
+    source: FfmpegSource,
+    scratch_low: bool,
+) -> WorkerCheckIn {
+    let release = version
         .and_then(scryer_transcode_command::FfmpegRelease::from_version_line)
         .map(|release| FfmpegRelease::new(release.major, release.minor));
-    let encoders = probe
-        .capabilities
-        .as_ref()
+    let encoders = capabilities
         .map(|caps| {
             caps.ffmpeg
                 .encoders
@@ -238,17 +252,13 @@ fn check_in_of(probe: &KnownProbe, scratch_low: bool) -> WorkerCheckIn {
         scratch_below_floor: scratch_low,
         ffmpeg: WorkerFfmpeg {
             found: true,
-            version: probe.version.clone(),
+            version: version.map(str::to_string),
             release,
-            source: FfmpegSource::Operator,
+            source,
             encoders,
         },
-        // Hardware is not probed on an SSH host: only software encoders
-        // are offered.
         hardware_encoders_passed: Vec::new(),
         hardware_only: false,
-        // The pass is built here, in this build: every field it reads is
-        // known.
         pass_fields: scryer_transcode_command::fields::ALL
             .iter()
             .map(|field| (*field).to_string())
@@ -257,13 +267,14 @@ fn check_in_of(probe: &KnownProbe, scratch_low: bool) -> WorkerCheckIn {
     }
 }
 
-/// The job layer, as a run on a host reports to it.
-struct JobSink {
-    app: AppUseCase,
-    executor_id: String,
-    job_id: String,
+/// The job layer, as a run Scryer drives (on an SSH host or on its own
+/// machine) reports to it.
+pub(crate) struct JobSink {
+    pub(crate) app: AppUseCase,
+    pub(crate) executor_id: String,
+    pub(crate) job_id: String,
     /// The job's run this pass belongs to.
-    run: u32,
+    pub(crate) run: u32,
 }
 
 #[async_trait]
@@ -282,7 +293,7 @@ impl SshPassSink for JobSink {
         {
             Ok(kept) => kept,
             Err(error) => {
-                warn!(job_id = %self.job_id, error = %error, "could not record a piece from an SSH host");
+                warn!(job_id = %self.job_id, executor_id = %self.executor_id, error = %error, "could not record a piece of a run Scryer drives");
                 false
             }
         }

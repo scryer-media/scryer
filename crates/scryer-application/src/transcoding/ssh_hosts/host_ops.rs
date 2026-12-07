@@ -131,7 +131,7 @@ pub fn pid_file(scratch_dir: &str) -> String {
 
 /// Whether `job_id` is one a run folder is named with: plain letters, digits
 /// and dashes, and not too long.
-fn plain_job_id(job_id: &str) -> bool {
+pub(crate) fn plain_job_id(job_id: &str) -> bool {
     !job_id.is_empty()
         && job_id.len() <= MAX_JOB_ID_CHARS
         && job_id
