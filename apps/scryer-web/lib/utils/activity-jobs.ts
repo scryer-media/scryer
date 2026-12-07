@@ -545,6 +545,18 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Why an image processing run (artwork encoding, the title image cache
+ * refresh, the poster overlay pass) fell short, by the reason code it
+ * recorded (`crates/scryer-application/src/error_reasons.rs`, `image_jobs`).
+ */
+export const IMAGE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
+  IMAGE_JOB_OUTSIDE_WINDOW: "activity.jobs.imageOutcome.outsideWindow",
+  IMAGE_JOB_IMAGES_FAILED: "activity.jobs.imageOutcome.imagesFailed",
+  IMAGE_JOB_COLLECTION_SYNC_FAILED:
+    "activity.jobs.imageOutcome.collectionSyncFailed",
+};
+
+/**
  * What a transcode job waits for, why it is held, or why it ended, by the
  * reason code the server records
  * (`crates/scryer-application/src/transcoding/jobs/refusal.rs`).
@@ -633,6 +645,11 @@ export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
   TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
   TRANSCODE_PLACING: "transcoding.job.phase.placing",
+  IMAGE_JOB_WAITING_FOR_SCANS: "activity.jobs.imagePhase.waitingForScans",
+  IMAGE_JOB_ENCODING: "activity.jobs.imagePhase.encoding",
+  IMAGE_JOB_REFRESHING_URLS: "activity.jobs.imagePhase.refreshingUrls",
+  IMAGE_JOB_CLEARING_CACHE: "activity.jobs.imagePhase.clearingCache",
+  IMAGE_JOB_RENDERING: "activity.jobs.imagePhase.rendering",
 };
 
 function keyFor(
@@ -646,6 +663,7 @@ function keyFor(
 export function jobRunOutcomeKey(reason: string | null): string | null {
   return (
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
+    keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
     keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
   );
 }

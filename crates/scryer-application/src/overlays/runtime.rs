@@ -207,8 +207,8 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         tokio::select! {
             _ = token.cancelled() => return,
             _ = tokio::time::sleep_until(next_reconcile) => {
-                let pass = start_pass_run(&app, JobTriggerSource::ScheduledDaily).await;
-                let reconciled = reconcile(&app).await;
+                let mut pass = start_pass_run(&app, JobTriggerSource::ScheduledDaily).await;
+                let reconciled = reconcile(&app, &mut pass).await;
                 let collections = sync_collections(&app).await;
                 if let Ok(settings) = repository.get_settings().await {
                     reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
@@ -222,8 +222,8 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 services.finished(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
             }
             _ = overlays.wake.notified() => {
-                let pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
-                let reconciled = reconcile(&app).await;
+                let mut pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
+                let reconciled = reconcile(&app, &mut pass).await;
                 end_pass_run(&services, pass, reconciled, None, wall_clock_at(next_reconcile)).await;
             }
             result = event_rx.recv() => match result {
@@ -238,8 +238,8 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 }
             } => {
                 overlays.take_plex_resume_at();
-                let pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
-                let reconciled = reconcile(&app).await;
+                let mut pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
+                let reconciled = reconcile(&app, &mut pass).await;
                 let collections = sync_collections(&app).await;
                 end_pass_run(&services, pass, reconciled, collections, wall_clock_at(next_reconcile)).await;
             }
@@ -280,17 +280,84 @@ fn next_reconcile_instant(app: &AppUseCase, every: Option<Duration>) -> tokio::t
     tokio::time::Instant::now() + wait
 }
 
-/// One library-wide pass, leaving out facets turned off for the instance.
-/// Returns what it did, or why it failed.
-async fn reconcile(app: &AppUseCase) -> Result<String, String> {
-    match app.reconcile_poster_overlays().await {
+/// Why a library-wide pass failed: its error text and reason code.
+pub(crate) struct PassFailure {
+    pub(crate) error_text: String,
+    pub(crate) reason: &'static str,
+}
+
+/// One library-wide pass, leaving out facets turned off for the instance,
+/// shown on `run` as it goes. Returns what it did, or why it failed.
+async fn reconcile(
+    app: &AppUseCase,
+    run: &mut Option<crate::JobRunHandle>,
+) -> Result<String, PassFailure> {
+    let reconciling = app.reconcile_poster_overlays();
+    let result = match (run.as_mut(), app.poster_overlays()) {
+        (Some(handle), Some(overlays)) => {
+            follow_pass(handle, overlays.subscribe_pass(), reconciling).await
+        }
+        _ => reconciling.await,
+    };
+    match result {
         Ok(summary) => Ok(format!(
             "rendered {}, unchanged {}, failed {}",
             summary.rendered, summary.unchanged, summary.failed
         )),
         Err(error) => {
             tracing::warn!(%error, "poster overlay reconcile failed");
-            Err(error.to_string())
+            Err(PassFailure {
+                error_text: error.to_string(),
+                reason: crate::jobs::image_runs::failure_reason(&error),
+            })
+        }
+    }
+}
+
+/// The run's progress for a pass's counts.
+fn pass_progress(pass: &super::PosterOverlayPassProgress) -> crate::JobRunProgress {
+    crate::jobs::image_runs::progress(
+        pass.processed as u64,
+        Some(pass.total as u64),
+        crate::JobProgressUnit::Titles,
+        crate::jobs::image_runs::PHASE_RENDERING,
+    )
+}
+
+/// Await `work`, a library-wide pass, and show its counts on `handle` each
+/// time they change. The handle stores them at a bounded rate; a pass that
+/// ends cleanly holds its last counts for the run's end.
+pub(crate) async fn follow_pass<T, E>(
+    handle: &mut crate::JobRunHandle,
+    mut pass: tokio::sync::watch::Receiver<super::PosterOverlayPassProgress>,
+    work: impl std::future::Future<Output = Result<T, E>>,
+) -> Result<T, E> {
+    tokio::pin!(work);
+    let mut following = true;
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut work => {
+                // Every pass that ends cleanly started its counts afresh, so
+                // the counts it leaves are its own.
+                if result.is_ok() {
+                    handle.set_final_progress(pass_progress(&pass.borrow()));
+                }
+                return result;
+            }
+            changed = pass.changed(), if following => {
+                if changed.is_err() {
+                    following = false;
+                    continue;
+                }
+                let current = pass.borrow_and_update().clone();
+                if current.running {
+                    let progress = pass_progress(&current);
+                    if handle.record().activity.progress != progress {
+                        handle.set_progress(progress).await;
+                    }
+                }
+            }
         }
     }
 }
@@ -374,15 +441,24 @@ pub(crate) async fn start_pass_run(
 /// End a library-wide pass's run with its outcome and leave the worker idle
 /// until `next_wake_at`. A failed pass fails the run; a pass whose Plex
 /// collection sync failed after it ends with a warning.
-async fn end_pass_run(
+pub(crate) async fn end_pass_run(
     services: &ServiceTracker,
-    run: Option<crate::JobRunHandle>,
-    reconciled: Result<String, String>,
+    mut run: Option<crate::JobRunHandle>,
+    reconciled: Result<String, PassFailure>,
     collections_failure: Option<String>,
     next_wake_at: Option<DateTime<Utc>>,
 ) {
+    let outcome_reason = match &reconciled {
+        Err(failure) => Some(failure.reason),
+        Ok(_) => collections_failure
+            .is_some()
+            .then_some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED),
+    };
+    if let (Some(handle), Some(reason)) = (run.as_mut(), outcome_reason) {
+        crate::jobs::image_runs::record_outcome_reason(handle, reason).await;
+    }
     let (outcome, failure) = match reconciled {
-        Err(error_text) => (
+        Err(PassFailure { error_text, .. }) => (
             JobRunOutcome::Failed {
                 error_text: error_text.clone(),
             },

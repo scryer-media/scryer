@@ -7635,6 +7635,14 @@ const de: LocaleDictionary = {
     "Dieser Job läuft für alle Benutzer, daher kann ihn nur ein Administrator abbrechen.",
   "activity.jobs.outcome.cancelled": "Abgebrochen",
   "activity.jobs.outcome.abandoned": "Ohne Ergebnis beendet",
+  "activity.jobs.imagePhase.waitingForScans": "Warten auf Bibliotheksscans",
+  "activity.jobs.imagePhase.encoding": "Artwork wird kodiert",
+  "activity.jobs.imagePhase.refreshingUrls": "Artwork-Links werden aktualisiert",
+  "activity.jobs.imagePhase.clearingCache": "Bildcache wird geleert",
+  "activity.jobs.imagePhase.rendering": "Poster werden gerendert",
+  "activity.jobs.imageOutcome.outsideWindow": "Beim Ende des nächtlichen Zeitfensters gestoppt; der Rest wartet auf das nächste Zeitfenster",
+  "activity.jobs.imageOutcome.imagesFailed": "Einige Bilder sind fehlgeschlagen; sie werden bei einem späteren Lauf erneut versucht",
+  "activity.jobs.imageOutcome.collectionSyncFailed": "Poster wurden aktualisiert, aber die Synchronisierung der Sammlungen mit den Medienservern ist fehlgeschlagen",
   "activity.jobs.queuePosition":
     "Nr. {{position}} in der Warteschlange · {{reason}}",
   "transcoding.job.reason.passFailed":

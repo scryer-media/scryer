@@ -7045,6 +7045,7 @@ mod tests {
             ("APPLICATION_UPGRADE_", application_upgrade::ALL),
             ("SUBTITLES_", subtitles::ALL),
             ("JOB_", jobs::ALL),
+            ("IMAGE_JOB_", image_jobs::ALL),
             ("EVENTS_", events::ALL),
             ("IMPORT_", import::ALL),
             ("ARCHIVE_EXTRACTION_", archive_extraction::ALL),
@@ -7176,6 +7177,39 @@ pub mod profile_slots {
             let mut unique = std::collections::HashSet::new();
             for reason in super::ALL {
                 assert!(reason.starts_with("PROFILE_SLOTS_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}
+
+/// Why an image processing run (artwork encoding, the title image cache
+/// refresh, the poster overlay pass) ended the way it did.
+pub mod image_jobs {
+    /// A scheduled artwork run stopped because the nightly window closed;
+    /// the remaining artwork waits for the next window.
+    pub const OUTSIDE_WINDOW: &str = "IMAGE_JOB_OUTSIDE_WINDOW";
+    /// The run finished, but some images failed and stay pending for a
+    /// later run.
+    pub const IMAGES_FAILED: &str = "IMAGE_JOB_IMAGES_FAILED";
+    /// The poster overlay pass finished, but syncing overlay collections to
+    /// the media servers failed.
+    pub const COLLECTION_SYNC_FAILED: &str = "IMAGE_JOB_COLLECTION_SYNC_FAILED";
+    /// Every reason owned by image processing runs.
+    pub const ALL: &[&str] = &[OUTSIDE_WINDOW, IMAGES_FAILED, COLLECTION_SYNC_FAILED];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL {
+                assert!(reason.starts_with("IMAGE_JOB_"));
                 assert!(
                     reason
                         .bytes()
