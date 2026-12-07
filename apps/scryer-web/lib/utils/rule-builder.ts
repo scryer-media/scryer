@@ -197,6 +197,9 @@ export type RuleBuilderContractField = {
   scopes?: readonly string[];
   /// Every value the field can hold, when the server fixes the set.
   values?: readonly string[];
+  /// The form a text value takes, when the server fixes one: `date` is a
+  /// calendar date written `YYYY-MM-DD`.
+  format?: "date";
   /// The least and greatest number the field can hold, when it has one.
   min?: number;
   max?: number;
@@ -553,6 +556,8 @@ export type RuleBuilderField = {
   /// The field's own fixed values, which a `text` comparison picks from
   /// when the field names no catalog.
   values?: readonly string[];
+  /// The form a text value compared with the field must take.
+  format?: "date";
   /// The bounds a number compared with the field must stay within, and
   /// whether it must be whole.
   min?: number;
@@ -626,6 +631,7 @@ export function ruleBuilderFields(
         ...(field.values && !override?.options && !override?.choices
           ? { values: field.values }
           : {}),
+        ...(field.format ? { format: field.format } : {}),
         ...(field.min !== undefined ? { min: field.min } : {}),
         ...(field.max !== undefined ? { max: field.max } : {}),
         ...(field.whole ? { whole: true } : {}),
@@ -1145,6 +1151,40 @@ function fieldNumberProblem(
   return null;
 }
 
+/// The longest text a condition compares a fact with, in UTF-8 bytes.
+export const RULE_BUILDER_MAX_TEXT_BYTES = 1024;
+
+const CALENDAR_DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+
+function isCalendarDate(value: string): boolean {
+  const match = CALENDAR_DATE.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [match[1], match[2], match[3]].map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/// What a text compared with a fact must also meet: no space around it, a
+/// sane length, the fact's own form, and one of its values when the server
+/// fixes them.
+function fieldTextProblem(
+  field: RuleBuilderField,
+  value: string,
+): RuleBuilderProblemCode | null {
+  if (value !== value.trim()) return "BUILDER_VALUE_INVALID";
+  if (UTF8.encode(value).length > RULE_BUILDER_MAX_TEXT_BYTES)
+    return "BUILDER_VALUE_TOO_LONG";
+  if (field.format === "date" && !isCalendarDate(value))
+    return "BUILDER_VALUE_INVALID";
+  if (field.values && !field.values.includes(value))
+    return "BUILDER_VALUE_NOT_OFFERED";
+  return null;
+}
+
 function daysProblem(value: string): RuleBuilderProblemCode | null {
   if (value.trim() === "") return "BUILDER_VALUE_REQUIRED";
   if (!WHOLE_DAYS.test(value) || Number(value) > MAX_DAYS)
@@ -1225,7 +1265,7 @@ function checkCondition(
       break;
     }
     case "text": {
-      const problem = textProblem(value);
+      const problem = textProblem(value) ?? fieldTextProblem(field, value);
       if (problem) return { problem };
       literal = regoString(value);
       break;
@@ -1234,7 +1274,7 @@ function checkCondition(
       const items = ruleBuilderSetItems(value);
       if (items.length === 0) return { problem: "BUILDER_VALUE_REQUIRED" };
       for (const item of items) {
-        const problem = textProblem(item);
+        const problem = textProblem(item) ?? fieldTextProblem(field, item);
         if (problem) return { problem };
       }
       if (new Set(items).size !== items.length)

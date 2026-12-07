@@ -36,6 +36,7 @@ import {
   setRuleBuilderActionOutput,
   setRuleBuilderActionSubject,
   translatedOr,
+  RULE_BUILDER_MAX_TEXT_BYTES,
   type RuleBuilderActionRow,
   type RuleBuilderCondition,
   type RuleBuilderField,
@@ -68,16 +69,20 @@ function outputLabel(schema: RuleBuilderSchema, id: string, t: Translate) {
   return output ? ruleBuilderOutputLabel(t, output) : id;
 }
 
-/// A number comparison is typed into a number input bounded the way the
-/// fact is: days are whole and never negative, and a fact's own bounds apply
-/// to a number compared with it.
-function numberInputProps(
+/// A value is typed into an input shaped the way the fact is. A number
+/// input is bounded: days are whole and never negative, and a fact's own
+/// bounds apply to a number compared with it. A date fact takes a date, and
+/// other text is held to the longest value a condition accepts.
+function valueInputProps(
   valueKind: RuleBuilderConditionValue,
   field: RuleBuilderField | undefined,
 ): React.ComponentProps<typeof Input> {
   if (valueKind === "days")
     return { type: "number", inputMode: "numeric", min: 0, step: 1 };
-  if (valueKind !== "number") return {};
+  if (valueKind !== "number")
+    return field?.format === "date"
+      ? { type: "date" }
+      : { maxLength: RULE_BUILDER_MAX_TEXT_BYTES };
   const whole = field?.whole === true;
   return {
     type: "number",
@@ -365,7 +370,7 @@ function ConditionRow({
           placeholder={
             valueKind === "days" ? t("settings.ruleBuilderDays") : undefined
           }
-          {...numberInputProps(valueKind, field)}
+          {...valueInputProps(valueKind, field)}
           onChange={(event) =>
             onChange({ ...condition, value: event.target.value })
           }

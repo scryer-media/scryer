@@ -362,7 +362,7 @@
         {
           "field": "input.facts.request_origin",
           "operator": "EQUALS",
-          "value": "list"
+          "value": "public_list"
         },
         {
           "field": "input.facts.added_by_username",
@@ -414,13 +414,13 @@
         }
       ]
     },
-    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.request_origin == \"list\"\n\tis_string(input.facts.added_by_username)\n\tinput.facts.added_by_username != \"sample-user\"\n\tinput.facts.request_list_name != null\n\tnot input.facts.quality_profile_id != null\n\tdays_since(input.facts.last_watched_at) >= 0\n\tdays_since(input.facts.last_watched_at) < 30\n\tinput.facts.lists_left_at != null\n\tnot input.facts.first_imported_at != null\n}\n\nmonitor if rule_applies\n\nsearch if rule_applies\n",
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.request_origin == \"public_list\"\n\tis_string(input.facts.added_by_username)\n\tinput.facts.added_by_username != \"sample-user\"\n\tinput.facts.request_list_name != null\n\tnot input.facts.quality_profile_id != null\n\tdays_since(input.facts.last_watched_at) >= 0\n\tdays_since(input.facts.last_watched_at) < 30\n\tinput.facts.lists_left_at != null\n\tnot input.facts.first_imported_at != null\n}\n\nmonitor if rule_applies\n\nsearch if rule_applies\n",
     "cases": [
       {
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "added_by_username": "sample-other-user",
             "request_list_name": "Sample List",
             "last_watched_at": "2026-01-21T00:00:00Z",
@@ -433,7 +433,7 @@
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "added_by_username": "sample-other-user",
             "request_list_name": "Sample List",
             "last_watched_at": "2026-02-10T00:00:00Z",
@@ -446,7 +446,7 @@
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "added_by_username": "sample-other-user",
             "request_list_name": "Sample List",
             "last_watched_at": "2025-12-01T00:00:00Z",
@@ -459,7 +459,7 @@
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "added_by_username": "sample-other-user",
             "request_list_name": "Sample List",
             "lists_left_at": "2026-01-01T00:00:00Z"
@@ -471,7 +471,7 @@
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "request_list_name": "Sample List",
             "last_watched_at": "2026-01-21T00:00:00Z",
             "lists_left_at": "2026-01-01T00:00:00Z"
@@ -483,7 +483,7 @@
         "input": {
           "evaluation_time": "2026-01-31T00:00:00Z",
           "facts": {
-            "request_origin": "list",
+            "request_origin": "public_list",
             "added_by_username": "sample-other-user",
             "request_list_name": "Sample List",
             "last_watched_at": "2026-01-21T00:00:00Z",

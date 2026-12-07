@@ -23,7 +23,8 @@
         {
           "field": "weekday",
           "type": "string",
-          "descKey": "settings.refReqNowWeekday"
+          "descKey": "settings.refReqNowWeekday",
+          "values": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
         },
         {
           "field": "hour_utc",
@@ -121,7 +122,8 @@
         {
           "field": "origin",
           "type": "string",
-          "descKey": "settings.refReqRequestOrigin"
+          "descKey": "settings.refReqRequestOrigin",
+          "values": ["manual", "public_list", "personal_list"]
         },
         {
           "field": "title",
@@ -255,7 +257,8 @@
         {
           "field": "owner_list_policy",
           "type": "string",
-          "descKey": "settings.refReqRequestListOwnerListPolicy"
+          "descKey": "settings.refReqRequestListOwnerListPolicy",
+          "values": ["auto", "approval", "none"]
         },
         {
           "field": "rank",
@@ -639,22 +642,26 @@
         {
           "field": "next_episode_air_date",
           "type": "string",
-          "descKey": "settings.refReqFactsNextEpisodeAirDate"
+          "descKey": "settings.refReqFactsNextEpisodeAirDate",
+          "format": "date"
         },
         {
           "field": "theatrical_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsTheatricalReleaseDate"
+          "descKey": "settings.refReqFactsTheatricalReleaseDate",
+          "format": "date"
         },
         {
           "field": "digital_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsDigitalReleaseDate"
+          "descKey": "settings.refReqFactsDigitalReleaseDate",
+          "format": "date"
         },
         {
           "field": "physical_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsPhysicalReleaseDate"
+          "descKey": "settings.refReqFactsPhysicalReleaseDate",
+          "format": "date"
         },
         {
           "field": "home_release_available",

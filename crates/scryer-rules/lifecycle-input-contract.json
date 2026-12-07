@@ -457,7 +457,8 @@
         {
           "field": "request_origin",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsRequestOrigin"
+          "descKey": "settings.refLifecycleFactsRequestOrigin",
+          "values": ["manual", "public_list", "personal_list"]
         },
         {
           "field": "request_list_name",
@@ -493,7 +494,8 @@
         {
           "field": "first_aired",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsFirstAired"
+          "descKey": "settings.refLifecycleFactsFirstAired",
+          "format": "date"
         },
         {
           "field": "network",
@@ -519,7 +521,8 @@
         {
           "field": "release_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsReleaseDate"
+          "descKey": "settings.refLifecycleFactsReleaseDate",
+          "format": "date"
         },
         {
           "field": "days_since_added",
@@ -579,12 +582,14 @@
         {
           "field": "latest_aired_episode_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsLatestAiredEpisodeDate"
+          "descKey": "settings.refLifecycleFactsLatestAiredEpisodeDate",
+          "format": "date"
         },
         {
           "field": "next_episode_air_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsNextEpisodeAirDate"
+          "descKey": "settings.refLifecycleFactsNextEpisodeAirDate",
+          "format": "date"
         },
         {
           "field": "genres",
