@@ -1732,6 +1732,16 @@ impl AppUseCase {
         }
         self.require_declared_move_targets(scan, library_ids)
             .await?;
+        if !declared.transcode_profiles.is_empty() {
+            let diagnostics = self.transcode_profile_diagnostics(scan).await?;
+            if !diagnostics.is_empty() {
+                return Err(AppError::validation_refused_with_diagnostics(
+                    crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                    "The rule names a transcode profile that does not exist.",
+                    diagnostics,
+                ));
+            }
+        }
         if declared.quality_profiles.is_empty() {
             return Ok(());
         }
@@ -1847,7 +1857,55 @@ impl AppUseCase {
                 }),
         );
         diagnostics.extend(self.move_target_diagnostics(scan, library_ids).await?);
+        diagnostics.extend(
+            self.transcode_profile_diagnostics(scan)
+                .await?
+                .into_iter()
+                .map(|diagnostic| {
+                    (
+                        crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                        diagnostic,
+                    )
+                }),
+        );
         Ok(diagnostics)
+    }
+
+    /// Each transcode head's name must be a transcode profile. One read,
+    /// only for a source that transcodes.
+    async fn transcode_profile_diagnostics(
+        &self,
+        scan: &scryer_rules::lifecycle_actions::LifecycleActionScan,
+    ) -> AppResult<Vec<ValidationDiagnostic>> {
+        if scan.transcode_profiles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let names: std::collections::HashSet<String> = self
+            .services
+            .config
+            .transcode_profiles
+            .list()
+            .await?
+            .into_iter()
+            .map(|profile| profile.name)
+            .collect();
+        Ok(scan
+            .transcode_profiles
+            .iter()
+            .filter(|literal| !names.contains(&literal.value))
+            .map(|literal| {
+                let mut diagnostic = ValidationDiagnostic::new(
+                    crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                    format!(
+                        "the transcode names \"{}\", which is not a transcode profile",
+                        literal.value
+                    ),
+                );
+                diagnostic.line = Some(literal.line);
+                diagnostic.column = Some(literal.column);
+                diagnostic
+            })
+            .collect())
     }
 
     /// Each `set_quality_profile` name must be a quality profile. One read,

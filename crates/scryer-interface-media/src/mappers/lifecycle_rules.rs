@@ -248,6 +248,10 @@ fn from_lifecycle_action_step_parameters(
             target_root: Some(root.clone()),
             ..LifecycleActionStepParameters::default()
         },
+        AppActionStepParameters::Transcode { profile } => LifecycleActionStepParameters {
+            transcode_profile: Some(profile.clone()),
+            ..LifecycleActionStepParameters::default()
+        },
     }
 }
 
@@ -264,6 +268,8 @@ fn lifecycle_action_step_kind_value(kind: AppActionStepKind) -> LifecycleActionS
         AppActionStepKind::FetchSubtitles => LifecycleActionStepKind::FetchSubtitles,
         AppActionStepKind::MoveToLibrary => LifecycleActionStepKind::MoveToLibrary,
         AppActionStepKind::MoveToRoot => LifecycleActionStepKind::MoveToRoot,
+        AppActionStepKind::TranscodeKeep => LifecycleActionStepKind::TranscodeKeep,
+        AppActionStepKind::TranscodeReplace => LifecycleActionStepKind::TranscodeReplace,
     }
 }
 
@@ -291,6 +297,12 @@ pub fn lifecycle_action_head_value(head: AppActionHead) -> LifecycleActionHead {
         AppActionHead::DeleteEpisodeFiles => LifecycleActionHead::DeleteEpisodeFiles,
         AppActionHead::FetchEpisodeSubtitles => LifecycleActionHead::FetchEpisodeSubtitles,
         AppActionHead::NotifyEpisode => LifecycleActionHead::NotifyEpisode,
+        AppActionHead::TranscodeKeep => LifecycleActionHead::TranscodeKeep,
+        AppActionHead::TranscodeReplace => LifecycleActionHead::TranscodeReplace,
+        AppActionHead::TranscodeSeasonKeep => LifecycleActionHead::TranscodeSeasonKeep,
+        AppActionHead::TranscodeSeasonReplace => LifecycleActionHead::TranscodeSeasonReplace,
+        AppActionHead::TranscodeEpisodeKeep => LifecycleActionHead::TranscodeEpisodeKeep,
+        AppActionHead::TranscodeEpisodeReplace => LifecycleActionHead::TranscodeEpisodeReplace,
     }
 }
 
@@ -318,6 +330,12 @@ pub fn lifecycle_action_head_into_application(head: LifecycleActionHead) -> AppA
         LifecycleActionHead::DeleteEpisodeFiles => AppActionHead::DeleteEpisodeFiles,
         LifecycleActionHead::FetchEpisodeSubtitles => AppActionHead::FetchEpisodeSubtitles,
         LifecycleActionHead::NotifyEpisode => AppActionHead::NotifyEpisode,
+        LifecycleActionHead::TranscodeKeep => AppActionHead::TranscodeKeep,
+        LifecycleActionHead::TranscodeReplace => AppActionHead::TranscodeReplace,
+        LifecycleActionHead::TranscodeSeasonKeep => AppActionHead::TranscodeSeasonKeep,
+        LifecycleActionHead::TranscodeSeasonReplace => AppActionHead::TranscodeSeasonReplace,
+        LifecycleActionHead::TranscodeEpisodeKeep => AppActionHead::TranscodeEpisodeKeep,
+        LifecycleActionHead::TranscodeEpisodeReplace => AppActionHead::TranscodeEpisodeReplace,
     }
 }
 
@@ -335,6 +353,7 @@ pub fn from_lifecycle_declared_actions(declared: &AppDeclaredActions) -> Lifecyc
         libraries: declared.libraries.clone(),
         roots: declared.roots.clone(),
         notifications: declared.notifications.clone(),
+        transcode_profiles: declared.transcode_profiles.clone(),
     }
 }
 
@@ -350,6 +369,10 @@ pub fn from_lifecycle_decided_actions(actions: &AppDecidedActions) -> LifecycleD
         library: actions.move_to_library.clone(),
         root: actions.move_to_root.clone(),
         notification: actions.notify.clone(),
+        transcode_profile: actions
+            .transcode_keep
+            .clone()
+            .or_else(|| actions.transcode_replace.clone()),
     }
 }
 

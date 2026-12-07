@@ -90,13 +90,10 @@ pub const RULE_TRANSCODE_CHOICE_REQUIRED: &str = "RULE_TRANSCODE_CHOICE_REQUIRED
 /// A rule defines both the `_keep` and the `_replace` transcode head for the
 /// same level, so it does not say what becomes of the original file.
 pub const RULE_TRANSCODE_KEEP_AND_REPLACE: &str = "RULE_TRANSCODE_KEEP_AND_REPLACE";
-/// A transcode head names a transcode profile that does not exist.
-pub const RULE_TRANSCODE_PROFILE_UNKNOWN: &str = "RULE_TRANSCODE_PROFILE_UNKNOWN";
 /// All supported diagnostic codes.
 pub const ALL: &[&str] = &[
     RULE_TRANSCODE_CHOICE_REQUIRED,
     RULE_TRANSCODE_KEEP_AND_REPLACE,
-    RULE_TRANSCODE_PROFILE_UNKNOWN,
     RULE_ACTION_READS_OTHER_LEVEL,
     RULE_HEAD_DEFINED_AS_FUNCTION,
     RULE_QUALITY_PROFILE_UNKNOWN,

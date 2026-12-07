@@ -221,6 +221,12 @@ fn decided_action_head_sql(json: &DecidedActionsJson, head: LifecycleActionHead)
         Head::DeleteEpisodeFiles => at_level("episode", deletes_files()),
         Head::FetchEpisodeSubtitles => at_level("episode", json.is_true("fetch_subtitles")),
         Head::NotifyEpisode => at_level("episode", json.is_set("notify")),
+        Head::TranscodeKeep => json.is_set("transcode_keep"),
+        Head::TranscodeReplace => json.is_set("transcode_replace"),
+        Head::TranscodeSeasonKeep => at_level("season", json.is_set("transcode_keep")),
+        Head::TranscodeSeasonReplace => at_level("season", json.is_set("transcode_replace")),
+        Head::TranscodeEpisodeKeep => at_level("episode", json.is_set("transcode_keep")),
+        Head::TranscodeEpisodeReplace => at_level("episode", json.is_set("transcode_replace")),
     }
 }
 

@@ -841,6 +841,8 @@ impl AppUseCase {
                         | LifecycleActionStepKind::FetchSubtitles
                         | LifecycleActionStepKind::DeleteFiles
                         | LifecycleActionStepKind::DeleteTitleAndFiles
+                        | LifecycleActionStepKind::TranscodeKeep
+                        | LifecycleActionStepKind::TranscodeReplace
                 )
             {
                 let title = match self
@@ -1772,6 +1774,56 @@ impl AppUseCase {
                     super::title_actions::LifecycleMoveOutcome::Refused { reason, cause } => {
                         Ok(SequenceStepResult::HeldBecause { reason, cause })
                     }
+                }
+            }
+            (
+                LifecycleActionStepKind::TranscodeKeep | LifecycleActionStepKind::TranscodeReplace,
+                LifecycleActionStepParameters::Transcode { profile },
+            ) => {
+                // Queuing is the whole step: the jobs do the work, and a job
+                // that replaces its source does so only once its output is
+                // verified and placed. A replay queues nothing twice, because
+                // a file that already has an open job, or that the profile
+                // already produced, is left out.
+                use super::transcode_step::LifecycleTranscodeOutcome as Outcome;
+                let replace = step.kind == LifecycleActionStepKind::TranscodeReplace;
+                match self
+                    .lifecycle_queue_transcodes(
+                        candidate,
+                        title,
+                        input.quality_profile.id.as_deref(),
+                        profile,
+                        replace,
+                    )
+                    .await?
+                {
+                    Outcome::Queued(queued) => {
+                        run.provenance_json = sequence_step_provenance(
+                            candidate,
+                            step,
+                            serde_json::json!({
+                                "expected_postcondition": "transcode_queued",
+                                "transcode": queued,
+                            }),
+                        );
+                        Ok(SequenceStepResult::Finished(
+                            LifecycleActionStepState::Succeeded,
+                        ))
+                    }
+                    Outcome::AlreadySatisfied(queued) => {
+                        run.provenance_json = sequence_step_provenance(
+                            candidate,
+                            step,
+                            serde_json::json!({
+                                "expected_postcondition": "transcode_queued",
+                                "transcode": queued,
+                            }),
+                        );
+                        Ok(SequenceStepResult::Finished(
+                            LifecycleActionStepState::AlreadySatisfied,
+                        ))
+                    }
+                    Outcome::Held(reason) => Ok(SequenceStepResult::Held(reason)),
                 }
             }
             _ => Err(AppError::validation_refused(

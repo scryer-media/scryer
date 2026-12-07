@@ -430,6 +430,16 @@ pub(crate) fn steps_source(
                 }
                 _ => panic!("move step without a target"),
             },
+            Kind::TranscodeKeep | Kind::TranscodeReplace => {
+                let LifecycleActionStepParameters::Transcode { profile } = &step.parameters else {
+                    panic!("transcode step without a profile");
+                };
+                if step.kind == Kind::TranscodeReplace {
+                    actions.transcode_replace = Some(profile.clone());
+                } else {
+                    actions.transcode_keep = Some(profile.clone());
+                }
+            }
         }
     }
     append_actions_to_match_source(source.as_ref(), &actions)
@@ -489,6 +499,12 @@ fn append_actions_to_match_source(
     }
     if let Some(root) = actions.move_to_root.as_deref() {
         heads.push(format!("move_to_root := {}", rego_string(root)));
+    }
+    if let Some(profile) = actions.transcode_keep.as_deref() {
+        heads.push(format!("transcode_keep := {}", rego_string(profile)));
+    }
+    if let Some(profile) = actions.transcode_replace.as_deref() {
+        heads.push(format!("transcode_replace := {}", rego_string(profile)));
     }
     if let Some(message) = actions.notify.as_deref() {
         heads.push(format!("notify := {}", rego_string(message)));
