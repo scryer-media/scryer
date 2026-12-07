@@ -130,6 +130,13 @@ mod unix {
     use scryer_transcode_link::listings::Listings;
     use scryer_transcode_link::pass::PassWatch;
 
+    /// Whether a remote command is the ffmpeg supervisor. The supervisor is
+    /// named by its own quoted argument; the run folder's marker file
+    /// (`.scryer-run`) appears in other commands and must not match.
+    fn is_supervisor(command: &str) -> bool {
+        command.contains("'scryer-run'")
+    }
+
     /// A temporary folder holding fake ffmpeg scripts and a scratch folder.
     struct Bench {
         dir: tempfile::TempDir,
@@ -1004,7 +1011,7 @@ libx265 AVOptions:\n\
             records
                 .finished
                 .iter()
-                .find(|record| record.command.contains("scryer-run"))
+                .find(|record| is_supervisor(&record.command))
                 .cloned()
         }))
         .await;
@@ -1038,7 +1045,7 @@ libx265 AVOptions:\n\
             records
                 .finished
                 .iter()
-                .find(|record| record.command.contains("scryer-run"))
+                .find(|record| is_supervisor(&record.command))
                 .cloned()
         }))
         .await;
@@ -2247,7 +2254,7 @@ libx265 AVOptions:\n\
                     records
                         .finished
                         .iter()
-                        .find(|record| record.command.contains("scryer-run"))
+                        .find(|record| is_supervisor(&record.command))
                         .cloned()
                 }))
                 .await;
@@ -2448,7 +2455,7 @@ libx265 AVOptions:\n\
                 records
                     .finished
                     .iter()
-                    .find(|record| record.command.contains("scryer-run"))
+                    .find(|record| is_supervisor(&record.command))
                     .cloned()
             }))
             .await;
