@@ -277,6 +277,13 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                             scryer_application::transcoding::workers::not_found(id),
                         ),
                         ExecutorRef::SshHost(id) => ("transcode_ssh_hosts", not_found(id)),
+                        // The local ffmpeg reads sources where Scryer does.
+                        ExecutorRef::LocalFfmpeg => {
+                            return Err(
+                                scryer_application::transcoding::local_ffmpeg::no_storage_mappings(
+                                ),
+                            );
+                        }
                     };
                     let exists = SqlRuntime::fetch_optional(
                         SqlExec::Tx(tx),

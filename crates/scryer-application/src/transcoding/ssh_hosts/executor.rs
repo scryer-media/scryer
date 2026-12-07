@@ -825,14 +825,14 @@ async fn probe_host(
 }
 
 /// What one listing command printed and how it exited.
-struct ListingRun {
-    success: bool,
+pub(crate) struct ListingRun {
+    pub(crate) success: bool,
     /// At most [`MAX_LISTING`]` + 1` bytes.
-    stdout: Vec<u8>,
+    pub(crate) stdout: Vec<u8>,
 }
 
 impl ListingRun {
-    fn output(&self) -> Output<'_> {
+    pub(crate) fn output(&self) -> Output<'_> {
         Output {
             success: self.success,
             stdout: &self.stdout,
@@ -857,6 +857,25 @@ async fn read_capabilities(
     // The host record names no system; SSH hosts are read as Linux.
     let dialect = version.dialect(Os::Linux);
     let runs = run_listings(provider, &host.ffmpeg_path, &LISTINGS, limit).await;
+    let mut read = read_listings(&runs);
+    let help = listings::encoder_help_queries(
+        dialect.as_ref(),
+        read.encoders.as_deref().unwrap_or_default(),
+    );
+    let help_runs = run_listings(provider, &host.ffmpeg_path, &help, limit).await;
+    read.encoder_help = read_encoder_help(&help, &help_runs);
+    let source = if host.ffmpeg_path.starts_with('/') {
+        LinkFfmpegSource::Operator
+    } else {
+        LinkFfmpegSource::Path
+    };
+    capabilities_of(source, &version, read)
+}
+
+/// What the listings printed, run in [`LISTINGS`]' order, read with the
+/// worker link's reader. The encoder help is read separately
+/// ([`read_encoder_help`]), once the encoders are known.
+pub(crate) fn read_listings(runs: &[Option<ListingRun>]) -> Listings {
     let mut read = Listings {
         encoders: Err(listings::Unavailable::NotRun),
         decoders: Err(listings::Unavailable::NotRun),
@@ -869,7 +888,7 @@ async fn read_capabilities(
         build_configuration: Err(listings::Unavailable::NotRun),
         encoder_help: Vec::new(),
     };
-    for (query, run) in LISTINGS.iter().zip(&runs) {
+    for (query, run) in LISTINGS.iter().zip(runs) {
         let out = run.as_ref().map(ListingRun::output);
         match query {
             Query::Encoders => read.encoders = listings::read_encoders(out),
@@ -888,24 +907,30 @@ async fn read_capabilities(
             Query::Version | Query::EncoderHelp(..) => {}
         }
     }
-    let help = listings::encoder_help_queries(
-        dialect.as_ref(),
-        read.encoders.as_deref().unwrap_or_default(),
-    );
-    let help_runs = run_listings(provider, &host.ffmpeg_path, &help, limit).await;
-    read.encoder_help = help
+    read
+}
+
+/// What each encoder help query printed, read in the queries' order.
+pub(crate) fn read_encoder_help(
+    queries: &[Query],
+    runs: &[Option<ListingRun>],
+) -> Vec<listings::Read<Option<scryer_transcode_link::checkin::VideoEncoderDetail>>> {
+    queries
         .iter()
-        .zip(&help_runs)
+        .zip(runs)
         .map(|(query, run)| {
             listings::read_encoder_help(*query, run.as_ref().map(ListingRun::output))
         })
-        .collect();
-    let source = if host.ffmpeg_path.starts_with('/') {
-        LinkFfmpegSource::Operator
-    } else {
-        LinkFfmpegSource::Path
-    };
-    let assembled = listings::assemble(source, &version, read);
+        .collect()
+}
+
+/// What an ffmpeg can do, from its version and what its listings say.
+pub(crate) fn capabilities_of(
+    source: LinkFfmpegSource,
+    version: &listings::Version,
+    read: Listings,
+) -> WorkerCapabilities {
+    let assembled = listings::assemble(source, version, read);
     WorkerCapabilities {
         ffmpeg: ffmpeg_capabilities(&assembled.ffmpeg.capabilities),
         hwaccels: if assembled.ffmpeg.found {
@@ -1028,7 +1053,7 @@ async fn ffmpeg_exists(
 
 /// The first line of `ffmpeg -version`, without control characters and cut
 /// to [`MAX_VERSION_LINE_CHARS`].
-fn version_line(stdout: &[u8]) -> Option<String> {
+pub(crate) fn version_line(stdout: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(stdout);
     let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
     let line: String = line
@@ -1042,7 +1067,7 @@ fn version_line(stdout: &[u8]) -> Option<String> {
 /// The capabilities `ffmpeg -version` alone can tell: none of the listings.
 /// They are all named as unavailable, so nothing (no encoder in particular)
 /// is offered from this probe.
-fn version_only_capabilities() -> WorkerCapabilities {
+pub(crate) fn version_only_capabilities() -> WorkerCapabilities {
     WorkerCapabilities {
         ffmpeg: WorkerFfmpegCapabilities {
             unavailable: vec![

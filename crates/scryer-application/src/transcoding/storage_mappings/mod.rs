@@ -273,7 +273,8 @@ pub async fn mapped_source(
 
 impl AppUseCase {
     /// Workers are managed under catalog settings, as the worker list is; an
-    /// SSH host names a proxy configuration, which is a system setting.
+    /// SSH host names a proxy configuration, which is a system setting, and
+    /// the local ffmpeg runs on Scryer's own machine.
     pub(crate) async fn require_transcode_executor_admin(
         &self,
         actor: &User,
@@ -281,7 +282,9 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let permission = match executor {
             ExecutorRef::Worker(_) => scryer_domain::AppPermission::ManageCatalogSettings,
-            ExecutorRef::SshHost(_) => scryer_domain::AppPermission::ManageSystemSettings,
+            ExecutorRef::SshHost(_) | ExecutorRef::LocalFfmpeg => {
+                scryer_domain::AppPermission::ManageSystemSettings
+            }
         };
         self.require_app_permission(actor, permission).await
     }
@@ -304,6 +307,9 @@ impl AppUseCase {
                     .get_ssh_host(id)
                     .await?
                     .ok_or_else(|| crate::transcoding::ssh_hosts::not_found(id))?;
+            }
+            ExecutorRef::LocalFfmpeg => {
+                return Err(crate::transcoding::local_ffmpeg::no_storage_mappings());
             }
         }
         Ok(())

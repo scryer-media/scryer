@@ -7082,6 +7082,10 @@ mod tests {
                 "TRANSCODE_SSH_HOST_",
                 crate::transcoding::ssh_hosts::refusal::ALL,
             ),
+            (
+                "TRANSCODE_LOCAL_FFMPEG_",
+                crate::transcoding::local_ffmpeg::refusal::ALL,
+            ),
             // The worker link's own health codes, passed through unchanged.
             (
                 "WORKER_",

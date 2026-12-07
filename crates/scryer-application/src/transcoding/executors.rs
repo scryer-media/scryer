@@ -1,6 +1,7 @@
 //! The places a transcode pass can run: a remote worker, which connects to
-//! Scryer over the worker link, or an SSH host, which Scryer reaches through
-//! one of its SSH tunnel proxies and runs ffmpeg on directly.
+//! Scryer over the worker link; an SSH host, which Scryer reaches through
+//! one of its SSH tunnel proxies and runs ffmpeg on directly; or Scryer's own
+//! machine, which runs the managed ffmpeg itself.
 //!
 //! Each executor runs one job at a time; [`ExecutorRef`] is the key that rule
 //! is kept by, whichever kind the executor is.
@@ -24,6 +25,9 @@ pub enum ExecutorRef {
     Worker(String),
     /// An SSH transcode host, by its id.
     SshHost(String),
+    /// The managed ffmpeg on Scryer's own machine. There is one per
+    /// instance.
+    LocalFfmpeg,
 }
 
 impl ExecutorRef {
@@ -32,12 +36,14 @@ impl ExecutorRef {
         match self {
             Self::Worker(_) => "worker",
             Self::SshHost(_) => "ssh_host",
+            Self::LocalFfmpeg => "local_ffmpeg",
         }
     }
 
     pub fn id(&self) -> &str {
         match self {
             Self::Worker(id) | Self::SshHost(id) => id,
+            Self::LocalFfmpeg => crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID,
         }
     }
 }
@@ -246,6 +252,9 @@ impl TranscodeExecutorRepository for InMemoryTranscodeExecutorRepository {
             && !self.hosts.lock().await.contains_key(id)
         {
             return Err(ssh_hosts::not_found(id));
+        }
+        if *executor == ExecutorRef::LocalFfmpeg {
+            return Err(crate::transcoding::local_ffmpeg::no_storage_mappings());
         }
         let mut stored = self.mappings.lock().await;
         if mappings.is_empty() {

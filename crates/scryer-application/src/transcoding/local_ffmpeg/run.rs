@@ -1,0 +1,611 @@
+//! One pass of a transcode job on Scryer's own machine.
+//!
+//! ffmpeg reads the source where Scryer stores it, by its path: no link, no
+//! storage mapping and no proof of the file are involved. It runs in the
+//! run's folder inside the job's folder in Scryer's scratch
+//! (`<scratch>/<job id>/run-<run>`), at a lower priority than Scryer, with
+//! the executor's thread setting already in its pass. Each segment it closes
+//! is moved into the job's folder as the run's piece file, checked and
+//! recorded on the job; the side stream is written straight into its piece
+//! file there.
+//!
+//! The pass is watched as the worker watches its own, through the same
+//! code: a stall or Scryer's scratch falling below its floor stops it, and
+//! its end is named with the link's [`end_of`].
+//!
+//! Files: a run writes only in its own folder and the job's piece files it
+//! names, and removes only names Scryer builds there: the segments, the
+//! segment list and its own piece files, each by its exact name, then the
+//! run's folder with a plain directory removal that fails on anything else
+//! left in it. Run folders an earlier, interrupted run of the job left are
+//! cleared the same way before ffmpeg starts.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use scryer_transcode_command::segments::segment_index;
+use scryer_transcode_command::translate::SEGMENT_LIST;
+use scryer_transcode_command::{Dialect, FfmpegRelease, Input, Os, PassSpec};
+use scryer_transcode_link::messages::PassEnd;
+use scryer_transcode_link::pass::{Around, Ended, PassWatch, end_of};
+use scryer_transcode_run::process::{self, StartError};
+use scryer_transcode_run::segments::{
+    SegmentSite, SegmentWatch, TakeError, TakeResult, dir_bytes, watch_segments,
+};
+use scryer_transcode_run::side::copy_side;
+use scryer_transcode_run::stderr::{LineCut, read_log};
+use scryer_transcode_run::supervise::{Supervision, supervise};
+use tokio::sync::watch;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use super::refusal;
+use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
+use crate::transcoding::ssh_hosts::run::{
+    HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
+    simple_end, wait_for_room,
+};
+use crate::transcoding::workers::capabilities::WorkerCapabilities;
+
+/// How long a pass may do no work before it is stopped, as the worker's.
+pub const DEFAULT_STALL: Duration = Duration::from_secs(120);
+/// How often the segment list is read while ffmpeg runs, as the worker's.
+pub const DEFAULT_POLL: Duration = Duration::from_secs(5);
+/// How often Scryer's scratch free space is read while ffmpeg runs.
+pub const DEFAULT_SPACE_EVERY: Duration = Duration::from_secs(60);
+/// How often the pass's encoded time is reported as the job's progress.
+pub const DEFAULT_PROGRESS_EVERY: Duration = Duration::from_secs(5);
+/// The longest line of ffmpeg's log kept; the rest of a longer one is
+/// dropped.
+const LOG_LINE: usize = 4096;
+/// The start of a run folder's name in the job's folder.
+pub const RUN_DIR_PREFIX: &str = "run-";
+
+/// One pass to run.
+pub struct LocalPass<'a> {
+    /// The managed ffmpeg.
+    pub ffmpeg: &'a Path,
+    pub job_id: &'a str,
+    pub run: u32,
+    pub spec: &'a PassSpec,
+    /// The source, where Scryer stores it.
+    pub source_path: &'a Path,
+    /// Scryer's transcode scratch folder.
+    pub scratch: &'a Path,
+    /// The first line the ffmpeg printed for `-version` at its last probe.
+    pub ffmpeg_version: Option<&'a str>,
+    /// What the ffmpeg listed at its last probe.
+    pub capabilities: Option<&'a WorkerCapabilities>,
+}
+
+/// Bounds and intervals of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalPassLimits {
+    pub stall: Duration,
+    pub poll: Duration,
+    pub space_every: Duration,
+    pub progress_every: Duration,
+    /// Below this many free bytes in Scryer's scratch a running pass is
+    /// stopped (0: no floor).
+    pub scratch_floor: u64,
+}
+
+impl Default for LocalPassLimits {
+    fn default() -> Self {
+        Self {
+            stall: DEFAULT_STALL,
+            poll: DEFAULT_POLL,
+            space_every: DEFAULT_SPACE_EVERY,
+            progress_every: DEFAULT_PROGRESS_EVERY,
+            scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
+        }
+    }
+}
+
+/// How a run ended, and whether the executor is held from its next job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalPassResult {
+    pub end: TranscodePassEnd,
+    pub hold: Option<HostHold>,
+}
+
+/// Reads Scryer's scratch free space.
+pub trait ScratchSpace: Send + Sync {
+    /// The free bytes on the scratch's volume; `None` when they cannot be
+    /// read.
+    fn free_bytes(&self, scratch: &Path) -> impl Future<Output = Option<u64>> + Send;
+}
+
+/// A run that could not start: the job goes back to the queue, and the
+/// executor is held.
+fn not_held(reason: &'static str, detail: String, until_probe: bool) -> LocalPassResult {
+    let mut end = simple_end(TranscodePassOutcome::NotHeld, reason, detail).end;
+    end.facts = Vec::new();
+    LocalPassResult {
+        end,
+        hold: Some(HostHold {
+            reason,
+            facts: Vec::new(),
+            until_probe,
+        }),
+    }
+}
+
+fn plain(end: TranscodePassEnd) -> LocalPassResult {
+    LocalPassResult { end, hold: None }
+}
+
+/// The run's folder in the job's folder.
+pub fn run_dir(job_dir: &Path, run: u32) -> PathBuf {
+    job_dir.join(format!("{RUN_DIR_PREFIX}{run}"))
+}
+
+/// Run one pass. `cancel` turning `true` stops it.
+pub async fn run_local_pass<S: ScratchSpace>(
+    pass: LocalPass<'_>,
+    limits: LocalPassLimits,
+    sink: &dyn SshPassSink,
+    space: &S,
+    cancel: watch::Receiver<bool>,
+) -> LocalPassResult {
+    if !crate::transcoding::ssh_hosts::host_ops::plain_job_id(pass.job_id) {
+        return plain(
+            simple_end(
+                TranscodePassOutcome::Failed,
+                refusal::RUN_DIR_UNUSABLE,
+                "the job's id cannot name a run folder".to_string(),
+            )
+            .end,
+        );
+    }
+    let Some(source) = pass.source_path.to_str() else {
+        return plain(
+            simple_end(
+                TranscodePassOutcome::Failed,
+                refusal::SOURCE_PATH_UNUSABLE,
+                "the source's path is not valid UTF-8".to_string(),
+            )
+            .end,
+        );
+    };
+
+    // The pass is checked before anything is written.
+    let names = ListedNames::of(pass.capabilities);
+    let devices = std::collections::HashMap::new();
+    let dialect = match Dialect::for_build(
+        pass.ffmpeg_version
+            .and_then(FfmpegRelease::from_version_line),
+        Os::this_build(),
+    ) {
+        Ok(dialect) => dialect,
+        Err(refused) => return plain(refused_end(refused).end),
+    };
+    let command = match scryer_transcode_command::translate(
+        pass.spec,
+        &dialect,
+        &pass_context(Input::File(source), pass.capabilities, &devices, &names),
+    ) {
+        Ok(command) => command,
+        Err(refused) => return plain(refused_end(refused).end),
+    };
+
+    let stop = CancellationToken::new();
+    let watching = stop.clone();
+    let mut cancel_watch = cancel.clone();
+    let _cancel_relay = crate::transcoding::ssh_hosts::executor::AbortOnDrop::spawn(async move {
+        if cancel_watch.wait_for(|cancelled| *cancelled).await.is_ok() {
+            watching.cancel();
+        }
+    });
+    if !wait_for_room(sink, &stop).await {
+        return plain(cancelled_end(no_source(), String::new()).end);
+    }
+
+    let job_dir = pass.scratch.join(pass.job_id);
+    let dir = run_dir(&job_dir, pass.run);
+    let prepared = {
+        let (job_dir, dir) = (job_dir.clone(), dir.clone());
+        tokio::task::spawn_blocking(move || prepare_run_dir(&job_dir, &dir)).await
+    };
+    match prepared {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            return not_held(
+                refusal::RUN_DIR_UNUSABLE,
+                format!("could not prepare the run's folder: {:?}", error.kind()),
+                false,
+            );
+        }
+        Err(_) => {
+            return not_held(
+                refusal::RUN_DIR_UNUSABLE,
+                "could not prepare the run's folder".to_string(),
+                false,
+            );
+        }
+    }
+
+    let pieces = Pieces::new(&job_dir, pass.run);
+    let side_part = pieces.part(None);
+    let side_writer: Box<dyn tokio::io::AsyncWrite + Send + Unpin> = if command.stdout {
+        match pieces.create(&side_part).await {
+            Ok(file) => Box::new(file),
+            Err(error) => {
+                finish_run_dir(&dir).await;
+                return plain(
+                    simple_end(
+                        TranscodePassOutcome::Failed,
+                        PassEnd::PassUploadFailed.code(),
+                        format!("could not create the side stream's piece file: {error}"),
+                    )
+                    .end,
+                );
+            }
+        }
+    } else {
+        Box::new(tokio::io::sink())
+    };
+
+    let mut cmd = process::ffmpeg_command(pass.ffmpeg);
+    cmd.args(&command.argv)
+        .current_dir(&dir)
+        .stdout(if command.stdout {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stderr(Stdio::piped());
+    process::lower_priority(&mut cmd);
+    // ffmpeg ends with Scryer on Linux and Windows. macOS cannot tie it: an
+    // ffmpeg a killed Scryer left behind reads its source and writes into
+    // its run folder until it finishes or fails; the next run of the job
+    // uses another folder and clears this one by exact names.
+    let mut child = match process::start(&mut cmd) {
+        Ok(child) => child,
+        Err(error) => {
+            pieces.discard(&side_part).await;
+            finish_run_dir(&dir).await;
+            let detail = match error {
+                StartError::Spawn(error) => format!("could not start ffmpeg: {:?}", error.kind()),
+                StartError::Tie(error) => {
+                    format!("could not tie ffmpeg to Scryer: {:?}", error.kind())
+                }
+            };
+            return not_held(refusal::START_FAILED, detail, true);
+        }
+    };
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let watch = PassWatch::default();
+    let abort = CancellationToken::new();
+    let quit = CancellationToken::new();
+    let stall = limits.stall.max(Duration::from_secs(1));
+    let (side_failed, side_failed_rx) = watch::channel(None);
+
+    let side = copy_side(
+        stdout,
+        side_writer,
+        command.attachments,
+        &watch,
+        &side_failed,
+    );
+    let site = LocalSegments {
+        dir: &dir,
+        scratch: pass.scratch,
+        pieces: &pieces,
+        sink,
+        space,
+        quit: &quit,
+        space_every: limits.space_every,
+        next_space: std::sync::Mutex::new(Instant::now()),
+    };
+    let segments = async {
+        let how = SegmentWatch {
+            list: command.segment_list,
+            poll: limits.poll,
+            floor_bytes: limits.scratch_floor,
+        };
+        let result = watch_segments(&site, how, &watch, &abort).await;
+        if let Err(error) = &result {
+            tracing::debug!(job_id = pass.job_id, run = pass.run, error = %error, "a local transcode pass could not keep a segment");
+            abort.cancel();
+        }
+        result
+    };
+    let errors = async {
+        let Some(stderr) = stderr else {
+            return String::new();
+        };
+        let (_, tail) = read_log(stderr, LineCut::Truncate(LOG_LINE), &watch, |line| {
+            let (level, text) = dialect.classify_log(line);
+            if dialect.read_failed(level, &text) {
+                watch.input_read_failed.store(true, Ordering::SeqCst);
+            }
+        })
+        .await;
+        tail
+    };
+    let main = async {
+        let mut reported = 0u64;
+        let mut next_progress = Instant::now() + limits.progress_every;
+        supervise(
+            &mut child,
+            Supervision {
+                cancel: &stop,
+                abort: &abort,
+                quit: &quit,
+                watch: &watch,
+                stall,
+            },
+            || watch.activity(0),
+            || {
+                if side_failed_rx.borrow().is_some() {
+                    abort.cancel();
+                }
+                let mut due = None;
+                if Instant::now() >= next_progress {
+                    next_progress = Instant::now() + limits.progress_every;
+                    due = watch
+                        .furthest()
+                        .out_time_us
+                        .and_then(|us| u64::try_from(us).ok())
+                        .filter(|us| *us != reported);
+                    if let Some(us) = due {
+                        reported = us;
+                    }
+                }
+                async move {
+                    if let Some(us) = due {
+                        sink.encoded_progress(us).await;
+                    }
+                }
+            },
+        )
+        .await
+    };
+    let (side, segments, tail, ended) = tokio::join!(side, segments, errors, main);
+
+    let around = Around {
+        scratch_low: watch.scratch_low.load(Ordering::SeqCst),
+        upload_failed: segments.is_err() || side.write_failed.is_some(),
+        source_failed: watch.input_read_failed.load(Ordering::SeqCst),
+    };
+    let exit_code = ended.exit_code();
+    let did_work = watch.progress_advances.load(Ordering::Relaxed) > 0
+        || side.bytes > 0
+        || watch.segments_up.load(Ordering::Relaxed) > 0;
+    let failed_at_once = matches!(ended, Ended::Exited { success: false, .. }) && !did_work;
+    let (pass_end, note) = end_of(ended, around, stall);
+    let mut detail = tail;
+    detail.push_str(&note);
+    let mut outcome = match pass_end {
+        PassEnd::PassDone => TranscodePassOutcome::Done,
+        PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
+        _ => TranscodePassOutcome::Failed,
+    };
+    let mut code = pass_end.code().to_string();
+    let hold = if pass_end == PassEnd::PassScratchLow {
+        Some(HostHold {
+            reason: PassEnd::PassScratchLow.code(),
+            facts: Vec::new(),
+            until_probe: false,
+        })
+    } else if failed_at_once {
+        // ffmpeg stopped before it did any work: an option or an encoder it
+        // no longer has. It is probed again before its next job.
+        Some(HostHold {
+            reason: PassEnd::PassFfmpegFailed.code(),
+            facts: Vec::new(),
+            until_probe: true,
+        })
+    } else {
+        None
+    };
+
+    let mut attachments = None;
+    if outcome == TranscodePassOutcome::Done && command.stdout {
+        match pieces
+            .commit(&side_part, None, side.bytes, side.crc64, sink)
+            .await
+        {
+            Ok(()) => attachments = side.attachments,
+            Err(why) => {
+                outcome = TranscodePassOutcome::Failed;
+                code = PassEnd::PassUploadFailed.code().to_string();
+                detail.push_str(&format!("the side stream could not be kept: {why}\n"));
+            }
+        }
+    } else {
+        pieces.discard(&side_part).await;
+    }
+    finish_run_dir(&dir).await;
+
+    LocalPassResult {
+        end: TranscodePassEnd {
+            outcome,
+            code,
+            facts: Vec::new(),
+            guard: None,
+            detail,
+            source: None,
+            attachments,
+            guard_filter: None,
+            guard_stream: None,
+            exit_code,
+        },
+        hold,
+    }
+}
+
+fn no_source() -> crate::transcoding::jobs::TranscodeSourceUse {
+    crate::transcoding::jobs::TranscodeSourceUse {
+        mode: crate::transcoding::jobs::TranscodeSourceMode::Unknown,
+        fallback: None,
+    }
+}
+
+/// Where a local pass's segments are, and what taking one means: moving it
+/// into the job's folder as the run's piece and recording it.
+struct LocalSegments<'a, S> {
+    dir: &'a Path,
+    scratch: &'a Path,
+    pieces: &'a Pieces,
+    sink: &'a dyn SshPassSink,
+    space: &'a S,
+    quit: &'a CancellationToken,
+    space_every: Duration,
+    next_space: std::sync::Mutex<Instant>,
+}
+
+impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
+    async fn read_list(&self, list: &str) -> String {
+        tokio::fs::read_to_string(self.dir.join(list))
+            .await
+            .unwrap_or_default()
+    }
+
+    async fn take(&self, index: u32, name: &str) -> TakeResult<u64> {
+        if self.quit.is_cancelled() {
+            return Err(TakeError::msg("the pass was stopped"));
+        }
+        let part = self.pieces.part(Some(index));
+        // Both lie in the job's folder: a rename, not a copy.
+        tokio::fs::rename(self.dir.join(name), &part).await?;
+        let checked = {
+            let part = part.clone();
+            tokio::task::spawn_blocking(move || size_and_crc(&part)).await
+        };
+        let (size, crc) = match checked {
+            Ok(Ok(checked)) => checked,
+            Ok(Err(error)) => {
+                self.pieces.discard(&part).await;
+                return Err(error.into());
+            }
+            Err(error) => {
+                self.pieces.discard(&part).await;
+                return Err(TakeError::msg(format!("could not read a segment: {error}")));
+            }
+        };
+        self.pieces
+            .commit(&part, Some(index), size, crc, self.sink)
+            .await
+            .map_err(|why| TakeError::msg(format!("a piece could not be kept: {why}")))?;
+        Ok(size)
+    }
+
+    async fn measure(&self, free: bool) -> (u64, Option<u64>) {
+        let dir = self.dir.to_path_buf();
+        let now = tokio::task::spawn_blocking(move || dir_bytes(&dir))
+            .await
+            .unwrap_or(0);
+        let due = free && {
+            let mut next = self
+                .next_space
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            let due = Instant::now() >= *next;
+            if due {
+                *next = Instant::now() + self.space_every;
+            }
+            due
+        };
+        let free = if due {
+            self.space.free_bytes(self.scratch).await
+        } else {
+            None
+        };
+        (now, free)
+    }
+}
+
+/// A file's size and CRC64-NVMe, read in bounded chunks.
+fn size_and_crc(path: &Path) -> io::Result<(u64, u64)> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut crc = crc_turbo::Digest::new(crc_turbo::CrcAlgorithm::Crc64Nvme);
+    let mut buffer = vec![0u8; 1 << 20];
+    let mut size = 0u64;
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        crc.update(&buffer[..read]);
+        size += read as u64;
+    }
+    Ok((size, crc.finalize()))
+}
+
+/// A name a pass writes in its run folder.
+pub fn is_pass_file(name: &str) -> bool {
+    name == SEGMENT_LIST || segment_index(name).is_some()
+}
+
+/// The run number a run folder's name gives, when it is one.
+pub(crate) fn run_of(name: &str) -> Option<u32> {
+    let digits = name.strip_prefix(RUN_DIR_PREFIX)?;
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| digits.parse().ok())
+        .flatten()
+}
+
+/// Make the job's folder and the run's folder, after clearing run folders
+/// an earlier run of the job left. Blocking.
+pub(crate) fn prepare_run_dir(job_dir: &Path, dir: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(job_dir)?;
+    for entry in std::fs::read_dir(job_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if run_of(name).is_some() && entry.file_type()?.is_dir() {
+            clear_run_dir(&entry.path());
+        }
+    }
+    std::fs::create_dir(dir)
+}
+
+/// Remove what a pass left in a run folder, each file by its exact name,
+/// then the folder when that left it empty. Anything else is kept, and so
+/// is the folder. Blocking; failures are logged.
+pub(crate) fn clear_run_dir(dir: &Path) {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+        Err(error) => {
+            tracing::debug!(dir = %dir.display(), error = %error, "could not list a local transcode run folder");
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if !is_pass_file(name) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        match std::fs::remove_file(dir.join(name)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                tracing::debug!(dir = %dir.display(), file = name, error = %error, "could not remove a local transcode pass's file");
+            }
+        }
+    }
+    if let Err(error) = std::fs::remove_dir(dir)
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        tracing::debug!(dir = %dir.display(), error = %error, "kept a local transcode run folder that is not empty");
+    }
+}
+
+async fn finish_run_dir(dir: &Path) {
+    let dir = dir.to_path_buf();
+    let _ = tokio::task::spawn_blocking(move || clear_run_dir(&dir)).await;
+}
