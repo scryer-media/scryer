@@ -230,7 +230,7 @@
         {
           "field": "input.facts.lists_best_rank",
           "operator": "LESS_THAN",
-          "value": "-2"
+          "value": "2"
         },
         {
           "field": "input.facts.lists_days_on_list",
@@ -274,7 +274,7 @@
         }
       ]
     },
-    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.file_count == 0\n\tis_number(input.facts.episode_count)\n\tinput.facts.episode_count != 3\n\tis_number(input.facts.total_file_size_bytes)\n\tinput.facts.total_file_size_bytes > 1073741824\n\tis_number(input.facts.popularity)\n\tinput.facts.popularity >= 1.5\n\tis_number(input.facts.lists_best_rank)\n\tinput.facts.lists_best_rank < -2\n\tis_number(input.facts.lists_days_on_list)\n\tinput.facts.lists_days_on_list <= 10\n\tnot input.facts.active_retention_claims != null\n\tinput.facts.runtime_minutes != null\n}\n\nset_quality_profile := \"Sample Profile\" if rule_applies\n\nsearch if rule_applies\n\nfetch_subtitles if rule_applies\n",
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.file_count == 0\n\tis_number(input.facts.episode_count)\n\tinput.facts.episode_count != 3\n\tis_number(input.facts.total_file_size_bytes)\n\tinput.facts.total_file_size_bytes > 1073741824\n\tis_number(input.facts.popularity)\n\tinput.facts.popularity >= 1.5\n\tis_number(input.facts.lists_best_rank)\n\tinput.facts.lists_best_rank < 2\n\tis_number(input.facts.lists_days_on_list)\n\tinput.facts.lists_days_on_list <= 10\n\tnot input.facts.active_retention_claims != null\n\tinput.facts.runtime_minutes != null\n}\n\nset_quality_profile := \"Sample Profile\" if rule_applies\n\nsearch if rule_applies\n\nfetch_subtitles if rule_applies\n",
     "cases": [
       {
         "input": {
@@ -284,7 +284,7 @@
             "episode_count": 4,
             "total_file_size_bytes": 2147483648,
             "popularity": 1.5,
-            "lists_best_rank": -3,
+            "lists_best_rank": 1,
             "lists_days_on_list": 10,
             "runtime_minutes": 1000
           }
@@ -298,7 +298,7 @@
             "file_count": 0,
             "total_file_size_bytes": 2147483648,
             "popularity": 1.5,
-            "lists_best_rank": -3,
+            "lists_best_rank": 1,
             "lists_days_on_list": 10,
             "runtime_minutes": 1000
           }
@@ -313,7 +313,7 @@
             "episode_count": 3,
             "total_file_size_bytes": 2147483648,
             "popularity": 1.5,
-            "lists_best_rank": -3,
+            "lists_best_rank": 1,
             "lists_days_on_list": 10,
             "runtime_minutes": 1000
           }
@@ -328,7 +328,7 @@
             "episode_count": 4,
             "total_file_size_bytes": 2147483648,
             "popularity": 1.5,
-            "lists_best_rank": -3,
+            "lists_best_rank": 1,
             "lists_days_on_list": 10,
             "runtime_minutes": 1000,
             "active_retention_claims": 2
@@ -344,7 +344,7 @@
             "episode_count": 4,
             "total_file_size_bytes": 2147483648,
             "popularity": 1.5,
-            "lists_best_rank": -3,
+            "lists_best_rank": 1,
             "lists_days_on_list": 10
           }
         },

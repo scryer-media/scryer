@@ -193,7 +193,8 @@
         {
           "field": "anime_version",
           "type": "number?",
-          "descKey": "settings.refReleaseAnimeVersion"
+          "descKey": "settings.refReleaseAnimeVersion",
+          "min": 0
         },
         {
           "field": "episode_release_type",
@@ -219,32 +220,40 @@
         {
           "field": "year",
           "type": "number?",
-          "descKey": "settings.refReleaseYear"
+          "descKey": "settings.refReleaseYear",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "parse_confidence",
           "type": "float",
-          "descKey": "settings.refReleaseParseConf"
+          "descKey": "settings.refReleaseParseConf",
+          "min": 0
         },
         {
           "field": "size_bytes",
           "type": "number?",
-          "descKey": "settings.refReleaseSizeBytes"
+          "descKey": "settings.refReleaseSizeBytes",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "age_days",
           "type": "number?",
-          "descKey": "settings.refReleaseAgeDays"
+          "descKey": "settings.refReleaseAgeDays",
+          "min": 0
         },
         {
           "field": "thumbs_up",
           "type": "number?",
-          "descKey": "settings.refReleaseThumbsUp"
+          "descKey": "settings.refReleaseThumbsUp",
+          "min": 0
         },
         {
           "field": "thumbs_down",
           "type": "number?",
-          "descKey": "settings.refReleaseThumbsDown"
+          "descKey": "settings.refReleaseThumbsDown",
+          "min": 0
         },
         {
           "field": "normalized_tokens",
@@ -496,22 +505,27 @@
         {
           "field": "runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxRuntimeMin"
+          "descKey": "settings.refCtxRuntimeMin",
+          "min": 0
         },
         {
           "field": "coverage_total_runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageTotalRuntime"
+          "descKey": "settings.refCtxCoverageTotalRuntime",
+          "min": 0
         },
         {
           "field": "coverage_member_runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageMemberRuntime"
+          "descKey": "settings.refCtxCoverageMemberRuntime",
+          "min": 0
         },
         {
           "field": "coverage_member_count",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageMemberCount"
+          "descKey": "settings.refCtxCoverageMemberCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "is_anime",
@@ -558,22 +572,29 @@
         {
           "field": "video_width",
           "type": "number?",
-          "descKey": "settings.refFileVideoWidth"
+          "descKey": "settings.refFileVideoWidth",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_height",
           "type": "number?",
-          "descKey": "settings.refFileVideoHeight"
+          "descKey": "settings.refFileVideoHeight",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_bitrate_kbps",
           "type": "number?",
-          "descKey": "settings.refFileVideoBitrateKbps"
+          "descKey": "settings.refFileVideoBitrateKbps",
+          "min": 0
         },
         {
           "field": "video_bit_depth",
           "type": "number?",
-          "descKey": "settings.refFileVideoBitDepth"
+          "descKey": "settings.refFileVideoBitDepth",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_hdr_format",
@@ -583,12 +604,14 @@
         {
           "field": "dovi_profile",
           "type": "number?",
-          "descKey": "settings.refFileDoviProfile"
+          "descKey": "settings.refFileDoviProfile",
+          "min": 0
         },
         {
           "field": "dovi_bl_compat_id",
           "type": "number?",
-          "descKey": "settings.refFileDoviBlCompatId"
+          "descKey": "settings.refFileDoviBlCompatId",
+          "min": 0
         },
         {
           "field": "video_frame_rate",
@@ -613,12 +636,14 @@
         {
           "field": "audio_channels",
           "type": "number?",
-          "descKey": "settings.refFileAudioChannels"
+          "descKey": "settings.refFileAudioChannels",
+          "min": 0
         },
         {
           "field": "audio_bitrate_kbps",
           "type": "number?",
-          "descKey": "settings.refFileAudioBitrateKbps"
+          "descKey": "settings.refFileAudioBitrateKbps",
+          "min": 0
         },
         {
           "field": "audio_languages",
@@ -653,12 +678,15 @@
         {
           "field": "duration_seconds",
           "type": "number?",
-          "descKey": "settings.refFileDurationSeconds"
+          "descKey": "settings.refFileDurationSeconds",
+          "min": 0
         },
         {
           "field": "num_chapters",
           "type": "number?",
-          "descKey": "settings.refFileNumChapters"
+          "descKey": "settings.refFileNumChapters",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "container_format",

@@ -197,6 +197,11 @@ export type RuleBuilderContractField = {
   scopes?: readonly string[];
   /// Every value the field can hold, when the server fixes the set.
   values?: readonly string[];
+  /// The least and greatest number the field can hold, when it has one.
+  min?: number;
+  max?: number;
+  /// Whether the field only ever holds whole numbers.
+  whole?: boolean;
 };
 
 export type RuleBuilderContract = {
@@ -548,6 +553,11 @@ export type RuleBuilderField = {
   /// The field's own fixed values, which a `text` comparison picks from
   /// when the field names no catalog.
   values?: readonly string[];
+  /// The bounds a number compared with the field must stay within, and
+  /// whether it must be whole.
+  min?: number;
+  max?: number;
+  whole?: boolean;
 };
 
 const FIELD_NAME = /^[a-z_][a-z0-9_]*$/;
@@ -616,6 +626,9 @@ export function ruleBuilderFields(
         ...(field.values && !override?.options && !override?.choices
           ? { values: field.values }
           : {}),
+        ...(field.min !== undefined ? { min: field.min } : {}),
+        ...(field.max !== undefined ? { max: field.max } : {}),
+        ...(field.whole ? { whole: true } : {}),
       });
     }
   }
@@ -1116,6 +1129,22 @@ function decimalProblem(value: string): RuleBuilderProblemCode | null {
   return null;
 }
 
+/// Whether a number compared with `field` is one the field could hold: a
+/// fact that is never negative is not compared with a negative number, nor a
+/// count with a fraction.
+function fieldNumberProblem(
+  field: RuleBuilderField,
+  value: string,
+): RuleBuilderProblemCode | null {
+  if (field.whole && !WHOLE.test(value)) return "BUILDER_VALUE_NOT_WHOLE";
+  const number = Number(value);
+  if (field.min !== undefined && number < field.min)
+    return "BUILDER_VALUE_OUT_OF_RANGE";
+  if (field.max !== undefined && number > field.max)
+    return "BUILDER_VALUE_OUT_OF_RANGE";
+  return null;
+}
+
 function daysProblem(value: string): RuleBuilderProblemCode | null {
   if (value.trim() === "") return "BUILDER_VALUE_REQUIRED";
   if (!WHOLE_DAYS.test(value) || Number(value) > MAX_DAYS)
@@ -1177,7 +1206,7 @@ function checkCondition(
     case "none":
       break;
     case "number": {
-      const problem = decimalProblem(value);
+      const problem = decimalProblem(value) ?? fieldNumberProblem(field, value);
       if (problem) return { problem };
       literal = value;
       break;

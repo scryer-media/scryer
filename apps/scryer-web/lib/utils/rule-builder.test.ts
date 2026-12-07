@@ -47,6 +47,14 @@ const SCHEMA: RuleBuilderSchema = {
             descKey: "sample.color",
             values: ["red"],
           },
+          {
+            field: "tally",
+            type: "number",
+            descKey: "sample.tally",
+            min: 0,
+            max: 10,
+            whole: true,
+          },
           { field: "hidden", type: "string", descKey: "sample.hidden" },
           { field: "parts", type: "object[]", descKey: "sample.parts" },
           {
@@ -360,6 +368,7 @@ test("fields come from the contract sections, kinds and overrides the schema nam
       ["input.item.seen_at", "seen_at", "time"],
       ["input.item.labels", "labels", "list"],
       ["input.item.color", "color", "choice"],
+      ["input.item.tally", "tally", "number"],
     ],
   );
   const wide = ruleBuilderFields(SCHEMA, "WIDE").map((field) => [
@@ -453,6 +462,27 @@ test("condition values that cannot be written are refused", () => {
       ["BUILDER_VALUE_NOT_NUMBER"],
       value,
     );
+  // A number compared with a bounded fact stays within the fact's bounds.
+  for (const value of ["-1", "11"])
+    assert.deepEqual(
+      condition("input.item.tally", "GREATER_THAN", value),
+      ["BUILDER_VALUE_OUT_OF_RANGE"],
+      value,
+    );
+  assert.deepEqual(condition("input.item.tally", "GREATER_THAN", "1.5"), [
+    "BUILDER_VALUE_NOT_WHOLE",
+  ]);
+  const written = (field: string, value: string) =>
+    generateRuleSource(
+      SCHEMA,
+      model({ conditions: [{ field, operator: "GREATER_THAN", value }] }),
+      "WIDE",
+    ).ok;
+  for (const value of ["0", "10"])
+    assert.equal(written("input.item.tally", value), true, value);
+  // An unbounded fact still takes a negative number or a fraction.
+  for (const value of ["-1", "1.5"])
+    assert.equal(written("input.item.size", value), true, value);
   for (const value of ["-1", "1.5", "100001", "07"])
     assert.deepEqual(
       condition("input.item.seen_at", "MORE_THAN_DAYS_AGO", value),

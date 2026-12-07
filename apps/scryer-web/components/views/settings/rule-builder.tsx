@@ -68,6 +68,26 @@ function outputLabel(schema: RuleBuilderSchema, id: string, t: Translate) {
   return output ? ruleBuilderOutputLabel(t, output) : id;
 }
 
+/// A number comparison is typed into a number input bounded the way the
+/// fact is: days are whole and never negative, and a fact's own bounds apply
+/// to a number compared with it.
+function numberInputProps(
+  valueKind: RuleBuilderConditionValue,
+  field: RuleBuilderField | undefined,
+): React.ComponentProps<typeof Input> {
+  if (valueKind === "days")
+    return { type: "number", inputMode: "numeric", min: 0, step: 1 };
+  if (valueKind !== "number") return {};
+  const whole = field?.whole === true;
+  return {
+    type: "number",
+    inputMode: whole ? "numeric" : "decimal",
+    min: field?.min,
+    max: field?.max,
+    step: whole ? 1 : "any",
+  };
+}
+
 /// How a field's own fixed values are presented: one value, or several.
 const FIXED_VALUES_PRESENTATION = {
   one: { placeholderKey: "settings.ruleBuilderValue" },
@@ -345,7 +365,7 @@ function ConditionRow({
           placeholder={
             valueKind === "days" ? t("settings.ruleBuilderDays") : undefined
           }
-          inputMode={valueKind === "text" ? undefined : "decimal"}
+          {...numberInputProps(valueKind, field)}
           onChange={(event) =>
             onChange({ ...condition, value: event.target.value })
           }
