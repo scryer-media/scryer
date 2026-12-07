@@ -202,6 +202,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: Some(hold),
     }
@@ -241,6 +242,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: None,
     }
@@ -710,6 +712,14 @@ pub async fn run_ssh_pass(
         hold = Some(probe_hold(report.end.reason()));
     }
 
+    // ffmpeg's own exit status, when the host reported one.
+    let exit_code = match &report.end {
+        RemoteFfmpegEnd::Failed(failure) => match failure.kind {
+            SshFailureKind::ExitStatus { code } => i32::try_from(code).ok(),
+            _ => None,
+        },
+        _ => None,
+    };
     let mut attachments = None;
     if outcome == TranscodePassOutcome::Done && command.stdout {
         match pieces
@@ -740,6 +750,7 @@ pub async fn run_ssh_pass(
             attachments,
             guard_filter: None,
             guard_stream: None,
+            exit_code,
         },
         hold,
     }
@@ -770,6 +781,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
             attachments: None,
             guard_filter: refused.filter,
             guard_stream: refused.stream,
+            exit_code: None,
         },
         hold: None,
     }
@@ -786,6 +798,7 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: None,
     }

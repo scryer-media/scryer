@@ -7517,6 +7517,24 @@ const nl: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "Gestopt zonder een resultaat te melden",
   "activity.jobs.queuePosition": "Nr. {{position}} in de wachtrij · {{reason}}",
   "transcoding.job.reason.passFailed": "De codering bleef mislukken.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "De codering bleef mislukken: ffmpeg stopte met een fout.",
+  "transcoding.job.reason.passEnd.stalled":
+    "De codering bleef mislukken: ffmpeg maakte te lang geen voortgang.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "De codering bleef mislukken: de worker kon zijn uitvoer niet naar Scryer sturen.",
+  "transcoding.job.reason.passEnd.workerError":
+    "De codering bleef mislukken: de worker kon ffmpeg niet starten of volgen.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "De codering bleef mislukken: het lezen van de bron mislukte tijdens de codering.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "De codering bleef mislukken: de tijdelijke ruimte van de worker raakte op.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "De codering bleef mislukken: de worker zelf faalde tijdens het uitvoeren.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "De codering bleef mislukken: de ffmpeg van de host maakte te lang geen voortgang.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "De codering bleef mislukken: de tijdelijke transcodeermap van Scryer raakte vol.",
   "transcoding.job.reason.passRefused":
     "De worker weigerde de codering uit te voeren.",
   "transcoding.job.reason.workerRefused": "De worker nam de taak niet aan.",
@@ -15630,6 +15648,26 @@ const nl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pad in Scryer",
   "transcoding.mappings.hostPath": "Pad op deze machine",
   "transcoding.mappings.path": "Pad",
+  "transcoding.threads.open":
+    "CPU-threads",
+  "transcoding.threads.openCount":
+    "CPU-threads: {{count}}",
+  "transcoding.threads.title":
+    "CPU-threads voor {{name}}",
+  "transcoding.threads.help":
+    "Hoeveel CPU-threads deze machine een codering geeft voor decoderen, filters en softwarecodering. SVT-AV1 stelt zijn parallellisme in niveaus in, niet in threads, dus daarbij is het aantal bij benadering.",
+  "transcoding.threads.olderWorker":
+    "Een worker die te oud is om deze instelling te lezen, codeert zonder.",
+  "transcoding.threads.automatic":
+    "Automatisch: elk deel van de codering kiest zelf voor deze machine",
+  "transcoding.threads.count":
+    "Een aantal threads instellen",
+  "transcoding.threads.countLabel":
+    "Threads",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Voer een aantal threads van 1 tot {{max}} in.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Kies automatisch, of voer een geheel aantal threads in.",
   "transcoding.sshHosts.title": "SSH-hosts",
   "transcoding.sshHosts.help":
     "Een machine die Scryer via een SSH-tunnelproxy bereikt om er ffmpeg te draaien. Elke host voert net als een worker één codering tegelijk uit.",

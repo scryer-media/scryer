@@ -4,6 +4,7 @@ use std::sync::{Arc, RwLock};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
+use scryer_application::transcoding::threads::ExecutorThreads;
 use scryer_application::transcoding::workers::{
     FfmpegRelease, FfmpegSource, MAX_WORKERS, ParkStored, ParkedJob, ParkedJobState,
     StoredWorkerCapabilities, TranscodeWorker, TranscodeWorkerRepository, WorkerCheckInRecord,
@@ -20,7 +21,7 @@ const LINK_SEED_LABEL: &str = "transcode link identity";
 const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, public_key, \
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
      protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
-     current_run_id, check_in_json";
+     current_run_id, check_in_json, cpu_threads";
 
 const PARKED_COLUMNS: &str =
     "worker_id, job_id, run, reason, strikes, error, parked_at, received_at";
@@ -171,6 +172,23 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
             })
         })
         .await
+    }
+
+    async fn set_cpu_threads(&self, id: &str, threads: ExecutorThreads) -> AppResult<()> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "set_transcode_worker_cpu_threads",
+            "UPDATE transcode_workers SET cpu_threads = {} WHERE id = {}",
+            vec![
+                SqlArg::OptI32(threads.stored().map(i32::from)),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        if rows == 0 {
+            return Err(not_found(id));
+        }
+        Ok(())
     }
 
     async fn revoke(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
@@ -829,6 +847,7 @@ fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
         check_in: row
             .opt_text("check_in_json")?
             .and_then(|json| serde_json::from_str(&json).ok()),
+        cpu_threads: ExecutorThreads::from_stored(row.opt_i64("cpu_threads")?),
     })
 }
 

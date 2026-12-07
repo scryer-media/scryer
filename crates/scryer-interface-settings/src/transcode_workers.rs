@@ -309,6 +309,8 @@ pub struct TranscodeWorkerPayload {
     /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`,
     /// `TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
     dispatch_refusal_reason: Option<String>,
+    /// The CPU threads the worker gives a pass's software work.
+    cpu_threads: crate::transcode_executors::TranscodeExecutorThreadsPayload,
     /// Capabilities read ahead for a list; `None` when not read.
     #[graphql(skip)]
     preloaded_capabilities: Option<Option<domain::WorkerCapabilities>>,
@@ -361,6 +363,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
             ffmpeg_source: worker.ffmpeg_source.into(),
             check_in: worker.check_in.map(Into::into),
+            cpu_threads: worker.cpu_threads.into(),
             parked_job_count,
             accepts_dispatch: dispatch_refusal_reason.is_none(),
             dispatch_refusal_reason: dispatch_refusal_reason.map(str::to_string),

@@ -25119,6 +25119,21 @@ type MutationRoot {
 		mappings: [TranscodeStorageMappingInput!]!
 	): [TranscodeStorageMapping!]!
 	"""
+	Set the CPU threads a transcode executor gives a pass's software
+	work. Passes started afterwards carry it; a worker that does not read
+	the setting runs its passes without it.
+	"""
+	setTranscodeExecutorThreads(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,		threads: TranscodeExecutorThreadsInput!
+	): TranscodeExecutorThreads!
+	"""
 	Register an SSH transcode host.
 	"""
 	createTranscodeSshHost(input: TranscodeSshHostSettingsInput!): TranscodeSshHost!
@@ -40488,6 +40503,27 @@ enum TranscodeExecutorKindValue {
 }
 
 """
+The CPU threads an executor gives a pass's software work: decoding,
+filters, and a software encoder. SVT-AV1 takes a level of parallelism
+rather than a thread count, so for it the count is approximate.
+"""
+type TranscodeExecutorThreads {
+	mode: TranscodeThreadsModeValue!
+	"""
+	The count, 1 to 1024; null when automatic.
+	"""
+	count: Int
+}
+
+input TranscodeExecutorThreadsInput {
+	mode: TranscodeThreadsModeValue!
+	"""
+	With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
+	"""
+	count: Int
+}
+
+"""
 Whether a remote worker encodes on a GPU.
 """
 enum TranscodeHardwareValue {
@@ -40590,6 +40626,17 @@ type TranscodeJob {
 	The last error as ffmpeg or the worker reported it, for people to read.
 	"""
 	detail: String
+	"""
+	How the pass that failed the job ended, when a pass did: the
+	worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
+	or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+	"""
+	failurePassEnd: String
+	"""
+	ffmpeg's exit status in the pass that failed the job, when it exited
+	with one.
+	"""
+	failureExitCode: Int
 	"""
 	The job run Activity shows it under.
 	"""
@@ -40920,6 +40967,10 @@ type TranscodeSshHost {
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	"""
+	The CPU threads the host gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
+	"""
 	The host's last probe; null before its first. Read only when asked
 	for.
 	"""
@@ -41041,6 +41092,20 @@ input TranscodeStorageMappingInput {
 	or a UNC share.
 	"""
 	hostPrefix: String!
+}
+
+"""
+How an executor's thread setting is chosen.
+"""
+enum TranscodeThreadsModeValue {
+	"""
+	Each library on the executor chooses for itself.
+	"""
+	AUTOMATIC
+	"""
+	At most `count` threads.
+	"""
+	COUNT
 }
 
 """
@@ -41284,6 +41349,10 @@ type TranscodeWorker {
 	`TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
 	"""
 	dispatchRefusalReason: String
+	"""
+	The CPU threads the worker gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
 	"""
 	What its ffmpeg and hardware can do, as it reported at its last
 	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every

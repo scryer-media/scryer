@@ -3,6 +3,7 @@ import {
   Copy,
   Cpu,
   FolderTree,
+  Gauge,
   Inbox,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
+import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -128,6 +130,10 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   );
   const mappingsWorker =
     workers?.workers.find((worker) => worker.id === mappingsWorkerId) ?? null;
+  /** The worker whose CPU thread setting is open, by id. */
+  const [threadsWorkerId, setThreadsWorkerId] = useState<string | null>(null);
+  const threadsWorker =
+    workers?.workers.find((worker) => worker.id === threadsWorkerId) ?? null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -448,6 +454,20 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                     >
                       <FolderTree className="h-4 w-4" />
                       {t("transcoding.mappings.open")}
+                    </Button>
+                    <Button
+                      id={selectorId(idPrefix, "threads")}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setThreadsWorkerId(worker.id)}
+                    >
+                      <Gauge className="h-4 w-4" />
+                      {worker.cpuThreads.mode === "COUNT"
+                        ? t("transcoding.threads.openCount", {
+                            count: worker.cpuThreads.count ?? "?",
+                          })
+                        : t("transcoding.threads.open")}
                     </Button>
                     <Button
                       id={selectorId(idPrefix, "rename")}
@@ -857,6 +877,21 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           executorName={mappingsWorker.name}
           canManage={canManage}
           onClose={() => setMappingsWorkerId(null)}
+        />
+      ) : null}
+
+      {threadsWorker ? (
+        <TranscodeThreadsDialog
+          key={threadsWorker.id}
+          executorKind="WORKER"
+          executorId={threadsWorker.id}
+          executorName={threadsWorker.name}
+          threads={threadsWorker.cpuThreads}
+          canManage={canManage}
+          onSaved={(cpuThreads) =>
+            replaceWorker({ ...threadsWorker, cpuThreads })
+          }
+          onClose={() => setThreadsWorkerId(null)}
         />
       ) : null}
     </section>

@@ -533,6 +533,17 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
  */
 export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PASS_FAILED: "transcoding.job.reason.passFailed",
+  // How the last pass of a job that kept failing ended, as its run shows.
+  PASS_FFMPEG_FAILED: "transcoding.job.reason.passEnd.ffmpegFailed",
+  PASS_STALLED: "transcoding.job.reason.passEnd.stalled",
+  PASS_UPLOAD_FAILED: "transcoding.job.reason.passEnd.uploadFailed",
+  PASS_WORKER_ERROR: "transcoding.job.reason.passEnd.workerError",
+  PASS_SOURCE_FAILED: "transcoding.job.reason.passEnd.sourceFailed",
+  PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
+  PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
+  TRANSCODE_SSH_HOST_RUN_STALLED: "transcoding.job.reason.passEnd.sshRunStalled",
+  TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
+    "transcoding.job.reason.passEnd.sshRunScratchFull",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
   TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
   TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:

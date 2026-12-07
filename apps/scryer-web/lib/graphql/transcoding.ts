@@ -180,6 +180,8 @@ export type TranscodeWorker = {
   acceptsDispatch: boolean;
   /** Why `acceptsDispatch` is false, as a stable reason code. */
   dispatchRefusalReason: string | null;
+  /** The CPU threads it gives a pass's software work. */
+  cpuThreads: TranscodeExecutorThreads;
 };
 
 /** A job a worker parked after its passes kept failing. */
@@ -363,7 +365,8 @@ const WORKER_FIELDS = `
     }
     parkedJobCount
     acceptsDispatch
-    dispatchRefusalReason`;
+    dispatchRefusalReason
+    cpuThreads { mode count }`;
 
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
@@ -505,6 +508,16 @@ export const removeTranscodeWorkerMutation = `mutation RemoveTranscodeWorker($id
 
 export type TranscodeExecutorKind = "WORKER" | "SSH_HOST";
 
+/** The CPU threads a worker or SSH host gives a pass's software work. */
+export type TranscodeExecutorThreads = {
+  mode: "AUTOMATIC" | "COUNT";
+  /** 1 to 1024 with `COUNT`; null when automatic. */
+  count: number | null;
+};
+
+/** The most CPU threads the server lets an executor be given. */
+export const MAX_TRANSCODE_EXECUTOR_THREADS = 1024;
+
 export type TranscodeStorageMapping = {
   scryerPrefix: string;
   hostPrefix: string;
@@ -519,6 +532,7 @@ export type TranscodeSshHost = {
   ffmpegPath: string;
   scratchDir: string;
   isEnabled: boolean;
+  cpuThreads: TranscodeExecutorThreads;
   lastProbe: TranscodeSshHostProbe | null;
 };
 
@@ -576,6 +590,7 @@ const SSH_HOST_FIELDS = `
     ffmpegPath
     scratchDir
     isEnabled
+    cpuThreads { mode count }
     lastProbe {${SSH_HOST_PROBE_FIELDS}
     }`;
 
@@ -590,6 +605,13 @@ export const setTranscodeStorageMappingsMutation = `mutation SetTranscodeStorage
   setTranscodeStorageMappings(executorKind: $executorKind, executorId: $executorId, mappings: $mappings) {
     scryerPrefix
     hostPrefix
+  }
+}`;
+
+export const setTranscodeExecutorThreadsMutation = `mutation SetTranscodeExecutorThreads($executorKind: TranscodeExecutorKindValue!, $executorId: ID!, $threads: TranscodeExecutorThreadsInput!) {
+  setTranscodeExecutorThreads(executorKind: $executorKind, executorId: $executorId, threads: $threads) {
+    mode
+    count
   }
 }`;
 

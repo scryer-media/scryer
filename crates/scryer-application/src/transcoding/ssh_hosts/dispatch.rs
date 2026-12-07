@@ -403,6 +403,7 @@ impl AppUseCase {
                     ffmpeg_release: release,
                     ffmpeg_source: FfmpegSource::Operator,
                     check_in: known.map(|(check_in, _)| check_in),
+                    cpu_threads: host.cpu_threads,
                 },
                 status: WorkerStatus::Seen,
                 standing: WorkerVersionStanding::Current,
@@ -617,6 +618,7 @@ impl AppUseCase {
                     attachments: None,
                     guard_filter: None,
                     guard_stream: None,
+                    exit_code: None,
                 },
                 Some(HostHold {
                     reason,

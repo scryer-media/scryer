@@ -25,6 +25,7 @@ async fn stores() -> (
         include_str!("../../../../scryer/src/db/migrations/0400_transcode_worker_capabilities.sql"),
         include_str!("../../../../scryer/src/db/migrations/0402_transcode_executors.sql"),
         include_str!("../../../../scryer/src/db/migrations/0403_transcode_ssh_host_probes.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0416_transcode_executor_threads.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.
@@ -66,6 +67,7 @@ fn host(id: &str, name: &str, proxy: &str, enabled: bool) -> TranscodeSshHost {
         is_enabled: enabled,
         created_at: at,
         updated_at: at,
+        cpu_threads: Default::default(),
     }
 }
 
@@ -220,6 +222,7 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
                 ffmpeg_source: scryer_application::transcoding::workers::FfmpegSource::Unknown,
                 current_run_id: None,
                 check_in: None,
+                cpu_threads: Default::default(),
             },
             "synthetic-token-hash".to_string(),
         )
@@ -342,4 +345,60 @@ async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
         .await
         .unwrap();
     assert_eq!(rows, 0);
+}
+
+#[tokio::test]
+async fn an_ssh_host_keeps_its_thread_setting_across_a_settings_update() {
+    let (store, _, _) = stores().await;
+    let mut first = host("host-1", "Render box", "proxy-a", true);
+    first.cpu_threads = ExecutorThreads::Count(3);
+    store.create_ssh_host(first.clone()).await.expect("created");
+    assert_eq!(
+        store
+            .get_ssh_host("host-1")
+            .await
+            .unwrap()
+            .unwrap()
+            .cpu_threads,
+        ExecutorThreads::Count(3)
+    );
+
+    store
+        .set_ssh_host_cpu_threads("host-1", ExecutorThreads::Count(16))
+        .await
+        .expect("set");
+    // A settings update carries the stored threads in the use case; the
+    // store's update leaves the column alone whatever it is handed.
+    let mut renamed = first.clone();
+    renamed.name = "Render box 2".to_string();
+    renamed.cpu_threads = ExecutorThreads::Automatic;
+    store.update_ssh_host(renamed).await.expect("updated");
+    assert_eq!(
+        store
+            .get_ssh_host("host-1")
+            .await
+            .unwrap()
+            .unwrap()
+            .cpu_threads,
+        ExecutorThreads::Count(16)
+    );
+
+    store
+        .set_ssh_host_cpu_threads("host-1", ExecutorThreads::Automatic)
+        .await
+        .expect("set");
+    assert_eq!(
+        store
+            .get_ssh_host("host-1")
+            .await
+            .unwrap()
+            .unwrap()
+            .cpu_threads,
+        ExecutorThreads::Automatic
+    );
+    let missing = store
+        .set_ssh_host_cpu_threads("no-such-host", ExecutorThreads::Count(2))
+        .await
+        .expect_err("missing");
+    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
 }

@@ -247,6 +247,7 @@ fn copy_pass() -> TranscodePass {
         tracks: vec![PlannedTrack::copy(0)],
         attachments: false,
         stream_ids: Default::default(),
+        threads: None,
     }
 }
 

@@ -1,6 +1,7 @@
 import {
   Cpu,
   FolderTree,
+  Gauge,
   Pencil,
   Plug,
   Plus,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
+import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
 import { TranscodeSshHostCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -91,6 +93,8 @@ export function TranscodeSshHostsPanel() {
   const [mappingsHostId, setMappingsHostId] = useState<string | null>(null);
   const mappingsHost =
     hosts?.find((host) => host.id === mappingsHostId) ?? null;
+  const [threadsHostId, setThreadsHostId] = useState<string | null>(null);
+  const threadsHost = hosts?.find((host) => host.id === threadsHostId) ?? null;
   const [testingHostId, setTestingHostId] = useState<string | null>(null);
   const [capabilitiesHostId, setCapabilitiesHostId] = useState<string | null>(
     null,
@@ -447,6 +451,20 @@ export function TranscodeSshHostsPanel() {
                           {t("transcoding.mappings.open")}
                         </Button>
                         <Button
+                          id={selectorId(idPrefix, "threads")}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setThreadsHostId(host.id)}
+                        >
+                          <Gauge className="h-4 w-4" />
+                          {host.cpuThreads.mode === "COUNT"
+                            ? t("transcoding.threads.openCount", {
+                                count: host.cpuThreads.count ?? "?",
+                              })
+                            : t("transcoding.threads.open")}
+                        </Button>
+                        <Button
                           id={selectorId(idPrefix, "edit")}
                           type="button"
                           variant="ghost"
@@ -723,6 +741,19 @@ export function TranscodeSshHostsPanel() {
           executorName={mappingsHost.name}
           canManage
           onClose={() => setMappingsHostId(null)}
+        />
+      ) : null}
+
+      {threadsHost ? (
+        <TranscodeThreadsDialog
+          key={threadsHost.id}
+          executorKind="SSH_HOST"
+          executorId={threadsHost.id}
+          executorName={threadsHost.name}
+          threads={threadsHost.cpuThreads}
+          canManage
+          onSaved={(cpuThreads) => replaceHost({ ...threadsHost, cpuThreads })}
+          onClose={() => setThreadsHostId(null)}
         />
       ) : null}
 

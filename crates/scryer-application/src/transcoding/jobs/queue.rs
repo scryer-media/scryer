@@ -32,14 +32,15 @@ mod source_watch;
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
     AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
-    SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState,
-    TranscodeLedger, TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode,
+    SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
+    TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode,
     TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
 };
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
 use crate::transcoding::storage_mappings::{self, MappedSource};
+use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
@@ -436,6 +437,8 @@ pub struct TranscodePassEnd {
     /// The stream the guard is about: its container id when the pass named
     /// it by id, else its index.
     pub guard_stream: Option<u32>,
+    /// ffmpeg's exit status, when it exited with one.
+    pub exit_code: Option<i32>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -574,30 +577,76 @@ const NAMED_GUARDS: &[&str] = &[
     scryer_transcode_command::codes::SUBTITLE,
 ];
 
+/// Pass end codes that Activity names on their own for a job that kept
+/// failing: the worker's, and an SSH host run's.
+const NAMED_PASS_ENDS: &[&str] = &[
+    "PASS_FFMPEG_FAILED",
+    "PASS_STALLED",
+    "PASS_UPLOAD_FAILED",
+    "PASS_WORKER_ERROR",
+    "PASS_SOURCE_FAILED",
+    "PASS_SCRATCH_LOW",
+    "PASS_WORKER_PANICKED",
+    crate::transcoding::ssh_hosts::refusal::RUN_STALLED,
+    crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL,
+];
+
 /// The outcome code a run shows: a refused pass shows the builder's guard
-/// code when Activity names it, and the job's reason otherwise.
+/// code, and a job that kept failing the end code of its last pass, when
+/// Activity names it; the job's reason otherwise.
 fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<String> {
-    let guard = (reason == Some(refusal::PASS_REFUSED))
-        .then(|| {
-            facts
-                .iter()
-                .find(|fact| fact.key == refusal::GUARD_FACT)
-                .and_then(|fact| match &fact.value {
-                    crate::RefusalFactValue::Text(value) => {
-                        NAMED_GUARDS.iter().find(|code| value == **code)
-                    }
-                    crate::RefusalFactValue::List(_) => None,
-                })
-        })
-        .flatten();
-    guard
-        .map(|code| code.to_string())
-        .or(reason.map(str::to_string))
+    let named = |key: &str, names: &[&'static str]| {
+        facts
+            .iter()
+            .find(|fact| fact.key == key)
+            .and_then(|fact| match &fact.value {
+                crate::RefusalFactValue::Text(value) => {
+                    names.iter().find(|code| value == **code).copied()
+                }
+                crate::RefusalFactValue::List(_) => None,
+            })
+    };
+    let specific = match reason {
+        Some(refusal::PASS_REFUSED) => named(refusal::GUARD_FACT, NAMED_GUARDS),
+        Some(refusal::PASS_FAILED) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
+        _ => None,
+    };
+    specific.map(str::to_string).or(reason.map(str::to_string))
+}
+
+/// How a pass that fails its job ended, as the job keeps it.
+fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
+    TranscodeJobFailure {
+        pass_end: end.code.clone(),
+        exit_code: end.exit_code,
+    }
 }
 
 /// The pass for a worker.
 fn worker_pass(plan: &super::TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
     plan::resolve(plan, encoder)
+}
+
+/// Give a run's pass the executor's thread count. An executor that does not
+/// read the field runs the pass without it, and the job keeps a note of the
+/// run.
+fn give_threads(
+    pass: &mut TranscodePass,
+    job: &mut TranscodeJob,
+    threads: ExecutorThreads,
+    check_in: Option<&WorkerCheckIn>,
+) {
+    let not_sent = match check_in {
+        Some(check_in) => pass.with_threads(threads, check_in),
+        None => {
+            pass.threads = None;
+            threads.count()
+        }
+    };
+    if let Some(count) = not_sent {
+        debug!(job_id = %job.id, run = job.run, threads = count, "a transcode executor does not read a thread count; the pass runs without it");
+        job.ledger.record_threads_not_sent(job.run, count);
+    }
 }
 
 /// The workers able to run plans of one capability key.
@@ -831,7 +880,19 @@ impl AppUseCase {
             }
             _ => Vec::new(),
         };
-        let plan = plan::compose(&profile, &file.analysis_details, &keep_languages)?;
+        // A file made from another is planned with what its source had, so a
+        // stereo track an earlier encode added is not added again.
+        let produced_from = file
+            .source
+            .as_deref()
+            .and_then(|source| source.analysis.as_ref())
+            .map(|analysis| &analysis.details);
+        let plan = plan::compose_from(
+            &profile,
+            &file.analysis_details,
+            produced_from,
+            &keep_languages,
+        )?;
         let now = Utc::now();
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
@@ -856,6 +917,7 @@ impl AppUseCase {
             reason: None,
             reason_facts: Vec::new(),
             detail: None,
+            failure: None,
             job_run_id: Some(scryer_domain::Id::new().0),
             queued_by: Some(actor.id.clone()),
             queued_at: now,
@@ -1238,6 +1300,14 @@ impl AppUseCase {
         );
         self.transcode_queue().ring();
         Ok(())
+    }
+
+    /// Keep how the pass that fails a job ended with the job; the job's end,
+    /// which follows at once, stores it.
+    fn note_transcode_failure(&self, state: &mut QueueState, job_id: &str, end: &TranscodePassEnd) {
+        if let Some(job) = state.jobs.get_mut(job_id) {
+            job.failure = Some(failure_of(end));
+        }
     }
 
     /// The cancel hook's work, and the cancel of a job with no run.
@@ -1771,12 +1841,19 @@ impl AppUseCase {
         plan::note_encoder(&mut job.plan, encoder);
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
+        let mut pass = worker_pass(&job.plan, encoder);
+        give_threads(
+            &mut pass,
+            &mut job,
+            view.worker.cpu_threads,
+            view.worker.check_in.as_ref(),
+        );
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
             source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
             source_size: job.source_size,
-            pass: worker_pass(&job.plan, encoder),
+            pass,
             mapped,
         };
         let job_id = job.id.clone();
@@ -1818,20 +1895,33 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// The pass a worker runs for a job, from its stored check-in.
+    /// The pass a worker runs for a job, from its stored check-in, with the
+    /// executor's thread setting and the check-in it is given by.
     async fn transcode_pass_for(
         &self,
         worker_id: &str,
         job: &TranscodeJob,
-    ) -> AppResult<Option<TranscodePass>> {
+    ) -> AppResult<Option<(TranscodePass, ExecutorThreads, WorkerCheckIn)>> {
         if let Some(host_id) = ssh_dispatch::host_of(worker_id) {
             let queue = self.transcode_queue();
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
-            return Ok(queue.ssh.check_in(host_id).and_then(|check_in| {
+            let Some((pass, check_in)) = queue.ssh.check_in(host_id).and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
                     .map(|encoder| worker_pass(&job.plan, encoder))
                     .filter(|pass| pass.read_by(&check_in))
-            }));
+                    .map(|pass| (pass, check_in))
+            }) else {
+                return Ok(None);
+            };
+            let threads = self
+                .services
+                .config
+                .transcode_executors
+                .get_ssh_host(host_id)
+                .await?
+                .map(|host| host.cpu_threads)
+                .unwrap_or_default();
+            return Ok(Some((pass, threads, check_in)));
         }
         let Some(worker) = self
             .services
@@ -1842,14 +1932,16 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        Ok(worker.check_in.as_ref().and_then(|check_in| {
+        let threads = worker.cpu_threads;
+        Ok(worker.check_in.and_then(|check_in| {
             let depths = self
                 .transcode_queue()
                 .encoder_depths(worker_id)
                 .unwrap_or_default();
-            plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+            plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
                 .map(|encoder| worker_pass(&job.plan, encoder))
-                .filter(|pass| pass.read_by(check_in))
+                .filter(|pass| pass.read_by(&check_in))
+                .map(|pass| (pass, threads, check_in))
         }))
     }
 
@@ -1866,7 +1958,8 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
-        let Some(pass) = self.transcode_pass_for(worker_id, &job).await? else {
+        let Some((mut pass, threads, check_in)) = self.transcode_pass_for(worker_id, &job).await?
+        else {
             info!(
                 job_id,
                 worker_id,
@@ -1880,6 +1973,7 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
+        give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         self.store_transcode_job(state, job).await?;
         state.marks.remove(job_id);
@@ -2152,6 +2246,7 @@ impl AppUseCase {
                     found.to_string(),
                 ));
             }
+            self.note_transcode_failure(&mut state, job_id, &end);
             self.end_transcode_job(
                 &mut state,
                 job_id,
@@ -2212,6 +2307,7 @@ impl AppUseCase {
                         stream.to_string(),
                     ));
                 }
+                self.note_transcode_failure(&mut state, job_id, &end);
                 self.end_transcode_job(
                     &mut state,
                     job_id,
@@ -2259,15 +2355,23 @@ impl AppUseCase {
                 self.store_transcode_job(&mut state, job).await?;
                 queue.note_failed_pass(worker_id, job_id);
                 if failed_runs >= MAX_RUNS {
+                    let mut facts = vec![
+                        RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
+                        RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
+                    ];
+                    if let Some(exit_code) = end.exit_code {
+                        facts.push(RefusalFact::new(
+                            refusal::EXIT_CODE_FACT,
+                            exit_code.to_string(),
+                        ));
+                    }
+                    self.note_transcode_failure(&mut state, job_id, &end);
                     self.end_transcode_job(
                         &mut state,
                         job_id,
                         TranscodeJobState::Failed,
                         Some(refusal::PASS_FAILED),
-                        vec![
-                            RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
-                            RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
-                        ],
+                        facts,
                         detail,
                         "the transcode kept failing on its worker",
                     )
@@ -2806,6 +2910,61 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_named_pass_end_is_a_code_a_pass_can_fail_with() {
+        use scryer_transcode_link::messages::PassEnd;
+        let worker_ends: Vec<&str> = PassEnd::ALL.iter().map(|end| end.code()).collect();
+        for code in NAMED_PASS_ENDS {
+            assert!(
+                worker_ends.contains(code)
+                    || crate::transcoding::ssh_hosts::refusal::ALL.contains(code),
+                "{code}"
+            );
+            assert!(
+                ![
+                    "PASS_DONE",
+                    "PASS_REFUSED",
+                    "PASS_CANCELLED",
+                    "PASS_NOT_HELD"
+                ]
+                .contains(code),
+                "{code} does not fail a job"
+            );
+        }
+    }
+
+    #[test]
+    fn a_job_that_kept_failing_shows_how_its_last_pass_ended() {
+        let facts = |end: &str| {
+            vec![
+                RefusalFact::new(refusal::PASS_END_FACT, end),
+                RefusalFact::new(refusal::MAX_RUNS_FACT, "3"),
+            ]
+        };
+        assert_eq!(
+            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_STALLED")).as_deref(),
+            Some("PASS_STALLED")
+        );
+        assert_eq!(
+            run_outcome_reason(
+                Some(refusal::PASS_FAILED),
+                &facts(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
+            )
+            .as_deref(),
+            Some(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
+        );
+        // An end Activity does not name, a newer worker's, shows the reason.
+        assert_eq!(
+            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_SOMETHING_NEW")).as_deref(),
+            Some(refusal::PASS_FAILED)
+        );
+        // Another reason's pass end is not taken for it.
+        assert_eq!(
+            run_outcome_reason(Some(refusal::ATTACHMENTS_LOST), &facts("PASS_STALLED")).as_deref(),
+            Some(refusal::ATTACHMENTS_LOST)
+        );
+    }
 
     #[test]
     fn the_worker_idle_longest_is_chosen_and_a_never_used_one_first() {

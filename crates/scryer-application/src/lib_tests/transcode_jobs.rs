@@ -15,9 +15,10 @@ use crate::transcode_profiles::{TranscodeEncoder, TranscodeHardware, TranscodePr
 use crate::transcoding::TranscodeSettings;
 use crate::transcoding::jobs::plan::PlannedEncoder;
 use crate::transcoding::jobs::{
-    InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobFilter, TranscodeJobQuery,
-    TranscodeJobRepository, TranscodeJobState, TranscodePassEnd, TranscodePassOutcome,
-    TranscodePiece, TranscodeRunAnswer, TranscodeStart, refusal,
+    InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobFailure,
+    TranscodeJobFilter, TranscodeJobQuery, TranscodeJobRepository, TranscodeJobState,
+    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
+    refusal,
 };
 use crate::transcoding::workers::capabilities::{
     WorkerFfmpegCapabilities, WorkerVideoEncoderDetail,
@@ -455,6 +456,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         attachments: None,
         guard_filter: None,
         guard_stream: None,
+        exit_code: None,
     }
 }
 
@@ -729,6 +731,94 @@ async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_dep
 }
 
 #[tokio::test]
+async fn an_executor_thread_count_rides_the_pass_and_is_noted_when_not_read() {
+    use crate::transcoding::executors::ExecutorRef;
+    use crate::transcoding::threads::{ExecutorThreads, ExecutorThreadsInput, refusal};
+
+    let f = fixture();
+    let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
+    let worker = f.worker("Cpu box", software_worker()).await;
+    let executor = ExecutorRef::Worker(worker.clone());
+    let set = |automatic, count| ExecutorThreadsInput { automatic, count };
+
+    let refused = f
+        .app
+        .set_transcode_executor_threads(&f.admin, &executor, set(false, Some(1025)))
+        .await
+        .expect_err("out of bounds");
+    assert_eq!(refused.validation_reason(), Some(refusal::OUT_OF_BOUNDS));
+    let unknown = f
+        .app
+        .set_transcode_executor_threads(
+            &f.admin,
+            &ExecutorRef::Worker("synthetic-missing".to_string()),
+            set(true, None),
+        )
+        .await;
+    assert!(unknown.is_err(), "an unknown worker is refused");
+
+    let saved = f
+        .app
+        .set_transcode_executor_threads(&f.admin, &executor, set(false, Some(12)))
+        .await
+        .expect("saved");
+    assert_eq!(saved, ExecutorThreads::Count(12));
+
+    let job = f.queue(&f.media_file("file-one").await, &profile).await;
+    f.pass().await;
+    let start = f.started().pop().expect("started");
+    assert_eq!(start.pass.threads, Some(12));
+    assert!(
+        start
+            .pass
+            .fields_used()
+            .contains(&scryer_transcode_command::fields::THREADS)
+    );
+    assert!(f.job(&job.id).await.ledger.threads_not_sent.is_empty());
+
+    // A worker that does not read the field runs the pass without it, and
+    // the job keeps a note of the run.
+    let mut older = software_worker();
+    older
+        .pass_fields
+        .retain(|field| field != scryer_transcode_command::fields::THREADS);
+    let older_id = f.worker("Older box", older).await;
+    f.app
+        .set_transcode_executor_threads(
+            &f.admin,
+            &ExecutorRef::Worker(older_id.clone()),
+            set(false, Some(6)),
+        )
+        .await
+        .expect("saved");
+    let second = f.queue(&f.media_file("file-two").await, &profile).await;
+    f.pass().await;
+    let second = f.job(&second.id).await;
+    assert_eq!(second.worker_id.as_deref(), Some(older_id.as_str()));
+    let start = f
+        .started()
+        .into_iter()
+        .find(|start| start.job_id == second.id)
+        .expect("started on the older worker");
+    assert_eq!(start.pass.threads, None);
+    assert_eq!(
+        second.ledger.threads_not_sent,
+        vec![crate::transcoding::jobs::TranscodeThreadsNotSent {
+            run: second.run,
+            threads: 6
+        }]
+    );
+
+    // Automatic sends no count and keeps no note.
+    let saved = f
+        .app
+        .set_transcode_executor_threads(&f.admin, &executor, set(true, None))
+        .await
+        .expect("saved");
+    assert_eq!(saved, ExecutorThreads::Automatic);
+}
+
+#[tokio::test]
 async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
     let f = fixture();
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
@@ -932,7 +1022,10 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
             &worker,
             &job.id,
             MAX_RUNS,
-            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+            TranscodePassEnd {
+                exit_code: Some(187),
+                ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
+            },
         )
         .await
         .expect("answered");
@@ -950,6 +1043,19 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
             .reason_facts
             .iter()
             .any(|fact| fact.key == refusal::MAX_RUNS_FACT)
+    );
+    assert!(
+        failed
+            .reason_facts
+            .contains(&RefusalFact::new(refusal::EXIT_CODE_FACT, "187"))
+    );
+    // How the last pass ended is kept in its own fields.
+    assert_eq!(
+        failed.failure,
+        Some(TranscodeJobFailure {
+            pass_end: "PASS_FFMPEG_FAILED".to_string(),
+            exit_code: Some(187),
+        })
     );
     assert_eq!(failed.detail.as_deref(), Some("synthetic worker detail"));
 }
@@ -2158,6 +2264,7 @@ mod ssh_hosts {
                 is_enabled: true,
                 created_at: now,
                 updated_at: now,
+                cpu_threads: Default::default(),
             };
             let executors = &f.app.services.config.transcode_executors;
             executors.create_ssh_host(host.clone()).await.expect("host");

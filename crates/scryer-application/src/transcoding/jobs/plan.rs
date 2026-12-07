@@ -23,7 +23,7 @@ use crate::transcode_profiles::{
 use crate::transcoding::workers::WorkerCheckIn;
 use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
 use crate::{AppError, AppResult, RefusalFact};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A source container a pass reads, by the demuxer it pins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -482,6 +482,10 @@ pub struct TranscodePass {
     /// The plan's [`TranscodePlan::stream_ids`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stream_ids: BTreeMap<u32, u32>,
+    /// The CPU threads the executor gives the pass's software work; `None`
+    /// leaves the choice to each library there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threads: Option<u16>,
 }
 
 impl TranscodePass {
@@ -529,7 +533,33 @@ impl TranscodePass {
         if subtitles {
             used.push(fields::SUBTITLE);
         }
+        if self.threads.is_some() {
+            used.push(fields::THREADS);
+        }
         used
+    }
+
+    /// Give the pass the executor's thread count, when the executor reads
+    /// it. Returns the count left out because the executor does not: the
+    /// pass then runs without it.
+    pub fn with_threads(
+        &mut self,
+        threads: crate::transcoding::threads::ExecutorThreads,
+        check_in: &WorkerCheckIn,
+    ) -> Option<u16> {
+        use scryer_transcode_command::fields;
+        let count = threads.count()?;
+        if check_in
+            .pass_fields
+            .iter()
+            .any(|read| read == fields::THREADS)
+        {
+            self.threads = Some(count);
+            None
+        } else {
+            self.threads = None;
+            Some(count)
+        }
     }
 
     /// Whether a worker with this check-in reads every field the pass sets.
@@ -557,6 +587,20 @@ fn unsupported(setting: &str) -> AppError {
 pub fn compose(
     profile: &TranscodeProfile,
     source: &AnalysisDetails,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
+    compose_from(profile, source, None, keep_languages)
+}
+
+/// [`compose`] for a file Scryer knows the provenance of: `produced_from`
+/// is the analysis of the file it was made from, as its source snapshot
+/// keeps it. A stereo track an earlier encode added is then known by what
+/// the file has and its source did not, even when the file's own analysis
+/// leaves its channel count out.
+pub fn compose_from(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
     if profile.encoder != TranscodeEncoder::RemoteWorker {
@@ -627,7 +671,16 @@ pub fn compose(
             StreamKind::Audio => {}
         }
     }
-    plan_audio(profile.audio.as_ref(), source, keep_languages, &mut tracks)?;
+    let added_before = produced_from
+        .map(|from| added_stereo_languages(source, from))
+        .unwrap_or_default();
+    plan_audio(
+        profile.audio.as_ref(),
+        source,
+        keep_languages,
+        &added_before,
+        &mut tracks,
+    )?;
     // The side stream keeps the source's track order; a track made from
     // another (the added stereo track) follows the one it is made from.
     tracks.sort_by_key(PlannedTrack::stream);
@@ -1165,6 +1218,7 @@ fn plan_audio(
     settings: Option<&TranscodeAudio>,
     source: &AnalysisDetails,
     keep_languages: &[String],
+    added_before: &BTreeSet<Option<String>>,
     tracks: &mut Vec<PlannedTrack>,
 ) -> AppResult<()> {
     let mut audio: Vec<(u32, &StreamDetail)> = source
@@ -1269,7 +1323,9 @@ fn plan_audio(
         }
         TranscodeAudioAction::AddStereoTrack => {
             tracks.extend(audio.iter().map(|(stream, _)| PlannedTrack::copy(*stream)));
-            if let Some((stream, detail)) = stereo_source(&audio) {
+            if let Some((stream, detail)) = stereo_source(&audio)
+                .filter(|(_, detail)| !added_before.contains(&audio_language(detail)))
+            {
                 let mut stereo = opus(stream, detail, TranscodeAudioChannels::Stereo);
                 if let PlannedTrack::Opus { added, .. } = &mut stereo {
                     *added = true;
@@ -1327,6 +1383,35 @@ fn stereo_source<'a>(audio: &[(u32, &'a StreamDetail)]) -> Option<(u32, &'a Stre
             && audio_language(other) == language
     });
     (!has_stereo).then_some((stream, detail))
+}
+
+/// The languages, by their normalised code (`None` for none), in which
+/// `file` has a stereo track an encode added: more Opus tracks of two
+/// channels or fewer, or of an unknown count, than the file it was produced
+/// from had in that language. Decided from stream facts alone; a track's
+/// title is never read.
+fn added_stereo_languages(
+    file: &AnalysisDetails,
+    produced_from: &AnalysisDetails,
+) -> BTreeSet<Option<String>> {
+    let small_opus = |analysis: &AnalysisDetails| {
+        let mut by_language: BTreeMap<Option<String>, usize> = BTreeMap::new();
+        for stream in analysis
+            .streams
+            .iter()
+            .filter(|stream| stream.kind == StreamKind::Audio && is_opus(stream))
+            .filter(|stream| channel_count(stream).is_none_or(|channels| channels <= 2))
+        {
+            *by_language.entry(audio_language(stream)).or_default() += 1;
+        }
+        by_language
+    };
+    let before = small_opus(produced_from);
+    small_opus(file)
+        .into_iter()
+        .filter(|(language, count)| *count > before.get(language).copied().unwrap_or(0))
+        .map(|(language, _)| language)
+        .collect()
 }
 
 /// Encoders a worker can run, as its check-in reports them.
@@ -1478,6 +1563,8 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
         tracks: plan.tracks.clone(),
         attachments: plan.attachments > 0,
         stream_ids: plan.stream_ids.clone(),
+        // The executor's thread setting is added where the pass is given.
+        threads: None,
     }
 }
 
@@ -1968,13 +2055,27 @@ mod tests {
     }
 
     fn stereo_plan(audio: Vec<StreamDetail>) -> Vec<PlannedTrack> {
+        stereo_plan_from(audio, None)
+    }
+
+    /// The plan for a file with `audio`, made from a file with
+    /// `produced_from` when that is known.
+    fn stereo_plan_from(
+        audio: Vec<StreamDetail>,
+        produced_from: Option<Vec<StreamDetail>>,
+    ) -> Vec<PlannedTrack> {
         let mut settings = crate::transcode_profiles::tests::simple_audio();
         settings.action = TranscodeAudioAction::AddStereoTrack;
-        let mut streams = vec![video_stream(Some(10))];
-        streams.extend(audio);
-        compose(
+        let with_video = |audio: Vec<StreamDetail>| {
+            let mut streams = vec![video_stream(Some(10))];
+            streams.extend(audio);
+            source(streams)
+        };
+        let produced_from = produced_from.map(with_video);
+        compose_from(
             &profile(intermediate_video(), settings),
-            &source(streams),
+            &with_video(audio),
+            produced_from.as_ref(),
             &[],
         )
         .unwrap()
@@ -2168,6 +2269,58 @@ mod tests {
         stereo.codec = Some("opus".into());
         stereo.channels = Some(2);
         assert!(stereo_added(&stereo_plan(vec![main, stereo])).is_empty());
+    }
+
+    #[test]
+    fn a_stereo_track_an_earlier_encode_added_is_known_by_provenance() {
+        let main = audio_track("eng", 6);
+        // The added track as an analysis that left its channel count out
+        // reads it: stream facts alone cannot say it is stereo.
+        let mut added = audio_track("eng", 2);
+        added.codec = Some("opus".into());
+        added.channels = None;
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![main.clone(), added.clone()])),
+            vec![(1, 2)],
+            "without provenance the track is not known for stereo"
+        );
+        // Its source had only the surround track: the Opus track is the
+        // one an encode added, and no other is added.
+        assert!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), added.clone()],
+                Some(vec![main.clone()])
+            ))
+            .is_empty()
+        );
+        // An Opus track the source already had was not added by an encode.
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), added.clone()],
+                Some(vec![main.clone(), added.clone()])
+            )),
+            vec![(1, 2)]
+        );
+        // One added in another language says nothing about this one.
+        let mut other = added.clone();
+        other.language = Some("fre".into());
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), other],
+                Some(vec![main.clone()])
+            )),
+            vec![(1, 2)]
+        );
+        // A track's title plays no part.
+        let mut titled = added.clone();
+        titled.name = Some("Stereo".into());
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), titled],
+                Some(vec![main.clone(), added])
+            )),
+            vec![(1, 2)]
+        );
     }
 
     #[test]

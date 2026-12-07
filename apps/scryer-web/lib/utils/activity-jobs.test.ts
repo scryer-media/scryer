@@ -349,6 +349,24 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   assert.equal(jobRunOutcomeKey(null), null);
 });
 
+test("a transcode that kept failing says how its last pass ended", () => {
+  for (const code of [
+    "PASS_FFMPEG_FAILED",
+    "PASS_STALLED",
+    "PASS_UPLOAD_FAILED",
+    "PASS_WORKER_ERROR",
+    "PASS_SOURCE_FAILED",
+    "PASS_SCRATCH_LOW",
+    "PASS_WORKER_PANICKED",
+    "TRANSCODE_SSH_HOST_RUN_STALLED",
+    "TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL",
+  ]) {
+    const key = jobRunOutcomeKey(code);
+    assert.ok(key, code);
+    assert.ok(Object.hasOwn(en, key), key);
+  }
+});
+
 test("a waiting transcode run says what it waits for and where it stands", () => {
   const normalized = normalizeActivityJobRun({
     id: "run-transcode",

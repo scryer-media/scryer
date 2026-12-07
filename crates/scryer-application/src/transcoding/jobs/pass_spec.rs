@@ -20,9 +20,7 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// software, read from the start of the source.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     command::PassSpec {
-        // No executor thread setting reaches the pass yet: each library
-        // picks for the machine it runs on.
-        threads: None,
+        threads: pass.threads,
         source: command::Source {
             format: source_format(pass.source_format),
             seek_cs: 0,
@@ -238,6 +236,7 @@ mod tests {
             ],
             attachments: true,
             stream_ids: Default::default(),
+            threads: None,
         }
     }
 
@@ -342,7 +341,16 @@ mod tests {
             },
         ];
         pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();
+        pass.threads = Some(12);
         pass
+    }
+
+    #[test]
+    fn an_executor_thread_count_reaches_the_spec() {
+        let spec = pass_spec(&full_pass());
+        spec.validate().expect("the spec is valid");
+        assert_eq!(spec.threads, Some(12));
+        assert_eq!(pass_spec(&pass(PlannedEncoder::SvtAv1)).threads, None);
     }
 
     #[test]

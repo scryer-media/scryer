@@ -6,6 +6,7 @@ use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::ssh_hosts::executor::{ScratchCheck, SshFfmpegProbe};
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageMappingInput};
+use scryer_application::transcoding::threads::{ExecutorThreads, ExecutorThreadsInput};
 use scryer_application::transcoding::workers::WorkerCapabilities;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
@@ -25,6 +26,58 @@ fn executor(kind: TranscodeExecutorKindValue, id: ID) -> ExecutorRef {
     match kind {
         TranscodeExecutorKindValue::Worker => ExecutorRef::Worker(id.to_string()),
         TranscodeExecutorKindValue::SshHost => ExecutorRef::SshHost(id.to_string()),
+    }
+}
+
+/// How an executor's thread setting is chosen.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeThreadsModeValue {
+    /// Each library on the executor chooses for itself.
+    Automatic,
+    /// At most `count` threads.
+    Count,
+}
+
+/// The CPU threads an executor gives a pass's software work: decoding,
+/// filters, and a software encoder. SVT-AV1 takes a level of parallelism
+/// rather than a thread count, so for it the count is approximate.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeExecutorThreads")]
+pub struct TranscodeExecutorThreadsPayload {
+    mode: TranscodeThreadsModeValue,
+    /// The count, 1 to 1024; null when automatic.
+    count: Option<i32>,
+}
+
+impl From<ExecutorThreads> for TranscodeExecutorThreadsPayload {
+    fn from(threads: ExecutorThreads) -> Self {
+        match threads {
+            ExecutorThreads::Automatic => Self {
+                mode: TranscodeThreadsModeValue::Automatic,
+                count: None,
+            },
+            ExecutorThreads::Count(count) => Self {
+                mode: TranscodeThreadsModeValue::Count,
+                count: Some(i32::from(count)),
+            },
+        }
+    }
+}
+
+#[derive(InputObject)]
+pub struct TranscodeExecutorThreadsInput {
+    mode: TranscodeThreadsModeValue,
+    /// With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
+    count: Option<i32>,
+}
+
+impl From<TranscodeExecutorThreadsInput> for ExecutorThreadsInput {
+    fn from(input: TranscodeExecutorThreadsInput) -> Self {
+        Self {
+            automatic: input.mode == TranscodeThreadsModeValue::Automatic,
+            count: input.count.map(i64::from),
+        }
     }
 }
 
@@ -218,6 +271,8 @@ pub struct TranscodeSshHostPayload {
     is_enabled: bool,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    /// The CPU threads the host gives a pass's software work.
+    cpu_threads: TranscodeExecutorThreadsPayload,
     /// The last probe, read ahead for a list; `None` when not read.
     #[graphql(skip)]
     preloaded_probe: Option<Option<SshFfmpegProbe>>,
@@ -273,6 +328,7 @@ impl From<TranscodeSshHostView> for TranscodeSshHostPayload {
             is_enabled: host.is_enabled,
             created_at: host.created_at,
             updated_at: host.updated_at,
+            cpu_threads: host.cpu_threads.into(),
             preloaded_probe: None,
             preloaded_capabilities: None,
         }
@@ -416,6 +472,28 @@ impl TranscodeExecutorMutations {
             .await
             .map(|mappings| mappings.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)
+    }
+
+    /// Set the CPU threads a transcode executor gives a pass's software
+    /// work. Passes started afterwards carry it; a worker that does not read
+    /// the setting runs its passes without it.
+    async fn set_transcode_executor_threads(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Which kind of executor.")] executor_kind: TranscodeExecutorKindValue,
+        #[graphql(desc = "The worker's or SSH host's id.")] executor_id: ID,
+        threads: TranscodeExecutorThreadsInput,
+    ) -> GqlResult<TranscodeExecutorThreadsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_transcode_executor_threads(
+            &actor,
+            &executor(executor_kind, executor_id),
+            threads.into(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
     }
 
     /// Register an SSH transcode host.

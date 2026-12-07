@@ -7687,6 +7687,24 @@ const fr: LocaleDictionary = {
   "activity.jobs.queuePosition": "N° {{position}} dans la file · {{reason}}",
   "transcoding.job.reason.passFailed":
     "L'encodage a échoué à plusieurs reprises.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "L'encodage a échoué à plusieurs reprises : ffmpeg s'est arrêté sur une erreur.",
+  "transcoding.job.reason.passEnd.stalled":
+    "L'encodage a échoué à plusieurs reprises : ffmpeg n'a pas progressé pendant trop longtemps.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "L'encodage a échoué à plusieurs reprises : le worker n'a pas pu envoyer sa sortie à Scryer.",
+  "transcoding.job.reason.passEnd.workerError":
+    "L'encodage a échoué à plusieurs reprises : le worker n'a pas pu lancer ou surveiller ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "L'encodage a échoué à plusieurs reprises : la lecture de la source a échoué pendant l'encodage.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "L'encodage a échoué à plusieurs reprises : l'espace temporaire du worker venait à manquer.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "L'encodage a échoué à plusieurs reprises : le worker lui-même a échoué pendant l'exécution.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "L'encodage a échoué à plusieurs reprises : le ffmpeg de l'hôte n'a pas progressé pendant trop longtemps.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "L'encodage a échoué à plusieurs reprises : le dossier temporaire de transcodage de Scryer est plein.",
   "transcoding.job.reason.passRefused":
     "Le worker a refusé de lancer l'encodage.",
   "transcoding.job.reason.workerRefused": "Le worker n'a pas accepté la tâche.",
@@ -15848,6 +15866,26 @@ const fr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Chemin dans Scryer",
   "transcoding.mappings.hostPath": "Chemin sur cette machine",
   "transcoding.mappings.path": "Chemin",
+  "transcoding.threads.open":
+    "Threads CPU",
+  "transcoding.threads.openCount":
+    "Threads CPU : {{count}}",
+  "transcoding.threads.title":
+    "Threads CPU de {{name}}",
+  "transcoding.threads.help":
+    "Combien de threads CPU cette machine accorde à un encodage pour le décodage, les filtres et l'encodage logiciel. SVT-AV1 règle son parallélisme par niveaux et non par threads : avec lui, le nombre est approximatif.",
+  "transcoding.threads.olderWorker":
+    "Un worker trop ancien pour lire ce réglage encode sans lui.",
+  "transcoding.threads.automatic":
+    "Automatique : chaque partie de l'encodage choisit pour cette machine",
+  "transcoding.threads.count":
+    "Fixer un nombre de threads",
+  "transcoding.threads.countLabel":
+    "Threads",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Saisissez un nombre de threads de 1 à {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Choisissez automatique, ou saisissez un nombre entier de threads.",
   "transcoding.sshHosts.title": "Hôtes SSH",
   "transcoding.sshHosts.help":
     "Une machine que Scryer joint via un proxy tunnel SSH pour y exécuter ffmpeg. Chaque hôte exécute un encodage à la fois, comme un worker.",

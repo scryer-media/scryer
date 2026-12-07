@@ -2092,6 +2092,24 @@ const ru: LocaleDictionary = {
   "activity.jobs.queuePosition": "№ {{position}} в очереди · {{reason}}",
   "transcoding.job.reason.passFailed":
     "Кодирование раз за разом завершалось ошибкой.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg остановился с ошибкой.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg слишком долго не продвигался.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Кодирование раз за разом завершалось ошибкой: обработчик не смог отправить результат в Scryer.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Кодирование раз за разом завершалось ошибкой: обработчик не смог запустить ffmpeg или следить за ним.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Кодирование раз за разом завершалось ошибкой: во время кодирования не удалось прочитать источник.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Кодирование раз за разом завершалось ошибкой: у обработчика заканчивалось место во временной папке.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Кодирование раз за разом завершалось ошибкой: сам обработчик дал сбой во время выполнения.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg хоста слишком долго не продвигался.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "Кодирование раз за разом завершалось ошибкой: во временной папке Scryer для перекодирования закончилось место.",
   "transcoding.job.reason.passRefused":
     "Обработчик отказался выполнять кодирование.",
   "transcoding.job.reason.workerRefused": "Обработчик не принял задание.",
@@ -15655,6 +15673,26 @@ const ru: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Путь в Scryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
+  "transcoding.threads.open":
+    "Потоки CPU",
+  "transcoding.threads.openCount":
+    "Потоки CPU: {{count}}",
+  "transcoding.threads.title":
+    "Потоки CPU для {{name}}",
+  "transcoding.threads.help":
+    "Сколько потоков CPU эта машина отдаёт кодированию на декодирование, фильтры и программное кодирование. SVT-AV1 задаёт параллелизм уровнями, а не потоками, поэтому для него число приблизительное.",
+  "transcoding.threads.olderWorker":
+    "Обработчик слишком старой версии, который не читает эту настройку, кодирует без неё.",
+  "transcoding.threads.automatic":
+    "Автоматически: каждая часть кодирования выбирает сама под эту машину",
+  "transcoding.threads.count":
+    "Задать число потоков",
+  "transcoding.threads.countLabel":
+    "Потоки",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Введите число потоков от 1 до {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Выберите «Автоматически» или введите целое число потоков.",
   "transcoding.sshHosts.title": "SSH-хосты",
   "transcoding.sshHosts.help":
     "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",

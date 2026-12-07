@@ -92,6 +92,7 @@ fn host(proxy_id: &str, ffmpeg_path: &str, scratch_dir: &str) -> TranscodeSshHos
         is_enabled: true,
         created_at: now,
         updated_at: now,
+        cpu_threads: Default::default(),
     }
 }
 
@@ -1696,6 +1697,7 @@ libx265 AVOptions:\n\
                 tracks: vec![PlannedTrack::copy(1)],
                 attachments: false,
                 stream_ids: Default::default(),
+                threads: None,
             })
         }
 

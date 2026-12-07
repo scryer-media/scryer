@@ -171,6 +171,13 @@ pub struct TranscodeJobPayload {
     notices: Vec<TranscodeJobNoticePayload>,
     /// The last error as ffmpeg or the worker reported it, for people to read.
     detail: Option<String>,
+    /// How the pass that failed the job ended, when a pass did: the
+    /// worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
+    /// or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    failure_pass_end: Option<String>,
+    /// ffmpeg's exit status in the pass that failed the job, when it exited
+    /// with one.
+    failure_exit_code: Option<i32>,
     /// The job run Activity shows it under.
     job_run_id: Option<ID>,
     queued_at: chrono::DateTime<chrono::Utc>,
@@ -209,6 +216,8 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
             notices: job.plan.notices.into_iter().map(Into::into).collect(),
             detail: job.detail,
+            failure_pass_end: job.failure.as_ref().map(|failure| failure.pass_end.clone()),
+            failure_exit_code: job.failure.and_then(|failure| failure.exit_code),
             job_run_id: job.job_run_id.map(ID),
             queued_at: job.queued_at,
             started_at: job.started_at,

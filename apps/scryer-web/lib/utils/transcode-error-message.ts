@@ -68,6 +68,9 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.mappingPathInvalid",
   TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX:
     "transcoding.refusal.mappingDuplicate",
+  // Executor thread settings (`transcoding/threads.rs`).
+  TRANSCODE_THREADS_OUT_OF_BOUNDS: "transcoding.refusal.threadsOutOfBounds",
+  TRANSCODE_THREADS_COUNT_MISMATCH: "transcoding.refusal.threadsCountMismatch",
   // SSH hosts (`transcoding/ssh_hosts/refusal.rs`).
   TRANSCODE_SSH_HOST_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_SSH_HOST_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
@@ -327,6 +330,7 @@ function transcodeExecutorRefusalMessage(
     signal,
     maxOutputBytes,
     timeoutSeconds,
+    maxThreads,
   } = facts;
   if (MAPPING_PATH_REASONS.has(reason)) {
     const sideKey =
@@ -344,6 +348,9 @@ function transcodeExecutorRefusalMessage(
   }
   if (reason === "TRANSCODE_STORAGE_MAPPING_TOO_MANY") {
     return t(key, { max: numberFact(maxMappings, 64) });
+  }
+  if (reason === "TRANSCODE_THREADS_OUT_OF_BOUNDS") {
+    return t(key, { max: numberFact(maxThreads, 1024) });
   }
   if (reason === "TRANSCODE_SSH_HOST_LIMIT_REACHED") {
     return t(key, { max: numberFact(maxSshHosts, 256) });

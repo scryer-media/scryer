@@ -249,9 +249,33 @@ pub struct TranscodeLedger {
     pub mapped: Option<TranscodeMappedChoice>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<TranscodePassSource>,
+    /// The runs whose executor had a thread count it does not read, so the
+    /// pass ran without it; newest last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub threads_not_sent: Vec<TranscodeThreadsNotSent>,
+}
+
+/// A run whose pass ran without its executor's thread count, because the
+/// executor does not read the field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeThreadsNotSent {
+    pub run: u32,
+    pub threads: u16,
 }
 
 impl TranscodeLedger {
+    /// Keep that a run's pass ran without the executor's thread count,
+    /// replacing an earlier note of the same run.
+    pub fn record_threads_not_sent(&mut self, run: u32, threads: u16) {
+        self.threads_not_sent.retain(|note| note.run != run);
+        self.threads_not_sent
+            .push(TranscodeThreadsNotSent { run, threads });
+        if self.threads_not_sent.len() > MAX_PASS_SOURCES {
+            let excess = self.threads_not_sent.len() - MAX_PASS_SOURCES;
+            self.threads_not_sent.drain(..excess);
+        }
+    }
+
     /// Keep how a run's pass read its source, replacing an earlier report
     /// of the same run.
     pub fn record_source(&mut self, run: u32, used: TranscodeSourceUse) {
@@ -315,6 +339,8 @@ pub struct TranscodeJob {
     pub reason_facts: Vec<RefusalFact>,
     /// For people: a worker's or the join's own words. Never matched.
     pub detail: Option<String>,
+    /// How the pass that failed the job ended, when a pass did.
+    pub failure: Option<TranscodeJobFailure>,
     /// The activity run that shows the job now.
     pub job_run_id: Option<String>,
     pub queued_by: Option<String>,
@@ -322,6 +348,18 @@ pub struct TranscodeJob {
     pub started_at: Option<DateTime<Utc>>,
     pub updated_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
+}
+
+/// How the pass that failed a job ended, kept with the job so why it failed
+/// can be shown and translated after a restart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobFailure {
+    /// The pass's end code: the worker's (`PASS_FFMPEG_FAILED`,
+    /// `PASS_STALLED` and the rest), or an SSH host run's
+    /// (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    pub pass_end: String,
+    /// ffmpeg's exit status, when it exited with one.
+    pub exit_code: Option<i32>,
 }
 
 /// Which jobs a list read returns.

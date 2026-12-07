@@ -7419,6 +7419,24 @@ const ko: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "결과를 알리지 않고 중지됨",
   "activity.jobs.queuePosition": "대기열 {{position}}번째 · {{reason}}",
   "transcoding.job.reason.passFailed": "인코딩이 계속 실패했습니다.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "인코딩이 계속 실패했습니다: ffmpeg가 오류로 종료되었습니다.",
+  "transcoding.job.reason.passEnd.stalled":
+    "인코딩이 계속 실패했습니다: ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "인코딩이 계속 실패했습니다: 워커가 출력을 Scryer로 보내지 못했습니다.",
+  "transcoding.job.reason.passEnd.workerError":
+    "인코딩이 계속 실패했습니다: 워커가 ffmpeg를 시작하거나 감시하지 못했습니다.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "인코딩이 계속 실패했습니다: 인코딩 중 원본 읽기에 실패했습니다.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "인코딩이 계속 실패했습니다: 워커의 임시 공간이 부족했습니다.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "인코딩이 계속 실패했습니다: 실행 중 워커 자체가 실패했습니다.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "인코딩이 계속 실패했습니다: 호스트의 ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "인코딩이 계속 실패했습니다: Scryer의 트랜스코딩 임시 폴더 공간이 부족해졌습니다.",
   "transcoding.job.reason.passRefused": "워커가 인코딩 실행을 거부했습니다.",
   "transcoding.job.reason.workerRefused": "워커가 작업을 받지 않았습니다.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -15131,6 +15149,26 @@ const ko: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
+  "transcoding.threads.open":
+    "CPU 스레드",
+  "transcoding.threads.openCount":
+    "CPU 스레드: {{count}}",
+  "transcoding.threads.title":
+    "{{name}}의 CPU 스레드",
+  "transcoding.threads.help":
+    "이 컴퓨터가 인코딩의 디코딩, 필터, 소프트웨어 인코딩에 쓰는 CPU 스레드 수입니다. SVT-AV1은 병렬성을 스레드가 아닌 단계로 설정하므로, SVT-AV1에서는 이 수가 대략적입니다.",
+  "transcoding.threads.olderWorker":
+    "이 설정을 읽지 못하는 오래된 워커는 이 설정 없이 인코딩합니다.",
+  "transcoding.threads.automatic":
+    "자동: 인코딩의 각 부분이 이 컴퓨터에 맞게 정합니다",
+  "transcoding.threads.count":
+    "스레드 수 지정",
+  "transcoding.threads.countLabel":
+    "스레드",
+  "transcoding.refusal.threadsOutOfBounds":
+    "스레드 수를 1에서 {{max}} 사이로 입력하세요.",
+  "transcoding.refusal.threadsCountMismatch":
+    "자동을 선택하거나 스레드 수를 정수로 입력하세요.",
   "transcoding.sshHosts.title": "SSH 호스트",
   "transcoding.sshHosts.help":
     "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",

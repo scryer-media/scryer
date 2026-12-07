@@ -7190,6 +7190,24 @@ const en: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "Stopped without reporting a result",
   "activity.jobs.queuePosition": "#{{position}} in line · {{reason}}",
   "transcoding.job.reason.passFailed": "The encode kept failing.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "The encode kept failing: ffmpeg stopped with an error.",
+  "transcoding.job.reason.passEnd.stalled":
+    "The encode kept failing: ffmpeg made no progress for too long.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "The encode kept failing: the worker could not send its output to Scryer.",
+  "transcoding.job.reason.passEnd.workerError":
+    "The encode kept failing: the worker could not start or watch ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "The encode kept failing: reading the source failed during the encode.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "The encode kept failing: the worker's scratch space ran low.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "The encode kept failing: the worker itself failed while running it.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "The encode kept failing: the host's ffmpeg made no progress for too long.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "The encode kept failing: Scryer's transcode scratch folder ran out of room.",
   "transcoding.job.reason.passRefused": "The worker refused to run the encode.",
   "transcoding.job.reason.workerRefused": "The worker would not take the job.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -15327,6 +15345,26 @@ const en: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Path in Scryer",
   "transcoding.mappings.hostPath": "Path on this machine",
   "transcoding.mappings.path": "Path",
+  "transcoding.threads.open":
+    "CPU threads",
+  "transcoding.threads.openCount":
+    "CPU threads: {{count}}",
+  "transcoding.threads.title":
+    "CPU threads for {{name}}",
+  "transcoding.threads.help":
+    "How many CPU threads this machine gives an encode for decoding, filters and software encoding. SVT-AV1 sets its parallelism in levels rather than threads, so with it the count is approximate.",
+  "transcoding.threads.olderWorker":
+    "A worker too old to read this setting runs its encodes without it.",
+  "transcoding.threads.automatic":
+    "Automatic: each part of the encode chooses for this machine",
+  "transcoding.threads.count":
+    "Set a number of threads",
+  "transcoding.threads.countLabel":
+    "Threads",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Enter a thread count from 1 to {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Choose automatic, or enter a whole number of threads.",
   "transcoding.sshHosts.title": "SSH hosts",
   "transcoding.sshHosts.help":
     "A machine Scryer reaches through an SSH tunnel proxy to run ffmpeg. Each host runs one encode at a time, like a worker.",

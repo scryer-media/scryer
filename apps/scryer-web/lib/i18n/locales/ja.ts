@@ -7573,6 +7573,24 @@ const ja: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "結果を報告せずに停止しました",
   "activity.jobs.queuePosition": "待機列の {{position}} 番目 · {{reason}}",
   "transcoding.job.reason.passFailed": "エンコードが繰り返し失敗しました。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "エンコードが繰り返し失敗しました: ffmpeg がエラーで終了しました。",
+  "transcoding.job.reason.passEnd.stalled":
+    "エンコードが繰り返し失敗しました: ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "エンコードが繰り返し失敗しました: ワーカーが出力を Scryer に送れませんでした。",
+  "transcoding.job.reason.passEnd.workerError":
+    "エンコードが繰り返し失敗しました: ワーカーが ffmpeg を起動または監視できませんでした。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "エンコードが繰り返し失敗しました: エンコード中にソースの読み取りに失敗しました。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "エンコードが繰り返し失敗しました: ワーカーの一時領域の空きが不足しました。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "エンコードが繰り返し失敗しました: 実行中にワーカー自体が異常終了しました。",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "エンコードが繰り返し失敗しました: ホストの ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "エンコードが繰り返し失敗しました: Scryer のトランスコード用一時フォルダーの空き容量がなくなりました。",
   "transcoding.job.reason.passRefused":
     "ワーカーがエンコードの実行を拒否しました。",
   "transcoding.job.reason.workerRefused":
@@ -15508,6 +15526,26 @@ const ja: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer でのパス",
   "transcoding.mappings.hostPath": "このマシンでのパス",
   "transcoding.mappings.path": "パス",
+  "transcoding.threads.open":
+    "CPU スレッド",
+  "transcoding.threads.openCount":
+    "CPU スレッド: {{count}}",
+  "transcoding.threads.title":
+    "{{name}} の CPU スレッド",
+  "transcoding.threads.help":
+    "このマシンがエンコードのデコード、フィルター、ソフトウェアエンコードに割り当てる CPU スレッド数です。SVT-AV1 は並列度をスレッド数ではなくレベルで設定するため、SVT-AV1 では目安の数になります。",
+  "transcoding.threads.olderWorker":
+    "この設定を読めない古いワーカーは、この設定なしでエンコードします。",
+  "transcoding.threads.automatic":
+    "自動: エンコードの各部分がこのマシンに合わせて選びます",
+  "transcoding.threads.count":
+    "スレッド数を指定",
+  "transcoding.threads.countLabel":
+    "スレッド",
+  "transcoding.refusal.threadsOutOfBounds":
+    "スレッド数は 1 から {{max}} の範囲で入力してください。",
+  "transcoding.refusal.threadsCountMismatch":
+    "自動を選ぶか、スレッド数を整数で入力してください。",
   "transcoding.sshHosts.title": "SSH ホスト",
   "transcoding.sshHosts.help":
     "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",

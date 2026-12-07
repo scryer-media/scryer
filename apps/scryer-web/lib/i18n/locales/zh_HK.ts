@@ -4153,6 +4153,24 @@ const zh_HK: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "未報告結果便停止",
   "activity.jobs.queuePosition": "隊列第 {{position}} 位 · {{reason}}",
   "transcoding.job.reason.passFailed": "編碼多次失敗。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "編碼多次失敗：ffmpeg 因錯誤而停止。",
+  "transcoding.job.reason.passEnd.stalled":
+    "編碼多次失敗：ffmpeg 長時間沒有進展。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "編碼多次失敗：工作節點無法將輸出傳送到 Scryer。",
+  "transcoding.job.reason.passEnd.workerError":
+    "編碼多次失敗：工作節點無法啟動或監察 ffmpeg。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "編碼多次失敗：編碼期間讀取來源失敗。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "編碼多次失敗：工作節點的暫存空間不足。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "編碼多次失敗：工作節點本身在執行時出錯。",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "編碼多次失敗：主機的 ffmpeg 長時間沒有進展。",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "編碼多次失敗：Scryer 的轉碼暫存資料夾空間已用完。",
   "transcoding.job.reason.passRefused": "工作節點拒絕執行編碼。",
   "transcoding.job.reason.workerRefused": "工作節點沒有接受這項任務。",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -13935,6 +13953,26 @@ const zh_HK: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路徑",
   "transcoding.mappings.hostPath": "這部機器上的路徑",
   "transcoding.mappings.path": "路徑",
+  "transcoding.threads.open":
+    "CPU 線程",
+  "transcoding.threads.openCount":
+    "CPU 線程：{{count}}",
+  "transcoding.threads.title":
+    "{{name}} 的 CPU 線程",
+  "transcoding.threads.help":
+    "這部機器為一次編碼的解碼、濾鏡和軟件編碼分配的 CPU 線程數。SVT-AV1 按級別而非按線程設定並行度，所以對它來說這個數字只是近似值。",
+  "transcoding.threads.olderWorker":
+    "版本太舊、無法讀取此設定的工作節點會在不使用它的情況下編碼。",
+  "transcoding.threads.automatic":
+    "自動：編碼的各個部分按這部機器自行選擇",
+  "transcoding.threads.count":
+    "指定線程數",
+  "transcoding.threads.countLabel":
+    "線程",
+  "transcoding.refusal.threadsOutOfBounds":
+    "請輸入 1 至 {{max}} 之間的線程數。",
+  "transcoding.refusal.threadsCountMismatch":
+    "請選擇自動，或輸入整數線程數。",
   "transcoding.sshHosts.title": "SSH 主機",
   "transcoding.sshHosts.help":
     "Scryer 經 SSH 隧道代理連接並在其上執行 ffmpeg 的機器。與工作節點一樣，每部主機一次只執行一個編碼工作。",

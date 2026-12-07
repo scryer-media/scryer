@@ -161,6 +161,8 @@ pub const ALL: &[&str] = &[
 pub const SETTING_FACT: &str = "setting";
 /// The end code of the pass a job failed or was refused on.
 pub const PASS_END_FACT: &str = "passEnd";
+/// ffmpeg's exit status in the pass a job failed on, when it exited with one.
+pub const EXIT_CODE_FACT: &str = "exitCode";
 /// The worker's guard code for a refused pass.
 pub const GUARD_FACT: &str = "guard";
 /// The ffmpeg filter a refused pass needed that the worker's ffmpeg lacks.
@@ -218,6 +220,7 @@ pub const ORIGINAL_REMOVED: &str = "REMOVED";
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
     PASS_END_FACT,
+    EXIT_CODE_FACT,
     GUARD_FACT,
     FILTER_FACT,
     MAX_RUNS_FACT,

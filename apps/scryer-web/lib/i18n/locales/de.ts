@@ -7629,6 +7629,24 @@ const de: LocaleDictionary = {
     "Nr. {{position}} in der Warteschlange · {{reason}}",
   "transcoding.job.reason.passFailed":
     "Die Kodierung ist wiederholt fehlgeschlagen.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Die Kodierung ist wiederholt fehlgeschlagen: ffmpeg hat mit einem Fehler beendet.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Die Kodierung ist wiederholt fehlgeschlagen: ffmpeg kam zu lange nicht voran.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Der Worker konnte seine Ausgabe nicht an Scryer senden.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Der Worker konnte ffmpeg nicht starten oder überwachen.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Das Lesen der Quelle ist während der Kodierung fehlgeschlagen.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Im Arbeitsordner des Workers wurde der Platz knapp.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Der Worker selbst ist dabei ausgefallen.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Das ffmpeg des Hosts kam zu lange nicht voran.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Im Scryer-Arbeitsordner für Transkodierungen ist kein Platz mehr.",
   "transcoding.job.reason.passRefused":
     "Der Worker hat die Kodierung abgelehnt.",
   "transcoding.job.reason.workerRefused":
@@ -15727,6 +15745,26 @@ const de: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pfad in Scryer",
   "transcoding.mappings.hostPath": "Pfad auf diesem Rechner",
   "transcoding.mappings.path": "Pfad",
+  "transcoding.threads.open":
+    "CPU-Threads",
+  "transcoding.threads.openCount":
+    "CPU-Threads: {{count}}",
+  "transcoding.threads.title":
+    "CPU-Threads für {{name}}",
+  "transcoding.threads.help":
+    "Wie viele CPU-Threads dieser Rechner einer Kodierung für Dekodierung, Filter und Software-Kodierung gibt. SVT-AV1 stellt seine Parallelität in Stufen statt in Threads ein, daher ist die Anzahl dort nur ungefähr.",
+  "transcoding.threads.olderWorker":
+    "Ein Worker, der zu alt ist, um diese Einstellung zu lesen, kodiert ohne sie.",
+  "transcoding.threads.automatic":
+    "Automatisch: jeder Teil der Kodierung wählt selbst für diesen Rechner",
+  "transcoding.threads.count":
+    "Anzahl der Threads festlegen",
+  "transcoding.threads.countLabel":
+    "Threads",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Geben Sie eine Thread-Anzahl von 1 bis {{max}} ein.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Wählen Sie Automatisch oder geben Sie eine ganze Anzahl an Threads ein.",
   "transcoding.sshHosts.title": "SSH-Hosts",
   "transcoding.sshHosts.help":
     "Ein Rechner, den Scryer über einen SSH-Tunnel-Proxy erreicht, um dort ffmpeg auszuführen. Jeder Host führt wie ein Worker eine Kodierung nach der anderen aus.",

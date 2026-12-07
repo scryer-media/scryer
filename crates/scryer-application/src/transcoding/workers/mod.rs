@@ -118,6 +118,8 @@ pub struct TranscodeWorker {
     /// Where the worker's ffmpeg came from at its last check-in.
     pub ffmpeg_source: FfmpegSource,
     pub check_in: Option<WorkerCheckIn>,
+    /// The CPU threads the worker gives a pass's software work.
+    pub cpu_threads: crate::transcoding::threads::ExecutorThreads,
 }
 
 /// What a check-in changes on a worker's record.
@@ -252,6 +254,12 @@ pub trait TranscodeWorkerRepository: Send + Sync {
     /// and a full instance.
     async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()>;
     async fn rename(&self, id: &str, name: &str) -> AppResult<()>;
+    /// Set the worker's thread setting. Refuses an unknown id.
+    async fn set_cpu_threads(
+        &self,
+        id: &str,
+        threads: crate::transcoding::threads::ExecutorThreads,
+    ) -> AppResult<()>;
     /// Mark the worker revoked and delete its enrolment tokens.
     async fn revoke(&self, id: &str, at: DateTime<Utc>) -> AppResult<()>;
     /// Delete the worker and its enrolment tokens.
@@ -688,6 +696,7 @@ impl AppUseCase {
             ffmpeg_release: None,
             ffmpeg_source: FfmpegSource::Unknown,
             check_in: None,
+            cpu_threads: crate::transcoding::threads::ExecutorThreads::Automatic,
         };
         self.services
             .config
@@ -1132,6 +1141,21 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .find(|worker| worker.id == id)
             .ok_or_else(|| not_found(id))?;
         worker.name = name.to_string();
+        Ok(())
+    }
+
+    async fn set_cpu_threads(
+        &self,
+        id: &str,
+        threads: crate::transcoding::threads::ExecutorThreads,
+    ) -> AppResult<()> {
+        let mut state = self.state.lock().await;
+        let worker = state
+            .workers
+            .iter_mut()
+            .find(|worker| worker.id == id)
+            .ok_or_else(|| not_found(id))?;
+        worker.cpu_threads = threads;
         Ok(())
     }
 

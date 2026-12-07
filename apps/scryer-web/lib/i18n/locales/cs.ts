@@ -4425,6 +4425,24 @@ const cs: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "Skončilo bez ohlášení výsledku",
   "activity.jobs.queuePosition": "#{{position}} ve frontě · {{reason}}",
   "transcoding.job.reason.passFailed": "Kódování opakovaně selhávalo.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Kódování opakovaně selhávalo: ffmpeg skončil s chybou.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Kódování opakovaně selhávalo: ffmpeg příliš dlouho nepostoupil.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Kódování opakovaně selhávalo: worker nemohl odeslat svůj výstup do Scryeru.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Kódování opakovaně selhávalo: worker nemohl spustit ani sledovat ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Kódování opakovaně selhávalo: během kódování selhalo čtení zdroje.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Kódování opakovaně selhávalo: workeru docházelo místo v pracovní složce.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Kódování opakovaně selhávalo: během něj selhal samotný worker.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "Kódování opakovaně selhávalo: ffmpeg hostitele příliš dlouho nepostoupil.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "Kódování opakovaně selhávalo: v pracovní složce Scryeru pro překódování došlo místo.",
   "transcoding.job.reason.passRefused": "Worker odmítl kódování spustit.",
   "transcoding.job.reason.workerRefused": "Worker úlohu nepřijal.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -15301,6 +15319,26 @@ const cs: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cesta ve Scryeru",
   "transcoding.mappings.hostPath": "Cesta na tomto počítači",
   "transcoding.mappings.path": "Cesta",
+  "transcoding.threads.open":
+    "Vlákna CPU",
+  "transcoding.threads.openCount":
+    "Vlákna CPU: {{count}}",
+  "transcoding.threads.title":
+    "Vlákna CPU pro {{name}}",
+  "transcoding.threads.help":
+    "Kolik vláken CPU dává tento počítač kódování pro dekódování, filtry a softwarové kódování. SVT-AV1 nastavuje paralelismus v úrovních, ne ve vláknech, takže u něj je počet přibližný.",
+  "transcoding.threads.olderWorker":
+    "Worker příliš starý na to, aby toto nastavení přečetl, kóduje bez něj.",
+  "transcoding.threads.automatic":
+    "Automaticky: každá část kódování si zvolí sama podle tohoto počítače",
+  "transcoding.threads.count":
+    "Nastavit počet vláken",
+  "transcoding.threads.countLabel":
+    "Vlákna",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Zadejte počet vláken od 1 do {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Zvolte automaticky, nebo zadejte celý počet vláken.",
   "transcoding.sshHosts.title": "SSH hostitelé",
   "transcoding.sshHosts.help":
     "Počítač, ke kterému se Scryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",

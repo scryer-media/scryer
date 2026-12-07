@@ -15,10 +15,14 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
-    for statement in include_str!("../../../../scryer/src/db/migrations/0401_transcode_jobs.sql")
-        .split(';')
-        .map(str::trim)
-        .filter(|statement| !statement.is_empty())
+    for statement in [
+        include_str!("../../../../scryer/src/db/migrations/0401_transcode_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0417_transcode_job_failure.sql"),
+    ]
+    .into_iter()
+    .flat_map(|migration| migration.split(';'))
+    .map(str::trim)
+    .filter(|statement| !statement.is_empty())
     {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
             .execute(&pool)
@@ -66,6 +70,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         reason: None,
         reason_facts: Vec::new(),
         detail: None,
+        failure: None,
         job_run_id: Some(format!("run-of-{id}")),
         queued_by: Some("user-synthetic".to_string()),
         queued_at: at,
@@ -131,6 +136,10 @@ async fn every_column_reads_back_as_written() {
         RefusalFact::new(refusal::MAX_RUNS_FACT, "3"),
     ];
     written.detail = Some("synthetic detail".to_string());
+    written.failure = Some(TranscodeJobFailure {
+        pass_end: "PASS_FFMPEG_FAILED".to_string(),
+        exit_code: Some(-11),
+    });
     written.started_at = Some(written.queued_at + Duration::minutes(1));
     written.updated_at = written.queued_at + Duration::minutes(5);
     written.finished_at = Some(written.updated_at);
