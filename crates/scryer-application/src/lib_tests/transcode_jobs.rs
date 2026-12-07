@@ -2243,8 +2243,17 @@ mod ssh_hosts {
         wait_until(
             "the join to be asked for, or the job to leave the host",
             || async {
+                // A job that is assembling has already left its worker, so
+                // only a job back in the queue or ended has left the host
+                // without a join.
                 lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
-                    || lab.f.job(&job.id).await.worker_id.is_none()
+                    || matches!(
+                        lab.f.job(&job.id).await.state,
+                        TranscodeJobState::Queued
+                            | TranscodeJobState::Failed
+                            | TranscodeJobState::Refused
+                            | TranscodeJobState::Cancelled
+                    )
             },
         )
         .await;
