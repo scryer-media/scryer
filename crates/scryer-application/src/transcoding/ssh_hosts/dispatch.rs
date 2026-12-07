@@ -242,6 +242,11 @@ fn check_in_of(probe: &KnownProbe, scratch_low: bool) -> WorkerCheckIn {
             release,
             source: FfmpegSource::Operator,
             encoders,
+            fork_level: probe
+                .version
+                .as_deref()
+                .and_then(scryer_transcode_command::ForkLevel::from_version_line)
+                .map(|level| level.0),
         },
         // Hardware is not probed on an SSH host: only software encoders
         // are offered.

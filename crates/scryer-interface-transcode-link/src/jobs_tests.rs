@@ -241,6 +241,7 @@ fn copy_pass() -> TranscodePass {
         video: None,
         tracks: vec![PlannedTrack::copy(0)],
         attachments: false,
+        covers: false,
         stream_ids: Default::default(),
         threads: None,
     }

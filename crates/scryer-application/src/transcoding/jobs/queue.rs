@@ -1933,7 +1933,7 @@ impl AppUseCase {
                                 check_in,
                                 Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
                             )?;
-                            if !plan::resolve(&job.plan, encoder).read_by(check_in) {
+                            if !plan::resolve_on(&job.plan, encoder, check_in).read_by(check_in) {
                                 lacks_only_fields = true;
                                 return None;
                             }
@@ -2149,7 +2149,7 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
-        plan::note_encoder(&mut job.plan, encoder);
+        plan::note_encoder(&mut job.plan, encoder, view.worker.check_in.as_ref());
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
         let mut pass = worker_pass(&job.plan, encoder);
@@ -2218,7 +2218,7 @@ impl AppUseCase {
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
             let Some((pass, check_in)) = queue.ssh.check_in(host_id).and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| worker_pass(&job.plan, encoder))
+                    .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
                     .filter(|pass| pass.read_by(&check_in))
                     .map(|pass| (pass, check_in))
             }) else {
@@ -2250,7 +2250,7 @@ impl AppUseCase {
                 .encoder_depths(worker_id)
                 .unwrap_or_default();
             plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                .map(|encoder| worker_pass(&job.plan, encoder))
+                .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
                 .filter(|pass| pass.read_by(&check_in))
                 .map(|pass| (pass, threads, check_in))
         }))
@@ -2284,6 +2284,12 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
+        // The run's choices follow the executor's check-in as it is now.
+        plan::note_encoder(
+            &mut job.plan,
+            pass.video.as_ref().map(|video| video.encoder),
+            Some(&check_in),
+        );
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         self.store_transcode_job(state, job).await?;
@@ -2762,8 +2768,9 @@ impl AppUseCase {
                     return false;
                 };
                 let depths = queue.encoder_depths(&view.worker.id).unwrap_or_default();
-                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
-                    .is_some_and(|encoder| plan::resolve(&job.plan, encoder).read_by(check_in))
+                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref())).is_some_and(
+                    |encoder| plan::resolve_on(&job.plan, encoder, check_in).read_by(check_in),
+                )
             }))
     }
 

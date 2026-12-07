@@ -69,6 +69,7 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
                 checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
             },
             encoders: value.ffmpeg.encoders.clone(),
+            fork_level: value.ffmpeg.fork.map(|level| level.0),
         },
         hardware_encoders_passed: value
             .hardware

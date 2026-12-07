@@ -15,8 +15,11 @@ pub const LOSES_HDR10_PLUS: &str = "TRANSCODE_PLAN_LOSES_HDR10_PLUS";
 /// CEA-708), which the encode does not carry; `captionStandards` lists them.
 pub const LOSES_EMBEDDED_CAPTIONS: &str = "TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS";
 
-/// The source's cover picture is not carried: it is a PNG, which the pass
-/// cannot copy yet. `stream` names it.
+/// The source's cover pictures are not carried into the output, whatever
+/// their picture type: the run's executor is not on Scryer's ffmpeg build,
+/// one of the pictures is a type that build does not write as an
+/// attachment, or the pass has no side stream to carry them in. `stream`
+/// names the source stream when the analysis gives the cover as one.
 pub const COVER_NOT_CARRIED: &str = "TRANSCODE_PLAN_COVER_NOT_CARRIED";
 
 /// The source video is interlaced; the encode is not deinterlaced and the

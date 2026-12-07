@@ -15686,7 +15686,7 @@ const es: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "La codificación descarta los subtítulos ocultos incrustados en el vídeo del origen ({{standards}}).",
   "transcoding.notice.coverNotCarried":
-    "La imagen de portada PNG del origen no se conserva en el resultado.",
+    "Las imágenes de portada del origen no se conservan en el resultado.",
   "transcoding.notice.interlacedSource":
     "El vídeo de origen es entrelazado ({{fieldOrder}}); la codificación no lo desentrelaza.",
   "transcoding.notice.hdrColourIncomplete":

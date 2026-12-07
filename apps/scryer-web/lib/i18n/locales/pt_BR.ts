@@ -15594,7 +15594,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "A codificação descarta as legendas ocultas embutidas no vídeo da origem ({{standards}}).",
   "transcoding.notice.coverNotCarried":
-    "A imagem de capa PNG da origem não é levada para o resultado.",
+    "As imagens de capa da origem não são levadas para o resultado.",
   "transcoding.notice.interlacedSource":
     "O vídeo de origem é entrelaçado ({{fieldOrder}}); a codificação não faz desentrelaçamento.",
   "transcoding.notice.hdrColourIncomplete":

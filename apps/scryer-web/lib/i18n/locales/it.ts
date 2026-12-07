@@ -15631,7 +15631,7 @@ const it: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "La codifica scarta i sottotitoli per non udenti incorporati nel video della sorgente ({{standards}}).",
   "transcoding.notice.coverNotCarried":
-    "L'immagine di copertina PNG della sorgente non viene riportata nell'output.",
+    "Le immagini di copertina della sorgente non vengono riportate nell'output.",
   "transcoding.notice.interlacedSource":
     "Il video sorgente è interlacciato ({{fieldOrder}}); la codifica non lo deinterlaccia.",
   "transcoding.notice.hdrColourIncomplete":

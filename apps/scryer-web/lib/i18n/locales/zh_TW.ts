@@ -13891,7 +13891,7 @@ const zh_TW: LocaleDictionary = {
     "編碼會捨棄來源的 HDR10+ 動態中繼資料，只保留 HDR10。",
   "transcoding.notice.losesEmbeddedCaptions":
     "編碼會捨棄來源影片內嵌的隱藏式字幕（{{standards}}）。",
-  "transcoding.notice.coverNotCarried": "來源的 PNG 封面圖片不會帶入輸出檔案。",
+  "transcoding.notice.coverNotCarried": "來源的封面圖片不會帶入輸出檔案。",
   "transcoding.notice.interlacedSource":
     "來源影片為交錯掃描（{{fieldOrder}}）；編碼不會進行去交錯處理。",
   "transcoding.notice.hdrColourIncomplete":

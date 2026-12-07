@@ -486,6 +486,23 @@ pub struct TranscodePlan {
     /// fails its run.
     #[serde(default)]
     pub attachments: u32,
+    /// How many of [`Self::attachments`] are cover pictures, which ffmpeg
+    /// reads as picture streams rather than attachments ([`source_covers`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub covers: u32,
+    /// Whether Scryer's ffmpeg build writes every one of those covers back
+    /// as a Matroska attachment.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covers_convertible: bool,
+    /// Whether the current run's pass carries the covers: chosen for the
+    /// run's executor by [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub carry_covers: bool,
+    /// Whether the current run's hevc_videotoolbox encode writes the
+    /// source's HDR metadata: chosen for the run's executor by
+    /// [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub videotoolbox_hdr: bool,
     /// The container id of each source stream the plan uses, by its index,
     /// for a source a pass addresses streams in by id (MP4/MOV, MPEG-TS);
     /// empty for others.
@@ -511,16 +528,28 @@ fn duration_us(source: &AnalysisDetails) -> Option<u64> {
         .filter(|us| *us > 0)
 }
 
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
 impl TranscodePlan {
     /// The attachments a pass's side stream carries: the source's, when
-    /// the pass writes a side stream. With no track beside the video there
-    /// is none, and the join takes them from the Matroska source itself.
+    /// the pass writes a side stream, with its cover pictures only when the
+    /// run carries them. With no track beside the video there is none, and
+    /// the join takes them from the Matroska source itself.
     pub fn side_attachments(&self) -> u32 {
         if self.tracks.is_empty() {
             0
-        } else {
+        } else if self.carry_covers {
             self.attachments
+        } else {
+            self.other_attachments()
         }
+    }
+
+    /// The source's attachments that are not cover pictures.
+    fn other_attachments(&self) -> u32 {
+        self.attachments.saturating_sub(self.covers)
     }
 
     /// Whether the join reads the source's header for the chapters and
@@ -576,6 +605,10 @@ pub struct TranscodePass {
     /// Copy the source's attachments into the side stream.
     #[serde(default)]
     pub attachments: bool,
+    /// Carry the source's cover pictures into the side stream as
+    /// attachments.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covers: bool,
     /// The plan's [`TranscodePlan::stream_ids`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stream_ids: BTreeMap<u32, u32>,
@@ -650,6 +683,14 @@ impl TranscodePass {
         if self.video.as_ref().is_some_and(|video| video.pad_even) {
             used.push(fields::PAD_EVEN);
         }
+        if self.covers {
+            used.push(fields::COVERS);
+        }
+        if self.video.as_ref().is_some_and(|video| {
+            video.encoder == PlannedEncoder::HevcVideotoolbox && video.hdr.is_some()
+        }) {
+            used.push(fields::VIDEOTOOLBOX_HDR);
+        }
         used
     }
 
@@ -680,8 +721,12 @@ impl TranscodePass {
     pub fn read_by(&self, check_in: &WorkerCheckIn) -> bool {
         self.fields_used()
             .iter()
-            .all(|field| check_in.pass_fields.iter().any(|read| read == field))
+            .all(|field| reads_field(check_in, field))
     }
+}
+
+fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
+    check_in.pass_fields.iter().any(|read| read == field)
 }
 
 fn unsupported(setting: &str) -> AppError {
@@ -745,30 +790,24 @@ pub fn compose_from(
             "The media file has more attachments than a transcode reads.",
         )
     })?;
+    let covers = source_covers(source_format, &source.attachments);
     let main_video = main_video_index(source);
     let mut tracks = Vec::new();
     let mut notices = Vec::new();
     let mut video = None;
+    let mut cover_streams = false;
     for (index, stream) in source.streams.iter().enumerate() {
         let index = stream_index(index)?;
         match stream.kind {
-            // Cover art is kept as it is.
-            // A PNG cover fails the copy (the pass has no PNG decoder to
-            // read it with), so it is left out and the plan says so.
-            StreamKind::Video
-                if is_attached_picture(stream)
-                    && stream
-                        .codec
-                        .as_ref()
-                        .is_some_and(|codec| codec.as_str() == "png") =>
-            {
+            // A cover picture copied as a track becomes a one-frame video
+            // track; covers travel as attachments ([`source_covers`]) or
+            // not at all, and a cover known only as a stream is left out.
+            StreamKind::Video if is_attached_picture(stream) => {
+                cover_streams = true;
                 notices.push(
                     PlanNotice::new(notice::COVER_NOT_CARRIED)
                         .with(notice::STREAM_FACT, index.to_string()),
                 );
-            }
-            StreamKind::Video if is_attached_picture(stream) => {
-                tracks.push(PlannedTrack::copy(index))
             }
             StreamKind::Video if Some(index) == main_video => match &profile.video {
                 Some(settings) => {
@@ -803,11 +842,15 @@ pub fn compose_from(
             "The media file has no stream a transcode can write.",
         ));
     }
-    if attachments > 0 && tracks.is_empty() && source_format != PlannedSourceFormat::Matroska {
+    if attachments > covers.count
+        && tracks.is_empty()
+        && source_format != PlannedSourceFormat::Matroska
+    {
         // Attachments travel in the side stream, which a pass writes only
         // when it has a track beside the video. With none, the join reads
         // them from the source's own header, which only a Matroska source
-        // has; the pass builder refuses the pass otherwise.
+        // has; the pass builder refuses the pass otherwise. Cover pictures
+        // are left out with a notice instead.
         return Err(AppError::validation_refused_with_facts(
             refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
             "The media file has attachments but no audio or subtitle track to carry them beside the video.",
@@ -829,10 +872,79 @@ pub fn compose_from(
         video,
         tracks,
         attachments,
+        covers: covers.count,
+        // A cover the analysis gives as a stream would come out beside
+        // the ones counted, so none is carried.
+        covers_convertible: covers.convertible && !cover_streams,
+        carry_covers: false,
+        videotoolbox_hdr: false,
         stream_ids,
         notices,
         duration_us: duration_us(source),
     })
+}
+
+/// The cover pictures among a source's attachments, as ffmpeg reads them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SourceCovers {
+    /// How many attachments ffmpeg reads as picture streams (with the
+    /// attached-picture disposition) rather than as attachments, so that
+    /// mapping the attachments does not take them.
+    pub count: u32,
+    /// Whether Scryer's ffmpeg build converts every one of them back into a
+    /// Matroska attachment: PNG, JPEG, GIF and TIFF only.
+    pub convertible: bool,
+}
+
+/// Picture types ffmpeg's Matroska demuxer reads as cover pictures, by the
+/// start of the attachment's media type (case as written).
+const MATROSKA_COVER_TYPES: [&str; 4] = ["image/gif", "image/jpeg", "image/png", "image/tiff"];
+
+/// The cover pictures among `attachments`, for a source in `format`.
+///
+/// In MP4/MOV the analysis reports only the cover pictures (`covr`) as
+/// attachments, and ffmpeg reads each as a picture stream: JPEG and PNG are
+/// converted, a BMP is not. In Matroska an attachment whose media type
+/// starts with one of [`MATROSKA_COVER_TYPES`] is read as a picture
+/// stream; every other one stays an attachment. Other containers carry no
+/// attachment the plan counts as a cover.
+pub fn source_covers(
+    format: PlannedSourceFormat,
+    attachments: &[scryer_media_types::Attachment],
+) -> SourceCovers {
+    let media_type = |attachment: &scryer_media_types::Attachment| {
+        attachment
+            .media_type
+            .as_deref()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let (count, convertible) = match format {
+        PlannedSourceFormat::Mov => (
+            attachments.len(),
+            attachments.iter().all(|attachment| {
+                matches!(media_type(attachment).as_str(), "image/jpeg" | "image/png")
+            }),
+        ),
+        PlannedSourceFormat::Matroska => (
+            attachments
+                .iter()
+                .filter(|attachment| {
+                    let media_type = media_type(attachment);
+                    MATROSKA_COVER_TYPES
+                        .iter()
+                        .any(|cover| media_type.starts_with(cover))
+                })
+                .count(),
+            true,
+        ),
+        _ => (0, true),
+    };
+    let count = u32::try_from(count).unwrap_or(u32::MAX);
+    SourceCovers {
+        count,
+        convertible: count > 0 && convertible,
+    }
 }
 
 /// Put the side tracks in the output's order, which no pass changes: other
@@ -945,12 +1057,31 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
     notices
 }
 
-/// Note on the plan what the chosen encoder leaves out: an HDR source on
-/// an encoder the pass gives no mastering metadata to. Replaces the note a
-/// run on another encoder left.
-pub fn note_encoder(plan: &mut TranscodePlan, encoder: Option<PlannedEncoder>) {
-    plan.notices
-        .retain(|held| held.code != notice::HDR_MASTERING_NOT_WRITTEN);
+/// Settle the run on the chosen encoder and the executor's `check_in`:
+/// whether the pass carries the source's cover pictures and whether
+/// hevc_videotoolbox writes the source's HDR metadata, both only on
+/// Scryer's ffmpeg build ([`RunChoices::on`]). Then note on the plan what
+/// the run leaves out: covers it does not carry, and an HDR source on an
+/// encoder the pass gives no mastering metadata to. Replaces the choices
+/// and notes an earlier run left.
+pub fn note_encoder(
+    plan: &mut TranscodePlan,
+    encoder: Option<PlannedEncoder>,
+    check_in: Option<&WorkerCheckIn>,
+) {
+    let choices = RunChoices::on(plan, check_in);
+    plan.carry_covers = choices.carry_covers;
+    plan.videotoolbox_hdr = choices.videotoolbox_hdr;
+    // The note a cover known only as a stream left at planning names it,
+    // and stays.
+    plan.notices.retain(|held| {
+        held.code != notice::HDR_MASTERING_NOT_WRITTEN
+            && !(held.code == notice::COVER_NOT_CARRIED && held.facts.is_empty())
+    });
+    if plan.covers > 0 && !plan.carry_covers && !plan.join_reads_source_metadata() {
+        plan.notices
+            .push(PlanNotice::new(notice::COVER_NOT_CARRIED));
+    }
     let Some(encoder) = encoder else {
         return;
     };
@@ -1721,8 +1852,68 @@ pub fn choose_encoder(
     chosen.map(Some)
 }
 
-/// The pass for the plan on `encoder`, as [`choose_encoder`] picked it.
+/// What a run does that depends on the executor's ffmpeg build.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RunChoices {
+    /// The side stream carries the source's cover pictures.
+    pub carry_covers: bool,
+    /// hevc_videotoolbox writes the source's HDR metadata.
+    pub videotoolbox_hdr: bool,
+}
+
+impl RunChoices {
+    /// The choices the plan's current run settled ([`note_encoder`]).
+    pub fn settled(plan: &TranscodePlan) -> Self {
+        Self {
+            carry_covers: plan.carry_covers,
+            videotoolbox_hdr: plan.videotoolbox_hdr,
+        }
+    }
+
+    /// The choices for a run on an executor with `check_in`; none without
+    /// one. Each needs Scryer's ffmpeg build at its fix level and an
+    /// executor that reads the pass field, so an executor that does not is
+    /// given the pass without it. Covers are carried when they travel in
+    /// the side stream and every one is a picture that build converts.
+    pub fn on(plan: &TranscodePlan, check_in: Option<&WorkerCheckIn>) -> Self {
+        use scryer_transcode_command::{ForkLevel, fields};
+        let Some(check_in) = check_in else {
+            return Self::default();
+        };
+        let has = |level: ForkLevel, field: &str| {
+            check_in.ffmpeg.reaches(level) && reads_field(check_in, field)
+        };
+        Self {
+            carry_covers: plan.covers > 0
+                && plan.covers_convertible
+                && !plan.tracks.is_empty()
+                && has(ForkLevel::COVER_ATTACHMENTS, fields::COVERS),
+            videotoolbox_hdr: has(ForkLevel::VIDEOTOOLBOX_HDR, fields::VIDEOTOOLBOX_HDR),
+        }
+    }
+}
+
+/// The pass for the plan on `encoder`, as [`choose_encoder`] picked it,
+/// with the choices the plan's current run settled.
 pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
+    resolve_with(plan, encoder, RunChoices::settled(plan))
+}
+
+/// The pass for the plan on `encoder` for a run on an executor with
+/// `check_in`: what that executor would be given.
+pub fn resolve_on(
+    plan: &TranscodePlan,
+    encoder: Option<PlannedEncoder>,
+    check_in: &WorkerCheckIn,
+) -> TranscodePass {
+    resolve_with(plan, encoder, RunChoices::on(plan, Some(check_in)))
+}
+
+fn resolve_with(
+    plan: &TranscodePlan,
+    encoder: Option<PlannedEncoder>,
+    choices: RunChoices,
+) -> TranscodePass {
     let video = plan
         .video
         .as_ref()
@@ -1738,9 +1929,13 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
                 .filter(|_| encoder == PlannedEncoder::SvtAv1),
             key_interval: video.key_interval,
             colour: video.colour,
-            hdr: video
-                .hdr
-                .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
+            hdr: video.hdr.filter(|_| match encoder {
+                PlannedEncoder::SvtAv1 | PlannedEncoder::X265 => true,
+                // It takes the metadata from the decoded frames, on
+                // Scryer's ffmpeg build only.
+                PlannedEncoder::HevcVideotoolbox => choices.videotoolbox_hdr,
+                _ => false,
+            }),
             bit_depth: video.bit_depth,
             stream: Some(video.stream),
             rate_cap: video.rate_cap.map(|cap| PlannedRateCap {
@@ -1760,7 +1955,8 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
         source_format: plan.source_format,
         video,
         tracks: plan.tracks.clone(),
-        attachments: plan.side_attachments() > 0,
+        attachments: !plan.tracks.is_empty() && plan.other_attachments() > 0,
+        covers: choices.carry_covers,
         stream_ids: plan.stream_ids.clone(),
         // The executor's thread setting is added where the pass is given.
         threads: None,
@@ -2063,6 +2259,10 @@ mod tests {
                 video: Some(video),
                 tracks: Vec::new(),
                 attachments: 0,
+                covers: 0,
+                covers_convertible: false,
+                carry_covers: false,
+                videotoolbox_hdr: false,
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
                 duration_us: None,
@@ -2150,6 +2350,10 @@ mod tests {
             video: Some(video),
             tracks: Vec::new(),
             attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
@@ -2239,11 +2443,19 @@ mod tests {
     }
 
     #[test]
-    fn cover_art_is_kept_as_a_side_track() {
+    fn cover_art_known_only_as_a_stream_is_left_out_with_a_notice() {
         let mut cover = video_stream(Some(8));
+        cover.codec = Some("mjpeg".into());
         cover.metadata.disposition.attached_picture = Some(true);
-        let with_cover = source(vec![video_stream(Some(10)), audio_stream(None), cover]);
-        let plan = compose(
+        let mut with_cover = source(vec![video_stream(Some(10)), audio_stream(None), cover]);
+        with_cover.attachments = vec![scryer_media_types::Attachment {
+            id: "1".into(),
+            name: Some("cover.jpg".into()),
+            media_type: Some("image/jpeg".into()),
+            size_bytes: 512,
+            data_offset: None,
+        }];
+        let mut plan = compose(
             &profile(
                 intermediate_video(),
                 crate::transcode_profiles::tests::simple_audio(),
@@ -2254,11 +2466,27 @@ mod tests {
         .unwrap();
         assert_eq!(plan.video.as_ref().map(|video| video.stream), Some(0));
         assert!(
-            plan.tracks
-                .iter()
-                .any(|track| matches!(track, PlannedTrack::Copy { stream: 2, .. })),
+            plan.tracks.iter().all(|track| track.stream() != 2),
             "{:?}",
             plan.tracks
+        );
+        assert_eq!(
+            plan.notices,
+            vec![PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2")]
+        );
+        // The picture stream would come out beside the counted cover, so no
+        // run carries covers, and the stream's note stays.
+        assert!(!plan.covers_convertible);
+        let fork = executor(Some(2), true);
+        note_encoder(&mut plan, Some(PlannedEncoder::SvtAv1), Some(&fork));
+        assert!(!plan.carry_covers);
+        assert_eq!(plan.side_attachments(), 0);
+        assert_eq!(
+            plan.notices,
+            vec![
+                PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2"),
+                PlanNotice::new(notice::COVER_NOT_CARRIED),
+            ]
         );
     }
 
@@ -2481,22 +2709,20 @@ mod tests {
         settings.languages = TranscodeAudioLanguages::OriginalAndUser;
         let mut french = audio_track("fre", 6);
         french.metadata.disposition.default = Some(true);
-        let mut cover = video_stream(Some(8));
-        cover.codec = Some("mjpeg".into());
-        cover.metadata.disposition.attached_picture = Some(true);
+        let other_video = video_stream(Some(8));
         let plan = compose(
             &profile(intermediate_video(), settings),
             &source(vec![
                 video_stream(Some(10)),
                 french,
                 audio_track("eng", 6),
-                cover,
+                other_video,
             ]),
             &["eng".to_string(), "fra".to_string()],
         )
         .unwrap();
-        // Cover art, then English (kept first), then French with the stereo
-        // track made from it, the source's default.
+        // The other video, then English (kept first), then French with the
+        // stereo track made from it, the source's default.
         let order: Vec<(u32, bool, Option<bool>)> = plan
             .tracks
             .iter()
@@ -2936,6 +3162,10 @@ mod tests {
             video: Some(video),
             tracks: Vec::new(),
             attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
@@ -3032,7 +3262,7 @@ mod tests {
             "{:?}",
             plan.video
         );
-        note_encoder(&mut plan, Some(PlannedEncoder::Av1Nvenc));
+        note_encoder(&mut plan, Some(PlannedEncoder::Av1Nvenc), None);
         assert_eq!(
             plan.notices,
             vec![
@@ -3041,7 +3271,346 @@ mod tests {
             ]
         );
         // The next run on a software encoder carries it, and the note goes.
-        note_encoder(&mut plan, Some(PlannedEncoder::SvtAv1));
+        note_encoder(&mut plan, Some(PlannedEncoder::SvtAv1), None);
         assert!(plan.notices.is_empty());
+    }
+
+    /// A check-in whose ffmpeg is at `fork_level` and that reads every
+    /// pass field, or only those before `covers` and `videotoolbox_hdr`.
+    fn executor(fork_level: Option<u32>, reads_new_fields: bool) -> WorkerCheckIn {
+        use scryer_transcode_command::fields;
+        let mut check_in = check_in_offering(&["libsvtav1", "libx265"], &["hevc_videotoolbox"]);
+        check_in.ffmpeg.fork_level = fork_level;
+        check_in.pass_fields = fields::ALL
+            .iter()
+            .filter(|field| {
+                reads_new_fields || ![fields::COVERS, fields::VIDEOTOOLBOX_HDR].contains(field)
+            })
+            .map(|field| field.to_string())
+            .collect();
+        check_in
+    }
+
+    #[test]
+    fn videotoolbox_writes_hdr_metadata_on_scryers_ffmpeg_only() {
+        use scryer_transcode_command::fields;
+        let mut picture = video_stream(Some(10));
+        picture.metadata.hdr.pq = Some(true);
+        picture.metadata.hdr.hdr10 = Some(true);
+        picture.metadata.color.primaries = Some(9);
+        picture.metadata.color.transfer = Some(16);
+        picture.metadata.color.matrix = Some(9);
+        picture.metadata.color.content_light = Some(scryer_media_types::ContentLight {
+            max_cll: Some(1000),
+            max_fall: Some(400),
+        });
+        let mut plan = plan_with(vec![picture, audio_stream(None)]).unwrap();
+        let hdr = plan.video.as_ref().unwrap().hdr;
+        assert!(hdr.is_some());
+        let vt = Some(PlannedEncoder::HevcVideotoolbox);
+        let not_written = vec![
+            PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+                .with(notice::ENCODER_FACT, "hevc_videotoolbox"),
+        ];
+
+        // A stock build, fix level 1, and a fork-2 worker that does not read
+        // the field: no metadata, the notice, and a pass the worker reads.
+        for check_in in [
+            executor(None, true),
+            executor(Some(1), true),
+            executor(Some(2), false),
+        ] {
+            note_encoder(&mut plan, vt, Some(&check_in));
+            assert!(!plan.videotoolbox_hdr);
+            assert_eq!(plan.notices, not_written, "{:?}", check_in.ffmpeg);
+            let pass = resolve(&plan, vt);
+            assert_eq!(pass.video.as_ref().unwrap().hdr, None);
+            assert!(!pass.fields_used().contains(&fields::VIDEOTOOLBOX_HDR));
+            assert!(pass.read_by(&check_in));
+            assert_eq!(resolve_on(&plan, vt, &check_in), pass);
+        }
+
+        // Fix level 2 with the field read: the metadata, and no notice.
+        let fork = executor(Some(2), true);
+        note_encoder(&mut plan, vt, Some(&fork));
+        assert!(plan.videotoolbox_hdr);
+        assert!(plan.notices.is_empty(), "{:?}", plan.notices);
+        let pass = resolve(&plan, vt);
+        assert_eq!(pass.video.as_ref().unwrap().hdr, hdr);
+        assert!(pass.fields_used().contains(&fields::VIDEOTOOLBOX_HDR));
+        assert!(pass.read_by(&fork));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        assert!(spec.validate().is_ok());
+        assert!(spec.video.unwrap().hdr.is_some());
+
+        // A later run back on a stock build drops it again.
+        note_encoder(&mut plan, vt, Some(&executor(None, true)));
+        assert!(!plan.videotoolbox_hdr);
+        assert_eq!(plan.notices, not_written);
+
+        // Other hardware encoders are unchanged on the fork.
+        note_encoder(&mut plan, Some(PlannedEncoder::HevcNvenc), Some(&fork));
+        assert_eq!(
+            resolve(&plan, Some(PlannedEncoder::HevcNvenc))
+                .video
+                .unwrap()
+                .hdr,
+            None
+        );
+        assert_eq!(plan.notices[0].code, notice::HDR_MASTERING_NOT_WRITTEN);
+    }
+
+    fn attachment(
+        id: &str,
+        name: Option<&str>,
+        media_type: Option<&str>,
+    ) -> scryer_media_types::Attachment {
+        scryer_media_types::Attachment {
+            id: id.into(),
+            name: name.map(str::to_string),
+            media_type: media_type.map(str::to_string),
+            size_bytes: 512,
+            data_offset: None,
+        }
+    }
+
+    #[test]
+    fn covers_are_the_attachments_ffmpeg_reads_as_pictures() {
+        use PlannedSourceFormat::*;
+        let mp4 = |types: &[Option<&str>]| {
+            let attachments: Vec<_> = types
+                .iter()
+                .enumerate()
+                .map(|(at, media_type)| attachment(&at.to_string(), None, *media_type))
+                .collect();
+            source_covers(Mov, &attachments)
+        };
+        let covers = |count, convertible| SourceCovers { count, convertible };
+        // Every MP4 attachment is a cover; JPEG and PNG convert, BMP and an
+        // unknown type do not.
+        assert_eq!(mp4(&[]), covers(0, false));
+        assert_eq!(mp4(&[Some("image/jpeg")]), covers(1, true));
+        assert_eq!(
+            mp4(&[Some("image/jpeg"), Some("image/png")]),
+            covers(2, true)
+        );
+        assert_eq!(
+            mp4(&[Some("image/jpeg"), Some("image/bmp")]),
+            covers(2, false)
+        );
+        assert_eq!(mp4(&[None]), covers(1, false));
+
+        // Matroska: a media type starting with one of the four picture
+        // types, case as written, is a cover; everything else stays an
+        // attachment.
+        let mkv = source_covers(
+            Matroska,
+            &[
+                attachment("1", Some("cover.jpg"), Some("image/jpeg")),
+                attachment("2", Some("cover.png"), Some("image/png")),
+                attachment("3", Some("small_cover.gif"), Some("image/gif")),
+                attachment("4", Some("cover.tif"), Some("image/tiff")),
+                attachment("5", Some("cover.jpg"), Some("image/jpeg; charset=binary")),
+                attachment("6", Some("font.ttf"), Some("application/x-truetype-font")),
+                attachment("7", Some("cover.bmp"), Some("image/bmp")),
+                attachment("8", Some("cover.webp"), Some("image/webp")),
+                attachment("9", Some("COVER.JPG"), Some("IMAGE/JPEG")),
+                attachment("10", Some("unknown"), None),
+            ],
+        );
+        assert_eq!(mkv, covers(5, true));
+        assert_eq!(
+            source_covers(
+                Matroska,
+                &[attachment("1", Some("font.ttf"), Some("font/ttf"))]
+            ),
+            covers(0, false)
+        );
+        // Other containers have none the plan counts.
+        assert_eq!(
+            source_covers(Avi, &[attachment("1", None, Some("image/jpeg"))]),
+            covers(0, false)
+        );
+    }
+
+    /// A plan with an audio track for a source in `container` with
+    /// `attachments`.
+    fn plan_with_attachments(
+        container: &str,
+        attachments: Vec<scryer_media_types::Attachment>,
+        audio: bool,
+    ) -> TranscodePlan {
+        let mut streams = vec![video_stream(Some(10))];
+        if audio {
+            streams.push(audio_stream(None));
+        }
+        let mut file = source(streams);
+        file.container_format = Some(container.into());
+        file.attachments = attachments;
+        let mut profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        if !audio {
+            profile.audio = None;
+        }
+        compose(&profile, &file, &[]).unwrap()
+    }
+
+    /// What one run on `check_in` expects and is given: the side stream's
+    /// attachment count, the pass's `attachments` and `covers`, and whether
+    /// the job notes uncarried covers.
+    fn run_on(plan: &mut TranscodePlan, check_in: &WorkerCheckIn) -> (u32, bool, bool, bool) {
+        let encoder = choose_encoder(plan, check_in, None).expect("the worker runs the plan");
+        // A worker is never left out for the covers it cannot carry.
+        let offered = resolve_on(plan, encoder, check_in);
+        assert!(offered.read_by(check_in), "{:?}", check_in.ffmpeg);
+        note_encoder(plan, encoder, Some(check_in));
+        let pass = resolve(plan, encoder);
+        assert_eq!(pass, offered, "the run is given what it was offered for");
+        let noted = plan
+            .notices
+            .iter()
+            .any(|held| held.code == notice::COVER_NOT_CARRIED && held.facts.is_empty());
+        let command = super::super::pass_spec::pass_spec(&pass);
+        assert!(command.validate().is_ok());
+        assert_eq!(command.covers, pass.covers);
+        (
+            plan.side_attachments(),
+            pass.attachments,
+            pass.covers,
+            noted,
+        )
+    }
+
+    #[test]
+    fn covers_are_carried_only_on_scryers_ffmpeg_at_fix_level_two() {
+        use scryer_transcode_command::fields;
+        let stock = executor(None, true);
+        let fork_one = executor(Some(1), true);
+        let fork_two = executor(Some(2), true);
+        let fork_two_older_worker = executor(Some(2), false);
+
+        // MP4 with a JPEG and a PNG cover and an audio track: no other
+        // attachment, so only the covers travel.
+        let mut plan = plan_with_attachments(
+            "mp4",
+            vec![
+                attachment("0", None, Some("image/jpeg")),
+                attachment("1", None, Some("image/png")),
+            ],
+            true,
+        );
+        assert_eq!(
+            (plan.attachments, plan.covers, plan.covers_convertible),
+            (2, 2, true)
+        );
+        assert_eq!(run_on(&mut plan, &stock), (0, false, false, true));
+        assert_eq!(run_on(&mut plan, &fork_one), (0, false, false, true));
+        assert_eq!(
+            run_on(&mut plan, &fork_two_older_worker),
+            (0, false, false, true)
+        );
+        assert_eq!(run_on(&mut plan, &fork_two), (2, false, true, false));
+        let encoder = choose_encoder(&plan, &fork_two, None).unwrap();
+        assert!(
+            resolve(&plan, encoder)
+                .fields_used()
+                .contains(&fields::COVERS)
+        );
+        // Back on a stock build the next run leaves them out again.
+        assert_eq!(run_on(&mut plan, &stock), (0, false, false, true));
+        assert_eq!(
+            plan.notices
+                .iter()
+                .filter(|held| held.code == notice::COVER_NOT_CARRIED)
+                .count(),
+            1,
+            "one note per run, not one per run so far"
+        );
+
+        // A BMP beside a JPEG: Scryer's build would write the BMP as a
+        // video track, so none is carried anywhere.
+        let mut mixed = plan_with_attachments(
+            "mp4",
+            vec![
+                attachment("0", None, Some("image/jpeg")),
+                attachment("1", None, Some("image/bmp")),
+            ],
+            true,
+        );
+        assert_eq!((mixed.covers, mixed.covers_convertible), (2, false));
+        assert_eq!(run_on(&mut mixed, &fork_two), (0, false, false, true));
+
+        // Matroska with a font and a cover: the font always travels, the
+        // cover only on fix level 2.
+        let mut mkv = plan_with_attachments(
+            "matroska",
+            vec![
+                attachment(
+                    "1",
+                    Some("synthetic.ttf"),
+                    Some("application/x-truetype-font"),
+                ),
+                attachment("2", Some("cover.jpg"), Some("image/jpeg")),
+            ],
+            true,
+        );
+        assert_eq!((mkv.attachments, mkv.covers), (2, 1));
+        assert_eq!(run_on(&mut mkv, &stock), (1, true, false, true));
+        assert_eq!(run_on(&mut mkv, &fork_one), (1, true, false, true));
+        assert_eq!(
+            run_on(&mut mkv, &fork_two_older_worker),
+            (1, true, false, true)
+        );
+        assert_eq!(run_on(&mut mkv, &fork_two), (2, true, true, false));
+
+        // Matroska with no side track: the join copies the source's
+        // attachments, covers included, on any build.
+        let mut joined = plan_with_attachments(
+            "matroska",
+            vec![
+                attachment(
+                    "1",
+                    Some("synthetic.ttf"),
+                    Some("application/x-truetype-font"),
+                ),
+                attachment("2", Some("cover.jpg"), Some("image/jpeg")),
+            ],
+            false,
+        );
+        assert!(joined.join_reads_source_metadata());
+        for check_in in [&stock, &fork_two] {
+            assert_eq!(run_on(&mut joined, check_in), (0, false, false, false));
+        }
+
+        // MP4 with covers and no side track: nothing carries them, and the
+        // job is not refused for them.
+        let mut bare = plan_with_attachments(
+            "mp4",
+            vec![attachment("0", None, Some("image/jpeg"))],
+            false,
+        );
+        assert!(bare.tracks.is_empty());
+        for check_in in [&stock, &fork_two] {
+            assert_eq!(run_on(&mut bare, check_in), (0, false, false, true));
+        }
+    }
+
+    #[test]
+    fn a_stored_plan_from_before_covers_were_counted_runs_as_it_did() {
+        let stored = r#"{"source_format":"mov","video":null,"tracks":[{"kind":"copy","stream":1}],"attachments":1}"#;
+        let mut plan: TranscodePlan = serde_json::from_str(stored).unwrap();
+        assert_eq!(
+            (plan.covers, plan.carry_covers, plan.videotoolbox_hdr),
+            (0, false, false)
+        );
+        note_encoder(&mut plan, None, Some(&executor(Some(2), true)));
+        assert!(!plan.carry_covers);
+        assert_eq!(plan.side_attachments(), 1);
+        let pass = resolve(&plan, None);
+        assert!(pass.attachments && !pass.covers);
+        let json = serde_json::to_string(&pass).unwrap();
+        assert!(!json.contains("covers"), "{json}");
     }
 }

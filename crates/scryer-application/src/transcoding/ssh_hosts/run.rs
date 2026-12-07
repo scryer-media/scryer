@@ -55,7 +55,7 @@ use async_trait::async_trait;
 use scryer_transcode_command::segments::{closed_segments, segment_index};
 use scryer_transcode_command::translate::SEGMENT_LIST;
 use scryer_transcode_command::{
-    Codecs, Dialect, FfmpegRelease, Filters, Input, Os, PassContext, PassSpec,
+    Codecs, Dialect, FfmpegRelease, Filters, ForkLevel, Input, Os, PassContext, PassSpec,
 };
 use scryer_transcode_link::messages::PassEnd;
 use scryer_transcode_link::pass::{Around, Ended, PassWatch, Stall, end_of};
@@ -288,6 +288,7 @@ fn pass_context<'a>(
     capabilities: Option<&'a WorkerCapabilities>,
     devices: &'a std::collections::HashMap<String, String>,
     names: &'a ListedNames,
+    fork: Option<ForkLevel>,
 ) -> PassContext<'a> {
     let listed = |listing: WorkerFfmpegListing| {
         capabilities.is_some_and(|caps| !caps.ffmpeg.unavailable.contains(&listing))
@@ -310,6 +311,7 @@ fn pass_context<'a>(
         } else {
             Codecs::Unknown
         },
+        fork,
     }
 }
 
@@ -399,6 +401,7 @@ pub async fn run_ssh_pass(
 
     // The pass is checked before anything runs on the host.
     let names = ListedNames::of(pass.capabilities);
+    let fork = pass.ffmpeg_version.and_then(ForkLevel::from_version_line);
     let devices = std::collections::HashMap::new();
     let dialect = match Dialect::for_build(
         pass.ffmpeg_version
@@ -411,7 +414,13 @@ pub async fn run_ssh_pass(
     if let Err(refused) = scryer_transcode_command::translate(
         pass.spec,
         &dialect,
-        &pass_context(Input::Link(CHECK_URL), pass.capabilities, &devices, &names),
+        &pass_context(
+            Input::Link(CHECK_URL),
+            pass.capabilities,
+            &devices,
+            &names,
+            fork,
+        ),
     ) {
         return refused_end(refused);
     }
@@ -508,7 +517,7 @@ pub async fn run_ssh_pass(
     let command = match scryer_transcode_command::translate(
         pass.spec,
         &dialect,
-        &pass_context(input, pass.capabilities, &devices, &names),
+        &pass_context(input, pass.capabilities, &devices, &names, fork),
     ) {
         Ok(command) => command,
         Err(refused) => return refused_end(refused),
