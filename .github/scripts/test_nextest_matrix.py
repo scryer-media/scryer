@@ -139,6 +139,53 @@ class MatrixTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "transitive features"):
                 feature_args(data, {"package": "app"})
 
+    def chain(self, storage, edge):
+        data = document(package("app"), package("middle"), storage)
+        data["packages"][0]["dependencies"] = [
+            {"name": "middle", "rename": None, "path": "crates/middle"},
+        ]
+        data["packages"][1]["dependencies"] = [
+            {"name": "storage", "rename": None, "path": "crates/storage", **edge},
+        ]
+        return data
+
+    def test_transitive_default_features_kept_by_every_edge_are_allowed(self):
+        storage = package("storage", features={
+            "default": ["codecs"], "codecs": ["dep:png"], "extra": []})
+        data = self.chain(storage, {"uses_default_features": True})
+        with self.assertRaisesRegex(ValueError, "transitive features"):
+            feature_args(data, {"package": "app"})
+        del storage["features"]["extra"]
+        self.assertEqual(feature_args(data, {"package": "app"}), ["--all-features"])
+        # One normal edge without the defaults means a build can leave them off.
+        data["packages"][1]["dependencies"].append(
+            {"name": "storage", "rename": None, "path": "crates/storage",
+             "kind": "build", "uses_default_features": False})
+        with self.assertRaisesRegex(ValueError, "transitive features"):
+            feature_args(data, {"package": "app"})
+
+    def test_transitive_features_that_only_gate_own_targets_are_allowed(self):
+        targets = [{"name": "storage", "kind": ["lib"], "test": True},
+                   {"name": "harness", "kind": ["bin"], "test": True,
+                    "required-features": ["harness"]}]
+        storage = package("storage", targets=targets, features={"harness": []})
+        self.assertEqual(feature_args(self.chain(storage, {}), {"package": "app"}),
+                         ["--all-features"])
+        # Turned on by another crate, it reaches downstream builds again.
+        for edge in ({"features": ["harness"]}, {"kind": "dev", "features": ["harness"]}):
+            data = self.chain(storage, {})
+            data["packages"][1]["dependencies"].append(
+                {"name": "storage", "rename": None, "path": "crates/storage", **edge})
+            if edge.get("kind") == "dev":
+                self.assertEqual(feature_args(data, {"package": "app"}), ["--all-features"])
+            else:
+                with self.assertRaisesRegex(ValueError, "transitive features"):
+                    feature_args(data, {"package": "app"})
+        # Listed by another of its own features, it is no longer target-only.
+        storage["features"]["extras"] = ["harness"]
+        with self.assertRaisesRegex(ValueError, "transitive features"):
+            feature_args(self.chain(storage, {}), {"package": "app"})
+
     def test_duplicates_fail(self):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             matrix(document(package("app"), package("app")))
