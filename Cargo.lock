@@ -6756,6 +6756,7 @@ version = "0.23.3"
 [[package]]
 name = "scryer-transcode-command"
 version = "0.1.0"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=d1636e537503c4476f0df6437233325acdb5d03d#d1636e537503c4476f0df6437233325acdb5d03d"
 dependencies = [
  "serde",
 ]
@@ -6763,6 +6764,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-link"
 version = "0.1.0"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=d1636e537503c4476f0df6437233325acdb5d03d#d1636e537503c4476f0df6437233325acdb5d03d"
 dependencies = [
  "aes-gcm",
  "blake3",
