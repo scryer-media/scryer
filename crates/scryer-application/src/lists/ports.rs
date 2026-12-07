@@ -219,6 +219,29 @@ pub trait ListMembershipRepository: Send + Sync {
             .collect())
     }
 
+    /// For each subscription, the distinct library titles its present rows
+    /// (no `left_at`) point at, in ascending order. A subscription with none
+    /// is absent.
+    async fn list_active_title_ids_by_subscriptions(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<String>>> {
+        let mut titles: std::collections::HashMap<String, std::collections::BTreeSet<String>> =
+            std::collections::HashMap::new();
+        for row in self.list_active_by_subscriptions(subscription_ids).await? {
+            if let Some(title_id) = row.title_id {
+                titles
+                    .entry(row.subscription_id)
+                    .or_default()
+                    .insert(title_id);
+            }
+        }
+        Ok(titles
+            .into_iter()
+            .map(|(subscription_id, titles)| (subscription_id, titles.into_iter().collect()))
+            .collect())
+    }
+
     /// Every subscription's row for one title, across both scopes. This is the
     /// cross-list guard's read; it carries subscription ids only, so it reveals
     /// nothing a caller could not already see.

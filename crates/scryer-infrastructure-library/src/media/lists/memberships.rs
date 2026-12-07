@@ -203,6 +203,45 @@ impl ListMembershipRepository for ListStore {
         Ok(counts)
     }
 
+    /// Served by the primary key's `subscription_id` prefix; decodes only
+    /// the two id columns.
+    async fn list_active_title_ids_by_subscriptions(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<String>>> {
+        let mut unique_ids = subscription_ids.to_vec();
+        unique_ids.sort();
+        unique_ids.dedup();
+        let mut titles: std::collections::HashMap<String, std::collections::BTreeSet<String>> =
+            std::collections::HashMap::new();
+        for chunk in unique_ids.chunks(MEMBERSHIP_SUBSCRIPTION_ID_CHUNK) {
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT DISTINCT subscription_id, title_id
+                       FROM list_memberships
+                      WHERE subscription_id IN ({})
+                        AND left_at IS NULL
+                        AND title_id IS NOT NULL",
+                    placeholders(chunk.len())
+                ),
+                &args,
+            )
+            .await?;
+            for row in &rows {
+                titles
+                    .entry(row.text("subscription_id")?)
+                    .or_default()
+                    .insert(row.text("title_id")?);
+            }
+        }
+        Ok(titles
+            .into_iter()
+            .map(|(subscription_id, titles)| (subscription_id, titles.into_iter().collect()))
+            .collect())
+    }
+
     async fn list_by_title(&self, title_id: &str) -> AppResult<Vec<ListMembership>> {
         self.fetch_memberships("title_id = {}", vec![SqlArg::Text(title_id.to_string())])
             .await

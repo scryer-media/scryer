@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::Utc;
 use scryer_domain::{
-    AppPermission, ListMembership, ListScope, ListSubscription, MediaServerConnection,
+    AppPermission, ListScope, ListSubscription, MediaServerConnection,
     MediaServerPlaybackEntityKind, User,
 };
 
@@ -245,16 +245,6 @@ pub struct PlexCollectionListStatus {
     pub poster_custom_logo: bool,
 }
 
-/// Titles still on the list: in the library and not departed.
-fn member_title_ids(rows: &[ListMembership]) -> Vec<String> {
-    rows.iter()
-        .filter(|row| row.left_at.is_none())
-        .filter_map(|row| row.title_id.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
 type MemberKey = (String, String);
 
 /// Member row changes, written in one transaction per server.
@@ -284,18 +274,21 @@ impl PushRecord for PlexCollectionMember {
 impl AppPosterOverlayServices {
     /// Bring every Plex server's list collections in line with `sources`.
     /// A managed item whose list is not among `sources` leaves its
-    /// collection. Failures are recorded on the member rows and retried on
-    /// the next sync.
+    /// collection. Titles of `excluded_facets` are frozen in the lists that
+    /// are still mirrored: they join no collection and leave none. Failures
+    /// are recorded on the member rows and retried on the next sync.
     pub async fn sync_plex_collections(
         &self,
         sources: &[PlexCollectionSource],
+        excluded_facets: &[String],
     ) -> PlexCollectionCounts {
-        super::pass_memo::in_pass(self.sync_plex_collections_pass(sources)).await
+        super::pass_memo::in_pass(self.sync_plex_collections_pass(sources, excluded_facets)).await
     }
 
     async fn sync_plex_collections_pass(
         &self,
         sources: &[PlexCollectionSource],
+        excluded_facets: &[String],
     ) -> PlexCollectionCounts {
         let mut counts = PlexCollectionCounts::default();
         let Some(plex) = self.plex.as_ref() else {
@@ -349,9 +342,25 @@ impl AppPosterOverlayServices {
             .into_iter()
             .map(|switch| (switch.connection_id, switch.format))
             .collect::<HashMap<_, _>>();
+        let mirrored = sources
+            .iter()
+            .map(|source| source.subscription_id.as_str())
+            .collect::<HashSet<_>>();
+        let frozen = match self
+            .frozen_titles(sources, &members, &mirrored, excluded_facets)
+            .await
+        {
+            Ok(frozen) => frozen,
+            Err(error) => {
+                tracing::warn!(%error, "could not read the facets of collection titles");
+                counts.failed += 1;
+                return counts;
+            }
+        };
         let source_titles = sources
             .iter()
             .flat_map(|source| source.title_ids.iter().cloned())
+            .filter(|title_id| !frozen.contains(title_id))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
@@ -367,7 +376,7 @@ impl AppPosterOverlayServices {
         let mut checked: HashSet<String> = HashSet::new();
         let mut candidates: HashMap<String, PosterOverlayInputs> = HashMap::new();
         for connection in &connections {
-            let existing = members_by_connection
+            let mut existing = members_by_connection
                 .remove(connection.id.as_str())
                 .unwrap_or_default();
             if sources.is_empty() && existing.is_empty() {
@@ -377,6 +386,17 @@ impl AppPosterOverlayServices {
                 counts.deferred += 1;
                 continue;
             }
+            // A frozen title's rows in a mirrored list are left as they are,
+            // and its collection keeps the look it has while it holds one.
+            let mut populated: HashSet<String> = HashSet::new();
+            existing.retain(|member| {
+                let kept = frozen.contains(&member.title_id)
+                    && mirrored.contains(member.subscription_id.as_str());
+                if kept && member.pushed_at.is_some() {
+                    populated.insert(member.subscription_id.clone());
+                }
+                !kept
+            });
             // Items a title was put in a collection with before stand for it
             // until the catalog scan matches it.
             let mut recorded: HashMap<&str, BTreeSet<String>> = HashMap::new();
@@ -457,13 +477,19 @@ impl AppPosterOverlayServices {
             counts.removed += result.removed;
             counts.unchanged += result.unchanged;
             counts.failed += result.failed;
+            // A collection exists only once an item is in it.
+            populated.extend(
+                desired
+                    .keys()
+                    .map(|(subscription_id, _)| subscription_id.clone()),
+            );
             let mut remembered = push_formats.get(&connection.id).copied().flatten();
             let looks = self
                 .apply_collection_looks(
                     plex,
                     connection,
                     sources,
-                    &desired,
+                    &populated,
                     &titles,
                     &mut remembered,
                 )
@@ -521,6 +547,51 @@ impl AppPosterOverlayServices {
         Ok(mapped)
     }
 
+    /// The titles of `excluded_facets` among those on the mirrored lists or
+    /// recorded in one of their collections. Nothing is read while no facet
+    /// is turned off.
+    async fn frozen_titles(
+        &self,
+        sources: &[PlexCollectionSource],
+        members: &[PlexCollectionMember],
+        mirrored: &HashSet<&str>,
+        excluded_facets: &[String],
+    ) -> AppResult<HashSet<String>> {
+        let mut frozen = HashSet::new();
+        if excluded_facets.is_empty() {
+            return Ok(frozen);
+        }
+        let title_ids = sources
+            .iter()
+            .flat_map(|source| source.title_ids.iter())
+            .chain(
+                members
+                    .iter()
+                    .filter(|member| mirrored.contains(member.subscription_id.as_str()))
+                    .map(|member| &member.title_id),
+            )
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        for page in title_ids.chunks(OVERLAY_PASS_PAGE) {
+            frozen.extend(
+                self.repository
+                    .load_inputs_many(page)
+                    .await?
+                    .into_iter()
+                    .filter(|inputs| {
+                        inputs
+                            .facet
+                            .as_deref()
+                            .is_some_and(|facet| excluded_facets.iter().any(|f| f == facet))
+                    })
+                    .map(|inputs| inputs.title_id),
+            );
+        }
+        Ok(frozen)
+    }
+
     /// Of titles a server has not matched, those Plex may show as several
     /// versions of a movie, which the catalog scan does not match; only
     /// those are looked up in Plex by title and TMDB id.
@@ -555,7 +626,7 @@ impl AppPosterOverlayServices {
         plex: &PlexPush,
         connection: &MediaServerConnection,
         sources: &[PlexCollectionSource],
-        desired: &BTreeMap<MemberKey, (String, String)>,
+        populated: &HashSet<String>,
         titles: &[PlexCollectionTitle],
         remembered: &mut Option<PushImageFormat>,
     ) -> LookCounts {
@@ -565,6 +636,10 @@ impl AppPosterOverlayServices {
             .filter(|source| source.sort_title.is_some())
             .map(|source| source.subscription_id.as_str())
             .collect::<HashSet<_>>();
+        // Records of lists no longer sorted are dropped, and changed ones
+        // saved, in one write once every collection has been visited.
+        let mut deleted = Vec::new();
+        let mut saved = Vec::new();
         let mut recorded: HashMap<(&str, &str), &PlexCollectionTitle> = HashMap::new();
         for title in titles
             .iter()
@@ -576,21 +651,13 @@ impl AppPosterOverlayServices {
                     title,
                 );
             } else {
-                let _ = self
-                    .repository
-                    .delete_plex_collection_title(
-                        &title.connection_id,
-                        &title.subscription_id,
-                        &title.section_id,
-                    )
-                    .await;
+                deleted.push((
+                    title.connection_id.clone(),
+                    title.subscription_id.clone(),
+                    title.section_id.clone(),
+                ));
             }
         }
-        // A collection exists only once an item is in it.
-        let populated = desired
-            .keys()
-            .map(|(subscription_id, _)| subscription_id.as_str())
-            .collect::<HashSet<_>>();
         for source in sources {
             let Some(sort_title) = source.sort_title.as_deref() else {
                 continue;
@@ -682,9 +749,20 @@ impl AppPosterOverlayServices {
                     }
                 }
                 if next != before || !same_collection {
-                    let _ = self.repository.save_plex_collection_title(&next).await;
+                    saved.push(next);
                 }
             }
+        }
+        if let Err(error) = self
+            .repository
+            .write_plex_collection_titles(&saved, &deleted)
+            .await
+        {
+            tracing::warn!(
+                connection_id = %connection.id,
+                %error,
+                "could not record Plex collection sort titles and posters"
+            );
         }
         counts
     }
@@ -1101,6 +1179,20 @@ impl AppUseCase {
             .filter(|list| list.enabled)
             .map(|list| (list.subscription_id.clone(), list))
             .collect::<HashMap<_, _>>();
+        let mirrored = subscriptions
+            .iter()
+            .filter(|subscription| {
+                enabled.contains_key(&subscription.id) && !subscription.name.trim().is_empty()
+            })
+            .map(|subscription| subscription.id.clone())
+            .collect::<Vec<_>>();
+        // The titles still on every mirrored list, in one read.
+        let members = self
+            .services
+            .lists
+            .memberships
+            .list_active_title_ids_by_subscriptions(&mirrored)
+            .await?;
         let mut sources = Vec::new();
         for subscription in subscriptions {
             let Some(list) = enabled.get(&subscription.id) else {
@@ -1110,12 +1202,7 @@ impl AppUseCase {
             if name.is_empty() {
                 continue;
             }
-            let rows = self
-                .services
-                .lists
-                .memberships
-                .list_by_subscription(&subscription.id)
-                .await?;
+            let title_ids = members.get(&subscription.id).cloned().unwrap_or_default();
             sources.push(PlexCollectionSource {
                 sort_title: places
                     .get(&subscription.id)
@@ -1143,7 +1230,7 @@ impl AppUseCase {
                 },
                 subscription_id: subscription.id,
                 name,
-                title_ids: member_title_ids(&rows),
+                title_ids,
             });
         }
         Ok(sources)
@@ -1155,7 +1242,10 @@ impl AppUseCase {
             return Ok(PlexCollectionCounts::default());
         };
         let sources = self.plex_collection_sources().await?;
-        Ok(overlays.sync_plex_collections(&sources).await)
+        let excluded_facets = self.overlay_excluded_facets().await?;
+        Ok(overlays
+            .sync_plex_collections(&sources, &excluded_facets)
+            .await)
     }
 
     /// Public lists with their Plex collection setting, order and progress.
@@ -1557,12 +1647,62 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lists::ListMembershipRepository;
+    use scryer_domain::ListMembership;
 
-    #[test]
-    fn members_are_titles_still_on_the_list_once_each() {
-        let row = |title: Option<&str>, left: bool| ListMembership {
+    /// Membership rows held in memory, read only through the trait's
+    /// default batched reads.
+    struct Rows(Vec<ListMembership>);
+
+    #[async_trait::async_trait]
+    impl ListMembershipRepository for Rows {
+        async fn upsert_many(&self, _: &[ListMembership]) -> AppResult<u64> {
+            unimplemented!("not read in this test")
+        }
+
+        async fn list_by_subscription(
+            &self,
+            subscription_id: &str,
+        ) -> AppResult<Vec<ListMembership>> {
+            Ok(self
+                .0
+                .iter()
+                .filter(|row| row.subscription_id == subscription_id)
+                .cloned()
+                .collect())
+        }
+
+        async fn list_by_title(&self, _: &str) -> AppResult<Vec<ListMembership>> {
+            unimplemented!("not read in this test")
+        }
+
+        async fn list_by_titles(&self, _: &[String]) -> AppResult<Vec<ListMembership>> {
+            unimplemented!("not read in this test")
+        }
+
+        async fn list_by_request(&self, _: &str) -> AppResult<Vec<ListMembership>> {
+            unimplemented!("not read in this test")
+        }
+
+        async fn mark_left(
+            &self,
+            _: &str,
+            _: chrono::DateTime<Utc>,
+            _: chrono::DateTime<Utc>,
+        ) -> AppResult<Vec<ListMembership>> {
+            unimplemented!("not read in this test")
+        }
+
+        async fn set_left_handled(&self, _: &str, _: &[String]) -> AppResult<u64> {
+            unimplemented!("not read in this test")
+        }
+    }
+
+    #[tokio::test]
+    async fn members_are_titles_still_on_the_list_once_each() {
+        let row = |subscription: &str, title: Option<&str>, left: bool| ListMembership {
             series_movie: None,
-            subscription_id: "list".into(),
+            subscription_id: subscription.into(),
             item_key: title.unwrap_or("none").into(),
             rank: None,
             season: None,
@@ -1581,16 +1721,26 @@ mod tests {
             left_at: left.then(Utc::now),
             left_handled: false,
         };
-        let rows = [
-            row(Some("b"), false),
-            row(Some("a"), false),
-            row(Some("a"), false),
-            row(Some("gone"), true),
-            row(None, false),
-        ];
+        let rows = Rows(vec![
+            row("list", Some("b"), false),
+            row("list", Some("a"), false),
+            row("list", Some("a"), false),
+            row("list", Some("gone"), true),
+            row("list", None, false),
+            row("other", Some("c"), false),
+            // Only departed or untitled rows: the list is absent.
+            row("emptied", Some("d"), true),
+            row("emptied", None, false),
+        ]);
+        let ids = ["list", "other", "emptied", "missing"].map(str::to_string);
         assert_eq!(
-            member_title_ids(&rows),
-            vec!["a".to_string(), "b".to_string()]
+            rows.list_active_title_ids_by_subscriptions(&ids)
+                .await
+                .expect("members"),
+            HashMap::from([
+                ("list".to_string(), vec!["a".to_string(), "b".to_string()]),
+                ("other".to_string(), vec!["c".to_string()]),
+            ])
         );
     }
 }
