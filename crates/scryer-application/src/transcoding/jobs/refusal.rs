@@ -21,8 +21,9 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The media file has attachments but no track beside the video to carry
-/// them in the side stream; `guard` holds the pass builder's code.
+/// The media file has attachments, no track beside the video to carry them
+/// in the side stream, and a container whose header the join cannot read
+/// them from (only Matroska's); `guard` holds the pass builder's code.
 pub const ATTACHMENTS_WITHOUT_SIDE_TRACK: &str = "TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK";
 /// A pass ended with another number of attachments in its side stream than
 /// the source has; `expectedAttachments` and `foundAttachments` hold both.

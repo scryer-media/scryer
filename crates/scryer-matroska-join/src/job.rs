@@ -121,6 +121,18 @@ impl Default for JoinLimits {
     }
 }
 
+/// A Matroska file whose header the join reads for the chapters and
+/// attachments a job with no side piece would otherwise lose: the source of
+/// a pass that encodes the video and nothing else. Only its header is read
+/// (up to its first cluster), and its attachments are copied from there.
+#[derive(Debug, Clone)]
+pub struct MetadataInput<S> {
+    pub source: S,
+    /// The job expects attachments: an input with none before its first
+    /// cluster refuses the join instead of joining without them.
+    pub attachments: bool,
+}
+
 /// A join: the video segments in order and the side pieces in order.
 #[derive(Debug, Clone)]
 pub struct JoinJob<S> {
@@ -129,5 +141,8 @@ pub struct JoinJob<S> {
     pub segments: Vec<S>,
     /// The side stream's pieces, each continuing the previous one per its ledger.
     pub side: Vec<SidePiece<S>>,
+    /// Read only when there is no side piece: the chapters and attachments
+    /// the segments do not carry come from here.
+    pub metadata: Option<MetadataInput<S>>,
     pub limits: JoinLimits,
 }

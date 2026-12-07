@@ -174,6 +174,21 @@ pub fn join<S: InputSource, W: Write + Seek>(
             side0 = Some(h);
         }
     }
+    // The metadata input is read only when no side piece carries the
+    // chapters and attachments. Its timestamp scale is not checked: nothing
+    // timed is copied from it (chapter times are in nanoseconds).
+    let mut meta0: Option<Header> = None;
+    if let (Some(m), true) = (&job.metadata, job.side.is_empty()) {
+        let h = open(&m.source, InputRef::Metadata, limits)?.header;
+        if m.attachments && h.attachments.is_none() {
+            return Err(JoinError::MetadataAttachmentsMissing);
+        }
+        if h.chapters.is_some() || h.attachments.is_some() {
+            doc_version = doc_version.max(h.doc_type_version);
+            doc_read_version = doc_read_version.max(h.doc_type_read_version);
+            meta0 = Some(h);
+        }
+    }
     let scale = scale.unwrap_or(1_000_000);
 
     // ---- output tracks: the video track first, then the side tracks in order
@@ -236,14 +251,13 @@ pub fn join<S: InputSource, W: Write + Seek>(
     let chapters = side0
         .as_ref()
         .and_then(|h| h.chapters.as_ref())
-        .or_else(|| seg0.as_ref().and_then(|h| h.chapters.as_ref()));
-    let attachments = match (&side0, &seg0) {
-        (Some(h), _) if h.attachments.is_some() => {
-            h.attachments.map(|a| (a, InputRef::SidePiece(0)))
-        }
-        (_, Some(h)) => h.attachments.map(|a| (a, InputRef::Segment(0))),
-        _ => None,
-    };
+        .or_else(|| seg0.as_ref().and_then(|h| h.chapters.as_ref()))
+        .or_else(|| meta0.as_ref().and_then(|h| h.chapters.as_ref()));
+    let from =
+        |h: &Option<Header>, input| h.as_ref().and_then(|h| h.attachments).map(|a| (a, input));
+    let attachments = from(&side0, InputRef::SidePiece(0))
+        .or_else(|| from(&seg0, InputRef::Segment(0)))
+        .or_else(|| from(&meta0, InputRef::Metadata));
 
     // ---- header out
     let mut w = Out {
@@ -314,8 +328,9 @@ pub fn join<S: InputSource, W: Write + Seek>(
     // the input's head.
     if let Some(((offset, size), input)) = attachments {
         seeks.push((id::ATTACHMENTS, w.pos - seg0_at));
-        let src: &S = match input {
-            InputRef::SidePiece(_) => &job.side[0].source,
+        let src: &S = match (input, &job.metadata) {
+            (InputRef::SidePiece(_), _) => &job.side[0].source,
+            (InputRef::Metadata, Some(m)) => &m.source,
             _ => &job.segments[0],
         };
         copy_attachments(src, input, offset, size, &mut w)?;

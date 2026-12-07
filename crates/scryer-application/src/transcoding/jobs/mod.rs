@@ -518,6 +518,19 @@ pub struct AssemblyRequest {
     pub side_tracks: u32,
     /// Where the joined file goes. It does not exist yet.
     pub output: PathBuf,
+    /// The source whose header gives the chapters and attachments, when no
+    /// side stream carries them.
+    pub metadata: Option<AssemblyMetadata>,
+}
+
+/// A source the join reads only the header of: a Matroska file whose pass
+/// wrote no side stream (FFmpeg cannot write one with no track).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyMetadata {
+    /// The catalog path of the source; read, never written.
+    pub source: PathBuf,
+    /// The source has attachments the joined file must carry.
+    pub attachments: bool,
 }
 
 /// The joined file.

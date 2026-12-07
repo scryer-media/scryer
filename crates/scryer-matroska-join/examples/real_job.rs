@@ -338,6 +338,7 @@ fn parse_spec(path: &str) -> JoinJob<PathBuf> {
     let mut job: JoinJob<PathBuf> = JoinJob {
         segments: vec![],
         side: vec![],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     for line in spec.lines() {

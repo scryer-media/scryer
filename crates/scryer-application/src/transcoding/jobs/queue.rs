@@ -31,10 +31,10 @@ mod source_watch;
 
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
-    AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
-    SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
-    TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode,
-    TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
+    AssemblyMetadata, AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING,
+    PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
+    TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
+    TranscodeSourceMode, TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
 };
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
@@ -2229,7 +2229,7 @@ impl AppUseCase {
             }
             None => job,
         };
-        let expected = job.plan.attachments;
+        let expected = job.plan.side_attachments();
         if end.outcome == TranscodePassOutcome::Done
             && expected > 0
             && end.attachments != Some(expected)
@@ -2729,6 +2729,12 @@ impl AppUseCase {
             let request = AssemblyRequest {
                 job_id: job.id.clone(),
                 video_segments: segments,
+                metadata: (side.is_none() && job.plan.join_reads_source_metadata()).then(|| {
+                    AssemblyMetadata {
+                        source: PathBuf::from(&job.source_path),
+                        attachments: job.plan.attachments > 0,
+                    }
+                }),
                 side,
                 side_tracks: u32::try_from(job.plan.tracks.len()).unwrap_or(u32::MAX),
                 output,

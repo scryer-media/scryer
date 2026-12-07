@@ -495,6 +495,28 @@ pub struct TranscodePlan {
     pub notices: Vec<PlanNotice>,
 }
 
+impl TranscodePlan {
+    /// The attachments a pass's side stream carries: the source's, when
+    /// the pass writes a side stream. With no track beside the video there
+    /// is none, and the join takes them from the Matroska source itself.
+    pub fn side_attachments(&self) -> u32 {
+        if self.tracks.is_empty() {
+            0
+        } else {
+            self.attachments
+        }
+    }
+
+    /// Whether the join reads the source's header for the chapters and
+    /// attachments: a Matroska source whose pass writes no side stream.
+    /// FFmpeg cannot write a side stream with no track to carry them.
+    pub fn join_reads_source_metadata(&self) -> bool {
+        self.tracks.is_empty()
+            && self.video.is_some()
+            && self.source_format == PlannedSourceFormat::Matroska
+    }
+}
+
 /// The video encode of a pass, its encoder chosen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PassVideo {
@@ -758,10 +780,11 @@ pub fn compose_from(
             "The media file has no stream a transcode can write.",
         ));
     }
-    if attachments > 0 && tracks.is_empty() {
+    if attachments > 0 && tracks.is_empty() && source_format != PlannedSourceFormat::Matroska {
         // Attachments travel in the side stream, which a pass writes only
-        // when it has a track beside the video; the pass builder refuses
-        // the pass otherwise.
+        // when it has a track beside the video. With none, the join reads
+        // them from the source's own header, which only a Matroska source
+        // has; the pass builder refuses the pass otherwise.
         return Err(AppError::validation_refused_with_facts(
             refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
             "The media file has attachments but no audio or subtitle track to carry them beside the video.",
@@ -1715,7 +1738,7 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
         source_format: plan.source_format,
         video,
         tracks: plan.tracks.clone(),
-        attachments: plan.attachments > 0,
+        attachments: plan.side_attachments() > 0,
         stream_ids: plan.stream_ids.clone(),
         // The executor's thread setting is added where the pass is given.
         threads: None,
@@ -2164,13 +2187,25 @@ mod tests {
         };
         assert!(pass.read_by(&newer));
 
+        assert_eq!(plan.side_attachments(), 1);
+        assert!(!plan.join_reads_source_metadata());
 
-        // With no track beside the video there is no side stream to carry
-        // them, which the pass builder refuses.
+        // With no track beside the video there is no side stream: the join
+        // reads a Matroska source's own header for them instead.
         let mut video_only = source(vec![video_stream(Some(10))]);
         video_only.attachments = vec![attachment];
         let mut no_audio = profile.clone();
         no_audio.audio = None;
+        let plan = compose(&no_audio, &video_only, &[]).unwrap();
+        assert_eq!(plan.attachments, 1);
+        assert_eq!(plan.side_attachments(), 0);
+        assert!(plan.join_reads_source_metadata());
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(!pass.attachments);
+        assert!(pass.tracks.is_empty());
+
+        // Any other container has no header the join reads: refused.
+        video_only.container_format = Some("avi".into());
         let error = compose(&no_audio, &video_only, &[]).unwrap_err();
         assert_eq!(
             error.validation_reason(),
