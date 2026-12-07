@@ -77,26 +77,6 @@ stored_tokens!(TranscodeLevel {
 });
 stored_tokens!(TranscodeOriginal { Keep => "keep", Delete => "delete" });
 
-impl TranscodeOriginal {
-    /// The token stored while the operator has not chosen keep or delete.
-    pub const UNCHOSEN_TOKEN: &'static str = "unchosen";
-
-    /// The token a choice, or the lack of one, is stored as.
-    pub fn stored_choice(choice: Option<Self>) -> &'static str {
-        choice.map_or(Self::UNCHOSEN_TOKEN, Self::as_str)
-    }
-
-    /// Reads a stored choice back: `Some(None)` while unchosen, `None` for a
-    /// token this build does not write.
-    pub fn from_stored_choice(value: &str) -> Option<Option<Self>> {
-        if value == Self::UNCHOSEN_TOKEN {
-            Some(None)
-        } else {
-            Self::from_stored(value).map(Some)
-        }
-    }
-}
-
 /// The video format an encode produces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -342,16 +322,14 @@ impl TranscodeProfile {
 pub struct QualityProfileTranscoding {
     pub quality_profile_id: String,
     pub transcode_profile_id: String,
-    /// The operator's keep or delete choice. There is no default: `None` is a
-    /// choice saved before one was required. It keeps the original and is
-    /// shown as needing a choice.
-    pub original: Option<TranscodeOriginal>,
+    /// The operator's keep or delete choice. There is no default.
+    pub original: TranscodeOriginal,
 }
 
 impl QualityProfileTranscoding {
     /// True only when the operator chose to delete the original.
     pub fn removes_original(&self) -> bool {
-        self.original == Some(TranscodeOriginal::Delete)
+        self.original == TranscodeOriginal::Delete
     }
 }
 
@@ -1053,7 +1031,7 @@ impl AppUseCase {
                 let transcoding = QualityProfileTranscoding {
                     quality_profile_id: quality_profile_id.clone(),
                     transcode_profile_id,
-                    original: Some(original),
+                    original,
                 };
                 repository
                     .set_quality_profile_transcoding(transcoding.clone())

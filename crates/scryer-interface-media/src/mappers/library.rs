@@ -1175,7 +1175,9 @@ pub fn from_media_file_source(
     let analysis = source.analysis.as_ref();
     crate::types::MediaFileSourcePayload {
         kind: match source.kind {
-            MediaFileSourceKind::Transcode => MediaFileSourceKindValue::Transcode,
+            MediaFileSourceKind::Transcode | MediaFileSourceKind::KeptTranscode => {
+                MediaFileSourceKindValue::Transcode
+            }
             MediaFileSourceKind::ExternalEncode => MediaFileSourceKindValue::ExternalEncode,
         },
         file_path: source.file_path.clone(),

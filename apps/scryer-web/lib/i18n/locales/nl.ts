@@ -7443,7 +7443,8 @@ const nl: LocaleDictionary = {
   "activity.jobs": "Taken",
   "activity.jobs.running": "Nu actief",
   "activity.jobs.noRunning": "Er zijn geen actieve taken.",
-  "activity.jobs.noHistory": "Geen afgeronde runs komen overeen met deze filters.",
+  "activity.jobs.noHistory":
+    "Geen afgeronde runs komen overeen met deze filters.",
   "activity.jobs.runsInScryer": "Draait in Scryer",
   "activity.jobs.runsOnWorker": "Draait op {{worker}}",
   "activity.jobs.finishesAt": "Verwacht klaar {{value}}",
@@ -7503,12 +7504,15 @@ const nl: LocaleDictionary = {
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} frames",
   "activity.jobs.refusal.notActive": "Deze taak is al afgerond.",
-  "activity.jobs.refusal.notCancellable": "Deze taak kan niet worden geannuleerd.",
+  "activity.jobs.refusal.notCancellable":
+    "Deze taak kan niet worden geannuleerd.",
   "activity.jobs.refusal.notPausable": "Deze taak kan niet worden gepauzeerd.",
   "activity.jobs.refusal.notPaused": "Deze taak is niet gepauzeerd.",
   "activity.jobs.refusal.cancelRequested": "Deze taak wordt al geannuleerd.",
-  "activity.jobs.refusal.controlDenied": "Alleen wie deze taak startte of een beheerder kan hem wijzigen.",
-  "activity.jobs.refusal.sharedCancelDenied": "Deze taak draait voor alle gebruikers, dus alleen een beheerder kan hem annuleren.",
+  "activity.jobs.refusal.controlDenied":
+    "Alleen wie deze taak startte of een beheerder kan hem wijzigen.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Deze taak draait voor alle gebruikers, dus alleen een beheerder kan hem annuleren.",
   "activity.jobs.outcome.cancelled": "Geannuleerd",
   "activity.jobs.outcome.abandoned": "Gestopt zonder een resultaat te melden",
   "activity.jobs.queuePosition": "Nr. {{position}} in de wachtrij · {{reason}}",
@@ -7546,15 +7550,31 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "Wacht op een vrije worker.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Wacht op een worker met de encoder van het profiel.",
-  "transcoding.job.reason.waitingForTenBitEncoder": "Wacht op een worker waarvan de encoder 10-bits video schrijft.",
-  "transcoding.job.reason.waitingForNewerWorker": "Wacht op een worker die nieuw genoeg is om deze taak uit te voeren.",
-  "transcoding.job.reason.attachmentsLost": "Het gecodeerde bestand mist bijlagen die de bron wel heeft.",
-  "transcoding.job.reason.guardBitDepth": "De encoder kan de bitdiepte van het profiel voor deze bron niet schrijven.",
-  "transcoding.job.reason.guardFilter": "De ffmpeg van de worker mist een filter dat de codering nodig heeft.",
-  "transcoding.job.reason.guardSubtitle": "De ffmpeg van de worker kan een ondertitelspoor dat de codering nodig heeft niet omzetten.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "Wacht op een worker waarvan de encoder 10-bits video schrijft.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "Wacht op een worker die nieuw genoeg is om deze taak uit te voeren.",
+  "transcoding.job.reason.attachmentsLost":
+    "Het gecodeerde bestand mist bijlagen die de bron wel heeft.",
+  "transcoding.job.reason.guardBitDepth":
+    "De encoder kan de bitdiepte van het profiel voor deze bron niet schrijven.",
+  "transcoding.job.reason.guardFilter":
+    "De ffmpeg van de worker mist een filter dat de codering nodig heeft.",
+  "transcoding.job.reason.guardSubtitle":
+    "De ffmpeg van de worker kan een ondertitelspoor dat de codering nodig heeft niet omzetten.",
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
+  "transcoding.job.reason.notWorthEncoding":
+    "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.outputRejected":
+    "De transcode is niet door de controle gekomen en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.placementFailed":
+    "De transcode kon niet in de bibliotheek worden geplaatst. Het origineel is gebleven zoals het was.",
+  "transcoding.job.reason.destinationTaken":
+    "Op de plek van de transcode staat al een ander bestand. Er is niets overschreven.",
+  "transcoding.job.reason.originalNotChosen":
+    "Het kwaliteitsprofiel geeft niet aan of het origineel behouden of verwijderd wordt; het origineel is daarom gebleven zoals het was.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
@@ -15078,51 +15098,65 @@ const nl: LocaleDictionary = {
   "notifications.recent": "Recent",
   "notifications.clearAll": "Alles wissen",
   "transcoding.title": "Transcoderen",
-  "transcoding.unavailable": "Transcoderen is beschikbaar wanneer experimentele functies zijn ingeschakeld.",
-  "transcoding.previewNotice": "Transcoderen is een preview. Deze instellingen worden opgeslagen, maar er worden nog geen bestanden omgezet of verwijderd.",
+  "transcoding.unavailable":
+    "Transcoderen is beschikbaar wanneer experimentele functies zijn ingeschakeld.",
+  "transcoding.previewNotice":
+    "Transcoderen is een preview. Deze instellingen worden opgeslagen, maar er worden nog geen bestanden omgezet of verwijderd.",
   "transcoding.tab.settings": "Instellingen",
   "transcoding.tab.profiles": "Profielen",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
   "transcoding.settings.allowedAlways": "Transcoderen mag nu draaien.",
-  "transcoding.settings.allowedUntil": "Transcoderen mag nu draaien, tot {{time}}.",
-  "transcoding.settings.blockedOutsideWindow": "Transcoderen valt nu buiten het schema.",
+  "transcoding.settings.allowedUntil":
+    "Transcoderen mag nu draaien, tot {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "Transcoderen valt nu buiten het schema.",
   "transcoding.settings.blockedPaused": "Transcoderen is gepauzeerd.",
-  "transcoding.settings.blockedUntil": "Transcoderen valt tot {{time}} buiten het schema.",
-  "transcoding.settings.noWindows": "Geen tijdvakken: transcoderen mag op elk moment draaien.",
+  "transcoding.settings.blockedUntil":
+    "Transcoderen valt tot {{time}} buiten het schema.",
+  "transcoding.settings.noWindows":
+    "Geen tijdvakken: transcoderen mag op elk moment draaien.",
   "transcoding.settings.paused": "Transcoderen pauzeren",
-  "transcoding.settings.pausedHelp": "Lopende encodes pauzeren en wachtende encodes wachten tot je dit uitzet.",
+  "transcoding.settings.pausedHelp":
+    "Lopende encodes pauzeren en wachtende encodes wachten tot je dit uitzet.",
   "transcoding.settings.removeWindow": "Tijdvak verwijderen",
   "transcoding.settings.saved": "Transcodeerinstellingen opgeslagen.",
   "transcoding.settings.schedule": "Schema",
-  "transcoding.settings.scheduleHelp": "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
+  "transcoding.settings.scheduleHelp":
+    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
   "transcoding.settings.windowEnd": "Einde",
-  "transcoding.settings.windowHelp": "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent de hele dag.",
+  "transcoding.settings.windowHelp":
+    "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent de hele dag.",
   "transcoding.settings.windowStart": "Begin",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "Audio wordt ongewijzigd gekopieerd.",
-  "transcoding.profile.deleteHelp": "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
+  "transcoding.profile.deleteHelp":
+    "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
   "transcoding.profile.edit": "Bewerken",
   "transcoding.profile.empty": "Nog geen transcodeerprofielen.",
-  "transcoding.profile.intro": "Een transcodeerprofiel bepaalt hoe een bestand wordt omgezet. Kies het in een kwaliteitsprofiel om het te gebruiken.",
+  "transcoding.profile.intro":
+    "Een transcodeerprofiel bepaalt hoe een bestand wordt omgezet. Kies het in een kwaliteitsprofiel om het te gebruiken.",
   "transcoding.profile.mkvNote": "Encodes worden als MKV-bestanden geschreven.",
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.notWholeNumber": "{{field}} moet een geheel getal zijn.",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
-  "transcoding.qualityProfile.help": "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
-  "transcoding.qualityProfile.noProfiles": "Nog geen transcodeerprofielen. Maak er een aan onder Automatisering, Transcoderen.",
+  "transcoding.qualityProfile.help":
+    "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
+  "transcoding.qualityProfile.noProfiles":
+    "Nog geen transcodeerprofielen. Maak er een aan onder Automatisering, Transcoderen.",
   "transcoding.qualityProfile.noTranscode": "Niet transcoderen",
   "transcoding.qualityProfile.original": "Origineel bestand",
-  "transcoding.qualityProfile.originalNeeded": "Kies of het originele bestand behouden of verwijderd wordt. Tot je kiest, wordt het behouden.",
   "transcoding.original.placeholder": "Kies behouden of verwijderen",
   "transcoding.qualityProfile.profile": "Transcodeerprofiel",
   "transcoding.qualityProfile.saved": "Transcodeerkeuze opgeslagen.",
   "transcoding.original.KEEP": "Origineel behouden",
   "transcoding.original.DELETE": "Origineel verwijderen",
-  "transcoding.originalHelp.KEEP": "Het originele bestand blijft bewaard nadat de encode in de bibliotheek staat.",
-  "transcoding.originalHelp.DELETE": "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat.",
+  "transcoding.originalHelp.KEEP":
+    "Het originele bestand blijft bewaard nadat de encode in de bibliotheek staat.",
+  "transcoding.originalHelp.DELETE":
+    "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat.",
   "transcoding.mediaInfo.sectionSource": "Geëncodeerd uit",
   "transcoding.mediaInfo.kind": "Gemaakt door",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
@@ -15147,21 +15181,31 @@ const nl: LocaleDictionary = {
   "transcoding.field.qualityScale": "Kwaliteit (1 tot 10)",
   "transcoding.field.rav1e": "rav1e-instellingen",
   "transcoding.field.resolution": "Resolutie",
-  "transcoding.help.effort": "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
-  "transcoding.help.expertBlank": "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
-  "transcoding.help.qualityScale": "10 is de hoogste kwaliteit en het grootste bestand.",
-  "transcoding.help.resolution": "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
-  "transcoding.help.simpleVideo": "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte, inspanning en hardware.",
+  "transcoding.help.effort":
+    "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
+  "transcoding.help.expertBlank":
+    "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
+  "transcoding.help.qualityScale":
+    "10 is de hoogste kwaliteit en het grootste bestand.",
+  "transcoding.help.resolution":
+    "‘Zelfde als bron’ behoudt de oorspronkelijke beeldgrootte.",
+  "transcoding.help.simpleVideo":
+    "Bij Eenvoudig wordt HDR automatisch afgehandeld en kiest Scryer de bitdiepte, inspanning en hardware.",
   "transcoding.encoder.REMOTE_WORKER": "Externe worker",
   "transcoding.encoder.IN_SCRYER": "In Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER": "Een worker die je op een andere machine draait, encodeert met ffmpeg en gebruikt hardware-encoders als die er zijn.",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer encodeert zelf naar AV1, op de machine waarop het draait.",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "Een worker die je op een andere machine draait, encodeert met ffmpeg en gebruikt hardware-encoders als die er zijn.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer encodeert zelf naar AV1, op de machine waarop het draait.",
   "transcoding.level.SIMPLE": "Eenvoudig",
   "transcoding.level.INTERMEDIATE": "Gemiddeld",
   "transcoding.level.EXPERT": "Expert",
-  "transcoding.levelHelp.SIMPLE": "Kies een kwaliteitsvoorinstelling; Scryer kiest de rest.",
-  "transcoding.levelHelp.INTERMEDIATE": "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte, inspanning en hardware.",
-  "transcoding.levelHelp.EXPERT": "Alles uit Gemiddeld, plus de eigen instellingen van de encoder.",
+  "transcoding.levelHelp.SIMPLE":
+    "Kies een kwaliteitsvoorinstelling; Scryer kiest de rest.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Stel de kwaliteit in van 1 tot 10 en kies HDR, bitdiepte, inspanning en hardware.",
+  "transcoding.levelHelp.EXPERT":
+    "Alles uit Gemiddeld, plus de eigen instellingen van de encoder.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Zelfde als bron",
@@ -15175,7 +15219,8 @@ const nl: LocaleDictionary = {
   "transcoding.hdr.AUTOMATIC": "Automatisch",
   "transcoding.hdr.TO_SDR": "Omzetten naar SDR",
   "transcoding.hdr.KEEP": "HDR behouden",
-  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "HDR behouden, Dolby Vision verwijderen",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "HDR behouden, Dolby Vision verwijderen",
   "transcoding.bitDepth.TEN": "10-bits",
   "transcoding.bitDepth.EIGHT": "8-bits",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Zelfde als bron",
@@ -15224,49 +15269,81 @@ const nl: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval": "Maximaal keyframe-interval",
   "transcoding.expert.lowLatency": "Lage latentie",
   "transcoding.expert.encoderDefault": "Encoderstandaard",
-  "transcoding.refusal.audioBitrateNotOffered": "Die audiobitrate wordt niet aangeboden.",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "Deze expertinstellingen horen bij de andere encoder.",
-  "transcoding.refusal.expertValueInvalid": "{{field}} heeft een waarde die niet is toegestaan.",
-  "transcoding.refusal.formatNotOffered": "Dat formaat wordt voor deze encoder niet aangeboden.",
-  "transcoding.refusal.hardwareNotOffered": "Die hardwarekeuze wordt voor deze encoder niet aangeboden.",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Die audiobitrate wordt niet aangeboden.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "Deze expertinstellingen horen bij de andere encoder.",
+  "transcoding.refusal.expertValueInvalid":
+    "{{field}} heeft een waarde die niet is toegestaan.",
+  "transcoding.refusal.formatNotOffered":
+    "Dat formaat wordt voor deze encoder niet aangeboden.",
+  "transcoding.refusal.hardwareNotOffered":
+    "Die hardwarekeuze wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.nameRequired": "Voer een naam in.",
   "transcoding.refusal.nameTooLong": "De naam is te lang.",
-  "transcoding.refusal.nothingToConvert": "Zet video of audio aan: een profiel moet iets omzetten.",
-  "transcoding.refusal.profileInUse": "Een kwaliteitsprofiel gebruikt dit transcodeerprofiel. Maak die keuze eerst leeg.",
-  "transcoding.refusal.profileNameTaken": "Er bestaat al een transcodeerprofiel met deze naam.",
-  "transcoding.refusal.profileNotFound": "Dit transcodeerprofiel bestaat niet meer.",
-  "transcoding.refusal.qualityOutOfRange": "De kwaliteit moet tussen 1 en 10 liggen.",
-  "transcoding.refusal.qualityProfileNotFound": "Dit kwaliteitsprofiel bestaat niet meer.",
-  "transcoding.refusal.qualityProfileNotSaved": "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
-  "transcoding.refusal.originalNotChosen": "Kies of het originele bestand behouden of verwijderd wordt.",
-  "transcoding.refusal.settingNotAtLevel": "{{field}} is op dit niveau niet beschikbaar.",
+  "transcoding.refusal.nothingToConvert":
+    "Zet video of audio aan: een profiel moet iets omzetten.",
+  "transcoding.refusal.profileInUse":
+    "Een kwaliteitsprofiel gebruikt dit transcodeerprofiel. Maak die keuze eerst leeg.",
+  "transcoding.refusal.profileNameTaken":
+    "Er bestaat al een transcodeerprofiel met deze naam.",
+  "transcoding.refusal.profileNotFound":
+    "Dit transcodeerprofiel bestaat niet meer.",
+  "transcoding.refusal.qualityOutOfRange":
+    "De kwaliteit moet tussen 1 en 10 liggen.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Dit kwaliteitsprofiel bestaat niet meer.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
+  "transcoding.refusal.originalNotChosen":
+    "Kies of het originele bestand behouden of verwijderd wordt.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} is op dit niveau niet beschikbaar.",
   "transcoding.refusal.settingRequired": "{{field}} is verplicht.",
-  "transcoding.refusal.tooManyWindows": "Een schema kan maximaal {{max}} tijdvakken bevatten.",
+  "transcoding.refusal.tooManyWindows":
+    "Een schema kan maximaal {{max}} tijdvakken bevatten.",
   "transcoding.refusal.unnamedSetting": "Een instelling",
-  "transcoding.refusal.windowTimeInvalid": "Tijdvak {{window}} heeft een ongeldige begin- of eindtijd.",
-  "transcoding.refusal.windowWithoutDays": "Voor tijdvak {{window}} zijn geen dagen gekozen.",
+  "transcoding.refusal.windowTimeInvalid":
+    "Tijdvak {{window}} heeft een ongeldige begin- of eindtijd.",
+  "transcoding.refusal.windowWithoutDays":
+    "Voor tijdvak {{window}} zijn geen dagen gekozen.",
   "transcoding.refusal.workerAlreadyRevoked": "Deze worker is al ingetrokken.",
-  "transcoding.refusal.workerLimitReached": "Je kunt maximaal {{max}} workers registreren.",
-  "transcoding.refusal.workerNameTaken": "Er bestaat al een worker met deze naam.",
+  "transcoding.refusal.workerLimitReached":
+    "Je kunt maximaal {{max}} workers registreren.",
+  "transcoding.refusal.workerNameTaken":
+    "Er bestaat al een worker met deze naam.",
   "transcoding.refusal.workerNotFound": "Deze worker bestaat niet meer.",
-  "transcoding.health.scratchNotWritable": "De werkmap is niet door de schrijftest gekomen.",
-  "transcoding.health.scratchBelowFloor": "De werkmap heeft minder vrije ruimte dan de worker nodig heeft.",
+  "transcoding.health.scratchNotWritable":
+    "De werkmap is niet door de schrijftest gekomen.",
+  "transcoding.health.scratchBelowFloor":
+    "De werkmap heeft minder vrije ruimte dan de worker nodig heeft.",
   "transcoding.health.ffmpegMissing": "ffmpeg is niet gevonden.",
-  "transcoding.health.noUsableEncoder": "De ffmpeg van de worker biedt geen encoder die Scryer kan gebruiken.",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "De worker is ingesteld op alleen hardware, maar geen enkele hardware-encoder is door de test gekomen.",
-  "transcoding.health.clockSkew": "De klok van de worker wijkt meer van die van Scryer af dan de verbinding toestaat.",
-  "transcoding.health.sourceGuardUnavailable": "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
-  "transcoding.health.ffmpegTooOld": "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
-  "transcoding.health.ffmpegReleaseUnknown": "De ffmpeg van de worker meldt geen versienummer. Scryer heeft ffmpeg {{minimum}} of nieuwer nodig, dus krijgt hij geen taken.",
+  "transcoding.health.noUsableEncoder":
+    "De ffmpeg van de worker biedt geen encoder die Scryer kan gebruiken.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "De worker is ingesteld op alleen hardware, maar geen enkele hardware-encoder is door de test gekomen.",
+  "transcoding.health.clockSkew":
+    "De klok van de worker wijkt meer van die van Scryer af dan de verbinding toestaat.",
+  "transcoding.health.sourceGuardUnavailable":
+    "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
+  "transcoding.health.ffmpegTooOld":
+    "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "De ffmpeg van de worker meldt geen versienummer. Scryer heeft ffmpeg {{minimum}} of nieuwer nodig, dus krijgt hij geen taken.",
   "transcoding.workers.title": "Workers",
-  "transcoding.workers.help": "Een worker is een machine die ffmpeg-encodes voor Scryer uitvoert. Registreer hem hier en geef hem daarna zijn token.",
+  "transcoding.workers.help":
+    "Een worker is een machine die ffmpeg-encodes voor Scryer uitvoert. Registreer hem hier en geef hem daarna zijn token.",
   "transcoding.workers.empty": "Geen workers geregistreerd.",
   "transcoding.workers.register": "Worker registreren",
-  "transcoding.workers.registerHelp": "Geef de worker een naam. Scryer toont daarna eenmalig een token om hem te verbinden.",
+  "transcoding.workers.registerHelp":
+    "Geef de worker een naam. Scryer toont daarna eenmalig een token om hem te verbinden.",
   "transcoding.workers.tokenTitle": "Token voor {{name}}",
-  "transcoding.workers.tokenHelp": "Geef dit token aan de worker om hem te verbinden. Het wordt alleen nu getoond, werkt één keer en verloopt als het niet wordt gebruikt.",
-  "transcoding.workers.enrolmentHelp": "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
-  "transcoding.workers.linkNotListening": "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
+  "transcoding.workers.tokenHelp":
+    "Geef dit token aan de worker om hem te verbinden. Het wordt alleen nu getoond, werkt één keer en verloopt als het niet wordt gebruikt.",
+  "transcoding.workers.enrolmentHelp":
+    "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
+  "transcoding.workers.linkNotListening":
+    "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
   "transcoding.workers.connected": "Verbonden",
   "transcoding.workers.disconnected": "Niet verbonden",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",
@@ -15277,9 +15354,11 @@ const nl: LocaleDictionary = {
   "transcoding.workers.rename": "Hernoemen",
   "transcoding.workers.revoke": "Intrekken",
   "transcoding.workers.revokeTitle": "{{name}} intrekken?",
-  "transcoding.workers.revokeHelp": "De worker kan niet meer verbinden. Hij blijft in deze lijst tot je hem verwijdert.",
+  "transcoding.workers.revokeHelp":
+    "De worker kan niet meer verbinden. Hij blijft in deze lijst tot je hem verwijdert.",
   "transcoding.workers.removeTitle": "{{name}} verwijderen?",
-  "transcoding.workers.removeHelp": "De worker verdwijnt uit deze lijst en kan niet meer verbinden.",
+  "transcoding.workers.removeHelp":
+    "De worker verdwijnt uit deze lijst en kan niet meer verbinden.",
   "transcoding.workers.runtime": "Draait als",
   "transcoding.workers.runtime.CONTAINER": "Container",
   "transcoding.workers.runtime.NATIVE": "Native",
@@ -15300,7 +15379,8 @@ const nl: LocaleDictionary = {
   "transcoding.workers.ffmpegNotFound": "Niet gevonden",
   "transcoding.workers.ffmpegNoRelease": "Geen versienummer",
   "transcoding.workers.ffmpegSource.BUNDLED": "Meegeleverd met de worker",
-  "transcoding.workers.ffmpegSource.OPERATOR": "Gekozen in de worker-instellingen",
+  "transcoding.workers.ffmpegSource.OPERATOR":
+    "Gekozen in de worker-instellingen",
   "transcoding.workers.ffmpegSource.PATH": "Gevonden in het systeempad",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkomst onbekend",
@@ -15309,24 +15389,38 @@ const nl: LocaleDictionary = {
   "transcoding.workers.standing.current": "Up-to-date",
   "transcoding.workers.standing.behind": "Update beschikbaar: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Update beschikbaar",
-  "transcoding.workers.standing.refused": "Te oud om te verbinden; werk hem bij",
-  "transcoding.workers.standing.tooNew": "Te nieuw voor deze Scryer; werk Scryer bij",
+  "transcoding.workers.standing.refused":
+    "Te oud om te verbinden; werk hem bij",
+  "transcoding.workers.standing.tooNew":
+    "Te nieuw voor deze Scryer; werk Scryer bij",
   "transcoding.workers.standing.latestUnknown": "Nieuwste versie onbekend",
-  "transcoding.refusal.tooManyParkedJobs": "Krijgt geen taken: deze worker houdt te veel geparkeerde taken vast. Geef ze vrij zodat hij weer taken kan krijgen.",
-  "transcoding.refusal.parkedAfterFailedPasses": "Krijgt geen taken: deze worker faalde meerdere passes achter elkaar bij verschillende taken. Na zijn volgende aanmelding krijgt hij weer taken.",
-  "transcoding.refusal.subtitleUnsupported": "Dit bestand heeft een ondertitelspoor dat een transcode niet kan meenemen: TTML, teletekst of een formaat dat Scryer niet kent.",
-  "transcoding.notice.losesHdr10Plus": "De codering laat de dynamische HDR10+-metadata van de bron vallen en houdt alleen HDR10.",
-  "transcoding.notice.losesEmbeddedCaptions": "De codering laat de ondertiteling voor doven en slechthorenden in de video van de bron vallen ({{standards}}).",
-  "transcoding.notice.coverNotCarried": "De PNG-hoesafbeelding van de bron wordt niet meegenomen in de uitvoer.",
-  "transcoding.notice.interlacedSource": "De bronvideo is geïnterlinieerd ({{fieldOrder}}); de codering deïnterlinieert niet.",
-  "transcoding.notice.hdrColourIncomplete": "De HDR-bron laat een deel van de kleurbeschrijving weg ({{missing}}); de codering schrijft alleen wat de bron vermeldt.",
-  "transcoding.notice.hdrMasteringNotWritten": "De encoder {{encoder}} krijgt voor deze bron geen HDR-mastering- of lichtniveaumetadata mee.",
-  "transcoding.refusal.parkedJobNotFound": "De worker houdt deze geparkeerde taak niet meer vast.",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Krijgt geen taken: deze worker houdt te veel geparkeerde taken vast. Geef ze vrij zodat hij weer taken kan krijgen.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Krijgt geen taken: deze worker faalde meerdere passes achter elkaar bij verschillende taken. Na zijn volgende aanmelding krijgt hij weer taken.",
+  "transcoding.refusal.subtitleUnsupported":
+    "Dit bestand heeft een ondertitelspoor dat een transcode niet kan meenemen: TTML, teletekst of een formaat dat Scryer niet kent.",
+  "transcoding.notice.losesHdr10Plus":
+    "De codering laat de dynamische HDR10+-metadata van de bron vallen en houdt alleen HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "De codering laat de ondertiteling voor doven en slechthorenden in de video van de bron vallen ({{standards}}).",
+  "transcoding.notice.coverNotCarried":
+    "De PNG-hoesafbeelding van de bron wordt niet meegenomen in de uitvoer.",
+  "transcoding.notice.interlacedSource":
+    "De bronvideo is geïnterlinieerd ({{fieldOrder}}); de codering deïnterlinieert niet.",
+  "transcoding.notice.hdrColourIncomplete":
+    "De HDR-bron laat een deel van de kleurbeschrijving weg ({{missing}}); de codering schrijft alleen wat de bron vermeldt.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "De encoder {{encoder}} krijgt voor deze bron geen HDR-mastering- of lichtniveaumetadata mee.",
+  "transcoding.refusal.parkedJobNotFound":
+    "De worker houdt deze geparkeerde taak niet meer vast.",
   "transcoding.workers.parkedBadge": "Geparkeerde taken: {{count}}",
   "transcoding.workers.parkedJobs": "Geparkeerde taken",
   "transcoding.workers.parkedTitle": "Geparkeerde taken op {{name}}",
-  "transcoding.workers.parkedHelp": "De worker heeft deze taken geparkeerd nadat hij er steeds op dezelfde manier op vastliep. Geef een taak vrij zodat die weer kan worden opgepakt.",
-  "transcoding.workers.parkedEmpty": "Deze worker houdt geen geparkeerde taken vast.",
+  "transcoding.workers.parkedHelp":
+    "De worker heeft deze taken geparkeerd nadat hij er steeds op dezelfde manier op vastliep. Geef een taak vrij zodat die weer kan worden opgepakt.",
+  "transcoding.workers.parkedEmpty":
+    "Deze worker houdt geen geparkeerde taken vast.",
   "transcoding.workers.parkedJob": "Taak",
   "transcoding.workers.parkedJobGone": "Een taak die niet meer bestaat",
   "transcoding.workers.parkedRun": "Uitvoering",
@@ -15335,23 +15429,32 @@ const nl: LocaleDictionary = {
   "transcoding.workers.parkedAt": "Geparkeerd",
   "transcoding.workers.parkedRelease": "Vrijgeven",
   "transcoding.workers.parkedReleaseTitle": "Deze taak vrijgeven?",
-  "transcoding.workers.parkedReleaseHelp": "De taak telt niet meer mee voor {{name}}, en de worker mag hem weer oppakken.",
-  "transcoding.workers.parkedReason.panicLoop": "De worker kreeg er steeds weer een panic op.",
-  "transcoding.workers.parkedReason.crashLoop": "De worker crashte er steeds weer op.",
-  "transcoding.workers.parkedReason.unknown": "Een reden die deze Scryer niet kent.",
+  "transcoding.workers.parkedReleaseHelp":
+    "De taak telt niet meer mee voor {{name}}, en de worker mag hem weer oppakken.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "De worker kreeg er steeds weer een panic op.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "De worker crashte er steeds weer op.",
+  "transcoding.workers.parkedReason.unknown":
+    "Een reden die deze Scryer niet kent.",
   "transcoding.workers.capabilities": "Mogelijkheden",
   "transcoding.capabilities.title": "Mogelijkheden van {{name}}",
-  "transcoding.capabilities.help": "Wat de ffmpeg en hardware van deze worker bij de laatste check-in meldden.",
-  "transcoding.capabilities.none": "Deze worker heeft zijn mogelijkheden nog niet gemeld.",
-  "transcoding.capabilities.unavailable": "De worker kon deze ffmpeg-lijsten niet lezen: {{listings}}",
+  "transcoding.capabilities.help":
+    "Wat de ffmpeg en hardware van deze worker bij de laatste check-in meldden.",
+  "transcoding.capabilities.none":
+    "Deze worker heeft zijn mogelijkheden nog niet gemeld.",
+  "transcoding.capabilities.unavailable":
+    "De worker kon deze ffmpeg-lijsten niet lezen: {{listings}}",
   "transcoding.capabilities.build": "ffmpeg-build",
   "transcoding.capabilities.licence": "Licentie",
   "transcoding.capabilities.compiler": "Compiler",
   "transcoding.capabilities.libraries": "Bibliotheken",
-  "transcoding.capabilities.libraryBuiltLinked": "gebouwd met {{built}}, draait met {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "gebouwd met {{built}}, draait met {{linked}}",
   "transcoding.capabilities.configuration": "Configure-opties ({{count}})",
   "transcoding.capabilities.videoEncoders": "Video-encoders",
-  "transcoding.capabilities.videoEncodersEmpty": "Deze ffmpeg heeft geen van de video-encoders die Scryer gebruikt.",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "Deze ffmpeg heeft geen van de video-encoders die Scryer gebruikt.",
   "transcoding.capabilities.hardware": "Hardware",
   "transcoding.capabilities.software": "Software",
   "transcoding.capabilities.bitDepths": "Bitdieptes",
@@ -15370,9 +15473,12 @@ const nl: LocaleDictionary = {
   "transcoding.capabilities.probeFailed": "Mislukt",
   "transcoding.capabilities.probeKind.ENCODE": "Coderen",
   "transcoding.capabilities.probeKind.DECODE": "Decoderen",
-  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "Geen apparaat gevonden",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "ffmpeg kon niet starten",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg stopte met een fout",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Geen apparaat gevonden",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg kon niet starten",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg stopte met een fout",
   "transcoding.capabilities.probeFailure.TIMEOUT": "Time-out",
   "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg leverde niets op",
   "transcoding.capabilities.probeFailure.UNKNOWN": "Onbekende reden",
@@ -15390,7 +15496,8 @@ const nl: LocaleDictionary = {
   "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 of later",
   "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 of later",
   "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 of later",
-  "transcoding.capabilities.licence.NONFREE": "Niet vrij: mag niet worden verspreid",
+  "transcoding.capabilities.licence.NONFREE":
+    "Niet vrij: mag niet worden verspreid",
   "transcoding.capabilities.listing.DECODERS": "Decoders",
   "transcoding.capabilities.listing.ENCODERS": "Encoders",
   "transcoding.capabilities.listing.ENCODER_HELP": "Encoderdetails",
@@ -15403,100 +15510,167 @@ const nl: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "Buildconfiguratie",
   "transcoding.capabilities.listing.UNKNOWN": "Onbekende lijst",
   "transcoding.capabilities.vendor.virtio": "Virtuele GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "Via deze proxy worden SSH-transcodeerhosts bereikt.",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "Via deze proxy worden ingeschakelde SSH-transcodeerhosts bereikt.",
-  "error.proxyUsedByTranscodeSshHostsNamed": "De SSH-transcodeerhost {{name}} wordt via deze proxy bereikt. Kies er eerst een andere proxy voor, of verwijder hem.",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "De ingeschakelde SSH-transcodeerhost {{name}} wordt via deze proxy bereikt. Schakel hem eerst uit of kies er een andere proxy voor.",
-  "transcoding.refusal.mappingTooMany": "Een worker of SSH-host heeft hoogstens {{max}} opslagkoppelingen.",
-  "transcoding.refusal.mappingPathRequired": "Koppeling {{row}}, {{side}}: voer een pad in.",
-  "transcoding.refusal.mappingPathTooLong": "Koppeling {{row}}, {{side}}: het pad is langer dan {{max}} tekens.",
-  "transcoding.refusal.mappingPathNotAbsolute": "Koppeling {{row}}, {{side}}: voer een volledig pad in, vanaf de basis van een schijf of share.",
-  "transcoding.refusal.mappingPathInvalid": "Koppeling {{row}}, {{side}}: dit pad kan niet gekoppeld worden.",
-  "transcoding.refusal.mappingDuplicate": "Koppeling {{row}} koppelt een Scryer-pad dat een andere koppeling al koppelt.",
-  "transcoding.refusal.sshHostNameTaken": "Er bestaat al een SSH-host met deze naam.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Via deze proxy worden SSH-transcodeerhosts bereikt.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Via deze proxy worden ingeschakelde SSH-transcodeerhosts bereikt.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "De SSH-transcodeerhost {{name}} wordt via deze proxy bereikt. Kies er eerst een andere proxy voor, of verwijder hem.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "De ingeschakelde SSH-transcodeerhost {{name}} wordt via deze proxy bereikt. Schakel hem eerst uit of kies er een andere proxy voor.",
+  "transcoding.refusal.mappingTooMany":
+    "Een worker of SSH-host heeft hoogstens {{max}} opslagkoppelingen.",
+  "transcoding.refusal.mappingPathRequired":
+    "Koppeling {{row}}, {{side}}: voer een pad in.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Koppeling {{row}}, {{side}}: het pad is langer dan {{max}} tekens.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Koppeling {{row}}, {{side}}: voer een volledig pad in, vanaf de basis van een schijf of share.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Koppeling {{row}}, {{side}}: dit pad kan niet gekoppeld worden.",
+  "transcoding.refusal.mappingDuplicate":
+    "Koppeling {{row}} koppelt een Scryer-pad dat een andere koppeling al koppelt.",
+  "transcoding.refusal.sshHostNameTaken":
+    "Er bestaat al een SSH-host met deze naam.",
   "transcoding.refusal.sshHostNotFound": "Deze SSH-host bestaat niet meer.",
-  "transcoding.refusal.sshHostLimitReached": "Je kunt hoogstens {{max}} SSH-hosts toevoegen.",
-  "transcoding.refusal.sshHostProxyRequired": "Kies de SSH-tunnelproxy waarmee deze host wordt bereikt.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Je kunt hoogstens {{max}} SSH-hosts toevoegen.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Kies de SSH-tunnelproxy waarmee deze host wordt bereikt.",
   "transcoding.refusal.sshHostProxyNotFound": "Die proxy bestaat niet meer.",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "Een SSH-host wordt bereikt via een SSH-tunnelproxy. Kies er een.",
-  "transcoding.refusal.sshHostProxyDisabled": "Schakel de proxy in voordat je deze host inschakelt.",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "Voer een programmanaam in, zoals ffmpeg, of een volledig pad van hoogstens {{max}} tekens.",
-  "transcoding.refusal.sshHostScratchDirRequired": "Voer een map op de host in voor de uitvoer van de codering.",
-  "transcoding.refusal.sshHostScratchDirInvalid": "De werkmap moet een volledig pad op de host zijn van hoogstens {{max}} tekens.",
-  "transcoding.refusal.sshHostProxyUnusable": "De proxy van deze host mist een instelling die Scryer nodig heeft om te verbinden. Controleer de proxy.",
-  "transcoding.refusal.sshHostKeyMismatch": "De SSH-sleutel van de host komt niet overeen met de sleutel die in de proxy is vastgezet.",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer kon geen verbinding maken met de host.",
-  "transcoding.refusal.sshHostAuthFailed": "De host accepteerde de gebruiker en sleutel van de proxy niet.",
-  "transcoding.refusal.sshHostExecRefused": "De host weigerde de opdracht uit te voeren.",
-  "transcoding.refusal.sshHostForwardRefused": "De host weigerde een poort door te sturen.",
-  "transcoding.refusal.sshHostChannelClosed": "De host sloot de opdracht voordat die klaar was.",
-  "transcoding.refusal.sshHostConnectionLost": "De verbinding met de host is verbroken.",
-  "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg is niet gevonden op het ingestelde pad.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "Het ffmpeg-pad bestaat, maar kan niet worden uitgevoerd.",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg stopte met exitstatus {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg is gestopt door signaal {{signal}}.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "Een SSH-host wordt bereikt via een SSH-tunnelproxy. Kies er een.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Schakel de proxy in voordat je deze host inschakelt.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Voer een programmanaam in, zoals ffmpeg, of een volledig pad van hoogstens {{max}} tekens.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Voer een map op de host in voor de uitvoer van de codering.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "De werkmap moet een volledig pad op de host zijn van hoogstens {{max}} tekens.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "De proxy van deze host mist een instelling die Scryer nodig heeft om te verbinden. Controleer de proxy.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "De SSH-sleutel van de host komt niet overeen met de sleutel die in de proxy is vastgezet.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer kon geen verbinding maken met de host.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "De host accepteerde de gebruiker en sleutel van de proxy niet.",
+  "transcoding.refusal.sshHostExecRefused":
+    "De host weigerde de opdracht uit te voeren.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "De host weigerde een poort door te sturen.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "De host sloot de opdracht voordat die klaar was.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "De verbinding met de host is verbroken.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "ffmpeg is niet gevonden op het ingestelde pad.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "Het ffmpeg-pad bestaat, maar kan niet worden uitgevoerd.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg stopte met exitstatus {{status}}.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg is gestopt door signaal {{signal}}.",
   "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg meldde geen versie.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "Een testopdracht gaf meer dan {{max}} bytes uitvoer.",
-  "transcoding.refusal.sshHostProbeTimedOut": "De test was niet binnen {{seconds}} seconden klaar.",
-  "transcoding.refusal.sshHostScratchDirMissing": "De werkmap bestaat niet op de host.",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer kan niet schrijven in de werkmap op de host.",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "De werkmap mag geen % of besturingstekens bevatten.",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer kon niet bevestigen dat het bestanden kan maken in de werkmap op de host.",
-  "transcoding.refusal.sshHostFfmpegTooOld": "De ffmpeg op de host is te oud voor transcoderen, of de versie is niet te lezen.",
-  "transcoding.refusal.sshHostShellUnsupported": "De loginshell van de host voerde een testopdracht niet zuiver uit. Het moet een POSIX-shell zijn waarvan de opstartbestanden niets uitvoeren.",
-  "transcoding.refusal.sshHostOsUnsupported": "Transcoderen via SSH ondersteunt alleen Linux en andere POSIX-hosts. Windows-hosts worden nog niet ondersteund.",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer kon de uitvoer die de ffmpeg van de host terugstuurde niet wegschrijven, dus de run is gestopt.",
-  "transcoding.refusal.sshHostRunDirUnusable": "De runmap van de taak op de host kon niet worden geopend.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer kon de ffmpeg van de run niet vastleggen in de werkmap van de host, dus de run is gestopt voordat hij begon.",
-  "transcoding.refusal.sshHostRunTimedOut": "Een opdracht op de host was niet op tijd klaar.",
-  "transcoding.refusal.sshHostAnswerUnreadable": "Een opdracht op de host gaf een antwoord dat Scryer niet kon lezen.",
-  "transcoding.refusal.sshHostPriorRunUnverified": "Onder de ID die een eerdere run heeft vastgelegd draait nog een proces, en Scryer kan niet bevestigen dat het de ffmpeg van die run is. Het is met rust gelaten, en er start geen run op de host tot het stopt.",
-  "transcoding.refusal.sshHostPriorRunStuck": "De ffmpeg van een eerdere run draait nog op de host en stopte niet toen dat werd gevraagd.",
-  "transcoding.refusal.sshHostScratchLow": "De werkmap van de host heeft minder vrije ruimte dan een run nodig heeft. De taak wacht tot er ruimte vrijkomt.",
-  "transcoding.refusal.sshHostRunScratchFull": "De werkmap van de host raakte tijdens de run bijna vol, dus de run is gestopt.",
-  "transcoding.refusal.sshHostRunStalled": "De ffmpeg van de host maakte te lang geen voortgang, dus de run is gestopt.",
-  "transcoding.refusal.sshHostForwardUnavailable": "De host kon de bron niet lezen via de SSH-verbinding.",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "De gekoppelde bron op de host is niet hetzelfde bestand als dat van Scryer, dus de bron is via de SSH-verbinding gelezen.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "De gekoppelde bron kon op de host niet worden gelezen, dus de bron is via de SSH-verbinding gelezen.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "Een testopdracht gaf meer dan {{max}} bytes uitvoer.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "De test was niet binnen {{seconds}} seconden klaar.",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "De werkmap bestaat niet op de host.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer kan niet schrijven in de werkmap op de host.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "De werkmap mag geen % of besturingstekens bevatten.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer kon niet bevestigen dat het bestanden kan maken in de werkmap op de host.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "De ffmpeg op de host is te oud voor transcoderen, of de versie is niet te lezen.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "De loginshell van de host voerde een testopdracht niet zuiver uit. Het moet een POSIX-shell zijn waarvan de opstartbestanden niets uitvoeren.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "Transcoderen via SSH ondersteunt alleen Linux en andere POSIX-hosts. Windows-hosts worden nog niet ondersteund.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer kon de uitvoer die de ffmpeg van de host terugstuurde niet wegschrijven, dus de run is gestopt.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "De runmap van de taak op de host kon niet worden geopend.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer kon de ffmpeg van de run niet vastleggen in de werkmap van de host, dus de run is gestopt voordat hij begon.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "Een opdracht op de host was niet op tijd klaar.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "Een opdracht op de host gaf een antwoord dat Scryer niet kon lezen.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "Onder de ID die een eerdere run heeft vastgelegd draait nog een proces, en Scryer kan niet bevestigen dat het de ffmpeg van die run is. Het is met rust gelaten, en er start geen run op de host tot het stopt.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "De ffmpeg van een eerdere run draait nog op de host en stopte niet toen dat werd gevraagd.",
+  "transcoding.refusal.sshHostScratchLow":
+    "De werkmap van de host heeft minder vrije ruimte dan een run nodig heeft. De taak wacht tot er ruimte vrijkomt.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "De werkmap van de host raakte tijdens de run bijna vol, dus de run is gestopt.",
+  "transcoding.refusal.sshHostRunStalled":
+    "De ffmpeg van de host maakte te lang geen voortgang, dus de run is gestopt.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "De host kon de bron niet lezen via de SSH-verbinding.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "De gekoppelde bron op de host is niet hetzelfde bestand als dat van Scryer, dus de bron is via de SSH-verbinding gelezen.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "De gekoppelde bron kon op de host niet worden gelezen, dus de bron is via de SSH-verbinding gelezen.",
   "transcoding.mappings.open": "Opslagkoppelingen",
   "transcoding.mappings.title": "Opslagkoppelingen voor {{name}}",
-  "transcoding.mappings.help": "Als deze machine de mediaopslag van Scryer heeft gekoppeld, koppel dan elke map zoals Scryer die ziet aan dezelfde map zoals deze machine die ziet. Coderingen lezen het bestand dan daar, in plaats van het via de verbinding te ontvangen.",
-  "transcoding.mappings.checkHelp": "Voordat een gekoppeld bestand wordt gebruikt, controleert de machine of het hetzelfde bestand is dat Scryer heeft. Wijkt het af of is het niet leesbaar, dan wordt het bestand via de verbinding verstuurd.",
-  "transcoding.mappings.empty": "Geen opslagkoppelingen. Bestanden worden via de verbinding verstuurd.",
+  "transcoding.mappings.help":
+    "Als deze machine de mediaopslag van Scryer heeft gekoppeld, koppel dan elke map zoals Scryer die ziet aan dezelfde map zoals deze machine die ziet. Coderingen lezen het bestand dan daar, in plaats van het via de verbinding te ontvangen.",
+  "transcoding.mappings.checkHelp":
+    "Voordat een gekoppeld bestand wordt gebruikt, controleert de machine of het hetzelfde bestand is dat Scryer heeft. Wijkt het af of is het niet leesbaar, dan wordt het bestand via de verbinding verstuurd.",
+  "transcoding.mappings.empty":
+    "Geen opslagkoppelingen. Bestanden worden via de verbinding verstuurd.",
   "transcoding.mappings.add": "Koppeling toevoegen",
   "transcoding.mappings.removeRow": "Koppeling {{row}} verwijderen",
   "transcoding.mappings.scryerPath": "Pad in Scryer",
   "transcoding.mappings.hostPath": "Pad op deze machine",
   "transcoding.mappings.path": "Pad",
   "transcoding.sshHosts.title": "SSH-hosts",
-  "transcoding.sshHosts.help": "Een machine die Scryer via een SSH-tunnelproxy bereikt om er ffmpeg te draaien. Elke host voert net als een worker één codering tegelijk uit.",
+  "transcoding.sshHosts.help":
+    "Een machine die Scryer via een SSH-tunnelproxy bereikt om er ffmpeg te draaien. Elke host voert net als een worker één codering tegelijk uit.",
   "transcoding.sshHosts.add": "SSH-host toevoegen",
   "transcoding.sshHosts.edit": "SSH-host bewerken",
   "transcoding.sshHosts.empty": "Geen SSH-hosts toegevoegd.",
-  "transcoding.sshHosts.noProxies": "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",
+  "transcoding.sshHosts.noProxies":
+    "Een SSH-host wordt bereikt via een SSH-tunnelproxy, en er is er nog geen ingesteld.",
   "transcoding.sshHosts.openProxies": "Proxy's instellen",
   "transcoding.sshHosts.enabledFor": "{{name}} ingeschakeld",
   "transcoding.sshHosts.through": "Via {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "een proxy die niet meer bestaat",
-  "transcoding.sshHosts.proxyMissingHelp": "De proxy die deze host gebruikte bestaat niet meer. Bewerk de host en kies een andere.",
-  "transcoding.sshHosts.proxyOffHelp": "De proxy van deze host staat uit, dus de host wordt niet gebruikt.",
-  "transcoding.sshHosts.dialogHelp": "Scryer maakt verbinding met de eigen gebruiker, sleutel en vastgezette hostsleutel van de proxy.",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "De proxy die deze host gebruikte bestaat niet meer. Bewerk de host en kies een andere.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "De proxy van deze host staat uit, dus de host wordt niet gebruikt.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer maakt verbinding met de eigen gebruiker, sleutel en vastgezette hostsleutel van de proxy.",
   "transcoding.sshHosts.proxy": "SSH-tunnelproxy",
   "transcoding.sshHosts.proxyPlaceholder": "Kies een proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (uit)",
   "transcoding.sshHosts.proxyHelp": "Alleen SSH-tunnelproxy's worden getoond.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-pad",
-  "transcoding.sshHosts.ffmpegPathHelp": "Een programmanaam in het PATH van de host, of een volledig pad. Laat leeg voor ffmpeg.",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Een programmanaam in het PATH van de host, of een volledig pad. Laat leeg voor ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Werkmap",
-  "transcoding.sshHosts.scratchDirHelp": "Een map op de host waarin coderingen hun uitvoer schrijven.",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Een map op de host waarin coderingen hun uitvoer schrijven.",
   "transcoding.sshHosts.removeTitle": "{{name}} verwijderen?",
-  "transcoding.sshHosts.removeHelp": "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",
+  "transcoding.sshHosts.removeHelp":
+    "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",
   "transcoding.sshHosts.test": "Testen",
-  "transcoding.sshHosts.capabilitiesHelp": "Wat de ffmpeg van deze host bij de laatste test meldde: de build, de lijsten en de encoderopties. Hardware wordt op SSH-hosts niet onderzocht.",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "Wat de ffmpeg van deze host bij de laatste test meldde: de build, de lijsten en de encoderopties. Hardware wordt op SSH-hosts niet onderzocht.",
   "transcoding.sshHosts.neverTested": "Nog niet getest.",
-  "transcoding.sshHosts.lastTestPassed": "Laatste test geslaagd {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "Laatste test mislukt {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "De werkmap kon niet worden gecontroleerd.",
+  "transcoding.sshHosts.lastTestPassed":
+    "Laatste test geslaagd {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "Laatste test mislukt {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "De werkmap kon niet worden gecontroleerd.",
 };
 
 export default nl;

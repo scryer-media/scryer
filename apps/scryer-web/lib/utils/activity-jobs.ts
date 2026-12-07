@@ -573,6 +573,11 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",
+  TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
+  TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
+  TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
+  TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
+  TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
 };
 
 /** Why a transcode run reads its source over the link, by its code. */

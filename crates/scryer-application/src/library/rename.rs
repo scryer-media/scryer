@@ -5555,6 +5555,9 @@ struct RenamePlanSource {
     current_path: String,
     current_file: PathBuf,
     extension: String,
+    /// A transcode kept beside its original: its name carries the
+    /// [`KEPT_TRANSCODE_MARK`] before the extension through every rename.
+    kept_transcode: bool,
     source_size_bytes: Option<u64>,
     source_mtime_unix_ms: Option<i64>,
 }
@@ -6027,6 +6030,7 @@ fn prepare_rename_plan_source(
     item_ids: RenamePlanItemIds,
     current_path: Option<String>,
     known_size_bytes: Option<u64>,
+    media_file: Option<&TitleMediaFile>,
 ) -> Result<RenamePlanSource, Box<RenamePlanItem>> {
     let current_path = current_path.unwrap_or_default();
     if current_path.trim().is_empty() {
@@ -6056,11 +6060,24 @@ fn prepare_rename_plan_source(
             .unwrap_or_default(),
         current_path,
         current_file,
+        kept_transcode: media_file.is_some_and(is_kept_transcode),
         source_size_bytes,
         source_mtime_unix_ms,
     };
 
     Ok(source)
+}
+
+/// The mark a transcode kept beside its original carries before its
+/// extension, so the two never render the same name.
+pub(crate) const KEPT_TRANSCODE_MARK: &str = "enc";
+
+/// Whether `file` is a transcode kept beside its original, by its recorded
+/// source, never by its name.
+pub(crate) fn is_kept_transcode(file: &TitleMediaFile) -> bool {
+    file.source
+        .as_deref()
+        .is_some_and(|source| source.kind == crate::MediaFileSourceKind::KeptTranscode)
 }
 
 /// The rename token naming the quality profile a file is kept for.
@@ -6698,10 +6715,30 @@ fn resolve_rendered_rename_filename(
     {
         rendered = format!("{rendered}.{}", source.extension);
     }
+    if source.kept_transcode {
+        rendered = with_kept_transcode_mark(&rendered, &source.extension);
+    }
 
     rendered = finalize_generated_filename_component(&rendered);
 
     Ok(rendered)
+}
+
+/// `name` (ending in `.extension`) with the kept-transcode mark before the
+/// extension, unless it already carries it.
+fn with_kept_transcode_mark(name: &str, extension: &str) -> String {
+    let suffix_len = if extension.is_empty() {
+        0
+    } else {
+        extension.len() + 1
+    };
+    let (stem, suffix) = name.split_at(name.len().saturating_sub(suffix_len));
+    let mark = format!(".{KEPT_TRANSCODE_MARK}");
+    if stem.to_ascii_lowercase().ends_with(&mark) {
+        name.to_string()
+    } else {
+        format!("{stem}{mark}{suffix}")
+    }
 }
 
 fn rename_planning_path_key(stored_path: &str) -> String {
@@ -7109,6 +7146,7 @@ fn build_series_media_file_rename_plan_item(
         source_item_ids.clone(),
         Some(source.file.file_path.clone()),
         u64::try_from(source.file.size_bytes).ok(),
+        Some(&source.file),
     ) {
         Ok(source_file) => source_file,
         Err(item) => return *item,
@@ -7237,6 +7275,7 @@ pub(crate) fn series_file_name_for_episodes(
         item_ids.clone(),
         Some(media_file.file_path.clone()),
         u64::try_from(media_file.size_bytes).ok(),
+        Some(media_file),
     )
     .ok()?;
     render_series_media_file_name(
@@ -7684,6 +7723,7 @@ fn build_movie_rename_plan_item(
         item_ids.clone(),
         collection.ordered_path.clone(),
         media_file.and_then(|media_file| u64::try_from(media_file.size_bytes).ok()),
+        media_file,
     ) {
         Ok(source_file) => source_file,
         Err(item) => return *item,

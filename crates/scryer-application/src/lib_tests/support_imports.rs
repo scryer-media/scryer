@@ -733,6 +733,23 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(candidates)
     }
 
+    /// Kept on the row, as the store reads it back with the row; a file
+    /// that already has a source keeps it.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        let mut store = self.store.lock().await;
+        let Some(file) = store
+            .iter_mut()
+            .find(|file| file.id == source.media_file_id)
+        else {
+            return Ok(false);
+        };
+        if file.source.is_some() {
+            return Ok(false);
+        }
+        file.source = Some(Box::new(source.facts.clone()));
+        Ok(true)
+    }
+
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
         self.title_file_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);

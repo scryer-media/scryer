@@ -7078,8 +7078,10 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.refusal.notPausable": "该任务无法暂停。",
   "activity.jobs.refusal.notPaused": "该任务未暂停。",
   "activity.jobs.refusal.cancelRequested": "该任务已在取消中。",
-  "activity.jobs.refusal.controlDenied": "只有启动该任务的人或管理员可以更改它。",
-  "activity.jobs.refusal.sharedCancelDenied": "该任务为所有用户运行，因此只有管理员可以取消它。",
+  "activity.jobs.refusal.controlDenied":
+    "只有启动该任务的人或管理员可以更改它。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "该任务为所有用户运行，因此只有管理员可以取消它。",
   "activity.jobs.outcome.cancelled": "已取消",
   "activity.jobs.outcome.abandoned": "未报告结果即停止",
   "activity.jobs.queuePosition": "队列第 {{position}} 位 · {{reason}}",
@@ -7109,15 +7111,30 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "正在等待空闲的工作节点。",
   "transcoding.job.reason.waitingForCapableWorker":
     "正在等待具备该配置文件编码器的工作节点。",
-  "transcoding.job.reason.waitingForTenBitEncoder": "正在等待编码器能写入 10 位视频的工作节点。",
-  "transcoding.job.reason.waitingForNewerWorker": "正在等待版本足够新、能运行此任务的工作节点。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "正在等待编码器能写入 10 位视频的工作节点。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "正在等待版本足够新、能运行此任务的工作节点。",
   "transcoding.job.reason.attachmentsLost": "编码后的文件缺少源文件中的附件。",
-  "transcoding.job.reason.guardBitDepth": "编码器无法为此源写入配置文件的位深。",
-  "transcoding.job.reason.guardFilter": "工作节点的 ffmpeg 缺少编码所需的滤镜。",
-  "transcoding.job.reason.guardSubtitle": "工作节点的 ffmpeg 无法转换编码所需的字幕轨道。",
+  "transcoding.job.reason.guardBitDepth":
+    "编码器无法为此源写入配置文件的位深。",
+  "transcoding.job.reason.guardFilter":
+    "工作节点的 ffmpeg 缺少编码所需的滤镜。",
+  "transcoding.job.reason.guardSubtitle":
+    "工作节点的 ffmpeg 无法转换编码所需的字幕轨道。",
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.notWorthEncoding":
+    "转码结果不小于原文件，因此未加入媒体库。",
+  "transcoding.job.reason.outputRejected":
+    "转码结果未通过校验，因此未加入媒体库。",
+  "transcoding.job.reason.placementFailed":
+    "无法将转码结果放入媒体库。原文件保持不变。",
+  "transcoding.job.reason.destinationTaken":
+    "转码结果的目标位置已有其他文件。未覆盖任何文件。",
+  "transcoding.job.reason.originalNotChosen":
+    "质量配置文件未选择保留还是删除原文件，因此原文件保持不变。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",
@@ -7125,18 +7142,24 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.source.link": "通过连接读取源文件。",
   "transcoding.job.source.linkFallback": "通过连接读取源文件：{{reason}}",
   "transcoding.job.sourceFallback.invalid": "映射的路径不可用",
-  "transcoding.job.sourceFallback.inScratch": "映射的路径位于工作节点的临时文件夹内",
+  "transcoding.job.sourceFallback.inScratch":
+    "映射的路径位于工作节点的临时文件夹内",
   "transcoding.job.sourceFallback.notFound": "找不到映射的文件",
   "transcoding.job.sourceFallback.notAFile": "映射的路径不是文件",
-  "transcoding.job.sourceFallback.permissionDenied": "工作节点无权读取映射的文件",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "工作节点无权读取映射的文件",
   "transcoding.job.sourceFallback.sizeDiffers": "映射文件的大小不一致",
   "transcoding.job.sourceFallback.sampleDiffers": "映射文件的内容不一致",
   "transcoding.job.sourceFallback.ioError": "读取映射的文件失败",
   "transcoding.job.sourceFallback.timedOut": "读取映射的文件耗时过长",
-  "transcoding.job.sourceFallback.readFailed": "在某次处理过程中映射的文件无法继续读取",
-  "transcoding.job.sourceFallback.failedEarlier": "映射的文件在之前的处理中失败",
-  "transcoding.job.sourceFallback.sourceUnreadable": "Scryer 无法读取源文件以进行校验",
-  "transcoding.job.sourceFallback.proofMalformed": "源文件已存储的内容校验数据格式错误",
+  "transcoding.job.sourceFallback.readFailed":
+    "在某次处理过程中映射的文件无法继续读取",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "映射的文件在之前的处理中失败",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer 无法读取源文件以进行校验",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "源文件已存储的内容校验数据格式错误",
   "activity.importFilter.pending": "待处理",
   "activity.importFilter.blocked": "已封锁",
   "activity.importFilter.failed": "失败",
@@ -13442,7 +13465,8 @@ const zh_CN: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "转码",
   "transcoding.unavailable": "开启实验性功能后即可使用转码。",
-  "transcoding.previewNotice": "转码处于预览阶段。这些设置会被保存，但目前还不会转换或删除任何文件。",
+  "transcoding.previewNotice":
+    "转码处于预览阶段。这些设置会被保存，但目前还不会转换或删除任何文件。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
   "transcoding.settings.addWindow": "添加时段",
@@ -13453,13 +13477,16 @@ const zh_CN: LocaleDictionary = {
   "transcoding.settings.blockedUntil": "在 {{time}} 之前不在转码时间表内。",
   "transcoding.settings.noWindows": "没有时段：转码可以随时运行。",
   "transcoding.settings.paused": "暂停转码",
-  "transcoding.settings.pausedHelp": "正在进行的编码会暂停，排队的编码会等待，直到你关闭此项。",
+  "transcoding.settings.pausedHelp":
+    "正在进行的编码会暂停，排队的编码会等待，直到你关闭此项。",
   "transcoding.settings.removeWindow": "移除时段",
   "transcoding.settings.saved": "转码设置已保存。",
   "transcoding.settings.schedule": "时间表",
-  "transcoding.settings.scheduleHelp": "转码只在这些时段内运行，按此实例的本地时间计算。",
+  "transcoding.settings.scheduleHelp":
+    "转码只在这些时段内运行，按此实例的本地时间计算。",
   "transcoding.settings.windowEnd": "结束",
-  "transcoding.settings.windowHelp": "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示全天。",
+  "transcoding.settings.windowHelp":
+    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示全天。",
   "transcoding.settings.windowStart": "开始",
   "transcoding.profile.audio": "音频",
   "transcoding.profile.audioCopied": "音频按原样复制。",
@@ -13467,7 +13494,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "删除 {{name}}？",
   "transcoding.profile.edit": "编辑",
   "transcoding.profile.empty": "还没有转码配置。",
-  "transcoding.profile.intro": "转码配置说明如何转换文件。在质量配置中选择它即可使用。",
+  "transcoding.profile.intro":
+    "转码配置说明如何转换文件。在质量配置中选择它即可使用。",
   "transcoding.profile.mkvNote": "编码结果写入为 MKV 文件。",
   "transcoding.profile.new": "新建配置",
   "transcoding.profile.notWholeNumber": "{{field}} 必须是整数。",
@@ -13475,17 +13503,18 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.video": "视频",
   "transcoding.profile.videoCopied": "视频按原样复制。",
   "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
-  "transcoding.qualityProfile.noProfiles": "还没有转码配置。请在“自动化”的“转码”中创建。",
+  "transcoding.qualityProfile.noProfiles":
+    "还没有转码配置。请在“自动化”的“转码”中创建。",
   "transcoding.qualityProfile.noTranscode": "不转码",
   "transcoding.qualityProfile.original": "原始文件",
-  "transcoding.qualityProfile.originalNeeded": "请选择保留还是删除原始文件。在您选择之前，原始文件会被保留。",
   "transcoding.original.placeholder": "选择保留或删除",
   "transcoding.qualityProfile.profile": "转码配置",
   "transcoding.qualityProfile.saved": "转码选择已保存。",
   "transcoding.original.KEEP": "保留原始文件",
   "transcoding.original.DELETE": "删除原始文件",
   "transcoding.originalHelp.KEEP": "编码进入媒体库后，原始文件会保留。",
-  "transcoding.originalHelp.DELETE": "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。",
+  "transcoding.originalHelp.DELETE":
+    "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。",
   "transcoding.mediaInfo.sectionSource": "编码来源",
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",
@@ -13514,17 +13543,21 @@ const zh_CN: LocaleDictionary = {
   "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
-  "transcoding.help.simpleVideo": "在“简单”级别下，HDR 自动处理，位深、编码强度和硬件由 Scryer 选择。",
+  "transcoding.help.simpleVideo":
+    "在“简单”级别下，HDR 自动处理，位深、编码强度和硬件由 Scryer 选择。",
   "transcoding.encoder.REMOTE_WORKER": "远程工作节点",
   "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
-  "transcoding.encoderHelp.REMOTE_WORKER": "在另一台机器上运行的工作节点用 ffmpeg 编码，有硬件编码器时会使用。",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "在另一台机器上运行的工作节点用 ffmpeg 编码，有硬件编码器时会使用。",
   "transcoding.encoderHelp.IN_SCRYER": "Scryer 在其运行的机器上自行编码 AV1。",
   "transcoding.level.SIMPLE": "简单",
   "transcoding.level.INTERMEDIATE": "中级",
   "transcoding.level.EXPERT": "专家",
   "transcoding.levelHelp.SIMPLE": "选择一个质量预设，其余由 Scryer 决定。",
-  "transcoding.levelHelp.INTERMEDIATE": "将质量设为 1 到 10，并选择 HDR、位深、编码强度和硬件。",
-  "transcoding.levelHelp.EXPERT": "包含中级的全部内容，并可设置编码器自身的参数。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "将质量设为 1 到 10，并选择 HDR、位深、编码强度和硬件。",
+  "transcoding.levelHelp.EXPERT":
+    "包含中级的全部内容，并可设置编码器自身的参数。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "与来源相同",
@@ -13588,48 +13621,65 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.lowLatency": "低延迟",
   "transcoding.expert.encoderDefault": "编码器默认值",
   "transcoding.refusal.audioBitrateNotOffered": "不提供该音频码率。",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "这些专家设置属于另一个编码器。",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "这些专家设置属于另一个编码器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允许。",
   "transcoding.refusal.formatNotOffered": "该编码器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "该编码器不提供此硬件选项。",
   "transcoding.refusal.nameRequired": "请输入名称。",
   "transcoding.refusal.nameTooLong": "名称过长。",
-  "transcoding.refusal.nothingToConvert": "请开启视频或音频：配置必须转换某些内容。",
-  "transcoding.refusal.profileInUse": "有质量配置正在使用此转码配置。请先清除该选择。",
+  "transcoding.refusal.nothingToConvert":
+    "请开启视频或音频：配置必须转换某些内容。",
+  "transcoding.refusal.profileInUse":
+    "有质量配置正在使用此转码配置。请先清除该选择。",
   "transcoding.refusal.profileNameTaken": "已存在同名的转码配置。",
   "transcoding.refusal.profileNotFound": "此转码配置已不存在。",
   "transcoding.refusal.qualityOutOfRange": "质量必须介于 1 到 10。",
   "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
-  "transcoding.refusal.qualityProfileNotSaved": "请先保存此质量配置，再为它选择转码配置。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "请先保存此质量配置，再为它选择转码配置。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
   "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
   "transcoding.refusal.unnamedSetting": "某项设置",
-  "transcoding.refusal.windowTimeInvalid": "时段 {{window}} 的开始或结束时间无效。",
+  "transcoding.refusal.windowTimeInvalid":
+    "时段 {{window}} 的开始或结束时间无效。",
   "transcoding.refusal.windowWithoutDays": "时段 {{window}} 未选择任何日期。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
   "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作节点。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
-  "transcoding.health.scratchBelowFloor": "临时工作文件夹的可用空间低于工作节点所需。",
+  "transcoding.health.scratchBelowFloor":
+    "临时工作文件夹的可用空间低于工作节点所需。",
   "transcoding.health.ffmpegMissing": "未找到 ffmpeg。",
-  "transcoding.health.noUsableEncoder": "工作节点的 ffmpeg 没有 Scryer 可用的编码器。",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "工作节点设为仅使用硬件，但没有任何硬件编码器通过测试。",
-  "transcoding.health.clockSkew": "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
-  "transcoding.health.sourceGuardUnavailable": "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
-  "transcoding.health.ffmpegTooOld": "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
-  "transcoding.health.ffmpegReleaseUnknown": "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
+  "transcoding.health.noUsableEncoder":
+    "工作节点的 ffmpeg 没有 Scryer 可用的编码器。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "工作节点设为仅使用硬件，但没有任何硬件编码器通过测试。",
+  "transcoding.health.clockSkew":
+    "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
+  "transcoding.health.sourceGuardUnavailable":
+    "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
+  "transcoding.health.ffmpegTooOld":
+    "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
   "transcoding.workers.title": "工作节点",
-  "transcoding.workers.help": "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
+  "transcoding.workers.help":
+    "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
   "transcoding.workers.empty": "没有已注册的工作节点。",
   "transcoding.workers.register": "注册工作节点",
-  "transcoding.workers.registerHelp": "为工作节点命名。之后 Scryer 会显示一次用于连接它的令牌。",
+  "transcoding.workers.registerHelp":
+    "为工作节点命名。之后 Scryer 会显示一次用于连接它的令牌。",
   "transcoding.workers.tokenTitle": "{{name}} 的令牌",
-  "transcoding.workers.tokenHelp": "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
-  "transcoding.workers.enrolmentHelp": "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
-  "transcoding.workers.linkNotListening": "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+  "transcoding.workers.tokenHelp":
+    "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.enrolmentHelp":
+    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.linkNotListening":
+    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
   "transcoding.workers.connected": "已连接",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
@@ -13640,9 +13690,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.rename": "重命名",
   "transcoding.workers.revoke": "吊销",
   "transcoding.workers.revokeTitle": "吊销 {{name}}？",
-  "transcoding.workers.revokeHelp": "该工作节点将无法再连接。在你移除之前，它会保留在此列表中。",
+  "transcoding.workers.revokeHelp":
+    "该工作节点将无法再连接。在你移除之前，它会保留在此列表中。",
   "transcoding.workers.removeTitle": "移除 {{name}}？",
-  "transcoding.workers.removeHelp": "该工作节点会从此列表中移除，且无法再连接。",
+  "transcoding.workers.removeHelp":
+    "该工作节点会从此列表中移除，且无法再连接。",
   "transcoding.workers.runtime": "运行方式",
   "transcoding.workers.runtime.CONTAINER": "容器",
   "transcoding.workers.runtime.NATIVE": "原生",
@@ -13673,22 +13725,33 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本过旧，无法连接；请更新",
-  "transcoding.workers.standing.tooNew": "版本过新，此 Scryer 不支持；请更新 Scryer",
+  "transcoding.workers.standing.tooNew":
+    "版本过新，此 Scryer 不支持；请更新 Scryer",
   "transcoding.workers.standing.latestUnknown": "最新版本未知",
-  "transcoding.refusal.tooManyParkedJobs": "不分配任务：该工作节点搁置的任务过多。释放它们后即可重新接收任务。",
-  "transcoding.refusal.parkedAfterFailedPasses": "不分配任务：该工作节点在不同任务上连续多次处理失败。下次签到后将重新接收任务。",
-  "transcoding.refusal.subtitleUnsupported": "此文件包含转码无法保留的字幕轨道：TTML、图文电视或 Scryer 无法识别的格式。",
-  "transcoding.notice.losesHdr10Plus": "编码会丢弃源文件的 HDR10+ 动态元数据，仅保留 HDR10。",
-  "transcoding.notice.losesEmbeddedCaptions": "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
-  "transcoding.notice.coverNotCarried": "源文件的 PNG 封面图片不会带入输出文件。",
-  "transcoding.notice.interlacedSource": "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
-  "transcoding.notice.hdrColourIncomplete": "HDR 源文件缺少部分色彩描述（{{missing}}）；编码只写入源文件给出的信息。",
-  "transcoding.notice.hdrMasteringNotWritten": "对于此源文件，编码器 {{encoder}} 不会获得 HDR 母版或亮度级别元数据。",
+  "transcoding.refusal.tooManyParkedJobs":
+    "不分配任务：该工作节点搁置的任务过多。释放它们后即可重新接收任务。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "不分配任务：该工作节点在不同任务上连续多次处理失败。下次签到后将重新接收任务。",
+  "transcoding.refusal.subtitleUnsupported":
+    "此文件包含转码无法保留的字幕轨道：TTML、图文电视或 Scryer 无法识别的格式。",
+  "transcoding.notice.losesHdr10Plus":
+    "编码会丢弃源文件的 HDR10+ 动态元数据，仅保留 HDR10。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
+  "transcoding.notice.coverNotCarried":
+    "源文件的 PNG 封面图片不会带入输出文件。",
+  "transcoding.notice.interlacedSource":
+    "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 源文件缺少部分色彩描述（{{missing}}）；编码只写入源文件给出的信息。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "对于此源文件，编码器 {{encoder}} 不会获得 HDR 母版或亮度级别元数据。",
   "transcoding.refusal.parkedJobNotFound": "该工作节点已不再持有此搁置任务。",
   "transcoding.workers.parkedBadge": "搁置任务：{{count}}",
   "transcoding.workers.parkedJobs": "搁置任务",
   "transcoding.workers.parkedTitle": "{{name}} 上的搁置任务",
-  "transcoding.workers.parkedHelp": "工作节点在这些任务上以同样的方式反复失败，因此将其搁置。释放任务后即可重新处理。",
+  "transcoding.workers.parkedHelp":
+    "工作节点在这些任务上以同样的方式反复失败，因此将其搁置。释放任务后即可重新处理。",
   "transcoding.workers.parkedEmpty": "该工作节点没有搁置任务。",
   "transcoding.workers.parkedJob": "任务",
   "transcoding.workers.parkedJobGone": "已不存在的任务",
@@ -13698,23 +13761,29 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.parkedAt": "搁置时间",
   "transcoding.workers.parkedRelease": "释放",
   "transcoding.workers.parkedReleaseTitle": "释放此任务？",
-  "transcoding.workers.parkedReleaseHelp": "该任务不再计入 {{name}}，工作节点可以重新处理它。",
-  "transcoding.workers.parkedReason.panicLoop": "工作节点在此任务上反复发生 panic。",
+  "transcoding.workers.parkedReleaseHelp":
+    "该任务不再计入 {{name}}，工作节点可以重新处理它。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "工作节点在此任务上反复发生 panic。",
   "transcoding.workers.parkedReason.crashLoop": "工作节点在此任务上反复崩溃。",
   "transcoding.workers.parkedReason.unknown": "此 Scryer 不认识的原因。",
   "transcoding.workers.capabilities": "能力",
   "transcoding.capabilities.title": "{{name}} 的能力",
-  "transcoding.capabilities.help": "该工作节点的 ffmpeg 和硬件在上次签到时报告的内容。",
+  "transcoding.capabilities.help":
+    "该工作节点的 ffmpeg 和硬件在上次签到时报告的内容。",
   "transcoding.capabilities.none": "该工作节点尚未报告其能力。",
-  "transcoding.capabilities.unavailable": "工作节点无法读取以下 ffmpeg 列表：{{listings}}",
+  "transcoding.capabilities.unavailable":
+    "工作节点无法读取以下 ffmpeg 列表：{{listings}}",
   "transcoding.capabilities.build": "ffmpeg 构建",
   "transcoding.capabilities.licence": "许可证",
   "transcoding.capabilities.compiler": "编译器",
   "transcoding.capabilities.libraries": "库",
-  "transcoding.capabilities.libraryBuiltLinked": "构建时 {{built}}，运行时 {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "构建时 {{built}}，运行时 {{linked}}",
   "transcoding.capabilities.configuration": "configure 参数（{{count}}）",
   "transcoding.capabilities.videoEncoders": "视频编码器",
-  "transcoding.capabilities.videoEncodersEmpty": "此 ffmpeg 没有 Scryer 使用的任何视频编码器。",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "此 ffmpeg 没有 Scryer 使用的任何视频编码器。",
   "transcoding.capabilities.hardware": "硬件",
   "transcoding.capabilities.software": "软件",
   "transcoding.capabilities.bitDepths": "位深",
@@ -13766,28 +13835,46 @@ const zh_CN: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "构建配置",
   "transcoding.capabilities.listing.UNKNOWN": "未知列表",
   "transcoding.capabilities.vendor.virtio": "虚拟 GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "有 SSH 转码主机通过此代理连接。",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "有已启用的 SSH 转码主机通过此代理连接。",
-  "error.proxyUsedByTranscodeSshHostsNamed": "SSH 转码主机 {{name}} 通过此代理连接。请先为它选择其他代理，或将其移除。",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "已启用的 SSH 转码主机 {{name}} 通过此代理连接。请先将其关闭，或为它选择其他代理。",
-  "transcoding.refusal.mappingTooMany": "每个工作节点或 SSH 主机最多可有 {{max}} 个存储映射。",
-  "transcoding.refusal.mappingPathRequired": "映射 {{row}}，{{side}}：请输入路径。",
-  "transcoding.refusal.mappingPathTooLong": "映射 {{row}}，{{side}}：路径超过 {{max}} 个字符。",
-  "transcoding.refusal.mappingPathNotAbsolute": "映射 {{row}}，{{side}}：请输入从驱动器或共享根目录开始的完整路径。",
-  "transcoding.refusal.mappingPathInvalid": "映射 {{row}}，{{side}}：此路径无法映射。",
-  "transcoding.refusal.mappingDuplicate": "映射 {{row}} 映射的 Scryer 路径已被另一个映射使用。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "有 SSH 转码主机通过此代理连接。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "有已启用的 SSH 转码主机通过此代理连接。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 转码主机 {{name}} 通过此代理连接。请先为它选择其他代理，或将其移除。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "已启用的 SSH 转码主机 {{name}} 通过此代理连接。请先将其关闭，或为它选择其他代理。",
+  "transcoding.refusal.mappingTooMany":
+    "每个工作节点或 SSH 主机最多可有 {{max}} 个存储映射。",
+  "transcoding.refusal.mappingPathRequired":
+    "映射 {{row}}，{{side}}：请输入路径。",
+  "transcoding.refusal.mappingPathTooLong":
+    "映射 {{row}}，{{side}}：路径超过 {{max}} 个字符。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "映射 {{row}}，{{side}}：请输入从驱动器或共享根目录开始的完整路径。",
+  "transcoding.refusal.mappingPathInvalid":
+    "映射 {{row}}，{{side}}：此路径无法映射。",
+  "transcoding.refusal.mappingDuplicate":
+    "映射 {{row}} 映射的 Scryer 路径已被另一个映射使用。",
   "transcoding.refusal.sshHostNameTaken": "已存在同名的 SSH 主机。",
   "transcoding.refusal.sshHostNotFound": "此 SSH 主机已不存在。",
-  "transcoding.refusal.sshHostLimitReached": "最多可以添加 {{max}} 个 SSH 主机。",
-  "transcoding.refusal.sshHostProxyRequired": "请选择连接此主机所用的 SSH 隧道代理。",
+  "transcoding.refusal.sshHostLimitReached":
+    "最多可以添加 {{max}} 个 SSH 主机。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "请选择连接此主机所用的 SSH 隧道代理。",
   "transcoding.refusal.sshHostProxyNotFound": "该代理已不存在。",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "SSH 主机通过 SSH 隧道代理连接。请选择一个。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 主机通过 SSH 隧道代理连接。请选择一个。",
   "transcoding.refusal.sshHostProxyDisabled": "请先启用代理，再启用此主机。",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "请输入程序名（例如 ffmpeg），或不超过 {{max}} 个字符的完整路径。",
-  "transcoding.refusal.sshHostScratchDirRequired": "请输入主机上用于编码输出的文件夹。",
-  "transcoding.refusal.sshHostScratchDirInvalid": "临时文件夹必须是主机上的完整路径，且不超过 {{max}} 个字符。",
-  "transcoding.refusal.sshHostProxyUnusable": "此主机的代理缺少 Scryer 连接所需的设置。请检查代理。",
-  "transcoding.refusal.sshHostKeyMismatch": "主机的 SSH 密钥与其代理中固定的密钥不一致。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "请输入程序名（例如 ffmpeg），或不超过 {{max}} 个字符的完整路径。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "请输入主机上用于编码输出的文件夹。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "临时文件夹必须是主机上的完整路径，且不超过 {{max}} 个字符。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "此主机的代理缺少 Scryer 连接所需的设置。请检查代理。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "主机的 SSH 密钥与其代理中固定的密钥不一致。",
   "transcoding.refusal.sshHostConnectFailed": "Scryer 无法连接到主机。",
   "transcoding.refusal.sshHostAuthFailed": "主机未接受代理的用户和密钥。",
   "transcoding.refusal.sshHostExecRefused": "主机拒绝运行该命令。",
@@ -13795,36 +13882,60 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostChannelClosed": "命令尚未结束，主机就关闭了它。",
   "transcoding.refusal.sshHostConnectionLost": "与主机的连接已断开。",
   "transcoding.refusal.sshHostFfmpegNotFound": "在设置的路径上找不到 ffmpeg。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "ffmpeg 路径存在，但无法运行。",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg 以退出状态 {{status}} 结束。",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg 被信号 {{signal}} 终止。",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg 路径存在，但无法运行。",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg 以退出状态 {{status}} 结束。",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg 被信号 {{signal}} 终止。",
   "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg 没有报告版本。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "测试命令输出超过了 {{max}} 字节。",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "测试命令输出超过了 {{max}} 字节。",
   "transcoding.refusal.sshHostProbeTimedOut": "测试未在 {{seconds}} 秒内完成。",
   "transcoding.refusal.sshHostScratchDirMissing": "主机上不存在临时文件夹。",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer 无法写入主机上的临时文件夹。",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "临时文件夹不能包含 % 或控制字符。",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer 无法确认能在主机上的临时文件夹中创建文件。",
-  "transcoding.refusal.sshHostFfmpegTooOld": "主机上的 ffmpeg 版本过旧，无法用于转码，或无法读取其版本。",
-  "transcoding.refusal.sshHostShellUnsupported": "主机的登录 shell 未能干净地运行测试命令。它必须是 POSIX shell，且启动文件不输出任何内容。",
-  "transcoding.refusal.sshHostOsUnsupported": "SSH 转码仅支持 Linux 及其他 POSIX 主机，暂不支持 Windows 主机。",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer 无法写入主机 ffmpeg 返回的输出，因此已停止运行。",
-  "transcoding.refusal.sshHostRunDirUnusable": "无法打开主机上该任务的运行文件夹。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer 无法在主机的临时文件夹中记录本次运行的 ffmpeg，因此运行在开始前已停止。",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer 无法写入主机上的临时文件夹。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "临时文件夹不能包含 % 或控制字符。",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer 无法确认能在主机上的临时文件夹中创建文件。",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "主机上的 ffmpeg 版本过旧，无法用于转码，或无法读取其版本。",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "主机的登录 shell 未能干净地运行测试命令。它必须是 POSIX shell，且启动文件不输出任何内容。",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH 转码仅支持 Linux 及其他 POSIX 主机，暂不支持 Windows 主机。",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer 无法写入主机 ffmpeg 返回的输出，因此已停止运行。",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "无法打开主机上该任务的运行文件夹。",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer 无法在主机的临时文件夹中记录本次运行的 ffmpeg，因此运行在开始前已停止。",
   "transcoding.refusal.sshHostRunTimedOut": "主机上的命令未能按时完成。",
-  "transcoding.refusal.sshHostAnswerUnreadable": "主机上的命令返回了 Scryer 无法读取的应答。",
-  "transcoding.refusal.sshHostPriorRunUnverified": "先前运行记录的 ID 下仍有进程在运行，Scryer 无法确认它就是该运行的 ffmpeg。该进程未被处理，在它结束前此主机不会开始任何运行。",
-  "transcoding.refusal.sshHostPriorRunStuck": "先前运行的 ffmpeg 仍在主机上运行，且收到停止指令后未停止。",
-  "transcoding.refusal.sshHostScratchLow": "主机临时文件夹的可用空间少于运行所需。任务将等待空间释放。",
-  "transcoding.refusal.sshHostRunScratchFull": "运行期间主机临时文件夹空间不足，因此已停止运行。",
-  "transcoding.refusal.sshHostRunStalled": "主机的 ffmpeg 长时间没有进展，因此已停止运行。",
-  "transcoding.refusal.sshHostForwardUnavailable": "主机无法通过 SSH 连接读取源文件。",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "主机上映射的源文件与 Scryer 持有的文件不同，因此改为通过 SSH 连接读取源文件。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "无法在主机上读取映射的源文件，因此改为通过 SSH 连接读取源文件。",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "主机上的命令返回了 Scryer 无法读取的应答。",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "先前运行记录的 ID 下仍有进程在运行，Scryer 无法确认它就是该运行的 ffmpeg。该进程未被处理，在它结束前此主机不会开始任何运行。",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "先前运行的 ffmpeg 仍在主机上运行，且收到停止指令后未停止。",
+  "transcoding.refusal.sshHostScratchLow":
+    "主机临时文件夹的可用空间少于运行所需。任务将等待空间释放。",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "运行期间主机临时文件夹空间不足，因此已停止运行。",
+  "transcoding.refusal.sshHostRunStalled":
+    "主机的 ffmpeg 长时间没有进展，因此已停止运行。",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "主机无法通过 SSH 连接读取源文件。",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "主机上映射的源文件与 Scryer 持有的文件不同，因此改为通过 SSH 连接读取源文件。",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "无法在主机上读取映射的源文件，因此改为通过 SSH 连接读取源文件。",
   "transcoding.mappings.open": "存储映射",
   "transcoding.mappings.title": "{{name}} 的存储映射",
-  "transcoding.mappings.help": "如果这台机器挂载了 Scryer 的媒体存储，请把 Scryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
-  "transcoding.mappings.checkHelp": "使用映射的文件前，机器会检查它与 Scryer 拥有的文件是否相同。如果不同或无法读取，文件会改为通过连接传输。",
+  "transcoding.mappings.help":
+    "如果这台机器挂载了 Scryer 的媒体存储，请把 Scryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
+  "transcoding.mappings.checkHelp":
+    "使用映射的文件前，机器会检查它与 Scryer 拥有的文件是否相同。如果不同或无法读取，文件会改为通过连接传输。",
   "transcoding.mappings.empty": "没有存储映射。文件通过连接传输。",
   "transcoding.mappings.add": "添加映射",
   "transcoding.mappings.removeRow": "移除映射 {{row}}",
@@ -13832,30 +13943,38 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mappings.hostPath": "这台机器上的路径",
   "transcoding.mappings.path": "路径",
   "transcoding.sshHosts.title": "SSH 主机",
-  "transcoding.sshHosts.help": "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
+  "transcoding.sshHosts.help":
+    "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
   "transcoding.sshHosts.add": "添加 SSH 主机",
   "transcoding.sshHosts.edit": "编辑 SSH 主机",
   "transcoding.sshHosts.empty": "尚未添加 SSH 主机。",
-  "transcoding.sshHosts.noProxies": "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
+  "transcoding.sshHosts.noProxies":
+    "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
   "transcoding.sshHosts.openProxies": "设置代理",
   "transcoding.sshHosts.enabledFor": "启用 {{name}}",
   "transcoding.sshHosts.through": "经由 {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "一个已不存在的代理",
-  "transcoding.sshHosts.proxyMissingHelp": "此主机使用的代理已不存在。请编辑主机并选择其他代理。",
-  "transcoding.sshHosts.proxyOffHelp": "此主机的代理已关闭，因此不会使用此主机。",
-  "transcoding.sshHosts.dialogHelp": "Scryer 使用该代理自身的用户、密钥和固定的主机密钥进行连接。",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "此主机使用的代理已不存在。请编辑主机并选择其他代理。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "此主机的代理已关闭，因此不会使用此主机。",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer 使用该代理自身的用户、密钥和固定的主机密钥进行连接。",
   "transcoding.sshHosts.proxy": "SSH 隧道代理",
   "transcoding.sshHosts.proxyPlaceholder": "选择代理",
   "transcoding.sshHosts.proxyOffOption": "{{name}}（已关闭）",
   "transcoding.sshHosts.proxyHelp": "仅列出 SSH 隧道代理。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路径",
-  "transcoding.sshHosts.ffmpegPathHelp": "主机 PATH 中的程序名，或完整路径。留空则使用 ffmpeg。",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "主机 PATH 中的程序名，或完整路径。留空则使用 ffmpeg。",
   "transcoding.sshHosts.scratchDir": "临时文件夹",
   "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
-  "transcoding.sshHosts.removeHelp": "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
+  "transcoding.sshHosts.removeHelp":
+    "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
   "transcoding.sshHosts.test": "测试",
-  "transcoding.sshHosts.capabilitiesHelp": "此主机的 ffmpeg 在上次测试时报告的内容：构建、列表和编码器选项。不会探测 SSH 主机的硬件。",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "此主机的 ffmpeg 在上次测试时报告的内容：构建、列表和编码器选项。不会探测 SSH 主机的硬件。",
   "transcoding.sshHosts.neverTested": "尚未测试。",
   "transcoding.sshHosts.lastTestPassed": "上次测试通过 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次测试失败 {{time}}：{{problem}}",

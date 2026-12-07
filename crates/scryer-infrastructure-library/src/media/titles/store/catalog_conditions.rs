@@ -27,10 +27,10 @@ use scryer_application::{
 use super::{
     TitleCatalogSqlDialect, sql_string_literal, title_catalog_bool_column_is_true,
     title_catalog_content_status_values, title_catalog_live_media_file_predicate,
-    title_catalog_movie_media_resolution_expression, title_catalog_quality_facts,
+    title_catalog_movie_media_resolution_expression,
     title_catalog_normalized_rating_source_expression, title_catalog_profile_name_expression,
-    title_catalog_quality_profile_expression, title_catalog_tag_filter_clause,
-    title_catalog_user_tag_filter_clause,
+    title_catalog_quality_facts, title_catalog_quality_profile_expression,
+    title_catalog_tag_filter_clause, title_catalog_user_tag_filter_clause,
 };
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::queries::sql_runtime::SqlArg;
@@ -319,7 +319,11 @@ fn live_primary_file_exists(dialect: TitleCatalogSqlDialect, test: &str) -> Stri
 
 /// [`live_primary_file_exists`] with `join` added after the file, for a test
 /// that reads a joined table.
-fn live_primary_file_exists_joined(dialect: TitleCatalogSqlDialect, join: &str, test: &str) -> String {
+fn live_primary_file_exists_joined(
+    dialect: TitleCatalogSqlDialect,
+    join: &str,
+    test: &str,
+) -> String {
     format!(
         "EXISTS (SELECT 1 FROM media_files catalog_file{join} \
           WHERE catalog_file.title_id = titles.id \

@@ -4147,7 +4147,8 @@ const zh_HK: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "此工作未暫停。",
   "activity.jobs.refusal.cancelRequested": "此工作已在取消中。",
   "activity.jobs.refusal.controlDenied": "只有啟動此工作的人或管理員可以更改。",
-  "activity.jobs.refusal.sharedCancelDenied": "此工作為所有用戶執行，因此只有管理員可以取消。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "此工作為所有用戶執行，因此只有管理員可以取消。",
   "activity.jobs.outcome.cancelled": "已取消",
   "activity.jobs.outcome.abandoned": "未報告結果便停止",
   "activity.jobs.queuePosition": "隊列第 {{position}} 位 · {{reason}}",
@@ -4177,34 +4178,57 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "正在等待空閒的工作節點。",
   "transcoding.job.reason.waitingForCapableWorker":
     "正在等待具備該設定檔編碼器的工作節點。",
-  "transcoding.job.reason.waitingForTenBitEncoder": "正在等待編碼器能寫入 10 位元影片的工作節點。",
-  "transcoding.job.reason.waitingForNewerWorker": "正在等待版本夠新、能執行此工作的工作節點。",
-  "transcoding.job.reason.attachmentsLost": "編碼後的檔案缺少來源檔案中的附件。",
-  "transcoding.job.reason.guardBitDepth": "編碼器無法為此來源寫入設定檔的位元深度。",
-  "transcoding.job.reason.guardFilter": "工作節點的 ffmpeg 缺少編碼所需的濾鏡。",
-  "transcoding.job.reason.guardSubtitle": "工作節點的 ffmpeg 無法轉換編碼所需的字幕軌。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "正在等待編碼器能寫入 10 位元影片的工作節點。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "正在等待版本夠新、能執行此工作的工作節點。",
+  "transcoding.job.reason.attachmentsLost":
+    "編碼後的檔案缺少來源檔案中的附件。",
+  "transcoding.job.reason.guardBitDepth":
+    "編碼器無法為此來源寫入設定檔的位元深度。",
+  "transcoding.job.reason.guardFilter":
+    "工作節點的 ffmpeg 缺少編碼所需的濾鏡。",
+  "transcoding.job.reason.guardSubtitle":
+    "工作節點的 ffmpeg 無法轉換編碼所需的字幕軌。",
   "transcoding.job.reason.waitingInQueue": "正在等待較早的任務。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",
+  "transcoding.job.reason.notWorthEncoding":
+    "轉碼結果不小於原檔案，因此未加入媒體庫。",
+  "transcoding.job.reason.outputRejected":
+    "轉碼結果未通過驗證，因此未加入媒體庫。",
+  "transcoding.job.reason.placementFailed":
+    "無法將轉碼結果放入媒體庫。原檔案保持不變。",
+  "transcoding.job.reason.destinationTaken":
+    "轉碼結果的目標位置已有其他檔案。沒有覆寫任何檔案。",
+  "transcoding.job.reason.originalNotChosen":
+    "畫質設定檔未選擇保留還是刪除原檔案，因此原檔案保持不變。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",
-  "transcoding.job.source.mapped": "從工作節點主機上映射的儲存空間讀取來源檔案。",
+  "transcoding.job.source.mapped":
+    "從工作節點主機上映射的儲存空間讀取來源檔案。",
   "transcoding.job.source.link": "透過連線讀取來源檔案。",
   "transcoding.job.source.linkFallback": "透過連線讀取來源檔案：{{reason}}",
   "transcoding.job.sourceFallback.invalid": "映射的路徑無法使用",
-  "transcoding.job.sourceFallback.inScratch": "映射的路徑位於工作節點的暫存資料夾內",
+  "transcoding.job.sourceFallback.inScratch":
+    "映射的路徑位於工作節點的暫存資料夾內",
   "transcoding.job.sourceFallback.notFound": "找不到映射的檔案",
   "transcoding.job.sourceFallback.notAFile": "映射的路徑不是檔案",
-  "transcoding.job.sourceFallback.permissionDenied": "工作節點無權讀取映射的檔案",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "工作節點無權讀取映射的檔案",
   "transcoding.job.sourceFallback.sizeDiffers": "映射檔案的大小不一致",
   "transcoding.job.sourceFallback.sampleDiffers": "映射檔案的內容不一致",
   "transcoding.job.sourceFallback.ioError": "讀取映射的檔案失敗",
   "transcoding.job.sourceFallback.timedOut": "讀取映射的檔案耗時過長",
-  "transcoding.job.sourceFallback.readFailed": "在某次處理期間映射的檔案無法繼續讀取",
-  "transcoding.job.sourceFallback.failedEarlier": "映射的檔案在之前的處理中失敗",
-  "transcoding.job.sourceFallback.sourceUnreadable": "Scryer 無法讀取來源檔案以作核對",
-  "transcoding.job.sourceFallback.proofMalformed": "來源檔案已儲存的內容核對資料格式錯誤",
+  "transcoding.job.sourceFallback.readFailed":
+    "在某次處理期間映射的檔案無法繼續讀取",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "映射的檔案在之前的處理中失敗",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer 無法讀取來源檔案以作核對",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "來源檔案已儲存的內容核對資料格式錯誤",
   "activity.importFilter.pending": "待處理",
   "activity.importFilter.blocked": "已封鎖",
   "activity.importFilter.failed": "失敗",
@@ -12087,8 +12111,7 @@ const zh_HK: LocaleDictionary = {
   "jobs.builtin.ExternalImportWarmup.description":
     "在匯入前從 Sonarr、Radarr 或 Prowlarr 讀取標題和設定。",
   "jobs.builtin.Transcode.name": "轉碼",
-  "jobs.builtin.Transcode.description":
-    "使用轉碼設定檔重新編碼一個媒體檔案。",
+  "jobs.builtin.Transcode.description": "使用轉碼設定檔重新編碼一個媒體檔案。",
   "jobs.builtin.CustomJob.name": "自訂工作",
   "jobs.builtin.CustomJob.description": "依其自身排程執行用戶定義的指令碼。",
   "jobs.builtinText.Manual_only": "僅限手動",
@@ -13435,7 +13458,8 @@ const zh_HK: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "轉碼",
   "transcoding.unavailable": "開啓實驗性功能後即可使用轉碼。",
-  "transcoding.previewNotice": "轉碼處於預覽階段。這些設定會被儲存，但目前還不會轉換或刪除任何檔案。",
+  "transcoding.previewNotice":
+    "轉碼處於預覽階段。這些設定會被儲存，但目前還不會轉換或刪除任何檔案。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "配置",
   "transcoding.settings.addWindow": "新增時段",
@@ -13446,13 +13470,16 @@ const zh_HK: LocaleDictionary = {
   "transcoding.settings.blockedUntil": "在 {{time}} 之前不在轉碼時間表內。",
   "transcoding.settings.noWindows": "沒有時段：轉碼可以隨時執行。",
   "transcoding.settings.paused": "暫停轉碼",
-  "transcoding.settings.pausedHelp": "正在進行的編碼會暫停，排隊的編碼會等待，直至你關閉此項。",
+  "transcoding.settings.pausedHelp":
+    "正在進行的編碼會暫停，排隊的編碼會等待，直至你關閉此項。",
   "transcoding.settings.removeWindow": "移除時段",
   "transcoding.settings.saved": "轉碼設定已儲存。",
   "transcoding.settings.schedule": "時間表",
-  "transcoding.settings.scheduleHelp": "轉碼只在這些時段內執行，按此實例的本地時間計算。",
+  "transcoding.settings.scheduleHelp":
+    "轉碼只在這些時段內執行，按此實例的本地時間計算。",
   "transcoding.settings.windowEnd": "結束",
-  "transcoding.settings.windowHelp": "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示全日。",
+  "transcoding.settings.windowHelp":
+    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示全日。",
   "transcoding.settings.windowStart": "開始",
   "transcoding.profile.audio": "音訊",
   "transcoding.profile.audioCopied": "音訊按原樣複製。",
@@ -13460,7 +13487,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.profile.deleteTitle": "刪除 {{name}}？",
   "transcoding.profile.edit": "編輯",
   "transcoding.profile.empty": "還沒有轉碼配置。",
-  "transcoding.profile.intro": "轉碼配置說明如何轉換檔案。在質素配置中選擇它即可使用。",
+  "transcoding.profile.intro":
+    "轉碼配置說明如何轉換檔案。在質素配置中選擇它即可使用。",
   "transcoding.profile.mkvNote": "編碼結果寫入為 MKV 檔案。",
   "transcoding.profile.new": "新增配置",
   "transcoding.profile.notWholeNumber": "{{field}} 必須是整數。",
@@ -13468,17 +13496,18 @@ const zh_HK: LocaleDictionary = {
   "transcoding.profile.video": "視像",
   "transcoding.profile.videoCopied": "視像按原樣複製。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此質素配置取得的檔案。",
-  "transcoding.qualityProfile.noProfiles": "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",
+  "transcoding.qualityProfile.noProfiles":
+    "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",
   "transcoding.qualityProfile.noTranscode": "不轉碼",
   "transcoding.qualityProfile.original": "原始檔案",
-  "transcoding.qualityProfile.originalNeeded": "請選擇保留還是刪除原始檔案。在您選擇之前，原始檔案會被保留。",
   "transcoding.original.placeholder": "選擇保留或刪除",
   "transcoding.qualityProfile.profile": "轉碼配置",
   "transcoding.qualityProfile.saved": "轉碼選擇已儲存。",
   "transcoding.original.KEEP": "保留原始檔案",
   "transcoding.original.DELETE": "刪除原始檔案",
   "transcoding.originalHelp.KEEP": "編碼進入媒體庫後，原始檔案會保留。",
-  "transcoding.originalHelp.DELETE": "編碼經過驗證並進入媒體庫後，原始檔案會被移除；垃圾桶開啟時移入垃圾桶。",
+  "transcoding.originalHelp.DELETE":
+    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；垃圾桶開啟時移入垃圾桶。",
   "transcoding.mediaInfo.sectionSource": "編碼來源",
   "transcoding.mediaInfo.kind": "生成方式",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 轉碼",
@@ -13507,17 +13536,21 @@ const zh_HK: LocaleDictionary = {
   "transcoding.help.expertBlank": "欄位留空即使用編碼器的預設值。",
   "transcoding.help.qualityScale": "10 為最高質素，檔案也最大。",
   "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",
-  "transcoding.help.simpleVideo": "在「簡單」級別下，HDR 自動處理，位元深度、編碼強度和硬件由 Scryer 選擇。",
+  "transcoding.help.simpleVideo":
+    "在「簡單」級別下，HDR 自動處理，位元深度、編碼強度和硬件由 Scryer 選擇。",
   "transcoding.encoder.REMOTE_WORKER": "遠端工作節點",
   "transcoding.encoder.IN_SCRYER": "在 Scryer 中",
-  "transcoding.encoderHelp.REMOTE_WORKER": "在另一部機器上執行的工作節點用 ffmpeg 編碼，有硬件編碼器時會使用。",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "在另一部機器上執行的工作節點用 ffmpeg 編碼，有硬件編碼器時會使用。",
   "transcoding.encoderHelp.IN_SCRYER": "Scryer 在其執行的機器上自行編碼 AV1。",
   "transcoding.level.SIMPLE": "簡單",
   "transcoding.level.INTERMEDIATE": "中級",
   "transcoding.level.EXPERT": "專家",
   "transcoding.levelHelp.SIMPLE": "選擇一個質素預設，其餘由 Scryer 決定。",
-  "transcoding.levelHelp.INTERMEDIATE": "將質素設為 1 至 10，並選擇 HDR、位元深度、編碼強度和硬件。",
-  "transcoding.levelHelp.EXPERT": "包含中級的全部內容，並可設定編碼器自身的參數。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "將質素設為 1 至 10，並選擇 HDR、位元深度、編碼強度和硬件。",
+  "transcoding.levelHelp.EXPERT":
+    "包含中級的全部內容，並可設定編碼器自身的參數。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "與來源相同",
@@ -13581,48 +13614,65 @@ const zh_HK: LocaleDictionary = {
   "transcoding.expert.lowLatency": "低延遲",
   "transcoding.expert.encoderDefault": "編碼器預設值",
   "transcoding.refusal.audioBitrateNotOffered": "不提供該音訊位元率。",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "這些專家設定屬於另一個編碼器。",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "這些專家設定屬於另一個編碼器。",
   "transcoding.refusal.expertValueInvalid": "{{field}} 的值不被允許。",
   "transcoding.refusal.formatNotOffered": "該編碼器不提供此格式。",
   "transcoding.refusal.hardwareNotOffered": "該編碼器不提供此硬件選項。",
   "transcoding.refusal.nameRequired": "請輸入名稱。",
   "transcoding.refusal.nameTooLong": "名稱過長。",
-  "transcoding.refusal.nothingToConvert": "請開啓視像或音訊：配置必須轉換某些內容。",
-  "transcoding.refusal.profileInUse": "有質素配置正在使用此轉碼配置。請先清除該選擇。",
+  "transcoding.refusal.nothingToConvert":
+    "請開啓視像或音訊：配置必須轉換某些內容。",
+  "transcoding.refusal.profileInUse":
+    "有質素配置正在使用此轉碼配置。請先清除該選擇。",
   "transcoding.refusal.profileNameTaken": "已存在同名的轉碼配置。",
   "transcoding.refusal.profileNotFound": "此轉碼配置已不存在。",
   "transcoding.refusal.qualityOutOfRange": "質素必須介乎 1 至 10。",
   "transcoding.refusal.qualityProfileNotFound": "此質素配置已不存在。",
-  "transcoding.refusal.qualityProfileNotSaved": "請先儲存此質素配置，再為它選擇轉碼配置。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "請先儲存此質素配置，再為它選擇轉碼配置。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此級別不可用。",
   "transcoding.refusal.settingRequired": "{{field}} 為必填項。",
   "transcoding.refusal.tooManyWindows": "時間表最多可包含 {{max}} 個時段。",
   "transcoding.refusal.unnamedSetting": "某項設定",
-  "transcoding.refusal.windowTimeInvalid": "時段 {{window}} 的開始或結束時間無效。",
+  "transcoding.refusal.windowTimeInvalid":
+    "時段 {{window}} 的開始或結束時間無效。",
   "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日子。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
   "transcoding.refusal.workerLimitReached": "最多可登記 {{max}} 個工作節點。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作節點。",
   "transcoding.refusal.workerNotFound": "此工作節點已不存在。",
   "transcoding.health.scratchNotWritable": "臨時工作資料夾未通過寫入測試。",
-  "transcoding.health.scratchBelowFloor": "臨時工作資料夾的可用空間低於工作節點所需。",
+  "transcoding.health.scratchBelowFloor":
+    "臨時工作資料夾的可用空間低於工作節點所需。",
   "transcoding.health.ffmpegMissing": "找不到 ffmpeg。",
-  "transcoding.health.noUsableEncoder": "工作節點的 ffmpeg 沒有 Scryer 可用的編碼器。",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "工作節點設為只用硬件，但沒有任何硬件編碼器通過測試。",
-  "transcoding.health.clockSkew": "工作節點的時鐘與 Scryer 的時鐘相差超出連線允許的範圍。",
-  "transcoding.health.sourceGuardUnavailable": "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
-  "transcoding.health.ffmpegTooOld": "工作節點的 ffmpeg {{release}} 早於 Scryer 使用的最低版本 {{minimum}}，因此不會分配任務。",
-  "transcoding.health.ffmpegReleaseUnknown": "工作節點的 ffmpeg 未報告版本號。Scryer 需要 ffmpeg {{minimum}} 或更新版本，因此不會分配任務。",
+  "transcoding.health.noUsableEncoder":
+    "工作節點的 ffmpeg 沒有 Scryer 可用的編碼器。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "工作節點設為只用硬件，但沒有任何硬件編碼器通過測試。",
+  "transcoding.health.clockSkew":
+    "工作節點的時鐘與 Scryer 的時鐘相差超出連線允許的範圍。",
+  "transcoding.health.sourceGuardUnavailable":
+    "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
+  "transcoding.health.ffmpegTooOld":
+    "工作節點的 ffmpeg {{release}} 早於 Scryer 使用的最低版本 {{minimum}}，因此不會分配任務。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "工作節點的 ffmpeg 未報告版本號。Scryer 需要 ffmpeg {{minimum}} 或更新版本，因此不會分配任務。",
   "transcoding.workers.title": "工作節點",
-  "transcoding.workers.help": "工作節點是為 Scryer 執行 ffmpeg 編碼的機器。請在此登記，然後把權杖交給它。",
+  "transcoding.workers.help":
+    "工作節點是為 Scryer 執行 ffmpeg 編碼的機器。請在此登記，然後把權杖交給它。",
   "transcoding.workers.empty": "沒有已登記的工作節點。",
   "transcoding.workers.register": "登記工作節點",
-  "transcoding.workers.registerHelp": "為工作節點命名。之後 Scryer 會顯示一次用於連接它的權杖。",
+  "transcoding.workers.registerHelp":
+    "為工作節點命名。之後 Scryer 會顯示一次用於連接它的權杖。",
   "transcoding.workers.tokenTitle": "{{name}} 的權杖",
-  "transcoding.workers.tokenHelp": "把此權杖交給工作節點以連接它。權杖只在此時顯示，只能使用一次，未使用則會過期。",
-  "transcoding.workers.enrolmentHelp": "把此註冊字串交給工作節點以連接它。當中包含 Scryer 的連結地址、其密鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
-  "transcoding.workers.linkNotListening": "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可簽發註冊字串。",
+  "transcoding.workers.tokenHelp":
+    "把此權杖交給工作節點以連接它。權杖只在此時顯示，只能使用一次，未使用則會過期。",
+  "transcoding.workers.enrolmentHelp":
+    "把此註冊字串交給工作節點以連接它。當中包含 Scryer 的連結地址、其密鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
+  "transcoding.workers.linkNotListening":
+    "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可簽發註冊字串。",
   "transcoding.workers.connected": "已連接",
   "transcoding.workers.disconnected": "未連接",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",
@@ -13633,9 +13683,11 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.rename": "重新命名",
   "transcoding.workers.revoke": "撤銷",
   "transcoding.workers.revokeTitle": "撤銷 {{name}}？",
-  "transcoding.workers.revokeHelp": "該工作節點將無法再連接。在你移除之前，它會保留在此清單中。",
+  "transcoding.workers.revokeHelp":
+    "該工作節點將無法再連接。在你移除之前，它會保留在此清單中。",
   "transcoding.workers.removeTitle": "移除 {{name}}？",
-  "transcoding.workers.removeHelp": "該工作節點會從此清單中移除，且無法再連接。",
+  "transcoding.workers.removeHelp":
+    "該工作節點會從此清單中移除，且無法再連接。",
   "transcoding.workers.runtime": "執行方式",
   "transcoding.workers.runtime.CONTAINER": "容器",
   "transcoding.workers.runtime.NATIVE": "原生",
@@ -13666,22 +13718,32 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本過舊，無法連接；請更新",
-  "transcoding.workers.standing.tooNew": "版本過新，此 Scryer 不支援；請更新 Scryer",
+  "transcoding.workers.standing.tooNew":
+    "版本過新，此 Scryer 不支援；請更新 Scryer",
   "transcoding.workers.standing.latestUnknown": "最新版本未知",
-  "transcoding.refusal.tooManyParkedJobs": "不分配任務：此工作節點擱置的任務過多。釋放它們後即可重新接收任務。",
-  "transcoding.refusal.parkedAfterFailedPasses": "不分配任務：此工作節點在不同任務上連續多次處理失敗。下次簽到後將重新接收任務。",
-  "transcoding.refusal.subtitleUnsupported": "此檔案包含轉碼無法保留的字幕軌：TTML、圖文電視或 Scryer 無法識別的格式。",
-  "transcoding.notice.losesHdr10Plus": "編碼會捨棄來源的 HDR10+ 動態中繼資料，只保留 HDR10。",
-  "transcoding.notice.losesEmbeddedCaptions": "編碼會捨棄來源影片內嵌的隱藏式字幕（{{standards}}）。",
+  "transcoding.refusal.tooManyParkedJobs":
+    "不分配任務：此工作節點擱置的任務過多。釋放它們後即可重新接收任務。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "不分配任務：此工作節點在不同任務上連續多次處理失敗。下次簽到後將重新接收任務。",
+  "transcoding.refusal.subtitleUnsupported":
+    "此檔案包含轉碼無法保留的字幕軌：TTML、圖文電視或 Scryer 無法識別的格式。",
+  "transcoding.notice.losesHdr10Plus":
+    "編碼會捨棄來源的 HDR10+ 動態中繼資料，只保留 HDR10。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "編碼會捨棄來源影片內嵌的隱藏式字幕（{{standards}}）。",
   "transcoding.notice.coverNotCarried": "來源的 PNG 封面圖片不會帶入輸出檔案。",
-  "transcoding.notice.interlacedSource": "來源影片為交錯掃描（{{fieldOrder}}）；編碼不會進行去交錯處理。",
-  "transcoding.notice.hdrColourIncomplete": "HDR 來源缺少部分色彩描述（{{missing}}）；編碼只寫入來源提供的資訊。",
-  "transcoding.notice.hdrMasteringNotWritten": "對於此來源，編碼器 {{encoder}} 不會取得 HDR 母版或亮度等級中繼資料。",
+  "transcoding.notice.interlacedSource":
+    "來源影片為交錯掃描（{{fieldOrder}}）；編碼不會進行去交錯處理。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 來源缺少部分色彩描述（{{missing}}）；編碼只寫入來源提供的資訊。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "對於此來源，編碼器 {{encoder}} 不會取得 HDR 母版或亮度等級中繼資料。",
   "transcoding.refusal.parkedJobNotFound": "此工作節點已不再持有這項擱置任務。",
   "transcoding.workers.parkedBadge": "擱置任務：{{count}}",
   "transcoding.workers.parkedJobs": "擱置任務",
   "transcoding.workers.parkedTitle": "{{name}} 上的擱置任務",
-  "transcoding.workers.parkedHelp": "工作節點在這些任務上以相同方式反覆失敗，因此將其擱置。釋放任務後即可重新處理。",
+  "transcoding.workers.parkedHelp":
+    "工作節點在這些任務上以相同方式反覆失敗，因此將其擱置。釋放任務後即可重新處理。",
   "transcoding.workers.parkedEmpty": "此工作節點沒有擱置任務。",
   "transcoding.workers.parkedJob": "任務",
   "transcoding.workers.parkedJobGone": "已不存在的任務",
@@ -13691,23 +13753,30 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.parkedAt": "擱置時間",
   "transcoding.workers.parkedRelease": "釋放",
   "transcoding.workers.parkedReleaseTitle": "要釋放這項任務嗎？",
-  "transcoding.workers.parkedReleaseHelp": "這項任務不再計入 {{name}}，工作節點可以重新處理它。",
-  "transcoding.workers.parkedReason.panicLoop": "工作節點在這項任務上反覆發生 panic。",
-  "transcoding.workers.parkedReason.crashLoop": "工作節點在這項任務上反覆當機。",
+  "transcoding.workers.parkedReleaseHelp":
+    "這項任務不再計入 {{name}}，工作節點可以重新處理它。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "工作節點在這項任務上反覆發生 panic。",
+  "transcoding.workers.parkedReason.crashLoop":
+    "工作節點在這項任務上反覆當機。",
   "transcoding.workers.parkedReason.unknown": "此 Scryer 不認得的原因。",
   "transcoding.workers.capabilities": "功能",
   "transcoding.capabilities.title": "{{name}} 的功能",
-  "transcoding.capabilities.help": "此工作節點的 ffmpeg 和硬件在上次報到時回報的內容。",
+  "transcoding.capabilities.help":
+    "此工作節點的 ffmpeg 和硬件在上次報到時回報的內容。",
   "transcoding.capabilities.none": "此工作節點尚未回報其功能。",
-  "transcoding.capabilities.unavailable": "工作節點無法讀取以下 ffmpeg 清單：{{listings}}",
+  "transcoding.capabilities.unavailable":
+    "工作節點無法讀取以下 ffmpeg 清單：{{listings}}",
   "transcoding.capabilities.build": "ffmpeg 建置",
   "transcoding.capabilities.licence": "授權",
   "transcoding.capabilities.compiler": "編譯器",
   "transcoding.capabilities.libraries": "程式庫",
-  "transcoding.capabilities.libraryBuiltLinked": "建置時 {{built}}，執行時 {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "建置時 {{built}}，執行時 {{linked}}",
   "transcoding.capabilities.configuration": "configure 參數（{{count}}）",
   "transcoding.capabilities.videoEncoders": "視像編碼器",
-  "transcoding.capabilities.videoEncodersEmpty": "此 ffmpeg 沒有 Scryer 使用的任何視像編碼器。",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "此 ffmpeg 沒有 Scryer 使用的任何視像編碼器。",
   "transcoding.capabilities.hardware": "硬件",
   "transcoding.capabilities.software": "軟件",
   "transcoding.capabilities.bitDepths": "位元深度",
@@ -13759,28 +13828,46 @@ const zh_HK: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "建置設定",
   "transcoding.capabilities.listing.UNKNOWN": "未知清單",
   "transcoding.capabilities.vendor.virtio": "虛擬 GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "有 SSH 轉碼主機經此代理連接。",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "有已啟用的 SSH 轉碼主機經此代理連接。",
-  "error.proxyUsedByTranscodeSshHostsNamed": "SSH 轉碼主機 {{name}} 經此代理連接。請先為它選擇其他代理，或將其移除。",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "已啟用的 SSH 轉碼主機 {{name}} 經此代理連接。請先將其關閉，或為它選擇其他代理。",
-  "transcoding.refusal.mappingTooMany": "每個工作節點或 SSH 主機最多可有 {{max}} 個儲存對應。",
-  "transcoding.refusal.mappingPathRequired": "對應 {{row}}，{{side}}：請輸入路徑。",
-  "transcoding.refusal.mappingPathTooLong": "對應 {{row}}，{{side}}：路徑超過 {{max}} 個字元。",
-  "transcoding.refusal.mappingPathNotAbsolute": "對應 {{row}}，{{side}}：請輸入由磁碟機或共用資料夾根目錄開始的完整路徑。",
-  "transcoding.refusal.mappingPathInvalid": "對應 {{row}}，{{side}}：此路徑無法對應。",
-  "transcoding.refusal.mappingDuplicate": "對應 {{row}} 對應的 Scryer 路徑已被另一個對應使用。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "有 SSH 轉碼主機經此代理連接。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "有已啟用的 SSH 轉碼主機經此代理連接。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 轉碼主機 {{name}} 經此代理連接。請先為它選擇其他代理，或將其移除。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "已啟用的 SSH 轉碼主機 {{name}} 經此代理連接。請先將其關閉，或為它選擇其他代理。",
+  "transcoding.refusal.mappingTooMany":
+    "每個工作節點或 SSH 主機最多可有 {{max}} 個儲存對應。",
+  "transcoding.refusal.mappingPathRequired":
+    "對應 {{row}}，{{side}}：請輸入路徑。",
+  "transcoding.refusal.mappingPathTooLong":
+    "對應 {{row}}，{{side}}：路徑超過 {{max}} 個字元。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "對應 {{row}}，{{side}}：請輸入由磁碟機或共用資料夾根目錄開始的完整路徑。",
+  "transcoding.refusal.mappingPathInvalid":
+    "對應 {{row}}，{{side}}：此路徑無法對應。",
+  "transcoding.refusal.mappingDuplicate":
+    "對應 {{row}} 對應的 Scryer 路徑已被另一個對應使用。",
   "transcoding.refusal.sshHostNameTaken": "已有同名的 SSH 主機。",
   "transcoding.refusal.sshHostNotFound": "此 SSH 主機已不存在。",
-  "transcoding.refusal.sshHostLimitReached": "最多可以加入 {{max}} 個 SSH 主機。",
-  "transcoding.refusal.sshHostProxyRequired": "請選擇連接此主機所用的 SSH 隧道代理。",
+  "transcoding.refusal.sshHostLimitReached":
+    "最多可以加入 {{max}} 個 SSH 主機。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "請選擇連接此主機所用的 SSH 隧道代理。",
   "transcoding.refusal.sshHostProxyNotFound": "該代理已不存在。",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "SSH 主機經 SSH 隧道代理連接。請選擇一個。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 主機經 SSH 隧道代理連接。請選擇一個。",
   "transcoding.refusal.sshHostProxyDisabled": "請先啟用代理，再啟用此主機。",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "請輸入程式名稱（例如 ffmpeg），或不超過 {{max}} 個字元的完整路徑。",
-  "transcoding.refusal.sshHostScratchDirRequired": "請輸入主機上用於編碼輸出的資料夾。",
-  "transcoding.refusal.sshHostScratchDirInvalid": "臨時資料夾必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
-  "transcoding.refusal.sshHostProxyUnusable": "此主機的代理缺少 Scryer 連線所需的設定。請檢查代理。",
-  "transcoding.refusal.sshHostKeyMismatch": "主機的 SSH 密鑰與其代理中固定的密鑰不一致。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "請輸入程式名稱（例如 ffmpeg），或不超過 {{max}} 個字元的完整路徑。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "請輸入主機上用於編碼輸出的資料夾。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "臨時資料夾必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "此主機的代理缺少 Scryer 連線所需的設定。請檢查代理。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "主機的 SSH 密鑰與其代理中固定的密鑰不一致。",
   "transcoding.refusal.sshHostConnectFailed": "Scryer 無法連線到主機。",
   "transcoding.refusal.sshHostAuthFailed": "主機未接受代理的用戶和密鑰。",
   "transcoding.refusal.sshHostExecRefused": "主機拒絕執行該指令。",
@@ -13788,36 +13875,60 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.sshHostChannelClosed": "指令尚未完成，主機就關閉了它。",
   "transcoding.refusal.sshHostConnectionLost": "與主機的連線已中斷。",
   "transcoding.refusal.sshHostFfmpegNotFound": "在設定的路徑上找不到 ffmpeg。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "ffmpeg 路徑存在，但無法執行。",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg 以結束狀態 {{status}} 結束。",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg 被訊號 {{signal}} 終止。",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg 路徑存在，但無法執行。",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg 以結束狀態 {{status}} 結束。",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg 被訊號 {{signal}} 終止。",
   "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg 沒有回報版本。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "測試指令輸出超過了 {{max}} 位元組。",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "測試指令輸出超過了 {{max}} 位元組。",
   "transcoding.refusal.sshHostProbeTimedOut": "測試未在 {{seconds}} 秒內完成。",
   "transcoding.refusal.sshHostScratchDirMissing": "主機上不存在臨時資料夾。",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer 無法寫入主機上的臨時資料夾。",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "臨時資料夾不能包含 % 或控制字元。",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer 無法確認能在主機上的臨時資料夾中建立檔案。",
-  "transcoding.refusal.sshHostFfmpegTooOld": "主機上的 ffmpeg 版本過舊，無法用於轉碼，或無法讀取其版本。",
-  "transcoding.refusal.sshHostShellUnsupported": "主機的登入 shell 未能乾淨地執行測試指令。它必須是 POSIX shell，且啟動檔案不輸出任何內容。",
-  "transcoding.refusal.sshHostOsUnsupported": "SSH 轉碼只支援 Linux 及其他 POSIX 主機，暫不支援 Windows 主機。",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer 無法寫入主機 ffmpeg 傳回的輸出，因此已停止執行。",
-  "transcoding.refusal.sshHostRunDirUnusable": "無法開啟主機上該工作的執行資料夾。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer 無法在主機的暫存資料夾中記錄這次執行的 ffmpeg，因此執行在開始前已停止。",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer 無法寫入主機上的臨時資料夾。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "臨時資料夾不能包含 % 或控制字元。",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer 無法確認能在主機上的臨時資料夾中建立檔案。",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "主機上的 ffmpeg 版本過舊，無法用於轉碼，或無法讀取其版本。",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "主機的登入 shell 未能乾淨地執行測試指令。它必須是 POSIX shell，且啟動檔案不輸出任何內容。",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH 轉碼只支援 Linux 及其他 POSIX 主機，暫不支援 Windows 主機。",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer 無法寫入主機 ffmpeg 傳回的輸出，因此已停止執行。",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "無法開啟主機上該工作的執行資料夾。",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer 無法在主機的暫存資料夾中記錄這次執行的 ffmpeg，因此執行在開始前已停止。",
   "transcoding.refusal.sshHostRunTimedOut": "主機上的指令未能準時完成。",
-  "transcoding.refusal.sshHostAnswerUnreadable": "主機上的指令傳回了 Scryer 無法讀取的回應。",
-  "transcoding.refusal.sshHostPriorRunUnverified": "先前執行記錄的 ID 下仍有程序在執行，Scryer 無法確認它就是該次執行的 ffmpeg。該程序未被處理，在它結束前此主機不會開始任何執行。",
-  "transcoding.refusal.sshHostPriorRunStuck": "先前執行的 ffmpeg 仍在主機上執行，收到停止指示後並未停止。",
-  "transcoding.refusal.sshHostScratchLow": "主機暫存資料夾的可用空間少於執行所需。工作會等待空間騰出。",
-  "transcoding.refusal.sshHostRunScratchFull": "執行期間主機暫存資料夾空間不足，因此已停止執行。",
-  "transcoding.refusal.sshHostRunStalled": "主機的 ffmpeg 長時間沒有進展，因此已停止執行。",
-  "transcoding.refusal.sshHostForwardUnavailable": "主機無法透過 SSH 連線讀取來源檔案。",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "主機上對應的來源檔案與 Scryer 持有的檔案不同，因此改為透過 SSH 連線讀取來源檔案。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "無法在主機上讀取對應的來源檔案，因此改為透過 SSH 連線讀取來源檔案。",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "主機上的指令傳回了 Scryer 無法讀取的回應。",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "先前執行記錄的 ID 下仍有程序在執行，Scryer 無法確認它就是該次執行的 ffmpeg。該程序未被處理，在它結束前此主機不會開始任何執行。",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "先前執行的 ffmpeg 仍在主機上執行，收到停止指示後並未停止。",
+  "transcoding.refusal.sshHostScratchLow":
+    "主機暫存資料夾的可用空間少於執行所需。工作會等待空間騰出。",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "執行期間主機暫存資料夾空間不足，因此已停止執行。",
+  "transcoding.refusal.sshHostRunStalled":
+    "主機的 ffmpeg 長時間沒有進展，因此已停止執行。",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "主機無法透過 SSH 連線讀取來源檔案。",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "主機上對應的來源檔案與 Scryer 持有的檔案不同，因此改為透過 SSH 連線讀取來源檔案。",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "無法在主機上讀取對應的來源檔案，因此改為透過 SSH 連線讀取來源檔案。",
   "transcoding.mappings.open": "儲存對應",
   "transcoding.mappings.title": "{{name}} 的儲存對應",
-  "transcoding.mappings.help": "如果這部機器已掛載 Scryer 的媒體儲存空間，請把 Scryer 看到的每個資料夾對應到這部機器看到的同一資料夾。這樣編碼會直接在那裏讀取檔案，而不是經連線傳送。",
-  "transcoding.mappings.checkHelp": "使用對應的檔案前，機器會檢查它與 Scryer 擁有的檔案是否相同。如果不同或無法讀取，檔案會改為經連線傳送。",
+  "transcoding.mappings.help":
+    "如果這部機器已掛載 Scryer 的媒體儲存空間，請把 Scryer 看到的每個資料夾對應到這部機器看到的同一資料夾。這樣編碼會直接在那裏讀取檔案，而不是經連線傳送。",
+  "transcoding.mappings.checkHelp":
+    "使用對應的檔案前，機器會檢查它與 Scryer 擁有的檔案是否相同。如果不同或無法讀取，檔案會改為經連線傳送。",
   "transcoding.mappings.empty": "沒有儲存對應。檔案經連線傳送。",
   "transcoding.mappings.add": "加入對應",
   "transcoding.mappings.removeRow": "移除對應 {{row}}",
@@ -13825,30 +13936,38 @@ const zh_HK: LocaleDictionary = {
   "transcoding.mappings.hostPath": "這部機器上的路徑",
   "transcoding.mappings.path": "路徑",
   "transcoding.sshHosts.title": "SSH 主機",
-  "transcoding.sshHosts.help": "Scryer 經 SSH 隧道代理連接並在其上執行 ffmpeg 的機器。與工作節點一樣，每部主機一次只執行一個編碼工作。",
+  "transcoding.sshHosts.help":
+    "Scryer 經 SSH 隧道代理連接並在其上執行 ffmpeg 的機器。與工作節點一樣，每部主機一次只執行一個編碼工作。",
   "transcoding.sshHosts.add": "加入 SSH 主機",
   "transcoding.sshHosts.edit": "編輯 SSH 主機",
   "transcoding.sshHosts.empty": "尚未加入 SSH 主機。",
-  "transcoding.sshHosts.noProxies": "SSH 主機經 SSH 隧道代理連接，但尚未設定任何此類代理。",
+  "transcoding.sshHosts.noProxies":
+    "SSH 主機經 SSH 隧道代理連接，但尚未設定任何此類代理。",
   "transcoding.sshHosts.openProxies": "設定代理",
   "transcoding.sshHosts.enabledFor": "啟用 {{name}}",
   "transcoding.sshHosts.through": "經 {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "一個已不存在的代理",
-  "transcoding.sshHosts.proxyMissingHelp": "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",
-  "transcoding.sshHosts.proxyOffHelp": "此主機的代理已關閉，因此不會使用此主機。",
-  "transcoding.sshHosts.dialogHelp": "Scryer 使用該代理本身的用戶、密鑰和固定的主機密鑰連接。",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "此主機的代理已關閉，因此不會使用此主機。",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer 使用該代理本身的用戶、密鑰和固定的主機密鑰連接。",
   "transcoding.sshHosts.proxy": "SSH 隧道代理",
   "transcoding.sshHosts.proxyPlaceholder": "選擇代理",
   "transcoding.sshHosts.proxyOffOption": "{{name}}（已關閉）",
   "transcoding.sshHosts.proxyHelp": "只列出 SSH 隧道代理。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路徑",
-  "transcoding.sshHosts.ffmpegPathHelp": "主機 PATH 中的程式名稱，或完整路徑。留空則使用 ffmpeg。",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "主機 PATH 中的程式名稱，或完整路徑。留空則使用 ffmpeg。",
   "transcoding.sshHosts.scratchDir": "臨時資料夾",
   "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
-  "transcoding.sshHosts.removeHelp": "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",
+  "transcoding.sshHosts.removeHelp":
+    "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",
   "transcoding.sshHosts.test": "測試",
-  "transcoding.sshHosts.capabilitiesHelp": "此主機的 ffmpeg 在上次測試時回報的內容：建置、清單和編碼器選項。不會探測 SSH 主機的硬件。",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "此主機的 ffmpeg 在上次測試時回報的內容：建置、清單和編碼器選項。不會探測 SSH 主機的硬件。",
   "transcoding.sshHosts.neverTested": "尚未測試。",
   "transcoding.sshHosts.lastTestPassed": "上次測試通過 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次測試失敗 {{time}}：{{problem}}",

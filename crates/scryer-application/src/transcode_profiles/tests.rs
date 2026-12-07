@@ -413,17 +413,6 @@ fn stored_tokens_round_trip() {
             Some(*original)
         );
     }
-    for choice in [
-        None,
-        Some(TranscodeOriginal::Keep),
-        Some(TranscodeOriginal::Delete),
-    ] {
-        assert_eq!(
-            TranscodeOriginal::from_stored_choice(TranscodeOriginal::stored_choice(choice)),
-            Some(choice)
-        );
-    }
-    assert_eq!(TranscodeOriginal::from_stored("unchosen"), None);
     assert_eq!(TranscodeEncoder::from_stored("ffmpeg"), None);
 }
 

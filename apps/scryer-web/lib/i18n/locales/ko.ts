@@ -7411,8 +7411,10 @@ const ko: LocaleDictionary = {
   "activity.jobs.refusal.notPausable": "이 작업은 일시 중지할 수 없습니다.",
   "activity.jobs.refusal.notPaused": "이 작업은 일시 중지된 상태가 아닙니다.",
   "activity.jobs.refusal.cancelRequested": "이 작업은 이미 취소 중입니다.",
-  "activity.jobs.refusal.controlDenied": "이 작업을 시작한 사람이나 관리자만 변경할 수 있습니다.",
-  "activity.jobs.refusal.sharedCancelDenied": "이 작업은 모든 사용자를 위해 실행되므로 관리자만 취소할 수 있습니다.",
+  "activity.jobs.refusal.controlDenied":
+    "이 작업을 시작한 사람이나 관리자만 변경할 수 있습니다.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "이 작업은 모든 사용자를 위해 실행되므로 관리자만 취소할 수 있습니다.",
   "activity.jobs.outcome.cancelled": "취소됨",
   "activity.jobs.outcome.abandoned": "결과를 알리지 않고 중지됨",
   "activity.jobs.queuePosition": "대기열 {{position}}번째 · {{reason}}",
@@ -7449,35 +7451,60 @@ const ko: LocaleDictionary = {
     "비어 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForCapableWorker":
     "프로필의 인코더가 있는 워커를 기다리는 중입니다.",
-  "transcoding.job.reason.waitingForTenBitEncoder": "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
-  "transcoding.job.reason.waitingForNewerWorker": "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
-  "transcoding.job.reason.attachmentsLost": "인코딩된 파일에 소스에 있는 첨부 파일이 없습니다.",
-  "transcoding.job.reason.guardBitDepth": "인코더가 이 소스에 대해 프로필의 비트 심도를 쓸 수 없습니다.",
-  "transcoding.job.reason.guardFilter": "워커의 ffmpeg에 인코딩에 필요한 필터가 없습니다.",
-  "transcoding.job.reason.guardSubtitle": "워커의 ffmpeg가 인코딩에 필요한 자막 트랙을 변환할 수 없습니다.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.attachmentsLost":
+    "인코딩된 파일에 소스에 있는 첨부 파일이 없습니다.",
+  "transcoding.job.reason.guardBitDepth":
+    "인코더가 이 소스에 대해 프로필의 비트 심도를 쓸 수 없습니다.",
+  "transcoding.job.reason.guardFilter":
+    "워커의 ffmpeg에 인코딩에 필요한 필터가 없습니다.",
+  "transcoding.job.reason.guardSubtitle":
+    "워커의 ffmpeg가 인코딩에 필요한 자막 트랙을 변환할 수 없습니다.",
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.notWorthEncoding":
+    "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.outputRejected":
+    "트랜스코딩 결과가 검증에 실패하여 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.placementFailed":
+    "트랜스코딩 결과를 라이브러리에 배치할 수 없습니다. 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.destinationTaken":
+    "트랜스코딩 결과가 들어갈 위치에 이미 다른 파일이 있습니다. 아무것도 덮어쓰지 않았습니다.",
+  "transcoding.job.reason.originalNotChosen":
+    "품질 프로필에 원본을 유지할지 삭제할지 선택되어 있지 않아 원본은 그대로 두었습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
-  "transcoding.job.source.mapped": "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
+  "transcoding.job.source.mapped":
+    "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
   "transcoding.job.source.link": "링크를 통해 소스를 읽습니다.",
-  "transcoding.job.source.linkFallback": "링크를 통해 소스를 읽습니다: {{reason}}",
+  "transcoding.job.source.linkFallback":
+    "링크를 통해 소스를 읽습니다: {{reason}}",
   "transcoding.job.sourceFallback.invalid": "매핑된 경로를 사용할 수 없습니다",
-  "transcoding.job.sourceFallback.inScratch": "매핑된 경로가 워커의 작업 폴더 안에 있습니다",
+  "transcoding.job.sourceFallback.inScratch":
+    "매핑된 경로가 워커의 작업 폴더 안에 있습니다",
   "transcoding.job.sourceFallback.notFound": "매핑된 파일을 찾을 수 없습니다",
   "transcoding.job.sourceFallback.notAFile": "매핑된 경로가 파일이 아닙니다",
-  "transcoding.job.sourceFallback.permissionDenied": "워커에 매핑된 파일을 읽을 권한이 없습니다",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "워커에 매핑된 파일을 읽을 권한이 없습니다",
   "transcoding.job.sourceFallback.sizeDiffers": "매핑된 파일의 크기가 다릅니다",
-  "transcoding.job.sourceFallback.sampleDiffers": "매핑된 파일의 내용이 다릅니다",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "매핑된 파일의 내용이 다릅니다",
   "transcoding.job.sourceFallback.ioError": "매핑된 파일을 읽지 못했습니다",
-  "transcoding.job.sourceFallback.timedOut": "매핑된 파일을 읽는 데 너무 오래 걸렸습니다",
-  "transcoding.job.sourceFallback.readFailed": "패스 도중 매핑된 파일을 더 이상 읽을 수 없었습니다",
-  "transcoding.job.sourceFallback.failedEarlier": "매핑된 파일이 이전 패스에서 실패했습니다",
+  "transcoding.job.sourceFallback.timedOut":
+    "매핑된 파일을 읽는 데 너무 오래 걸렸습니다",
+  "transcoding.job.sourceFallback.readFailed":
+    "패스 도중 매핑된 파일을 더 이상 읽을 수 없었습니다",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "매핑된 파일이 이전 패스에서 실패했습니다",
   "transcoding.job.sourceFallback.sourceUnreadable":
     "Scryer가 확인을 위해 소스를 읽을 수 없었습니다",
-  "transcoding.job.sourceFallback.proofMalformed": "소스에 저장된 내용 증명이 잘못되었습니다",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "소스에 저장된 내용 증명이 잘못되었습니다",
   "activity.importFilter.pending": "대기 중",
   "activity.importFilter.blocked": "차단됨",
   "activity.importFilter.failed": "실패",
@@ -14576,51 +14603,65 @@ const ko: LocaleDictionary = {
   "notifications.recent": "최근",
   "notifications.clearAll": "모두 지우기",
   "transcoding.title": "트랜스코딩",
-  "transcoding.unavailable": "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
-  "transcoding.previewNotice": "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
+  "transcoding.unavailable":
+    "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
+  "transcoding.previewNotice":
+    "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
   "transcoding.tab.settings": "설정",
   "transcoding.tab.profiles": "프로필",
   "transcoding.settings.addWindow": "시간대 추가",
   "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
-  "transcoding.settings.allowedUntil": "{{time}}까지 트랜스코딩을 실행할 수 있습니다.",
-  "transcoding.settings.blockedOutsideWindow": "지금은 트랜스코딩 일정 밖입니다.",
+  "transcoding.settings.allowedUntil":
+    "{{time}}까지 트랜스코딩을 실행할 수 있습니다.",
+  "transcoding.settings.blockedOutsideWindow":
+    "지금은 트랜스코딩 일정 밖입니다.",
   "transcoding.settings.blockedPaused": "트랜스코딩이 일시 중지되었습니다.",
-  "transcoding.settings.blockedUntil": "{{time}}까지는 트랜스코딩 일정 밖입니다.",
-  "transcoding.settings.noWindows": "시간대 없음: 트랜스코딩은 언제든 실행할 수 있습니다.",
+  "transcoding.settings.blockedUntil":
+    "{{time}}까지는 트랜스코딩 일정 밖입니다.",
+  "transcoding.settings.noWindows":
+    "시간대 없음: 트랜스코딩은 언제든 실행할 수 있습니다.",
   "transcoding.settings.paused": "트랜스코딩 일시 중지",
-  "transcoding.settings.pausedHelp": "이 설정을 끌 때까지 실행 중인 인코딩은 일시 중지되고 대기 중인 인코딩은 기다립니다.",
+  "transcoding.settings.pausedHelp":
+    "이 설정을 끌 때까지 실행 중인 인코딩은 일시 중지되고 대기 중인 인코딩은 기다립니다.",
   "transcoding.settings.removeWindow": "시간대 제거",
   "transcoding.settings.saved": "트랜스코딩 설정을 저장했습니다.",
   "transcoding.settings.schedule": "일정",
-  "transcoding.settings.scheduleHelp": "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
+  "transcoding.settings.scheduleHelp":
+    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
   "transcoding.settings.windowEnd": "종료",
-  "transcoding.settings.windowHelp": "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 하루 종일입니다.",
+  "transcoding.settings.windowHelp":
+    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 하루 종일입니다.",
   "transcoding.settings.windowStart": "시작",
   "transcoding.profile.audio": "오디오",
   "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",
-  "transcoding.profile.deleteHelp": "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
+  "transcoding.profile.deleteHelp":
+    "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
   "transcoding.profile.edit": "편집",
   "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
-  "transcoding.profile.intro": "트랜스코딩 프로필은 파일을 변환하는 방법을 정합니다. 사용하려면 품질 프로필에서 선택하세요.",
+  "transcoding.profile.intro":
+    "트랜스코딩 프로필은 파일을 변환하는 방법을 정합니다. 사용하려면 품질 프로필에서 선택하세요.",
   "transcoding.profile.mkvNote": "인코딩은 MKV 파일로 저장됩니다.",
   "transcoding.profile.new": "새 프로필",
   "transcoding.profile.notWholeNumber": "{{field}}은(는) 정수여야 합니다.",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
   "transcoding.profile.video": "비디오",
   "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
-  "transcoding.qualityProfile.help": "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
-  "transcoding.qualityProfile.noProfiles": "아직 트랜스코딩 프로필이 없습니다. 자동화의 트랜스코딩에서 만드세요.",
+  "transcoding.qualityProfile.help":
+    "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
+  "transcoding.qualityProfile.noProfiles":
+    "아직 트랜스코딩 프로필이 없습니다. 자동화의 트랜스코딩에서 만드세요.",
   "transcoding.qualityProfile.noTranscode": "트랜스코딩 안 함",
   "transcoding.qualityProfile.original": "원본 파일",
-  "transcoding.qualityProfile.originalNeeded": "원본 파일을 유지할지 삭제할지 선택하세요. 선택하기 전까지는 유지됩니다.",
   "transcoding.original.placeholder": "유지 또는 삭제 선택",
   "transcoding.qualityProfile.profile": "트랜스코딩 프로필",
   "transcoding.qualityProfile.saved": "트랜스코딩 선택을 저장했습니다.",
   "transcoding.original.KEEP": "원본 유지",
   "transcoding.original.DELETE": "원본 삭제",
-  "transcoding.originalHelp.KEEP": "인코딩이 라이브러리에 들어간 뒤에도 원본 파일은 유지됩니다.",
-  "transcoding.originalHelp.DELETE": "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다.",
+  "transcoding.originalHelp.KEEP":
+    "인코딩이 라이브러리에 들어간 뒤에도 원본 파일은 유지됩니다.",
+  "transcoding.originalHelp.DELETE":
+    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다.",
   "transcoding.mediaInfo.sectionSource": "인코딩 원본",
   "transcoding.mediaInfo.kind": "생성 방식",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
@@ -14645,21 +14686,31 @@ const ko: LocaleDictionary = {
   "transcoding.field.qualityScale": "품질(1~10)",
   "transcoding.field.rav1e": "rav1e 설정",
   "transcoding.field.resolution": "해상도",
-  "transcoding.help.effort": "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
-  "transcoding.help.expertBlank": "필드를 비워 두면 인코더 기본값을 사용합니다.",
-  "transcoding.help.qualityScale": "10이 가장 높은 품질이며 파일도 가장 큽니다.",
-  "transcoding.help.resolution": "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
-  "transcoding.help.simpleVideo": "‘간단’에서는 HDR이 자동으로 처리되며 Scryer가 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+  "transcoding.help.effort":
+    "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
+  "transcoding.help.expertBlank":
+    "필드를 비워 두면 인코더 기본값을 사용합니다.",
+  "transcoding.help.qualityScale":
+    "10이 가장 높은 품질이며 파일도 가장 큽니다.",
+  "transcoding.help.resolution":
+    "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
+  "transcoding.help.simpleVideo":
+    "‘간단’에서는 HDR이 자동으로 처리되며 Scryer가 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
   "transcoding.encoder.REMOTE_WORKER": "원격 워커",
   "transcoding.encoder.IN_SCRYER": "Scryer 내부",
-  "transcoding.encoderHelp.REMOTE_WORKER": "다른 컴퓨터에서 실행하는 워커가 ffmpeg로 인코딩하며, 하드웨어 인코더가 있으면 사용합니다.",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer가 실행 중인 컴퓨터에서 직접 AV1로 인코딩합니다.",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "다른 컴퓨터에서 실행하는 워커가 ffmpeg로 인코딩하며, 하드웨어 인코더가 있으면 사용합니다.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer가 실행 중인 컴퓨터에서 직접 AV1로 인코딩합니다.",
   "transcoding.level.SIMPLE": "간단",
   "transcoding.level.INTERMEDIATE": "중급",
   "transcoding.level.EXPERT": "전문가",
-  "transcoding.levelHelp.SIMPLE": "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
-  "transcoding.levelHelp.INTERMEDIATE": "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
-  "transcoding.levelHelp.EXPERT": "중급의 모든 항목에 인코더 고유 설정이 더해집니다.",
+  "transcoding.levelHelp.SIMPLE":
+    "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+  "transcoding.levelHelp.EXPERT":
+    "중급의 모든 항목에 인코더 고유 설정이 더해집니다.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "원본과 동일",
@@ -14722,49 +14773,79 @@ const ko: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval": "최대 키프레임 간격",
   "transcoding.expert.lowLatency": "저지연",
   "transcoding.expert.encoderDefault": "인코더 기본값",
-  "transcoding.refusal.audioBitrateNotOffered": "해당 오디오 비트레이트는 제공되지 않습니다.",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "이 전문가 설정은 다른 인코더용입니다.",
-  "transcoding.refusal.expertValueInvalid": "{{field}}의 값이 허용되지 않습니다.",
-  "transcoding.refusal.formatNotOffered": "해당 형식은 이 인코더에서 제공되지 않습니다.",
-  "transcoding.refusal.hardwareNotOffered": "해당 하드웨어 선택은 이 인코더에서 제공되지 않습니다.",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "해당 오디오 비트레이트는 제공되지 않습니다.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "이 전문가 설정은 다른 인코더용입니다.",
+  "transcoding.refusal.expertValueInvalid":
+    "{{field}}의 값이 허용되지 않습니다.",
+  "transcoding.refusal.formatNotOffered":
+    "해당 형식은 이 인코더에서 제공되지 않습니다.",
+  "transcoding.refusal.hardwareNotOffered":
+    "해당 하드웨어 선택은 이 인코더에서 제공되지 않습니다.",
   "transcoding.refusal.nameRequired": "이름을 입력하세요.",
   "transcoding.refusal.nameTooLong": "이름이 너무 깁니다.",
-  "transcoding.refusal.nothingToConvert": "비디오나 오디오를 켜세요. 프로필은 무언가를 변환해야 합니다.",
-  "transcoding.refusal.profileInUse": "품질 프로필이 이 트랜스코딩 프로필을 사용 중입니다. 먼저 그 선택을 해제하세요.",
-  "transcoding.refusal.profileNameTaken": "이 이름의 트랜스코딩 프로필이 이미 있습니다.",
-  "transcoding.refusal.profileNotFound": "이 트랜스코딩 프로필은 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.nothingToConvert":
+    "비디오나 오디오를 켜세요. 프로필은 무언가를 변환해야 합니다.",
+  "transcoding.refusal.profileInUse":
+    "품질 프로필이 이 트랜스코딩 프로필을 사용 중입니다. 먼저 그 선택을 해제하세요.",
+  "transcoding.refusal.profileNameTaken":
+    "이 이름의 트랜스코딩 프로필이 이미 있습니다.",
+  "transcoding.refusal.profileNotFound":
+    "이 트랜스코딩 프로필은 더 이상 존재하지 않습니다.",
   "transcoding.refusal.qualityOutOfRange": "품질은 1~10이어야 합니다.",
-  "transcoding.refusal.qualityProfileNotFound": "이 품질 프로필은 더 이상 존재하지 않습니다.",
-  "transcoding.refusal.qualityProfileNotSaved": "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
-  "transcoding.refusal.originalNotChosen": "원본 파일을 유지할지 삭제할지 선택하세요.",
-  "transcoding.refusal.settingNotAtLevel": "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "이 품질 프로필은 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
+  "transcoding.refusal.originalNotChosen":
+    "원본 파일을 유지할지 삭제할지 선택하세요.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
   "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
-  "transcoding.refusal.tooManyWindows": "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
+  "transcoding.refusal.tooManyWindows":
+    "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
   "transcoding.refusal.unnamedSetting": "어떤 설정",
-  "transcoding.refusal.windowTimeInvalid": "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
-  "transcoding.refusal.windowWithoutDays": "시간대 {{window}}에 선택된 요일이 없습니다.",
+  "transcoding.refusal.windowTimeInvalid":
+    "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
+  "transcoding.refusal.windowWithoutDays":
+    "시간대 {{window}}에 선택된 요일이 없습니다.",
   "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
-  "transcoding.refusal.workerLimitReached": "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
+  "transcoding.refusal.workerLimitReached":
+    "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
   "transcoding.refusal.workerNameTaken": "이 이름의 워커가 이미 있습니다.",
   "transcoding.refusal.workerNotFound": "이 워커는 더 이상 존재하지 않습니다.",
-  "transcoding.health.scratchNotWritable": "작업 폴더가 쓰기 테스트에 실패했습니다.",
-  "transcoding.health.scratchBelowFloor": "작업 폴더의 여유 공간이 워커에 필요한 양보다 적습니다.",
+  "transcoding.health.scratchNotWritable":
+    "작업 폴더가 쓰기 테스트에 실패했습니다.",
+  "transcoding.health.scratchBelowFloor":
+    "작업 폴더의 여유 공간이 워커에 필요한 양보다 적습니다.",
   "transcoding.health.ffmpegMissing": "ffmpeg를 찾을 수 없습니다.",
-  "transcoding.health.noUsableEncoder": "워커의 ffmpeg에 Scryer가 사용할 수 있는 인코더가 없습니다.",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "워커가 하드웨어만 쓰도록 설정되어 있지만 테스트를 통과한 하드웨어 인코더가 없습니다.",
-  "transcoding.health.clockSkew": "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
-  "transcoding.health.sourceGuardUnavailable": "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
-  "transcoding.health.ffmpegTooOld": "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
-  "transcoding.health.ffmpegReleaseUnknown": "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. Scryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
+  "transcoding.health.noUsableEncoder":
+    "워커의 ffmpeg에 Scryer가 사용할 수 있는 인코더가 없습니다.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "워커가 하드웨어만 쓰도록 설정되어 있지만 테스트를 통과한 하드웨어 인코더가 없습니다.",
+  "transcoding.health.clockSkew":
+    "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
+  "transcoding.health.sourceGuardUnavailable":
+    "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
+  "transcoding.health.ffmpegTooOld":
+    "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. Scryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
   "transcoding.workers.title": "워커",
-  "transcoding.workers.help": "워커는 Scryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
+  "transcoding.workers.help":
+    "워커는 Scryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
   "transcoding.workers.empty": "등록된 워커가 없습니다.",
   "transcoding.workers.register": "워커 등록",
-  "transcoding.workers.registerHelp": "워커 이름을 정하세요. 그러면 Scryer가 연결용 토큰을 한 번만 보여 줍니다.",
+  "transcoding.workers.registerHelp":
+    "워커 이름을 정하세요. 그러면 Scryer가 연결용 토큰을 한 번만 보여 줍니다.",
   "transcoding.workers.tokenTitle": "{{name}}의 토큰",
-  "transcoding.workers.tokenHelp": "이 토큰을 워커에 전달해 연결하세요. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
-  "transcoding.workers.enrolmentHelp": "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
-  "transcoding.workers.linkNotListening": "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+  "transcoding.workers.tokenHelp":
+    "이 토큰을 워커에 전달해 연결하세요. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+  "transcoding.workers.enrolmentHelp":
+    "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+  "transcoding.workers.linkNotListening":
+    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
   "transcoding.workers.connected": "연결됨",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
@@ -14775,9 +14856,11 @@ const ko: LocaleDictionary = {
   "transcoding.workers.rename": "이름 바꾸기",
   "transcoding.workers.revoke": "해지",
   "transcoding.workers.revokeTitle": "{{name}}을(를) 해지할까요?",
-  "transcoding.workers.revokeHelp": "워커는 더 이상 연결할 수 없습니다. 제거할 때까지 이 목록에 남습니다.",
+  "transcoding.workers.revokeHelp":
+    "워커는 더 이상 연결할 수 없습니다. 제거할 때까지 이 목록에 남습니다.",
   "transcoding.workers.removeTitle": "{{name}}을(를) 제거할까요?",
-  "transcoding.workers.removeHelp": "워커가 이 목록에서 사라지며 더 이상 연결할 수 없습니다.",
+  "transcoding.workers.removeHelp":
+    "워커가 이 목록에서 사라지며 더 이상 연결할 수 없습니다.",
   "transcoding.workers.runtime": "실행 방식",
   "transcoding.workers.runtime.CONTAINER": "컨테이너",
   "transcoding.workers.runtime.NATIVE": "네이티브",
@@ -14807,23 +14890,36 @@ const ko: LocaleDictionary = {
   "transcoding.workers.standing.current": "최신",
   "transcoding.workers.standing.behind": "업데이트 가능: {{version}}",
   "transcoding.workers.standing.behindUnknown": "업데이트 가능",
-  "transcoding.workers.standing.refused": "너무 오래되어 연결할 수 없습니다. 업데이트하세요",
-  "transcoding.workers.standing.tooNew": "이 Scryer에는 너무 최신입니다. Scryer를 업데이트하세요",
+  "transcoding.workers.standing.refused":
+    "너무 오래되어 연결할 수 없습니다. 업데이트하세요",
+  "transcoding.workers.standing.tooNew":
+    "이 Scryer에는 너무 최신입니다. Scryer를 업데이트하세요",
   "transcoding.workers.standing.latestUnknown": "최신 버전 알 수 없음",
-  "transcoding.refusal.tooManyParkedJobs": "작업을 받지 않음: 이 워커가 보류된 작업을 너무 많이 가지고 있습니다. 다시 작업을 받으려면 해제하세요.",
-  "transcoding.refusal.parkedAfterFailedPasses": "작업을 받지 않음: 이 워커가 서로 다른 작업에서 패스를 연속으로 여러 번 실패했습니다. 다음 체크인 후 다시 작업을 받습니다.",
-  "transcoding.refusal.subtitleUnsupported": "이 파일에는 트랜스코딩으로 옮길 수 없는 자막 트랙이 있습니다: TTML, 텔레텍스트 또는 Scryer가 알지 못하는 형식입니다.",
-  "transcoding.notice.losesHdr10Plus": "인코딩 시 소스의 HDR10+ 동적 메타데이터가 빠지고 HDR10만 남습니다.",
-  "transcoding.notice.losesEmbeddedCaptions": "인코딩 시 소스 영상에 들어 있는 폐쇄 자막({{standards}})이 빠집니다.",
-  "transcoding.notice.coverNotCarried": "소스의 PNG 커버 이미지는 출력에 포함되지 않습니다.",
-  "transcoding.notice.interlacedSource": "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
-  "transcoding.notice.hdrColourIncomplete": "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
-  "transcoding.notice.hdrMasteringNotWritten": "이 소스에서는 인코더 {{encoder}}에 HDR 마스터링 정보나 밝기 수준 메타데이터가 전달되지 않습니다.",
-  "transcoding.refusal.parkedJobNotFound": "워커에 더 이상 이 보류된 작업이 없습니다.",
+  "transcoding.refusal.tooManyParkedJobs":
+    "작업을 받지 않음: 이 워커가 보류된 작업을 너무 많이 가지고 있습니다. 다시 작업을 받으려면 해제하세요.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "작업을 받지 않음: 이 워커가 서로 다른 작업에서 패스를 연속으로 여러 번 실패했습니다. 다음 체크인 후 다시 작업을 받습니다.",
+  "transcoding.refusal.subtitleUnsupported":
+    "이 파일에는 트랜스코딩으로 옮길 수 없는 자막 트랙이 있습니다: TTML, 텔레텍스트 또는 Scryer가 알지 못하는 형식입니다.",
+  "transcoding.notice.losesHdr10Plus":
+    "인코딩 시 소스의 HDR10+ 동적 메타데이터가 빠지고 HDR10만 남습니다.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "인코딩 시 소스 영상에 들어 있는 폐쇄 자막({{standards}})이 빠집니다.",
+  "transcoding.notice.coverNotCarried":
+    "소스의 PNG 커버 이미지는 출력에 포함되지 않습니다.",
+  "transcoding.notice.interlacedSource":
+    "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "이 소스에서는 인코더 {{encoder}}에 HDR 마스터링 정보나 밝기 수준 메타데이터가 전달되지 않습니다.",
+  "transcoding.refusal.parkedJobNotFound":
+    "워커에 더 이상 이 보류된 작업이 없습니다.",
   "transcoding.workers.parkedBadge": "보류된 작업: {{count}}",
   "transcoding.workers.parkedJobs": "보류된 작업",
   "transcoding.workers.parkedTitle": "{{name}}의 보류된 작업",
-  "transcoding.workers.parkedHelp": "워커가 같은 방식으로 계속 실패해서 이 작업들을 보류했습니다. 작업을 해제하면 다시 처리할 수 있습니다.",
+  "transcoding.workers.parkedHelp":
+    "워커가 같은 방식으로 계속 실패해서 이 작업들을 보류했습니다. 작업을 해제하면 다시 처리할 수 있습니다.",
   "transcoding.workers.parkedEmpty": "이 워커에 보류된 작업이 없습니다.",
   "transcoding.workers.parkedJob": "작업",
   "transcoding.workers.parkedJobGone": "더 이상 존재하지 않는 작업",
@@ -14833,23 +14929,31 @@ const ko: LocaleDictionary = {
   "transcoding.workers.parkedAt": "보류 시각",
   "transcoding.workers.parkedRelease": "해제",
   "transcoding.workers.parkedReleaseTitle": "이 작업을 해제할까요?",
-  "transcoding.workers.parkedReleaseHelp": "이 작업은 더 이상 {{name}}의 보류 작업으로 세지 않으며, 워커가 다시 처리할 수 있습니다.",
-  "transcoding.workers.parkedReason.panicLoop": "워커가 이 작업에서 반복해서 패닉했습니다.",
-  "transcoding.workers.parkedReason.crashLoop": "워커가 이 작업에서 반복해서 비정상 종료했습니다.",
-  "transcoding.workers.parkedReason.unknown": "이 Scryer가 알지 못하는 이유입니다.",
+  "transcoding.workers.parkedReleaseHelp":
+    "이 작업은 더 이상 {{name}}의 보류 작업으로 세지 않으며, 워커가 다시 처리할 수 있습니다.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "워커가 이 작업에서 반복해서 패닉했습니다.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "워커가 이 작업에서 반복해서 비정상 종료했습니다.",
+  "transcoding.workers.parkedReason.unknown":
+    "이 Scryer가 알지 못하는 이유입니다.",
   "transcoding.workers.capabilities": "기능",
   "transcoding.capabilities.title": "{{name}}의 기능",
-  "transcoding.capabilities.help": "이 워커의 ffmpeg와 하드웨어가 마지막 체크인에서 보고한 내용입니다.",
+  "transcoding.capabilities.help":
+    "이 워커의 ffmpeg와 하드웨어가 마지막 체크인에서 보고한 내용입니다.",
   "transcoding.capabilities.none": "이 워커는 아직 기능을 보고하지 않았습니다.",
-  "transcoding.capabilities.unavailable": "워커가 다음 ffmpeg 목록을 읽지 못했습니다: {{listings}}",
+  "transcoding.capabilities.unavailable":
+    "워커가 다음 ffmpeg 목록을 읽지 못했습니다: {{listings}}",
   "transcoding.capabilities.build": "ffmpeg 빌드",
   "transcoding.capabilities.licence": "라이선스",
   "transcoding.capabilities.compiler": "컴파일러",
   "transcoding.capabilities.libraries": "라이브러리",
-  "transcoding.capabilities.libraryBuiltLinked": "빌드 {{built}}, 실행 {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "빌드 {{built}}, 실행 {{linked}}",
   "transcoding.capabilities.configuration": "configure 플래그 ({{count}})",
   "transcoding.capabilities.videoEncoders": "비디오 인코더",
-  "transcoding.capabilities.videoEncodersEmpty": "이 ffmpeg에는 Scryer가 사용하는 비디오 인코더가 없습니다.",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "이 ffmpeg에는 Scryer가 사용하는 비디오 인코더가 없습니다.",
   "transcoding.capabilities.hardware": "하드웨어",
   "transcoding.capabilities.software": "소프트웨어",
   "transcoding.capabilities.bitDepths": "비트 심도",
@@ -14869,10 +14973,13 @@ const ko: LocaleDictionary = {
   "transcoding.capabilities.probeKind.ENCODE": "인코딩",
   "transcoding.capabilities.probeKind.DECODE": "디코딩",
   "transcoding.capabilities.probeFailure.DEVICE_MISSING": "장치를 찾지 못함",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "ffmpeg를 시작하지 못함",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg가 오류로 종료됨",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg를 시작하지 못함",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg가 오류로 종료됨",
   "transcoding.capabilities.probeFailure.TIMEOUT": "시간 초과",
-  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg가 아무것도 만들지 않음",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT":
+    "ffmpeg가 아무것도 만들지 않음",
   "transcoding.capabilities.probeFailure.UNKNOWN": "알 수 없는 이유",
   "transcoding.capabilities.hwaccels": "하드웨어 디코딩 방식",
   "transcoding.capabilities.listings": "ffmpeg 목록",
@@ -14901,99 +15008,168 @@ const ko: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "빌드 구성",
   "transcoding.capabilities.listing.UNKNOWN": "알 수 없는 목록",
   "transcoding.capabilities.vendor.virtio": "가상 GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "이 프록시를 통해 SSH 트랜스코드 호스트에 연결합니다.",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "이 프록시를 통해 활성화된 SSH 트랜스코드 호스트에 연결합니다.",
-  "error.proxyUsedByTranscodeSshHostsNamed": "SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 다른 프록시를 선택하거나 호스트를 제거하세요.",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "활성화된 SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 호스트를 끄거나 다른 프록시를 선택하세요.",
-  "transcoding.refusal.mappingTooMany": "워커나 SSH 호스트에는 저장소 매핑을 최대 {{max}}개까지 둘 수 있습니다.",
-  "transcoding.refusal.mappingPathRequired": "매핑 {{row}}, {{side}}: 경로를 입력하세요.",
-  "transcoding.refusal.mappingPathTooLong": "매핑 {{row}}, {{side}}: 경로가 {{max}}자를 넘습니다.",
-  "transcoding.refusal.mappingPathNotAbsolute": "매핑 {{row}}, {{side}}: 드라이브나 공유의 루트부터 시작하는 전체 경로를 입력하세요.",
-  "transcoding.refusal.mappingPathInvalid": "매핑 {{row}}, {{side}}: 이 경로는 매핑할 수 없습니다.",
-  "transcoding.refusal.mappingDuplicate": "매핑 {{row}}이(가) 다른 매핑이 이미 매핑한 Scryer 경로를 매핑합니다.",
-  "transcoding.refusal.sshHostNameTaken": "이 이름의 SSH 호스트가 이미 있습니다.",
-  "transcoding.refusal.sshHostNotFound": "이 SSH 호스트는 더 이상 존재하지 않습니다.",
-  "transcoding.refusal.sshHostLimitReached": "SSH 호스트는 최대 {{max}}개까지 추가할 수 있습니다.",
-  "transcoding.refusal.sshHostProxyRequired": "이 호스트에 연결할 SSH 터널 프록시를 선택하세요.",
-  "transcoding.refusal.sshHostProxyNotFound": "해당 프록시는 더 이상 존재하지 않습니다.",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "SSH 호스트는 SSH 터널 프록시를 통해 연결합니다. 프록시를 선택하세요.",
-  "transcoding.refusal.sshHostProxyDisabled": "이 호스트를 켜기 전에 프록시를 켜세요.",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "ffmpeg 같은 프로그램 이름이나 최대 {{max}}자의 전체 경로를 입력하세요.",
-  "transcoding.refusal.sshHostScratchDirRequired": "인코딩 출력을 저장할 호스트의 폴더를 입력하세요.",
-  "transcoding.refusal.sshHostScratchDirInvalid": "작업 폴더는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
-  "transcoding.refusal.sshHostProxyUnusable": "이 호스트의 프록시에 Scryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
-  "transcoding.refusal.sshHostKeyMismatch": "호스트의 SSH 키가 프록시에 고정된 키와 일치하지 않습니다.",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer가 호스트에 연결하지 못했습니다.",
-  "transcoding.refusal.sshHostAuthFailed": "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
-  "transcoding.refusal.sshHostExecRefused": "호스트가 명령 실행을 거부했습니다.",
-  "transcoding.refusal.sshHostForwardRefused": "호스트가 포트 전달을 거부했습니다.",
-  "transcoding.refusal.sshHostChannelClosed": "명령이 끝나기 전에 호스트가 닫았습니다.",
-  "transcoding.refusal.sshHostConnectionLost": "호스트와의 연결이 끊어졌습니다.",
-  "transcoding.refusal.sshHostFfmpegNotFound": "설정된 경로에서 ffmpeg를 찾을 수 없습니다.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "ffmpeg 경로는 있지만 실행할 수 없습니다.",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg가 종료 상태 {{status}}(으)로 끝났습니다.",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg가 신호 {{signal}}(으)로 중지되었습니다.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg가 버전을 알리지 않았습니다.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "테스트 명령이 {{max}}바이트를 넘게 출력했습니다.",
-  "transcoding.refusal.sshHostProbeTimedOut": "테스트가 {{seconds}}초 안에 끝나지 않았습니다.",
-  "transcoding.refusal.sshHostScratchDirMissing": "호스트에 작업 폴더가 없습니다.",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer가 호스트의 작업 폴더에 쓸 수 없습니다.",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "작업 폴더에는 %나 제어 문자를 넣을 수 없습니다.",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer가 호스트의 작업 폴더에 파일을 만들 수 있는지 확인하지 못했습니다.",
-  "transcoding.refusal.sshHostFfmpegTooOld": "호스트의 ffmpeg가 트랜스코딩에 쓰기에는 너무 오래되었거나 릴리스를 읽을 수 없습니다.",
-  "transcoding.refusal.sshHostShellUnsupported": "호스트의 로그인 셸이 테스트 명령을 깔끔하게 실행하지 못했습니다. 시작 파일이 아무것도 출력하지 않는 POSIX 셸이어야 합니다.",
-  "transcoding.refusal.sshHostOsUnsupported": "SSH 트랜스코딩은 Linux 및 기타 POSIX 호스트만 지원합니다. Windows 호스트는 아직 지원하지 않습니다.",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "호스트의 ffmpeg가 돌려보낸 출력을 Scryer가 쓰지 못해 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostRunDirUnusable": "호스트에서 작업의 실행 폴더를 열 수 없습니다.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "실행의 ffmpeg를 호스트 작업 폴더에 기록하지 못해 실행이 시작되기 전에 중지했습니다.",
-  "transcoding.refusal.sshHostRunTimedOut": "호스트의 명령이 제시간에 끝나지 않았습니다.",
-  "transcoding.refusal.sshHostAnswerUnreadable": "호스트의 명령이 Scryer가 읽을 수 없는 응답을 돌려주었습니다.",
-  "transcoding.refusal.sshHostPriorRunUnverified": "이전 실행이 기록한 ID로 아직 프로세스가 실행 중이며, Scryer는 그것이 그 실행의 ffmpeg인지 확인할 수 없습니다. 그대로 두었으며, 끝날 때까지 이 호스트에서 실행을 시작하지 않습니다.",
-  "transcoding.refusal.sshHostPriorRunStuck": "이전 실행의 ffmpeg가 호스트에서 아직 실행 중이며 중지 요청에 따르지 않았습니다.",
-  "transcoding.refusal.sshHostScratchLow": "호스트 작업 폴더의 여유 공간이 실행에 필요한 양보다 적습니다. 공간이 확보될 때까지 작업이 대기합니다.",
-  "transcoding.refusal.sshHostRunScratchFull": "실행 중 호스트 작업 폴더의 공간이 부족해져 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostRunStalled": "호스트의 ffmpeg가 너무 오랫동안 진행되지 않아 실행을 중지했습니다.",
-  "transcoding.refusal.sshHostForwardUnavailable": "호스트가 SSH 연결을 통해 소스를 읽지 못했습니다.",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "호스트의 매핑된 소스가 Scryer가 가진 파일과 달라 SSH 연결을 통해 소스를 읽었습니다.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "호스트에서 매핑된 소스를 읽을 수 없어 SSH 연결을 통해 소스를 읽었습니다.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "이 프록시를 통해 SSH 트랜스코드 호스트에 연결합니다.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "이 프록시를 통해 활성화된 SSH 트랜스코드 호스트에 연결합니다.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 다른 프록시를 선택하거나 호스트를 제거하세요.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "활성화된 SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 호스트를 끄거나 다른 프록시를 선택하세요.",
+  "transcoding.refusal.mappingTooMany":
+    "워커나 SSH 호스트에는 저장소 매핑을 최대 {{max}}개까지 둘 수 있습니다.",
+  "transcoding.refusal.mappingPathRequired":
+    "매핑 {{row}}, {{side}}: 경로를 입력하세요.",
+  "transcoding.refusal.mappingPathTooLong":
+    "매핑 {{row}}, {{side}}: 경로가 {{max}}자를 넘습니다.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "매핑 {{row}}, {{side}}: 드라이브나 공유의 루트부터 시작하는 전체 경로를 입력하세요.",
+  "transcoding.refusal.mappingPathInvalid":
+    "매핑 {{row}}, {{side}}: 이 경로는 매핑할 수 없습니다.",
+  "transcoding.refusal.mappingDuplicate":
+    "매핑 {{row}}이(가) 다른 매핑이 이미 매핑한 Scryer 경로를 매핑합니다.",
+  "transcoding.refusal.sshHostNameTaken":
+    "이 이름의 SSH 호스트가 이미 있습니다.",
+  "transcoding.refusal.sshHostNotFound":
+    "이 SSH 호스트는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.sshHostLimitReached":
+    "SSH 호스트는 최대 {{max}}개까지 추가할 수 있습니다.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "이 호스트에 연결할 SSH 터널 프록시를 선택하세요.",
+  "transcoding.refusal.sshHostProxyNotFound":
+    "해당 프록시는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 호스트는 SSH 터널 프록시를 통해 연결합니다. 프록시를 선택하세요.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "이 호스트를 켜기 전에 프록시를 켜세요.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "ffmpeg 같은 프로그램 이름이나 최대 {{max}}자의 전체 경로를 입력하세요.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "인코딩 출력을 저장할 호스트의 폴더를 입력하세요.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "작업 폴더는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "이 호스트의 프록시에 Scryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "호스트의 SSH 키가 프록시에 고정된 키와 일치하지 않습니다.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer가 호스트에 연결하지 못했습니다.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
+  "transcoding.refusal.sshHostExecRefused":
+    "호스트가 명령 실행을 거부했습니다.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "호스트가 포트 전달을 거부했습니다.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "명령이 끝나기 전에 호스트가 닫았습니다.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "호스트와의 연결이 끊어졌습니다.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "설정된 경로에서 ffmpeg를 찾을 수 없습니다.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg 경로는 있지만 실행할 수 없습니다.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg가 종료 상태 {{status}}(으)로 끝났습니다.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg가 신호 {{signal}}(으)로 중지되었습니다.",
+  "transcoding.refusal.sshHostFfmpegNoVersion":
+    "ffmpeg가 버전을 알리지 않았습니다.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "테스트 명령이 {{max}}바이트를 넘게 출력했습니다.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "테스트가 {{seconds}}초 안에 끝나지 않았습니다.",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "호스트에 작업 폴더가 없습니다.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer가 호스트의 작업 폴더에 쓸 수 없습니다.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "작업 폴더에는 %나 제어 문자를 넣을 수 없습니다.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer가 호스트의 작업 폴더에 파일을 만들 수 있는지 확인하지 못했습니다.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "호스트의 ffmpeg가 트랜스코딩에 쓰기에는 너무 오래되었거나 릴리스를 읽을 수 없습니다.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "호스트의 로그인 셸이 테스트 명령을 깔끔하게 실행하지 못했습니다. 시작 파일이 아무것도 출력하지 않는 POSIX 셸이어야 합니다.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH 트랜스코딩은 Linux 및 기타 POSIX 호스트만 지원합니다. Windows 호스트는 아직 지원하지 않습니다.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "호스트의 ffmpeg가 돌려보낸 출력을 Scryer가 쓰지 못해 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "호스트에서 작업의 실행 폴더를 열 수 없습니다.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "실행의 ffmpeg를 호스트 작업 폴더에 기록하지 못해 실행이 시작되기 전에 중지했습니다.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "호스트의 명령이 제시간에 끝나지 않았습니다.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "호스트의 명령이 Scryer가 읽을 수 없는 응답을 돌려주었습니다.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "이전 실행이 기록한 ID로 아직 프로세스가 실행 중이며, Scryer는 그것이 그 실행의 ffmpeg인지 확인할 수 없습니다. 그대로 두었으며, 끝날 때까지 이 호스트에서 실행을 시작하지 않습니다.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "이전 실행의 ffmpeg가 호스트에서 아직 실행 중이며 중지 요청에 따르지 않았습니다.",
+  "transcoding.refusal.sshHostScratchLow":
+    "호스트 작업 폴더의 여유 공간이 실행에 필요한 양보다 적습니다. 공간이 확보될 때까지 작업이 대기합니다.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "실행 중 호스트 작업 폴더의 공간이 부족해져 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostRunStalled":
+    "호스트의 ffmpeg가 너무 오랫동안 진행되지 않아 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "호스트가 SSH 연결을 통해 소스를 읽지 못했습니다.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "호스트의 매핑된 소스가 Scryer가 가진 파일과 달라 SSH 연결을 통해 소스를 읽었습니다.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "호스트에서 매핑된 소스를 읽을 수 없어 SSH 연결을 통해 소스를 읽었습니다.",
   "transcoding.mappings.open": "저장소 매핑",
   "transcoding.mappings.title": "{{name}}의 저장소 매핑",
-  "transcoding.mappings.help": "이 컴퓨터에 Scryer의 미디어 저장소가 마운트되어 있다면, Scryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
-  "transcoding.mappings.checkHelp": "매핑된 파일을 사용하기 전에 컴퓨터가 Scryer에 있는 것과 같은 파일인지 확인합니다. 다르거나 읽을 수 없으면 파일을 연결을 통해 보냅니다.",
-  "transcoding.mappings.empty": "저장소 매핑이 없습니다. 파일은 연결을 통해 보냅니다.",
+  "transcoding.mappings.help":
+    "이 컴퓨터에 Scryer의 미디어 저장소가 마운트되어 있다면, Scryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
+  "transcoding.mappings.checkHelp":
+    "매핑된 파일을 사용하기 전에 컴퓨터가 Scryer에 있는 것과 같은 파일인지 확인합니다. 다르거나 읽을 수 없으면 파일을 연결을 통해 보냅니다.",
+  "transcoding.mappings.empty":
+    "저장소 매핑이 없습니다. 파일은 연결을 통해 보냅니다.",
   "transcoding.mappings.add": "매핑 추가",
   "transcoding.mappings.removeRow": "매핑 {{row}} 제거",
   "transcoding.mappings.scryerPath": "Scryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
   "transcoding.sshHosts.title": "SSH 호스트",
-  "transcoding.sshHosts.help": "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
+  "transcoding.sshHosts.help":
+    "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
   "transcoding.sshHosts.add": "SSH 호스트 추가",
   "transcoding.sshHosts.edit": "SSH 호스트 편집",
   "transcoding.sshHosts.empty": "추가된 SSH 호스트가 없습니다.",
-  "transcoding.sshHosts.noProxies": "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
+  "transcoding.sshHosts.noProxies":
+    "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
   "transcoding.sshHosts.openProxies": "프록시 설정",
   "transcoding.sshHosts.enabledFor": "{{name}} 사용",
   "transcoding.sshHosts.through": "{{proxy}} 경유",
   "transcoding.sshHosts.proxyMissing": "더 이상 존재하지 않는 프록시",
-  "transcoding.sshHosts.proxyMissingHelp": "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
-  "transcoding.sshHosts.proxyOffHelp": "이 호스트의 프록시가 꺼져 있어 호스트를 사용하지 않습니다.",
-  "transcoding.sshHosts.dialogHelp": "Scryer는 프록시의 사용자, 키, 고정된 호스트 키로 연결합니다.",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "이 호스트의 프록시가 꺼져 있어 호스트를 사용하지 않습니다.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer는 프록시의 사용자, 키, 고정된 호스트 키로 연결합니다.",
   "transcoding.sshHosts.proxy": "SSH 터널 프록시",
   "transcoding.sshHosts.proxyPlaceholder": "프록시 선택",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (꺼짐)",
   "transcoding.sshHosts.proxyHelp": "SSH 터널 프록시만 표시됩니다.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 경로",
-  "transcoding.sshHosts.ffmpegPathHelp": "호스트 PATH에 있는 프로그램 이름 또는 전체 경로입니다. ffmpeg를 쓰려면 비워 두세요.",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "호스트 PATH에 있는 프로그램 이름 또는 전체 경로입니다. ffmpeg를 쓰려면 비워 두세요.",
   "transcoding.sshHosts.scratchDir": "작업 폴더",
-  "transcoding.sshHosts.scratchDirHelp": "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
+  "transcoding.sshHosts.scratchDirHelp":
+    "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
-  "transcoding.sshHosts.removeHelp": "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
+  "transcoding.sshHosts.removeHelp":
+    "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
   "transcoding.sshHosts.test": "테스트",
-  "transcoding.sshHosts.capabilitiesHelp": "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
   "transcoding.sshHosts.neverTested": "아직 테스트하지 않았습니다.",
-  "transcoding.sshHosts.lastTestPassed": "마지막 테스트 통과 {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "마지막 테스트 실패 {{time}}: {{problem}}",
+  "transcoding.sshHosts.lastTestPassed":
+    "마지막 테스트 통과 {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "마지막 테스트 실패 {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "작업 폴더를 확인할 수 없었습니다.",
 };
 

@@ -16,8 +16,12 @@ use crate::{ArrFileEvidence, MediaFileAnalysis, TitleMediaFile};
 /// How a media file came to be produced from another file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaFileSourceKind {
-    /// An encode Scryer ran from a transcode profile.
+    /// An encode Scryer ran from a transcode profile, placed in its
+    /// original's stead.
     Transcode,
+    /// An encode Scryer ran from a transcode profile, placed beside the
+    /// original it was made from, which stays.
+    KeptTranscode,
     /// A file a library scan found replaced in place by an encode Scryer did
     /// not run: the same path, a different size and video codec, and the same
     /// duration.
@@ -25,12 +29,13 @@ pub enum MediaFileSourceKind {
 }
 
 impl MediaFileSourceKind {
-    pub const ALL: [Self; 2] = [Self::Transcode, Self::ExternalEncode];
+    pub const ALL: [Self; 3] = [Self::Transcode, Self::KeptTranscode, Self::ExternalEncode];
 
     /// The stored token. A stored token is a durable contract.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Transcode => "transcode",
+            Self::KeptTranscode => "kept_transcode",
             Self::ExternalEncode => "external_encode",
         }
     }
@@ -184,16 +189,22 @@ impl MediaFileSource {
     /// `original` recorded as the source of a transcode Scryer ran and placed
     /// as the media file `transcode_id`. An original that is itself an encode
     /// passes on its own source, so a chain stays judged by the first file.
-    pub fn transcode_of(
+    pub(crate) fn transcode_of(
         original: &TitleMediaFile,
         transcode_id: &str,
         job: &crate::transcoding::jobs::PlacementRequest,
+        original_kept: bool,
         recorded_at: DateTime<Utc>,
     ) -> Self {
         let carried = original.source.is_some();
+        let kind = if original_kept {
+            MediaFileSourceKind::KeptTranscode
+        } else {
+            MediaFileSourceKind::Transcode
+        };
         Self {
             media_file_id: transcode_id.to_string(),
-            facts: MediaFileSourceFacts::of(original, MediaFileSourceKind::Transcode),
+            facts: MediaFileSourceFacts::of(original, kind),
             content_hashes: if carried {
                 None
             } else {

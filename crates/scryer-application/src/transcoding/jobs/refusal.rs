@@ -104,6 +104,12 @@ pub const OUTPUT_REJECTED: &str = "TRANSCODE_JOB_OUTPUT_REJECTED";
 /// The verified output could not be placed in the library; the original
 /// was left as it was.
 pub const PLACEMENT_FAILED: &str = "TRANSCODE_JOB_PLACEMENT_FAILED";
+/// The path the transcode would be placed at holds another file; nothing
+/// was overwritten and the original was left as it was.
+pub const DESTINATION_TAKEN: &str = "TRANSCODE_JOB_DESTINATION_TAKEN";
+/// The quality profile names the transcode profile but holds no readable
+/// keep or delete choice; the original was left as it was.
+pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -147,6 +153,8 @@ pub const ALL: &[&str] = &[
     NOT_WORTH_ENCODING,
     OUTPUT_REJECTED,
     PLACEMENT_FAILED,
+    DESTINATION_TAKEN,
+    ORIGINAL_NOT_CHOSEN,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -192,6 +200,8 @@ pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 
 /// The import check's code for a rejected output.
+/// With [`DESTINATION_TAKEN`]: the library path another file holds.
+pub const DESTINATION_FACT: &str = "destination";
 pub const IMPORT_REASON_FACT: &str = "importReason";
 /// The media file a placed transcode became.
 pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
@@ -226,6 +236,7 @@ pub const ALL_FACTS: &[&str] = &[
     AVAILABLE_BYTES_FACT,
     REQUIRED_BYTES_FACT,
     IMPORT_REASON_FACT,
+    DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,
     ORIGINAL_FACT,
 ];

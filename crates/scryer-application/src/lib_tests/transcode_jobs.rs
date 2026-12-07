@@ -1890,6 +1890,100 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
     }
 }
 
+/// A join that always succeeds with a fixed file.
+struct JoiningAssembler;
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for JoiningAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        std::fs::write(&request.output, b"synthetic joined").expect("joined");
+        Ok(crate::transcoding::jobs::AssembledFile {
+            size: 16,
+            blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
+    use crate::transcoding::jobs::ProofGate;
+
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_assembler = Arc::new(JoiningAssembler);
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let gate = Arc::new(ProofGate::default());
+    f.app.hold_transcode_placements(gate.clone());
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
+        let path = scratch.path().join(name);
+        std::fs::write(&path, b"synthetic piece").expect("written");
+        f.app
+            .record_transcode_piece(
+                &worker,
+                &job.id,
+                TranscodePiece {
+                    run: 1,
+                    segment,
+                    path: path.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: 7,
+                },
+            )
+            .await
+            .expect("recorded");
+    }
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+    tokio::time::timeout(std::time::Duration::from_secs(60), gate.entered.acquire())
+        .await
+        .expect("placement began")
+        .expect("gate open")
+        .forget();
+
+    let refused = f
+        .app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect_err("a placing job is not cancelled");
+    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    f.app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("the run's cancel hook");
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Assembling);
+
+    gate.release.add_permits(1);
+    let ended = wait_for("the placement to end", || async {
+        let job = f.job(&job.id).await;
+        (!job.state.is_open()).then_some(job)
+    })
+    .await;
+    // The synthetic file has no catalog row to place against: the job fails
+    // with its own code, never as cancelled.
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_ne!(ended.reason, None);
+}
+
 #[tokio::test]
 async fn a_running_job_notes_and_clears_a_wait_for_scratch_space() {
     let mut f = fixture();

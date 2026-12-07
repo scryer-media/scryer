@@ -645,10 +645,8 @@ pub struct QualityProfileTranscodingPayload {
     quality_profile_id: ID,
     /// The transcode profile it names.
     transcode_profile_id: ID,
-    /// What is to happen to the original. Null for a choice saved before
-    /// keep or delete had to be chosen: the original is kept, and the
-    /// quality profile needs a choice.
-    original: Option<TranscodeOriginalValue>,
+    /// What is to happen to the original.
+    original: TranscodeOriginalValue,
 }
 
 impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayload {
@@ -656,7 +654,7 @@ impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayloa
         Self {
             quality_profile_id: ID(value.quality_profile_id),
             transcode_profile_id: ID(value.transcode_profile_id),
-            original: value.original.map(Into::into),
+            original: value.original.into(),
         }
     }
 }

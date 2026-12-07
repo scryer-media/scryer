@@ -117,7 +117,7 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .expect("stored")
         .expect("a choice");
     assert_eq!(stored.transcode_profile_id, profile.id);
-    assert_eq!(stored.original, Some(TranscodeOriginal::Delete));
+    assert_eq!(stored.original, TranscodeOriginal::Delete);
     assert!(stored.removes_original());
     assert_eq!(
         app.list_quality_profile_transcodings(&admin)

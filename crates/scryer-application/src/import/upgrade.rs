@@ -1485,6 +1485,11 @@ async fn prepare_replacement_before_old_removal(
         release_listing_json: prepared.release_listing_json.clone(),
         // The replacement is kept for the profile of the file it replaces.
         profile_slot: existing_file.profile_slot.clone(),
+        // Only the operator promotes a file. The new file is additional
+        // until it replaces the existing one: the swap hands it that file's
+        // role in the same transaction, and a file placed beside the
+        // existing one stays additional.
+        role: crate::MediaFileRole::Additional,
         ..Default::default()
     };
     let persistence = match file_result
@@ -1605,24 +1610,35 @@ pub(crate) async fn place_beside_original(
         None,
     )
     .await?;
-    for episode_id in target_episode_ids {
-        if let Err(error) = app
-            .services
-            .library
-            .media_files
-            .link_file_to_episode(&replacement.new_file_id, episode_id)
-            .await
-        {
-            rollback_new_replacement(
-                app,
-                &replacement.new_file_id,
-                &replacement.import_path,
-                replacement.reused_existing,
-                replacement.destination_created,
-            )
-            .await;
-            return Err(error);
-        }
+    // The import linked every target episode when it claimed the
+    // destination, in that one transaction, as it does for an upgrade.
+    // The import's own announcement of a new library file: media servers
+    // refresh and the title's file facts are re-read from it, exactly as
+    // after an import. The file is placed either way.
+    let dest_string = path_to_stored_string(dest_path);
+    let event = new_title_domain_event(
+        DomainEventActor::from(&scryer_domain::User::system_execution_actor()),
+        title,
+        DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
+            title: title_context_snapshot(title),
+            media_updates: vec![created_media_update(dest_string.clone())],
+            imported_count: 1,
+            import_id: Some(import_id.to_string()),
+            source_system: None,
+            source_ref: None,
+            source_title: original.scene_name.clone(),
+            source_path: Some(path_to_stored_string(source_path)),
+            dest_path: Some(dest_string.clone()),
+            quality: prepared.parsed.quality.clone(),
+            episode_ids: target_episode_ids.to_vec(),
+            size_bytes: Some(replacement.new_size_bytes),
+            upgrade: false,
+            file_placements: vec![replacement.placement.clone()],
+            profile_slot: original.profile_slot.clone(),
+        }),
+    );
+    if let Err(error) = app.append_domain_event(event).await {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "a file placed beside its original could not be announced");
     }
     Ok(PlacedBesideOriginal {
         new_file_id: replacement.new_file_id,

@@ -98,8 +98,7 @@ export type TranscodeProfile = {
 export type QualityProfileTranscoding = {
   qualityProfileId: string;
   transcodeProfileId: string;
-  /** Null for a choice saved before keep or delete had to be chosen. */
-  original: TranscodeOriginal | null;
+  original: TranscodeOriginal;
 };
 
 export type TranscodeWindow = {
@@ -201,13 +200,7 @@ export type TranscodeWorkerParkedJob = {
 };
 
 export type TranscodeWorkerHardwareFamily =
-  | "VAAPI"
-  | "QSV"
-  | "NVENC"
-  | "VIDEOTOOLBOX"
-  | "VULKAN"
-  | "AMF"
-  | "UNKNOWN";
+  "VAAPI" | "QSV" | "NVENC" | "VIDEOTOOLBOX" | "VULKAN" | "AMF" | "UNKNOWN";
 
 export type TranscodeWorkerFfmpegLicence =
   | "LGPL21_OR_LATER"

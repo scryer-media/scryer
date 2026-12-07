@@ -34,7 +34,9 @@ use tokio::sync::Mutex;
 
 pub(crate) use place::PlacementRequest;
 #[cfg(test)]
-pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
+pub(crate) use place::{
+    PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
+};
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;

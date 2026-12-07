@@ -2017,7 +2017,8 @@ const ru: LocaleDictionary = {
   "activity.jobs": "Задания",
   "activity.jobs.running": "Выполняются сейчас",
   "activity.jobs.noRunning": "Нет выполняющихся заданий.",
-  "activity.jobs.noHistory": "Нет завершённых запусков, подходящих под эти фильтры.",
+  "activity.jobs.noHistory":
+    "Нет завершённых запусков, подходящих под эти фильтры.",
   "activity.jobs.runsInScryer": "Выполняется в Scryer",
   "activity.jobs.runsOnWorker": "Выполняется на {{worker}}",
   "activity.jobs.finishesAt": "Ожидаемое завершение {{value}}",
@@ -2082,8 +2083,10 @@ const ru: LocaleDictionary = {
   "activity.jobs.refusal.notPausable": "Это задание нельзя приостановить.",
   "activity.jobs.refusal.notPaused": "Это задание не приостановлено.",
   "activity.jobs.refusal.cancelRequested": "Это задание уже отменяется.",
-  "activity.jobs.refusal.controlDenied": "Изменить это задание может только тот, кто его запустил, или администратор.",
-  "activity.jobs.refusal.sharedCancelDenied": "Это задание выполняется для всех пользователей, поэтому отменить его может только администратор.",
+  "activity.jobs.refusal.controlDenied":
+    "Изменить это задание может только тот, кто его запустил, или администратор.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Это задание выполняется для всех пользователей, поэтому отменить его может только администратор.",
   "activity.jobs.outcome.cancelled": "Отменено",
   "activity.jobs.outcome.abandoned": "Остановлено без сообщения о результате",
   "activity.jobs.queuePosition": "№ {{position}} в очереди · {{reason}}",
@@ -2122,16 +2125,32 @@ const ru: LocaleDictionary = {
     "Ожидает свободного обработчика.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Ожидает обработчик с кодировщиком профиля.",
-  "transcoding.job.reason.waitingForTenBitEncoder": "Ожидает обработчик, чей кодировщик записывает 10-битное видео.",
-  "transcoding.job.reason.waitingForNewerWorker": "Ожидает обработчик, достаточно новый для этой задачи.",
-  "transcoding.job.reason.attachmentsLost": "В закодированном файле нет вложений, которые есть в источнике.",
-  "transcoding.job.reason.guardBitDepth": "Кодировщик не может записать битовую глубину профиля для этого источника.",
-  "transcoding.job.reason.guardFilter": "В ffmpeg обработчика нет фильтра, нужного для кодирования.",
-  "transcoding.job.reason.guardSubtitle": "ffmpeg рабочего узла не может преобразовать дорожку субтитров, нужную для кодирования.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "Ожидает обработчик, чей кодировщик записывает 10-битное видео.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "Ожидает обработчик, достаточно новый для этой задачи.",
+  "transcoding.job.reason.attachmentsLost":
+    "В закодированном файле нет вложений, которые есть в источнике.",
+  "transcoding.job.reason.guardBitDepth":
+    "Кодировщик не может записать битовую глубину профиля для этого источника.",
+  "transcoding.job.reason.guardFilter":
+    "В ffmpeg обработчика нет фильтра, нужного для кодирования.",
+  "transcoding.job.reason.guardSubtitle":
+    "ffmpeg рабочего узла не может преобразовать дорожку субтитров, нужную для кодирования.",
   "transcoding.job.reason.waitingInQueue":
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Ожидает повторного подключения своего обработчика.",
+  "transcoding.job.reason.notWorthEncoding":
+    "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.outputRejected":
+    "Перекодированный файл не прошёл проверку, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.placementFailed":
+    "Не удалось поместить перекодированный файл в библиотеку. Оригинал остался без изменений.",
+  "transcoding.job.reason.destinationTaken":
+    "На месте перекодированного файла уже находится другой файл. Ничего не перезаписано.",
+  "transcoding.job.reason.originalNotChosen":
+    "В профиле качества не выбрано, сохранять или удалять оригинал, поэтому оригинал остался без изменений.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",
@@ -15102,51 +15121,66 @@ const ru: LocaleDictionary = {
   "notifications.recent": "Недавние",
   "notifications.clearAll": "Очистить всё",
   "transcoding.title": "Перекодирование",
-  "transcoding.unavailable": "Перекодирование доступно, когда включены экспериментальные функции.",
-  "transcoding.previewNotice": "Перекодирование находится в режиме предварительного просмотра. Эти настройки сохраняются, но пока ничто не преобразует и не удаляет файлы.",
+  "transcoding.unavailable":
+    "Перекодирование доступно, когда включены экспериментальные функции.",
+  "transcoding.previewNotice":
+    "Перекодирование находится в режиме предварительного просмотра. Эти настройки сохраняются, но пока ничто не преобразует и не удаляет файлы.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
   "transcoding.settings.addWindow": "Добавить окно",
   "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
-  "transcoding.settings.allowedUntil": "Перекодирование разрешено сейчас, до {{time}}.",
-  "transcoding.settings.blockedOutsideWindow": "Сейчас перекодирование вне расписания.",
+  "transcoding.settings.allowedUntil":
+    "Перекодирование разрешено сейчас, до {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "Сейчас перекодирование вне расписания.",
   "transcoding.settings.blockedPaused": "Перекодирование приостановлено.",
-  "transcoding.settings.blockedUntil": "Перекодирование вне расписания до {{time}}.",
-  "transcoding.settings.noWindows": "Окон нет: перекодирование разрешено в любое время.",
+  "transcoding.settings.blockedUntil":
+    "Перекодирование вне расписания до {{time}}.",
+  "transcoding.settings.noWindows":
+    "Окон нет: перекодирование разрешено в любое время.",
   "transcoding.settings.paused": "Приостановить перекодирование",
-  "transcoding.settings.pausedHelp": "Выполняющиеся кодирования приостанавливаются, а ожидающие ждут, пока вы не выключите этот параметр.",
+  "transcoding.settings.pausedHelp":
+    "Выполняющиеся кодирования приостанавливаются, а ожидающие ждут, пока вы не выключите этот параметр.",
   "transcoding.settings.removeWindow": "Удалить окно",
   "transcoding.settings.saved": "Настройки перекодирования сохранены.",
   "transcoding.settings.schedule": "Расписание",
-  "transcoding.settings.scheduleHelp": "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
+  "transcoding.settings.scheduleHelp":
+    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
   "transcoding.settings.windowEnd": "Конец",
-  "transcoding.settings.windowHelp": "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают весь день.",
+  "transcoding.settings.windowHelp":
+    "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают весь день.",
   "transcoding.settings.windowStart": "Начало",
   "transcoding.profile.audio": "Аудио",
   "transcoding.profile.audioCopied": "Аудио копируется без изменений.",
-  "transcoding.profile.deleteHelp": "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
+  "transcoding.profile.deleteHelp":
+    "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
   "transcoding.profile.deleteTitle": "Удалить {{name}}?",
   "transcoding.profile.edit": "Изменить",
   "transcoding.profile.empty": "Профилей перекодирования пока нет.",
-  "transcoding.profile.intro": "Профиль перекодирования задаёт, как преобразовать файл. Чтобы использовать его, выберите его в профиле качества.",
-  "transcoding.profile.mkvNote": "Результаты кодирования записываются в файлы MKV.",
+  "transcoding.profile.intro":
+    "Профиль перекодирования задаёт, как преобразовать файл. Чтобы использовать его, выберите его в профиле качества.",
+  "transcoding.profile.mkvNote":
+    "Результаты кодирования записываются в файлы MKV.",
   "transcoding.profile.new": "Новый профиль",
   "transcoding.profile.notWholeNumber": "{{field}}: нужно целое число.",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео копируется без изменений.",
-  "transcoding.qualityProfile.help": "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
-  "transcoding.qualityProfile.noProfiles": "Профилей перекодирования пока нет. Создайте профиль в разделе «Автоматизация», «Перекодирование».",
+  "transcoding.qualityProfile.help":
+    "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
+  "transcoding.qualityProfile.noProfiles":
+    "Профилей перекодирования пока нет. Создайте профиль в разделе «Автоматизация», «Перекодирование».",
   "transcoding.qualityProfile.noTranscode": "Не перекодировать",
   "transcoding.qualityProfile.original": "Исходный файл",
-  "transcoding.qualityProfile.originalNeeded": "Выберите, сохранять исходный файл или удалять. Пока вы не выбрали, он сохраняется.",
   "transcoding.original.placeholder": "Выберите: сохранить или удалить",
   "transcoding.qualityProfile.profile": "Профиль перекодирования",
   "transcoding.qualityProfile.saved": "Выбор перекодирования сохранён.",
   "transcoding.original.KEEP": "Сохранить исходный",
   "transcoding.original.DELETE": "Удалить исходный",
-  "transcoding.originalHelp.KEEP": "Исходный файл сохраняется после того, как его закодированная версия попадёт в библиотеку.",
-  "transcoding.originalHelp.DELETE": "Как только закодированная версия проверена и попала в библиотеку, исходный файл удаляется — в корзину, если она включена.",
+  "transcoding.originalHelp.KEEP":
+    "Исходный файл сохраняется после того, как его закодированная версия попадёт в библиотеку.",
+  "transcoding.originalHelp.DELETE":
+    "Как только закодированная версия проверена и попала в библиотеку, исходный файл удаляется — в корзину, если она включена.",
   "transcoding.mediaInfo.sectionSource": "Источник кодирования",
   "transcoding.mediaInfo.kind": "Создано",
   "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в Scryer",
@@ -15171,21 +15205,31 @@ const ru: LocaleDictionary = {
   "transcoding.field.qualityScale": "Качество (от 1 до 10)",
   "transcoding.field.rav1e": "Настройки rav1e",
   "transcoding.field.resolution": "Разрешение",
-  "transcoding.help.effort": "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
-  "transcoding.help.expertBlank": "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
-  "transcoding.help.qualityScale": "10 — наивысшее качество и самый большой файл.",
-  "transcoding.help.resolution": "«Как в источнике» сохраняет исходный размер кадра.",
-  "transcoding.help.simpleVideo": "На уровне «Простой» HDR обрабатывается автоматически, а глубину цвета, усилие и оборудование выбирает Scryer.",
+  "transcoding.help.effort":
+    "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
+  "transcoding.help.expertBlank":
+    "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
+  "transcoding.help.qualityScale":
+    "10 — наивысшее качество и самый большой файл.",
+  "transcoding.help.resolution":
+    "«Как в источнике» сохраняет исходный размер кадра.",
+  "transcoding.help.simpleVideo":
+    "На уровне «Простой» HDR обрабатывается автоматически, а глубину цвета, усилие и оборудование выбирает Scryer.",
   "transcoding.encoder.REMOTE_WORKER": "Удалённый обработчик",
   "transcoding.encoder.IN_SCRYER": "В Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER": "Обработчик на другой машине кодирует через ffmpeg и использует аппаратные кодировщики, если они есть.",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer сам кодирует в AV1 на машине, где он работает.",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "Обработчик на другой машине кодирует через ffmpeg и использует аппаратные кодировщики, если они есть.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer сам кодирует в AV1 на машине, где он работает.",
   "transcoding.level.SIMPLE": "Простой",
   "transcoding.level.INTERMEDIATE": "Средний",
   "transcoding.level.EXPERT": "Эксперт",
-  "transcoding.levelHelp.SIMPLE": "Выберите пресет качества, остальное выберет Scryer.",
-  "transcoding.levelHelp.INTERMEDIATE": "Задайте качество от 1 до 10 и выберите HDR, глубину цвета, усилие и оборудование.",
-  "transcoding.levelHelp.EXPERT": "Всё из уровня «Средний», плюс собственные настройки кодировщика.",
+  "transcoding.levelHelp.SIMPLE":
+    "Выберите пресет качества, остальное выберет Scryer.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета, усилие и оборудование.",
+  "transcoding.levelHelp.EXPERT":
+    "Всё из уровня «Средний», плюс собственные настройки кодировщика.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Как в источнике",
@@ -15199,7 +15243,8 @@ const ru: LocaleDictionary = {
   "transcoding.hdr.AUTOMATIC": "Автоматически",
   "transcoding.hdr.TO_SDR": "Преобразовать в SDR",
   "transcoding.hdr.KEEP": "Сохранить HDR",
-  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "Сохранить HDR, убрать Dolby Vision",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "Сохранить HDR, убрать Dolby Vision",
   "transcoding.bitDepth.TEN": "10 бит",
   "transcoding.bitDepth.EIGHT": "8 бит",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Как в источнике",
@@ -15219,7 +15264,8 @@ const ru: LocaleDictionary = {
   "transcoding.lossless.KEEP": "Сохранить дорожки без потерь",
   "transcoding.lossless.CONVERT": "Преобразовать дорожки без потерь",
   "transcoding.audioLanguages.ALL": "Все языки",
-  "transcoding.audioLanguages.ORIGINAL_AND_USER": "Оригинальный и предпочитаемые языки",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER":
+    "Оригинальный и предпочитаемые языки",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуальная",
   "transcoding.expert.encoder": "Кодировщик",
@@ -15244,53 +15290,85 @@ const ru: LocaleDictionary = {
   "transcoding.expert.speed": "Скорость",
   "transcoding.expert.quantizer": "Квантователь",
   "transcoding.expert.tiles": "Тайлы",
-  "transcoding.expert.minKeyframeInterval": "Минимальный интервал ключевых кадров",
-  "transcoding.expert.maxKeyframeInterval": "Максимальный интервал ключевых кадров",
+  "transcoding.expert.minKeyframeInterval":
+    "Минимальный интервал ключевых кадров",
+  "transcoding.expert.maxKeyframeInterval":
+    "Максимальный интервал ключевых кадров",
   "transcoding.expert.lowLatency": "Низкая задержка",
   "transcoding.expert.encoderDefault": "По умолчанию кодировщика",
-  "transcoding.refusal.audioBitrateNotOffered": "Такой битрейт аудио недоступен.",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "Эти экспертные настройки относятся к другому кодировщику.",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Такой битрейт аудио недоступен.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "Эти экспертные настройки относятся к другому кодировщику.",
   "transcoding.refusal.expertValueInvalid": "Значение {{field}} недопустимо.",
-  "transcoding.refusal.formatNotOffered": "Этот формат недоступен для данного кодировщика.",
-  "transcoding.refusal.hardwareNotOffered": "Такой выбор оборудования недоступен для данного кодировщика.",
+  "transcoding.refusal.formatNotOffered":
+    "Этот формат недоступен для данного кодировщика.",
+  "transcoding.refusal.hardwareNotOffered":
+    "Такой выбор оборудования недоступен для данного кодировщика.",
   "transcoding.refusal.nameRequired": "Введите имя.",
   "transcoding.refusal.nameTooLong": "Имя слишком длинное.",
-  "transcoding.refusal.nothingToConvert": "Включите видео или аудио: профиль должен что-то преобразовывать.",
-  "transcoding.refusal.profileInUse": "Этот профиль перекодирования используется профилем качества. Сначала снимите этот выбор.",
-  "transcoding.refusal.profileNameTaken": "Профиль перекодирования с таким именем уже существует.",
-  "transcoding.refusal.profileNotFound": "Этот профиль перекодирования больше не существует.",
+  "transcoding.refusal.nothingToConvert":
+    "Включите видео или аудио: профиль должен что-то преобразовывать.",
+  "transcoding.refusal.profileInUse":
+    "Этот профиль перекодирования используется профилем качества. Сначала снимите этот выбор.",
+  "transcoding.refusal.profileNameTaken":
+    "Профиль перекодирования с таким именем уже существует.",
+  "transcoding.refusal.profileNotFound":
+    "Этот профиль перекодирования больше не существует.",
   "transcoding.refusal.qualityOutOfRange": "Качество должно быть от 1 до 10.",
-  "transcoding.refusal.qualityProfileNotFound": "Этот профиль качества больше не существует.",
-  "transcoding.refusal.qualityProfileNotSaved": "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
-  "transcoding.refusal.originalNotChosen": "Выберите, сохранять исходный файл или удалять.",
-  "transcoding.refusal.settingNotAtLevel": "{{field}}: недоступно на этом уровне.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Этот профиль качества больше не существует.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
+  "transcoding.refusal.originalNotChosen":
+    "Выберите, сохранять исходный файл или удалять.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}}: недоступно на этом уровне.",
   "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
-  "transcoding.refusal.tooManyWindows": "В расписании может быть не более {{max}} окон.",
+  "transcoding.refusal.tooManyWindows":
+    "В расписании может быть не более {{max}} окон.",
   "transcoding.refusal.unnamedSetting": "Параметр",
-  "transcoding.refusal.windowTimeInvalid": "У окна {{window}} недопустимое время начала или конца.",
-  "transcoding.refusal.windowWithoutDays": "Для окна {{window}} не выбраны дни.",
+  "transcoding.refusal.windowTimeInvalid":
+    "У окна {{window}} недопустимое время начала или конца.",
+  "transcoding.refusal.windowWithoutDays":
+    "Для окна {{window}} не выбраны дни.",
   "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
-  "transcoding.refusal.workerLimitReached": "Можно зарегистрировать не более {{max}} обработчиков.",
-  "transcoding.refusal.workerNameTaken": "Обработчик с таким именем уже существует.",
+  "transcoding.refusal.workerLimitReached":
+    "Можно зарегистрировать не более {{max}} обработчиков.",
+  "transcoding.refusal.workerNameTaken":
+    "Обработчик с таким именем уже существует.",
   "transcoding.refusal.workerNotFound": "Этот обработчик больше не существует.",
-  "transcoding.health.scratchNotWritable": "Рабочая папка не прошла проверку записи.",
-  "transcoding.health.scratchBelowFloor": "В рабочей папке меньше свободного места, чем нужно обработчику.",
+  "transcoding.health.scratchNotWritable":
+    "Рабочая папка не прошла проверку записи.",
+  "transcoding.health.scratchBelowFloor":
+    "В рабочей папке меньше свободного места, чем нужно обработчику.",
   "transcoding.health.ffmpegMissing": "ffmpeg не найден.",
-  "transcoding.health.noUsableEncoder": "ffmpeg обработчика не предлагает ни одного кодировщика, который может использовать Scryer.",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "Обработчик настроен только на аппаратное кодирование, но ни один аппаратный кодировщик не прошёл проверку.",
-  "transcoding.health.clockSkew": "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
-  "transcoding.health.sourceGuardUnavailable": "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
-  "transcoding.health.ffmpegTooOld": "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
-  "transcoding.health.ffmpegReleaseUnknown": "ffmpeg обработчика не сообщает номер версии. Scryer нужен ffmpeg {{minimum}} или новее, поэтому обработчик не получает заданий.",
+  "transcoding.health.noUsableEncoder":
+    "ffmpeg обработчика не предлагает ни одного кодировщика, который может использовать Scryer.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "Обработчик настроен только на аппаратное кодирование, но ни один аппаратный кодировщик не прошёл проверку.",
+  "transcoding.health.clockSkew":
+    "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
+  "transcoding.health.sourceGuardUnavailable":
+    "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
+  "transcoding.health.ffmpegTooOld":
+    "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ffmpeg обработчика не сообщает номер версии. Scryer нужен ffmpeg {{minimum}} или новее, поэтому обработчик не получает заданий.",
   "transcoding.workers.title": "Обработчики",
-  "transcoding.workers.help": "Обработчик — это машина, выполняющая кодирование ffmpeg для Scryer. Зарегистрируйте его здесь, затем передайте ему токен.",
+  "transcoding.workers.help":
+    "Обработчик — это машина, выполняющая кодирование ffmpeg для Scryer. Зарегистрируйте его здесь, затем передайте ему токен.",
   "transcoding.workers.empty": "Нет зарегистрированных обработчиков.",
   "transcoding.workers.register": "Зарегистрировать обработчик",
-  "transcoding.workers.registerHelp": "Назовите обработчик. Затем Scryer один раз покажет токен для его подключения.",
+  "transcoding.workers.registerHelp":
+    "Назовите обработчик. Затем Scryer один раз покажет токен для его подключения.",
   "transcoding.workers.tokenTitle": "Токен для {{name}}",
-  "transcoding.workers.tokenHelp": "Передайте этот токен обработчику для подключения. Он показан только сейчас, действует один раз и истекает, если не использован.",
-  "transcoding.workers.enrolmentHelp": "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
-  "transcoding.workers.linkNotListening": "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
+  "transcoding.workers.tokenHelp":
+    "Передайте этот токен обработчику для подключения. Он показан только сейчас, действует один раз и истекает, если не использован.",
+  "transcoding.workers.enrolmentHelp":
+    "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
+  "transcoding.workers.linkNotListening":
+    "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
   "transcoding.workers.connected": "Подключён",
   "transcoding.workers.disconnected": "Не подключён",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
@@ -15301,9 +15379,11 @@ const ru: LocaleDictionary = {
   "transcoding.workers.rename": "Переименовать",
   "transcoding.workers.revoke": "Отозвать",
   "transcoding.workers.revokeTitle": "Отозвать {{name}}?",
-  "transcoding.workers.revokeHelp": "Обработчик больше не сможет подключаться. Он останется в этом списке, пока вы его не удалите.",
+  "transcoding.workers.revokeHelp":
+    "Обработчик больше не сможет подключаться. Он останется в этом списке, пока вы его не удалите.",
   "transcoding.workers.removeTitle": "Удалить {{name}}?",
-  "transcoding.workers.removeHelp": "Обработчик исчезнет из этого списка и больше не сможет подключаться.",
+  "transcoding.workers.removeHelp":
+    "Обработчик исчезнет из этого списка и больше не сможет подключаться.",
   "transcoding.workers.runtime": "Запуск",
   "transcoding.workers.runtime.CONTAINER": "Контейнер",
   "transcoding.workers.runtime.NATIVE": "Нативно",
@@ -15311,7 +15391,8 @@ const ru: LocaleDictionary = {
   "transcoding.workers.status.REVOKED": "Отозван",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Ожидает подключения",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен истёк",
-  "transcoding.workers.status.NEVER_CONNECTED": "Подключён, ещё не выходил на связь",
+  "transcoding.workers.status.NEVER_CONNECTED":
+    "Подключён, ещё не выходил на связь",
   "transcoding.workers.status.SEEN": "На связи",
   "transcoding.workers.system": "Система",
   "transcoding.workers.cpu": "Процессор",
@@ -15333,24 +15414,38 @@ const ru: LocaleDictionary = {
   "transcoding.workers.standing.current": "Актуальная версия",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Доступно обновление",
-  "transcoding.workers.standing.refused": "Слишком старая версия для подключения; обновите её",
-  "transcoding.workers.standing.tooNew": "Слишком новая версия для этого Scryer; обновите Scryer",
+  "transcoding.workers.standing.refused":
+    "Слишком старая версия для подключения; обновите её",
+  "transcoding.workers.standing.tooNew":
+    "Слишком новая версия для этого Scryer; обновите Scryer",
   "transcoding.workers.standing.latestUnknown": "Последняя версия неизвестна",
-  "transcoding.refusal.tooManyParkedJobs": "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
-  "transcoding.refusal.parkedAfterFailedPasses": "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
-  "transcoding.refusal.subtitleUnsupported": "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный Scryer.",
-  "transcoding.notice.losesHdr10Plus": "При кодировании динамические метаданные HDR10+ источника теряются, остаётся только HDR10.",
-  "transcoding.notice.losesEmbeddedCaptions": "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
-  "transcoding.notice.coverNotCarried": "Обложка источника в формате PNG не переносится в результат.",
-  "transcoding.notice.interlacedSource": "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
-  "transcoding.notice.hdrColourIncomplete": "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
-  "transcoding.notice.hdrMasteringNotWritten": "Кодировщик {{encoder}} не получает для этого источника метаданные HDR о мастеринге и уровнях яркости.",
-  "transcoding.refusal.parkedJobNotFound": "У обработчика больше нет этого отложенного задания.",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
+  "transcoding.refusal.subtitleUnsupported":
+    "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный Scryer.",
+  "transcoding.notice.losesHdr10Plus":
+    "При кодировании динамические метаданные HDR10+ источника теряются, остаётся только HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
+  "transcoding.notice.coverNotCarried":
+    "Обложка источника в формате PNG не переносится в результат.",
+  "transcoding.notice.interlacedSource":
+    "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.hdrColourIncomplete":
+    "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "Кодировщик {{encoder}} не получает для этого источника метаданные HDR о мастеринге и уровнях яркости.",
+  "transcoding.refusal.parkedJobNotFound":
+    "У обработчика больше нет этого отложенного задания.",
   "transcoding.workers.parkedBadge": "Отложенные задания: {{count}}",
   "transcoding.workers.parkedJobs": "Отложенные задания",
   "transcoding.workers.parkedTitle": "Отложенные задания на {{name}}",
-  "transcoding.workers.parkedHelp": "Обработчик отложил эти задания, потому что раз за разом сбоил на них одинаково. Освободите задание, чтобы его можно было взять снова.",
-  "transcoding.workers.parkedEmpty": "У этого обработчика нет отложенных заданий.",
+  "transcoding.workers.parkedHelp":
+    "Обработчик отложил эти задания, потому что раз за разом сбоил на них одинаково. Освободите задание, чтобы его можно было взять снова.",
+  "transcoding.workers.parkedEmpty":
+    "У этого обработчика нет отложенных заданий.",
   "transcoding.workers.parkedJob": "Задание",
   "transcoding.workers.parkedJobGone": "Задание, которого больше нет",
   "transcoding.workers.parkedRun": "Запуск",
@@ -15359,23 +15454,32 @@ const ru: LocaleDictionary = {
   "transcoding.workers.parkedAt": "Отложено",
   "transcoding.workers.parkedRelease": "Освободить",
   "transcoding.workers.parkedReleaseTitle": "Освободить это задание?",
-  "transcoding.workers.parkedReleaseHelp": "Задание больше не числится за {{name}}, и обработчик может взять его снова.",
-  "transcoding.workers.parkedReason.panicLoop": "Обработчик раз за разом аварийно завершался на нём с паникой.",
-  "transcoding.workers.parkedReason.crashLoop": "Обработчик раз за разом падал на нём.",
-  "transcoding.workers.parkedReason.unknown": "Причина, неизвестная этому Scryer.",
+  "transcoding.workers.parkedReleaseHelp":
+    "Задание больше не числится за {{name}}, и обработчик может взять его снова.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "Обработчик раз за разом аварийно завершался на нём с паникой.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "Обработчик раз за разом падал на нём.",
+  "transcoding.workers.parkedReason.unknown":
+    "Причина, неизвестная этому Scryer.",
   "transcoding.workers.capabilities": "Возможности",
   "transcoding.capabilities.title": "Возможности {{name}}",
-  "transcoding.capabilities.help": "Что ffmpeg и оборудование этого обработчика сообщили при последнем выходе на связь.",
-  "transcoding.capabilities.none": "Этот обработчик ещё не сообщил свои возможности.",
-  "transcoding.capabilities.unavailable": "Обработчик не смог прочитать эти списки ffmpeg: {{listings}}",
+  "transcoding.capabilities.help":
+    "Что ffmpeg и оборудование этого обработчика сообщили при последнем выходе на связь.",
+  "transcoding.capabilities.none":
+    "Этот обработчик ещё не сообщил свои возможности.",
+  "transcoding.capabilities.unavailable":
+    "Обработчик не смог прочитать эти списки ffmpeg: {{listings}}",
   "transcoding.capabilities.build": "Сборка ffmpeg",
   "transcoding.capabilities.licence": "Лицензия",
   "transcoding.capabilities.compiler": "Компилятор",
   "transcoding.capabilities.libraries": "Библиотеки",
-  "transcoding.capabilities.libraryBuiltLinked": "собрана с {{built}}, работает с {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "собрана с {{built}}, работает с {{linked}}",
   "transcoding.capabilities.configuration": "Флаги configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Видеокодировщики",
-  "transcoding.capabilities.videoEncodersEmpty": "В этом ffmpeg нет ни одного видеокодировщика, который использует Scryer.",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "В этом ffmpeg нет ни одного видеокодировщика, который использует Scryer.",
   "transcoding.capabilities.hardware": "Аппаратный",
   "transcoding.capabilities.software": "Программный",
   "transcoding.capabilities.bitDepths": "Битовая глубина",
@@ -15394,9 +15498,12 @@ const ru: LocaleDictionary = {
   "transcoding.capabilities.probeFailed": "Не пройдена",
   "transcoding.capabilities.probeKind.ENCODE": "Кодирование",
   "transcoding.capabilities.probeKind.DECODE": "Декодирование",
-  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "Устройство не найдено",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "Не удалось запустить ffmpeg",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg завершился с ошибкой",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Устройство не найдено",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "Не удалось запустить ffmpeg",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg завершился с ошибкой",
   "transcoding.capabilities.probeFailure.TIMEOUT": "Время истекло",
   "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg ничего не выдал",
   "transcoding.capabilities.probeFailure.UNKNOWN": "Неизвестная причина",
@@ -15407,120 +15514,188 @@ const ru: LocaleDictionary = {
   "transcoding.capabilities.demuxers": "Демультиплексоры ({{count}})",
   "transcoding.capabilities.muxers": "Мультиплексоры ({{count}})",
   "transcoding.capabilities.filters": "Фильтры ({{count}})",
-  "transcoding.capabilities.bitstreamFilters": "Фильтры битового потока ({{count}})",
+  "transcoding.capabilities.bitstreamFilters":
+    "Фильтры битового потока ({{count}})",
   "transcoding.capabilities.inputProtocols": "Входные протоколы ({{count}})",
   "transcoding.capabilities.outputProtocols": "Выходные протоколы ({{count}})",
   "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 или новее",
   "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 или новее",
   "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 или новее",
   "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 или новее",
-  "transcoding.capabilities.licence.NONFREE": "Несвободная: распространять нельзя",
+  "transcoding.capabilities.licence.NONFREE":
+    "Несвободная: распространять нельзя",
   "transcoding.capabilities.listing.DECODERS": "Декодеры",
   "transcoding.capabilities.listing.ENCODERS": "Кодировщики",
   "transcoding.capabilities.listing.ENCODER_HELP": "Сведения о кодировщиках",
-  "transcoding.capabilities.listing.HWACCELS": "Методы аппаратного декодирования",
+  "transcoding.capabilities.listing.HWACCELS":
+    "Методы аппаратного декодирования",
   "transcoding.capabilities.listing.DEMUXERS": "Демультиплексоры",
   "transcoding.capabilities.listing.MUXERS": "Мультиплексоры",
   "transcoding.capabilities.listing.FILTERS": "Фильтры",
-  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "Фильтры битового потока",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS":
+    "Фильтры битового потока",
   "transcoding.capabilities.listing.PROTOCOLS": "Протоколы",
   "transcoding.capabilities.listing.BUILD_CONF": "Конфигурация сборки",
   "transcoding.capabilities.listing.UNKNOWN": "Неизвестный список",
   "transcoding.capabilities.vendor.virtio": "Виртуальный GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "Через этот прокси подключаются SSH-хосты перекодирования.",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "Через этот прокси подключаются включённые SSH-хосты перекодирования.",
-  "error.proxyUsedByTranscodeSshHostsNamed": "SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выбери для него другой прокси или удали его.",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "Включённый SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выключи его или выбери для него другой прокси.",
-  "transcoding.refusal.mappingTooMany": "У обработчика или SSH-хоста может быть не больше {{max}} сопоставлений хранилища.",
-  "transcoding.refusal.mappingPathRequired": "Сопоставление {{row}}, {{side}}: укажи путь.",
-  "transcoding.refusal.mappingPathTooLong": "Сопоставление {{row}}, {{side}}: путь длиннее {{max}} символов.",
-  "transcoding.refusal.mappingPathNotAbsolute": "Сопоставление {{row}}, {{side}}: укажи полный путь от корня диска или общей папки.",
-  "transcoding.refusal.mappingPathInvalid": "Сопоставление {{row}}, {{side}}: этот путь нельзя сопоставить.",
-  "transcoding.refusal.mappingDuplicate": "Сопоставление {{row}} сопоставляет путь Scryer, который уже сопоставлен другим сопоставлением.",
-  "transcoding.refusal.sshHostNameTaken": "SSH-хост с таким именем уже существует.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Через этот прокси подключаются SSH-хосты перекодирования.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Через этот прокси подключаются включённые SSH-хосты перекодирования.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выбери для него другой прокси или удали его.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "Включённый SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выключи его или выбери для него другой прокси.",
+  "transcoding.refusal.mappingTooMany":
+    "У обработчика или SSH-хоста может быть не больше {{max}} сопоставлений хранилища.",
+  "transcoding.refusal.mappingPathRequired":
+    "Сопоставление {{row}}, {{side}}: укажи путь.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Сопоставление {{row}}, {{side}}: путь длиннее {{max}} символов.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Сопоставление {{row}}, {{side}}: укажи полный путь от корня диска или общей папки.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Сопоставление {{row}}, {{side}}: этот путь нельзя сопоставить.",
+  "transcoding.refusal.mappingDuplicate":
+    "Сопоставление {{row}} сопоставляет путь Scryer, который уже сопоставлен другим сопоставлением.",
+  "transcoding.refusal.sshHostNameTaken":
+    "SSH-хост с таким именем уже существует.",
   "transcoding.refusal.sshHostNotFound": "Этого SSH-хоста больше нет.",
-  "transcoding.refusal.sshHostLimitReached": "Можно добавить не больше {{max}} SSH-хостов.",
-  "transcoding.refusal.sshHostProxyRequired": "Выбери прокси SSH-туннеля, через который подключаться к этому хосту.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Можно добавить не больше {{max}} SSH-хостов.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Выбери прокси SSH-туннеля, через который подключаться к этому хосту.",
   "transcoding.refusal.sshHostProxyNotFound": "Этого прокси больше нет.",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "К SSH-хосту подключаются через прокси SSH-туннеля. Выбери его.",
-  "transcoding.refusal.sshHostProxyDisabled": "Включи прокси, прежде чем включать этот хост.",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
-  "transcoding.refusal.sshHostScratchDirRequired": "Укажи папку на хосте для результата кодирования.",
-  "transcoding.refusal.sshHostScratchDirInvalid": "Рабочая папка должна быть полным путём на хосте длиной не больше {{max}} символов.",
-  "transcoding.refusal.sshHostProxyUnusable": "В прокси этого хоста не хватает настройки, нужной Scryer для подключения. Проверь прокси.",
-  "transcoding.refusal.sshHostKeyMismatch": "SSH-ключ хоста не совпадает с ключом, закреплённым в его прокси.",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer не удалось подключиться к хосту.",
-  "transcoding.refusal.sshHostAuthFailed": "Хост не принял пользователя и ключ прокси.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "К SSH-хосту подключаются через прокси SSH-туннеля. Выбери его.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Включи прокси, прежде чем включать этот хост.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Укажи папку на хосте для результата кодирования.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "Рабочая папка должна быть полным путём на хосте длиной не больше {{max}} символов.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "В прокси этого хоста не хватает настройки, нужной Scryer для подключения. Проверь прокси.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "SSH-ключ хоста не совпадает с ключом, закреплённым в его прокси.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer не удалось подключиться к хосту.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "Хост не принял пользователя и ключ прокси.",
   "transcoding.refusal.sshHostExecRefused": "Хост отказался выполнить команду.",
-  "transcoding.refusal.sshHostForwardRefused": "Хост отказался перенаправить порт.",
-  "transcoding.refusal.sshHostChannelClosed": "Хост закрыл команду до её завершения.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "Хост отказался перенаправить порт.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "Хост закрыл команду до её завершения.",
   "transcoding.refusal.sshHostConnectionLost": "Соединение с хостом потеряно.",
-  "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg не найден по указанному пути.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "Путь к ffmpeg существует, но его нельзя запустить.",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg завершился с кодом выхода {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg остановлен сигналом {{signal}}.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "ffmpeg не найден по указанному пути.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "Путь к ffmpeg существует, но его нельзя запустить.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg завершился с кодом выхода {{status}}.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg остановлен сигналом {{signal}}.",
   "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg не сообщил версию.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "Тестовая команда вывела больше {{max}} байт.",
-  "transcoding.refusal.sshHostProbeTimedOut": "Тест не завершился за {{seconds}} с.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "Тестовая команда вывела больше {{max}} байт.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "Тест не завершился за {{seconds}} с.",
   "transcoding.refusal.sshHostScratchDirMissing": "Рабочей папки на хосте нет.",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer не может записывать в рабочую папку на хосте.",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "Рабочая папка не должна содержать % или управляющие символы.",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer не смог подтвердить, что может создавать файлы в рабочей папке на хосте.",
-  "transcoding.refusal.sshHostFfmpegTooOld": "ffmpeg на хосте слишком старый для перекодирования, или его версию не удаётся прочитать.",
-  "transcoding.refusal.sshHostShellUnsupported": "Оболочка входа на хосте не выполнила тестовую команду чисто. Это должна быть оболочка POSIX, чьи файлы запуска ничего не выводят.",
-  "transcoding.refusal.sshHostOsUnsupported": "Перекодирование по SSH поддерживает только Linux и другие хосты POSIX. Хосты Windows пока не поддерживаются.",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer не смог записать вывод, который вернул ffmpeg хоста, поэтому запуск остановлен.",
-  "transcoding.refusal.sshHostRunDirUnusable": "Не удалось открыть папку запуска задания на хосте.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer не смог записать ffmpeg запуска в рабочую папку хоста, поэтому запуск остановлен до начала.",
-  "transcoding.refusal.sshHostRunTimedOut": "Команда на хосте не завершилась вовремя.",
-  "transcoding.refusal.sshHostAnswerUnreadable": "Команда на хосте дала ответ, который Scryer не смог прочитать.",
-  "transcoding.refusal.sshHostPriorRunUnverified": "Под ID, записанным предыдущим запуском, всё ещё работает процесс, и Scryer не может подтвердить, что это ffmpeg того запуска. Он оставлен как есть, и на хосте не начнётся ни один запуск, пока он не завершится.",
-  "transcoding.refusal.sshHostPriorRunStuck": "ffmpeg предыдущего запуска всё ещё работает на хосте и не остановился по команде.",
-  "transcoding.refusal.sshHostScratchLow": "В рабочей папке хоста меньше свободного места, чем нужно для запуска. Задание ждёт, пока место освободится.",
-  "transcoding.refusal.sshHostRunScratchFull": "Во время запуска в рабочей папке хоста закончилось место, поэтому запуск остановлен.",
-  "transcoding.refusal.sshHostRunStalled": "ffmpeg хоста слишком долго не продвигался, поэтому запуск остановлен.",
-  "transcoding.refusal.sshHostForwardUnavailable": "Хост не смог прочитать источник через SSH-соединение.",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "Сопоставленный источник на хосте не совпадает с файлом Scryer, поэтому источник прочитан через SSH-соединение.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "Не удалось прочитать сопоставленный источник на хосте, поэтому источник прочитан через SSH-соединение.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer не может записывать в рабочую папку на хосте.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "Рабочая папка не должна содержать % или управляющие символы.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer не смог подтвердить, что может создавать файлы в рабочей папке на хосте.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "ffmpeg на хосте слишком старый для перекодирования, или его версию не удаётся прочитать.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "Оболочка входа на хосте не выполнила тестовую команду чисто. Это должна быть оболочка POSIX, чьи файлы запуска ничего не выводят.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "Перекодирование по SSH поддерживает только Linux и другие хосты POSIX. Хосты Windows пока не поддерживаются.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer не смог записать вывод, который вернул ffmpeg хоста, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "Не удалось открыть папку запуска задания на хосте.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer не смог записать ffmpeg запуска в рабочую папку хоста, поэтому запуск остановлен до начала.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "Команда на хосте не завершилась вовремя.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "Команда на хосте дала ответ, который Scryer не смог прочитать.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "Под ID, записанным предыдущим запуском, всё ещё работает процесс, и Scryer не может подтвердить, что это ffmpeg того запуска. Он оставлен как есть, и на хосте не начнётся ни один запуск, пока он не завершится.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "ffmpeg предыдущего запуска всё ещё работает на хосте и не остановился по команде.",
+  "transcoding.refusal.sshHostScratchLow":
+    "В рабочей папке хоста меньше свободного места, чем нужно для запуска. Задание ждёт, пока место освободится.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "Во время запуска в рабочей папке хоста закончилось место, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostRunStalled":
+    "ffmpeg хоста слишком долго не продвигался, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "Хост не смог прочитать источник через SSH-соединение.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "Сопоставленный источник на хосте не совпадает с файлом Scryer, поэтому источник прочитан через SSH-соединение.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "Не удалось прочитать сопоставленный источник на хосте, поэтому источник прочитан через SSH-соединение.",
   "transcoding.mappings.open": "Сопоставления хранилища",
   "transcoding.mappings.title": "Сопоставления хранилища для {{name}}",
-  "transcoding.mappings.help": "Если на этой машине подключено медиахранилище Scryer, сопоставь каждую папку, как её видит Scryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
-  "transcoding.mappings.checkHelp": "Перед использованием сопоставленного файла машина проверяет, что это тот же файл, что и у Scryer. Если он отличается или не читается, файл передаётся через соединение.",
-  "transcoding.mappings.empty": "Сопоставлений хранилища нет. Файлы передаются через соединение.",
+  "transcoding.mappings.help":
+    "Если на этой машине подключено медиахранилище Scryer, сопоставь каждую папку, как её видит Scryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
+  "transcoding.mappings.checkHelp":
+    "Перед использованием сопоставленного файла машина проверяет, что это тот же файл, что и у Scryer. Если он отличается или не читается, файл передаётся через соединение.",
+  "transcoding.mappings.empty":
+    "Сопоставлений хранилища нет. Файлы передаются через соединение.",
   "transcoding.mappings.add": "Добавить сопоставление",
   "transcoding.mappings.removeRow": "Удалить сопоставление {{row}}",
   "transcoding.mappings.scryerPath": "Путь в Scryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
   "transcoding.sshHosts.title": "SSH-хосты",
-  "transcoding.sshHosts.help": "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
+  "transcoding.sshHosts.help":
+    "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
   "transcoding.sshHosts.add": "Добавить SSH-хост",
   "transcoding.sshHosts.edit": "Изменить SSH-хост",
   "transcoding.sshHosts.empty": "SSH-хосты не добавлены.",
-  "transcoding.sshHosts.noProxies": "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
+  "transcoding.sshHosts.noProxies":
+    "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
   "transcoding.sshHosts.openProxies": "Настроить прокси",
   "transcoding.sshHosts.enabledFor": "{{name}} включён",
   "transcoding.sshHosts.through": "Через {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "прокси, которого больше нет",
-  "transcoding.sshHosts.proxyMissingHelp": "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
-  "transcoding.sshHosts.proxyOffHelp": "Прокси этого хоста выключен, поэтому хост не используется.",
-  "transcoding.sshHosts.dialogHelp": "Scryer подключается с пользователем, ключом и закреплённым ключом хоста самого прокси.",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "Прокси этого хоста выключен, поэтому хост не используется.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer подключается с пользователем, ключом и закреплённым ключом хоста самого прокси.",
   "transcoding.sshHosts.proxy": "Прокси SSH-туннеля",
   "transcoding.sshHosts.proxyPlaceholder": "Выбери прокси",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (выключен)",
   "transcoding.sshHosts.proxyHelp": "Показаны только прокси SSH-туннеля.",
   "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
-  "transcoding.sshHosts.ffmpegPathHelp": "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
-  "transcoding.sshHosts.scratchDirHelp": "Папка на хосте, куда кодирование записывает результат.",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Папка на хосте, куда кодирование записывает результат.",
   "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
-  "transcoding.sshHosts.removeHelp": "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",
+  "transcoding.sshHosts.removeHelp":
+    "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",
   "transcoding.sshHosts.test": "Проверить",
-  "transcoding.sshHosts.capabilitiesHelp": "Что ffmpeg этого хоста сообщил при последней проверке: сборка, списки и параметры кодировщиков. Оборудование на SSH-хостах не проверяется.",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "Что ffmpeg этого хоста сообщил при последней проверке: сборка, списки и параметры кодировщиков. Оборудование на SSH-хостах не проверяется.",
   "transcoding.sshHosts.neverTested": "Ещё не проверялся.",
-  "transcoding.sshHosts.lastTestPassed": "Последняя проверка пройдена {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "Последняя проверка не пройдена {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "Рабочую папку не удалось проверить.",
+  "transcoding.sshHosts.lastTestPassed":
+    "Последняя проверка пройдена {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "Последняя проверка не пройдена {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "Рабочую папку не удалось проверить.",
 };
 
 export default ru;

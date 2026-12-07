@@ -79,9 +79,7 @@ function QualityProfileTranscodingChoice({
   const [choice, setChoice] = useState<QualityProfileTranscoding | null>(null);
   // A transcode profile picked before keep or delete is chosen. It is saved
   // with the operator's choice: there is no default.
-  const [pendingProfileId, setPendingProfileId] = useState<string | null>(
-    null,
-  );
+  const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -260,14 +258,7 @@ function QualityProfileTranscodingChoice({
                   <p className="text-xs text-muted-foreground">
                     {t(`transcoding.originalHelp.${original}`)}
                   </p>
-                ) : (
-                  <p
-                    id={`${PANEL_ID}-original-needed`}
-                    className="text-xs text-amber-600 dark:text-amber-300"
-                  >
-                    {t("transcoding.qualityProfile.originalNeeded")}
-                  </p>
-                )}
+                ) : null}
               </div>
             ) : null}
           </div>

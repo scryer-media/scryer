@@ -28977,11 +28977,9 @@ type QualityProfileTranscodingPayload {
 	"""
 	transcodeProfileId: ID!
 	"""
-	What is to happen to the original. Null for a choice saved before
-	keep or delete had to be chosen: the original is kept, and the
-	quality profile needs a choice.
+	What is to happen to the original.
 	"""
-	original: TranscodeOriginalValue
+	original: TranscodeOriginalValue!
 }
 
 """

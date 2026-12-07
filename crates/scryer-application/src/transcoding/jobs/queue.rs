@@ -78,6 +78,9 @@ pub struct TranscodeQueue {
     /// Holds each proof read open until a test lets it go.
     #[cfg(test)]
     proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
+    /// Holds each placement, once it has begun, until a test lets it go.
+    #[cfg(test)]
+    placement_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
 }
 
 /// A test's hold on proof reads: each read adds a permit to `entered`, then
@@ -269,6 +272,10 @@ struct QueueState {
     /// subtitle their ffmpeg cannot convert), by job id: the job never goes
     /// back to them.
     cannot_on: HashMap<String, HashSet<String>>,
+    /// Jobs whose joined file is being verified and placed. Placement is
+    /// the point of no return: a cancel or pause does not end such a job,
+    /// which ends placed or failed.
+    placing: HashSet<String>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -916,6 +923,7 @@ impl AppUseCase {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
             match state.jobs.get(id) {
+                Some(job) if state.placing.contains(id) => return Err(state_conflict(job)),
                 Some(_) => state.runs.get(id).map(|run| run.id().to_string()),
                 None => {
                     let job = self
@@ -1237,7 +1245,7 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
-        if !state.jobs.contains_key(job_id) {
+        if !state.jobs.contains_key(job_id) || state.placing.contains(job_id) {
             return Ok(());
         }
         self.end_transcode_job(
@@ -1672,6 +1680,16 @@ impl AppUseCase {
         *self
             .transcode_queue()
             .proof_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
+    /// Hold every placement at `gate` from now on, once it has begun.
+    #[cfg(test)]
+    pub(crate) fn hold_transcode_placements(&self, gate: Arc<ProofGate>) {
+        *self
+            .transcode_queue()
+            .placement_gate
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
     }
@@ -2670,6 +2688,7 @@ impl AppUseCase {
             }) else {
                 return Ok(());
             };
+            state.placing.insert(job_id.to_string());
             if let Some(run) = state.runs.get_mut(job_id) {
                 run.update_activity(|activity| {
                     activity.runs_on = JobRunsOn::Scryer;
@@ -2682,10 +2701,25 @@ impl AppUseCase {
             }
             job
         };
+        #[cfg(test)]
+        {
+            let gate = queue
+                .placement_gate
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .clone();
+            if let Some(gate) = gate {
+                gate.entered.add_permits(1);
+                if let Ok(permit) = gate.release.acquire().await {
+                    permit.forget();
+                }
+            }
+        }
         let result =
             super::place::place_transcode_output(self, &super::place::PlacementRequest::of(&job))
                 .await;
         let mut state = queue.state.lock().await;
+        state.placing.remove(job_id);
         let Some(mut job) = state
             .jobs
             .get(job_id)

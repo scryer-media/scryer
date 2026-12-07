@@ -36,10 +36,10 @@ use crate::media::canonical_tags::{
 };
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
-use crate::media::search::media_file_store::QualityFacts;
 use crate::media::monitor_selections::{
     OWNER_KIND_TITLE, load_monitor_selection, replace_monitor_selection_tx,
 };
+use crate::media::search::media_file_store::QualityFacts;
 use crate::media::shows::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::title_credits::{load_title_credits, replace_title_credits_tx};
 use crate::media::titles::owned_probe;
