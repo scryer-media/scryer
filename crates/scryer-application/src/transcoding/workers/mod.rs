@@ -667,6 +667,7 @@ impl AppUseCase {
             })
             .collect();
         views.extend(self.transcode_ssh_views_for_dispatch().await?);
+        views.extend(self.transcode_local_view_for_dispatch().await?);
         Ok(views)
     }
 

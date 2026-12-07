@@ -42,6 +42,7 @@ scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # capability probe.
 scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
 scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }

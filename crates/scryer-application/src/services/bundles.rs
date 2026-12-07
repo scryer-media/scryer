@@ -177,6 +177,8 @@ pub struct AppConfigServices {
     /// Free bytes the transcode scratch keeps beyond what a job writes
     /// next; below it the job waits.
     pub(crate) transcode_scratch_floor: u64,
+    /// The managed ffmpeg the local executor runs.
+    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -525,6 +527,7 @@ impl AppServices {
                 ),
                 transcode_scratch: None,
                 transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
+                managed_ffmpeg: Arc::new(crate::transcoding::local_ffmpeg::NoManagedFfmpeg),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

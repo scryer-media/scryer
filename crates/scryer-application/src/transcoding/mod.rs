@@ -10,6 +10,7 @@ pub mod workers;
 
 // Executors other than workers, and storage mappings for all of them.
 pub mod executors;
+pub mod local_ffmpeg;
 pub mod ssh_hosts;
 pub mod storage_mappings;
 pub mod threads;

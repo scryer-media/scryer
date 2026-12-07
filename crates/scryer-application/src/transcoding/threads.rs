@@ -1,6 +1,6 @@
 //! The CPU threads an executor gives a pass's software work.
 //!
-//! Each worker and SSH host holds one setting: automatic, which leaves the
+//! Each worker and SSH host, and the local ffmpeg, holds one setting: automatic, which leaves the
 //! choice to each library on the machine the pass runs on, or a count from 1
 //! to [`MAX_CPU_THREADS`]. A count is sent with every pass the executor runs.
 //! The pass's encoder applies it as well as it can: SVT-AV1 takes a level of
@@ -128,6 +128,7 @@ impl AppUseCase {
                     .set_ssh_host_cpu_threads(id, threads)
                     .await?
             }
+            ExecutorRef::LocalFfmpeg => self.store_local_ffmpeg_threads(actor, threads).await?,
         }
         tracing::info!(
             executor_kind = executor.kind_str(),

@@ -715,6 +715,11 @@ impl AppServicesBuilder {
         u64
     );
     app_services_builder_setter!(
+        with_managed_ffmpeg,
+        config.managed_ffmpeg,
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>
