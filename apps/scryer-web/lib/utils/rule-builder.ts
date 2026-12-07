@@ -195,6 +195,8 @@ export type RuleBuilderContractField = {
   descKey: string;
   /// Variants whose input carries the field. Absent means every variant.
   scopes?: readonly string[];
+  /// Every value the field can hold, when the server fixes the set.
+  values?: readonly string[];
 };
 
 export type RuleBuilderContract = {
@@ -543,6 +545,9 @@ export type RuleBuilderField = {
   choices?: readonly RuleBuilderChoice[];
   /// The catalog a `text` comparison picks its value from.
   options?: string;
+  /// The field's own fixed values, which a `text` comparison picks from
+  /// when the field names no catalog.
+  values?: readonly string[];
 };
 
 const FIELD_NAME = /^[a-z_][a-z0-9_]*$/;
@@ -608,6 +613,9 @@ export function ruleBuilderFields(
         descKey: field.descKey,
         ...(override?.choices ? { choices: override.choices } : {}),
         ...(override?.options ? { options: override.options } : {}),
+        ...(field.values && !override?.options && !override?.choices
+          ? { values: field.values }
+          : {}),
       });
     }
   }

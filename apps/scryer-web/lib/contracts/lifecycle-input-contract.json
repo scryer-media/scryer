@@ -338,7 +338,8 @@
         {
           "field": "request_lease_state",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsRequestLeaseState"
+          "descKey": "settings.refLifecycleFactsRequestLeaseState",
+          "values": ["none", "dormant", "active", "expired"]
         },
         {
           "field": "request_lease_expires_at",
@@ -418,7 +419,8 @@
         {
           "field": "lists_on_leave",
           "type": "string[]",
-          "descKey": "settings.refLifecycleFactsListsOnLeave"
+          "descKey": "settings.refLifecycleFactsListsOnLeave",
+          "values": ["keep", "log", "unmonitor", "tag"]
         },
         {
           "field": "lists_left_handled",
@@ -573,7 +575,8 @@
         {
           "field": "certification_label",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsCertificationLabel"
+          "descKey": "settings.refLifecycleFactsCertificationLabel",
+          "values": ["G", "TV-Y", "TV-Y7", "TV-G", "PG", "TV-PG", "PG-13", "TV-14", "R", "NC-17", "TV-MA"]
         },
         {
           "field": "certification_rank",

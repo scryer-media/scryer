@@ -2632,6 +2632,44 @@ mod tests {
         );
     }
 
+    /// The values a contract lists for one field, in the order it lists them.
+    fn contract_values(json: &str, section: &str, field: &str) -> Vec<String> {
+        let contract: serde_json::Value = serde_json::from_str(json).expect("contract parses");
+        contract["sections"]
+            .as_array()
+            .expect("sections")
+            .iter()
+            .find(|entry| entry["path"] == section)
+            .and_then(|entry| {
+                entry["fields"]
+                    .as_array()?
+                    .iter()
+                    .find(|entry| entry["field"] == field)
+            })
+            .and_then(|entry| entry["values"].as_array())
+            .unwrap_or_else(|| panic!("{section}.{field} lists its values"))
+            .iter()
+            .map(|value| value.as_str().expect("a value is text").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn certification_values_in_the_contracts_are_the_ladder() {
+        let ladder: Vec<String> = crate::request::CERTIFICATION_LADDER
+            .iter()
+            .map(|(label, _)| (*label).to_string())
+            .collect();
+        for json in [
+            include_str!("../lifecycle-input-contract.json"),
+            include_str!("../request-input-contract.json"),
+        ] {
+            assert_eq!(
+                contract_values(json, "input.facts", "certification_label"),
+                ladder
+            );
+        }
+    }
+
     fn validate_lifecycle_body(id: &str, body: &str) -> ValidationResult {
         let source = lifecycle::rewrite_package_declaration(body, id);
         validate_lifecycle_rule(&source, id).expect("validation should not fail outright")

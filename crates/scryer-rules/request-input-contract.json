@@ -49,7 +49,8 @@
         {
           "field": "account_kind",
           "type": "string",
-          "descKey": "settings.refReqRequesterAccountKind"
+          "descKey": "settings.refReqRequesterAccountKind",
+          "values": ["local", "external_auto_provisioned"]
         },
         {
           "field": "app_permissions",
@@ -223,12 +224,14 @@
         {
           "field": "scope",
           "type": "string",
-          "descKey": "settings.refReqRequestListScope"
+          "descKey": "settings.refReqRequestListScope",
+          "values": ["public", "personal"]
         },
         {
           "field": "mode",
           "type": "string",
-          "descKey": "settings.refReqRequestListMode"
+          "descKey": "settings.refReqRequestListMode",
+          "values": ["add", "hold", "request", "discover"]
         },
         {
           "field": "provider",
@@ -383,7 +386,8 @@
         {
           "field": "certification_label",
           "type": "string",
-          "descKey": "settings.refReqFactsCertificationLabel"
+          "descKey": "settings.refReqFactsCertificationLabel",
+          "values": ["G", "TV-Y", "TV-Y7", "TV-G", "PG", "TV-PG", "PG-13", "TV-14", "R", "NC-17", "TV-MA"]
         },
         {
           "field": "certification_rank",

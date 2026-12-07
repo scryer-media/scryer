@@ -68,6 +68,12 @@ function outputLabel(schema: RuleBuilderSchema, id: string, t: Translate) {
   return output ? ruleBuilderOutputLabel(t, output) : id;
 }
 
+/// How a field's own fixed values are presented: one value, or several.
+const FIXED_VALUES_PRESENTATION = {
+  one: { placeholderKey: "settings.ruleBuilderValue" },
+  set: { placeholderKey: "settings.ruleBuilderValues" },
+} as const;
+
 /// Options for a picker, keeping a stored value that the catalog no longer
 /// lists so the operator still sees what the rule holds.
 function pickerOptions(
@@ -194,11 +200,24 @@ function ConditionRow({
     valueKind === "text" || valueKind === "text_set"
       ? field?.options
       : undefined;
-  const catalogNames =
-    catalog && Object.hasOwn(options, catalog) ? options[catalog] : undefined;
-  const catalogPresentation = catalog
-    ? RULE_BUILDER_CATALOGS[catalog]
-    : undefined;
+  // A field with a fixed set of values is picked from that set, in the
+  // order the server lists it.
+  const fixedValues =
+    !catalog && (valueKind === "text" || valueKind === "text_set")
+      ? field?.values
+      : undefined;
+  const catalogNames = fixedValues
+    ? fixedValues
+    : catalog && Object.hasOwn(options, catalog)
+      ? options[catalog]
+      : undefined;
+  const catalogPresentation = fixedValues
+    ? FIXED_VALUES_PRESENTATION[valueKind === "text_set" ? "set" : "one"]
+    : catalog
+      ? RULE_BUILDER_CATALOGS[catalog]
+      : undefined;
+  const orderOptions = <T extends { label: string }>(list: T[]): T[] =>
+    fixedValues ? list : list.sort((a, b) => a.label.localeCompare(b.label));
   const pickFromCatalog =
     catalogPresentation !== undefined &&
     catalogNames !== undefined &&
@@ -265,8 +284,8 @@ function ConditionRow({
               : t(catalogPresentation.placeholderKey)
           }
           onValueChange={(value) => onChange({ ...condition, value })}
-          options={pickerOptions(catalogNames ?? [], [condition.value]).sort(
-            (a, b) => a.label.localeCompare(b.label),
+          options={orderOptions(
+            pickerOptions(catalogNames ?? [], [condition.value]),
           )}
         />
       </>
@@ -289,9 +308,7 @@ function ConditionRow({
                   : t(catalogPresentation.placeholderKey)
             }
             ariaLabel={t(catalogPresentation.placeholderKey)}
-            options={pickerOptions(catalogNames ?? [], setItems).sort((a, b) =>
-              a.label.localeCompare(b.label),
-            )}
+            options={orderOptions(pickerOptions(catalogNames ?? [], setItems))}
             selectedValues={setItems}
             onSelectedValuesChange={(items) =>
               onChange({ ...condition, value: ruleBuilderSetValue(items) })
@@ -451,9 +468,10 @@ function defaultOperator(
   field: RuleBuilderField,
 ): string {
   const operators = ruleBuilderOperators(schema, field.kind);
-  const set = field.options
-    ? operators.find((operator) => operator.value === "text_set")
-    : undefined;
+  const set =
+    field.options || field.values
+      ? operators.find((operator) => operator.value === "text_set")
+      : undefined;
   return (set ?? operators[0])?.id ?? "";
 }
 

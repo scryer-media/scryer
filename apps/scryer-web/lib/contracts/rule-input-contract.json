@@ -7,7 +7,8 @@
         {
           "field": "protocol",
           "type": "string?",
-          "descKey": "settings.refReleaseProtocol"
+          "descKey": "settings.refReleaseProtocol",
+          "values": ["usenet", "torrent", "http"]
         },
         {
           "field": "raw_title",
@@ -22,22 +23,26 @@
         {
           "field": "source",
           "type": "string?",
-          "descKey": "settings.refReleaseSource"
+          "descKey": "settings.refReleaseSource",
+          "values": ["WEB-DL", "WEBRip", "BluRay", "BRDISK", "DVD", "HDTV", "CAM", "TELESYNC", "TELECINE", "DVDSCR", "WORKPRINT"]
         },
         {
           "field": "video_codec",
           "type": "string?",
-          "descKey": "settings.refReleaseVideoCodec"
+          "descKey": "settings.refReleaseVideoCodec",
+          "values": ["H.264", "H.265", "AV1", "VP9", "VC1", "MPEG2", "MPEG4", "XVID", "DIVX", "VVC"]
         },
         {
           "field": "audio",
           "type": "string?",
-          "descKey": "settings.refReleaseAudio"
+          "descKey": "settings.refReleaseAudio",
+          "values": ["DDP", "EAC3", "AC3", "AAC", "TRUEHD", "DTSMA", "DTSX", "DTSHD", "DTS", "FLAC", "OPUS", "VORBIS", "MP3", "PCM"]
         },
         {
           "field": "audio_codecs",
           "type": "string[]",
-          "descKey": "settings.refReleaseAudioCodecs"
+          "descKey": "settings.refReleaseAudioCodecs",
+          "values": ["DDP", "EAC3", "AC3", "AAC", "TRUEHD", "DTSMA", "DTSX", "DTSHD", "DTS", "FLAC", "OPUS", "VORBIS", "MP3", "PCM"]
         },
         {
           "field": "audio_channels",
@@ -177,7 +182,8 @@
         {
           "field": "streaming_service",
           "type": "string?",
-          "descKey": "settings.refReleaseStreamingService"
+          "descKey": "settings.refReleaseStreamingService",
+          "values": ["Amazon", "Netflix", "Apple TV+", "Disney+", "HBO Max", "Paramount+", "Peacock", "Hulu", "Crunchyroll", "Funimation", "HIDIVE", "Stan", "iTunes", "Bilibili", "Hotstar", "BBC iPlayer", "YouTube", "ABEMA", "ABC iview", "ADN", "ATV", "BCORE", "B-Global", "CANAL+", "CBC Gem", "Channel 4", "Coupang Play", "Crave", "DC Universe", "Discovery+", "Disney+ Hotstar", "DMM TV", "FOD", "friDay Video", "Hami Video", "iQIYI", "ITVX", "KKTV", "KOCOWA", "LINE TV", "My5", "myTV SUPER", "NLZiet", "NOW", "OVID.tv", "Pathé Thuis", "PLAY", "Quibi", "The Roku Channel", "Salto", "Showtime", "Star+", "SYFY", "TVer", "TVING", "Videoland", "Viki", "Viu", "VRV", "Wakanim", "Wavve", "WeTV", "Youku", "YouTube Premium"]
         },
         {
           "field": "edition",
@@ -192,7 +198,8 @@
         {
           "field": "episode_release_type",
           "type": "string?",
-          "descKey": "settings.refReleaseEpisodeReleaseType"
+          "descKey": "settings.refReleaseEpisodeReleaseType",
+          "values": ["single_episode", "multi_episode", "season_pack", "unknown"]
         },
         {
           "field": "is_season_pack",
@@ -258,22 +265,26 @@
         {
           "field": "presentation",
           "type": "string",
-          "descKey": "settings.refStereoPresentation"
+          "descKey": "settings.refStereoPresentation",
+          "values": ["two_d", "three_d", "mixed_2d_3d"]
         },
         {
           "field": "layout",
           "type": "string?",
-          "descKey": "settings.refStereoLayout"
+          "descKey": "settings.refStereoLayout",
+          "values": ["side_by_side", "top_bottom", "frame_sequential", "row_interleaved", "column_interleaved", "checkerboard", "anaglyph"]
         },
         {
           "field": "sampling",
           "type": "string?",
-          "descKey": "settings.refStereoSampling"
+          "descKey": "settings.refStereoSampling",
+          "values": ["half", "full"]
         },
         {
           "field": "encoding",
           "type": "string?",
-          "descKey": "settings.refStereoEncoding"
+          "descKey": "settings.refStereoEncoding",
+          "values": ["mvc"]
         }
       ]
     },
@@ -380,7 +391,8 @@
         {
           "field": "scoring_persona",
           "type": "string",
-          "descKey": "settings.refProfileScoringPersona"
+          "descKey": "settings.refProfileScoringPersona",
+          "values": ["balanced", "audiophile", "efficient", "compatible"]
         },
         {
           "field": "scoring_overrides",
@@ -477,7 +489,8 @@
         {
           "field": "search_mode",
           "type": "string",
-          "descKey": "settings.refCtxSearchMode"
+          "descKey": "settings.refCtxSearchMode",
+          "values": ["canonical", "post_download"]
         },
         {
           "field": "runtime_minutes",

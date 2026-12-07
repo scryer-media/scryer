@@ -33,10 +33,20 @@ const SCHEMA: RuleBuilderSchema = {
         fields: [
           { field: "flag", type: "bool", descKey: "sample.flag" },
           { field: "size", type: "number", descKey: "sample.size" },
-          { field: "name", type: "string", descKey: "sample.name" },
+          {
+            field: "name",
+            type: "string",
+            descKey: "sample.name",
+            values: ["first", "second"],
+          },
           { field: "seen_at", type: "string", descKey: "sample.seenAt" },
           { field: "labels", type: "string[]", descKey: "sample.labels" },
-          { field: "color", type: "string", descKey: "sample.color" },
+          {
+            field: "color",
+            type: "string",
+            descKey: "sample.color",
+            values: ["red"],
+          },
           { field: "hidden", type: "string", descKey: "sample.hidden" },
           { field: "parts", type: "object[]", descKey: "sample.parts" },
           {
@@ -360,6 +370,16 @@ test("fields come from the contract sections, kinds and overrides the schema nam
     ["input.item.wide_only", "wide_only"],
     ["input.extra.count", "extra.count"],
   ]);
+});
+
+test("a field offers the contract's fixed values unless the schema overrides them", () => {
+  const fields = ruleBuilderFields(SCHEMA, null);
+  const values = (path: string) =>
+    fields.find((field) => field.path === path)?.values;
+  assert.deepEqual(values("input.item.name"), ["first", "second"]);
+  // The schema gives this field its own choices.
+  assert.equal(values("input.item.color"), undefined);
+  assert.equal(values("input.item.size"), undefined);
 });
 
 // ── Refusals ──────────────────────────────────────────────────────────
