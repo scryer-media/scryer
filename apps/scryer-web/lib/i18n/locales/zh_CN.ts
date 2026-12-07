@@ -13757,6 +13757,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.bufferWithoutRateCap": "码率缓冲区需要设置最大码率。",
   "transcoding.refusal.rateCapNotHonoured":
     "该编码器无法遵守此最大码率。x265、libaom-av1 和 NVENC 需配合缓冲区遵守；SVT-AV1 仅在不设缓冲区时遵守。",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "此机器太小，无法在其上转码。请选择在其他机器上运行的编码器。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",

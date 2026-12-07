@@ -15129,6 +15129,8 @@ const cs: LocaleDictionary = {
     "Vyrovnávací paměť toku vyžaduje maximální datový tok.",
   "transcoding.refusal.rateCapNotHonoured":
     "Kodér tento maximální datový tok nedokáže dodržet. x265, libaom-av1 a NVENC jej dodrží s vyrovnávací pamětí, SVT-AV1 jen bez ní.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Tento počítač je na překódování příliš malý. Zvolte kodér, který běží na jiném počítači.",
   "transcoding.refusal.originalNotChosen":
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":

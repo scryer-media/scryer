@@ -15484,6 +15484,8 @@ const pt_BR: LocaleDictionary = {
     "Um buffer de taxa precisa de uma taxa de bits máxima.",
   "transcoding.refusal.rateCapNotHonoured":
     "O codificador não consegue respeitar essa taxa de bits máxima. x265, libaom-av1 e NVENC a respeitam com um buffer; o SVT-AV1, apenas sem buffer.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Esta máquina é pequena demais para transcodificar. Escolha um codificador que rode em outra máquina.",
   "transcoding.refusal.originalNotChosen":
     "Escolha se o arquivo original é mantido ou excluído.",
   "transcoding.refusal.settingNotAtLevel":

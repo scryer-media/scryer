@@ -15519,6 +15519,8 @@ const it: LocaleDictionary = {
     "Un buffer di bitrate richiede un bitrate massimo.",
   "transcoding.refusal.rateCapNotHonoured":
     "Questo encoder non può rispettare il bitrate massimo. x265, libaom-av1 e NVENC lo rispettano con un buffer; SVT-AV1 solo senza buffer.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Questa macchina è troppo piccola per la transcodifica. Scegli un encoder che gira su un’altra macchina.",
   "transcoding.refusal.originalNotChosen":
     "Scegli se il file originale viene conservato o eliminato.",
   "transcoding.refusal.settingNotAtLevel":

@@ -22,6 +22,7 @@ import {
   deleteTranscodeProfileMutation,
   transcodeProfilesQuery,
   updateTranscodeProfileMutation,
+  type TranscodeEncoder,
   type TranscodeProfile,
 } from "@/lib/graphql/transcoding";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -78,7 +79,10 @@ const EXPERT_TEXT_FIELDS = new Set([
 /** The select value for "leave it to the encoder"; a select item cannot be empty. */
 const ENCODER_DEFAULT = "ENCODER_DEFAULT";
 
-type ProfilesResult = { transcodeProfiles?: TranscodeProfile[] | null };
+type ProfilesResult = {
+  transcodeProfiles?: TranscodeProfile[] | null;
+  transcodeProfileEncoders?: TranscodeEncoder[] | null;
+};
 
 function Field({
   id,
@@ -206,6 +210,9 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const [profiles, setProfiles] = useState<TranscodeProfile[] | null>(null);
+  // The encoders this host offers a new profile; all of them until loaded.
+  const [encodersOffered, setEncodersOffered] =
+    useState<readonly TranscodeEncoder[]>(TRANSCODE_ENCODERS);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<TranscodeProfileDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -224,6 +231,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
         .toPromise();
       if (error) throw error;
       setProfiles(data?.transcodeProfiles ?? []);
+      setEncodersOffered(data?.transcodeProfileEncoders ?? TRANSCODE_ENCODERS);
     } catch (error) {
       setGlobalStatus(
         transcodeErrorMessage(error, t, t("status.failedToLoad")),
@@ -392,6 +400,13 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
       {draft ? (
         <ProfileEditor
           draft={draft}
+          encoders={TRANSCODE_ENCODERS.filter(
+            (encoder) =>
+              encodersOffered.includes(encoder) ||
+              // A saved profile keeps the encoder it already has.
+              profiles?.find((profile) => profile.id === draft.id)?.encoder ===
+                encoder,
+          )}
           disabled={disabled}
           saving={saving}
           error={editorError}
@@ -486,6 +501,7 @@ export function TranscodeProfilesPane({ canManage }: { canManage: boolean }) {
 
 function ProfileEditor({
   draft,
+  encoders,
   disabled,
   saving,
   error,
@@ -496,6 +512,7 @@ function ProfileEditor({
   onCancel,
 }: {
   draft: TranscodeProfileDraft;
+  encoders: readonly TranscodeEncoder[];
   disabled: boolean;
   saving: boolean;
   error: string | null;
@@ -533,7 +550,7 @@ function ProfileEditor({
           label={t("transcoding.field.encoder")}
           help={t(`transcoding.encoderHelp.${encoder}`)}
           value={encoder}
-          options={TRANSCODE_ENCODERS}
+          options={encoders}
           optionLabel={(value) => t(`transcoding.encoder.${value}`)}
           disabled={disabled}
           onChange={(value) => onChange({ encoder: value })}

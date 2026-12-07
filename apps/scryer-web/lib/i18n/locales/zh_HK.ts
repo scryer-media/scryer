@@ -13776,6 +13776,8 @@ const zh_HK: LocaleDictionary = {
     "位元率緩衝區需要設定最大位元率。",
   "transcoding.refusal.rateCapNotHonoured":
     "該編碼器無法遵守此最大位元率。x265、libaom-av1 和 NVENC 需配合緩衝區遵守；SVT-AV1 只在不設緩衝區時遵守。",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "此機器太小，無法在其上轉碼。請選擇在其他機器上執行的編碼器。",
   "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此級別不可用。",
   "transcoding.refusal.settingRequired": "{{field}} 為必填項。",

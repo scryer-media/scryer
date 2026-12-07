@@ -540,3 +540,39 @@ fn video_and_audio_settings_round_trip_through_json() {
         audio
     );
 }
+
+#[test]
+fn a_small_host_offers_only_encoders_that_run_remotely() {
+    use crate::host_tier::HostTier;
+    assert_eq!(
+        encoders_offered(HostTier::Standard),
+        vec![TranscodeEncoder::InScryer, TranscodeEncoder::RemoteWorker]
+    );
+    assert_eq!(
+        encoders_offered(HostTier::Small),
+        vec![TranscodeEncoder::RemoteWorker]
+    );
+}
+
+#[test]
+fn a_small_host_refuses_a_profile_that_newly_encodes_in_scryer() {
+    use crate::host_tier::HostTier;
+    let reason = |encoder, saved, tier| {
+        ensure_encoder_offered(encoder, saved, tier)
+            .err()
+            .and_then(|error| error.validation_reason().map(str::to_string))
+    };
+    let (in_scryer, remote) = (TranscodeEncoder::InScryer, TranscodeEncoder::RemoteWorker);
+    assert_eq!(
+        reason(in_scryer, None, HostTier::Small).as_deref(),
+        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
+    );
+    assert_eq!(
+        reason(in_scryer, Some(remote), HostTier::Small).as_deref(),
+        Some(refusal::ENCODER_NOT_AVAILABLE_ON_HOST)
+    );
+    // A profile saved before keeps its encoder; a remote one is always offered.
+    assert_eq!(reason(in_scryer, Some(in_scryer), HostTier::Small), None);
+    assert_eq!(reason(remote, None, HostTier::Small), None);
+    assert_eq!(reason(in_scryer, None, HostTier::Standard), None);
+}

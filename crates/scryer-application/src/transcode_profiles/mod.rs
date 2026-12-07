@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::host_tier::HostTier;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// The longest name a transcode profile may have, in characters.
@@ -70,6 +71,43 @@ macro_rules! stored_tokens {
 }
 
 stored_tokens!(TranscodeEncoder { InScryer => "in_scryer", RemoteWorker => "remote_worker" });
+
+impl TranscodeEncoder {
+    /// Whether the encode runs on Scryer's own hardware.
+    pub fn runs_on_this_host(self) -> bool {
+        match self {
+            Self::InScryer => true,
+            Self::RemoteWorker => false,
+        }
+    }
+}
+
+/// The encoders a new profile may name on a host of `tier`: a small host
+/// offers none that runs on its own hardware.
+pub fn encoders_offered(tier: HostTier) -> Vec<TranscodeEncoder> {
+    TranscodeEncoder::ALL
+        .iter()
+        .copied()
+        .filter(|encoder| tier.transcodes_locally() || !encoder.runs_on_this_host())
+        .collect()
+}
+
+/// Refuse a profile that newly names an encoder this host does not offer.
+/// `saved` is the encoder the profile already has, which it may keep.
+fn ensure_encoder_offered(
+    encoder: TranscodeEncoder,
+    saved: Option<TranscodeEncoder>,
+    tier: HostTier,
+) -> AppResult<()> {
+    if saved == Some(encoder) || encoders_offered(tier).contains(&encoder) {
+        return Ok(());
+    }
+    Err(refused(
+        refusal::ENCODER_NOT_AVAILABLE_ON_HOST,
+        "encoder",
+        "This host is too small to transcode on; choose an encoder that runs remotely.",
+    ))
+}
 stored_tokens!(TranscodeLevel {
     Simple => "simple",
     Intermediate => "intermediate",
@@ -915,6 +953,16 @@ impl AppUseCase {
         self.services.config.transcode_profiles.list().await
     }
 
+    /// The encoders a new profile may name on this host.
+    pub async fn transcode_profile_encoders(
+        &self,
+        actor: &User,
+    ) -> AppResult<Vec<TranscodeEncoder>> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        Ok(encoders_offered(crate::host_tier::host_tier()))
+    }
+
     pub async fn create_transcode_profile(
         &self,
         actor: &User,
@@ -924,6 +972,7 @@ impl AppUseCase {
             .await?;
         let draft = draft.normalized();
         draft.validate()?;
+        ensure_encoder_offered(draft.encoder, None, crate::host_tier::host_tier())?;
         let now = Utc::now();
         let profile = self
             .services
@@ -963,6 +1012,11 @@ impl AppUseCase {
         draft.validate()?;
         let repository = &self.services.config.transcode_profiles;
         let current = repository.get(id).await?.ok_or_else(|| not_found(id))?;
+        ensure_encoder_offered(
+            draft.encoder,
+            Some(current.encoder),
+            crate::host_tier::host_tier(),
+        )?;
         let revision = if current.produces_the_same_as(&draft) {
             current.revision
         } else {

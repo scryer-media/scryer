@@ -15305,6 +15305,8 @@ const ja: LocaleDictionary = {
     "レートバッファーには最大ビットレートが必要です。",
   "transcoding.refusal.rateCapNotHonoured":
     "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
   "transcoding.refusal.originalNotChosen":
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":

@@ -782,6 +782,23 @@ impl TranscodeProfileQueries {
             .collect())
     }
 
+    /// The encoders a new profile may name on this host. A host too small to
+    /// transcode on offers only those that run remotely.
+    async fn transcode_profile_encoders(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<TranscodeEncoderValue>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .transcode_profile_encoders(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
     /// The transcoding settings and whether transcoding is allowed now.
     async fn transcode_settings(&self, ctx: &Context<'_>) -> GqlResult<TranscodeSettingsPayload> {
         let app = app_from_ctx(ctx)?;

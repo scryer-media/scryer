@@ -15520,6 +15520,8 @@ const de: LocaleDictionary = {
     "Ein Ratenpuffer braucht eine maximale Bitrate.",
   "transcoding.refusal.rateCapNotHonoured":
     "Der Encoder kann diese maximale Bitrate nicht einhalten. x265, libaom-av1 und NVENC halten sie mit einem Puffer ein, SVT-AV1 nur ohne Puffer.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Dieser Rechner ist zu klein zum Transkodieren. Wähle einen Encoder, der auf einem anderen Rechner läuft.",
   "transcoding.refusal.originalNotChosen":
     "Wähle, ob die Originaldatei behalten oder gelöscht wird.",
   "transcoding.refusal.settingNotAtLevel":

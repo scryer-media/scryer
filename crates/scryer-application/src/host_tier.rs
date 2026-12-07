@@ -37,6 +37,16 @@ impl HostTier {
             Self::Standard => 4,
         }
     }
+
+    /// Whether this host may transcode on its own hardware, in the Scryer
+    /// process or with an ffmpeg Scryer runs here. A small host may not; its
+    /// transcodes run on remote workers and SSH hosts only.
+    pub fn transcodes_locally(self) -> bool {
+        match self {
+            Self::Small => false,
+            Self::Standard => true,
+        }
+    }
 }
 
 /// The tier for `memory` bytes available to the process (`None` when it
@@ -101,6 +111,12 @@ mod tests {
     fn small_hosts_process_one_artwork_image_at_a_time() {
         assert_eq!(HostTier::Small.artwork_workers(), 1);
         assert_eq!(HostTier::Standard.artwork_workers(), 4);
+    }
+
+    #[test]
+    fn only_standard_hosts_transcode_locally() {
+        assert!(!HostTier::Small.transcodes_locally());
+        assert!(HostTier::Standard.transcodes_locally());
     }
 
     #[test]

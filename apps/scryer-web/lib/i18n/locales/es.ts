@@ -15575,6 +15575,8 @@ const es: LocaleDictionary = {
     "Un búfer de tasa necesita una tasa de bits máxima.",
   "transcoding.refusal.rateCapNotHonoured":
     "El codificador no puede respetar esta tasa de bits máxima. x265, libaom-av1 y NVENC la respetan con un búfer; SVT-AV1, solo sin búfer.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Este equipo es demasiado pequeño para transcodificar. Elige un codificador que se ejecute en otro equipo.",
   "transcoding.refusal.originalNotChosen":
     "Elige si el archivo original se conserva o se elimina.",
   "transcoding.refusal.settingNotAtLevel":

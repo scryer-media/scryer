@@ -15642,6 +15642,8 @@ const fr: LocaleDictionary = {
     "Un tampon de débit nécessite un débit maximal.",
   "transcoding.refusal.rateCapNotHonoured":
     "L’encodeur ne peut pas respecter ce débit maximal. x265, libaom-av1 et NVENC le respectent avec un tampon ; SVT-AV1 seulement sans tampon.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Cette machine est trop petite pour transcoder. Choisissez un encodeur qui s’exécute sur une autre machine.",
   "transcoding.refusal.originalNotChosen":
     "Choisissez si le fichier d’origine est conservé ou supprimé.",
   "transcoding.refusal.settingNotAtLevel":

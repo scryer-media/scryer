@@ -373,6 +373,7 @@ const WORKER_FIELDS = `
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
   }
+  transcodeProfileEncoders
 }`;
 
 /** The profile names a rule's transcode action picks from. */

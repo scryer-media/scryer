@@ -30692,6 +30692,11 @@ type QueryRoot {
 	"""
 	transcodeProfiles: [TranscodeProfilePayload!]!
 	"""
+	The encoders a new profile may name on this host. A host too small to
+	transcode on offers only those that run remotely.
+	"""
+	transcodeProfileEncoders: [TranscodeEncoderValue!]!
+	"""
 	The transcoding settings and whether transcoding is allowed now.
 	"""
 	transcodeSettings: TranscodeSettingsPayload!

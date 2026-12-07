@@ -53,6 +53,9 @@ pub const BUFFER_WITHOUT_RATE_CAP: &str = "TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE
 /// The profile's encoder cannot keep the maximum bit rate, or its buffer,
 /// as the profile sets them.
 pub const RATE_CAP_NOT_HONOURED: &str = "TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED";
+/// The profile names an encoder that runs on Scryer's own hardware, and
+/// this host is too small to transcode on: its transcodes run remotely.
+pub const ENCODER_NOT_AVAILABLE_ON_HOST: &str = "TRANSCODE_PROFILE_ENCODER_NOT_AVAILABLE_ON_HOST";
 
 /// Every reason owned by transcode profiles.
 pub const ALL: &[&str] = &[
@@ -75,6 +78,7 @@ pub const ALL: &[&str] = &[
     ORIGINAL_NOT_CHOSEN,
     BUFFER_WITHOUT_RATE_CAP,
     RATE_CAP_NOT_HONOURED,
+    ENCODER_NOT_AVAILABLE_ON_HOST,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.

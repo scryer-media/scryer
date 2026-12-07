@@ -15379,6 +15379,8 @@ const nl: LocaleDictionary = {
     "Een ratebuffer heeft een maximale bitrate nodig.",
   "transcoding.refusal.rateCapNotHonoured":
     "De encoder kan deze maximale bitrate niet aanhouden. x265, libaom-av1 en NVENC houden die aan met een buffer; SVT-AV1 alleen zonder buffer.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Deze machine is te klein om op te transcoderen. Kies een encoder die op een andere machine draait.",
   "transcoding.refusal.originalNotChosen":
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":

@@ -15479,6 +15479,8 @@ const ru: LocaleDictionary = {
     "Для буфера битрейта нужен максимальный битрейт.",
   "transcoding.refusal.rateCapNotHonoured":
     "Кодировщик не может соблюдать этот максимальный битрейт. x265, libaom-av1 и NVENC соблюдают его с буфером, SVT-AV1 — только без буфера.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Этот компьютер слишком мал для перекодирования. Выберите кодировщик, работающий на другом компьютере.",
   "transcoding.refusal.originalNotChosen":
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":

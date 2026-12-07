@@ -14927,6 +14927,8 @@ const ko: LocaleDictionary = {
     "레이트 버퍼에는 최대 비트레이트가 필요합니다.",
   "transcoding.refusal.rateCapNotHonoured":
     "이 인코더는 이 최대 비트레이트를 지킬 수 없습니다. x265, libaom-av1, NVENC는 버퍼와 함께, SVT-AV1은 버퍼 없이만 지킵니다.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "이 컴퓨터는 트랜스코딩하기에 너무 작습니다. 다른 컴퓨터에서 실행되는 인코더를 선택하세요.",
   "transcoding.refusal.originalNotChosen":
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":
