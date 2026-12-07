@@ -61,6 +61,19 @@ pub const ORIGINAL_UNCERTAIN: &str = "OVERLAY_ORIGINAL_UNCERTAIN";
 pub const SERVER_POSTER_UNREADABLE: &str = "OVERLAY_SERVER_POSTER_UNREADABLE";
 /// The overlay settings named a countdown template that does not exist.
 pub const COUNTDOWN_TEMPLATE_UNKNOWN: &str = "OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN";
+/// Episode overlays were switched on for a library whose facet has no
+/// episodes, such as a movie library.
+pub const EPISODE_OVERLAYS_FACET_UNSUPPORTED: &str = "OVERLAY_EPISODE_FACET_UNSUPPORTED";
+/// An episode's upstream still could not be fetched, decoded or stored as
+/// its master, and the failure named no reason of its own. It is tried
+/// again later.
+pub const EPISODE_STILL_FETCH_FAILED: &str = "OVERLAY_EPISODE_STILL_FETCH_FAILED";
+/// An episode's stored master or overlay is missing, so nothing is drawn on
+/// it or pushed for it. It is tried again on a later pass.
+pub const EPISODE_MASTER_UNAVAILABLE: &str = "OVERLAY_EPISODE_MASTER_UNAVAILABLE";
+/// A poster template was chosen where an episode template belongs, or the
+/// other way round, or a template was saved as a shape it does not have.
+pub const TEMPLATE_SHAPE_MISMATCH: &str = "OVERLAY_TEMPLATE_SHAPE_MISMATCH";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -89,6 +102,10 @@ pub const ALL: &[&str] = &[
     ORIGINAL_UNCERTAIN,
     SERVER_POSTER_UNREADABLE,
     COUNTDOWN_TEMPLATE_UNKNOWN,
+    EPISODE_OVERLAYS_FACET_UNSUPPORTED,
+    EPISODE_STILL_FETCH_FAILED,
+    EPISODE_MASTER_UNAVAILABLE,
+    TEMPLATE_SHAPE_MISMATCH,
 ];
 
 #[cfg(test)]

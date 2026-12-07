@@ -3610,14 +3610,6 @@ impl crate::MediaServerConnectionRepository for BadgeMappings {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
-        &self,
-        _: scryer_domain::MediaServerPlaybackEntityKind,
-        _: &str,
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
-        panic!("badges read every subject's items in one batch");
-    }
-
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
@@ -4435,9 +4427,10 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
     }
     assert_eq!(pushed_items, 5);
     for target in &plan.targets {
+        let countdown = target.countdown.expect("dated target");
         assert_eq!(
             drawn(&target.title_id, target.kind, &target.entity_id),
-            (target.countdown.date, target.countdown.days_left),
+            (countdown.date, countdown.days_left),
             "{target:?}"
         );
     }

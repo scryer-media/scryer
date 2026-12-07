@@ -4,35 +4,45 @@ import { useClient } from "urql";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
-  deletePosterOverlayTemplateMutation,
-  rebuildPosterOverlaysMutation,
-  revertAllPosterOverlaysMutation,
-  savePosterOverlayTemplateMutation,
-  setPosterOverlayLibraryMutation,
+  deleteOverlayTemplateMutation,
+  rebuildOverlaysMutation,
+  revertAllOverlaysMutation,
+  saveOverlayTemplateMutation,
+  setOverlayLibraryMutation,
   setPosterPushConnectionMutation,
-  updatePosterOverlaySettingsMutation,
+  updateOverlaySettingsMutation,
 } from "@/lib/graphql/mutations";
 import {
-  posterOverlayPassQuery,
-  posterOverlayProgressQuery,
-  posterOverlaysQuery,
-  posterOverlayTemplateQuery,
+  overlayEpisodeDiskEstimateQuery,
+  overlayEpisodeMasterCountsQuery,
+  overlayEpisodeMasterFailuresQuery,
+  overlayPassQuery,
+  overlayPosterDiskEstimateQuery,
+  overlayProgressQuery,
+  overlaysQuery,
+  overlayTemplateQuery,
   posterPushTargetsQuery,
-  previewPosterOverlayTemplateQuery,
-  validatePosterOverlayTemplateQuery,
+  previewOverlayTemplateQuery,
+  validateOverlayTemplateQuery,
 } from "@/lib/graphql/queries";
 import type {
   PosterCountdownChoice,
-  PosterOverlayCounts,
-  PosterOverlayOverview,
-  PosterOverlayPass,
-  PosterOverlaySettings,
-  PosterOverlayTemplate,
-  PosterOverlayPreviewFacet,
-  PosterOverlayPreviewState,
-  PosterOverlaySample,
-  PosterOverlayTemplateDraft,
-  PosterOverlayTemplateValidation,
+  OverlayCounts,
+  OverlayDiskUsage,
+  OverlayDiskEstimate,
+  OverlayEpisodeMasterCounts,
+  OverlayEpisodeMasterFailures,
+  OverlayOverview,
+  OverlayPass,
+  OverlaySettings,
+  OverlayTemplate,
+  OverlayTemplateShape,
+  OverlayPreviewFacet,
+  OverlayPreviewState,
+  OverlaySample,
+  OverlaySwitch,
+  OverlayTemplateDraft,
+  OverlayTemplateValidation,
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import {
@@ -50,7 +60,7 @@ export function usePosterOverlays() {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
-  const [overview, setOverview] = React.useState<PosterOverlayOverview | null>(
+  const [overview, setOverview] = React.useState<OverlayOverview | null>(
     null,
   );
   const [loading, setLoading] = React.useState(true);
@@ -59,12 +69,12 @@ export function usePosterOverlays() {
 
   const reload = React.useCallback(async () => {
     const result = await client
-      .query(posterOverlaysQuery, {}, { requestPolicy: "network-only" })
+      .query(overlaysQuery, {}, { requestPolicy: "network-only" })
       .toPromise();
-    if (result.error || !result.data?.posterOverlays) {
+    if (result.error || !result.data?.overlays) {
       setLoadError(true);
     } else {
-      setOverview(result.data.posterOverlays as PosterOverlayOverview);
+      setOverview(result.data.overlays as OverlayOverview);
       setLoadError(false);
     }
     setLoading(false);
@@ -77,10 +87,10 @@ export function usePosterOverlays() {
   /** Read the counts and the pass again, and nothing else. */
   const refreshProgress = React.useCallback(async () => {
     const result = await client
-      .query(posterOverlayProgressQuery, {}, { requestPolicy: "network-only" })
+      .query(overlayProgressQuery, {}, { requestPolicy: "network-only" })
       .toPromise();
-    const progress = result.data?.posterOverlays as
-      { counts: PosterOverlayCounts; pass: PosterOverlayPass } | undefined;
+    const progress = result.data?.overlays as
+      { counts: OverlayCounts; pass: OverlayPass } | undefined;
     if (progress) {
       setOverview((current) =>
         current
@@ -109,10 +119,10 @@ export function usePosterOverlays() {
         return;
       }
       const result = await client
-        .query(posterOverlayPassQuery, {}, { requestPolicy: "network-only" })
+        .query(overlayPassQuery, {}, { requestPolicy: "network-only" })
         .toPromise();
-      const next = result.data?.posterOverlayPass as
-        PosterOverlayPass | undefined;
+      const next = result.data?.overlayPass as
+        OverlayPass | undefined;
       if (cancelled || !next) {
         return;
       }
@@ -159,8 +169,8 @@ export function usePosterOverlays() {
       failureKey: string,
       apply: (
         data: Record<string, unknown>,
-        current: PosterOverlayOverview,
-      ) => PosterOverlayOverview,
+        current: OverlayOverview,
+      ) => OverlayOverview,
       progress: boolean,
     ): Promise<Record<string, unknown> | null> => {
       setBusy(true);
@@ -183,17 +193,45 @@ export function usePosterOverlays() {
     [client, refreshProgress, showStatus, t],
   );
 
+  /**
+   * Saves a library's poster switch and template, its episode switch when
+   * `episodesEnabled` is given and its episode template when
+   * `episodeTemplateId` is given (left out, the stored ones are kept).
+   */
   const setLibrary = React.useCallback(
-    (libraryId: string, enabled: boolean, templateId: string | null) =>
+    (
+      libraryId: string,
+      enabled: boolean,
+      templateId: string | null,
+      episodesEnabled?: boolean,
+      episodeTemplateId?: string | null,
+    ) =>
       run(
-        setPosterOverlayLibraryMutation,
-        { input: { libraryId, enabled, templateId } },
-        "settings.posterOverlays.saveError",
+        setOverlayLibraryMutation,
+        {
+          input: {
+            libraryId,
+            enabled,
+            templateId,
+            ...(episodesEnabled === undefined ? {} : { episodesEnabled }),
+            ...(episodeTemplateId === undefined ? {} : { episodeTemplateId }),
+          },
+        },
+        "settings.overlays.saveError",
         (_, current) => ({
           ...current,
           libraries: current.libraries.map((library) =>
             library.libraryId === libraryId
-              ? { ...library, enabled, templateId }
+              ? {
+                  ...library,
+                  enabled,
+                  templateId,
+                  episodesEnabled: episodesEnabled ?? library.episodesEnabled,
+                  episodeTemplateId:
+                    episodeTemplateId === undefined
+                      ? library.episodeTemplateId
+                      : episodeTemplateId,
+                }
               : library,
           ),
         }),
@@ -202,23 +240,53 @@ export function usePosterOverlays() {
     [run],
   );
 
+  /**
+   * The disk space one switch of a library is estimated to take, read just
+   * before it is turned on. Null when it could not be read.
+   */
+  const estimateDisk = React.useCallback(
+    async (
+      libraryId: string,
+      which: OverlaySwitch,
+    ): Promise<OverlayDiskUsage | null> => {
+      const result = await client
+        .query(
+          which === "episodes"
+            ? overlayEpisodeDiskEstimateQuery
+            : overlayPosterDiskEstimateQuery,
+          { libraryId },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      const estimate = result.data?.overlayDiskEstimate as
+        OverlayDiskEstimate | undefined;
+      if (result.error || !estimate) {
+        return null;
+      }
+      return (
+        (which === "episodes" ? estimate.episodes : estimate.posters) ?? null
+      );
+    },
+    [client],
+  );
+
   const saveSettings = React.useCallback(
     async (reconcileIntervalSeconds: number) => {
       const saved = await run(
-        updatePosterOverlaySettingsMutation,
+        updateOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds } },
-        "settings.posterOverlays.saveError",
+        "settings.overlays.saveError",
         (data, current) => ({
           ...current,
           settings: {
             ...current.settings,
-            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+            ...(data.updateOverlaySettings as Partial<OverlaySettings>),
           },
         }),
         false,
       );
       if (saved) {
-        showStatus(t("settings.posterOverlays.settingsSaved"));
+        showStatus(t("settings.overlays.settingsSaved"));
       }
       return saved !== null;
     },
@@ -233,15 +301,15 @@ export function usePosterOverlays() {
         return false;
       }
       const saved = await run(
-        updatePosterOverlaySettingsMutation,
+        updateOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds, showDeletionDates } },
-        "settings.posterOverlays.saveError",
+        "settings.overlays.saveError",
         (data, current) => ({
           ...current,
           settings: {
             ...current.settings,
             showDeletionDates,
-            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+            ...(data.updateOverlaySettings as Partial<OverlaySettings>),
           },
         }),
         true,
@@ -265,15 +333,15 @@ export function usePosterOverlays() {
           ? { countdownTemplateId: choice.templateId }
           : { countdownTemplateId: null, countdownStyle: choice.style };
       const saved = await run(
-        updatePosterOverlaySettingsMutation,
+        updateOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds, ...chosen } },
-        "settings.posterOverlays.saveError",
+        "settings.overlays.saveError",
         (data, current) => ({
           ...current,
           settings: {
             ...current.settings,
             ...chosen,
-            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+            ...(data.updateOverlaySettings as Partial<OverlaySettings>),
           },
         }),
         false,
@@ -284,14 +352,21 @@ export function usePosterOverlays() {
   );
 
   const saveTemplate = React.useCallback(
-    async (draft: PosterOverlayTemplateDraft) => {
+    async (draft: OverlayTemplateDraft) => {
       const saved = await run(
-        savePosterOverlayTemplateMutation,
-        { input: { id: draft.id || null, name: draft.name, svg: draft.svg } },
-        "settings.posterOverlays.saveError",
+        saveOverlayTemplateMutation,
+        {
+          input: {
+            id: draft.id || null,
+            name: draft.name,
+            svg: draft.svg,
+            shape: draft.shape ?? "POSTER",
+          },
+        },
+        "settings.overlays.saveError",
         (data, current) => {
           const template =
-            data.savePosterOverlayTemplate as PosterOverlayTemplate;
+            data.saveOverlayTemplate as OverlayTemplate;
           return {
             ...current,
             templates: [
@@ -302,7 +377,7 @@ export function usePosterOverlays() {
             ].sort(byNameThenId),
           };
         },
-        // Posters using the template are rebuilt.
+        // Posters or episode images drawn with the template are redrawn.
         true,
       );
       return saved !== null;
@@ -313,11 +388,11 @@ export function usePosterOverlays() {
   const deleteTemplate = React.useCallback(
     async (id: string) =>
       (await run(
-        deletePosterOverlayTemplateMutation,
+        deleteOverlayTemplateMutation,
         { id },
-        "settings.posterOverlays.saveError",
+        "settings.overlays.saveError",
         (data, current) =>
-          data.deletePosterOverlayTemplate
+          data.deleteOverlayTemplate
             ? {
                 ...current,
                 templates: current.templates.filter(
@@ -325,8 +400,17 @@ export function usePosterOverlays() {
                 ),
                 // Libraries using it fall back to the built-in template.
                 libraries: current.libraries.map((library) =>
-                  library.templateId === id
-                    ? { ...library, templateId: null }
+                  library.templateId === id ||
+                  library.episodeTemplateId === id
+                    ? {
+                        ...library,
+                        templateId:
+                          library.templateId === id ? null : library.templateId,
+                        episodeTemplateId:
+                          library.episodeTemplateId === id
+                            ? null
+                            : library.episodeTemplateId,
+                      }
                     : library,
                 ),
                 // So does the countdown.
@@ -343,36 +427,37 @@ export function usePosterOverlays() {
 
   const rebuild = React.useCallback(async () => {
     const result = await run(
-      rebuildPosterOverlaysMutation,
+      rebuildOverlaysMutation,
       {},
-      "settings.posterOverlays.saveError",
+      "settings.overlays.saveError",
       (_, current) => current,
       true,
     );
     if (result) {
-      showStatus(t("settings.posterOverlays.rebuildQueued"));
+      showStatus(t("settings.overlays.rebuildQueued"));
     }
   }, [run, showStatus, t]);
 
   const revertAll = React.useCallback(async () => {
     const result = await run(
-      revertAllPosterOverlaysMutation,
+      revertAllOverlaysMutation,
       {},
-      "settings.posterOverlays.revertError",
-      // Overlays are off in every library now.
+      "settings.overlays.revertError",
+      // Poster and episode overlays are off in every library now.
       (_, current) => ({
         ...current,
         libraries: current.libraries.map((library) => ({
           ...library,
           enabled: false,
+          episodesEnabled: false,
         })),
       }),
       true,
     );
     if (result) {
       showStatus(
-        t("settings.posterOverlays.reverted", {
-          count: Number(result.revertAllPosterOverlays ?? 0),
+        t("settings.overlays.reverted", {
+          count: Number(result.revertAllOverlays ?? 0),
         }),
       );
     }
@@ -381,51 +466,56 @@ export function usePosterOverlays() {
 
   /** One template with its SVG, read when it is opened for editing. */
   const loadTemplate = React.useCallback(
-    async (id: string): Promise<PosterOverlayTemplateDraft | null> => {
+    async (id: string): Promise<OverlayTemplateDraft | null> => {
       const result = await client
         .query(
-          posterOverlayTemplateQuery,
+          overlayTemplateQuery,
           { id },
           { requestPolicy: "network-only" },
         )
         .toPromise();
       const template = result.data
-        ?.posterOverlayTemplate as PosterOverlayTemplateDraft | null;
+        ?.overlayTemplate as OverlayTemplateDraft | null;
       if (result.error || !template) {
         showStatus(
           overlayErrorMessage(
             result.error,
             t,
-            t("settings.posterOverlays.loadError"),
+            t("settings.overlays.loadError"),
           ),
         );
         return null;
       }
-      return { id: template.id, name: template.name, svg: template.svg };
+      return {
+        id: template.id,
+        name: template.name,
+        svg: template.svg,
+        shape: template.shape,
+      };
     },
     [client, showStatus, t],
   );
 
   const validateTemplate = React.useCallback(
-    async (svg: string): Promise<PosterOverlayTemplateValidation> => {
+    async (svg: string): Promise<OverlayTemplateValidation> => {
       const result = await client
         .query(
-          validatePosterOverlayTemplateQuery,
+          validateOverlayTemplateQuery,
           { svg },
           { requestPolicy: "network-only" },
         )
         .toPromise();
-      if (result.error || !result.data?.validatePosterOverlayTemplate) {
+      if (result.error || !result.data?.validateOverlayTemplate) {
         return {
           valid: false,
           error: overlayErrorMessage(
             result.error,
             t,
-            t("settings.posterOverlays.validateError"),
+            t("settings.overlays.validateError"),
           ),
         };
       }
-      const validation = result.data.validatePosterOverlayTemplate as {
+      const validation = result.data.validateOverlayTemplate as {
         valid: boolean;
         error: string | null;
         errorReason: string | null;
@@ -445,6 +535,7 @@ export function usePosterOverlays() {
     busy,
     reload,
     setLibrary,
+    estimateDisk,
     saveSettings,
     setShowDeletionDates,
     setCountdown,
@@ -459,8 +550,8 @@ export function usePosterOverlays() {
 
 /** The server's template order: by name, then id. */
 function byNameThenId(
-  a: PosterOverlayTemplate,
-  b: PosterOverlayTemplate,
+  a: OverlayTemplate,
+  b: OverlayTemplate,
 ): number {
   if (a.name !== b.name) {
     return a.name < b.name ? -1 : 1;
@@ -514,7 +605,7 @@ export function usePosterPushTargets(active: boolean) {
             overlayErrorMessage(
               result.error,
               t,
-              t("settings.posterOverlays.saveError"),
+              t("settings.overlays.saveError"),
             ),
           );
           return;
@@ -522,8 +613,8 @@ export function usePosterPushTargets(active: boolean) {
         showStatus(
           t(
             enabled
-              ? "settings.posterOverlays.pushOn"
-              : "settings.posterOverlays.pushOff",
+              ? "settings.overlays.pushOn"
+              : "settings.overlays.pushOff",
             {
               server: target.displayName,
             },
@@ -538,6 +629,89 @@ export function usePosterPushTargets(active: boolean) {
   );
 
   return { targets, loadError, busy, reload, setPush };
+}
+
+/**
+ * Episode still progress for the libraries in `libraryIds` (those with
+ * episode overlays on). The failures are read when the list is first given
+ * or changes; the counts per library walk every episode on the server, so
+ * they are read only when `count` is called, once per call, and kept until
+ * the next call. Nothing polls.
+ */
+export function usePosterOverlayEpisodeMasters(libraryIds: readonly string[]) {
+  const client = useClient();
+  const [failures, setFailures] = React.useState<
+    ReadonlyMap<string, OverlayEpisodeMasterFailures>
+  >(new Map());
+  const [failuresError, setFailuresError] = React.useState(false);
+  const [counts, setCounts] = React.useState<ReadonlyMap<
+    string,
+    OverlayEpisodeMasterCounts
+  > | null>(null);
+  const [counting, setCounting] = React.useState(false);
+  const [countsError, setCountsError] = React.useState(false);
+  const countingRef = React.useRef(false);
+  const librariesKey = libraryIds.join("\n");
+
+  React.useEffect(() => {
+    if (librariesKey === "") {
+      return;
+    }
+    let cancelled = false;
+    void client
+      .query(
+        overlayEpisodeMasterFailuresQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        const rows = result.data?.overlayEpisodeMasters as
+          OverlayEpisodeMasterFailures[] | undefined;
+        if (result.error || !rows) {
+          setFailuresError(true);
+          return;
+        }
+        setFailures(new Map(rows.map((row) => [row.libraryId, row])));
+        setFailuresError(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, librariesKey]);
+
+  const count = React.useCallback(async () => {
+    if (countingRef.current) {
+      return;
+    }
+    countingRef.current = true;
+    setCounting(true);
+    try {
+      const result = await client
+        .query(
+          overlayEpisodeMasterCountsQuery,
+          {},
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      const rows = result.data?.overlayEpisodeMasters as
+        OverlayEpisodeMasterCounts[] | undefined;
+      if (result.error || !rows) {
+        setCountsError(true);
+        return;
+      }
+      setCounts(new Map(rows.map((row) => [row.libraryId, row])));
+      setCountsError(false);
+    } finally {
+      countingRef.current = false;
+      setCounting(false);
+    }
+  }, [client]);
+
+  return { failures, failuresError, counts, counting, countsError, count };
 }
 
 /** How often the page checks on a running rebuild. */
@@ -556,15 +730,20 @@ const PREVIEW_DEBOUNCE_MS = 250;
  * The first preview draws on a random poster from `facet`'s libraries; that
  * title is then kept so the poster does not change between edits, until
  * `shuffle` asks for another or the facet changes.
+ *
+ * An episode template draws on a random episode still the same way. The
+ * still arrives once, with the first preview of that episode; later
+ * previews send only the template layer, drawn over the kept still.
  */
 export function usePosterOverlayPreview(
   svg: string | null,
-  sample: PosterOverlaySample,
-  facet: PosterOverlayPreviewFacet,
-): { preview: PosterOverlayPreviewState; shuffle: () => void } {
+  sample: OverlaySample,
+  facet: OverlayPreviewFacet,
+  shape: OverlayTemplateShape = "POSTER",
+): { preview: OverlayPreviewState; shuffle: () => void } {
   const client = useClient();
   const t = useTranslate();
-  const [state, setState] = React.useState<PosterOverlayPreviewState>({
+  const [state, setState] = React.useState<OverlayPreviewState>({
     image: null,
     backgroundUrl: null,
     libraryPoster: false,
@@ -574,9 +753,11 @@ export function usePosterOverlayPreview(
   });
   const latestRequest = React.useRef(0);
   const pinnedTitle = React.useRef<{
-    facet: PosterOverlayPreviewFacet;
+    facet: OverlayPreviewFacet;
     id: string;
   } | null>(null);
+  /** The episode still the browser holds, by episode id. */
+  const keptStill = React.useRef<{ id: string; url: string } | null>(null);
   const [shuffles, setShuffles] = React.useState(0);
   const shuffle = React.useCallback(() => {
     pinnedTitle.current = null;
@@ -591,10 +772,13 @@ export function usePosterOverlayPreview(
     setState((current) => ({ ...current, loading: true }));
     const pinned =
       pinnedTitle.current?.facet === facet ? pinnedTitle.current.id : null;
+    const episode = shape === "EPISODE";
+    const stillShown =
+      episode && pinned !== null && keptStill.current?.id === pinned;
     const timer = window.setTimeout(() => {
       void client
         .query(
-          previewPosterOverlayTemplateQuery,
+          previewOverlayTemplateQuery,
           {
             input: {
               svg,
@@ -605,6 +789,7 @@ export function usePosterOverlayPreview(
                   : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
+              ...(episode ? { shape, stillShown } : {}),
             },
           },
           { requestPolicy: "network-only" },
@@ -614,7 +799,7 @@ export function usePosterOverlayPreview(
           if (request !== latestRequest.current) {
             return;
           }
-          const preview = result.data?.previewPosterOverlayTemplate as
+          const preview = result.data?.previewOverlayTemplate as
             | {
                 image: string | null;
                 backgroundUrl: string | null;
@@ -632,7 +817,7 @@ export function usePosterOverlayPreview(
               error: overlayErrorMessage(
                 result.error,
                 t,
-                t("settings.posterOverlays.previewError"),
+                t("settings.overlays.previewError"),
               ),
             }));
             return;
@@ -645,11 +830,22 @@ export function usePosterOverlayPreview(
           if (preview.posterTitleId) {
             pinnedTitle.current = { facet, id: preview.posterTitleId };
           }
+          let backgroundUrl = preview.backgroundUrl;
+          if (episode && preview.posterTitleId && preview.libraryPoster) {
+            if (backgroundUrl) {
+              keptStill.current = {
+                id: preview.posterTitleId,
+                url: backgroundUrl,
+              };
+            } else if (keptStill.current?.id === preview.posterTitleId) {
+              backgroundUrl = keptStill.current.url;
+            }
+          }
           setState((current) =>
             preview.image
               ? {
                   image: preview.image,
-                  backgroundUrl: preview.backgroundUrl,
+                  backgroundUrl,
                   libraryPoster: preview.libraryPoster,
                   posterTitleName: preview.posterTitleName,
                   error,
@@ -660,7 +856,7 @@ export function usePosterOverlayPreview(
         });
     }, PREVIEW_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [client, facet, sample, shuffles, svg, t]);
+  }, [client, facet, sample, shape, shuffles, svg, t]);
 
   return { preview: state, shuffle };
 }

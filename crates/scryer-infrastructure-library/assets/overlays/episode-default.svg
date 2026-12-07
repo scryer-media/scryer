@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-scryer-version="1">
+  <!-- Scryer built-in episode overlay, drawn on the episode's 16:9 still.
+       Coordinates are in viewBox units and scale with the image. Badges
+       keep to the top of the card: the bottom band belongs to the
+       lifecycle countdown. -->
+  <g data-scryer-if="resolution">
+    <rect x="28" y="28" width="190" height="76" rx="16" fill="#0b0d12" fill-opacity="0.82"/>
+    <text x="123" y="81" font-family="Inter" font-weight="700" font-size="44" fill="#ffffff" text-anchor="middle">{{resolution_label}}</text>
+  </g>
+  <g data-scryer-if="hdr=dv">
+    <rect x="952" y="28" width="300" height="76" rx="16" fill="#0b0d12" fill-opacity="0.82"/>
+    <text x="1102" y="78" font-family="Inter" font-weight="700" font-size="34" fill="#f5c542" text-anchor="middle" data-scryer-logos="true">{{hdr_label}}</text>
+  </g>
+  <g data-scryer-if="hdr=hdr10plus|hdr10|hlg">
+    <rect x="1062" y="28" width="190" height="76" rx="16" fill="#0b0d12" fill-opacity="0.82"/>
+    <text x="1157" y="80" font-family="Inter" font-weight="700" font-size="40" fill="#f5c542" text-anchor="middle" data-scryer-logos="true" data-scryer-fit="1078 28 158 76">{{hdr_label}}</text>
+  </g>
+  <g data-scryer-if="audio_codec" data-scryer-unless="audio_codec=other">
+    <rect x="234" y="28" width="420" height="76" rx="16" fill="#0b0d12" fill-opacity="0.82"/>
+    <text x="444" y="80" font-family="Inter" font-weight="700" font-size="40" fill="#ffffff" text-anchor="middle" data-scryer-logos="true" data-scryer-fit="250 28 388 76">{{audio_label}} {{audio_channels}}</text>
+  </g>
+</svg>

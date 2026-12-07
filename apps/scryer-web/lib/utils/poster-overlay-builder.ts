@@ -12,6 +12,23 @@
 export const OVERLAY_CANVAS_WIDTH = 1000;
 export const OVERLAY_CANVAS_HEIGHT = 1500;
 
+/** What a template is drawn on, as the server names it. */
+export type OverlayCanvasShape = "POSTER" | "EPISODE";
+
+/** An episode template's coordinate space: 16:9 like an episode still. */
+export const EPISODE_CANVAS_WIDTH = 1280;
+export const EPISODE_CANVAS_HEIGHT = 720;
+
+/** The coordinate space of a template of `shape`. */
+export function canvasSize(shape: OverlayCanvasShape = "POSTER"): {
+  width: number;
+  height: number;
+} {
+  return shape === "EPISODE"
+    ? { width: EPISODE_CANVAS_WIDTH, height: EPISODE_CANVAS_HEIGHT }
+    : { width: OVERLAY_CANVAS_WIDTH, height: OVERLAY_CANVAS_HEIGHT };
+}
+
 export const MIN_FONT_SIZE = 6;
 /** Most lines fitted text may wrap onto, matching the server. */
 export const MAX_FIT_LINES = 4;
@@ -154,6 +171,19 @@ export const BADGE_KINDS: OverlayBadgeKind[] = [
   "custom",
 ];
 
+/**
+ * Badge kinds an episode template offers: an episode has its file's facts,
+ * but no series status or ratings of its own.
+ */
+export const EPISODE_BADGE_KINDS: OverlayBadgeKind[] = BADGE_KINDS.filter(
+  (kind) => kind !== "status" && kind !== "ratings",
+);
+
+/** The badge kinds a template of `shape` offers. */
+export function badgeKindsFor(shape: OverlayCanvasShape): OverlayBadgeKind[] {
+  return shape === "EPISODE" ? EPISODE_BADGE_KINDS : BADGE_KINDS;
+}
+
 /** Where a newly added badge of each kind lands. */
 const KIND_DEFAULT_BOX: Record<
   OverlayBadgeKind,
@@ -168,6 +198,20 @@ const KIND_DEFAULT_BOX: Record<
   status: { x: 40, y: 1350, width: 380, height: 90, fontSize: 40 },
   ratings: { x: 40, y: 300, width: 200, height: 200, fontSize: 54 },
   custom: { x: 350, y: 700, width: 300, height: 100, fontSize: 48 },
+};
+
+/**
+ * Where a newly added badge lands on an episode image. Badges keep to the
+ * top: the bottom band belongs to the lifecycle countdown.
+ */
+const EPISODE_KIND_DEFAULT_BOX: Partial<typeof KIND_DEFAULT_BOX> = {
+  resolution: { x: 28, y: 28, width: 220, height: 84, fontSize: 52 },
+  hdr: { x: 1032, y: 28, width: 220, height: 84, fontSize: 40 },
+  codec: { x: 28, y: 128, width: 200, height: 70, fontSize: 38 },
+  source: { x: 1052, y: 128, width: 200, height: 70, fontSize: 36 },
+  audio: { x: 700, y: 28, width: 316, height: 84, fontSize: 40 },
+  edition: { x: 28, y: 214, width: 360, height: 60, fontSize: 28 },
+  custom: { x: 490, y: 318, width: 300, height: 84, fontSize: 40 },
 };
 
 /** The field a badge's condition tests, used to label it in the editor. */
@@ -203,6 +247,7 @@ export function badgeKind(
 export function newElement(
   kind: OverlayBadgeKind,
   key: string,
+  shape: OverlayCanvasShape = "POSTER",
 ): OverlayElement {
   const preset =
     kind === "custom"
@@ -213,7 +258,8 @@ export function newElement(
   return {
     key,
     ...preset,
-    ...KIND_DEFAULT_BOX[kind],
+    ...((shape === "EPISODE" && EPISODE_KIND_DEFAULT_BOX[kind]) ||
+      KIND_DEFAULT_BOX[kind]),
     radius: 22,
     textColor: kind === "hdr" ? "#f5c542" : "#ffffff",
     background: "#0b0d12",
@@ -302,16 +348,20 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Keep a badge inside the canvas with usable dimensions. */
-export function clampElement(element: OverlayElement): OverlayElement {
-  const width = clamp(element.width, 1, OVERLAY_CANVAS_WIDTH);
-  const height = clamp(element.height, 1, OVERLAY_CANVAS_HEIGHT);
+/** Keep a badge inside the canvas of `shape` with usable dimensions. */
+export function clampElement(
+  element: OverlayElement,
+  shape: OverlayCanvasShape = "POSTER",
+): OverlayElement {
+  const canvas = canvasSize(shape);
+  const width = clamp(element.width, 1, canvas.width);
+  const height = clamp(element.height, 1, canvas.height);
   return {
     ...element,
     width,
     height,
-    x: clamp(element.x, 0, OVERLAY_CANVAS_WIDTH - width),
-    y: clamp(element.y, 0, OVERLAY_CANVAS_HEIGHT - height),
+    x: clamp(element.x, 0, canvas.width - width),
+    y: clamp(element.y, 0, canvas.height - height),
     fontSize: clamp(element.fontSize, MIN_FONT_SIZE, MAX_FONT_SIZE),
     radius: clamp(element.radius, 0, Math.min(width, height) / 2),
     backgroundOpacity: clamp(element.backgroundOpacity, 0, 1),
@@ -320,7 +370,7 @@ export function clampElement(element: OverlayElement): OverlayElement {
     ratings: element.ratings
       ? {
           ...element.ratings,
-          gap: clamp(element.ratings.gap, 0, OVERLAY_CANVAS_HEIGHT),
+          gap: clamp(element.ratings.gap, 0, canvas.height),
         }
       : null,
   };
@@ -519,9 +569,13 @@ function serializeElement(element: OverlayElement): string {
   ].join("\n");
 }
 
-export function serializeOverlay(elements: OverlayElement[]): string {
+export function serializeOverlay(
+  elements: OverlayElement[],
+  shape: OverlayCanvasShape = "POSTER",
+): string {
+  const canvas = canvasSize(shape);
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${OVERLAY_CANVAS_WIDTH} ${OVERLAY_CANVAS_HEIGHT}" data-scryer-version="1">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas.width} ${canvas.height}" data-scryer-version="1">`,
     ...elements.map(serializeElement),
     `</svg>`,
     "",
@@ -788,7 +842,9 @@ const ROOT_PATTERN =
 export function parseOverlay(
   svg: string,
   makeKey: () => string,
+  shape: OverlayCanvasShape = "POSTER",
 ): OverlayElement[] | null {
+  const canvas = canvasSize(shape);
   const root = ROOT_PATTERN.exec(svg);
   if (!root) {
     return null;
@@ -800,7 +856,7 @@ export function parseOverlay(
       .get("viewBox")
       ?.trim()
       .split(/[\s,]+/)
-      .join(" ") !== `0 0 ${OVERLAY_CANVAS_WIDTH} ${OVERLAY_CANVAS_HEIGHT}` ||
+      .join(" ") !== `0 0 ${canvas.width} ${canvas.height}` ||
     rootAttributes.get("data-scryer-version")?.trim() !== "1" ||
     !onlyKnown(rootAttributes, ["xmlns", "viewBox", "data-scryer-version"])
   ) {
@@ -846,6 +902,18 @@ export const CONDITION_FIELDS = [
   "lifecycle_days_left",
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
+
+/** The condition fields a template of `shape` can test. An episode has no
+ *  series status or deletion countdown of its own. */
+export function conditionFieldsFor(
+  shape: OverlayCanvasShape,
+): readonly ConditionField[] {
+  return shape === "EPISODE"
+    ? CONDITION_FIELDS.filter(
+        (field) => field !== "series_status" && field !== "lifecycle_days_left",
+      )
+    : CONDITION_FIELDS;
+}
 
 /**
  * A badge's conditions in the shape the editor offers: one field, shown for

@@ -1480,6 +1480,27 @@ impl AppUseCase {
             );
         }
 
+        // 8. Poster masters and rendered copies of titles whose library had
+        // overlays turned off, once nothing needs them.
+        if let Some(overlays) = self.poster_overlays()
+            && let Err(error) = overlays.purge_marked_posters().await
+        {
+            warn!(
+                error = %error,
+                "failed to remove unused poster overlay files during housekeeping"
+            );
+        }
+        // Episode masters and their copies in libraries whose episode
+        // overlays were turned off.
+        if let Some(overlays) = self.poster_overlays()
+            && let Err(error) = overlays.purge_marked_episode_masters().await
+        {
+            warn!(
+                error = %error,
+                "failed to remove unused episode overlay files during housekeeping"
+            );
+        }
+
         {
             let _title_image_maintenance_guard = self
                 .runtime

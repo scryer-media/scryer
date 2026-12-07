@@ -858,3 +858,61 @@ async fn a_withdrawn_numbering_keeps_the_frozen_layout_and_its_availability() {
     assert!(has_tag(&hydrated, LAYOUT_AVAILABLE_TAG));
     assert_eq!(episode_layouts(&shows).await, laid_out);
 }
+
+#[tokio::test]
+async fn a_first_still_from_the_image_refresh_asks_for_the_titles_masters() {
+    use super::overlay_settings_store::{
+        SettingsOnlyOverlayStore, settings_only_overlays_keeping_masters,
+    };
+    let tvdb_id = 83_001;
+    let mut served = tvdb_series(tvdb_id, None, "Refreshed Stills");
+    served.episodes[0].image_url = "https://image.tmdb.org/t/p/original/refreshed.jpg".into();
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: vec![served.clone()],
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway);
+    let overlays =
+        settings_only_overlays_keeping_masters(Arc::new(SettingsOnlyOverlayStore::default()));
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    let asked = || {
+        app.poster_overlays()
+            .expect("overlays")
+            .take_episode_master_request()
+    };
+    let created = app
+        .add_title_with_outcome(
+            &user,
+            series_title(
+                "Refreshed Stills",
+                vec![ExternalId::new("tvdb".to_string(), tvdb_id.to_string())],
+            ),
+        )
+        .await
+        .expect("title should be created")
+        .title;
+    // The episodes exist without stills.
+    let mut stillless = served.episodes.clone();
+    for episode in &mut stillless {
+        episode.image_url = String::new();
+    }
+    app.create_series_seasons_and_episodes(&created, &served.seasons, &stillless, &[], &[])
+        .await;
+    assert!(asked().is_empty());
+
+    // The refresh brings the first still: the title's masters are asked for.
+    app.run_title_image_cache_refresh()
+        .await
+        .expect("image refresh");
+    let request = asked();
+    assert_eq!(
+        request.titles.into_iter().collect::<Vec<_>>(),
+        vec![created.id.clone()]
+    );
+
+    // A second refresh changes nothing: nothing asked.
+    app.run_title_image_cache_refresh()
+        .await
+        .expect("image refresh again");
+    assert!(asked().is_empty());
+}

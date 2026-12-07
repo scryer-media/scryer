@@ -11103,6 +11103,8 @@ const zh_HK: LocaleDictionary = {
     "圖片工作者數量必須是 2 或 4。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "快取的 JPEG 編碼器傳回了無效的 AVIF。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "快取的 JPEG 編碼器傳回了無效的 WebP。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "快取的圖片不是 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "無法解碼快取的 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
@@ -11146,6 +11148,8 @@ const zh_HK: LocaleDictionary = {
     "此圖片的像素數超過圖片允許的上限。",
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "無法偵測圖片格式。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支援的圖片格式。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "此漸進式 JPEG 使用了 Scryer 無法解碼的色度子取樣方式。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "映像檔中沒有可辨識的光碟標題。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -11156,6 +11160,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未批准的圖片代理來源。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "圖片來源未通過公開 HTTP URL 驗證。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "圖片檔案不完整：資料在最後一個像素之前就已結束。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒體庫。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒體庫路徑必須是目錄。",
   "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒體庫路徑錯誤。",
@@ -12689,13 +12695,13 @@ const zh_HK: LocaleDictionary = {
     "此平台不支援刪除被回報的檔案。請改為標記為不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
-  "settings.posterOverlays.pushItemSeasons": "季度海報：",
-  "settings.posterOverlays.pushItemEpisodes": "單集標題卡：",
-  "settings.posterOverlays.pushItemBadged": "附倒數：{{count}}",
-  "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
-  "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
-  "settings.posterOverlays.showDeletionDates": "顯示生命週期刪除日期",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.pushItemSeasons": "季度海報：",
+  "settings.overlays.pushItemEpisodes": "單集標題卡：",
+  "settings.overlays.pushItemBadged": "顯示 Scryer 的圖片：{{count}}",
+  "settings.overlays.pushItemUnsupported": "伺服器不支援：{{count}}",
+  "settings.overlays.pushItemSkipped": "已略過：{{count}}",
+  "settings.overlays.showDeletionDates": "顯示生命週期刪除日期",
+  "settings.overlays.showDeletionDatesHelp":
     "生命週期規則即將刪除的作品、季和集，會在已開啟海報推送的媒體伺服器上以及 Scryer 中顯示「N 日後離開」徽章。毋須開啟媒體庫的疊加層。",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Silo API 位址必須是不含憑證、查詢參數和片段的 HTTP 或 HTTPS URL。",
@@ -12703,210 +12709,269 @@ const zh_HK: LocaleDictionary = {
     "Silo API 位址沒有以 Silo 的身分回應。",
   "settings.mediaServerSiloApiUrl": "Silo API 位址",
   "settings.mediaServerSiloApiUrlHelp":
-    "用於由 Silo 提供的 Jellyfin 連線：Silo 自己的 API 位址，Scryer 用它完成 Jellyfin API 做不到的事，例如推送海報疊加層。Jellyfin 請留空。",
+    "用於由 Silo 提供的 Jellyfin 連線：Silo 自己的 API 位址，Scryer 用它完成 Jellyfin API 做不到的事，例如推送疊加層。Jellyfin 請留空。",
   "settings.mediaServerSiloDetected": "已偵測到 Silo",
-  "settings.posterOverlays.title": "海報疊加層",
-  "settings.posterOverlays.navTemplates": "媒體庫範本",
-  "settings.posterOverlays.navCollections": "清單與合集",
-  "settings.posterOverlays.navSync": "同步",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "疊加層",
+  "settings.overlays.navTemplates": "媒體庫範本",
+  "settings.overlays.navCollections": "清單與合集",
+  "settings.overlays.navSync": "同步",
+  "settings.overlays.collectionsDescription":
     "在 Plex 中顯示為合集的清單所用的海報。請在清單頁面選擇哪些清單成為合集，以及它們的順序。",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "依據每部作品自己的媒體檔案，在海報上繪製品質徽章（解像度、HDR、音訊、版本）。原圖會保留，匯入和升級後海報會自動重建。",
-  "settings.posterOverlays.loadError": "無法載入海報疊加層設定。",
-  "settings.posterOverlays.saveError": "無法儲存變更。",
-  "settings.posterOverlays.revertError": "無法還原海報。",
-  "settings.posterOverlays.validateError": "無法檢查範本。",
-  "settings.posterOverlays.statusTitle": "狀態",
-  "settings.posterOverlays.counts":
+  "settings.overlays.loadError": "無法載入疊加層設定。",
+  "settings.overlays.saveError": "無法儲存變更。",
+  "settings.overlays.revertError": "無法還原海報。",
+  "settings.overlays.validateError": "無法檢查範本。",
+  "settings.overlays.statusTitle": "狀態",
+  "settings.overlays.counts":
     "已啓用媒體庫的 {{total}} 張海報中有 {{rendered}} 張帶有疊加層。",
-  "settings.posterOverlays.failedCount": "{{count}} 張無法繪製。",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.failedCount": "{{count}} 張無法繪製。",
+  "settings.overlays.noArtworkCount":
     "{{count}} 張還沒有可供繪製的海報圖片；元數據提供海報後就會繪製。",
-  "settings.posterOverlays.rebuild": "立即重建",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "立即重建",
+  "settings.overlays.rebuildQueued":
     "已開始重建疊加層。未變更的海報會略過。",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "正在重建：已檢查 {{total}} 部作品中的 {{processed}} 部，重繪 {{rendered}} 部。",
-  "settings.posterOverlays.passQueued": "重建已排入隊列。",
-  "settings.posterOverlays.pushTitle": "媒體伺服器",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.passQueued": "重建已排入隊列。",
+  "settings.overlays.pushTitle": "媒體伺服器",
+  "settings.overlays.pushHelp":
     "將每張帶疊加層的海報上傳到伺服器上與該作品配對的項目。Plex 海報會被鎖定，並且在 Plex 排定的維護時段內不會動到 Plex。被偵測為 Silo 的 Jellyfin 連線透過 Silo 自己的 API 接收海報。之後在伺服器上改過的海報將保持不動。關閉某個伺服器會把不帶疊加層的海報還給它。",
-  "settings.posterOverlays.pushFor": "向 {{server}} 推送海報",
-  "settings.posterOverlays.pushOn": "海報將推送到 {{server}}。",
-  "settings.posterOverlays.pushOff": "不帶疊加層的海報將還原到 {{server}}。",
-  "settings.posterOverlays.pushCounts": "已是最新：{{count}}",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushFor": "向 {{server}} 推送海報",
+  "settings.overlays.pushOn": "海報將推送到 {{server}}。",
+  "settings.overlays.pushOff": "不帶疊加層的海報將還原到 {{server}}。",
+  "settings.overlays.pushCounts": "已是最新：{{count}}",
+  "settings.overlays.pushChangedCount":
     "已在伺服器上變更並保持不動：{{count}}",
-  "settings.posterOverlays.pushFailedCount": "失敗：{{count}}",
-  "settings.posterOverlays.pushUnavailable": "無法連線：連線已關閉或沒有憑證。",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushFailedCount": "失敗：{{count}}",
+  "settings.overlays.pushUnavailable": "無法連線：連線已關閉或沒有憑證。",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "還沒有媒體伺服器連線。請在媒體伺服器中新增。",
-  "settings.posterOverlays.pushLoadError": "無法載入媒體伺服器。",
-  "settings.posterOverlays.refusal.unavailable":
-    "此伺服器上無法使用海報疊加層。",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.pushLoadError": "無法載入媒體伺服器。",
+  "settings.overlays.refusal.unavailable":
+    "此伺服器上無法使用疊加層。",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "兩次完整檢查之間至少需要間隔 15 分鐘。",
-  "settings.posterOverlays.refusal.templateNameEmpty": "請為範本命名。",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.templateNameEmpty": "請為範本命名。",
+  "settings.overlays.refusal.previewFacetUnknown":
     "預覽海報來自電影、劇集或動畫媒體庫。",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "無法向此類伺服器推送海報。",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "伺服器不接受此圖片格式的海報。",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "海報縮小後仍然太大，無法推送。",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "此伺服器上無法使用 Plex 合集。",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "只有公開清單才能在 Plex 中顯示為合集。",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "請先將此清單在 Plex 中顯示為合集。",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "此提供者沒有在 Plex 中顯示的清單。",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "請使用 #rrggbb 格式的顏色。",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "標籤最多 60 個字元。",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge": "標誌最大為 2 MB。",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoTooLarge": "標誌最大為 2 MB。",
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "標誌可以是 PNG、JPEG 或 WebP 圖片。",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "標誌必須來自提供者或上傳的圖片，或者不使用標誌。",
-  "settings.posterOverlays.revertAll": "全部還原為原圖",
-  "settings.posterOverlays.revertConfirmTitle": "還原所有海報？",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "單集疊加層只適用於劇集和動畫媒體庫。",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "未能擷取該集劇照。稍後會再次嘗試。",
+  "settings.overlays.revertAll": "全部還原為原圖",
+  "settings.overlays.revertConfirmTitle": "還原所有海報？",
+  "settings.overlays.revertConfirm":
     "所有媒體庫都會關閉疊加層，每張海報重新從原圖提供。已繪製的疊加層會被刪除；原圖會保留。",
-  "settings.posterOverlays.reverted": "已將 {{count}} 張海報還原為原圖。",
-  "settings.posterOverlays.librariesTitle": "媒體庫",
-  "settings.posterOverlays.library": "媒體庫",
-  "settings.posterOverlays.template": "範本",
-  "settings.posterOverlays.enabled": "已啓用",
-  "settings.posterOverlays.enableFor": "{{library}} 的海報疊加層",
-  "settings.posterOverlays.builtinTemplate": "內建",
-  "settings.posterOverlays.countdownTitle": "刪除倒數",
-  "settings.posterOverlays.countdownTemplate": "倒數範本",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.reverted": "已將 {{count}} 張海報還原為原圖。",
+  "settings.overlays.librariesTitle": "媒體庫",
+  "settings.overlays.library": "媒體庫",
+  "settings.overlays.template": "範本",
+  "settings.overlays.enabled": "已啓用",
+  "settings.overlays.enableFor": "{{library}} 的海報疊加層",
+  "settings.overlays.episodes":
+    "單集",
+  "settings.overlays.episodesFor":
+    "{{library}} 的單集疊加層",
+  "settings.overlays.enablePostersTitle":
+    "開啓海報疊加層？",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer 會在數據資料夾中為 {{library}} 的每個影視項目儲存一張繪製好的海報。請確認有足夠空間。",
+  "settings.overlays.enableEpisodesTitle":
+    "開啓單集疊加層？",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer 會在數據資料夾中為 {{library}} 中每個有檔案的單集儲存一張自己的圖片，這可能佔用大量磁碟空間。Scryer 會用自己複製的原始劇照取代媒體伺服器上的單集圖片。之後關閉此項時，恢復的是普通劇照，而不是之前存在的自訂標題卡。",
+  "settings.overlays.diskEstimatePosters":
+    "預計磁碟空間：{{size}}（{{count}} 個影視項目）",
+  "settings.overlays.diskEstimateEpisodes":
+    "預計磁碟空間：{{size}}（{{count}} 個有檔案的單集）",
+  "settings.overlays.diskEstimateLoading":
+    "正在估算磁碟空間…",
+  "settings.overlays.diskEstimateError":
+    "無法估算磁碟空間。",
+  "settings.overlays.episodeStillsTitle":
+    "單集劇照",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer 會保留每一集劇照的副本，用來繪製單集疊加層。統計會讀取這些媒體庫中的每一集，因此只會在你要求時執行。",
+  "settings.overlays.episodeStillsFailed":
+    "擷取失敗：{{count}}。最常見原因：{{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "沒有擷取失敗的劇照。",
+  "settings.overlays.episodeStillsCount":
+    "統計單集",
+  "settings.overlays.episodeStillsCounting":
+    "正在統計…",
+  "settings.overlays.episodeStillsCounts":
+    "有檔案的單集：{{withFile}}。已保留劇照：{{ready}}。等候中：{{pending}}。",
+  "settings.overlays.episodeStillsLoadError":
+    "未能載入單集劇照進度。",
+  "settings.overlays.episodeStillsCountError":
+    "未能統計單集。",
+  "settings.overlays.turnOn":
+    "開啓",
+  "settings.overlays.builtinTemplate": "內建",
+  "settings.overlays.countdownTitle": "刪除倒數",
+  "settings.overlays.countdownTemplate": "倒數範本",
+  "settings.overlays.countdownTemplateHelp":
     "在 Scryer 及媒體伺服器的海報上繪製顯示作品何時刪除的徽章。單集標題卡保留內建的單行徽章。",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "右上角絲帶",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上角絲帶",
-  "settings.posterOverlays.countdownStyle.flag": "旗幟",
-  "settings.posterOverlays.countdownStyle.bookmark": "書籤",
-  "settings.posterOverlays.countdownStyle.badge": "徽章",
-  "settings.posterOverlays.newCountdownTemplate": "新增倒數範本",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.countdownStyle.cornerRibbon": "右上角絲帶",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角絲帶",
+  "settings.overlays.countdownStyle.flag": "旗幟",
+  "settings.overlays.countdownStyle.bookmark": "書籤",
+  "settings.overlays.countdownStyle.badge": "徽章",
+  "settings.overlays.newCountdownTemplate": "新增倒數範本",
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "該倒數範本已不存在。請選擇其他範本。",
-  "settings.posterOverlays.renderingTitle": "繪製",
-  "settings.posterOverlays.reconcileHours": "保底檢查（小時）",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "繪製",
+  "settings.overlays.reconcileHours": "保底檢查（小時）",
+  "settings.overlays.reconcileHelp":
     "每張海報重新檢查遺漏的變更和新圖片的頻率。檢查只會在夜間凌晨 3 時至上午 9 時之間進行。",
-  "settings.posterOverlays.settingsSaved": "疊加層設定已儲存。",
-  "settings.posterOverlays.settingsInvalid": "請為兩項設定都輸入數字。",
-  "settings.posterOverlays.templatesTitle": "範本",
-  "settings.posterOverlays.newTemplate": "新增範本",
-  "settings.posterOverlays.noTemplates": "沒有自訂範本。媒體庫使用內建範本。",
-  "settings.posterOverlays.templateName": "名稱",
-  "settings.posterOverlays.templateNameRequired": "請為範本命名。",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.settingsSaved": "疊加層設定已儲存。",
+  "settings.overlays.settingsInvalid": "請為兩項設定都輸入數字。",
+  "settings.overlays.templatesTitle": "範本",
+  "settings.overlays.newTemplate": "新增範本",
+  "settings.overlays.noTemplates": "沒有自訂範本。媒體庫使用內建範本。",
+  "settings.overlays.templateName": "名稱",
+  "settings.overlays.templateNameRequired": "請為範本命名。",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "範本格式版本 {{version}}。欄位：{{fields}}。",
-  "settings.posterOverlays.validate": "檢查範本",
-  "settings.posterOverlays.addBadge": "新增徽章",
-  "settings.posterOverlays.badges": "徽章",
-  "settings.posterOverlays.noBadges": "還沒有徽章。請在上方新增。",
-  "settings.posterOverlays.removeBadge": "移除徽章",
-  "settings.posterOverlays.badgeKindResolution": "解像度",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "聲音",
-  "settings.posterOverlays.badgeKindEdition": "版本",
-  "settings.posterOverlays.badgeKindStatus": "劇集狀態",
-  "settings.posterOverlays.badgeKindRatings": "評分",
-  "settings.posterOverlays.ratingSources": "來源",
-  "settings.posterOverlays.ratingSourcesNone": "選擇來源",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.validate": "檢查範本",
+  "settings.overlays.addBadge": "新增徽章",
+  "settings.overlays.badges": "徽章",
+  "settings.overlays.noBadges": "還沒有徽章。請在上方新增。",
+  "settings.overlays.removeBadge": "移除徽章",
+  "settings.overlays.badgeKindResolution": "解像度",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "聲音",
+  "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindStatus": "劇集狀態",
+  "settings.overlays.badgeKindRatings": "評分",
+  "settings.overlays.ratingSources": "來源",
+  "settings.overlays.ratingSourcesNone": "選擇來源",
+  "settings.overlays.ratingsHelp":
     "每個來源都有一個顯示其標誌和分數的圖塊。作品沒有分數的來源，其圖塊會省略，其餘圖塊隨之靠攏。預覽會顯示預覽作品的分數。",
-  "settings.posterOverlays.ratingLayout": "標誌",
-  "settings.posterOverlays.ratingLayoutAbove": "分數上方",
-  "settings.posterOverlays.ratingLayoutBeside": "分數旁邊",
-  "settings.posterOverlays.stackDirection": "排列方向",
-  "settings.posterOverlays.stackDown": "向下",
-  "settings.posterOverlays.stackUp": "向上",
-  "settings.posterOverlays.stackRight": "向右",
-  "settings.posterOverlays.stackLeft": "向左",
-  "settings.posterOverlays.stackGap": "間距",
-  "settings.posterOverlays.textFit": "文字調整",
-  "settings.posterOverlays.textFitOff": "固定大小",
-  "settings.posterOverlays.textFitShrink": "縮小以容納",
-  "settings.posterOverlays.textFitWrap": "換行，最多 {{lines}} 行",
-  "settings.posterOverlays.formatLogos": "顯示格式標誌",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "標誌",
+  "settings.overlays.ratingLayoutAbove": "分數上方",
+  "settings.overlays.ratingLayoutBeside": "分數旁邊",
+  "settings.overlays.stackDirection": "排列方向",
+  "settings.overlays.stackDown": "向下",
+  "settings.overlays.stackUp": "向上",
+  "settings.overlays.stackRight": "向右",
+  "settings.overlays.stackLeft": "向左",
+  "settings.overlays.stackGap": "間距",
+  "settings.overlays.textFit": "文字調整",
+  "settings.overlays.textFitOff": "固定大小",
+  "settings.overlays.textFitShrink": "縮小以容納",
+  "settings.overlays.textFitWrap": "換行，最多 {{lines}} 行",
+  "settings.overlays.formatLogos": "顯示格式標誌",
+  "settings.overlays.formatLogosHelp":
     "將 Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD 和 IMAX 繪製為與文字同大的標誌。其他值仍為文字。",
-  "settings.posterOverlays.badgeKindCodec": "影片編解碼器",
-  "settings.posterOverlays.badgeKindSource": "來源",
-  "settings.posterOverlays.badgeKindCountdown": "刪除倒數",
-  "settings.posterOverlays.countdownToday": "今日刪除",
-  "settings.posterOverlays.countdownTomorrow": "明日刪除",
-  "settings.posterOverlays.countdownInDays": "{{count}} 日後刪除",
-  "settings.posterOverlays.previewOn": "預覽所用海報來自",
-  "settings.posterOverlays.previewOnMovies": "電影",
-  "settings.posterOverlays.previewOnSeries": "劇集",
-  "settings.posterOverlays.previewOnAnime": "動畫",
-  "settings.posterOverlays.previewShuffle": "隨機",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.badgeKindCodec": "影片編解碼器",
+  "settings.overlays.badgeKindSource": "來源",
+  "settings.overlays.badgeKindCountdown": "刪除倒數",
+  "settings.overlays.countdownToday": "今日刪除",
+  "settings.overlays.countdownTomorrow": "明日刪除",
+  "settings.overlays.countdownInDays": "{{count}} 日後刪除",
+  "settings.overlays.previewOn": "預覽所用海報來自",
+  "settings.overlays.episodeCoordinatesHelp":
+    "位置和尺寸以 {{width}} x {{height}} 的格網為準，並會按每張單集圖片縮放。在預覽中拖動徽章即可移動。",
+  "settings.overlays.previewOnEpisodes": "預覽所用單集來自",
+  "settings.overlays.previewEpisodePlaceholder": "顯示在佔位圖上。尚未儲存媒體庫中的單集圖片。",
+  "settings.overlays.episodeTemplatesTitle": "單集範本",
+  "settings.overlays.newEpisodeTemplate": "新增單集範本",
+  "settings.overlays.noEpisodeTemplates": "沒有自訂單集範本。媒體庫使用內建單集範本。",
+  "settings.overlays.episodeTemplate": "單集範本",
+  "settings.overlays.episodeTemplateFor": "{{library}} 的單集範本",
+  "settings.overlays.duplicateTemplate": "複製",
+  "settings.overlays.templateCopyName": "{{name}}（副本）",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "使用「{{name}}」的媒體庫會改用內建單集範本，其單集圖片將重新繪製。",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "此範本用於另一種圖片形狀。海報請使用海報範本，單集請使用單集範本。",
+  "settings.overlays.previewOnMovies": "電影",
+  "settings.overlays.previewOnSeries": "劇集",
+  "settings.overlays.previewOnAnime": "動畫",
+  "settings.overlays.previewShuffle": "隨機",
+  "settings.overlays.previewLibraryPosterTitle":
     "顯示在您媒體庫中的 {{title}} 上。",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "疊加顯示在媒體庫中 {{title}} 的小尺寸海報上；實際繪製會使用原尺寸海報。",
-  "settings.posterOverlays.badgeKindCustom": "文字",
-  "settings.posterOverlays.badgeText": "文字",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "文字",
+  "settings.overlays.badgeText": "文字",
+  "settings.overlays.badgeTextHelp":
     "固定文字和欄位預留位置，例如 {{example}}。",
-  "settings.posterOverlays.showWhen": "顯示條件",
-  "settings.posterOverlays.hideWhen": "隱藏條件",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "顯示條件",
+  "settings.overlays.hideWhen": "隱藏條件",
+  "settings.overlays.conditionHelp":
     "徽章會在「顯示條件」中勾選的值上顯示，但「隱藏條件」中勾選的值除外。隱藏優先。",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "這些條件使用了下拉選單無法顯示的語法，因此以文字形式編輯：欄位（有值）、欄位=a|b 或 欄位!=a|b，子句之間以 ; 分隔。",
-  "settings.posterOverlays.conditionField": "顯示於",
-  "settings.posterOverlays.conditionFieldNone": "一律（無條件）",
-  "settings.posterOverlays.conditionAll": "全部",
-  "settings.posterOverlays.conditionNever": "從不",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "顯示於",
+  "settings.overlays.conditionFieldNone": "一律（無條件）",
+  "settings.overlays.conditionAll": "全部",
+  "settings.overlays.conditionNever": "從不",
+  "settings.overlays.editionValuesHelp":
     "以逗號分隔的版本名稱，例如 Director's Cut, Extended。將「顯示條件」留空即可在所有版本上顯示。隱藏優先。",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "寬度",
-  "settings.posterOverlays.height": "高度",
-  "settings.posterOverlays.fontSize": "字型大小",
-  "settings.posterOverlays.letterSpacing": "字元間距",
-  "settings.posterOverlays.cornerRadius": "圓角半徑",
-  "settings.posterOverlays.backgroundOpacity": "背景不透明度（%）",
-  "settings.posterOverlays.textColor": "文字顏色",
-  "settings.posterOverlays.backgroundColor": "背景顏色",
-  "settings.posterOverlays.textAlign": "文字對齊",
-  "settings.posterOverlays.alignLeft": "靠左",
-  "settings.posterOverlays.alignCenter": "置中",
-  "settings.posterOverlays.alignRight": "靠右",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "寬度",
+  "settings.overlays.height": "高度",
+  "settings.overlays.fontSize": "字型大小",
+  "settings.overlays.letterSpacing": "字元間距",
+  "settings.overlays.cornerRadius": "圓角半徑",
+  "settings.overlays.backgroundOpacity": "背景不透明度（%）",
+  "settings.overlays.textColor": "文字顏色",
+  "settings.overlays.backgroundColor": "背景顏色",
+  "settings.overlays.textAlign": "文字對齊",
+  "settings.overlays.alignLeft": "靠左",
+  "settings.overlays.alignCenter": "置中",
+  "settings.overlays.alignRight": "靠右",
+  "settings.overlays.coordinatesHelp":
     "位置和尺寸以一個隨每張海報縮放的 {{width}} x {{height}} 網格為準。在預覽中拖曳徽章即可移動它。",
-  "settings.posterOverlays.editAsSvg": "以 SVG 編輯",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "以 SVG 編輯",
+  "settings.overlays.unsupportedTemplate":
     "此範本使用了視覺化編輯器無法顯示的 SVG，因此只能在下方以 SVG 編輯。",
-  "settings.posterOverlays.resetToBuiltin": "從內建範本重新開始",
-  "settings.posterOverlays.preview": "預覽",
-  "settings.posterOverlays.previewRendering": "正在繪製預覽",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.resetToBuiltin": "從內建範本重新開始",
+  "settings.overlays.preview": "預覽",
+  "settings.overlays.previewRendering": "正在繪製預覽",
+  "settings.overlays.previewLibraryPoster":
     "顯示在您媒體庫中的一張海報上。",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "顯示在預留圖片上：此類媒體庫還沒有已繪製的海報。",
-  "settings.posterOverlays.previewError": "無法繪製預覽。",
-  "settings.posterOverlays.sampleTitle": "預覽值",
-  "settings.posterOverlays.sampleChannels": "聲道",
-  "settings.posterOverlays.sampleNone": "無",
-  "settings.posterOverlays.sampleEditionDefault": "導演剪輯版",
-  "settings.posterOverlays.templateValid": "範本有效。",
-  "settings.posterOverlays.deleteTemplateTitle": "刪除範本？",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.previewError": "無法繪製預覽。",
+  "settings.overlays.sampleTitle": "預覽值",
+  "settings.overlays.sampleChannels": "聲道",
+  "settings.overlays.sampleNone": "無",
+  "settings.overlays.sampleEditionDefault": "導演剪輯版",
+  "settings.overlays.templateValid": "範本有效。",
+  "settings.overlays.deleteTemplateTitle": "刪除範本？",
+  "settings.overlays.deleteTemplateConfirm":
     "使用「{{name}}」的媒體庫會改用內建範本，其海報將重建。",
   "lists.plexCollection.heading": "Plex 合集",
   "lists.plexCollection.toggle": "在 Plex 中將此清單顯示為合集",

@@ -349,6 +349,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -536,6 +538,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
         with:
@@ -656,6 +660,8 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         with:
@@ -1130,6 +1136,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1452,6 +1460,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1921,6 +1931,7 @@ jobs:
             release_lto: thin
             install_nasm: true
             use_clang_cl: false
+            vs_clang_c: false
             use_lld_link: true
           - arch: arm64
             msi_arch: arm64
@@ -1935,6 +1946,9 @@ jobs:
             release_lto: ""
             install_nasm: false
             use_clang_cl: false
+            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # clang assembles; cl.exe cannot.
+            vs_clang_c: true
             use_lld_link: true
     env:
       CARGO_INCREMENTAL: "0"
@@ -1971,6 +1985,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -2061,6 +2077,43 @@ jobs:
           Expand-Archive nasm.zip -DestinationPath C:\nasm
           $dir = (Get-ChildItem C:\nasm -Directory | Select-Object -First 1).FullName
           $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Use Visual Studio's clang-cl for C
+        if: ${{ steps.scope.outputs.run == 'true' && matrix.vs_clang_c }}
+        shell: pwsh
+        run: |
+          # The clang-cl on the runner's PATH is older than the hosted
+          # Visual Studio headers accept. Visual Studio's own Clang
+          # component ships the clang-cl those headers are released with,
+          # so C for this target is compiled with it. C++ stays on cl.exe.
+          $ErrorActionPreference = "Stop"
+          $installerDir = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
+          $vswhere = Join-Path $installerDir "vswhere.exe"
+          $component = "Microsoft.VisualStudio.Component.VC.Llvm.Clang"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $vs) {
+            throw "no Visual Studio with the ARM64 C++ tools"
+          }
+          if (-not (& $vswhere -latest -products * -requires $component -property installationPath)) {
+            $setup = Start-Process (Join-Path $installerDir "setup.exe") -Wait -PassThru -ArgumentList @(
+              "modify", "--installPath", "`"$vs`"", "--add", $component, "--quiet", "--norestart", "--nocache"
+            )
+            if ($setup.ExitCode -notin @(0, 3010)) {
+              throw "Visual Studio installer could not add ${component}: exit $($setup.ExitCode)"
+            }
+          }
+          $clang = @("ARM64", "x64") |
+            ForEach-Object { Join-Path $vs "VC\Tools\Llvm\$_\bin\clang-cl.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $clang) {
+            throw "Visual Studio's clang-cl was not found under $vs"
+          }
+          & $clang --version
+          $targetEnvSuffix = "${{ matrix.target }}".Replace("-", "_")
+          # An exact path is taken whole, spaces and all, and still gets
+          # sccache through RUSTC_WRAPPER where that is set.
+          "CC_$targetEnvSuffix=$clang" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Exclude build dir from Windows Defender
         if: steps.scope.outputs.run == 'true'
@@ -2157,8 +2210,10 @@ jobs:
           }
           $cFlagsValue = (Get-Item -Path "Env:$cFlagsName").Value
           $cxxFlagsValue = (Get-Item -Path "Env:$cxxFlagsName").Value
+          $targetCcName = "CC_$targetEnvSuffix"
           $nativeDiagnostics = @(
             "CC=$env:CC"
+            "${targetCcName}=$((Get-Item -Path "Env:$targetCcName" -ErrorAction SilentlyContinue).Value)"
             "CXX=$env:CXX"
             "${cFlagsName}=$cFlagsValue"
             "${cxxFlagsName}=$cxxFlagsValue"

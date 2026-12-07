@@ -150,6 +150,85 @@ async fn series_hydration_persists_and_clears_episode_image_url() {
 }
 
 #[tokio::test]
+async fn a_first_still_from_hydration_asks_for_the_titles_masters() {
+    use super::overlay_settings_store::{
+        SettingsOnlyOverlayStore, settings_only_overlays_keeping_masters,
+    };
+    let (app, user) = bootstrap();
+    let overlays =
+        settings_only_overlays_keeping_masters(Arc::new(SettingsOnlyOverlayStore::default()));
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    let asked = || {
+        app.poster_overlays()
+            .expect("overlays")
+            .take_episode_master_request()
+    };
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Late Stills".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId::new("tvdb_id", "880077")],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let seasons = vec![SeasonMetadata {
+        tvdb_id: 880_701,
+        tmdb_id: None,
+        number: 1,
+        label: "Season 1".into(),
+        episode_type: "official".into(),
+    }];
+    let mut episodes = vec![EpisodeMetadata {
+        tvdb_id: 880_711,
+        tmdb_id: None,
+        episode_number: 1,
+        name: "Before Its Still".into(),
+        aired: "2026-01-01".into(),
+        runtime_minutes: 24,
+        is_filler: false,
+        is_recap: false,
+        overview: String::new(),
+        absolute_number: "1".into(),
+        contiguous_absolute_number: None,
+        season_number: 1,
+        image_url: String::new(),
+    }];
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(
+        asked().is_empty(),
+        "a new episode has no file to keep a still for"
+    );
+
+    // The still arrives on a later refresh: the title's masters are asked for.
+    episodes[0].image_url = "https://image.tmdb.org/t/p/original/late-still.jpg".into();
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    let request = asked();
+    assert_eq!(
+        request.titles.into_iter().collect::<Vec<_>>(),
+        vec![title.id.clone()]
+    );
+    assert!(!request.all);
+
+    // Nothing changed: nothing asked.
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(asked().is_empty());
+
+    // A changed still keeps the master already fetched: nothing asked.
+    episodes[0].image_url = "https://image.tmdb.org/t/p/original/other-still.jpg".into();
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(asked().is_empty());
+}
+
+#[tokio::test]
 async fn series_hydration_refreshes_episode_air_dates_and_clears_one_upstream_drops() {
     let (app, user) = bootstrap();
     let title = app

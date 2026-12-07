@@ -30,7 +30,6 @@ export type PlexCollectionList = {
   posterEnabled: boolean;
   posterBackground: string;
   posterText: string | null;
-  posterLogo: boolean;
   posterLogoAvailable: boolean;
   posterLogoSource: "provider" | "custom" | "none";
   posterCustomLogo: boolean;

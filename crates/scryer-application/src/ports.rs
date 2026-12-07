@@ -4738,12 +4738,7 @@ pub trait ImageProxyRepository: Send + Sync {
     async fn delete_image_proxy_cache_entry(&self, token: &str, variant: &str) -> AppResult<()>;
 
     /// [`Self::delete_image_proxy_cache_entry`] for each `(token, variant)`.
-    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()> {
-        for (token, variant) in keys {
-            self.delete_image_proxy_cache_entry(token, variant).await?;
-        }
-        Ok(())
-    }
+    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()>;
 
     async fn list_image_proxy_cache_entries_lru(
         &self,
@@ -4756,14 +4751,14 @@ pub trait ImageProxyRepository: Send + Sync {
         limit: u32,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Keyset pagination keeps both admission and failure retries bounded per run.
+    /// Cached JPEG entries in `(token, variant)` order after `after`, at most
+    /// `limit` of them. Keyset pagination keeps both admission and failure
+    /// retries bounded per run.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
     /// Sums the persisted `byte_size` scalars without reading entry rows.
     async fn image_proxy_cache_usage(&self) -> AppResult<ImageProxyCacheUsage>;
@@ -4785,42 +4780,37 @@ pub trait ImageProxyCacheControl: Send + Sync {
     async fn clear_cache(&self) -> AppResult<()>;
     async fn set_configured_max_bytes(&self, value: u64) -> AppResult<()>;
 
+    /// Cached JPEGs waiting to be re-encoded, in key order after `after`,
+    /// at most `limit` of them.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Returns false when an entry was evicted or refreshed since admission.
+    /// Re-encodes a cached JPEG through `processor` and swaps it in.
+    /// Returns false when the entry was evicted or refreshed since
+    /// admission.
     async fn optimize_cached_jpeg(
         &self,
-        _entry: ImageProxyCacheEntryRecord,
-        _processor: std::sync::Arc<dyn TitleImageProcessor>,
-    ) -> AppResult<bool> {
-        Ok(false)
-    }
+        entry: ImageProxyCacheEntryRecord,
+        processor: std::sync::Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool>;
 
-    async fn wait_for_cached_jpeg(&self) {
-        std::future::pending::<()>().await;
-    }
+    /// Resolves when a cached JPEG may be waiting to be re-encoded.
+    async fn wait_for_cached_jpeg(&self);
 }
 
 #[async_trait]
 pub trait TitleImageProcessor: Send + Sync {
-    /// A separate fast preset for disposable proxy artwork, on the configured pool.
-    async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
-        Err(AppError::validation_refused(
-            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
-            "cached JPEG encoding is unavailable",
-        ))
-    }
+    /// A cached proxy JPEG as lossy WebP no wider than `width`, encoded on
+    /// the artwork pool.
+    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>>;
 
-    /// Configure the shared CPU budget before an exclusive artwork run starts.
-    async fn configure_encoding_workers(&self, _workers: usize) -> AppResult<()> {
-        Ok(())
-    }
+    /// Starts the artwork workers when they are not running yet. An artwork
+    /// run calls this before it admits any image, so workers that cannot
+    /// start fail the run instead of every image in it.
+    async fn start_encoding_workers(&self) -> AppResult<()>;
 
     async fn fetch_and_process_image(
         &self,
@@ -5600,11 +5590,6 @@ pub trait MediaServerConnectionRepository: Send + Sync {
         &self,
         connection: scryer_domain::MediaServerConnection,
     ) -> AppResult<scryer_domain::MediaServerConnection>;
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: scryer_domain::MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
     /// Mappings for provider items, as `(connection id, provider item id)`
     /// pairs: the reverse of [`Self::list_playback_items_for_entities`], used
     /// to place a live session on a Scryer title. A pair with no mapping is
@@ -5616,19 +5601,12 @@ pub trait MediaServerConnectionRepository: Send + Sync {
     ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
         Ok(Vec::new())
     }
+    /// Every connection's mappings for `(kind, id)` pairs, in one batched
+    /// read however many pairs there are.
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
-        let mut items = Vec::new();
-        for (entity_kind, entity_id) in entities {
-            items.extend(
-                self.list_playback_items_for_entity(*entity_kind, entity_id)
-                    .await?,
-            );
-        }
-        Ok(items)
-    }
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
     /// [`Self::list_playback_items_for_entities`], narrowed to one connection
     /// when `connection_id` is given.
     async fn list_playback_items_for_entities_on_connection(
@@ -11105,8 +11083,9 @@ pub trait MediaFileRepository: Send + Sync {
     /// Make `request.episode_ids` the episodes `request.file_id` serves, in one
     /// transaction. The file becomes primary for every target. Another file that is
     /// primary for a target either refuses the request or, with `replace`,
-    /// stays linked as an additional file. On an episode the file leaves, a
-    /// sole remaining additional file is promoted to primary. Nothing on disk
+    /// stays linked as an additional file. On an episode the file leaves, the
+    /// other files keep their role: no additional file is promoted, so the
+    /// episode may be left with no primary file. Nothing on disk
     /// is touched and no file row is deleted. Every outcome but
     /// [`EpisodeFileReassignOutcome::Reassigned`] wrote nothing.
     async fn reassign_file_episode_links(
@@ -11119,8 +11098,7 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Undo [`Self::reassign_file_episode_links`]: restore the file's previous
-    /// links and the roles of the files it demoted or promoted, in one
-    /// transaction.
+    /// links and the roles of the files it demoted, in one transaction.
     async fn restore_file_episode_links(
         &self,
         _reassignment: &EpisodeFileReassignment,
@@ -11628,11 +11606,19 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Swap `old_file_id` for `replacement_file_id` and give the replacement
+    /// its final path. The replacement takes the role each replaced file held
+    /// for every episode it is linked to in the same quality profile: the
+    /// old file's, and that of each of `superseded_file_ids`, the other files
+    /// the same upgrade replaces, which step down to additional for those
+    /// episodes. The SQL store does this in the transaction of the swap.
+    /// The default keeps no roles.
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        _superseded_file_ids: &[String],
     ) -> AppResult<()> {
         self.delete_media_file(old_file_id).await?;
         self.update_media_file_path(replacement_file_id, replacement_file_path)

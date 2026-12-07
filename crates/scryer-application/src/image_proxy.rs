@@ -29,6 +29,54 @@ pub fn image_proxy_source_token(
     hasher.finalize().to_hex().to_string()
 }
 
+/// One display size the image proxy serves for a kind of image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageProxyVariant {
+    /// The variant's name in the image route.
+    pub name: &'static str,
+    /// The widest a cached JPEG of this variant is re-encoded at.
+    pub width: u32,
+    /// TMDB's fixed-width rendition that covers the variant, fetched for it.
+    pub tmdb_size: &'static str,
+}
+
+const fn variant(name: &'static str, width: u32, tmdb_size: &'static str) -> ImageProxyVariant {
+    ImageProxyVariant {
+        name,
+        width,
+        tmdb_size,
+    }
+}
+
+/// Each image kind the proxy serves, by [`ImageProxyKind::as_str`], with its
+/// variants. The first variant of a kind is its widest. A `w250` poster is
+/// fetched at TMDB's `w300` and keeps those 300 pixels.
+const PROXY_VARIANTS: [(&str, &[ImageProxyVariant]); 4] = [
+    (
+        "poster",
+        &[variant("w250", 300, "w300"), variant("w70", 70, "w92")],
+    ),
+    ("fanart", &[variant("w1280", 1280, "w1280")]),
+    ("episode_still", &[variant("w300", 300, "w300")]),
+    ("person", &[variant("w185", 185, "w185")]),
+];
+
+/// The variants the proxy serves for `kind`, widest first. `None` for a kind
+/// the proxy does not serve.
+pub fn image_proxy_variants(kind: &str) -> Option<&'static [ImageProxyVariant]> {
+    PROXY_VARIANTS
+        .iter()
+        .find(|(name, _)| *name == kind)
+        .map(|(_, variants)| *variants)
+}
+
+/// `variant` of `kind`, when the proxy serves it.
+pub fn image_proxy_variant(kind: &str, variant: &str) -> Option<&'static ImageProxyVariant> {
+    image_proxy_variants(kind)?
+        .iter()
+        .find(|candidate| candidate.name == variant)
+}
+
 /// The address to fetch an image from at a display size. TMDB's image CDN
 /// serves each asset at fixed widths, so its address is rewritten to the width
 /// that covers the variant; a host without sized renditions keeps its address.
@@ -36,17 +84,7 @@ pub fn image_proxy_source_token(
 pub fn image_upstream_variant_url(source_url: &str, kind: &str, variant: &str) -> Option<String> {
     let mut parsed = url::Url::parse(source_url).ok()?;
     if parsed.host_str()?.eq_ignore_ascii_case("image.tmdb.org") {
-        let size = match (kind, variant) {
-            ("poster", "w70") => "w92",
-            ("poster", "w250") => "w300",
-            ("poster", "original") | ("fanart", "original") => "original",
-            ("fanart", "w1280") => "w1280",
-            ("person", "w185") => "w185",
-            ("person", "original") => "original",
-            ("episode_still", "w300") => "w300",
-            ("episode_still", "original") => "original",
-            _ => return None,
-        };
+        let size = image_proxy_variant(kind, variant)?.tmdb_size;
         let path = parsed.path();
         let prefix = "/t/p/";
         let rest = path.strip_prefix(prefix)?;
@@ -117,5 +155,32 @@ mod tests {
             ImageProxyKind::Poster,
         );
         assert_ne!(left, right);
+    }
+
+    /// Every variant the proxy serves, with its width and TMDB rendition,
+    /// widest first within each kind.
+    #[test]
+    fn proxy_variants_carry_their_width_and_tmdb_rendition() {
+        let table = ["poster", "fanart", "episode_still", "person"]
+            .into_iter()
+            .flat_map(|kind| {
+                super::image_proxy_variants(kind)
+                    .unwrap()
+                    .iter()
+                    .map(move |variant| (kind, variant.name, variant.width, variant.tmdb_size))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            table,
+            [
+                ("poster", "w250", 300, "w300"),
+                ("poster", "w70", 70, "w92"),
+                ("fanart", "w1280", 1280, "w1280"),
+                ("episode_still", "w300", 300, "w300"),
+                ("person", "w185", 185, "w185"),
+            ]
+        );
+        assert!(super::image_proxy_variants("logo").is_none());
+        assert!(super::image_proxy_variant("poster", "original").is_none());
     }
 }

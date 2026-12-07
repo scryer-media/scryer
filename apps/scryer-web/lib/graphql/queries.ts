@@ -6771,49 +6771,85 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
   }
 }`;
 
-const POSTER_OVERLAY_PASS_FIELDS =
-  "queued running total processed rendered failed";
+const OVERLAY_PASS_FIELDS = "queued running total processed rendered failed";
 
-const POSTER_OVERLAY_COUNTS_FIELDS = "enabledTitles rendered failed noArtwork";
+const OVERLAY_COUNTS_FIELDS = "enabledTitles rendered failed noArtwork";
 
-export const posterOverlayPassQuery = `query PosterOverlayPass {
-  posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}
+export const overlayPassQuery = `query OverlayPass {
+  overlayPass {${OVERLAY_PASS_FIELDS}}
 }`;
 
 /** Only the counts and the pass, after a change that moves them. */
-export const posterOverlayProgressQuery = `query PosterOverlayProgress {
-  posterOverlays {
-    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
-    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+export const overlayProgressQuery = `query OverlayProgress {
+  overlays {
+    counts {${OVERLAY_COUNTS_FIELDS}}
+    pass {${OVERLAY_PASS_FIELDS}}
   }
 }`;
 
+/** Disk space one library's posters are estimated to take, before they are switched on. */
+export const overlayPosterDiskEstimateQuery = `query OverlayPosterDiskEstimate($libraryId: ID!) {
+  overlayDiskEstimate(libraryId: $libraryId) { posters { items bytes } }
+}`;
+
+/** Disk space one library's episode images are estimated to take, before they are switched on. */
+export const overlayEpisodeDiskEstimateQuery = `query OverlayEpisodeDiskEstimate($libraryId: ID!) {
+  overlayDiskEstimate(libraryId: $libraryId) { episodes { items bytes } }
+}`;
+
+/**
+ * Episode stills that failed to fetch, per library with episode overlays on,
+ * read when the overlay settings open. Reads the failed rows only.
+ */
+export const overlayEpisodeMasterFailuresQuery = `query OverlayEpisodeMasterFailures {
+  overlayEpisodeMasters { libraryId failed topFailureReason }
+}`;
+
+/**
+ * Episode still counts per library, read only when the operator asks for
+ * them: the server counts every episode of those libraries.
+ */
+export const overlayEpisodeMasterCountsQuery = `query OverlayEpisodeMasterCounts {
+  overlayEpisodeMasters { libraryId withFile ready pending }
+}`;
+
 /** One template with its SVG, when it is opened for editing. */
-export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
-  posterOverlayTemplate(id: $id) { id name svg }
+export const overlayTemplateQuery = `query OverlayTemplate($id: ID!) {
+  overlayTemplate(id: $id) { id name svg shape }
 }`;
 
 export const plexCollectionListsQuery = `query PlexCollectionLists {
   plexCollectionLists {
     subscriptionId name enabled titles pushedItems failedItems lastError
     provider slot position sortTitle
-    posterEnabled posterBackground posterText posterLogo posterLogoAvailable
+    posterEnabled posterBackground posterText posterLogoAvailable
     posterLogoSource posterCustomLogo
   }
+}`;
+
+/** Mirrored lists for the collection poster settings, with the server's limits on their fields. */
+export const collectionPostersQuery = `query CollectionPosters {
+  plexCollectionLists {
+    subscriptionId name enabled provider
+    posterEnabled posterBackground posterText posterLogoAvailable
+    posterLogoSource posterCustomLogo
+  }
+  overlayLimits { collectionPosterTextMaxChars collectionLogoMaxBytes }
 }`;
 
 export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {
   previewPlexCollectionPoster(input: $input) { image error errorReason }
 }`;
 
-export const posterOverlaysQuery = `query PosterOverlays {
-  posterOverlays {
+export const overlaysQuery = `query Overlays {
+  overlays {
     settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
-    libraries { libraryId libraryName facet enabled templateId }
-    templates { id name }
-    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
-    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+    libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId episodeTemplateId }
+    templates { id name shape }
+    counts {${OVERLAY_COUNTS_FIELDS}}
+    pass {${OVERLAY_PASS_FIELDS}}
     builtinTemplate
+    builtinEpisodeTemplate
     countdownStyles { style svg }
     templateSpecVersion
     templateFields
@@ -6829,8 +6865,8 @@ export const posterOverlaysQuery = `query PosterOverlays {
   }
 }`;
 
-export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemplate($input: PreviewPosterOverlayTemplateInput!) {
-  previewPosterOverlayTemplate(input: $input) {
+export const previewOverlayTemplateQuery = `query PreviewOverlayTemplate($input: PreviewOverlayTemplateInput!) {
+  previewOverlayTemplate(input: $input) {
     image
     backgroundUrl
     libraryPoster
@@ -6841,8 +6877,8 @@ export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemp
   }
 }`;
 
-export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTemplate($svg: String!) {
-  validatePosterOverlayTemplate(svg: $svg) { valid error errorReason }
+export const validateOverlayTemplateQuery = `query ValidateOverlayTemplate($svg: String!) {
+  validateOverlayTemplate(svg: $svg) { valid error errorReason }
 }`;
 
 export const posterPushTargetsQuery = `query PosterPushTargets {

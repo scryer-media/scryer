@@ -40,9 +40,6 @@ pub struct OverlayMediaFacts {
     /// The file's path; its `{edition-...}` tag names the edition when the
     /// parsed `edition` is empty.
     pub file_path: Option<String>,
-    /// An additional version beside the primary file (another cut in the
-    /// same folder). It contributes its edition, not its quality.
-    pub additional: bool,
 }
 
 impl OverlayMediaFacts {
@@ -764,7 +761,7 @@ pub struct OverlayFields {
     pub hdr: Option<OverlayHdr>,
     pub audio: Option<OverlayAudio>,
     pub audio_channels: Option<String>,
-    /// Every distinct edition present, primary first.
+    /// Every distinct edition present, in file order.
     pub editions: Vec<String>,
     pub series_status: Option<OverlaySeriesStatus>,
     pub video_codec: Option<OverlayVideoCodec>,
@@ -814,22 +811,14 @@ impl OverlayCountdown {
 }
 
 impl OverlayFields {
-    /// Best available value per field across the title's primary files. For
-    /// a series this is the best quality present in any episode.
+    /// Best available value per field across the title's files, whatever
+    /// their role or quality profile. For a series this is the best quality
+    /// present in any episode.
     ///
-    /// Editions come from every file, additional versions included, so a
-    /// folder holding a theatrical cut and a director's cut lists both.
+    /// Editions come from every file, so a folder holding a theatrical cut
+    /// and a director's cut lists both.
     pub fn aggregate(files: &[OverlayMediaFacts]) -> Self {
-        let primary = files
-            .iter()
-            .filter(|facts| !facts.additional)
-            .collect::<Vec<_>>();
-        // A title whose only files are additional still gets quality badges.
-        let quality = if primary.is_empty() {
-            files.iter().collect::<Vec<_>>()
-        } else {
-            primary
-        };
+        let quality = files.iter().collect::<Vec<_>>();
         let resolution = quality
             .iter()
             .copied()
@@ -863,14 +852,9 @@ impl OverlayFields {
         let audio_channels = best_audio
             .and_then(|(_, facts)| facts.audio_channels)
             .and_then(channel_layout);
-        // Primary files first, then additional versions; one entry per
-        // distinct edition.
+        // In file order; one entry per distinct edition.
         let mut editions: Vec<String> = Vec::new();
-        for facts in files
-            .iter()
-            .filter(|facts| !facts.additional)
-            .chain(files.iter().filter(|facts| facts.additional))
-        {
+        for facts in files {
             if let Some(name) = facts.edition_name()
                 && !edition_token(&name).is_empty()
                 && !editions
@@ -1417,4 +1401,134 @@ pub fn change_key_countdown(change_key: &str) -> Option<&str> {
     change_key
         .split_once(COUNTDOWN_KEY_SEPARATOR)
         .map(|(_, stamp)| stamp)
+}
+
+#[cfg(test)]
+mod output_digest_tests {
+    use super::*;
+
+    /// The digest as the blake3 crate's hasher gave it before the helper
+    /// moved to blake3_scryer_media: domain, separator, then one update per
+    /// part.
+    fn blake3_crate_digest(width: u32, height: u32, rgba: &[u8]) -> String {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(b"scryer.poster-overlay.output.v1");
+        hasher.update(&[0u8]);
+        hasher.update(&width.to_le_bytes());
+        hasher.update(&height.to_le_bytes());
+        hasher.update(rgba);
+        hasher.finalize().to_hex().to_string()
+    }
+
+    /// Seeded bytes, so a buffer is not one repeated value.
+    fn noise(len: usize) -> Vec<u8> {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        (0..len)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state as u8
+            })
+            .collect()
+    }
+
+    /// Every stored output hash stays valid: the digest is the one the
+    /// blake3 crate's hasher gave for the same parts, and BLAKE3 of the bytes
+    /// it covers, for an empty, a tiny and a poster-sized composite.
+    #[test]
+    fn the_output_digest_is_unchanged_blake3_of_the_same_bytes() {
+        for (width, height) in [(0_u32, 0_u32), (1, 1), (3, 2), (1000, 1500)] {
+            let rgba = noise(width as usize * height as usize * 4);
+            let digest = output_digest_of_pixels(width, height, &rgba);
+            assert_eq!(
+                digest,
+                blake3_crate_digest(width, height, &rgba),
+                "{width}x{height}"
+            );
+            let mut bytes = b"scryer.poster-overlay.output.v1\0".to_vec();
+            bytes.extend_from_slice(&width.to_le_bytes());
+            bytes.extend_from_slice(&height.to_le_bytes());
+            bytes.extend_from_slice(&rgba);
+            assert_eq!(digest, blake3::hash(&bytes).to_hex().to_string());
+        }
+    }
+
+    /// Throughput of the output digest of a 1000x1500 composite (6,000,008
+    /// bytes after the domain), single thread, each form alternated in one
+    /// process: the blake3 crate's hasher as the shared helper fed it before,
+    /// the blake3 crate one-shot over the same bytes in one buffer,
+    /// `output_digest_of_pixels`, and blake3_scryer_media one-shot; then
+    /// both crates' `update_rayon` on Rayon's global pool as a data point.
+    /// Run with `--cargo-profile release-thin --run-ignored only
+    /// --no-capture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_output_digest_throughput() {
+        const ROUNDS: usize = 41;
+        let (width, height) = (1000_u32, 1500_u32);
+        let rgba = noise(width as usize * height as usize * 4);
+        let mut whole = b"scryer.poster-overlay.output.v1\0".to_vec();
+        whole.extend_from_slice(&width.to_le_bytes());
+        whole.extend_from_slice(&height.to_le_bytes());
+        whole.extend_from_slice(&rgba);
+        let hashed = (width as usize * height as usize * 4 + 8) as f64;
+        let forms: [(&str, &dyn Fn() -> String); 6] = [
+            ("before: blake3 crate Hasher, helper call shape", &|| {
+                blake3_crate_digest(width, height, &rgba)
+            }),
+            ("blake3::hash one-shot, one buffer", &|| {
+                blake3::hash(&whole).to_hex().to_string()
+            }),
+            (
+                "after: output_digest_of_pixels (blake3_scryer_media Hasher)",
+                &|| output_digest_of_pixels(width, height, &rgba),
+            ),
+            ("blake3_scryer_media::hash one-shot, one buffer", &|| {
+                blake3_scryer_media::hash(&whole).to_hex().to_string()
+            }),
+            ("blake3 Hasher::update_rayon, global pool", &|| {
+                blake3::Hasher::new()
+                    .update_rayon(&whole)
+                    .finalize()
+                    .to_hex()
+                    .to_string()
+            }),
+            (
+                "blake3_scryer_media Hasher::update_rayon, global pool",
+                &|| {
+                    blake3_scryer_media::Hasher::new()
+                        .update_rayon(&whole)
+                        .finalize()
+                        .to_hex()
+                        .to_string()
+                },
+            ),
+        ];
+        let expected = forms[0].1();
+        let mut samples = vec![Vec::new(); forms.len()];
+        for _ in 0..ROUNDS {
+            for (index, (_, form)) in forms.iter().enumerate() {
+                let clock = std::time::Instant::now();
+                let digest = std::hint::black_box(form());
+                samples[index].push(clock.elapsed().as_secs_f64() * 1000.0);
+                assert_eq!(digest, expected);
+            }
+        }
+        eprintln!(
+            "{} bytes hashed after the domain; {ROUNDS} rounds alternated; global pool {} threads",
+            hashed as u64,
+            std::thread::available_parallelism().map_or(0, usize::from)
+        );
+        for ((label, _), mut samples) in forms.iter().zip(samples) {
+            samples.sort_by(f64::total_cmp);
+            let (min, median) = (samples[0], samples[samples.len() / 2]);
+            eprintln!(
+                "  {label}: min {min:.3} ms, median {median:.3} ms, {:.2} GB/s at the median, \
+                 {:.2} min per 200,000",
+                hashed / median / 1e6,
+                median * 200_000.0 / 60_000.0
+            );
+        }
+    }
 }

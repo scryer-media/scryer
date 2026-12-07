@@ -2525,6 +2525,8 @@ const en: LocaleDictionary = {
     "Artwork worker count must be two or four.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Cached JPEG encoder returned invalid AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Cached JPEG encoder returned invalid WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "Cached image is not a JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
     "Failed to decode cached JPEG.",
@@ -2581,6 +2583,8 @@ const en: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED":
     "Failed to detect image format.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "Unsupported image format.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "This progressive JPEG uses a color subsampling layout Scryer cannot decode.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Image has no recognized disc titles.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2593,6 +2597,8 @@ const en: LocaleDictionary = {
     "Unapproved image proxy source.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "The image source failed public HTTP URL validation.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "The image file is incomplete: its data ends before the last pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "The library could not be found.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Library path must be a directory.",
@@ -6005,7 +6011,7 @@ const en: LocaleDictionary = {
     "Library refresh after imports needs this server's notification plugin, which is not installed. To install it, open",
   "settings.mediaServerSiloApiUrl": "Silo API address",
   "settings.mediaServerSiloApiUrlHelp":
-    "For a Jellyfin connection served by Silo: Silo's own API address, which Scryer uses for what Jellyfin's API cannot do, such as pushing poster overlays. Leave empty for Jellyfin.",
+    "For a Jellyfin connection served by Silo: Silo's own API address, which Scryer uses for what Jellyfin's API cannot do, such as pushing overlays. Leave empty for Jellyfin.",
   "settings.mediaServerSiloDetected": "Silo detected",
   "settings.mediaServerPathMappings": "Path Mappings",
   "settings.mediaServerPathMappingsHelp":
@@ -8007,225 +8013,287 @@ const en: LocaleDictionary = {
     "Rules must define a score_entry rule that returns a map of string keys (score codes) to integer values (point deltas). Positive values boost the release, negative values penalize it, and scryer.block_score() contributes a recoverable -10000 penalty. Eligibility is decided after all contributions; mandatory profile requirements remain blocking. File-based rules naturally no-op pre-download because input.file is null until post-download evaluation.",
 
   "settings.subtitles": "Subtitles",
-  "settings.posterOverlays.title": "Poster overlays",
-  "settings.posterOverlays.navTemplates": "Library templates",
-  "settings.posterOverlays.navCollections": "Lists & collections",
-  "settings.posterOverlays.navSync": "Sync settings",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "Overlays",
+  "settings.overlays.navTemplates": "Library templates",
+  "settings.overlays.navCollections": "Lists & collections",
+  "settings.overlays.navSync": "Sync settings",
+  "settings.overlays.collectionsDescription":
     "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
-  "settings.posterOverlays.loadError":
-    "Poster overlay settings could not be loaded.",
-  "settings.posterOverlays.saveError": "The change could not be saved.",
-  "settings.posterOverlays.revertError": "Posters could not be reverted.",
-  "settings.posterOverlays.validateError": "The template could not be checked.",
-  "settings.posterOverlays.statusTitle": "Status",
-  "settings.posterOverlays.counts":
+  "settings.overlays.loadError":
+    "Overlay settings could not be loaded.",
+  "settings.overlays.saveError": "The change could not be saved.",
+  "settings.overlays.revertError": "Posters could not be reverted.",
+  "settings.overlays.validateError": "The template could not be checked.",
+  "settings.overlays.statusTitle": "Status",
+  "settings.overlays.counts":
     "{{rendered}} of {{total}} posters in enabled libraries carry overlays.",
-  "settings.posterOverlays.failedCount": "{{count}} failed to render.",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.failedCount": "{{count}} failed to render.",
+  "settings.overlays.noArtworkCount":
     "{{count}} have no poster artwork to draw on yet; they render once metadata provides a poster.",
-  "settings.posterOverlays.rebuild": "Rebuild now",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "Rebuild now",
+  "settings.overlays.rebuildQueued":
     "Overlay rebuild started. Unchanged posters are skipped.",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "Rebuilding: {{processed}} of {{total}} titles checked, {{rendered}} re-rendered.",
-  "settings.posterOverlays.passQueued": "Rebuild queued.",
-  "settings.posterOverlays.pushTitle": "Media servers",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.passQueued": "Rebuild queued.",
+  "settings.overlays.pushTitle": "Media servers",
+  "settings.overlays.pushHelp":
     "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts back each poster without its overlay.",
-  "settings.posterOverlays.pushFor": "Push posters to {{server}}",
-  "settings.posterOverlays.pushOn": "Posters will be pushed to {{server}}.",
-  "settings.posterOverlays.pushOff":
+  "settings.overlays.pushFor": "Push posters to {{server}}",
+  "settings.overlays.pushOn": "Posters will be pushed to {{server}}.",
+  "settings.overlays.pushOff":
     "Posters without their overlay will be put back in {{server}}.",
-  "settings.posterOverlays.pushCounts": "{{count}} current",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushCounts": "{{count}} current",
+  "settings.overlays.pushChangedCount":
     "{{count}} changed there and left alone",
-  "settings.posterOverlays.pushFailedCount": "{{count}} failed",
-  "settings.posterOverlays.pushItemSeasons": "Season posters:",
-  "settings.posterOverlays.pushItemEpisodes": "Episode title cards:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} with a countdown",
-  "settings.posterOverlays.pushItemUnsupported":
+  "settings.overlays.pushFailedCount": "{{count}} failed",
+  "settings.overlays.pushItemSeasons": "Season posters:",
+  "settings.overlays.pushItemEpisodes": "Episode title cards:",
+  "settings.overlays.pushItemBadged": "{{count}} showing Scryer artwork",
+  "settings.overlays.pushItemUnsupported":
     "{{count}} not supported by the server",
-  "settings.posterOverlays.pushItemSkipped": "{{count}} skipped",
-  "settings.posterOverlays.pushUnavailable":
+  "settings.overlays.pushItemSkipped": "{{count}} skipped",
+  "settings.overlays.pushUnavailable":
     "Not reachable: the connection is off or has no credential.",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "No media server connections yet. Add one under Media Servers.",
-  "settings.posterOverlays.pushLoadError": "Could not load media servers.",
-  "settings.posterOverlays.refusal.unavailable":
-    "Poster overlays are not available on this server.",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.pushLoadError": "Could not load media servers.",
+  "settings.overlays.refusal.unavailable":
+    "Overlays are not available on this server.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "The full check must be at least 15 minutes apart.",
-  "settings.posterOverlays.refusal.templateNameEmpty":
+  "settings.overlays.refusal.templateNameEmpty":
     "Give the template a name.",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.previewFacetUnknown":
     "Preview posters come from movie, series or anime libraries.",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "Posters cannot be pushed to this kind of server.",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "The server does not take posters in this image format.",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "The poster stayed too large to push after downscaling.",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "Plex collections are not available on this server.",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "Only public lists can be shown in Plex as collections.",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "Show this list in Plex as a collection first.",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "None of this provider's lists are shown in Plex.",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "Use a colour written as #rrggbb.",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "The label may be at most 60 characters.",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+  "settings.overlays.refusal.collectionLogoTooLarge":
     "The logo may be at most 2 MB.",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "Logos may be PNG, JPEG or WebP images.",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "The logo must come from the provider, an upload, or be left off.",
-  "settings.posterOverlays.revertAll": "Revert all to originals",
-  "settings.posterOverlays.revertConfirmTitle": "Revert every poster?",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "Episode overlays are only for series and anime libraries.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "The episode still could not be fetched. It is tried again later.",
+  "settings.overlays.revertAll": "Revert all to originals",
+  "settings.overlays.revertConfirmTitle": "Revert every poster?",
+  "settings.overlays.revertConfirm":
     "Overlays are turned off in every library and every poster is served from its original again. Rendered overlays are removed; originals are kept.",
-  "settings.posterOverlays.reverted":
+  "settings.overlays.reverted":
     "{{count}} posters reverted to their originals.",
-  "settings.posterOverlays.librariesTitle": "Libraries",
-  "settings.posterOverlays.library": "Library",
-  "settings.posterOverlays.template": "Template",
-  "settings.posterOverlays.enabled": "Enabled",
-  "settings.posterOverlays.enableFor": "Poster overlays for {{library}}",
-  "settings.posterOverlays.builtinTemplate": "Built-in",
-  "settings.posterOverlays.countdownTitle": "Deletion countdown",
-  "settings.posterOverlays.countdownTemplate": "Countdown template",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.librariesTitle": "Libraries",
+  "settings.overlays.library": "Library",
+  "settings.overlays.template": "Template",
+  "settings.overlays.enabled": "Enabled",
+  "settings.overlays.enableFor": "Poster overlays for {{library}}",
+  "settings.overlays.episodes":
+    "Episodes",
+  "settings.overlays.episodesFor":
+    "Episode overlays for {{library}}",
+  "settings.overlays.enablePostersTitle":
+    "Turn on poster overlays?",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer stores a rendered poster for every title in {{library}} in its data folder. Make sure there is room for it.",
+  "settings.overlays.enableEpisodesTitle":
+    "Turn on episode overlays?",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer stores its own image for every episode with a file in {{library}} in its data folder, which can take a lot of disk space. Scryer replaces the media server's episode images with its own copy of the upstream episode still. Turning this off later puts back the plain still, not a custom title card that was there before.",
+  "settings.overlays.diskEstimatePosters":
+    "Estimated disk space: {{size}} for {{count}} titles.",
+  "settings.overlays.diskEstimateEpisodes":
+    "Estimated disk space: {{size}} for {{count}} episodes with a file.",
+  "settings.overlays.diskEstimateLoading":
+    "Estimating disk space…",
+  "settings.overlays.diskEstimateError":
+    "The disk space could not be estimated.",
+  "settings.overlays.episodeStillsTitle":
+    "Episode stills",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer keeps a copy of each episode's still to draw episode overlays on. Counting reads every episode in these libraries, so it runs only when you ask.",
+  "settings.overlays.episodeStillsFailed":
+    "Failed to fetch: {{count}}. Most often: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "No failed fetches.",
+  "settings.overlays.episodeStillsCount":
+    "Count episodes",
+  "settings.overlays.episodeStillsCounting":
+    "Counting…",
+  "settings.overlays.episodeStillsCounts":
+    "Episodes with a file: {{withFile}}. Stills kept: {{ready}}. Waiting: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "Episode still progress could not be loaded.",
+  "settings.overlays.episodeStillsCountError":
+    "The episodes could not be counted.",
+  "settings.overlays.turnOn":
+    "Turn on",
+  "settings.overlays.builtinTemplate": "Built-in",
+  "settings.overlays.countdownTitle": "Deletion countdown",
+  "settings.overlays.countdownTemplate": "Countdown template",
+  "settings.overlays.countdownTemplateHelp":
     "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon":
+  "settings.overlays.countdownStyle.cornerRibbon":
     "Corner ribbon, top right",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Corner ribbon, top left",
-  "settings.posterOverlays.countdownStyle.flag": "Flag",
-  "settings.posterOverlays.countdownStyle.bookmark": "Bookmark",
-  "settings.posterOverlays.countdownStyle.badge": "Badge",
-  "settings.posterOverlays.newCountdownTemplate": "New countdown template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.countdownStyle.flag": "Flag",
+  "settings.overlays.countdownStyle.bookmark": "Bookmark",
+  "settings.overlays.countdownStyle.badge": "Badge",
+  "settings.overlays.newCountdownTemplate": "New countdown template",
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "That countdown template no longer exists. Choose another.",
-  "settings.posterOverlays.renderingTitle": "Rendering",
-  "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "Rendering",
+  "settings.overlays.reconcileHours": "Safety-net check (hours)",
+  "settings.overlays.reconcileHelp":
     "How often every poster is rechecked for missed changes and new artwork. Checks run only overnight, between 3 and 9 AM.",
-  "settings.posterOverlays.settingsSaved": "Overlay settings saved.",
-  "settings.posterOverlays.settingsInvalid":
+  "settings.overlays.settingsSaved": "Overlay settings saved.",
+  "settings.overlays.settingsInvalid":
     "Enter a number for both settings.",
-  "settings.posterOverlays.templatesTitle": "Templates",
-  "settings.posterOverlays.newTemplate": "New template",
-  "settings.posterOverlays.noTemplates":
+  "settings.overlays.templatesTitle": "Templates",
+  "settings.overlays.newTemplate": "New template",
+  "settings.overlays.noTemplates":
     "No custom templates. Libraries use the built-in template.",
-  "settings.posterOverlays.templateName": "Name",
-  "settings.posterOverlays.templateNameRequired": "Give the template a name.",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.templateName": "Name",
+  "settings.overlays.templateNameRequired": "Give the template a name.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "Template format version {{version}}. Fields: {{fields}}.",
-  "settings.posterOverlays.validate": "Check template",
-  "settings.posterOverlays.addBadge": "Add badge",
-  "settings.posterOverlays.badges": "Badges",
-  "settings.posterOverlays.noBadges": "No badges yet. Add one above.",
-  "settings.posterOverlays.removeBadge": "Remove badge",
-  "settings.posterOverlays.badgeKindResolution": "Resolution",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "Audio",
-  "settings.posterOverlays.badgeKindEdition": "Edition",
-  "settings.posterOverlays.badgeKindStatus": "Series status",
-  "settings.posterOverlays.badgeKindRatings": "Ratings",
-  "settings.posterOverlays.ratingSources": "Sources",
-  "settings.posterOverlays.ratingSourcesNone": "Choose sources",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.validate": "Check template",
+  "settings.overlays.addBadge": "Add badge",
+  "settings.overlays.badges": "Badges",
+  "settings.overlays.noBadges": "No badges yet. Add one above.",
+  "settings.overlays.removeBadge": "Remove badge",
+  "settings.overlays.badgeKindResolution": "Resolution",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "Audio",
+  "settings.overlays.badgeKindEdition": "Edition",
+  "settings.overlays.badgeKindStatus": "Series status",
+  "settings.overlays.badgeKindRatings": "Ratings",
+  "settings.overlays.ratingSources": "Sources",
+  "settings.overlays.ratingSourcesNone": "Choose sources",
+  "settings.overlays.ratingsHelp":
     "Each source gets a tile with its logo and score. Tiles for sources a title has no score from are left out and the rest close up. The preview shows the preview title's scores.",
-  "settings.posterOverlays.ratingLayout": "Logo",
-  "settings.posterOverlays.ratingLayoutAbove": "Above the score",
-  "settings.posterOverlays.ratingLayoutBeside": "Beside the score",
-  "settings.posterOverlays.stackDirection": "Stack",
-  "settings.posterOverlays.stackDown": "Downwards",
-  "settings.posterOverlays.stackUp": "Upwards",
-  "settings.posterOverlays.stackRight": "To the right",
-  "settings.posterOverlays.stackLeft": "To the left",
-  "settings.posterOverlays.stackGap": "Gap",
-  "settings.posterOverlays.textFit": "Text fit",
-  "settings.posterOverlays.textFitOff": "Fixed size",
-  "settings.posterOverlays.textFitShrink": "Shrink to fit",
-  "settings.posterOverlays.textFitWrap": "Wrap, up to {{lines}} lines",
-  "settings.posterOverlays.formatLogos": "Show format logos",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "Logo",
+  "settings.overlays.ratingLayoutAbove": "Above the score",
+  "settings.overlays.ratingLayoutBeside": "Beside the score",
+  "settings.overlays.stackDirection": "Stack",
+  "settings.overlays.stackDown": "Downwards",
+  "settings.overlays.stackUp": "Upwards",
+  "settings.overlays.stackRight": "To the right",
+  "settings.overlays.stackLeft": "To the left",
+  "settings.overlays.stackGap": "Gap",
+  "settings.overlays.textFit": "Text fit",
+  "settings.overlays.textFitOff": "Fixed size",
+  "settings.overlays.textFitShrink": "Shrink to fit",
+  "settings.overlays.textFitWrap": "Wrap, up to {{lines}} lines",
+  "settings.overlays.formatLogos": "Show format logos",
+  "settings.overlays.formatLogosHelp":
     "Draws Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD and IMAX as their logos, sized to the text. Other values stay as text.",
-  "settings.posterOverlays.badgeKindCodec": "Video codec",
-  "settings.posterOverlays.badgeKindSource": "Source",
-  "settings.posterOverlays.badgeKindCountdown": "Deletion countdown",
-  "settings.posterOverlays.countdownToday": "Leaving today",
-  "settings.posterOverlays.countdownTomorrow": "Leaving tomorrow",
-  "settings.posterOverlays.countdownInDays": "Leaving in {{count}} days",
-  "settings.posterOverlays.previewOn": "Preview on a poster from",
-  "settings.posterOverlays.previewOnMovies": "Movies",
-  "settings.posterOverlays.previewOnSeries": "Series",
-  "settings.posterOverlays.previewOnAnime": "Anime",
-  "settings.posterOverlays.previewShuffle": "Shuffle",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.badgeKindCodec": "Video codec",
+  "settings.overlays.badgeKindSource": "Source",
+  "settings.overlays.badgeKindCountdown": "Deletion countdown",
+  "settings.overlays.countdownToday": "Leaving today",
+  "settings.overlays.countdownTomorrow": "Leaving tomorrow",
+  "settings.overlays.countdownInDays": "Leaving in {{count}} days",
+  "settings.overlays.previewOn": "Preview on a poster from",
+  "settings.overlays.episodeCoordinatesHelp":
+    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each episode image. Drag a badge on the preview to move it.",
+  "settings.overlays.previewOnEpisodes": "Preview on an episode from",
+  "settings.overlays.previewEpisodePlaceholder":
+    "Shown on a placeholder. No episode image from your library is stored yet.",
+  "settings.overlays.episodeTemplatesTitle": "Episode templates",
+  "settings.overlays.newEpisodeTemplate": "New episode template",
+  "settings.overlays.noEpisodeTemplates":
+    "No custom episode templates. Libraries use the built-in episode template.",
+  "settings.overlays.episodeTemplate": "Episode template",
+  "settings.overlays.episodeTemplateFor":
+    "Episode template for {{library}}",
+  "settings.overlays.duplicateTemplate": "Duplicate",
+  "settings.overlays.templateCopyName": "{{name}} (copy)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    'Libraries using "{{name}}" switch to the built-in episode template and their episode images are redrawn.',
+  "settings.overlays.refusal.templateShapeMismatch":
+    "This template is for a different image shape. Use a poster template for posters and an episode template for episodes.",
+  "settings.overlays.previewOnMovies": "Movies",
+  "settings.overlays.previewOnSeries": "Series",
+  "settings.overlays.previewOnAnime": "Anime",
+  "settings.overlays.previewShuffle": "Shuffle",
+  "settings.overlays.previewLibraryPosterTitle":
     "Shown on {{title}} from your library.",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "Shown over the small library poster of {{title}}; the real render uses the full-size poster.",
-  "settings.posterOverlays.badgeKindCustom": "Text",
-  "settings.posterOverlays.badgeText": "Text",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "Text",
+  "settings.overlays.badgeText": "Text",
+  "settings.overlays.badgeTextHelp":
     "Fixed text and field placeholders, for example {{example}}.",
-  "settings.posterOverlays.showWhen": "Show when",
-  "settings.posterOverlays.hideWhen": "Hide when",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "Show when",
+  "settings.overlays.hideWhen": "Hide when",
+  "settings.overlays.conditionHelp":
     "The badge shows for the values ticked under Show when, except those ticked under Hide when. Hide wins.",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "These conditions use syntax the dropdowns cannot show, so they are edited as text: a field (it has a value), field=a|b, or field!=a|b, with ; between clauses.",
-  "settings.posterOverlays.conditionField": "Show for",
-  "settings.posterOverlays.conditionFieldNone": "Always (no condition)",
-  "settings.posterOverlays.conditionAll": "All",
-  "settings.posterOverlays.conditionNever": "Never",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "Show for",
+  "settings.overlays.conditionFieldNone": "Always (no condition)",
+  "settings.overlays.conditionAll": "All",
+  "settings.overlays.conditionNever": "Never",
+  "settings.overlays.editionValuesHelp":
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "Width",
-  "settings.posterOverlays.height": "Height",
-  "settings.posterOverlays.fontSize": "Font size",
-  "settings.posterOverlays.letterSpacing": "Letter spacing",
-  "settings.posterOverlays.cornerRadius": "Corner radius",
-  "settings.posterOverlays.backgroundOpacity": "Background opacity (%)",
-  "settings.posterOverlays.textColor": "Text color",
-  "settings.posterOverlays.backgroundColor": "Background color",
-  "settings.posterOverlays.textAlign": "Text alignment",
-  "settings.posterOverlays.alignLeft": "Left",
-  "settings.posterOverlays.alignCenter": "Center",
-  "settings.posterOverlays.alignRight": "Right",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "Width",
+  "settings.overlays.height": "Height",
+  "settings.overlays.fontSize": "Font size",
+  "settings.overlays.letterSpacing": "Letter spacing",
+  "settings.overlays.cornerRadius": "Corner radius",
+  "settings.overlays.backgroundOpacity": "Background opacity (%)",
+  "settings.overlays.textColor": "Text color",
+  "settings.overlays.backgroundColor": "Background color",
+  "settings.overlays.textAlign": "Text alignment",
+  "settings.overlays.alignLeft": "Left",
+  "settings.overlays.alignCenter": "Center",
+  "settings.overlays.alignRight": "Right",
+  "settings.overlays.coordinatesHelp":
     "Positions and sizes are on a {{width}} x {{height}} grid that scales to each poster. Drag a badge on the preview to move it.",
-  "settings.posterOverlays.editAsSvg": "Edit as SVG",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "Edit as SVG",
+  "settings.overlays.unsupportedTemplate":
     "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
-  "settings.posterOverlays.resetToBuiltin":
+  "settings.overlays.resetToBuiltin":
     "Start again from the built-in template",
-  "settings.posterOverlays.preview": "Preview",
-  "settings.posterOverlays.previewRendering": "Rendering preview",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.preview": "Preview",
+  "settings.overlays.previewRendering": "Rendering preview",
+  "settings.overlays.previewLibraryPoster":
     "Shown on a poster from your library.",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "Shown on a placeholder: no rendered poster from this kind of library yet.",
-  "settings.posterOverlays.previewError": "The preview could not be rendered.",
-  "settings.posterOverlays.sampleTitle": "Preview values",
-  "settings.posterOverlays.sampleChannels": "Channels",
-  "settings.posterOverlays.sampleNone": "None",
-  "settings.posterOverlays.sampleEditionDefault": "Director's Cut",
-  "settings.posterOverlays.templateValid": "The template is valid.",
-  "settings.posterOverlays.deleteTemplateTitle": "Delete template?",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.previewError": "The preview could not be rendered.",
+  "settings.overlays.sampleTitle": "Preview values",
+  "settings.overlays.sampleChannels": "Channels",
+  "settings.overlays.sampleNone": "None",
+  "settings.overlays.sampleEditionDefault": "Director's Cut",
+  "settings.overlays.templateValid": "The template is valid.",
+  "settings.overlays.deleteTemplateTitle": "Delete template?",
+  "settings.overlays.deleteTemplateConfirm":
     'Libraries using "{{name}}" switch to the built-in template and their posters are rebuilt.',
   "settings.subtitlesDescription":
     "Configure subtitle languages, matching thresholds, sync behavior, and provider connections.",
@@ -14262,8 +14330,8 @@ const en: LocaleDictionary = {
     "The other title or its file no longer exists.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "The shared film file could not be handled because of an unexpected error.",
-  "settings.posterOverlays.showDeletionDates": "Show lifecycle deletion dates",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.showDeletionDates": "Show lifecycle deletion dates",
+  "settings.overlays.showDeletionDatesHelp":
     'Titles, seasons and episodes that a lifecycle rule is about to delete show a "leaving in N days" badge on media servers with poster push on, and in Scryer. It does not need a library\'s overlays turned on.',
   "filterBuilder.matchAria": "How rating conditions combine",
   "filterBuilder.matchAll": "All",

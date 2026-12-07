@@ -5,6 +5,8 @@
 mod collection_order;
 mod collections;
 mod dated;
+mod disk_estimate;
+mod episode_masters;
 mod fields;
 mod item_artwork;
 mod item_badges;
@@ -14,6 +16,7 @@ mod ports;
 mod push;
 mod push_format;
 pub mod reasons;
+mod record_writes;
 mod runtime;
 mod service;
 mod silo;
@@ -24,10 +27,24 @@ pub use collection_order::{
     MAX_LISTS_PER_PROVIDER, PROVIDER_SLOTS, sort_number, sort_title as collection_sort_title,
 };
 pub use collections::{
-    LogoChoice, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts, PlexCollectionListStatus,
-    PlexCollectionSource, parse_poster_colour, provider_poster_colour, provider_poster_logo,
+    LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts,
+    PlexCollectionListStatus, PlexCollectionSource, parse_poster_colour, provider_poster_colour,
+    provider_poster_logo,
 };
 pub use dated::MAX_COUNTDOWN_LAYER_SIDE;
+pub use disk_estimate::{
+    EPISODE_OVERLAY_BYTES_PER_EPISODE, OverlayDiskEstimate, OverlayDiskEstimateParts,
+    OverlayDiskUsage, POSTER_OVERLAY_BYTES_PER_TITLE,
+};
+pub use episode_masters::{
+    EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
+    EpisodeMasterCandidate, EpisodeMasterCleanup, EpisodeMasterCountParts, EpisodeMasterDueRetry,
+    EpisodeMasterFetch, EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage,
+    EpisodeMasterLibraryCounts, EpisodeMasterListing, EpisodeMasterMade, EpisodeMasterOutcome,
+    EpisodeMasterPassCounts, EpisodeMasterRemoval, EpisodeMasterRequest, EpisodeMasterScope,
+    EpisodeMasterServed, EpisodeMasterState, EpisodeMasterSweep, EpisodeMasterVariant,
+    EpisodeOverlayCandidate, EpisodeOverlayRender, episode_still_fetch_url, still_arrived,
+};
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
     MAX_SAMPLE_EDITION_CHARS, OverlayAudio, OverlayCountdown, OverlayFields, OverlayHdr,
@@ -47,17 +64,18 @@ pub use item_badges::{
 };
 pub use plex::maintenance_remaining;
 pub use ports::{
-    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
-    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PlexCollectionList,
-    PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle,
-    PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PosterCountdownStyle,
-    PosterOverlayDeletionDates, PosterOverlayEngine, PosterOverlayInputs,
+    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, EpisodePreviewMaster,
+    ItemBadgeCountdown, ItemBadgeRenderRequest, ItemBadgeTemplate,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, OverlayTemplateShape, PageDeletionDates,
+    PlexCollectionList, PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef,
+    PlexCollectionTitle, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
+    PosterCountdownStyle, PosterOverlayDeletionDates, PosterOverlayEngine, PosterOverlayInputs,
     PosterOverlayJellyfinClient, PosterOverlayLayerImage, PosterOverlayLibraryConfig,
-    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushComposeRequest, PushComposeSource, PushPixels,
+    PosterOverlayLibraryUpdate, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
+    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts,
+    PosterPushState, PushComposeRequest, PushComposeSource, PushPixels, StoredOriginal,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
@@ -68,9 +86,9 @@ pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub(crate) use service::earliest_title_dates;
 pub use service::{
     AppPosterOverlayServices, OverlayPass, OverviewTemplates, PosterOverlayImage,
-    PosterOverlayImageRead, PosterOverlayOutcome, PosterOverlayOverview,
-    PosterOverlayOverviewParts, PosterOverlayPassProgress, PosterOverlayPassSummary,
-    PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget,
-    overlay_title_for_proxy_source,
+    PosterOverlayImageRead, PosterOverlayOverview, PosterOverlayOverviewParts,
+    PosterOverlayPassProgress, PosterOverlayPassSummary, PosterOverlayPreview,
+    PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
+    master_episode_for_proxy_source, overlay_title_for_proxy_source,
 };
 pub use silo::{silo_content_ids, silo_season_content_id};
