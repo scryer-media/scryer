@@ -239,6 +239,8 @@ pub enum JobProgressUnit {
     Titles,
     Bytes,
     Frames,
+    /// Seconds of media time, such as the time an encode has written.
+    Seconds,
 }
 
 impl JobProgressUnit {
@@ -249,6 +251,7 @@ impl JobProgressUnit {
             Self::Titles => "titles",
             Self::Bytes => "bytes",
             Self::Frames => "frames",
+            Self::Seconds => "seconds",
         }
     }
 
@@ -259,6 +262,7 @@ impl JobProgressUnit {
             "titles" => Some(Self::Titles),
             "bytes" => Some(Self::Bytes),
             "frames" => Some(Self::Frames),
+            "seconds" => Some(Self::Seconds),
             _ => None,
         }
     }

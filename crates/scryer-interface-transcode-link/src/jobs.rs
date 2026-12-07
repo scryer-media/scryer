@@ -56,8 +56,6 @@ use crate::registry::Registry;
 
 /// Most file reads and writes the link runs at once.
 pub const IO_PERMITS: usize = 8;
-/// How far a worker's reads move on before the job's progress is updated.
-const PROGRESS_STEP: u64 = 64 << 20;
 /// The least a job's uploads may hold, whatever its source's size.
 const MIN_OUTPUT_BUDGET: u64 = 1 << 30;
 /// Bytes read at a time when a finished upload is checked.
@@ -68,7 +66,6 @@ const KEEP_FROM: u64 = 0;
 /// What the served jobs ask of the use cases.
 #[async_trait]
 pub trait JobSink: Send + Sync {
-    async fn read_progress(&self, job_id: &str, done: u64);
     async fn record_piece(
         &self,
         worker_id: &str,
@@ -91,10 +88,6 @@ pub trait JobSink: Send + Sync {
 
 #[async_trait]
 impl JobSink for AppUseCase {
-    async fn read_progress(&self, job_id: &str, done: u64) {
-        self.transcode_job_read_progress(job_id, done).await;
-    }
-
     async fn record_piece(
         &self,
         worker_id: &str,
@@ -171,12 +164,8 @@ struct Served {
     worker: String,
     handle: String,
     source: PathBuf,
-    size: u64,
     file: Option<Arc<File>>,
     units: ServedUnits,
-    /// The furthest source byte read, and the one last reported.
-    read_to: u64,
-    reported: u64,
     parts: HashMap<Target, Part>,
     /// Upload files this job created and has not yet renamed into a piece.
     /// Only these are ever deleted.
@@ -452,11 +441,8 @@ impl LinkJobs {
                         worker: worker_id.to_string(),
                         handle: handle.clone(),
                         source: source.to_path_buf(),
-                        size,
                         file: None,
                         units: ServedUnits::default(),
-                        read_to: 0,
-                        reported: 0,
                         parts: HashMap::new(),
                         created: HashSet::new(),
                         committed: HashMap::new(),
@@ -708,7 +694,7 @@ impl LinkJobs {
             sink.source_changed(worker_id, source.job(), None).await;
             return Err(source_changed());
         };
-        let progress = {
+        {
             let mut inner = self.lock();
             match inner
                 .jobs
@@ -719,21 +705,9 @@ impl LinkJobs {
                     for (unit, crc) in units {
                         served.units.insert(unit, crc);
                     }
-                    served.read_to = served.read_to.max(offset + length);
-                    let due = served.read_to >= served.reported.saturating_add(PROGRESS_STEP)
-                        || (served.read_to == served.size && served.reported < served.size);
-                    if due {
-                        served.reported = served.read_to;
-                        Some(served.read_to)
-                    } else {
-                        None
-                    }
                 }
                 None => return Err(unknown()),
             }
-        };
-        if let Some(done) = progress {
-            sink.read_progress(source.job(), done).await;
         }
         Ok((data, crc))
     }

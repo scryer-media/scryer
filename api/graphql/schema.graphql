@@ -11759,6 +11759,10 @@ enum JobProgressUnitValue {
 	Video frames.
 	"""
 	FRAMES
+	"""
+	Seconds of media time.
+	"""
+	SECONDS
 }
 
 """

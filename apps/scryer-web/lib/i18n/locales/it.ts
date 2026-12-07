@@ -7611,11 +7611,13 @@ const it: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} di {{total}} titoli",
   "activity.jobs.progress.bytes": "{{done}} di {{total}}",
   "activity.jobs.progress.frames": "{{done}} di {{total}} fotogrammi",
+  "activity.jobs.progress.seconds": "{{done}} di {{total}} codificati",
   "activity.jobs.progressDone.items": "{{done}} elementi",
   "activity.jobs.progressDone.files": "{{done}} file",
   "activity.jobs.progressDone.titles": "{{done}} titoli",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} fotogrammi",
+  "activity.jobs.progressDone.seconds": "{{done}} codificati",
   "activity.jobs.refusal.notActive": "Questo job è già terminato.",
   "activity.jobs.refusal.notCancellable":
     "Questo job non può essere annullato.",

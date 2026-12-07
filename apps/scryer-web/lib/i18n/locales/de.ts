@@ -7607,11 +7607,13 @@ const de: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} von {{total}} Titeln",
   "activity.jobs.progress.bytes": "{{done}} von {{total}}",
   "activity.jobs.progress.frames": "{{done}} von {{total}} Frames",
+  "activity.jobs.progress.seconds": "{{done}} von {{total}} kodiert",
   "activity.jobs.progressDone.items": "{{done}} Elemente",
   "activity.jobs.progressDone.files": "{{done}} Dateien",
   "activity.jobs.progressDone.titles": "{{done}} Titel",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} Frames",
+  "activity.jobs.progressDone.seconds": "{{done}} kodiert",
   "activity.jobs.refusal.notActive": "Dieser Job ist bereits beendet.",
   "activity.jobs.refusal.notCancellable":
     "Dieser Job kann nicht abgebrochen werden.",

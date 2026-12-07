@@ -60,6 +60,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             attachments: 0,
             stream_ids: Default::default(),
             notices: Vec::new(),
+            duration_us: None,
         },
         ledger: TranscodeLedger::default(),
         source_path: "/synthetic-library/film.mkv".to_string(),

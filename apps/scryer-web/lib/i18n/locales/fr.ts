@@ -7665,11 +7665,13 @@ const fr: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} sur {{total}} titres",
   "activity.jobs.progress.bytes": "{{done}} sur {{total}}",
   "activity.jobs.progress.frames": "{{done}} sur {{total}} images",
+  "activity.jobs.progress.seconds": "{{done}} sur {{total}} encodé",
   "activity.jobs.progressDone.items": "{{done}} éléments",
   "activity.jobs.progressDone.files": "{{done}} fichiers",
   "activity.jobs.progressDone.titles": "{{done}} titres",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} images",
+  "activity.jobs.progressDone.seconds": "{{done}} encodé",
   "activity.jobs.refusal.notActive": "Cette tâche est déjà terminée.",
   "activity.jobs.refusal.notCancellable":
     "Cette tâche ne peut pas être annulée.",

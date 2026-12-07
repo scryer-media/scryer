@@ -347,7 +347,8 @@ pub struct PlannedVideo {
     /// The source video's bit depth, when the analysis read it.
     #[serde(default)]
     pub source_bit_depth: Option<u8>,
-    /// The source picture's width or height is odd; x265 cannot encode it.
+    /// The source picture's width or height is odd. x265 cannot encode
+    /// that, so a pass with x265 pads it to an even size.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub odd_size: bool,
     /// The Expert profile's maximum bit rate; only an encoder that keeps it
@@ -493,6 +494,21 @@ pub struct TranscodePlan {
     /// What the output will not carry from the source; none stops the job.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notices: Vec<PlanNotice>,
+    /// The time a run encodes, in microseconds: the source's duration from
+    /// its analysis. A job's progress is the encoded time over it; with no
+    /// known duration the progress has no total.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_us: Option<u64>,
+}
+
+/// The source duration a plan's progress is measured against, in
+/// microseconds: the analysed duration when it is finite and positive.
+fn duration_us(source: &AnalysisDetails) -> Option<u64> {
+    source
+        .duration_seconds
+        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
+        .map(|seconds| (seconds * 1_000_000.0).round().min(u64::MAX as f64) as u64)
+        .filter(|us| *us > 0)
 }
 
 impl TranscodePlan {
@@ -541,6 +557,10 @@ pub struct PassVideo {
     /// The maximum bit rate, with the buffer the encoder keeps it over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_cap: Option<PlannedRateCap>,
+    /// Pad an odd-sized picture to an even size before the encoder (x265);
+    /// the output gains one row or column.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pad_even: bool,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -626,6 +646,9 @@ impl TranscodePass {
             .is_some_and(|video| video.rate_cap.is_some())
         {
             used.push(fields::RATE_CAP);
+        }
+        if self.video.as_ref().is_some_and(|video| video.pad_even) {
+            used.push(fields::PAD_EVEN);
         }
         used
     }
@@ -808,6 +831,7 @@ pub fn compose_from(
         attachments,
         stream_ids,
         notices,
+        duration_us: duration_us(source),
     })
 }
 
@@ -1133,19 +1157,6 @@ fn plan_video(
                 }
                 _ => {}
             }
-        }
-        if pinned == Some(PlannedEncoder::X265) && planned.odd_size {
-            let mut facts = vec![RefusalFact::new(
-                refusal::SETTING_FACT,
-                "video.ffmpeg.encoder",
-            )];
-            facts.extend(width.map(|w| RefusalFact::new(refusal::WIDTH_FACT, w.to_string())));
-            facts.extend(height.map(|h| RefusalFact::new(refusal::HEIGHT_FACT, h.to_string())));
-            return Err(AppError::validation_refused_with_facts(
-                refusal::SETTING_UNSUPPORTED,
-                "x265 cannot encode a picture with an odd width or height.",
-                facts,
-            ));
         }
         planned.pinned_encoder = pinned;
         if let Some(crf) = ffmpeg.crf {
@@ -1669,8 +1680,18 @@ pub fn choose_encoder(
                 _ => true,
             }
     };
+    // x265 takes an odd-sized picture only padded, which a worker that
+    // does not read the pad field would not do.
+    let pads = |encoder: PlannedEncoder| {
+        !(video.odd_size && encoder == PlannedEncoder::X265)
+            || check_in
+                .pass_fields
+                .iter()
+                .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
+    };
     if let Some(pinned) = video.pinned_encoder {
-        return (worker_offers(check_in, pinned) && depth_fits(pinned)).then_some(Some(pinned));
+        return (worker_offers(check_in, pinned) && depth_fits(pinned) && pads(pinned))
+            .then_some(Some(pinned));
     }
     let wanted = |encoder: &PlannedEncoder| {
         encoder.format() == video.format
@@ -1678,7 +1699,7 @@ pub fn choose_encoder(
             && video
                 .rate_cap
                 .is_none_or(|cap| encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
-            && !(video.odd_size && *encoder == PlannedEncoder::X265)
+            && pads(*encoder)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
     };
@@ -1733,6 +1754,7 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
                 }),
                 ..cap
             }),
+            pad_even: video.odd_size && encoder == PlannedEncoder::X265,
         });
     TranscodePass {
         source_format: plan.source_format,
@@ -2043,6 +2065,7 @@ mod tests {
                 attachments: 0,
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
+                duration_us: None,
             },
             Some(PlannedEncoder::SvtAv1),
         );
@@ -2129,6 +2152,7 @@ mod tests {
             attachments: 0,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
+            duration_us: None,
         };
         let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
         // The hardware encoder lists only 8 bits, so the software one runs it.
@@ -2744,7 +2768,8 @@ mod tests {
     }
 
     #[test]
-    fn x265_is_never_chosen_for_an_odd_sized_picture() {
+    fn x265_pads_an_odd_sized_picture_for_a_worker_that_reads_the_pad() {
+        use scryer_transcode_command::fields;
         let mut odd = video_stream(Some(10));
         odd.width = Some(1919);
         let mut hevc = intermediate_video();
@@ -2758,24 +2783,51 @@ mod tests {
         )
         .unwrap();
         assert!(plan.video.as_ref().unwrap().odd_size);
-        let check_in = check_in_offering(&["libx265"], &[]);
-        assert_eq!(choose_encoder(&plan, &check_in, None), None);
+        // A worker that does not read the pad field is not given x265.
+        let older = check_in_offering(&["libx265"], &[]);
+        assert_eq!(choose_encoder(&plan, &older, None), None);
+        let mut newer = older.clone();
+        newer.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        assert_eq!(
+            choose_encoder(&plan, &newer, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        assert!(pass.video.as_ref().unwrap().pad_even);
+        assert!(pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(!pass.read_by(&older));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        assert!(spec.video.as_ref().unwrap().pad_even);
 
-        // Pinned, it is refused with the size.
+        // Pinned, it is planned, and chosen only where the pad is read.
         let mut pinned = hevc;
         pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
             encoder: Some("libx265".into()),
             ..Default::default()
         });
-        let error = compose(
-            &profile(pinned, audio),
+        let plan = compose(
+            &profile(pinned, audio.clone()),
             &source(vec![odd, audio_stream(None)]),
             &[],
         )
-        .unwrap_err();
-        let (reason, facts) = refused_setting(error);
-        assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
-        assert!(facts.iter().any(|fact| fact.contains("1919")), "{facts:?}");
+        .unwrap();
+        assert_eq!(choose_encoder(&plan, &older, None), None);
+        assert_eq!(
+            choose_encoder(&plan, &newer, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+
+        // An even picture is never padded.
+        let plan = compose(
+            &profile(intermediate_video(), audio),
+            &source(vec![video_stream(Some(10)), audio_stream(None)]),
+            &[],
+        )
+        .unwrap();
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        assert!(!pass.video.as_ref().unwrap().pad_even);
+        assert!(!pass.fields_used().contains(&fields::PAD_EVEN));
     }
 
     #[test]
@@ -2885,6 +2937,7 @@ mod tests {
             attachments: 0,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
+            duration_us: None,
         };
         let listed_ten = depths(&[("av1_vaapi", &[8, 10])]);
         let listed_eight = depths(&[("av1_vaapi", &[8])]);

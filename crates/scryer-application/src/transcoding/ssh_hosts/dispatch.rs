@@ -223,13 +223,15 @@ struct JobSink {
     app: AppUseCase,
     executor_id: String,
     job_id: String,
+    /// The job's run this pass belongs to.
+    run: u32,
 }
 
 #[async_trait]
 impl SshPassSink for JobSink {
-    async fn read_progress(&self, done: u64) {
+    async fn encoded_progress(&self, encoded_us: u64) {
         self.app
-            .transcode_job_read_progress(&self.job_id, done)
+            .transcode_job_encoded_progress(&self.executor_id, &self.job_id, self.run, encoded_us)
             .await;
     }
 
@@ -654,6 +656,7 @@ impl AppUseCase {
             app: self.clone(),
             executor_id: executor_id(host_id),
             job_id: start.job_id.clone(),
+            run: start.run,
         };
         let result = run_ssh_pass(
             &session,

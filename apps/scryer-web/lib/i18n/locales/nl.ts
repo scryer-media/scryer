@@ -7498,11 +7498,13 @@ const nl: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} van {{total}} titels",
   "activity.jobs.progress.bytes": "{{done}} van {{total}}",
   "activity.jobs.progress.frames": "{{done}} van {{total}} frames",
+  "activity.jobs.progress.seconds": "{{done}} van {{total}} geëncodeerd",
   "activity.jobs.progressDone.items": "{{done}} items",
   "activity.jobs.progressDone.files": "{{done}} bestanden",
   "activity.jobs.progressDone.titles": "{{done}} titels",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} frames",
+  "activity.jobs.progressDone.seconds": "{{done}} geëncodeerd",
   "activity.jobs.refusal.notActive": "Deze taak is al afgerond.",
   "activity.jobs.refusal.notCancellable":
     "Deze taak kan niet worden geannuleerd.",

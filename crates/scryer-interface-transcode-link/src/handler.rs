@@ -353,6 +353,15 @@ impl LinkHandler {
                 }
                 self.jobs.end(worker_id, &job);
             }
+            Notice::PassProgress {
+                job,
+                run,
+                encoded_us,
+            } => {
+                self.app
+                    .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
+                    .await;
+            }
             Notice::Unknown => {}
         }
     }

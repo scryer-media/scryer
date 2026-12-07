@@ -308,11 +308,65 @@ struct WorkerInputs {
     depths: Option<Arc<plan::EncoderDepths>>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct ProgressMark {
     at: Instant,
+    /// Encoded media time, in microseconds.
     done: u64,
+    /// Media seconds encoded per second.
     rate: Option<f64>,
+}
+
+/// The rate reading after a report of `encoded_us` at `now`: kept as it is
+/// within [`RATE_INTERVAL`] of the last reading, measured from it after
+/// that, and started again when the encoded time went back (a new run).
+fn next_mark(last: Option<ProgressMark>, now: Instant, encoded_us: u64) -> ProgressMark {
+    match last {
+        Some(mark) if now.duration_since(mark.at) < RATE_INTERVAL => mark,
+        Some(mark) if encoded_us >= mark.done => {
+            let seconds = now.duration_since(mark.at).as_secs_f64();
+            ProgressMark {
+                at: now,
+                done: encoded_us,
+                rate: Some((encoded_us - mark.done) as f64 / 1_000_000.0 / seconds),
+            }
+        }
+        _ => ProgressMark {
+            at: now,
+            done: encoded_us,
+            rate: None,
+        },
+    }
+}
+
+/// A running job's progress in whole seconds of media time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct EncodedProgress {
+    done: i64,
+    total: Option<i64>,
+}
+
+/// The progress of a pass that has encoded `encoded_us` of a source
+/// `duration_us` long. Every run encodes the source from its start, so the
+/// pass's output time is the job's encoded time. The total is the duration
+/// rounded up to a whole second, and the done count stays below it: a pass
+/// that is still running is never shown complete. With no known duration
+/// there is no total, so no fraction.
+fn encoded_progress(encoded_us: u64, duration_us: Option<u64>) -> EncodedProgress {
+    let encoded_s = i64::try_from(encoded_us / 1_000_000).unwrap_or(i64::MAX);
+    match duration_us {
+        Some(duration_us) if duration_us > 0 => {
+            let total = i64::try_from(duration_us.div_ceil(1_000_000)).unwrap_or(i64::MAX);
+            EncodedProgress {
+                done: encoded_s.min(total - 1),
+                total: Some(total),
+            }
+        }
+        _ => EncodedProgress {
+            done: encoded_s,
+            total: None,
+        },
+    }
 }
 
 impl QueueState {
@@ -1857,7 +1911,7 @@ impl AppUseCase {
             mapped,
         };
         let job_id = job.id.clone();
-        let source_size = job.source_size;
+        let started = encoded_progress(0, job.plan.duration_us);
         self.store_transcode_job(state, job).await?;
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
@@ -1870,9 +1924,9 @@ impl AppUseCase {
                 activity.source_read = source_read.clone();
                 activity.queue = None;
                 activity.progress = JobRunProgress {
-                    done: Some(0),
-                    total: i64::try_from(source_size).ok(),
-                    unit: Some(JobProgressUnit::Bytes),
+                    done: Some(started.done),
+                    total: started.total,
+                    unit: Some(JobProgressUnit::Seconds),
                     phase: Some(PHASE_ENCODING.to_string()),
                     ..JobRunProgress::default()
                 };
@@ -2128,54 +2182,54 @@ impl AppUseCase {
         Ok(true)
     }
 
-    /// How far the worker has read the source of a running job, for its
-    /// progress and speed.
-    pub async fn transcode_job_read_progress(&self, job_id: &str, done: u64) {
+    /// How much media time a worker's running pass has encoded: the output
+    /// timestamp ffmpeg reports for it, in microseconds. A job's progress
+    /// is that time over the source's duration, and its speed is media
+    /// seconds encoded per second. A report for another worker or an older
+    /// run of the job is ignored.
+    pub async fn transcode_job_encoded_progress(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        encoded_us: u64,
+    ) {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(job) = state.jobs.get(job_id) else {
             return;
         };
-        if job.state != TranscodeJobState::Running {
+        if job.state != TranscodeJobState::Running
+            || job.run != run
+            || job.worker_id.as_deref() != Some(worker_id)
+        {
             return;
         }
-        let total = job.source_size;
+        let duration_us = job.plan.duration_us;
         let now = Instant::now();
-        let mark = match state.marks.get(job_id).copied() {
-            Some(mark) if now.duration_since(mark.at) < RATE_INTERVAL => mark,
-            Some(mark) if done >= mark.done => {
-                let seconds = now.duration_since(mark.at).as_secs_f64();
-                ProgressMark {
-                    at: now,
-                    done,
-                    rate: Some((done - mark.done) as f64 / seconds),
-                }
-            }
-            _ => ProgressMark {
-                at: now,
-                done,
-                rate: None,
-            },
-        };
+        let mark = next_mark(state.marks.get(job_id).copied(), now, encoded_us);
         state.marks.insert(job_id.to_string(), mark);
+        let progress = encoded_progress(encoded_us, duration_us);
         let estimated_finish_at = mark
             .rate
             .filter(|rate| *rate > 0.0)
-            .and_then(|rate| {
-                let left = total.saturating_sub(done) as f64 / rate;
+            .zip(duration_us)
+            .and_then(|(rate, total_us)| {
+                let left = total_us.saturating_sub(encoded_us) as f64 / 1_000_000.0 / rate;
                 chrono::Duration::from_std(StdDuration::from_secs_f64(left.min(1e9))).ok()
             })
             .map(|left| Utc::now() + left);
-        if let Some(run) = state.runs.get_mut(job_id) {
-            run.set_progress(JobRunProgress {
-                done: i64::try_from(done.min(total)).ok(),
-                total: i64::try_from(total).ok(),
-                unit: Some(JobProgressUnit::Bytes),
-                rate: mark.rate,
-                estimated_finish_at,
-                phase: Some(PHASE_ENCODING.to_string()),
-            })
-            .await;
+        if let Some(handle) = state.runs.get_mut(job_id) {
+            handle
+                .set_progress(JobRunProgress {
+                    done: Some(progress.done),
+                    total: progress.total,
+                    unit: Some(JobProgressUnit::Seconds),
+                    rate: mark.rate,
+                    estimated_finish_at,
+                    phase: Some(PHASE_ENCODING.to_string()),
+                })
+                .await;
         }
     }
 
@@ -2916,6 +2970,122 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_is_encoded_time_over_the_source_duration() {
+        // A source of 1 h 30 min 0.4 s counts to 5401 whole seconds.
+        let duration = Some(5_400_400_000);
+        assert_eq!(
+            encoded_progress(0, duration),
+            EncodedProgress {
+                done: 0,
+                total: Some(5401)
+            }
+        );
+        assert_eq!(
+            encoded_progress(754_999_999, duration),
+            EncodedProgress {
+                done: 754,
+                total: Some(5401)
+            }
+        );
+        // The pass has written the whole duration but not ended: never
+        // complete until it does.
+        assert_eq!(
+            encoded_progress(5_400_400_000, duration),
+            EncodedProgress {
+                done: 5400,
+                total: Some(5401)
+            }
+        );
+        // A late timestamp past the analysed duration stays below the total.
+        assert_eq!(
+            encoded_progress(9_000_000_000, duration),
+            EncodedProgress {
+                done: 5400,
+                total: Some(5401)
+            }
+        );
+        // A source shorter than a second.
+        assert_eq!(
+            encoded_progress(400_000, Some(400_000)),
+            EncodedProgress {
+                done: 0,
+                total: Some(1)
+            }
+        );
+    }
+
+    #[test]
+    fn progress_with_no_known_duration_has_no_total() {
+        assert_eq!(
+            encoded_progress(61_500_000, None),
+            EncodedProgress {
+                done: 61,
+                total: None
+            }
+        );
+        assert_eq!(
+            encoded_progress(61_500_000, Some(0)),
+            EncodedProgress {
+                done: 61,
+                total: None
+            }
+        );
+    }
+
+    #[test]
+    fn reading_the_end_of_the_source_early_leaves_progress_early() {
+        // ffmpeg seeks to the end of the source to read its index while it
+        // has encoded 12 s of a 2 h source. Progress is made of the encoded
+        // time the worker reports, so the read position does not move it.
+        let progress = encoded_progress(12_250_000, Some(7_200_000_000));
+        assert_eq!(
+            progress,
+            EncodedProgress {
+                done: 12,
+                total: Some(7200)
+            }
+        );
+    }
+
+    #[test]
+    fn the_rate_is_media_seconds_per_second_and_restarts_with_a_run() {
+        let start = Instant::now();
+        let first = next_mark(None, start, 0);
+        assert_eq!(
+            first,
+            ProgressMark {
+                at: start,
+                done: 0,
+                rate: None
+            }
+        );
+        // Within the interval the reading stands.
+        let soon = start + RATE_INTERVAL / 2;
+        assert_eq!(next_mark(Some(first), soon, 3_000_000), first);
+        // 60 s of media in 40 s of wall time is 1.5 seconds per second.
+        let later = start + StdDuration::from_secs(40);
+        let second = next_mark(Some(first), later, 60_000_000);
+        assert_eq!(
+            second,
+            ProgressMark {
+                at: later,
+                done: 60_000_000,
+                rate: Some(1.5)
+            }
+        );
+        // A new run starts from the source's start again: no rate yet.
+        let after = later + StdDuration::from_secs(40);
+        assert_eq!(
+            next_mark(Some(second), after, 1_000_000),
+            ProgressMark {
+                at: after,
+                done: 1_000_000,
+                rate: None
+            }
+        );
+    }
 
     #[test]
     fn every_named_pass_end_is_a_code_a_pass_can_fail_with() {

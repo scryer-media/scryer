@@ -98,6 +98,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             stream_id: video
                 .stream
                 .and_then(|stream| pass.stream_ids.get(&stream).copied()),
+            pad_even: video.pad_even,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -242,6 +243,7 @@ mod tests {
                 bit_depth: PlannedBitDepth::Ten,
                 stream: Some(0),
                 rate_cap: None,
+                pad_even: false,
             }),
             tracks: vec![
                 PlannedTrack::copy(2),

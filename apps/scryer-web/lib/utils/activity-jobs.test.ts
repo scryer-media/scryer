@@ -7,6 +7,7 @@ import {
   activityJobHistoryFilter,
   applyActivityJobEvent,
   EMPTY_ACTIVITY_JOB_FILTERS,
+  formatMediaTime,
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
   JOB_RUN_REFUSAL_KEYS,
@@ -522,4 +523,25 @@ test("the shared list sync run offers cancel only to a system settings manager",
     controls: { cancellable: false, pausable: false },
   } as const;
   assert.equal(jobRunCancelOffered(fixed, true), false);
+});
+
+test("media time reads as a clock", () => {
+  assert.equal(formatMediaTime(0), "0:00");
+  assert.equal(formatMediaTime(59.9), "0:59");
+  assert.equal(formatMediaTime(754), "12:34");
+  assert.equal(formatMediaTime(5401), "1:30:01");
+});
+
+test("a run's progress in seconds keeps its unit", () => {
+  const run = normalizeActivityJobRun({
+    id: "run-1",
+    jobKey: "TRANSCODE",
+    status: "RUNNING",
+    triggerSource: "USER",
+    startedAt: "2026-12-01T00:00:00Z",
+    progress: { done: "754", total: "5401", unit: "SECONDS" },
+  });
+  assert.equal(run?.progress.unit, "SECONDS");
+  assert.equal(run?.progress.done, 754);
+  assert.equal(run?.progress.total, 5401);
 });

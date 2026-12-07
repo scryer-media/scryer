@@ -19,7 +19,13 @@ import {
 /** The run controls the section offers. */
 export type JobRunControl = "cancel" | "pause" | "resume";
 
-export type JobProgressUnit = "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES";
+export type JobProgressUnit =
+  | "ITEMS"
+  | "FILES"
+  | "TITLES"
+  | "BYTES"
+  | "FRAMES"
+  | "SECONDS";
 
 /** One run as the Jobs section of Activity shows it. */
 export type JobRunSourceMode = "LINK" | "MAPPED";
@@ -73,6 +79,17 @@ function optionalCount(value: unknown): number | null {
   return typeof count === "number" && Number.isFinite(count) ? count : null;
 }
 
+/** Media time as a clock reading: `1:02:03`, or `2:03` under an hour. */
+export function formatMediaTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
+    : `${minutes}:${rest}`;
+}
+
 function normalizeUnit(value: unknown): JobProgressUnit | null {
   switch (value) {
     case "ITEMS":
@@ -80,6 +97,7 @@ function normalizeUnit(value: unknown): JobProgressUnit | null {
     case "TITLES":
     case "BYTES":
     case "FRAMES":
+    case "SECONDS":
       return value;
     default:
       return null;

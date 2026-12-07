@@ -1694,6 +1694,7 @@ libx265 AVOptions:\n\
                     bit_depth: PlannedBitDepth::Ten,
                     stream: Some(0),
                     rate_cap: None,
+                    pad_even: false,
                 }),
                 tracks: vec![PlannedTrack::copy(1)],
                 attachments: false,
@@ -1707,6 +1708,7 @@ libx265 AVOptions:\n\
         struct Sink {
             pieces: Mutex<Vec<TranscodePiece>>,
             progress: Mutex<Vec<u64>>,
+            progress_seen: Notify,
             piece_kept: Notify,
             /// Scryer's scratch has room for this many asks, then none; zero
             /// is always room.
@@ -1717,8 +1719,9 @@ libx265 AVOptions:\n\
 
         #[async_trait]
         impl SshPassSink for Sink {
-            async fn read_progress(&self, done: u64) {
-                self.progress.lock().expect("progress").push(done);
+            async fn encoded_progress(&self, encoded_us: u64) {
+                self.progress.lock().expect("progress").push(encoded_us);
+                self.progress_seen.notify_one();
             }
             async fn record_piece(&self, piece: TranscodePiece) -> bool {
                 self.pieces.lock().expect("pieces").push(piece);
@@ -2009,6 +2012,36 @@ libx265 AVOptions:\n\
             // The segment kept before the cancel is the job's to keep or drop.
             assert_eq!(sink.pieces.lock().expect("pieces").len(), 1);
             case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn progress_is_the_encoded_time_even_with_the_whole_source_read() {
+            let case = Case::new("pass-progress").await;
+            // The fake reads the whole 300,000-byte source over the forward
+            // before it reports 1 s encoded, as ffmpeg does when it seeks to
+            // the end for an index.
+            let ffmpeg = fake(&case.bench, &case.seen, WAITING);
+            let sink = Sink::default();
+            let (cancel, cancelled) = watch::channel(false);
+            let limits = SshPassLimits {
+                progress_every: Duration::ZERO,
+                ..limits()
+            };
+
+            let run = case.run(&ffmpeg, None, limits, &sink, cancelled);
+            let stop = async {
+                bounded(sink.progress_seen.notified()).await;
+                cancel.send_replace(true);
+            };
+            let (result, ()) = tokio::join!(run, stop);
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::Cancelled,
+                "{result:?}"
+            );
+            assert_eq!(*sink.progress.lock().expect("progress"), vec![1_000_000]);
             case.host_scratch_is_clean();
         }
 
