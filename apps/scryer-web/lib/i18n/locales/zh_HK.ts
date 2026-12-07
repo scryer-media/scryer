@@ -744,6 +744,26 @@ const zh_HK: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_MALFORMED":
     "媒體結構格式錯誤。請在導入前檢查來源檔案。",
   "error.reason.MEDIA_PROBE_ENCRYPTED": "媒體已加密，無法驗證。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "檔案比其容器聲明的短，部分內容缺失。導入將等待審查。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "容器（{{structure}}）聲明了 {{declaredEnd}}，但檔案只有 {{fileLength}}，缺少 {{missingBytes}}。導入將等待審查。",
+  "media.extentStructure.matroskaSegment":
+    "Matroska 區段",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska 尋址項目",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4 頂層盒",
+  "media.extentStructure.mp4SampleTable":
+    "MP4 樣本表",
+  "media.extentStructure.riffSize":
+    "RIFF 標頭大小",
+  "media.extentStructure.aviMovi":
+    "AVI movi 清單",
+  "media.extentStructure.aviIndex":
+    "AVI 索引",
+  "media.extentStructure.unknown":
+    "未知結構",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "此檔案已被標記為此作品的不良檔案，因此未導入。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -13784,6 +13804,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "主機未接受代理的用戶和密鑰。",
   "transcoding.refusal.sshHostExecRefused": "主機拒絕執行該指令。",
   "transcoding.refusal.sshHostForwardRefused": "主機拒絕轉發連接埠。",
+  "transcoding.refusal.sshHostForwardTimedOut": "連接埠轉發未能及時開啟。",
   "transcoding.refusal.sshHostChannelClosed": "指令尚未完成，主機就關閉了它。",
   "transcoding.refusal.sshHostConnectionLost": "與主機的連線已中斷。",
   "transcoding.refusal.sshHostFfmpegNotFound": "在設定的路徑上找不到 ffmpeg。",
@@ -13813,6 +13834,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "主機無法透過 SSH 連線讀取來源檔案。",
   "transcoding.refusal.sshHostMappedSourceDiffers": "主機上對應的來源檔案與 Scryer 持有的檔案不同，因此改為透過 SSH 連線讀取來源檔案。",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "無法在主機上讀取對應的來源檔案，因此改為透過 SSH 連線讀取來源檔案。",
+  "transcoding.refusal.sshHostReadinessNotChecked": "此結果儲存於就緒檢查推出之前。請重新測試主機。",
   "transcoding.mappings.open": "儲存對應",
   "transcoding.mappings.title": "{{name}} 的儲存對應",
   "transcoding.mappings.help": "如果這部機器已掛載 Scryer 的媒體儲存空間，請把 Scryer 看到的每個資料夾對應到這部機器看到的同一資料夾。這樣編碼會直接在那裏讀取檔案，而不是經連線傳送。",
@@ -13854,6 +13876,20 @@ const zh_HK: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "上次測試通過 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次測試失敗 {{time}}：{{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "無法檢查臨時資料夾。",
+  "transcoding.sshHosts.readiness.title": "就緒檢查",
+  "transcoding.sshHosts.readiness.notChecked": "未檢查",
+  "transcoding.sshHosts.readiness.connection": "連線",
+  "transcoding.sshHosts.readiness.connected": "已連線",
+  "transcoding.sshHosts.readiness.notConnected": "未連線",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "找不到",
+  "transcoding.sshHosts.readiness.encodersListed": "列出的影片編碼器：{{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "未有列出影片編碼器。",
+  "transcoding.sshHosts.readiness.listingsUnread": "未讀取的清單：{{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "暫存資料夾可用空間",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "可用 {{free}}，下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "可用 {{free}}，低於下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "無法讀取",
 };
 
 export default zh_HK;

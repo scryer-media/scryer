@@ -3579,6 +3579,26 @@ const ja: LocaleDictionary = {
     "メディアの構造が不正です。インポートする前にソースファイルを確認してください。",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "メディアは暗号化されているため、検証できませんでした。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "ファイルがコンテナの宣言より短く、一部が欠けています。インポートはレビュー待ちになります。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "コンテナ（{{structure}}）は {{declaredEnd}} を宣言していますが、ファイルは {{fileLength}} しかなく、{{missingBytes}} が欠けています。インポートはレビュー待ちになります。",
+  "media.extentStructure.matroskaSegment":
+    "Matroska セグメント",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska シークエントリ",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4 トップレベルボックス",
+  "media.extentStructure.mp4SampleTable":
+    "MP4 サンプルテーブル",
+  "media.extentStructure.riffSize":
+    "RIFF ヘッダーのサイズ",
+  "media.extentStructure.aviMovi":
+    "AVI movi リスト",
+  "media.extentStructure.aviIndex":
+    "AVI インデックス",
+  "media.extentStructure.unknown":
+    "不明な構造",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "このファイルはタイトルの不良ファイルとしてマークされているため、インポートされませんでした。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15294,6 +15314,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "ホストはプロキシのユーザーと鍵を受け付けませんでした。",
   "transcoding.refusal.sshHostExecRefused": "ホストがコマンドの実行を拒否しました。",
   "transcoding.refusal.sshHostForwardRefused": "ホストがポートの転送を拒否しました。",
+  "transcoding.refusal.sshHostForwardTimedOut": "ポートの転送が時間内に開きませんでした。",
   "transcoding.refusal.sshHostChannelClosed": "コマンドが終わる前にホストが閉じました。",
   "transcoding.refusal.sshHostConnectionLost": "ホストとの接続が切れました。",
   "transcoding.refusal.sshHostFfmpegNotFound": "設定されたパスに ffmpeg が見つかりません。",
@@ -15323,6 +15344,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "ホストが SSH 接続経由でソースを読み取れませんでした。",
   "transcoding.refusal.sshHostMappedSourceDiffers": "ホスト上のマッピングされたソースが Scryer の持つファイルと異なるため、ソースを SSH 接続経由で読み取りました。",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "ホスト上のマッピングされたソースを読み取れなかったため、ソースを SSH 接続経由で読み取りました。",
+  "transcoding.refusal.sshHostReadinessNotChecked": "この結果は準備状況の確認が導入される前に保存されたものです。ホストを再度テストしてください。",
   "transcoding.mappings.open": "ストレージマッピング",
   "transcoding.mappings.title": "{{name}} のストレージマッピング",
   "transcoding.mappings.help": "このマシンに Scryer のメディアストレージがマウントされている場合、Scryer から見た各フォルダーを、このマシンから見た同じフォルダーに対応付けます。エンコードは接続経由で受け取る代わりに、そこからファイルを読み込みます。",
@@ -15364,6 +15386,20 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "前回のテストは合格 {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "前回のテストは失敗 {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "作業フォルダーを確認できませんでした。",
+  "transcoding.sshHosts.readiness.title": "準備状況の確認",
+  "transcoding.sshHosts.readiness.notChecked": "未確認",
+  "transcoding.sshHosts.readiness.connection": "接続",
+  "transcoding.sshHosts.readiness.connected": "接続済み",
+  "transcoding.sshHosts.readiness.notConnected": "未接続",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "見つかりません",
+  "transcoding.sshHosts.readiness.encodersListed": "一覧にある動画エンコーダー: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "一覧に動画エンコーダーがありません。",
+  "transcoding.sshHosts.readiness.listingsUnread": "読み取れなかった一覧: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "作業フォルダーの空き容量",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "空き {{free}}、下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "空き {{free}}、下限 {{floor}} を下回っています",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "読み取れませんでした",
 };
 
 export default ja;

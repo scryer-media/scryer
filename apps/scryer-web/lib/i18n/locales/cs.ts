@@ -1091,6 +1091,26 @@ const cs: LocaleDictionary = {
     "Struktura média je poškozená. Před importem zkontrolujte zdrojový soubor.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Médium je zašifrované a nelze je ověřit.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Soubor je kratší, než udává jeho kontejner, takže jeho část chybí. Import čeká na kontrolu.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "Kontejner ({{structure}}) udává {{declaredEnd}}, ale soubor má {{fileLength}}, takže chybí {{missingBytes}}. Import čeká na kontrolu.",
+  "media.extentStructure.matroskaSegment":
+    "segment Matroska",
+  "media.extentStructure.matroskaSeekEntry":
+    "položka SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox":
+    "box MP4 nejvyšší úrovně",
+  "media.extentStructure.mp4SampleTable":
+    "tabulka vzorků MP4",
+  "media.extentStructure.riffSize":
+    "velikost v hlavičce RIFF",
+  "media.extentStructure.aviMovi":
+    "seznam movi AVI",
+  "media.extentStructure.aviIndex":
+    "index AVI",
+  "media.extentStructure.unknown":
+    "neznámá struktura",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Tento soubor je pro titul označen jako vadný, proto nebyl importován.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15106,6 +15126,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "Hostitel nepřijal uživatele a klíč proxy.",
   "transcoding.refusal.sshHostExecRefused": "Hostitel odmítl spustit příkaz.",
   "transcoding.refusal.sshHostForwardRefused": "Hostitel odmítl přesměrovat port.",
+  "transcoding.refusal.sshHostForwardTimedOut": "Přesměrování portu se neotevřelo včas.",
   "transcoding.refusal.sshHostChannelClosed": "Hostitel ukončil příkaz dříve, než doběhl.",
   "transcoding.refusal.sshHostConnectionLost": "Spojení s hostitelem bylo ztraceno.",
   "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg nebyl na nastavené cestě nalezen.",
@@ -15135,6 +15156,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "Hostitel nemohl číst zdroj přes spojení SSH.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "Namapovaný zdroj na hostiteli není stejný soubor, jaký má Scryer, proto byl zdroj čten přes spojení SSH.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "Namapovaný zdroj nelze na hostiteli přečíst, proto byl zdroj čten přes spojení SSH.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "Tento výsledek byl uložen dříve, než kontroly připravenosti existovaly. Otestujte hostitele znovu.",
   "transcoding.mappings.open": "Mapování úložiště",
   "transcoding.mappings.title": "Mapování úložiště pro {{name}}",
   "transcoding.mappings.help": "Pokud má tento počítač připojené úložiště médií Scryeru, namapujte každou složku tak, jak ji vidí Scryer, na tutéž složku, jak ji vidí tento počítač. Kódování pak čte soubor tam, místo aby se posílal přes spojení.",
@@ -15176,6 +15198,20 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Poslední test prošel {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Poslední test selhal {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Pracovní složku nebylo možné zkontrolovat.",
+  "transcoding.sshHosts.readiness.title": "Kontroly připravenosti",
+  "transcoding.sshHosts.readiness.notChecked": "Nezkontrolováno",
+  "transcoding.sshHosts.readiness.connection": "Připojení",
+  "transcoding.sshHosts.readiness.connected": "Připojeno",
+  "transcoding.sshHosts.readiness.notConnected": "Nepřipojeno",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Nenalezeno",
+  "transcoding.sshHosts.readiness.encodersListed": "Uvedené video enkodéry: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "Nejsou uvedeny žádné video enkodéry.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Nepřečtené výpisy: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Volné místo v pracovní složce",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "Volno {{free}}, minimum {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "Volno {{free}}, pod minimem {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Nelze přečíst",
 };
 
 export default cs;

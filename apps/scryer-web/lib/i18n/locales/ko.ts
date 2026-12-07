@@ -3522,6 +3522,26 @@ const ko: LocaleDictionary = {
     "미디어 구조가 잘못되었습니다. 가져오기 전에 원본 파일을 확인하세요.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "미디어가 암호화되어 검증할 수 없습니다.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "파일이 컨테이너에 선언된 것보다 짧아 일부가 없습니다. 가져오기가 검토를 기다립니다.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "컨테이너({{structure}})는 {{declaredEnd}}를 선언하지만 파일은 {{fileLength}}이므로 {{missingBytes}}가 없습니다. 가져오기가 검토를 기다립니다.",
+  "media.extentStructure.matroskaSegment":
+    "Matroska 세그먼트",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska 탐색 항목",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4 최상위 박스",
+  "media.extentStructure.mp4SampleTable":
+    "MP4 샘플 테이블",
+  "media.extentStructure.riffSize":
+    "RIFF 헤더 크기",
+  "media.extentStructure.aviMovi":
+    "AVI movi 목록",
+  "media.extentStructure.aviIndex":
+    "AVI 인덱스",
+  "media.extentStructure.unknown":
+    "알 수 없는 구조",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "이 파일은 해당 타이틀의 불량 파일로 표시되어 있어 가져오지 않았습니다.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -14926,6 +14946,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
   "transcoding.refusal.sshHostExecRefused": "호스트가 명령 실행을 거부했습니다.",
   "transcoding.refusal.sshHostForwardRefused": "호스트가 포트 전달을 거부했습니다.",
+  "transcoding.refusal.sshHostForwardTimedOut": "포트 전달이 제시간에 열리지 않았습니다.",
   "transcoding.refusal.sshHostChannelClosed": "명령이 끝나기 전에 호스트가 닫았습니다.",
   "transcoding.refusal.sshHostConnectionLost": "호스트와의 연결이 끊어졌습니다.",
   "transcoding.refusal.sshHostFfmpegNotFound": "설정된 경로에서 ffmpeg를 찾을 수 없습니다.",
@@ -14955,6 +14976,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "호스트가 SSH 연결을 통해 소스를 읽지 못했습니다.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "호스트의 매핑된 소스가 Scryer가 가진 파일과 달라 SSH 연결을 통해 소스를 읽었습니다.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "호스트에서 매핑된 소스를 읽을 수 없어 SSH 연결을 통해 소스를 읽었습니다.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "이 결과는 준비 상태 확인이 생기기 전에 저장되었습니다. 호스트를 다시 테스트하세요.",
   "transcoding.mappings.open": "저장소 매핑",
   "transcoding.mappings.title": "{{name}}의 저장소 매핑",
   "transcoding.mappings.help": "이 컴퓨터에 Scryer의 미디어 저장소가 마운트되어 있다면, Scryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
@@ -14996,6 +15018,20 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "마지막 테스트 통과 {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "마지막 테스트 실패 {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "작업 폴더를 확인할 수 없었습니다.",
+  "transcoding.sshHosts.readiness.title": "준비 상태 확인",
+  "transcoding.sshHosts.readiness.notChecked": "확인 안 됨",
+  "transcoding.sshHosts.readiness.connection": "연결",
+  "transcoding.sshHosts.readiness.connected": "연결됨",
+  "transcoding.sshHosts.readiness.notConnected": "연결 안 됨",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "찾을 수 없음",
+  "transcoding.sshHosts.readiness.encodersListed": "목록에 있는 비디오 인코더: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "목록에 비디오 인코더가 없습니다.",
+  "transcoding.sshHosts.readiness.listingsUnread": "읽지 못한 목록: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "작업 폴더 여유 공간",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "여유 {{free}}, 하한 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "여유 {{free}}, 하한 {{floor}} 미만",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "읽을 수 없음",
 };
 
 export default ko;

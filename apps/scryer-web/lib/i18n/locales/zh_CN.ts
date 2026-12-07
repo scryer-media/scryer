@@ -3159,6 +3159,26 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_MALFORMED":
     "媒体结构格式错误。请在导入前检查源文件。",
   "error.reason.MEDIA_PROBE_ENCRYPTED": "媒体已加密，无法验证。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "文件比其容器声明的短，部分内容缺失。导入将等待审查。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "容器（{{structure}}）声明了 {{declaredEnd}}，但文件只有 {{fileLength}}，缺少 {{missingBytes}}。导入将等待审查。",
+  "media.extentStructure.matroskaSegment":
+    "Matroska 段",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska 寻址条目",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4 顶层盒",
+  "media.extentStructure.mp4SampleTable":
+    "MP4 样本表",
+  "media.extentStructure.riffSize":
+    "RIFF 头部大小",
+  "media.extentStructure.aviMovi":
+    "AVI movi 列表",
+  "media.extentStructure.aviIndex":
+    "AVI 索引",
+  "media.extentStructure.unknown":
+    "未知结构",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "此文件已被标记为此作品的不良文件，因此未导入。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -13791,6 +13811,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "主机未接受代理的用户和密钥。",
   "transcoding.refusal.sshHostExecRefused": "主机拒绝运行该命令。",
   "transcoding.refusal.sshHostForwardRefused": "主机拒绝转发端口。",
+  "transcoding.refusal.sshHostForwardTimedOut": "端口转发未能及时打开。",
   "transcoding.refusal.sshHostChannelClosed": "命令尚未结束，主机就关闭了它。",
   "transcoding.refusal.sshHostConnectionLost": "与主机的连接已断开。",
   "transcoding.refusal.sshHostFfmpegNotFound": "在设置的路径上找不到 ffmpeg。",
@@ -13820,6 +13841,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "主机无法通过 SSH 连接读取源文件。",
   "transcoding.refusal.sshHostMappedSourceDiffers": "主机上映射的源文件与 Scryer 持有的文件不同，因此改为通过 SSH 连接读取源文件。",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "无法在主机上读取映射的源文件，因此改为通过 SSH 连接读取源文件。",
+  "transcoding.refusal.sshHostReadinessNotChecked": "此结果保存于就绪检查出现之前。请重新测试主机。",
   "transcoding.mappings.open": "存储映射",
   "transcoding.mappings.title": "{{name}} 的存储映射",
   "transcoding.mappings.help": "如果这台机器挂载了 Scryer 的媒体存储，请把 Scryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
@@ -13861,6 +13883,20 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "上次测试通过 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次测试失败 {{time}}：{{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "无法检查临时文件夹。",
+  "transcoding.sshHosts.readiness.title": "就绪检查",
+  "transcoding.sshHosts.readiness.notChecked": "未检查",
+  "transcoding.sshHosts.readiness.connection": "连接",
+  "transcoding.sshHosts.readiness.connected": "已连接",
+  "transcoding.sshHosts.readiness.notConnected": "未连接",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "未找到",
+  "transcoding.sshHosts.readiness.encodersListed": "列出的视频编码器：{{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "未列出视频编码器。",
+  "transcoding.sshHosts.readiness.listingsUnread": "未读取的列表：{{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "临时文件夹可用空间",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "可用 {{free}}，下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "可用 {{free}}，低于下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "无法读取",
 };
 
 export default zh_CN;
