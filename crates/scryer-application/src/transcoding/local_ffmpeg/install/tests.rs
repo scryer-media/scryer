@@ -150,7 +150,7 @@ impl Release {
                 "target": target(),
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH,
-                "libc": "gnu",
+                "libc": "glibc",
                 "libc_min": "2.28",
                 "archive": version.archive_name(target()),
                 "size": archive.len(),
@@ -1222,4 +1222,172 @@ async fn an_older_glibc_is_refused_before_the_archive_is_downloaded() {
     let status = bench.install().await;
     assert_eq!(status.last_failure, None);
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+}
+
+/// The manifest and Sigstore bundle published with the default release, as
+/// downloaded.
+const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.json"
+));
+const PUBLISHED_BUNDLE: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.sigstore.json"
+));
+
+/// The published default release passes the shared verifier as the default
+/// release's signer, against the trust root the build embeds; a changed
+/// manifest, another tag, another workflow or another repository is refused.
+#[tokio::test]
+async fn the_published_default_release_passes_the_real_signature_check() {
+    use crate::plugins::catalog::verify_signed_blob;
+
+    let signer = release::default_version().signer();
+    verify_signed_blob(
+        PUBLISHED_MANIFEST.to_vec(),
+        PUBLISHED_BUNDLE.to_vec(),
+        signer.clone(),
+    )
+    .await
+    .expect("the published release verifies");
+    // The check an install makes is the same verifier.
+    bounded(pipeline::verify_manifest_signature(
+        PUBLISHED_MANIFEST.to_vec(),
+        PUBLISHED_BUNDLE.to_vec(),
+        signer.clone(),
+    ))
+    .await
+    .expect("the install's check accepts the published release");
+
+    let mut altered = PUBLISHED_MANIFEST.to_vec();
+    let at = altered
+        .iter()
+        .position(|byte| *byte == b'3')
+        .expect("a digit to change");
+    altered[at] = b'4';
+    let other_tag = v("9.1-scryer.4").signer();
+    let other_workflow = RequiredSigner {
+        github_workflow: Some(".github/workflows/release.yml".to_string()),
+        ..signer.clone()
+    };
+    let other_repository = RequiredSigner {
+        github_repository: "scryer-media/scryer".to_string(),
+        ..signer.clone()
+    };
+    for (case, manifest, signer) in [
+        ("changed manifest", altered, signer.clone()),
+        ("other tag", PUBLISHED_MANIFEST.to_vec(), other_tag),
+        (
+            "other workflow",
+            PUBLISHED_MANIFEST.to_vec(),
+            other_workflow,
+        ),
+        (
+            "other repository",
+            PUBLISHED_MANIFEST.to_vec(),
+            other_repository,
+        ),
+    ] {
+        let refused = verify_signed_blob(manifest, PUBLISHED_BUNDLE.to_vec(), signer)
+            .await
+            .expect_err(case);
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::plugins::ARTIFACT_UNTRUSTED),
+            "{case}: {refused}"
+        );
+        assert_eq!(
+            pipeline::signature_failure(refused).validation_reason(),
+            Some(refusal::RELEASE_SIGNATURE_INVALID),
+            "{case}"
+        );
+    }
+}
+
+/// Names a folder holding a downloaded copy of the published default
+/// release's manifest, bundle and linux-aarch64 archive, under their asset
+/// names, for the test below.
+const PUBLISHED_RELEASE_DIR_ENV: &str = "SCRYER_TEST_PUBLISHED_FFMPEG_RELEASE_DIR";
+
+/// Runs one install of the published default release for linux-aarch64
+/// through the production pipeline, real signature check included: a local
+/// mock serves the downloaded assets, and the archive's size, BLAKE3 and
+/// SHA-256 and the unpacked binary's size and BLAKE3 are checked against the
+/// signed manifest. The archive is too large for the repository, so this is
+/// run by hand with [`PUBLISHED_RELEASE_DIR_ENV`] set; unset, it passes
+/// without checking anything. It makes no call past the loopback mock, and
+/// the binary is never run.
+#[tokio::test]
+#[ignore = "needs a downloaded copy of the published release"]
+async fn the_published_default_release_installs_for_linux_aarch64() {
+    let Some(assets) = std::env::var_os(PUBLISHED_RELEASE_DIR_ENV).map(PathBuf::from) else {
+        eprintln!("{PUBLISHED_RELEASE_DIR_ENV} is unset; nothing checked");
+        return;
+    };
+    let version = release::default_version();
+    let target = "linux-aarch64";
+    let read = |name: &str| std::fs::read(assets.join(name)).expect(name);
+    let manifest = read("scryer-ffmpeg.json");
+    assert_eq!(
+        manifest, PUBLISHED_MANIFEST,
+        "the downloaded manifest is the fixture"
+    );
+    let server = MockServer::start().await;
+    let tag = version.tag();
+    for (asset, body) in [
+        ("scryer-ffmpeg.json".to_string(), manifest),
+        (
+            "scryer-ffmpeg.json.sigstore.json".to_string(),
+            read("scryer-ffmpeg.json.sigstore.json"),
+        ),
+        (
+            version.archive_name(target),
+            read(&version.archive_name(target)),
+        ),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(format!("/download/{tag}/{asset}")))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(body))
+            .mount(&server)
+            .await;
+    }
+
+    let work = tempfile::tempdir().expect("work dir");
+    let managed = work.path().join("managed-ffmpeg");
+    pipeline::ensure_dir(&managed).await.expect("managed dir");
+    let source = ReleaseSource::at(&server.uri());
+    let progress = |_: InstallProgress| {};
+    let binary = bounded(pipeline::install_release(pipeline::InstallRequest {
+        dir: &managed,
+        source: &source,
+        version: &version,
+        target,
+        verify: pipeline::verify_manifest_signature,
+        host_glibc: pipeline::GlibcVersion::parse("2.28"),
+        progress: &progress,
+    }))
+    .await
+    .expect("the published release installs");
+
+    let name = binary_file_name(&version);
+    assert_eq!(binary, managed.join(&name));
+    // The staged archive is gone; only the binary is left.
+    assert_eq!(names(&managed), vec![name]);
+    let bytes = std::fs::read(&binary).expect("binary");
+    let hash = blake3::hash(&bytes).to_hex().to_string();
+    assert_eq!(bytes.len(), 29_588_688);
+    assert_eq!(
+        hash,
+        "3191505cd78e1d61ee642c677618ac2d5ae92b2e2d9a2742e9782a43cbdc391c"
+    );
+    // A 64-bit little-endian ELF for aarch64 (e_machine 183).
+    assert_eq!(&bytes[..6], b"\x7fELF\x02\x01");
+    assert_eq!(u16::from_le_bytes([bytes[18], bytes[19]]), 183);
+    #[cfg(unix)]
+    assert_eq!(mode(&binary) & 0o077, 0, "only the owner may run it");
+    eprintln!(
+        "installed {} ({} bytes, BLAKE3 {hash})",
+        binary.display(),
+        bytes.len()
+    );
 }

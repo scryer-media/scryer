@@ -644,4 +644,63 @@ mod tests {
             Some(refusal::RELEASE_MANIFEST_INVALID)
         );
     }
+
+    /// The manifest published with the default release, as downloaded.
+    const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.json"
+    ));
+
+    #[test]
+    fn the_published_default_manifest_names_every_target_the_installer_asks_for() {
+        let version = super::super::super::release::default_version();
+        let manifest: ReleaseManifest =
+            serde_json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
+        assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
+        assert_eq!(manifest.version, "9.1-scryer.3");
+        assert_eq!(manifest.tag, "n9.1-scryer.3");
+
+        for (target, binary, host) in [
+            ("linux-x86_64", "ffmpeg", Some(glibc("2.28"))),
+            ("linux-aarch64", "ffmpeg", Some(glibc("2.28"))),
+            ("windows-x86_64", "ffmpeg.exe", None),
+        ] {
+            let artifact = checked_artifact(PUBLISHED_MANIFEST, &version, target, host.as_ref())
+                .unwrap_or_else(|error| panic!("{target}: {error}"));
+            assert_eq!(artifact.archive, version.archive_name(target), "{target}");
+            assert_eq!(artifact.binary, vec![binary.to_string()], "{target}");
+        }
+
+        // Linux builds name a glibc minimum the host check reads; Windows none.
+        let minimums: Vec<(&str, Option<&str>)> = manifest
+            .artifacts
+            .iter()
+            .map(|artifact| (artifact.target.as_str(), artifact.libc_min.as_deref()))
+            .collect();
+        assert_eq!(
+            minimums,
+            vec![
+                ("linux-x86_64", Some("2.28")),
+                ("linux-aarch64", Some("2.28")),
+                ("windows-x86_64", None),
+            ]
+        );
+        let too_old = checked_artifact(
+            PUBLISHED_MANIFEST,
+            &version,
+            "linux-aarch64",
+            Some(&glibc("2.27")),
+        )
+        .err()
+        .expect("an older glibc is refused");
+        assert_eq!(too_old.validation_reason(), Some(refusal::GLIBC_TOO_OLD));
+
+        let unsupported = checked_artifact(PUBLISHED_MANIFEST, &version, "macos-aarch64", None)
+            .err()
+            .expect("the release has no macOS build");
+        assert_eq!(
+            unsupported.validation_reason(),
+            Some(refusal::PLATFORM_UNSUPPORTED)
+        );
+    }
 }
