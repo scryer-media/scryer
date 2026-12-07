@@ -20,12 +20,7 @@ import {
 export type JobRunControl = "cancel" | "pause" | "resume";
 
 export type JobProgressUnit =
-  | "ITEMS"
-  | "FILES"
-  | "TITLES"
-  | "BYTES"
-  | "FRAMES"
-  | "SECONDS";
+  "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES" | "SECONDS";
 
 /** One run as the Jobs section of Activity shows it. */
 export type JobRunSourceMode = "LINK" | "MAPPED";
@@ -571,7 +566,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   PASS_SOURCE_FAILED: "transcoding.job.reason.passEnd.sourceFailed",
   PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
   PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
-  TRANSCODE_SSH_HOST_RUN_STALLED: "transcoding.job.reason.passEnd.sshRunStalled",
+  TRANSCODE_SSH_HOST_RUN_STALLED:
+    "transcoding.job.reason.passEnd.sshRunStalled",
   TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
     "transcoding.job.reason.passEnd.sshRunScratchFull",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",

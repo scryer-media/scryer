@@ -7587,14 +7587,18 @@ const ja: LocaleDictionary = {
     "このジョブはすべてのユーザーのために実行されるため、キャンセルできるのは管理者のみです。",
   "activity.jobs.outcome.cancelled": "キャンセル済み",
   "activity.jobs.outcome.abandoned": "結果を報告せずに停止しました",
-  "activity.jobs.imagePhase.waitingForScans": "ライブラリスキャンの完了を待機中",
+  "activity.jobs.imagePhase.waitingForScans":
+    "ライブラリスキャンの完了を待機中",
   "activity.jobs.imagePhase.encoding": "アートワークをエンコード中",
   "activity.jobs.imagePhase.refreshingUrls": "アートワークのリンクを更新中",
   "activity.jobs.imagePhase.clearingCache": "画像キャッシュを消去中",
   "activity.jobs.imagePhase.rendering": "ポスターを描画中",
-  "activity.jobs.imageOutcome.outsideWindow": "夜間の時間帯が終わったため停止しました。残りは次の時間帯に処理されます",
-  "activity.jobs.imageOutcome.imagesFailed": "一部の画像が失敗しました。後の実行で再試行されます",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "ポスターは更新されましたが、メディアサーバーへのコレクションの同期に失敗しました",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜間の時間帯が終わったため停止しました。残りは次の時間帯に処理されます",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "一部の画像が失敗しました。後の実行で再試行されます",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "ポスターは更新されましたが、メディアサーバーへのコレクションの同期に失敗しました",
   "activity.jobs.queuePosition": "待機列の {{position}} 番目 · {{reason}}",
   "transcoding.job.reason.passFailed": "エンコードが繰り返し失敗しました。",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14437,12 +14441,10 @@ const ja: LocaleDictionary = {
     "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
   "settings.overlays.description":
     "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
-  "settings.overlays.loadError":
-    "オーバーレイの設定を読み込めませんでした。",
+  "settings.overlays.loadError": "オーバーレイの設定を読み込めませんでした。",
   "settings.overlays.saveError": "変更を保存できませんでした。",
   "settings.overlays.revertError": "ポスターを元に戻せませんでした。",
-  "settings.overlays.validateError":
-    "テンプレートを確認できませんでした。",
+  "settings.overlays.validateError": "テンプレートを確認できませんでした。",
   "settings.overlays.statusTitle": "状態",
   "settings.overlays.counts":
     "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
@@ -14471,8 +14473,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
     "メディアサーバーへの接続はまだありません。メディアサーバーで追加してください。",
-  "settings.overlays.pushLoadError":
-    "メディアサーバーを読み込めませんでした。",
+  "settings.overlays.pushLoadError": "メディアサーバーを読み込めませんでした。",
   "settings.overlays.refusal.unavailable":
     "このサーバーではオーバーレイを利用できません。",
   "settings.overlays.refusal.reconcileIntervalTooShort":
@@ -14510,21 +14511,17 @@ const ja: LocaleDictionary = {
   "settings.overlays.refusal.episodeStillFetchFailed":
     "エピソード画像を取得できませんでした。後で再試行されます。",
   "settings.overlays.revertAll": "すべて元に戻す",
-  "settings.overlays.revertConfirmTitle":
-    "すべてのポスターを元に戻しますか？",
+  "settings.overlays.revertConfirmTitle": "すべてのポスターを元に戻しますか？",
   "settings.overlays.revertConfirm":
     "すべてのライブラリでオーバーレイがオフになり、各ポスターは再び元の画像から提供されます。描画済みのオーバーレイは削除され、元の画像は保持されます。",
-  "settings.overlays.reverted":
-    "{{count}} 件のポスターを元に戻しました。",
+  "settings.overlays.reverted": "{{count}} 件のポスターを元に戻しました。",
   "settings.overlays.librariesTitle": "ライブラリ",
   "settings.overlays.library": "ライブラリ",
   "settings.overlays.template": "テンプレート",
   "settings.overlays.enabled": "有効",
   "settings.overlays.enableFor": "{{library}} のポスターオーバーレイ",
-  "settings.overlays.episodes":
-    "エピソード",
-  "settings.overlays.episodesFor":
-    "{{library}} のエピソードオーバーレイ",
+  "settings.overlays.episodes": "エピソード",
+  "settings.overlays.episodesFor": "{{library}} のエピソードオーバーレイ",
   "settings.overlays.enablePostersTitle":
     "ポスターオーバーレイをオンにしますか？",
   "settings.overlays.enablePostersConfirm":
@@ -14537,43 +14534,35 @@ const ja: LocaleDictionary = {
     "推定ディスク容量: {{size}}（タイトル {{count}} 件）",
   "settings.overlays.diskEstimateEpisodes":
     "推定ディスク容量: {{size}}（ファイルがあるエピソード {{count}} 件）",
-  "settings.overlays.diskEstimateLoading":
-    "ディスク容量を推定しています…",
-  "settings.overlays.diskEstimateError":
-    "ディスク容量を推定できませんでした。",
-  "settings.overlays.episodeStillsTitle":
-    "エピソード画像",
+  "settings.overlays.diskEstimateLoading": "ディスク容量を推定しています…",
+  "settings.overlays.diskEstimateError": "ディスク容量を推定できませんでした。",
+  "settings.overlays.episodeStillsTitle": "エピソード画像",
   "settings.overlays.episodeStillsHelp":
     "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
   "settings.overlays.episodeStillsFailed":
     "取得失敗: {{count}}。主な理由: {{reason}}",
   "settings.overlays.episodeStillsNoFailures":
     "取得に失敗したものはありません。",
-  "settings.overlays.episodeStillsCount":
-    "エピソードを集計",
-  "settings.overlays.episodeStillsCounting":
-    "集計中…",
+  "settings.overlays.episodeStillsCount": "エピソードを集計",
+  "settings.overlays.episodeStillsCounting": "集計中…",
   "settings.overlays.episodeStillsCounts":
     "ファイルのあるエピソード: {{withFile}}。保持済みの画像: {{ready}}。待機中: {{pending}}。",
   "settings.overlays.episodeStillsLoadError":
     "エピソード画像の状況を読み込めませんでした。",
   "settings.overlays.episodeStillsCountError":
     "エピソードを集計できませんでした。",
-  "settings.overlays.turnOn":
-    "オンにする",
+  "settings.overlays.turnOn": "オンにする",
   "settings.overlays.builtinTemplate": "組み込み",
   "settings.overlays.countdownTitle": "削除カウントダウン",
   "settings.overlays.countdownTemplate": "カウントダウンのテンプレート",
   "settings.overlays.countdownTemplateHelp":
     "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
-  "settings.overlays.countdownStyle.cornerRibbonLeft":
-    "左上のコーナーリボン",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
   "settings.overlays.countdownStyle.flag": "フラッグ",
   "settings.overlays.countdownStyle.bookmark": "しおり",
   "settings.overlays.countdownStyle.badge": "バッジ",
-  "settings.overlays.newCountdownTemplate":
-    "新しいカウントダウンテンプレート",
+  "settings.overlays.newCountdownTemplate": "新しいカウントダウンテンプレート",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
   "settings.overlays.renderingTitle": "描画",
@@ -14581,8 +14570,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.reconcileHelp":
     "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
   "settings.overlays.settingsSaved": "オーバーレイの設定を保存しました。",
-  "settings.overlays.settingsInvalid":
-    "両方の設定に数値を入力してください。",
+  "settings.overlays.settingsInvalid": "両方の設定に数値を入力してください。",
   "settings.overlays.templatesTitle": "テンプレート",
   "settings.overlays.newTemplate": "新しいテンプレート",
   "settings.overlays.noTemplates":
@@ -14642,7 +14630,8 @@ const ja: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "カスタムエピソードテンプレートはありません。ライブラリは組み込みのエピソードテンプレートを使います。",
   "settings.overlays.episodeTemplate": "エピソードテンプレート",
-  "settings.overlays.episodeTemplateFor": "{{library}} のエピソードテンプレート",
+  "settings.overlays.episodeTemplateFor":
+    "{{library}} のエピソードテンプレート",
   "settings.overlays.duplicateTemplate": "複製",
   "settings.overlays.templateCopyName": "{{name}}（コピー）",
   "settings.overlays.deleteEpisodeTemplateConfirm":
@@ -15117,7 +15106,8 @@ const ja: LocaleDictionary = {
     "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
   "transcoding.managedFfmpeg.notInstalled": "未インストールです。",
   "transcoding.managedFfmpeg.installed": "インストール済み: {{version}}",
-  "transcoding.managedFfmpeg.updateAvailable": "バージョン {{version}} が利用できます。",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "バージョン {{version}} が利用できます。",
   "transcoding.managedFfmpeg.upToDate": "最新です。",
   "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
   "transcoding.managedFfmpeg.check": "アップデートを確認",

@@ -7523,9 +7523,12 @@ const nl: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "Artworklinks vernieuwen",
   "activity.jobs.imagePhase.clearingCache": "Afbeeldingscache wissen",
   "activity.jobs.imagePhase.rendering": "Posters renderen",
-  "activity.jobs.imageOutcome.outsideWindow": "Gestopt toen het nachtelijke tijdvenster sloot; de rest wacht op het volgende venster",
-  "activity.jobs.imageOutcome.imagesFailed": "Sommige afbeeldingen zijn mislukt; ze worden bij een latere run opnieuw geprobeerd",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Posters zijn bijgewerkt, maar het synchroniseren van collecties met de mediaservers is mislukt",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Gestopt toen het nachtelijke tijdvenster sloot; de rest wacht op het volgende venster",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Sommige afbeeldingen zijn mislukt; ze worden bij een latere run opnieuw geprobeerd",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Posters zijn bijgewerkt, maar het synchroniseren van collecties met de mediaservers is mislukt",
   "activity.jobs.queuePosition": "Nr. {{position}} in de wachtrij · {{reason}}",
   "transcoding.job.reason.passFailed": "De codering bleef mislukken.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14501,17 +14504,14 @@ const nl: LocaleDictionary = {
     "Kwaliteitsbadges (resolutie, HDR, audio, editie) die op posters worden getekend op basis van de eigen mediabestanden van elke titel. Originelen blijven bewaard, en posters worden na imports en upgrades automatisch opnieuw opgebouwd.",
   "settings.overlays.loadError":
     "De instellingen voor overlays konden niet worden geladen.",
-  "settings.overlays.saveError":
-    "De wijziging kon niet worden opgeslagen.",
-  "settings.overlays.revertError":
-    "De posters konden niet worden teruggezet.",
+  "settings.overlays.saveError": "De wijziging kon niet worden opgeslagen.",
+  "settings.overlays.revertError": "De posters konden niet worden teruggezet.",
   "settings.overlays.validateError":
     "De template kon niet worden gecontroleerd.",
   "settings.overlays.statusTitle": "Status",
   "settings.overlays.counts":
     "{{rendered}} van {{total}} posters in ingeschakelde bibliotheken hebben overlays.",
-  "settings.overlays.failedCount":
-    "{{count}} konden niet worden getekend.",
+  "settings.overlays.failedCount": "{{count}} konden niet worden getekend.",
   "settings.overlays.noArtworkCount":
     "{{count}} hebben nog geen posterafbeelding om op te tekenen; ze worden getekend zodra de metadata een poster levert.",
   "settings.overlays.rebuild": "Nu opnieuw opbouwen",
@@ -14519,14 +14519,12 @@ const nl: LocaleDictionary = {
     "Opnieuw opbouwen van overlays gestart. Ongewijzigde posters worden overgeslagen.",
   "settings.overlays.passRunning":
     "Opnieuw opbouwen: {{processed}} van {{total}} titels gecontroleerd, {{rendered}} opnieuw getekend.",
-  "settings.overlays.passQueued":
-    "Opnieuw opbouwen staat in de wachtrij.",
+  "settings.overlays.passQueued": "Opnieuw opbouwen staat in de wachtrij.",
   "settings.overlays.pushTitle": "Mediaservers",
   "settings.overlays.pushHelp":
     "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
   "settings.overlays.pushFor": "Posters doorsturen naar {{server}}",
-  "settings.overlays.pushOn":
-    "Posters worden doorgestuurd naar {{server}}.",
+  "settings.overlays.pushOn": "Posters worden doorgestuurd naar {{server}}.",
   "settings.overlays.pushOff":
     "De posters zonder overlay worden teruggezet in {{server}}.",
   "settings.overlays.pushCounts": "{{count}} actueel",
@@ -14544,8 +14542,7 @@ const nl: LocaleDictionary = {
     "Overlays zijn niet beschikbaar op deze server.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "Tussen twee volledige controles moet minstens 15 minuten zitten.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Geef de template een naam.",
+  "settings.overlays.refusal.templateNameEmpty": "Geef de template een naam.",
   "settings.overlays.refusal.previewFacetUnknown":
     "Voorbeeldposters komen uit film-, serie- of animebibliotheken.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14587,54 +14584,43 @@ const nl: LocaleDictionary = {
   "settings.overlays.template": "Template",
   "settings.overlays.enabled": "Ingeschakeld",
   "settings.overlays.enableFor": "Posteroverlays voor {{library}}",
-  "settings.overlays.episodes":
-    "Afleveringen",
-  "settings.overlays.episodesFor":
-    "Afleveringsoverlays voor {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Posteroverlays inschakelen?",
+  "settings.overlays.episodes": "Afleveringen",
+  "settings.overlays.episodesFor": "Afleveringsoverlays voor {{library}}",
+  "settings.overlays.enablePostersTitle": "Posteroverlays inschakelen?",
   "settings.overlays.enablePostersConfirm":
     "Scryer bewaart voor elke titel in {{library}} een getekende poster in zijn datamap. Zorg dat daar ruimte voor is.",
-  "settings.overlays.enableEpisodesTitle":
-    "Afleveringsoverlays inschakelen?",
+  "settings.overlays.enableEpisodesTitle": "Afleveringsoverlays inschakelen?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer bewaart voor elke aflevering met een bestand in {{library}} een eigen afbeelding in zijn datamap; dat kan veel schijfruimte kosten. Scryer vervangt de afleveringsafbeeldingen van de mediaserver door zijn eigen kopie van de oorspronkelijke still van de aflevering. Zet je dit later uit, dan komt de gewone still terug, niet een eigen titelkaart die er eerder stond.",
   "settings.overlays.diskEstimatePosters":
     "Geschatte schijfruimte: {{size}} voor {{count}} titels.",
   "settings.overlays.diskEstimateEpisodes":
     "Geschatte schijfruimte: {{size}} voor {{count}} afleveringen met een bestand.",
-  "settings.overlays.diskEstimateLoading":
-    "Schijfruimte schatten…",
+  "settings.overlays.diskEstimateLoading": "Schijfruimte schatten…",
   "settings.overlays.diskEstimateError":
     "De schijfruimte kon niet worden geschat.",
-  "settings.overlays.episodeStillsTitle":
-    "Afleveringsafbeeldingen",
+  "settings.overlays.episodeStillsTitle": "Afleveringsafbeeldingen",
   "settings.overlays.episodeStillsHelp":
     "Scryer bewaart een kopie van de afbeelding van elke aflevering om daarop afleveringsoverlays te tekenen. Tellen leest elke aflevering in deze bibliotheken en gebeurt daarom alleen op verzoek.",
   "settings.overlays.episodeStillsFailed":
     "Ophalen mislukt: {{count}}. Meestal: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Geen mislukte ophaalpogingen.",
-  "settings.overlays.episodeStillsCount":
-    "Afleveringen tellen",
-  "settings.overlays.episodeStillsCounting":
-    "Bezig met tellen…",
+  "settings.overlays.episodeStillsNoFailures": "Geen mislukte ophaalpogingen.",
+  "settings.overlays.episodeStillsCount": "Afleveringen tellen",
+  "settings.overlays.episodeStillsCounting": "Bezig met tellen…",
   "settings.overlays.episodeStillsCounts":
     "Afleveringen met een bestand: {{withFile}}. Bewaarde afbeeldingen: {{ready}}. Wachtend: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "De voortgang van de afleveringsafbeeldingen kon niet worden geladen.",
   "settings.overlays.episodeStillsCountError":
     "De afleveringen konden niet worden geteld.",
-  "settings.overlays.turnOn":
-    "Inschakelen",
+  "settings.overlays.turnOn": "Inschakelen",
   "settings.overlays.builtinTemplate": "Ingebouwd",
   "settings.overlays.countdownTitle": "Verwijderaftelling",
   "settings.overlays.countdownTemplate": "Aftel-template",
   "settings.overlays.countdownTemplateHelp":
     "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
-  "settings.overlays.countdownStyle.cornerRibbonLeft":
-    "Hoeklint linksboven",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
   "settings.overlays.countdownStyle.flag": "Vlag",
   "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.overlays.countdownStyle.badge": "Badge",
@@ -14660,8 +14646,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.validate": "Template controleren",
   "settings.overlays.addBadge": "Badge toevoegen",
   "settings.overlays.badges": "Badges",
-  "settings.overlays.noBadges":
-    "Nog geen badges. Voeg er hierboven een toe.",
+  "settings.overlays.noBadges": "Nog geen badges. Voeg er hierboven een toe.",
   "settings.overlays.removeBadge": "Badge verwijderen",
   "settings.overlays.badgeKindResolution": "Resolutie",
   "settings.overlays.badgeKindHdr": "HDR",
@@ -14698,8 +14683,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.previewOn": "Voorbeeld op een poster uit",
   "settings.overlays.episodeCoordinatesHelp":
     "Posities en formaten liggen op een raster van {{width}} x {{height}} dat met elke afleveringsafbeelding meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
-  "settings.overlays.previewOnEpisodes":
-    "Voorbeeld op een aflevering uit",
+  "settings.overlays.previewOnEpisodes": "Voorbeeld op een aflevering uit",
   "settings.overlays.previewEpisodePlaceholder":
     "Getoond op een tijdelijke afbeelding. Er is nog geen afleveringsafbeelding uit je bibliotheek opgeslagen.",
   "settings.overlays.episodeTemplatesTitle": "Afleveringstemplates",
@@ -14766,8 +14750,7 @@ const nl: LocaleDictionary = {
     "Getoond op een poster uit je bibliotheek.",
   "settings.overlays.previewPlaceholder":
     "Getoond op een plaatshouder: nog geen getekende poster uit dit soort bibliotheek.",
-  "settings.overlays.previewError":
-    "Het voorbeeld kon niet worden getekend.",
+  "settings.overlays.previewError": "Het voorbeeld kon niet worden getekend.",
   "settings.overlays.sampleTitle": "Voorbeeldwaarden",
   "settings.overlays.sampleChannels": "Kanalen",
   "settings.overlays.sampleNone": "Geen",

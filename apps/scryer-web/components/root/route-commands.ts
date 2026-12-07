@@ -803,7 +803,11 @@ export function buildRouteCommands({
                     "workers",
                   ],
                   icon: Clapperboard,
-                  onSelect: buildNavigate(onNavigate, "settings", "transcoding"),
+                  onSelect: buildNavigate(
+                    onNavigate,
+                    "settings",
+                    "transcoding",
+                  ),
                 } satisfies RouteCommand,
               ]
             : []),

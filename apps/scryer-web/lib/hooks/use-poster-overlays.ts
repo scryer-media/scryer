@@ -60,9 +60,7 @@ export function usePosterOverlays() {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
-  const [overview, setOverview] = React.useState<OverlayOverview | null>(
-    null,
-  );
+  const [overview, setOverview] = React.useState<OverlayOverview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -121,8 +119,7 @@ export function usePosterOverlays() {
       const result = await client
         .query(overlayPassQuery, {}, { requestPolicy: "network-only" })
         .toPromise();
-      const next = result.data?.overlayPass as
-        OverlayPass | undefined;
+      const next = result.data?.overlayPass as OverlayPass | undefined;
       if (cancelled || !next) {
         return;
       }
@@ -365,8 +362,7 @@ export function usePosterOverlays() {
         },
         "settings.overlays.saveError",
         (data, current) => {
-          const template =
-            data.saveOverlayTemplate as OverlayTemplate;
+          const template = data.saveOverlayTemplate as OverlayTemplate;
           return {
             ...current,
             templates: [
@@ -400,8 +396,7 @@ export function usePosterOverlays() {
                 ),
                 // Libraries using it fall back to the built-in template.
                 libraries: current.libraries.map((library) =>
-                  library.templateId === id ||
-                  library.episodeTemplateId === id
+                  library.templateId === id || library.episodeTemplateId === id
                     ? {
                         ...library,
                         templateId:
@@ -468,11 +463,7 @@ export function usePosterOverlays() {
   const loadTemplate = React.useCallback(
     async (id: string): Promise<OverlayTemplateDraft | null> => {
       const result = await client
-        .query(
-          overlayTemplateQuery,
-          { id },
-          { requestPolicy: "network-only" },
-        )
+        .query(overlayTemplateQuery, { id }, { requestPolicy: "network-only" })
         .toPromise();
       const template = result.data
         ?.overlayTemplate as OverlayTemplateDraft | null;
@@ -549,10 +540,7 @@ export function usePosterOverlays() {
 }
 
 /** The server's template order: by name, then id. */
-function byNameThenId(
-  a: OverlayTemplate,
-  b: OverlayTemplate,
-): number {
+function byNameThenId(a: OverlayTemplate, b: OverlayTemplate): number {
   if (a.name !== b.name) {
     return a.name < b.name ? -1 : 1;
   }
@@ -612,9 +600,7 @@ export function usePosterPushTargets(active: boolean) {
         }
         showStatus(
           t(
-            enabled
-              ? "settings.overlays.pushOn"
-              : "settings.overlays.pushOff",
+            enabled ? "settings.overlays.pushOn" : "settings.overlays.pushOff",
             {
               server: target.displayName,
             },

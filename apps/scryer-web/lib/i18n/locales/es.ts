@@ -7673,14 +7673,19 @@ const es: LocaleDictionary = {
     "Esta tarea se ejecuta para todos los usuarios, así que solo un administrador puede cancelarla.",
   "activity.jobs.outcome.cancelled": "Cancelada",
   "activity.jobs.outcome.abandoned": "Se detuvo sin informar de un resultado",
-  "activity.jobs.imagePhase.waitingForScans": "Esperando a los escaneos de biblioteca",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Esperando a los escaneos de biblioteca",
   "activity.jobs.imagePhase.encoding": "Codificando ilustraciones",
-  "activity.jobs.imagePhase.refreshingUrls": "Actualizando enlaces de ilustraciones",
+  "activity.jobs.imagePhase.refreshingUrls":
+    "Actualizando enlaces de ilustraciones",
   "activity.jobs.imagePhase.clearingCache": "Vaciando la caché de imágenes",
   "activity.jobs.imagePhase.rendering": "Renderizando pósteres",
-  "activity.jobs.imageOutcome.outsideWindow": "Se detuvo al cerrarse la ventana nocturna; el resto espera a la siguiente ventana",
-  "activity.jobs.imageOutcome.imagesFailed": "Algunas imágenes fallaron; se volverán a intentar en una ejecución posterior",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Los pósteres se actualizaron, pero falló la sincronización de colecciones con los servidores multimedia",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Se detuvo al cerrarse la ventana nocturna; el resto espera a la siguiente ventana",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Algunas imágenes fallaron; se volverán a intentar en una ejecución posterior",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Los pósteres se actualizaron, pero falló la sincronización de colecciones con los servidores multimedia",
   "activity.jobs.queuePosition": "N.º {{position}} en la cola · {{reason}}",
   "transcoding.job.reason.passFailed": "La codificación siguió fallando.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14702,8 +14707,7 @@ const es: LocaleDictionary = {
   "settings.overlays.loadError":
     "No se pudieron cargar los ajustes de superposiciones.",
   "settings.overlays.saveError": "No se pudo guardar el cambio.",
-  "settings.overlays.revertError":
-    "No se pudieron restaurar los pósteres.",
+  "settings.overlays.revertError": "No se pudieron restaurar los pósteres.",
   "settings.overlays.validateError": "No se pudo comprobar la plantilla.",
   "settings.overlays.statusTitle": "Estado",
   "settings.overlays.counts":
@@ -14725,8 +14729,7 @@ const es: LocaleDictionary = {
   "settings.overlays.pushOff":
     "Los pósteres sin superposición se devolverán a {{server}}.",
   "settings.overlays.pushCounts": "{{count}} al día",
-  "settings.overlays.pushChangedCount":
-    "{{count}} cambiados allí y sin tocar",
+  "settings.overlays.pushChangedCount": "{{count}} cambiados allí y sin tocar",
   "settings.overlays.pushFailedCount": "{{count}} con error",
   "settings.overlays.pushUnavailable":
     "No accesible: la conexión está desactivada o no tiene credenciales.",
@@ -14772,8 +14775,7 @@ const es: LocaleDictionary = {
   "settings.overlays.refusal.episodeStillFetchFailed":
     "No se pudo obtener la imagen del episodio. Se volverá a intentar más tarde.",
   "settings.overlays.revertAll": "Restaurar todo a los originales",
-  "settings.overlays.revertConfirmTitle":
-    "¿Restaurar todos los pósteres?",
+  "settings.overlays.revertConfirmTitle": "¿Restaurar todos los pósteres?",
   "settings.overlays.revertConfirm":
     "Las superposiciones se desactivan en todas las bibliotecas y cada póster vuelve a servirse desde su original. Las superposiciones dibujadas se eliminan; los originales se conservan.",
   "settings.overlays.reverted":
@@ -14782,10 +14784,8 @@ const es: LocaleDictionary = {
   "settings.overlays.library": "Biblioteca",
   "settings.overlays.template": "Plantilla",
   "settings.overlays.enabled": "Habilitado",
-  "settings.overlays.enableFor":
-    "Superposiciones de pósteres para {{library}}",
-  "settings.overlays.episodes":
-    "Episodios",
+  "settings.overlays.enableFor": "Superposiciones de pósteres para {{library}}",
+  "settings.overlays.episodes": "Episodios",
   "settings.overlays.episodesFor":
     "Superposiciones de episodios para {{library}}",
   "settings.overlays.enablePostersTitle":
@@ -14800,30 +14800,24 @@ const es: LocaleDictionary = {
     "Espacio en disco estimado: {{size}} para {{count}} títulos.",
   "settings.overlays.diskEstimateEpisodes":
     "Espacio en disco estimado: {{size}} para {{count}} episodios con archivo.",
-  "settings.overlays.diskEstimateLoading":
-    "Estimando el espacio en disco…",
+  "settings.overlays.diskEstimateLoading": "Estimando el espacio en disco…",
   "settings.overlays.diskEstimateError":
     "No se pudo estimar el espacio en disco.",
-  "settings.overlays.episodeStillsTitle":
-    "Imágenes de episodios",
+  "settings.overlays.episodeStillsTitle": "Imágenes de episodios",
   "settings.overlays.episodeStillsHelp":
     "Scryer guarda una copia de la imagen de cada episodio para dibujar sobre ella las superposiciones de episodios. El recuento lee todos los episodios de estas bibliotecas, así que solo se ejecuta cuando lo pides.",
   "settings.overlays.episodeStillsFailed":
     "No se pudieron obtener: {{count}}. Motivo más frecuente: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Ninguna descarga fallida.",
-  "settings.overlays.episodeStillsCount":
-    "Contar episodios",
-  "settings.overlays.episodeStillsCounting":
-    "Contando…",
+  "settings.overlays.episodeStillsNoFailures": "Ninguna descarga fallida.",
+  "settings.overlays.episodeStillsCount": "Contar episodios",
+  "settings.overlays.episodeStillsCounting": "Contando…",
   "settings.overlays.episodeStillsCounts":
     "Episodios con archivo: {{withFile}}. Imágenes guardadas: {{ready}}. Pendientes: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "No se pudo cargar el estado de las imágenes de episodios.",
   "settings.overlays.episodeStillsCountError":
     "No se pudieron contar los episodios.",
-  "settings.overlays.turnOn":
-    "Activar",
+  "settings.overlays.turnOn": "Activar",
   "settings.overlays.builtinTemplate": "Integrada",
   "settings.overlays.countdownTitle": "Cuenta atrás de eliminación",
   "settings.overlays.countdownTemplate": "Plantilla de cuenta atrás",
@@ -14836,25 +14830,21 @@ const es: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Banderín",
   "settings.overlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.overlays.countdownStyle.badge": "Insignia",
-  "settings.overlays.newCountdownTemplate":
-    "Nueva plantilla de cuenta atrás",
+  "settings.overlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.overlays.renderingTitle": "Dibujo",
   "settings.overlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.overlays.reconcileHelp":
     "Con qué frecuencia se vuelve a comprobar cada póster en busca de cambios perdidos e imágenes nuevas. Las comprobaciones solo se hacen de noche, entre las 3 y las 9 de la mañana.",
-  "settings.overlays.settingsSaved":
-    "Ajustes de superposiciones guardados.",
-  "settings.overlays.settingsInvalid":
-    "Introduce un número en ambos ajustes.",
+  "settings.overlays.settingsSaved": "Ajustes de superposiciones guardados.",
+  "settings.overlays.settingsInvalid": "Introduce un número en ambos ajustes.",
   "settings.overlays.templatesTitle": "Plantillas",
   "settings.overlays.newTemplate": "Nueva plantilla",
   "settings.overlays.noTemplates":
     "No hay plantillas personalizadas. Las bibliotecas usan la plantilla integrada.",
   "settings.overlays.templateName": "Nombre",
-  "settings.overlays.templateNameRequired":
-    "Ponle un nombre a la plantilla.",
+  "settings.overlays.templateNameRequired": "Ponle un nombre a la plantilla.",
   "settings.overlays.templateSvg": "SVG",
   "settings.overlays.templateHelp":
     "Formato de plantilla versión {{version}}. Campos: {{fields}}.",

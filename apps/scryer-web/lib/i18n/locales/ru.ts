@@ -2102,14 +2102,18 @@ const ru: LocaleDictionary = {
     "Это задание выполняется для всех пользователей, поэтому отменить его может только администратор.",
   "activity.jobs.outcome.cancelled": "Отменено",
   "activity.jobs.outcome.abandoned": "Остановлено без сообщения о результате",
-  "activity.jobs.imagePhase.waitingForScans": "Ожидание сканирования библиотеки",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Ожидание сканирования библиотеки",
   "activity.jobs.imagePhase.encoding": "Кодирование обложек",
   "activity.jobs.imagePhase.refreshingUrls": "Обновление ссылок на обложки",
   "activity.jobs.imagePhase.clearingCache": "Очистка кэша изображений",
   "activity.jobs.imagePhase.rendering": "Отрисовка постеров",
-  "activity.jobs.imageOutcome.outsideWindow": "Остановлено по окончании ночного окна; остальное ждёт следующего окна",
-  "activity.jobs.imageOutcome.imagesFailed": "Часть изображений не обработана; они будут повторены при одном из следующих запусков",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Постеры обновлены, но синхронизация коллекций с медиасерверами не удалась",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Остановлено по окончании ночного окна; остальное ждёт следующего окна",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Часть изображений не обработана; они будут повторены при одном из следующих запусков",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Постеры обновлены, но синхронизация коллекций с медиасерверами не удалась",
   "activity.jobs.queuePosition": "№ {{position}} в очереди · {{reason}}",
   "transcoding.job.reason.passFailed":
     "Кодирование раз за разом завершалось ошибкой.",
@@ -14597,8 +14601,7 @@ const ru: LocaleDictionary = {
     "Постеры для списков, которые показываются в Plex как коллекции. Какие списки становятся коллекциями и в каком порядке, выбирается на странице «Списки».",
   "settings.overlays.description":
     "Значки качества (разрешение, HDR, звук, издание) поверх постеров, по собственным медиафайлам каждого тайтла. Оригиналы сохраняются, а постеры перестраиваются автоматически после импорта и улучшений.",
-  "settings.overlays.loadError":
-    "Не удалось загрузить настройки наложений.",
+  "settings.overlays.loadError": "Не удалось загрузить настройки наложений.",
   "settings.overlays.saveError": "Не удалось сохранить изменение.",
   "settings.overlays.revertError": "Не удалось вернуть постеры.",
   "settings.overlays.validateError": "Не удалось проверить шаблон.",
@@ -14641,8 +14644,7 @@ const ru: LocaleDictionary = {
     "Наложения недоступны на этом сервере.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "Полная проверка должна выполняться не чаще раза в 15 минут.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Дайте шаблону название.",
+  "settings.overlays.refusal.templateNameEmpty": "Дайте шаблону название.",
   "settings.overlays.refusal.previewFacetUnknown":
     "Постеры для предпросмотра берутся из библиотек фильмов, сериалов или аниме.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14677,53 +14679,40 @@ const ru: LocaleDictionary = {
   "settings.overlays.revertConfirmTitle": "Вернуть все постеры?",
   "settings.overlays.revertConfirm":
     "Наложения выключаются во всех библиотеках, и все постеры снова отдаются из оригиналов. Отрисованные наложения удаляются; оригиналы сохраняются.",
-  "settings.overlays.reverted":
-    "Возвращено к оригиналам постеров: {{count}}.",
+  "settings.overlays.reverted": "Возвращено к оригиналам постеров: {{count}}.",
   "settings.overlays.librariesTitle": "Библиотеки",
   "settings.overlays.library": "Библиотека",
   "settings.overlays.template": "Шаблон",
   "settings.overlays.enabled": "Включено",
   "settings.overlays.enableFor": "Наложения на постеры для {{library}}",
-  "settings.overlays.episodes":
-    "Эпизоды",
-  "settings.overlays.episodesFor":
-    "Наложения на эпизоды для {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Включить наложения на постеры?",
+  "settings.overlays.episodes": "Эпизоды",
+  "settings.overlays.episodesFor": "Наложения на эпизоды для {{library}}",
+  "settings.overlays.enablePostersTitle": "Включить наложения на постеры?",
   "settings.overlays.enablePostersConfirm":
     "Scryer сохраняет в своей папке данных отрисованный постер для каждого тайтла в {{library}}. Убедитесь, что на диске хватает места.",
-  "settings.overlays.enableEpisodesTitle":
-    "Включить наложения на эпизоды?",
+  "settings.overlays.enableEpisodesTitle": "Включить наложения на эпизоды?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer сохраняет в своей папке данных собственное изображение для каждого эпизода с файлом в {{library}}; это может занять много места на диске. Scryer заменяет изображения эпизодов на медиасервере своей копией исходного кадра эпизода. Если позже выключить эту настройку, вернётся простой кадр, а не собственная титульная карточка, которая была там раньше.",
   "settings.overlays.diskEstimatePosters":
     "Оценка места на диске: {{size}} (тайтлов: {{count}}).",
   "settings.overlays.diskEstimateEpisodes":
     "Оценка места на диске: {{size}} (эпизодов с файлом: {{count}}).",
-  "settings.overlays.diskEstimateLoading":
-    "Оценка места на диске…",
-  "settings.overlays.diskEstimateError":
-    "Не удалось оценить место на диске.",
-  "settings.overlays.episodeStillsTitle":
-    "Кадры эпизодов",
+  "settings.overlays.diskEstimateLoading": "Оценка места на диске…",
+  "settings.overlays.diskEstimateError": "Не удалось оценить место на диске.",
+  "settings.overlays.episodeStillsTitle": "Кадры эпизодов",
   "settings.overlays.episodeStillsHelp":
     "Scryer хранит копию кадра каждого эпизода, чтобы рисовать на нём наложения эпизодов. Подсчёт читает все эпизоды этих библиотек, поэтому выполняется только по запросу.",
   "settings.overlays.episodeStillsFailed":
     "Не удалось получить: {{count}}. Чаще всего: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Неудачных загрузок нет.",
-  "settings.overlays.episodeStillsCount":
-    "Подсчитать эпизоды",
-  "settings.overlays.episodeStillsCounting":
-    "Подсчёт…",
+  "settings.overlays.episodeStillsNoFailures": "Неудачных загрузок нет.",
+  "settings.overlays.episodeStillsCount": "Подсчитать эпизоды",
+  "settings.overlays.episodeStillsCounting": "Подсчёт…",
   "settings.overlays.episodeStillsCounts":
     "Эпизодов с файлом: {{withFile}}. Сохранено кадров: {{ready}}. Ожидают: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Не удалось загрузить состояние кадров эпизодов.",
-  "settings.overlays.episodeStillsCountError":
-    "Не удалось подсчитать эпизоды.",
-  "settings.overlays.turnOn":
-    "Включить",
+  "settings.overlays.episodeStillsCountError": "Не удалось подсчитать эпизоды.",
+  "settings.overlays.turnOn": "Включить",
   "settings.overlays.builtinTemplate": "Встроенный",
   "settings.overlays.countdownTitle": "Обратный отсчёт до удаления",
   "settings.overlays.countdownTemplate": "Шаблон обратного отсчёта",
@@ -14736,8 +14725,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Флажок",
   "settings.overlays.countdownStyle.bookmark": "Закладка",
   "settings.overlays.countdownStyle.badge": "Значок",
-  "settings.overlays.newCountdownTemplate":
-    "Новый шаблон обратного отсчёта",
+  "settings.overlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
   "settings.overlays.refusal.countdownTemplateUnknown":
     "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
   "settings.overlays.renderingTitle": "Отрисовка",
@@ -14745,8 +14733,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.reconcileHelp":
     "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения. Проверки идут только ночью, с 3 до 9 часов утра.",
   "settings.overlays.settingsSaved": "Настройки наложений сохранены.",
-  "settings.overlays.settingsInvalid":
-    "Введите число для обеих настроек.",
+  "settings.overlays.settingsInvalid": "Введите число для обеих настроек.",
   "settings.overlays.templatesTitle": "Шаблоны",
   "settings.overlays.newTemplate": "Новый шаблон",
   "settings.overlays.noTemplates":
@@ -14793,11 +14780,9 @@ const ru: LocaleDictionary = {
   "settings.overlays.countdownToday": "Удаление сегодня",
   "settings.overlays.countdownTomorrow": "Удаление завтра",
   "settings.overlays.countdownInDays": "Удаление через {{count}} дней",
-  "settings.overlays.countdownInDays.one":
-    "Удаление через {{count}} день",
+  "settings.overlays.countdownInDays.one": "Удаление через {{count}} день",
   "settings.overlays.countdownInDays.few": "Удаление через {{count}} дня",
-  "settings.overlays.countdownInDays.many":
-    "Удаление через {{count}} дней",
+  "settings.overlays.countdownInDays.many": "Удаление через {{count}} дней",
   "settings.overlays.previewOn": "Предпросмотр на постере из",
   "settings.overlays.episodeCoordinatesHelp":
     "Позиции и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждое изображение эпизода. Перетащите значок в предпросмотре, чтобы переместить его.",
@@ -14809,8 +14794,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Своих шаблонов эпизодов нет. Библиотеки используют встроенный шаблон эпизодов.",
   "settings.overlays.episodeTemplate": "Шаблон эпизодов",
-  "settings.overlays.episodeTemplateFor":
-    "Шаблон эпизодов для {{library}}",
+  "settings.overlays.episodeTemplateFor": "Шаблон эпизодов для {{library}}",
   "settings.overlays.duplicateTemplate": "Дублировать",
   "settings.overlays.templateCopyName": "{{name}} (копия)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
@@ -14860,8 +14844,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Править как SVG",
   "settings.overlays.unsupportedTemplate":
     "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
-  "settings.overlays.resetToBuiltin":
-    "Начать заново со встроенного шаблона",
+  "settings.overlays.resetToBuiltin": "Начать заново со встроенного шаблона",
   "settings.overlays.preview": "Предпросмотр",
   "settings.overlays.previewRendering": "Отрисовка предпросмотра",
   "settings.overlays.previewLibraryPoster":

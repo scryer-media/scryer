@@ -125,9 +125,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     workers?.workers.find((worker) => worker.id === capabilitiesWorkerId) ??
     null;
   /** The worker whose storage mappings are open, by id. */
-  const [mappingsWorkerId, setMappingsWorkerId] = useState<string | null>(
-    null,
-  );
+  const [mappingsWorkerId, setMappingsWorkerId] = useState<string | null>(null);
   const mappingsWorker =
     workers?.workers.find((worker) => worker.id === mappingsWorkerId) ?? null;
   /** The worker whose CPU thread setting is open, by id. */

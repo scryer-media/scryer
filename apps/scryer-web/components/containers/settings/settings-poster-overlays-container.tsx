@@ -152,8 +152,7 @@ export function SettingsPosterOverlaysContainer({
   )?.facet;
   const [previewFacet, setPreviewFacet] =
     React.useState<OverlayPreviewFacet | null>(null);
-  const draftShape: OverlayTemplateShape =
-    templateDraft?.shape ?? "POSTER";
+  const draftShape: OverlayTemplateShape = templateDraft?.shape ?? "POSTER";
   // An episode template is previewed on an episode, so on a kind of library
   // with episodes: the first one with episode overlays on, else series.
   const firstEpisodeFacet = overview?.libraries.find(

@@ -7105,9 +7105,12 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "刷新图片链接中",
   "activity.jobs.imagePhase.clearingCache": "清除图片缓存中",
   "activity.jobs.imagePhase.rendering": "渲染海报中",
-  "activity.jobs.imageOutcome.outsideWindow": "夜间时段结束，已停止；其余部分将在下一个时段处理",
-  "activity.jobs.imageOutcome.imagesFailed": "部分图片失败；将在之后的运行中重试",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "海报已更新，但与媒体服务器同步合集失败",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜间时段结束，已停止；其余部分将在下一个时段处理",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "部分图片失败；将在之后的运行中重试",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "海报已更新，但与媒体服务器同步合集失败",
   "activity.jobs.queuePosition": "队列第 {{position}} 位 · {{reason}}",
   "transcoding.job.reason.passFailed": "编码多次失败。",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -12971,8 +12974,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.noArtworkCount":
     "{{count}} 张还没有可供绘制的海报图像；元数据提供海报后就会绘制。",
   "settings.overlays.rebuild": "立即重建",
-  "settings.overlays.rebuildQueued":
-    "已开始重建叠加层。未改变的海报会被跳过。",
+  "settings.overlays.rebuildQueued": "已开始重建叠加层。未改变的海报会被跳过。",
   "settings.overlays.passRunning":
     "正在重建：已检查 {{total}} 部作品中的 {{processed}} 部，重绘 {{rendered}} 部。",
   "settings.overlays.passQueued": "重建已排队。",
@@ -12983,16 +12985,14 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.pushOn": "海报将推送到 {{server}}。",
   "settings.overlays.pushOff": "不带叠加层的海报将还原到 {{server}}。",
   "settings.overlays.pushCounts": "已是最新：{{count}}",
-  "settings.overlays.pushChangedCount":
-    "已在服务器上更改并保持不动：{{count}}",
+  "settings.overlays.pushChangedCount": "已在服务器上更改并保持不动：{{count}}",
   "settings.overlays.pushFailedCount": "失败：{{count}}",
   "settings.overlays.pushUnavailable": "无法访问：连接已关闭或没有凭据。",
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
     "还没有媒体服务器连接。请在媒体服务器中添加。",
   "settings.overlays.pushLoadError": "无法加载媒体服务器。",
-  "settings.overlays.refusal.unavailable":
-    "此服务器上无法使用叠加层。",
+  "settings.overlays.refusal.unavailable": "此服务器上无法使用叠加层。",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "两次完整检查之间至少需要间隔 15 分钟。",
   "settings.overlays.refusal.templateNameEmpty": "请为模板命名。",
@@ -13014,8 +13014,7 @@ const zh_CN: LocaleDictionary = {
     "此提供方没有在 Plex 中显示的列表。",
   "settings.overlays.refusal.collectionColourInvalid":
     "请使用 #rrggbb 格式的颜色。",
-  "settings.overlays.refusal.collectionTextTooLong":
-    "标签最多 60 个字符。",
+  "settings.overlays.refusal.collectionTextTooLong": "标签最多 60 个字符。",
   "settings.overlays.refusal.collectionLogoTooLarge": "徽标最大为 2 MB。",
   "settings.overlays.refusal.collectionLogoUnsupported":
     "徽标可以是 PNG、JPEG 或 WebP 图像。",
@@ -13035,46 +13034,33 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.template": "模板",
   "settings.overlays.enabled": "已启用",
   "settings.overlays.enableFor": "{{library}} 的海报叠加层",
-  "settings.overlays.episodes":
-    "单集",
-  "settings.overlays.episodesFor":
-    "{{library}} 的单集叠加层",
-  "settings.overlays.enablePostersTitle":
-    "开启海报叠加层？",
+  "settings.overlays.episodes": "单集",
+  "settings.overlays.episodesFor": "{{library}} 的单集叠加层",
+  "settings.overlays.enablePostersTitle": "开启海报叠加层？",
   "settings.overlays.enablePostersConfirm":
     "Scryer 会在数据文件夹中为 {{library}} 的每个影视条目保存一张绘制好的海报。请确认有足够空间。",
-  "settings.overlays.enableEpisodesTitle":
-    "开启单集叠加层？",
+  "settings.overlays.enableEpisodesTitle": "开启单集叠加层？",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer 会在数据文件夹中为 {{library}} 中每个有文件的单集保存一张自己的图片，这可能占用大量磁盘空间。Scryer 会用自己复制的原始单集剧照替换媒体服务器上的单集图片。之后关闭此项时，恢复的是普通剧照，而不是之前存在的自定义标题卡。",
   "settings.overlays.diskEstimatePosters":
     "预计磁盘空间：{{size}}（{{count}} 个影视条目）",
   "settings.overlays.diskEstimateEpisodes":
     "预计磁盘空间：{{size}}（{{count}} 个有文件的单集）",
-  "settings.overlays.diskEstimateLoading":
-    "正在估算磁盘空间…",
-  "settings.overlays.diskEstimateError":
-    "无法估算磁盘空间。",
-  "settings.overlays.episodeStillsTitle":
-    "单集剧照",
+  "settings.overlays.diskEstimateLoading": "正在估算磁盘空间…",
+  "settings.overlays.diskEstimateError": "无法估算磁盘空间。",
+  "settings.overlays.episodeStillsTitle": "单集剧照",
   "settings.overlays.episodeStillsHelp":
     "Scryer 会保留每一集剧照的副本，用于绘制单集叠加层。统计会读取这些媒体库中的每一集，因此只在你要求时运行。",
   "settings.overlays.episodeStillsFailed":
     "获取失败：{{count}}。最常见原因：{{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "没有获取失败的剧照。",
-  "settings.overlays.episodeStillsCount":
-    "统计单集",
-  "settings.overlays.episodeStillsCounting":
-    "正在统计…",
+  "settings.overlays.episodeStillsNoFailures": "没有获取失败的剧照。",
+  "settings.overlays.episodeStillsCount": "统计单集",
+  "settings.overlays.episodeStillsCounting": "正在统计…",
   "settings.overlays.episodeStillsCounts":
     "有文件的单集：{{withFile}}。已保留剧照：{{ready}}。等待中：{{pending}}。",
-  "settings.overlays.episodeStillsLoadError":
-    "无法加载单集剧照进度。",
-  "settings.overlays.episodeStillsCountError":
-    "无法统计单集。",
-  "settings.overlays.turnOn":
-    "开启",
+  "settings.overlays.episodeStillsLoadError": "无法加载单集剧照进度。",
+  "settings.overlays.episodeStillsCountError": "无法统计单集。",
+  "settings.overlays.turnOn": "开启",
   "settings.overlays.builtinTemplate": "内置",
   "settings.overlays.countdownTitle": "删除倒计时",
   "settings.overlays.countdownTemplate": "倒计时模板",
@@ -13143,10 +13129,12 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.episodeCoordinatesHelp":
     "位置和尺寸基于 {{width}} x {{height}} 的网格，并会按每张单集图片缩放。在预览中拖动徽章即可移动。",
   "settings.overlays.previewOnEpisodes": "预览所用单集来自",
-  "settings.overlays.previewEpisodePlaceholder": "显示在占位图上。尚未存储媒体库中的单集图片。",
+  "settings.overlays.previewEpisodePlaceholder":
+    "显示在占位图上。尚未存储媒体库中的单集图片。",
   "settings.overlays.episodeTemplatesTitle": "单集模板",
   "settings.overlays.newEpisodeTemplate": "新建单集模板",
-  "settings.overlays.noEpisodeTemplates": "没有自定义单集模板。媒体库使用内置单集模板。",
+  "settings.overlays.noEpisodeTemplates":
+    "没有自定义单集模板。媒体库使用内置单集模板。",
   "settings.overlays.episodeTemplate": "单集模板",
   "settings.overlays.episodeTemplateFor": "{{library}} 的单集模板",
   "settings.overlays.duplicateTemplate": "复制",
@@ -13165,8 +13153,7 @@ const zh_CN: LocaleDictionary = {
     "叠加显示在媒体库中 {{title}} 的小尺寸海报上；实际绘制会使用原尺寸海报。",
   "settings.overlays.badgeKindCustom": "文字",
   "settings.overlays.badgeText": "文字",
-  "settings.overlays.badgeTextHelp":
-    "固定文字和字段占位符，例如 {{example}}。",
+  "settings.overlays.badgeTextHelp": "固定文字和字段占位符，例如 {{example}}。",
   "settings.overlays.showWhen": "显示条件",
   "settings.overlays.hideWhen": "隐藏条件",
   "settings.overlays.conditionHelp":
@@ -13201,8 +13188,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.resetToBuiltin": "从内置模板重新开始",
   "settings.overlays.preview": "预览",
   "settings.overlays.previewRendering": "正在绘制预览",
-  "settings.overlays.previewLibraryPoster":
-    "显示在您媒体库中的一张海报上。",
+  "settings.overlays.previewLibraryPoster": "显示在您媒体库中的一张海报上。",
   "settings.overlays.previewPlaceholder":
     "显示在占位图上：此类媒体库还没有已绘制的海报。",
   "settings.overlays.previewError": "无法绘制预览。",
@@ -13601,7 +13587,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
-  "transcoding.managedFfmpeg.lastFailure": "上次尝试失败（{{time}}）：{{reason}}",
+  "transcoding.managedFfmpeg.lastFailure":
+    "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
@@ -13614,7 +13601,8 @@ const zh_CN: LocaleDictionary = {
     "Scryer 的 ffmpeg 正在安装或更新。",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
     "Scryer 的 ffmpeg 已安装。请通过更新来更换。",
-  "transcoding.refusal.managedFfmpegNoUpdate": "没有已知的更新版本的 Scryer ffmpeg。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "没有已知的更新版本的 Scryer ffmpeg。",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "无法下载 ffmpeg 版本。请稍后再试。",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
@@ -13914,8 +13902,7 @@ const zh_CN: LocaleDictionary = {
     "编码会丢弃源文件的 HDR10+ 动态元数据，仅保留 HDR10。",
   "transcoding.notice.losesEmbeddedCaptions":
     "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
-  "transcoding.notice.coverNotCarried":
-    "源文件的封面图片不会带入输出文件。",
+  "transcoding.notice.coverNotCarried": "源文件的封面图片不会带入输出文件。",
   "transcoding.notice.interlacedSource":
     "源视频为隔行扫描（{{fieldOrder}}）；编码不会进行去隔行处理。",
   "transcoding.notice.hdrColourIncomplete":

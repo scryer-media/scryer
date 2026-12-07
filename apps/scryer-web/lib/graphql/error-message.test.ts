@@ -655,7 +655,8 @@ test("a proxy an SSH transcode host uses names the host from the facts", () => {
   const error = {
     graphQLErrors: [
       {
-        message: "validation: proxy config is how 2 SSH transcode host(s) are reached",
+        message:
+          "validation: proxy config is how 2 SSH transcode host(s) are reached",
         extensions: {
           code: "VALIDATION_ERROR",
           reason: "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS",

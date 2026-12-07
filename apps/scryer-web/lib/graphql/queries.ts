@@ -2887,7 +2887,7 @@ ${ACTIVITY_SERVICE_FIELDS}
   }
 }`;
 
-export const acquisitionSearchJobQuery =`query AcquisitionSearchJob($id: ID!) {
+export const acquisitionSearchJobQuery = `query AcquisitionSearchJob($id: ID!) {
   acquisitionSearchJob(id: $id) {
     id
     state

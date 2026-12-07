@@ -4441,9 +4441,12 @@ const cs: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "Obnovování odkazů na obrázky",
   "activity.jobs.imagePhase.clearingCache": "Mazání mezipaměti obrázků",
   "activity.jobs.imagePhase.rendering": "Vykreslování plakátů",
-  "activity.jobs.imageOutcome.outsideWindow": "Zastaveno po skončení nočního okna; zbytek počká na další okno",
-  "activity.jobs.imageOutcome.imagesFailed": "Některé obrázky selhaly; zkusí se znovu při některém dalším běhu",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Plakáty byly aktualizovány, ale synchronizace kolekcí s mediálními servery selhala",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Zastaveno po skončení nočního okna; zbytek počká na další okno",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Některé obrázky selhaly; zkusí se znovu při některém dalším běhu",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Plakáty byly aktualizovány, ale synchronizace kolekcí s mediálními servery selhala",
   "activity.jobs.queuePosition": "#{{position}} ve frontě · {{reason}}",
   "transcoding.job.reason.passFailed": "Kódování opakovaně selhávalo.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14269,12 +14272,10 @@ const cs: LocaleDictionary = {
     "Plakáty pro seznamy zobrazené v Plexu jako kolekce. Které seznamy se stanou kolekcemi a v jakém pořadí, zvolíte na stránce Seznamy.",
   "settings.overlays.description":
     "Odznaky kvality (rozlišení, HDR, zvuk, edice) kreslené na plakáty podle vlastních mediálních souborů každého titulu. Originály se uchovávají a plakáty se po importech a upgradech automaticky znovu sestaví.",
-  "settings.overlays.loadError":
-    "Nastavení překryvů se nepodařilo načíst.",
+  "settings.overlays.loadError": "Nastavení překryvů se nepodařilo načíst.",
   "settings.overlays.saveError": "Změnu se nepodařilo uložit.",
   "settings.overlays.revertError": "Plakáty se nepodařilo vrátit.",
-  "settings.overlays.validateError":
-    "Šablonu se nepodařilo zkontrolovat.",
+  "settings.overlays.validateError": "Šablonu se nepodařilo zkontrolovat.",
   "settings.overlays.statusTitle": "Stav",
   "settings.overlays.counts":
     "Překryvy má {{rendered}} z {{total}} plakátů v zapnutých knihovnách.",
@@ -14292,19 +14293,16 @@ const cs: LocaleDictionary = {
     "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
   "settings.overlays.pushFor": "Odesílat plakáty do {{server}}",
   "settings.overlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
-  "settings.overlays.pushOff":
-    "Do {{server}} se vrátí plakáty bez překryvu.",
+  "settings.overlays.pushOff": "Do {{server}} se vrátí plakáty bez překryvu.",
   "settings.overlays.pushCounts": "Aktuální: {{count}}",
-  "settings.overlays.pushChangedCount":
-    "Změněno tam a ponecháno: {{count}}",
+  "settings.overlays.pushChangedCount": "Změněno tam a ponecháno: {{count}}",
   "settings.overlays.pushFailedCount": "Selhalo: {{count}}",
   "settings.overlays.pushUnavailable":
     "Nedostupné: připojení je vypnuté nebo nemá přihlašovací údaje.",
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
     "Zatím žádná připojení k mediálním serverům. Přidejte je v části Mediální servery.",
-  "settings.overlays.pushLoadError":
-    "Mediální servery se nepodařilo načíst.",
+  "settings.overlays.pushLoadError": "Mediální servery se nepodařilo načíst.",
   "settings.overlays.refusal.unavailable":
     "Překryvy nejsou na tomto serveru k dispozici.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
@@ -14344,60 +14342,48 @@ const cs: LocaleDictionary = {
   "settings.overlays.revertConfirmTitle": "Vrátit všechny plakáty?",
   "settings.overlays.revertConfirm":
     "Překryvy se vypnou ve všech knihovnách a každý plakát se znovu poskytuje ze svého originálu. Vykreslené překryvy se odstraní; originály zůstanou zachovány.",
-  "settings.overlays.reverted":
-    "Plakáty vrácené na originály: {{count}}.",
+  "settings.overlays.reverted": "Plakáty vrácené na originály: {{count}}.",
   "settings.overlays.librariesTitle": "Knihovny",
   "settings.overlays.library": "Knihovna",
   "settings.overlays.template": "Šablona",
   "settings.overlays.enabled": "Zapnuto",
   "settings.overlays.enableFor": "Překryvy plakátů pro {{library}}",
-  "settings.overlays.episodes":
-    "Epizody",
-  "settings.overlays.episodesFor":
-    "Překryvy epizod pro {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Zapnout překryvy plakátů?",
+  "settings.overlays.episodes": "Epizody",
+  "settings.overlays.episodesFor": "Překryvy epizod pro {{library}}",
+  "settings.overlays.enablePostersTitle": "Zapnout překryvy plakátů?",
   "settings.overlays.enablePostersConfirm":
     "Scryer uloží do své datové složky vykreslený plakát pro každý titul v knihovně {{library}}. Ověřte, že je na disku dost místa.",
-  "settings.overlays.enableEpisodesTitle":
-    "Zapnout překryvy epizod?",
+  "settings.overlays.enableEpisodesTitle": "Zapnout překryvy epizod?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer uloží do své datové složky vlastní obrázek pro každou epizodu se souborem v knihovně {{library}}, což může zabrat hodně místa na disku. Scryer nahradí obrázky epizod na mediálním serveru vlastní kopií původního záběru z epizody. Když tuto volbu později vypnete, vrátí se prostý záběr, ne vlastní titulní karta, která tam byla předtím.",
   "settings.overlays.diskEstimatePosters":
     "Odhadované místo na disku: {{size}} (titulů: {{count}}).",
   "settings.overlays.diskEstimateEpisodes":
     "Odhadované místo na disku: {{size}} (epizod se souborem: {{count}}).",
-  "settings.overlays.diskEstimateLoading":
-    "Odhaduje se místo na disku…",
+  "settings.overlays.diskEstimateLoading": "Odhaduje se místo na disku…",
   "settings.overlays.diskEstimateError":
     "Místo na disku se nepodařilo odhadnout.",
-  "settings.overlays.episodeStillsTitle":
-    "Snímky epizod",
+  "settings.overlays.episodeStillsTitle": "Snímky epizod",
   "settings.overlays.episodeStillsHelp":
     "Scryer si uchovává kopii snímku každé epizody, na který kreslí překryvy epizod. Počítání čte všechny epizody v těchto knihovnách, proto se spouští jen na vyžádání.",
   "settings.overlays.episodeStillsFailed":
     "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Žádná neúspěšná stažení.",
-  "settings.overlays.episodeStillsCount":
-    "Spočítat epizody",
-  "settings.overlays.episodeStillsCounting":
-    "Počítání…",
+  "settings.overlays.episodeStillsNoFailures": "Žádná neúspěšná stažení.",
+  "settings.overlays.episodeStillsCount": "Spočítat epizody",
+  "settings.overlays.episodeStillsCounting": "Počítání…",
   "settings.overlays.episodeStillsCounts":
     "Epizody se souborem: {{withFile}}. Uložené snímky: {{ready}}. Čeká: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Stav snímků epizod se nepodařilo načíst.",
   "settings.overlays.episodeStillsCountError":
     "Epizody se nepodařilo spočítat.",
-  "settings.overlays.turnOn":
-    "Zapnout",
+  "settings.overlays.turnOn": "Zapnout",
   "settings.overlays.builtinTemplate": "Vestavěná",
   "settings.overlays.countdownTitle": "Odpočet smazání",
   "settings.overlays.countdownTemplate": "Šablona odpočtu",
   "settings.overlays.countdownTemplateHelp":
     "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
-  "settings.overlays.countdownStyle.cornerRibbon":
-    "Rohová stuha vpravo nahoře",
+  "settings.overlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Rohová stuha vlevo nahoře",
   "settings.overlays.countdownStyle.flag": "Vlajka",
@@ -14424,8 +14410,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.validate": "Zkontrolovat šablonu",
   "settings.overlays.addBadge": "Přidat odznak",
   "settings.overlays.badges": "Odznaky",
-  "settings.overlays.noBadges":
-    "Zatím žádné odznaky. Přidejte nějaký výše.",
+  "settings.overlays.noBadges": "Zatím žádné odznaky. Přidejte nějaký výše.",
   "settings.overlays.removeBadge": "Odebrat odznak",
   "settings.overlays.badgeKindResolution": "Rozlišení",
   "settings.overlays.badgeKindHdr": "HDR",
@@ -14470,8 +14455,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Žádné vlastní šablony epizod. Knihovny používají vestavěnou šablonu epizod.",
   "settings.overlays.episodeTemplate": "Šablona epizod",
-  "settings.overlays.episodeTemplateFor":
-    "Šablona epizod pro {{library}}",
+  "settings.overlays.episodeTemplateFor": "Šablona epizod pro {{library}}",
   "settings.overlays.duplicateTemplate": "Duplikovat",
   "settings.overlays.templateCopyName": "{{name}} (kopie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":

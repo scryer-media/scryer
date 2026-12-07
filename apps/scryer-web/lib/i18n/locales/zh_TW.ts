@@ -4170,9 +4170,12 @@ const zh_TW: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "重新整理圖片連結中",
   "activity.jobs.imagePhase.clearingCache": "清除圖片快取中",
   "activity.jobs.imagePhase.rendering": "算繪海報中",
-  "activity.jobs.imageOutcome.outsideWindow": "夜間時段結束，已停止；其餘部分會在下一個時段處理",
-  "activity.jobs.imageOutcome.imagesFailed": "部分圖片失敗；會在之後的執行中重試",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "海報已更新，但與媒體伺服器同步合集失敗",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜間時段結束，已停止；其餘部分會在下一個時段處理",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "部分圖片失敗；會在之後的執行中重試",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "海報已更新，但與媒體伺服器同步合集失敗",
   "activity.jobs.queuePosition": "佇列第 {{position}} 位 · {{reason}}",
   "transcoding.job.reason.passFailed": "編碼多次失敗。",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -13004,8 +13007,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.noArtworkCount":
     "{{count}} 張還沒有可供繪製的海報圖片；中繼資料提供海報後就會繪製。",
   "settings.overlays.rebuild": "立即重建",
-  "settings.overlays.rebuildQueued":
-    "已開始重建疊加層。未變更的海報會略過。",
+  "settings.overlays.rebuildQueued": "已開始重建疊加層。未變更的海報會略過。",
   "settings.overlays.passRunning":
     "正在重建：已檢查 {{total}} 部作品中的 {{processed}} 部，重繪 {{rendered}} 部。",
   "settings.overlays.passQueued": "重建已排入佇列。",
@@ -13016,16 +13018,14 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.pushOn": "海報將推送到 {{server}}。",
   "settings.overlays.pushOff": "不帶疊加層的海報將還原到 {{server}}。",
   "settings.overlays.pushCounts": "已是最新：{{count}}",
-  "settings.overlays.pushChangedCount":
-    "已在伺服器上變更並保持不動：{{count}}",
+  "settings.overlays.pushChangedCount": "已在伺服器上變更並保持不動：{{count}}",
   "settings.overlays.pushFailedCount": "失敗：{{count}}",
   "settings.overlays.pushUnavailable": "無法連線：連線已關閉或沒有憑證。",
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
     "還沒有媒體伺服器連線。請在媒體伺服器中新增。",
   "settings.overlays.pushLoadError": "無法載入媒體伺服器。",
-  "settings.overlays.refusal.unavailable":
-    "此伺服器上無法使用疊加層。",
+  "settings.overlays.refusal.unavailable": "此伺服器上無法使用疊加層。",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "兩次完整檢查之間至少需要間隔 15 分鐘。",
   "settings.overlays.refusal.templateNameEmpty": "請為範本命名。",
@@ -13047,8 +13047,7 @@ const zh_TW: LocaleDictionary = {
     "此提供者沒有在 Plex 中顯示的清單。",
   "settings.overlays.refusal.collectionColourInvalid":
     "請使用 #rrggbb 格式的顏色。",
-  "settings.overlays.refusal.collectionTextTooLong":
-    "標籤最多 60 個字元。",
+  "settings.overlays.refusal.collectionTextTooLong": "標籤最多 60 個字元。",
   "settings.overlays.refusal.collectionLogoTooLarge": "標誌最大為 2 MB。",
   "settings.overlays.refusal.collectionLogoUnsupported":
     "標誌可以是 PNG、JPEG 或 WebP 圖片。",
@@ -13068,46 +13067,33 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.template": "範本",
   "settings.overlays.enabled": "已啟用",
   "settings.overlays.enableFor": "{{library}} 的海報疊加層",
-  "settings.overlays.episodes":
-    "單集",
-  "settings.overlays.episodesFor":
-    "{{library}} 的單集疊加層",
-  "settings.overlays.enablePostersTitle":
-    "開啟海報疊加層？",
+  "settings.overlays.episodes": "單集",
+  "settings.overlays.episodesFor": "{{library}} 的單集疊加層",
+  "settings.overlays.enablePostersTitle": "開啟海報疊加層？",
   "settings.overlays.enablePostersConfirm":
     "Scryer 會在資料夾中為 {{library}} 的每個影視項目儲存一張繪製好的海報。請確認有足夠空間。",
-  "settings.overlays.enableEpisodesTitle":
-    "開啟單集疊加層？",
+  "settings.overlays.enableEpisodesTitle": "開啟單集疊加層？",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer 會在資料夾中為 {{library}} 中每個有檔案的單集儲存一張自己的圖片，這可能佔用大量磁碟空間。Scryer 會用自己複製的原始劇照替換媒體伺服器上的單集圖片。之後關閉此項時，恢復的是普通劇照，而不是之前存在的自訂標題卡。",
   "settings.overlays.diskEstimatePosters":
     "預估磁碟空間：{{size}}（{{count}} 個影視項目）",
   "settings.overlays.diskEstimateEpisodes":
     "預估磁碟空間：{{size}}（{{count}} 個有檔案的單集）",
-  "settings.overlays.diskEstimateLoading":
-    "正在估算磁碟空間…",
-  "settings.overlays.diskEstimateError":
-    "無法估算磁碟空間。",
-  "settings.overlays.episodeStillsTitle":
-    "單集劇照",
+  "settings.overlays.diskEstimateLoading": "正在估算磁碟空間…",
+  "settings.overlays.diskEstimateError": "無法估算磁碟空間。",
+  "settings.overlays.episodeStillsTitle": "單集劇照",
   "settings.overlays.episodeStillsHelp":
     "Scryer 會保留每一集劇照的副本，用來繪製單集疊加層。統計會讀取這些媒體庫中的每一集，因此只會在你要求時執行。",
   "settings.overlays.episodeStillsFailed":
     "擷取失敗：{{count}}。最常見原因：{{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "沒有擷取失敗的劇照。",
-  "settings.overlays.episodeStillsCount":
-    "統計單集",
-  "settings.overlays.episodeStillsCounting":
-    "正在統計…",
+  "settings.overlays.episodeStillsNoFailures": "沒有擷取失敗的劇照。",
+  "settings.overlays.episodeStillsCount": "統計單集",
+  "settings.overlays.episodeStillsCounting": "正在統計…",
   "settings.overlays.episodeStillsCounts":
     "有檔案的單集：{{withFile}}。已保留劇照：{{ready}}。等待中：{{pending}}。",
-  "settings.overlays.episodeStillsLoadError":
-    "無法載入單集劇照進度。",
-  "settings.overlays.episodeStillsCountError":
-    "無法統計單集。",
-  "settings.overlays.turnOn":
-    "開啟",
+  "settings.overlays.episodeStillsLoadError": "無法載入單集劇照進度。",
+  "settings.overlays.episodeStillsCountError": "無法統計單集。",
+  "settings.overlays.turnOn": "開啟",
   "settings.overlays.builtinTemplate": "內建",
   "settings.overlays.countdownTitle": "刪除倒數",
   "settings.overlays.countdownTemplate": "倒數範本",
@@ -13180,7 +13166,8 @@ const zh_TW: LocaleDictionary = {
     "顯示在預留位置圖上。尚未儲存媒體庫中的單集圖片。",
   "settings.overlays.episodeTemplatesTitle": "單集範本",
   "settings.overlays.newEpisodeTemplate": "新增單集範本",
-  "settings.overlays.noEpisodeTemplates": "沒有自訂單集範本。媒體庫使用內建單集範本。",
+  "settings.overlays.noEpisodeTemplates":
+    "沒有自訂單集範本。媒體庫使用內建單集範本。",
   "settings.overlays.episodeTemplate": "單集範本",
   "settings.overlays.episodeTemplateFor": "{{library}} 的單集範本",
   "settings.overlays.duplicateTemplate": "複製",
@@ -13235,8 +13222,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.resetToBuiltin": "從內建範本重新開始",
   "settings.overlays.preview": "預覽",
   "settings.overlays.previewRendering": "正在繪製預覽",
-  "settings.overlays.previewLibraryPoster":
-    "顯示在您媒體庫中的一張海報上。",
+  "settings.overlays.previewLibraryPoster": "顯示在您媒體庫中的一張海報上。",
   "settings.overlays.previewPlaceholder":
     "顯示在預留圖片上：此類媒體庫還沒有已繪製的海報。",
   "settings.overlays.previewError": "無法繪製預覽。",
@@ -13634,20 +13620,23 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下載 {{version}}：{{downloaded}} / {{total}}",
   "transcoding.managedFfmpeg.phase.unpacking": "正在解壓縮 {{version}}…",
-  "transcoding.managedFfmpeg.lastFailure": "上次嘗試失敗（{{time}}）：{{reason}}",
+  "transcoding.managedFfmpeg.lastFailure":
+    "上次嘗試失敗（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動更新",
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Scryer 的 ffmpeg 發布新版本後自動安裝。在新組建通過驗證之前，會繼續使用已安裝的組建。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "這台機器是小型主機，因此只在遠端工作節點和 SSH 主機上轉碼。",
-  "transcoding.refusal.managedFfmpegNotInstalled": "尚未安裝 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "尚未安裝 Scryer 的 ffmpeg。",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
     "此平台沒有 Scryer 的 ffmpeg 組建。",
   "transcoding.refusal.managedFfmpegInstallInProgress":
     "Scryer 的 ffmpeg 正在安裝或更新。",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
     "Scryer 的 ffmpeg 已安裝。請透過更新來更換。",
-  "transcoding.refusal.managedFfmpegNoUpdate": "沒有已知的較新版 Scryer ffmpeg。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "沒有已知的較新版 Scryer ffmpeg。",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "無法下載 ffmpeg 版本。請稍後再試。",
   "transcoding.refusal.managedFfmpegSignatureInvalid":

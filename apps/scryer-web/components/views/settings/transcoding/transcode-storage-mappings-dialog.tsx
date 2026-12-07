@@ -141,7 +141,9 @@ export function TranscodeStorageMappingsDialog({
           <DialogTitle>
             {t("transcoding.mappings.title", { name: executorName })}
           </DialogTitle>
-          <DialogDescription>{t("transcoding.mappings.help")}</DialogDescription>
+          <DialogDescription>
+            {t("transcoding.mappings.help")}
+          </DialogDescription>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">
           {t("transcoding.mappings.checkHelp")}

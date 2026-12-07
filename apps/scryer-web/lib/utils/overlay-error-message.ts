@@ -16,8 +16,7 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OVERLAY_UNAVAILABLE: "settings.overlays.refusal.unavailable",
   OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
     "settings.overlays.refusal.reconcileIntervalTooShort",
-  OVERLAY_TEMPLATE_NAME_EMPTY:
-    "settings.overlays.refusal.templateNameEmpty",
+  OVERLAY_TEMPLATE_NAME_EMPTY: "settings.overlays.refusal.templateNameEmpty",
   OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN:
     "settings.overlays.refusal.countdownTemplateUnknown",
   OVERLAY_PREVIEW_FACET_UNKNOWN:
@@ -26,14 +25,12 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.overlays.refusal.pushProviderUnsupported",
   OVERLAY_PUSH_FORMAT_UNSUPPORTED:
     "settings.overlays.refusal.pushFormatUnsupported",
-  OVERLAY_PUSH_IMAGE_TOO_LARGE:
-    "settings.overlays.refusal.pushImageTooLarge",
+  OVERLAY_PUSH_IMAGE_TOO_LARGE: "settings.overlays.refusal.pushImageTooLarge",
   OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE:
     "settings.overlays.refusal.plexCollectionsUnavailable",
   OVERLAY_COLLECTION_LIST_NOT_PUBLIC:
     "settings.overlays.refusal.collectionListNotPublic",
-  OVERLAY_COLLECTION_NOT_SHOWN:
-    "settings.overlays.refusal.collectionNotShown",
+  OVERLAY_COLLECTION_NOT_SHOWN: "settings.overlays.refusal.collectionNotShown",
   OVERLAY_COLLECTION_PROVIDER_NOT_SHOWN:
     "settings.overlays.refusal.collectionProviderNotShown",
   OVERLAY_COLLECTION_COLOUR_INVALID:
@@ -59,10 +56,14 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
  * fetch carries an overlay reason or the reason of the artwork fetch it
  * went through; a code this client does not know reads as a failed fetch.
  */
-export function episodeStillFailureKey(reason: string | null | undefined): string {
+export function episodeStillFailureKey(
+  reason: string | null | undefined,
+): string {
   return (
     overlayReasonKey(reason) ??
-    (reason && Object.hasOwn(ERROR_REASON_KEYS, reason) ? ERROR_REASON_KEYS[reason] : null) ??
+    (reason && Object.hasOwn(ERROR_REASON_KEYS, reason)
+      ? ERROR_REASON_KEYS[reason]
+      : null) ??
     OVERLAY_REFUSAL_KEYS.OVERLAY_EPISODE_STILL_FETCH_FAILED
   );
 }

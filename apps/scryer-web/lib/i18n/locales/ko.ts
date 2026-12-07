@@ -7438,9 +7438,12 @@ const ko: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "아트워크 링크 새로 고치는 중",
   "activity.jobs.imagePhase.clearingCache": "이미지 캐시 지우는 중",
   "activity.jobs.imagePhase.rendering": "포스터 렌더링 중",
-  "activity.jobs.imageOutcome.outsideWindow": "야간 시간대가 끝나 중지됨. 나머지는 다음 시간대를 기다립니다",
-  "activity.jobs.imageOutcome.imagesFailed": "일부 이미지가 실패함. 이후 실행에서 다시 시도합니다",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "포스터는 업데이트했지만 미디어 서버와의 컬렉션 동기화에 실패함",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "야간 시간대가 끝나 중지됨. 나머지는 다음 시간대를 기다립니다",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "일부 이미지가 실패함. 이후 실행에서 다시 시도합니다",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "포스터는 업데이트했지만 미디어 서버와의 컬렉션 동기화에 실패함",
   "activity.jobs.queuePosition": "대기열 {{position}}번째 · {{reason}}",
   "transcoding.job.reason.passFailed": "인코딩이 계속 실패했습니다.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14053,8 +14056,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.pushItemSeasons": "시즌 포스터:",
   "settings.overlays.pushItemEpisodes": "에피소드 타이틀 카드:",
   "settings.overlays.pushItemBadged": "Scryer 이미지 표시: {{count}}",
-  "settings.overlays.pushItemUnsupported":
-    "서버에서 지원하지 않음: {{count}}",
+  "settings.overlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
   "settings.overlays.pushItemSkipped": "건너뜀: {{count}}",
   "settings.overlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
   "settings.overlays.showDeletionDatesHelp":
@@ -14075,8 +14077,7 @@ const ko: LocaleDictionary = {
     "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
   "settings.overlays.description":
     "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
-  "settings.overlays.loadError":
-    "오버레이 설정을 불러올 수 없습니다.",
+  "settings.overlays.loadError": "오버레이 설정을 불러올 수 없습니다.",
   "settings.overlays.saveError": "변경 사항을 저장할 수 없습니다.",
   "settings.overlays.revertError": "포스터를 되돌릴 수 없습니다.",
   "settings.overlays.validateError": "템플릿을 확인할 수 없습니다.",
@@ -14113,8 +14114,7 @@ const ko: LocaleDictionary = {
     "이 서버에서는 오버레이를 사용할 수 없습니다.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "전체 확인 사이의 간격은 15분 이상이어야 합니다.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "템플릿 이름을 입력하세요.",
+  "settings.overlays.refusal.templateNameEmpty": "템플릿 이름을 입력하세요.",
   "settings.overlays.refusal.previewFacetUnknown":
     "미리 보기 포스터는 영화, 시리즈 또는 애니메이션 라이브러리에서 가져옵니다.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14149,62 +14149,48 @@ const ko: LocaleDictionary = {
   "settings.overlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
   "settings.overlays.revertConfirm":
     "모든 라이브러리에서 오버레이가 꺼지고 각 포스터는 다시 원본에서 제공됩니다. 그려진 오버레이는 삭제되며 원본은 보존됩니다.",
-  "settings.overlays.reverted":
-    "포스터 {{count}}개를 원본으로 되돌렸습니다.",
+  "settings.overlays.reverted": "포스터 {{count}}개를 원본으로 되돌렸습니다.",
   "settings.overlays.librariesTitle": "라이브러리",
   "settings.overlays.library": "라이브러리",
   "settings.overlays.template": "템플릿",
   "settings.overlays.enabled": "사용",
   "settings.overlays.enableFor": "{{library}}의 포스터 오버레이",
-  "settings.overlays.episodes":
-    "에피소드",
-  "settings.overlays.episodesFor":
-    "{{library}}의 에피소드 오버레이",
-  "settings.overlays.enablePostersTitle":
-    "포스터 오버레이를 켤까요?",
+  "settings.overlays.episodes": "에피소드",
+  "settings.overlays.episodesFor": "{{library}}의 에피소드 오버레이",
+  "settings.overlays.enablePostersTitle": "포스터 오버레이를 켤까요?",
   "settings.overlays.enablePostersConfirm":
     "Scryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
-  "settings.overlays.enableEpisodesTitle":
-    "에피소드 오버레이를 켤까요?",
+  "settings.overlays.enableEpisodesTitle": "에피소드 오버레이를 켤까요?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. Scryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 Scryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
   "settings.overlays.diskEstimatePosters":
     "예상 디스크 공간: {{size}} (타이틀 {{count}}개)",
   "settings.overlays.diskEstimateEpisodes":
     "예상 디스크 공간: {{size}} (파일이 있는 에피소드 {{count}}개)",
-  "settings.overlays.diskEstimateLoading":
-    "디스크 공간을 예상하는 중…",
-  "settings.overlays.diskEstimateError":
-    "디스크 공간을 예상할 수 없습니다.",
-  "settings.overlays.episodeStillsTitle":
-    "에피소드 이미지",
+  "settings.overlays.diskEstimateLoading": "디스크 공간을 예상하는 중…",
+  "settings.overlays.diskEstimateError": "디스크 공간을 예상할 수 없습니다.",
+  "settings.overlays.episodeStillsTitle": "에피소드 이미지",
   "settings.overlays.episodeStillsHelp":
     "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
   "settings.overlays.episodeStillsFailed":
     "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
   "settings.overlays.episodeStillsNoFailures":
     "가져오기에 실패한 항목이 없습니다.",
-  "settings.overlays.episodeStillsCount":
-    "에피소드 집계",
-  "settings.overlays.episodeStillsCounting":
-    "집계 중…",
+  "settings.overlays.episodeStillsCount": "에피소드 집계",
+  "settings.overlays.episodeStillsCounting": "집계 중…",
   "settings.overlays.episodeStillsCounts":
     "파일이 있는 에피소드: {{withFile}}. 보관된 이미지: {{ready}}. 대기 중: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "에피소드 이미지 상태를 불러올 수 없습니다.",
-  "settings.overlays.episodeStillsCountError":
-    "에피소드를 집계할 수 없습니다.",
-  "settings.overlays.turnOn":
-    "켜기",
+  "settings.overlays.episodeStillsCountError": "에피소드를 집계할 수 없습니다.",
+  "settings.overlays.turnOn": "켜기",
   "settings.overlays.builtinTemplate": "기본 제공",
   "settings.overlays.countdownTitle": "삭제 카운트다운",
   "settings.overlays.countdownTemplate": "카운트다운 템플릿",
   "settings.overlays.countdownTemplateHelp":
     "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
-  "settings.overlays.countdownStyle.cornerRibbon":
-    "오른쪽 위 모서리 리본",
-  "settings.overlays.countdownStyle.cornerRibbonLeft":
-    "왼쪽 위 모서리 리본",
+  "settings.overlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
   "settings.overlays.countdownStyle.flag": "깃발",
   "settings.overlays.countdownStyle.bookmark": "책갈피",
   "settings.overlays.countdownStyle.badge": "배지",
@@ -14216,8 +14202,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.reconcileHelp":
     "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
   "settings.overlays.settingsSaved": "오버레이 설정을 저장했습니다.",
-  "settings.overlays.settingsInvalid":
-    "두 설정 모두에 숫자를 입력하세요.",
+  "settings.overlays.settingsInvalid": "두 설정 모두에 숫자를 입력하세요.",
   "settings.overlays.templatesTitle": "템플릿",
   "settings.overlays.newTemplate": "새 템플릿",
   "settings.overlays.noTemplates":
@@ -14230,8 +14215,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.validate": "템플릿 확인",
   "settings.overlays.addBadge": "배지 추가",
   "settings.overlays.badges": "배지",
-  "settings.overlays.noBadges":
-    "아직 배지가 없습니다. 위에서 추가하세요.",
+  "settings.overlays.noBadges": "아직 배지가 없습니다. 위에서 추가하세요.",
   "settings.overlays.removeBadge": "배지 제거",
   "settings.overlays.badgeKindResolution": "해상도",
   "settings.overlays.badgeKindHdr": "HDR",
@@ -14329,8 +14313,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
   "settings.overlays.preview": "미리 보기",
   "settings.overlays.previewRendering": "미리 보기 그리는 중",
-  "settings.overlays.previewLibraryPoster":
-    "라이브러리의 포스터에 표시됨.",
+  "settings.overlays.previewLibraryPoster": "라이브러리의 포스터에 표시됨.",
   "settings.overlays.previewPlaceholder":
     "임시 이미지에 표시됨: 이 종류의 라이브러리에는 아직 그려진 포스터가 없습니다.",
   "settings.overlays.previewError": "미리 보기를 그릴 수 없습니다.",
@@ -14735,10 +14718,12 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
   "transcoding.managedFfmpeg.help":
     "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
-  "transcoding.managedFfmpeg.unavailable": "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+  "transcoding.managedFfmpeg.unavailable":
+    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
   "transcoding.managedFfmpeg.notInstalled": "설치되지 않았습니다.",
   "transcoding.managedFfmpeg.installed": "설치됨: {{version}}",
-  "transcoding.managedFfmpeg.updateAvailable": "버전 {{version}}을(를) 사용할 수 있습니다.",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "버전 {{version}}을(를) 사용할 수 있습니다.",
   "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
   "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
   "transcoding.managedFfmpeg.check": "업데이트 확인",

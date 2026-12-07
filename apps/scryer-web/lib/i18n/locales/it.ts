@@ -7646,14 +7646,20 @@ const it: LocaleDictionary = {
     "Questo job viene eseguito per tutti gli utenti, quindi solo un amministratore può annullarlo.",
   "activity.jobs.outcome.cancelled": "Annullato",
   "activity.jobs.outcome.abandoned": "Interrotto senza riportare un risultato",
-  "activity.jobs.imagePhase.waitingForScans": "Attesa delle scansioni della libreria",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Attesa delle scansioni della libreria",
   "activity.jobs.imagePhase.encoding": "Codifica delle illustrazioni",
-  "activity.jobs.imagePhase.refreshingUrls": "Aggiornamento dei link delle illustrazioni",
-  "activity.jobs.imagePhase.clearingCache": "Svuotamento della cache delle immagini",
+  "activity.jobs.imagePhase.refreshingUrls":
+    "Aggiornamento dei link delle illustrazioni",
+  "activity.jobs.imagePhase.clearingCache":
+    "Svuotamento della cache delle immagini",
   "activity.jobs.imagePhase.rendering": "Rendering dei poster",
-  "activity.jobs.imageOutcome.outsideWindow": "Interrotto alla chiusura della finestra notturna; il resto attende la finestra successiva",
-  "activity.jobs.imageOutcome.imagesFailed": "Alcune immagini non sono riuscite; verranno ritentate in un'esecuzione successiva",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "I poster sono stati aggiornati, ma la sincronizzazione delle collezioni con i media server non è riuscita",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Interrotto alla chiusura della finestra notturna; il resto attende la finestra successiva",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Alcune immagini non sono riuscite; verranno ritentate in un'esecuzione successiva",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "I poster sono stati aggiornati, ma la sincronizzazione delle collezioni con i media server non è riuscita",
   "activity.jobs.queuePosition": "N. {{position}} in coda · {{reason}}",
   "transcoding.job.reason.passFailed": "La codifica ha continuato a fallire.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14672,14 +14678,12 @@ const it: LocaleDictionary = {
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
     "Ancora nessuna connessione a un media server. Aggiungine una in Media server.",
-  "settings.overlays.pushLoadError":
-    "Impossibile caricare i media server.",
+  "settings.overlays.pushLoadError": "Impossibile caricare i media server.",
   "settings.overlays.refusal.unavailable":
     "Gli overlay non sono disponibili su questo server.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "Tra due controlli completi devono passare almeno 15 minuti.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Dai un nome al modello.",
+  "settings.overlays.refusal.templateNameEmpty": "Dai un nome al modello.",
   "settings.overlays.refusal.previewFacetUnknown":
     "I poster di anteprima provengono da librerie di film, serie o anime.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14714,19 +14718,15 @@ const it: LocaleDictionary = {
   "settings.overlays.revertConfirmTitle": "Ripristinare tutti i poster?",
   "settings.overlays.revertConfirm":
     "Gli overlay vengono disattivati in tutte le librerie e ogni poster torna a essere servito dal suo originale. Gli overlay disegnati vengono rimossi; gli originali vengono conservati.",
-  "settings.overlays.reverted":
-    "{{count}} poster ripristinati agli originali.",
+  "settings.overlays.reverted": "{{count}} poster ripristinati agli originali.",
   "settings.overlays.librariesTitle": "Librerie",
   "settings.overlays.library": "Libreria",
   "settings.overlays.template": "Modello",
   "settings.overlays.enabled": "Abilitato",
   "settings.overlays.enableFor": "Overlay dei poster per {{library}}",
-  "settings.overlays.episodes":
-    "Episodi",
-  "settings.overlays.episodesFor":
-    "Overlay degli episodi per {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Attivare gli overlay dei poster?",
+  "settings.overlays.episodes": "Episodi",
+  "settings.overlays.episodesFor": "Overlay degli episodi per {{library}}",
+  "settings.overlays.enablePostersTitle": "Attivare gli overlay dei poster?",
   "settings.overlays.enablePostersConfirm":
     "Scryer salva nella sua cartella dati un poster disegnato per ogni titolo di {{library}}. Assicurati che ci sia spazio.",
   "settings.overlays.enableEpisodesTitle":
@@ -14737,35 +14737,27 @@ const it: LocaleDictionary = {
     "Spazio su disco stimato: {{size}} per {{count}} titoli.",
   "settings.overlays.diskEstimateEpisodes":
     "Spazio su disco stimato: {{size}} per {{count}} episodi con file.",
-  "settings.overlays.diskEstimateLoading":
-    "Stima dello spazio su disco…",
+  "settings.overlays.diskEstimateLoading": "Stima dello spazio su disco…",
   "settings.overlays.diskEstimateError":
     "Non è stato possibile stimare lo spazio su disco.",
-  "settings.overlays.episodeStillsTitle":
-    "Immagini degli episodi",
+  "settings.overlays.episodeStillsTitle": "Immagini degli episodi",
   "settings.overlays.episodeStillsHelp":
     "Scryer conserva una copia dell’immagine di ogni episodio su cui disegnare gli overlay degli episodi. Il conteggio legge ogni episodio di queste librerie, quindi viene eseguito solo su richiesta.",
   "settings.overlays.episodeStillsFailed":
     "Recupero non riuscito: {{count}}. Più spesso: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Nessun recupero non riuscito.",
-  "settings.overlays.episodeStillsCount":
-    "Conta episodi",
-  "settings.overlays.episodeStillsCounting":
-    "Conteggio…",
+  "settings.overlays.episodeStillsNoFailures": "Nessun recupero non riuscito.",
+  "settings.overlays.episodeStillsCount": "Conta episodi",
+  "settings.overlays.episodeStillsCounting": "Conteggio…",
   "settings.overlays.episodeStillsCounts":
     "Episodi con file: {{withFile}}. Immagini conservate: {{ready}}. In attesa: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Impossibile caricare lo stato delle immagini degli episodi.",
   "settings.overlays.episodeStillsCountError":
     "Impossibile contare gli episodi.",
-  "settings.overlays.turnOn":
-    "Attiva",
+  "settings.overlays.turnOn": "Attiva",
   "settings.overlays.builtinTemplate": "Integrato",
-  "settings.overlays.countdownTitle":
-    "Conto alla rovescia di eliminazione",
-  "settings.overlays.countdownTemplate":
-    "Modello del conto alla rovescia",
+  "settings.overlays.countdownTitle": "Conto alla rovescia di eliminazione",
+  "settings.overlays.countdownTemplate": "Modello del conto alla rovescia",
   "settings.overlays.countdownTemplateHelp":
     "Disegna il badge che indica quando un titolo uscirà, sulle locandine in Scryer e sui media server. Le schede degli episodi mantengono il badge integrato su una riga.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -14783,8 +14775,7 @@ const it: LocaleDictionary = {
   "settings.overlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.overlays.reconcileHelp":
     "Ogni quanto ogni poster viene ricontrollato per modifiche perse e nuove immagini. I controlli avvengono solo di notte, tra le 3 e le 9.",
-  "settings.overlays.settingsSaved":
-    "Impostazioni degli overlay salvate.",
+  "settings.overlays.settingsSaved": "Impostazioni degli overlay salvate.",
   "settings.overlays.settingsInvalid":
     "Inserisci un numero per entrambe le impostazioni.",
   "settings.overlays.templatesTitle": "Modelli",
@@ -14846,8 +14837,7 @@ const it: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Nessun modello per episodi personalizzato. Le librerie usano il modello per episodi integrato.",
   "settings.overlays.episodeTemplate": "Modello per episodi",
-  "settings.overlays.episodeTemplateFor":
-    "Modello per episodi di {{library}}",
+  "settings.overlays.episodeTemplateFor": "Modello per episodi di {{library}}",
   "settings.overlays.duplicateTemplate": "Duplica",
   "settings.overlays.templateCopyName": "{{name}} (copia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":

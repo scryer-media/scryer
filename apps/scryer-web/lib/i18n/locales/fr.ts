@@ -7700,14 +7700,19 @@ const fr: LocaleDictionary = {
     "Cette tâche s’exécute pour tous les utilisateurs : seul un administrateur peut l’annuler.",
   "activity.jobs.outcome.cancelled": "Annulée",
   "activity.jobs.outcome.abandoned": "Arrêtée sans indiquer de résultat",
-  "activity.jobs.imagePhase.waitingForScans": "Attente des analyses de bibliothèque",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Attente des analyses de bibliothèque",
   "activity.jobs.imagePhase.encoding": "Encodage des illustrations",
-  "activity.jobs.imagePhase.refreshingUrls": "Actualisation des liens d’illustrations",
+  "activity.jobs.imagePhase.refreshingUrls":
+    "Actualisation des liens d’illustrations",
   "activity.jobs.imagePhase.clearingCache": "Vidage du cache des images",
   "activity.jobs.imagePhase.rendering": "Rendu des affiches",
-  "activity.jobs.imageOutcome.outsideWindow": "Arrêtée à la fermeture de la fenêtre nocturne ; le reste attend la prochaine fenêtre",
-  "activity.jobs.imageOutcome.imagesFailed": "Certaines images ont échoué ; elles seront retentées lors d’une exécution ultérieure",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Les affiches ont été mises à jour, mais la synchronisation des collections avec les serveurs multimédias a échoué",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Arrêtée à la fermeture de la fenêtre nocturne ; le reste attend la prochaine fenêtre",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Certaines images ont échoué ; elles seront retentées lors d’une exécution ultérieure",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Les affiches ont été mises à jour, mais la synchronisation des collections avec les serveurs multimédias a échoué",
   "activity.jobs.queuePosition": "N° {{position}} dans la file · {{reason}}",
   "transcoding.job.reason.passFailed":
     "L'encodage a échoué à plusieurs reprises.",
@@ -14731,8 +14736,7 @@ const fr: LocaleDictionary = {
     "Cet élément est un fichier marqué comme défectueux pour son titre. Confirmez pour le restaurer et retirer ce marquage.",
   "settings.overlays.pushItemSeasons": "Affiches de saison :",
   "settings.overlays.pushItemEpisodes": "Vignettes d'épisode :",
-  "settings.overlays.pushItemBadged":
-    "{{count}} avec une image de Scryer",
+  "settings.overlays.pushItemBadged": "{{count}} avec une image de Scryer",
   "settings.overlays.pushItemUnsupported":
     "{{count}} non pris en charge par le serveur",
   "settings.overlays.pushItemSkipped": "{{count}} ignorés",
@@ -14758,10 +14762,8 @@ const fr: LocaleDictionary = {
     "Badges de qualité (résolution, HDR, audio, édition) dessinés sur les affiches à partir des fichiers multimédias de chaque titre. Les originaux sont conservés, et les affiches sont reconstruites automatiquement après les importations et les mises à niveau.",
   "settings.overlays.loadError":
     "Les paramètres des superpositions n’ont pas pu être chargés.",
-  "settings.overlays.saveError":
-    "La modification n’a pas pu être enregistrée.",
-  "settings.overlays.revertError":
-    "Les affiches n’ont pas pu être rétablies.",
+  "settings.overlays.saveError": "La modification n’a pas pu être enregistrée.",
+  "settings.overlays.revertError": "Les affiches n’ont pas pu être rétablies.",
   "settings.overlays.validateError": "Le modèle n’a pas pu être vérifié.",
   "settings.overlays.statusTitle": "État",
   "settings.overlays.counts":
@@ -14779,8 +14781,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.pushHelp":
     "Envoie chaque affiche avec superposition à l’élément auquel son titre est associé sur le serveur. Les affiches Plex sont verrouillées, et Plex n’est pas sollicité pendant ses heures de maintenance planifiées. Une connexion Jellyfin détectée comme Silo reçoit les affiches via l’API propre à Silo. Une affiche que vous modifiez ensuite sur le serveur n’est plus touchée. Désactiver un serveur y remet chaque affiche sans superposition.",
   "settings.overlays.pushFor": "Envoyer les affiches à {{server}}",
-  "settings.overlays.pushOn":
-    "Les affiches seront envoyées à {{server}}.",
+  "settings.overlays.pushOn": "Les affiches seront envoyées à {{server}}.",
   "settings.overlays.pushOff":
     "Les affiches sans superposition seront remises dans {{server}}.",
   "settings.overlays.pushCounts": "À jour : {{count}}",
@@ -14798,8 +14799,7 @@ const fr: LocaleDictionary = {
     "Les superpositions ne sont pas disponibles sur ce serveur.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "Deux vérifications complètes doivent être espacées d’au moins 15 minutes.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Donnez un nom au modèle.",
+  "settings.overlays.refusal.templateNameEmpty": "Donnez un nom au modèle.",
   "settings.overlays.refusal.previewFacetUnknown":
     "Les affiches d’aperçu proviennent des bibliothèques de films, de séries ou d’anime.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14831,8 +14831,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.refusal.episodeStillFetchFailed":
     "L’image de l’épisode n’a pas pu être récupérée. Une nouvelle tentative aura lieu plus tard.",
   "settings.overlays.revertAll": "Tout rétablir aux originaux",
-  "settings.overlays.revertConfirmTitle":
-    "Rétablir toutes les affiches ?",
+  "settings.overlays.revertConfirmTitle": "Rétablir toutes les affiches ?",
   "settings.overlays.revertConfirm":
     "Les superpositions sont désactivées dans toutes les bibliothèques et chaque affiche est de nouveau servie depuis son original. Les superpositions rendues sont supprimées ; les originaux sont conservés.",
   "settings.overlays.reverted":
@@ -14841,12 +14840,9 @@ const fr: LocaleDictionary = {
   "settings.overlays.library": "Bibliothèque",
   "settings.overlays.template": "Modèle",
   "settings.overlays.enabled": "Activé",
-  "settings.overlays.enableFor":
-    "Superpositions d’affiches pour {{library}}",
-  "settings.overlays.episodes":
-    "Épisodes",
-  "settings.overlays.episodesFor":
-    "Superpositions d’épisodes pour {{library}}",
+  "settings.overlays.enableFor": "Superpositions d’affiches pour {{library}}",
+  "settings.overlays.episodes": "Épisodes",
+  "settings.overlays.episodesFor": "Superpositions d’épisodes pour {{library}}",
   "settings.overlays.enablePostersTitle":
     "Activer les superpositions d’affiches ?",
   "settings.overlays.enablePostersConfirm":
@@ -14859,30 +14855,24 @@ const fr: LocaleDictionary = {
     "Espace disque estimé : {{size}} pour {{count}} titres.",
   "settings.overlays.diskEstimateEpisodes":
     "Espace disque estimé : {{size}} pour {{count}} épisodes dotés d’un fichier.",
-  "settings.overlays.diskEstimateLoading":
-    "Estimation de l’espace disque…",
+  "settings.overlays.diskEstimateLoading": "Estimation de l’espace disque…",
   "settings.overlays.diskEstimateError":
     "L’espace disque n’a pas pu être estimé.",
-  "settings.overlays.episodeStillsTitle":
-    "Images d’épisodes",
+  "settings.overlays.episodeStillsTitle": "Images d’épisodes",
   "settings.overlays.episodeStillsHelp":
     "Scryer conserve une copie de l’image de chaque épisode pour y dessiner les superpositions d’épisodes. Le comptage lit tous les épisodes de ces bibliothèques ; il ne s’exécute donc qu’à votre demande.",
   "settings.overlays.episodeStillsFailed":
     "Échec de récupération : {{count}}. Le plus souvent : {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Aucune récupération en échec.",
-  "settings.overlays.episodeStillsCount":
-    "Compter les épisodes",
-  "settings.overlays.episodeStillsCounting":
-    "Comptage…",
+  "settings.overlays.episodeStillsNoFailures": "Aucune récupération en échec.",
+  "settings.overlays.episodeStillsCount": "Compter les épisodes",
+  "settings.overlays.episodeStillsCounting": "Comptage…",
   "settings.overlays.episodeStillsCounts":
     "Épisodes avec un fichier : {{withFile}}. Images conservées : {{ready}}. En attente : {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "L’état des images d’épisodes n’a pas pu être chargé.",
   "settings.overlays.episodeStillsCountError":
     "Les épisodes n’ont pas pu être comptés.",
-  "settings.overlays.turnOn":
-    "Activer",
+  "settings.overlays.turnOn": "Activer",
   "settings.overlays.builtinTemplate": "Intégré",
   "settings.overlays.countdownTitle": "Compte à rebours de suppression",
   "settings.overlays.countdownTemplate": "Modèle de compte à rebours",
@@ -14951,8 +14941,7 @@ const fr: LocaleDictionary = {
     "Dessine Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD et IMAX sous forme de logos, à la taille du texte. Les autres valeurs restent en texte.",
   "settings.overlays.badgeKindCodec": "Codec vidéo",
   "settings.overlays.badgeKindSource": "Source",
-  "settings.overlays.badgeKindCountdown":
-    "Compte à rebours avant suppression",
+  "settings.overlays.badgeKindCountdown": "Compte à rebours avant suppression",
   "settings.overlays.countdownToday": "Part aujourd’hui",
   "settings.overlays.countdownTomorrow": "Part demain",
   "settings.overlays.countdownInDays": "Part dans {{count}} jours",
@@ -14967,8 +14956,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Aucun modèle d’épisode personnalisé. Les bibliothèques utilisent le modèle d’épisode intégré.",
   "settings.overlays.episodeTemplate": "Modèle d’épisode",
-  "settings.overlays.episodeTemplateFor":
-    "Modèle d’épisode pour {{library}}",
+  "settings.overlays.episodeTemplateFor": "Modèle d’épisode pour {{library}}",
   "settings.overlays.duplicateTemplate": "Dupliquer",
   "settings.overlays.templateCopyName": "{{name}} (copie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":

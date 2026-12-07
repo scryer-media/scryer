@@ -36,7 +36,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.qualityProfileNotFound",
   TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED:
     "transcoding.refusal.qualityProfileNotSaved",
-  TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN: "transcoding.refusal.originalNotChosen",
+  TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN:
+    "transcoding.refusal.originalNotChosen",
   TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP:
     "transcoding.refusal.bufferWithoutRateCap",
   TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED:

@@ -24,7 +24,15 @@
           "field": "weekday",
           "type": "string",
           "descKey": "settings.refReqNowWeekday",
-          "values": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+          "values": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
         },
         {
           "field": "hour_utc",
@@ -402,7 +410,19 @@
           "field": "certification_label",
           "type": "string",
           "descKey": "settings.refReqFactsCertificationLabel",
-          "values": ["G", "TV-Y", "TV-Y7", "TV-G", "PG", "TV-PG", "PG-13", "TV-14", "R", "NC-17", "TV-MA"]
+          "values": [
+            "G",
+            "TV-Y",
+            "TV-Y7",
+            "TV-G",
+            "PG",
+            "TV-PG",
+            "PG-13",
+            "TV-14",
+            "R",
+            "NC-17",
+            "TV-MA"
+          ]
         },
         {
           "field": "certification_rank",

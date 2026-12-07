@@ -472,31 +472,28 @@ export const SettingsContainer = memo(function SettingsContainer({
                                       ? t("settings.subtitles")
                                       : settingsSection === "transcoding"
                                         ? t("transcoding.title")
-                                      : settingsSection === "posterOverlays"
-                                        ? t(
-                                            "settings.overlays.navTemplates",
-                                          )
-                                        : settingsSection ===
-                                            "posterOverlayCollections"
-                                          ? t(
-                                              "settings.overlays.navCollections",
-                                            )
+                                        : settingsSection === "posterOverlays"
+                                          ? t("settings.overlays.navTemplates")
                                           : settingsSection ===
-                                              "posterOverlaySync"
+                                              "posterOverlayCollections"
                                             ? t(
-                                                "settings.overlays.navSync",
+                                                "settings.overlays.navCollections",
                                               )
                                             : settingsSection ===
-                                                "delayProfiles"
-                                              ? t("settings.delayProfiles")
-                                              : settingsSection === "titleTags"
-                                                ? t("settings.titleTags")
+                                                "posterOverlaySync"
+                                              ? t("settings.overlays.navSync")
+                                              : settingsSection ===
+                                                  "delayProfiles"
+                                                ? t("settings.delayProfiles")
                                                 : settingsSection ===
-                                                    "acquisition"
-                                                  ? t("settings.acquisition")
-                                                  : t(
-                                                      "settings.qualityProfiles",
-                                                    );
+                                                    "titleTags"
+                                                  ? t("settings.titleTags")
+                                                  : settingsSection ===
+                                                      "acquisition"
+                                                    ? t("settings.acquisition")
+                                                    : t(
+                                                        "settings.qualityProfiles",
+                                                      );
   const primarySettingsNav = [
     {
       section: "profile" as const,

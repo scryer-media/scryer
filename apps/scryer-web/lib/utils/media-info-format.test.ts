@@ -553,7 +553,8 @@ test("an encode shows what it was made from, by file name", () => {
     transcoded: true,
     source: {
       kind: "TRANSCODE",
-      filePath: "/library/Synthetic Feature Beta (2019)/Synthetic Feature Beta.original.mkv",
+      filePath:
+        "/library/Synthetic Feature Beta (2019)/Synthetic Feature Beta.original.mkv",
       sizeBytes: 8_000_000_000,
       qualityLabel: "Bluray-2160p",
       resolution: "2160p",

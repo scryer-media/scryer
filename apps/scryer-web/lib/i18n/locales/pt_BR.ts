@@ -7652,14 +7652,18 @@ const pt_BR: LocaleDictionary = {
     "Esta tarefa é executada para todos os usuários, então só um administrador pode cancelá-la.",
   "activity.jobs.outcome.cancelled": "Cancelada",
   "activity.jobs.outcome.abandoned": "Parou sem informar um resultado",
-  "activity.jobs.imagePhase.waitingForScans": "Aguardando verificações da biblioteca",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Aguardando verificações da biblioteca",
   "activity.jobs.imagePhase.encoding": "Codificando artes",
   "activity.jobs.imagePhase.refreshingUrls": "Atualizando links das artes",
   "activity.jobs.imagePhase.clearingCache": "Limpando o cache de imagens",
   "activity.jobs.imagePhase.rendering": "Renderizando pôsteres",
-  "activity.jobs.imageOutcome.outsideWindow": "Parou quando a janela noturna fechou; o restante aguarda a próxima janela",
-  "activity.jobs.imageOutcome.imagesFailed": "Algumas imagens falharam; elas serão tentadas novamente em uma execução posterior",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Os pôsteres foram atualizados, mas a sincronização das coleções com os servidores de mídia falhou",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Parou quando a janela noturna fechou; o restante aguarda a próxima janela",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Algumas imagens falharam; elas serão tentadas novamente em uma execução posterior",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Os pôsteres foram atualizados, mas a sincronização das coleções com os servidores de mídia falhou",
   "activity.jobs.queuePosition": "Nº {{position}} na fila · {{reason}}",
   "transcoding.job.reason.passFailed": "A codificação continuou falhando.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -14581,8 +14585,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.pushItemSeasons": "Pôsteres de temporada:",
   "settings.overlays.pushItemEpisodes": "Imagens de episódio:",
   "settings.overlays.pushItemBadged": "{{count}} com imagem do Scryer",
-  "settings.overlays.pushItemUnsupported":
-    "{{count}} sem suporte do servidor",
+  "settings.overlays.pushItemUnsupported": "{{count}} sem suporte do servidor",
   "settings.overlays.pushItemSkipped": "{{count}} ignorados",
   "settings.overlays.showDeletionDates":
     "Mostrar datas de exclusão do ciclo de vida",
@@ -14607,15 +14610,12 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.loadError":
     "Não foi possível carregar as configurações de sobreposições.",
   "settings.overlays.saveError": "Não foi possível salvar a alteração.",
-  "settings.overlays.revertError":
-    "Não foi possível restaurar os pôsteres.",
-  "settings.overlays.validateError":
-    "Não foi possível verificar o modelo.",
+  "settings.overlays.revertError": "Não foi possível restaurar os pôsteres.",
+  "settings.overlays.validateError": "Não foi possível verificar o modelo.",
   "settings.overlays.statusTitle": "Status",
   "settings.overlays.counts":
     "{{rendered}} de {{total}} pôsteres em bibliotecas habilitadas têm sobreposições.",
-  "settings.overlays.failedCount":
-    "{{count}} não puderam ser desenhados.",
+  "settings.overlays.failedCount": "{{count}} não puderam ser desenhados.",
   "settings.overlays.noArtworkCount":
     "{{count}} ainda não têm imagem de pôster para desenhar; serão desenhados assim que os metadados fornecerem um pôster.",
   "settings.overlays.rebuild": "Refazer agora",
@@ -14628,8 +14628,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.pushHelp":
     "Envia cada pôster com sobreposição para o item ao qual seu título está associado no servidor. Os pôsteres do Plex são bloqueados, e o Plex não é tocado durante as horas de manutenção programada. Uma conexão do Jellyfin detectada como Silo recebe os pôsteres pela API do próprio Silo. Um pôster que você alterar depois no servidor não é mais tocado. Desligar um servidor devolve a ele cada pôster sem sobreposição.",
   "settings.overlays.pushFor": "Enviar pôsteres para {{server}}",
-  "settings.overlays.pushOn":
-    "Os pôsteres serão enviados para {{server}}.",
+  "settings.overlays.pushOn": "Os pôsteres serão enviados para {{server}}.",
   "settings.overlays.pushOff":
     "Os pôsteres sem sobreposição serão devolvidos a {{server}}.",
   "settings.overlays.pushCounts": "{{count}} atualizados",
@@ -14688,14 +14687,11 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.library": "Biblioteca",
   "settings.overlays.template": "Modelo",
   "settings.overlays.enabled": "Habilitado",
-  "settings.overlays.enableFor":
-    "Sobreposições de pôsteres para {{library}}",
-  "settings.overlays.episodes":
-    "Episódios",
+  "settings.overlays.enableFor": "Sobreposições de pôsteres para {{library}}",
+  "settings.overlays.episodes": "Episódios",
   "settings.overlays.episodesFor":
     "Sobreposições de episódios para {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Ligar as sobreposições de pôsteres?",
+  "settings.overlays.enablePostersTitle": "Ligar as sobreposições de pôsteres?",
   "settings.overlays.enablePostersConfirm":
     "O Scryer guarda na pasta de dados um pôster desenhado para cada título de {{library}}. Confira se há espaço.",
   "settings.overlays.enableEpisodesTitle":
@@ -14706,30 +14702,24 @@ const pt_BR: LocaleDictionary = {
     "Espaço em disco estimado: {{size}} para {{count}} títulos.",
   "settings.overlays.diskEstimateEpisodes":
     "Espaço em disco estimado: {{size}} para {{count}} episódios com arquivo.",
-  "settings.overlays.diskEstimateLoading":
-    "Estimando o espaço em disco…",
+  "settings.overlays.diskEstimateLoading": "Estimando o espaço em disco…",
   "settings.overlays.diskEstimateError":
     "Não foi possível estimar o espaço em disco.",
-  "settings.overlays.episodeStillsTitle":
-    "Imagens de episódios",
+  "settings.overlays.episodeStillsTitle": "Imagens de episódios",
   "settings.overlays.episodeStillsHelp":
     "O Scryer guarda uma cópia da imagem de cada episódio para desenhar as sobreposições de episódios. A contagem lê todos os episódios dessas bibliotecas, então só é feita quando você pede.",
   "settings.overlays.episodeStillsFailed":
     "Falha ao obter: {{count}}. Motivo mais comum: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Nenhuma falha ao obter.",
-  "settings.overlays.episodeStillsCount":
-    "Contar episódios",
-  "settings.overlays.episodeStillsCounting":
-    "Contando…",
+  "settings.overlays.episodeStillsNoFailures": "Nenhuma falha ao obter.",
+  "settings.overlays.episodeStillsCount": "Contar episódios",
+  "settings.overlays.episodeStillsCounting": "Contando…",
   "settings.overlays.episodeStillsCounts":
     "Episódios com arquivo: {{withFile}}. Imagens guardadas: {{ready}}. Aguardando: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Não foi possível carregar o andamento das imagens de episódios.",
   "settings.overlays.episodeStillsCountError":
     "Não foi possível contar os episódios.",
-  "settings.overlays.turnOn":
-    "Ligar",
+  "settings.overlays.turnOn": "Ligar",
   "settings.overlays.builtinTemplate": "Embutido",
   "settings.overlays.countdownTitle": "Contagem regressiva de exclusão",
   "settings.overlays.countdownTemplate": "Modelo de contagem regressiva",
@@ -14750,8 +14740,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.reconcileHours": "Verificação de segurança (horas)",
   "settings.overlays.reconcileHelp":
     "Com que frequência cada pôster é verificado de novo em busca de alterações perdidas e novas imagens. As verificações rodam só de madrugada, entre 3h e 9h.",
-  "settings.overlays.settingsSaved":
-    "Configurações de sobreposição salvas.",
+  "settings.overlays.settingsSaved": "Configurações de sobreposição salvas.",
   "settings.overlays.settingsInvalid":
     "Informe um número nas duas configurações.",
   "settings.overlays.templatesTitle": "Modelos",
@@ -14796,16 +14785,14 @@ const pt_BR: LocaleDictionary = {
     "Desenha Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX como seus logotipos, no tamanho do texto. Os demais valores continuam como texto.",
   "settings.overlays.badgeKindCodec": "Codec de vídeo",
   "settings.overlays.badgeKindSource": "Origem",
-  "settings.overlays.badgeKindCountdown":
-    "Contagem regressiva de exclusão",
+  "settings.overlays.badgeKindCountdown": "Contagem regressiva de exclusão",
   "settings.overlays.countdownToday": "Sai hoje",
   "settings.overlays.countdownTomorrow": "Sai amanhã",
   "settings.overlays.countdownInDays": "Sai em {{count}} dias",
   "settings.overlays.previewOn": "Pré-visualizar em um pôster de",
   "settings.overlays.episodeCoordinatesHelp":
     "Posições e tamanhos ficam em uma grade de {{width}} x {{height}} que se ajusta a cada imagem de episódio. Arraste um selo na pré-visualização para movê-lo.",
-  "settings.overlays.previewOnEpisodes":
-    "Pré-visualizar em um episódio de",
+  "settings.overlays.previewOnEpisodes": "Pré-visualizar em um episódio de",
   "settings.overlays.previewEpisodePlaceholder":
     "Exibido sobre uma imagem provisória. Nenhuma imagem de episódio da sua biblioteca foi armazenada ainda.",
   "settings.overlays.episodeTemplatesTitle": "Modelos de episódio",
@@ -14813,8 +14800,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Nenhum modelo de episódio personalizado. As bibliotecas usam o modelo de episódio embutido.",
   "settings.overlays.episodeTemplate": "Modelo de episódio",
-  "settings.overlays.episodeTemplateFor":
-    "Modelo de episódio para {{library}}",
+  "settings.overlays.episodeTemplateFor": "Modelo de episódio para {{library}}",
   "settings.overlays.duplicateTemplate": "Duplicar",
   "settings.overlays.templateCopyName": "{{name}} (cópia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
@@ -14864,8 +14850,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Editar como SVG",
   "settings.overlays.unsupportedTemplate":
     "Este modelo usa SVG que o editor visual não consegue mostrar, então só pode ser editado como SVG abaixo.",
-  "settings.overlays.resetToBuiltin":
-    "Recomeçar a partir do modelo embutido",
+  "settings.overlays.resetToBuiltin": "Recomeçar a partir do modelo embutido",
   "settings.overlays.preview": "Pré-visualização",
   "settings.overlays.previewRendering": "Desenhando pré-visualização",
   "settings.overlays.previewLibraryPoster":

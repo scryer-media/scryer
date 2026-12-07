@@ -82,9 +82,7 @@ function indexKeys(): () => string {
 type SettingsPosterOverlayTemplateEditorProps = {
   overview: OverlayOverview;
   draft: OverlayTemplateDraft;
-  setDraft: React.Dispatch<
-    React.SetStateAction<OverlayTemplateDraft | null>
-  >;
+  setDraft: React.Dispatch<React.SetStateAction<OverlayTemplateDraft | null>>;
   busy: boolean;
   onSave: (event: React.FormEvent<HTMLFormElement>) => void;
   onValidate: () => void;
@@ -619,9 +617,7 @@ function BadgeFields({
           />
         </div>
         <div className={`space-y-1.5 ${element.ratings ? "hidden" : ""}`}>
-          <Label htmlFor={id("fit")}>
-            {t("settings.overlays.textFit")}
-          </Label>
+          <Label htmlFor={id("fit")}>{t("settings.overlays.textFit")}</Label>
           <Select
             value={String(element.fitLines)}
             disabled={busy}
@@ -1293,12 +1289,11 @@ function PreviewPanel({
     };
   };
 
-  const setSampleField =
-    (field: keyof OverlaySample) => (value: string) =>
-      setSample((current) => ({
-        ...current,
-        [field]: value === NONE_VALUE ? "" : value,
-      }));
+  const setSampleField = (field: keyof OverlaySample) => (value: string) =>
+    setSample((current) => ({
+      ...current,
+      [field]: value === NONE_VALUE ? "" : value,
+    }));
 
   return (
     <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
@@ -1453,16 +1448,16 @@ function PreviewPanel({
                 })
               : t("settings.overlays.previewEpisodePlaceholder")
             : preview.backgroundUrl && preview.posterTitleName
-            ? t("settings.overlays.previewCatalogPosterTitle", {
-                title: preview.posterTitleName,
-              })
-            : preview.libraryPoster && preview.posterTitleName
-              ? t("settings.overlays.previewLibraryPosterTitle", {
+              ? t("settings.overlays.previewCatalogPosterTitle", {
                   title: preview.posterTitleName,
                 })
-              : preview.libraryPoster
-                ? t("settings.overlays.previewLibraryPoster")
-                : t("settings.overlays.previewPlaceholder")}
+              : preview.libraryPoster && preview.posterTitleName
+                ? t("settings.overlays.previewLibraryPosterTitle", {
+                    title: preview.posterTitleName,
+                  })
+                : preview.libraryPoster
+                  ? t("settings.overlays.previewLibraryPoster")
+                  : t("settings.overlays.previewPlaceholder")}
         </p>
       )}
 
@@ -1512,16 +1507,16 @@ function PreviewPanel({
             onChange={setSampleField("audioChannels")}
           />
           {episode ? null : (
-          <SampleSelect
-            id="settings-poster-overlays-sample-status"
-            label={t("settings.overlays.badgeKindStatus")}
-            value={sample.seriesStatus}
-            options={options.seriesStatus.map((option) => ({
-              value: option.token,
-              label: option.label,
-            }))}
-            onChange={setSampleField("seriesStatus")}
-          />
+            <SampleSelect
+              id="settings-poster-overlays-sample-status"
+              label={t("settings.overlays.badgeKindStatus")}
+              value={sample.seriesStatus}
+              options={options.seriesStatus.map((option) => ({
+                value: option.token,
+                label: option.label,
+              }))}
+              onChange={setSampleField("seriesStatus")}
+            />
           )}
           <SampleSelect
             id="settings-poster-overlays-sample-codec"
@@ -1544,23 +1539,23 @@ function PreviewPanel({
             onChange={setSampleField("source")}
           />
           {episode ? null : (
-          <SampleSelect
-            id="settings-poster-overlays-sample-countdown"
-            label={t("settings.overlays.badgeKindCountdown")}
-            value={sample.lifecycleDaysLeft}
-            options={SAMPLE_COUNTDOWN_DAYS.map((days) => ({
-              value: String(days),
-              label:
-                days === 0
-                  ? t("settings.overlays.countdownToday")
-                  : days === 1
-                    ? t("settings.overlays.countdownTomorrow")
-                    : t("settings.overlays.countdownInDays", {
-                        count: days,
-                      }),
-            }))}
-            onChange={setSampleField("lifecycleDaysLeft")}
-          />
+            <SampleSelect
+              id="settings-poster-overlays-sample-countdown"
+              label={t("settings.overlays.badgeKindCountdown")}
+              value={sample.lifecycleDaysLeft}
+              options={SAMPLE_COUNTDOWN_DAYS.map((days) => ({
+                value: String(days),
+                label:
+                  days === 0
+                    ? t("settings.overlays.countdownToday")
+                    : days === 1
+                      ? t("settings.overlays.countdownTomorrow")
+                      : t("settings.overlays.countdownInDays", {
+                          count: days,
+                        }),
+              }))}
+              onChange={setSampleField("lifecycleDaysLeft")}
+            />
           )}
         </div>
         <div className="space-y-1.5">

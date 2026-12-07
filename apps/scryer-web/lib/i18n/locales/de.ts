@@ -7643,12 +7643,16 @@ const de: LocaleDictionary = {
   "activity.jobs.outcome.abandoned": "Ohne Ergebnis beendet",
   "activity.jobs.imagePhase.waitingForScans": "Warten auf Bibliotheksscans",
   "activity.jobs.imagePhase.encoding": "Artwork wird kodiert",
-  "activity.jobs.imagePhase.refreshingUrls": "Artwork-Links werden aktualisiert",
+  "activity.jobs.imagePhase.refreshingUrls":
+    "Artwork-Links werden aktualisiert",
   "activity.jobs.imagePhase.clearingCache": "Bildcache wird geleert",
   "activity.jobs.imagePhase.rendering": "Poster werden gerendert",
-  "activity.jobs.imageOutcome.outsideWindow": "Beim Ende des nächtlichen Zeitfensters gestoppt; der Rest wartet auf das nächste Zeitfenster",
-  "activity.jobs.imageOutcome.imagesFailed": "Einige Bilder sind fehlgeschlagen; sie werden bei einem späteren Lauf erneut versucht",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Poster wurden aktualisiert, aber die Synchronisierung der Sammlungen mit den Medienservern ist fehlgeschlagen",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Beim Ende des nächtlichen Zeitfensters gestoppt; der Rest wartet auf das nächste Zeitfenster",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Einige Bilder sind fehlgeschlagen; sie werden bei einem späteren Lauf erneut versucht",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Poster wurden aktualisiert, aber die Synchronisierung der Sammlungen mit den Medienservern ist fehlgeschlagen",
   "activity.jobs.queuePosition":
     "Nr. {{position}} in der Warteschlange · {{reason}}",
   "transcoding.job.reason.passFailed":
@@ -14648,13 +14652,11 @@ const de: LocaleDictionary = {
     "Die Änderung konnte nicht gespeichert werden.",
   "settings.overlays.revertError":
     "Die Poster konnten nicht zurückgesetzt werden.",
-  "settings.overlays.validateError":
-    "Die Vorlage konnte nicht geprüft werden.",
+  "settings.overlays.validateError": "Die Vorlage konnte nicht geprüft werden.",
   "settings.overlays.statusTitle": "Status",
   "settings.overlays.counts":
     "{{rendered}} von {{total}} Postern in aktivierten Bibliotheken tragen Overlays.",
-  "settings.overlays.failedCount":
-    "{{count}} konnten nicht gezeichnet werden.",
+  "settings.overlays.failedCount": "{{count}} konnten nicht gezeichnet werden.",
   "settings.overlays.noArtworkCount":
     "{{count}} haben noch kein Posterbild, auf das gezeichnet werden kann; sie werden gezeichnet, sobald die Metadaten ein Poster liefern.",
   "settings.overlays.rebuild": "Jetzt neu erstellen",
@@ -14685,8 +14687,7 @@ const de: LocaleDictionary = {
     "Overlays sind auf diesem Server nicht verfügbar.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "Zwischen zwei vollständigen Prüfungen müssen mindestens 15 Minuten liegen.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Gib der Vorlage einen Namen.",
+  "settings.overlays.refusal.templateNameEmpty": "Gib der Vorlage einen Namen.",
   "settings.overlays.refusal.previewFacetUnknown":
     "Vorschauposter stammen aus Film-, Serien- oder Anime-Bibliotheken.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -14728,54 +14729,43 @@ const de: LocaleDictionary = {
   "settings.overlays.template": "Vorlage",
   "settings.overlays.enabled": "Aktiviert",
   "settings.overlays.enableFor": "Poster-Overlays für {{library}}",
-  "settings.overlays.episodes":
-    "Episoden",
-  "settings.overlays.episodesFor":
-    "Episoden-Overlays für {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Poster-Overlays einschalten?",
+  "settings.overlays.episodes": "Episoden",
+  "settings.overlays.episodesFor": "Episoden-Overlays für {{library}}",
+  "settings.overlays.enablePostersTitle": "Poster-Overlays einschalten?",
   "settings.overlays.enablePostersConfirm":
     "Scryer speichert für jeden Titel in {{library}} ein gezeichnetes Poster in seinem Datenordner. Achte darauf, dass dafür Platz frei ist.",
-  "settings.overlays.enableEpisodesTitle":
-    "Episoden-Overlays einschalten?",
+  "settings.overlays.enableEpisodesTitle": "Episoden-Overlays einschalten?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer speichert für jede Episode mit Datei in {{library}} ein eigenes Bild in seinem Datenordner; das kann viel Speicherplatz belegen. Scryer ersetzt die Episodenbilder des Medienservers durch seine eigene Kopie des Original-Standbilds der Episode. Schaltest du das später aus, kommt das schlichte Standbild zurück, nicht eine eigene Titelkarte, die vorher dort war.",
   "settings.overlays.diskEstimatePosters":
     "Geschätzter Speicherplatz: {{size}} für {{count}} Titel.",
   "settings.overlays.diskEstimateEpisodes":
     "Geschätzter Speicherplatz: {{size}} für {{count}} Episoden mit Datei.",
-  "settings.overlays.diskEstimateLoading":
-    "Speicherplatz wird geschätzt…",
+  "settings.overlays.diskEstimateLoading": "Speicherplatz wird geschätzt…",
   "settings.overlays.diskEstimateError":
     "Der Speicherplatz konnte nicht geschätzt werden.",
-  "settings.overlays.episodeStillsTitle":
-    "Episodenbilder",
+  "settings.overlays.episodeStillsTitle": "Episodenbilder",
   "settings.overlays.episodeStillsHelp":
     "Scryer behält eine Kopie des Bildes jeder Episode, um darauf Episoden-Overlays zu zeichnen. Das Zählen liest jede Episode dieser Bibliotheken und läuft daher nur auf Anfrage.",
   "settings.overlays.episodeStillsFailed":
     "Abruf fehlgeschlagen: {{count}}. Am häufigsten: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "Keine fehlgeschlagenen Abrufe.",
-  "settings.overlays.episodeStillsCount":
-    "Episoden zählen",
-  "settings.overlays.episodeStillsCounting":
-    "Wird gezählt…",
+  "settings.overlays.episodeStillsNoFailures": "Keine fehlgeschlagenen Abrufe.",
+  "settings.overlays.episodeStillsCount": "Episoden zählen",
+  "settings.overlays.episodeStillsCounting": "Wird gezählt…",
   "settings.overlays.episodeStillsCounts":
     "Episoden mit Datei: {{withFile}}. Gespeicherte Bilder: {{ready}}. Ausstehend: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Der Stand der Episodenbilder konnte nicht geladen werden.",
   "settings.overlays.episodeStillsCountError":
     "Die Episoden konnten nicht gezählt werden.",
-  "settings.overlays.turnOn":
-    "Einschalten",
+  "settings.overlays.turnOn": "Einschalten",
   "settings.overlays.builtinTemplate": "Integriert",
   "settings.overlays.countdownTitle": "Lösch-Countdown",
   "settings.overlays.countdownTemplate": "Countdown-Vorlage",
   "settings.overlays.countdownTemplateHelp":
     "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
   "settings.overlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
-  "settings.overlays.countdownStyle.cornerRibbonLeft":
-    "Eckband oben links",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "Eckband oben links",
   "settings.overlays.countdownStyle.flag": "Fahne",
   "settings.overlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.overlays.countdownStyle.badge": "Plakette",
@@ -14794,16 +14784,14 @@ const de: LocaleDictionary = {
   "settings.overlays.noTemplates":
     "Keine eigenen Vorlagen. Bibliotheken verwenden die integrierte Vorlage.",
   "settings.overlays.templateName": "Name",
-  "settings.overlays.templateNameRequired":
-    "Gib der Vorlage einen Namen.",
+  "settings.overlays.templateNameRequired": "Gib der Vorlage einen Namen.",
   "settings.overlays.templateSvg": "SVG",
   "settings.overlays.templateHelp":
     "Vorlagenformat Version {{version}}. Felder: {{fields}}.",
   "settings.overlays.validate": "Vorlage prüfen",
   "settings.overlays.addBadge": "Abzeichen hinzufügen",
   "settings.overlays.badges": "Abzeichen",
-  "settings.overlays.noBadges":
-    "Noch keine Abzeichen. Füge oben eines hinzu.",
+  "settings.overlays.noBadges": "Noch keine Abzeichen. Füge oben eines hinzu.",
   "settings.overlays.removeBadge": "Abzeichen entfernen",
   "settings.overlays.badgeKindResolution": "Auflösung",
   "settings.overlays.badgeKindHdr": "HDR",
@@ -14848,8 +14836,7 @@ const de: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "Keine eigenen Episodenvorlagen. Bibliotheken verwenden die integrierte Episodenvorlage.",
   "settings.overlays.episodeTemplate": "Episodenvorlage",
-  "settings.overlays.episodeTemplateFor":
-    "Episodenvorlage für {{library}}",
+  "settings.overlays.episodeTemplateFor": "Episodenvorlage für {{library}}",
   "settings.overlays.duplicateTemplate": "Duplizieren",
   "settings.overlays.templateCopyName": "{{name}} (Kopie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":

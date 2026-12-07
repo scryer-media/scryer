@@ -7178,9 +7178,12 @@ const en: LocaleDictionary = {
   "activity.jobs.imagePhase.refreshingUrls": "Refreshing artwork links",
   "activity.jobs.imagePhase.clearingCache": "Clearing the image cache",
   "activity.jobs.imagePhase.rendering": "Rendering posters",
-  "activity.jobs.imageOutcome.outsideWindow": "Stopped when the nightly window closed; the rest waits for the next window",
-  "activity.jobs.imageOutcome.imagesFailed": "Some images failed; they will be tried again in a later run",
-  "activity.jobs.imageOutcome.collectionSyncFailed": "Posters were updated, but syncing collections to the media servers failed",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Stopped when the nightly window closed; the rest waits for the next window",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Some images failed; they will be tried again in a later run",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Posters were updated, but syncing collections to the media servers failed",
   "activity.jobs.queuePosition": "#{{position}} in line · {{reason}}",
   "transcoding.job.reason.passFailed": "The encode kept failing.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
@@ -8188,8 +8191,7 @@ const en: LocaleDictionary = {
     "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
   "settings.overlays.description":
     "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
-  "settings.overlays.loadError":
-    "Overlay settings could not be loaded.",
+  "settings.overlays.loadError": "Overlay settings could not be loaded.",
   "settings.overlays.saveError": "The change could not be saved.",
   "settings.overlays.revertError": "Posters could not be reverted.",
   "settings.overlays.validateError": "The template could not be checked.",
@@ -8232,8 +8234,7 @@ const en: LocaleDictionary = {
     "Overlays are not available on this server.",
   "settings.overlays.refusal.reconcileIntervalTooShort":
     "The full check must be at least 15 minutes apart.",
-  "settings.overlays.refusal.templateNameEmpty":
-    "Give the template a name.",
+  "settings.overlays.refusal.templateNameEmpty": "Give the template a name.",
   "settings.overlays.refusal.previewFacetUnknown":
     "Preview posters come from movie, series or anime libraries.",
   "settings.overlays.refusal.pushProviderUnsupported":
@@ -8275,53 +8276,42 @@ const en: LocaleDictionary = {
   "settings.overlays.template": "Template",
   "settings.overlays.enabled": "Enabled",
   "settings.overlays.enableFor": "Poster overlays for {{library}}",
-  "settings.overlays.episodes":
-    "Episodes",
-  "settings.overlays.episodesFor":
-    "Episode overlays for {{library}}",
-  "settings.overlays.enablePostersTitle":
-    "Turn on poster overlays?",
+  "settings.overlays.episodes": "Episodes",
+  "settings.overlays.episodesFor": "Episode overlays for {{library}}",
+  "settings.overlays.enablePostersTitle": "Turn on poster overlays?",
   "settings.overlays.enablePostersConfirm":
     "Scryer stores a rendered poster for every title in {{library}} in its data folder. Make sure there is room for it.",
-  "settings.overlays.enableEpisodesTitle":
-    "Turn on episode overlays?",
+  "settings.overlays.enableEpisodesTitle": "Turn on episode overlays?",
   "settings.overlays.enableEpisodesConfirm":
     "Scryer stores its own image for every episode with a file in {{library}} in its data folder, which can take a lot of disk space. Scryer replaces the media server's episode images with its own copy of the upstream episode still. Turning this off later puts back the plain still, not a custom title card that was there before.",
   "settings.overlays.diskEstimatePosters":
     "Estimated disk space: {{size}} for {{count}} titles.",
   "settings.overlays.diskEstimateEpisodes":
     "Estimated disk space: {{size}} for {{count}} episodes with a file.",
-  "settings.overlays.diskEstimateLoading":
-    "Estimating disk space…",
+  "settings.overlays.diskEstimateLoading": "Estimating disk space…",
   "settings.overlays.diskEstimateError":
     "The disk space could not be estimated.",
-  "settings.overlays.episodeStillsTitle":
-    "Episode stills",
+  "settings.overlays.episodeStillsTitle": "Episode stills",
   "settings.overlays.episodeStillsHelp":
     "Scryer keeps a copy of each episode's still to draw episode overlays on. Counting reads every episode in these libraries, so it runs only when you ask.",
   "settings.overlays.episodeStillsFailed":
     "Failed to fetch: {{count}}. Most often: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures":
-    "No failed fetches.",
-  "settings.overlays.episodeStillsCount":
-    "Count episodes",
-  "settings.overlays.episodeStillsCounting":
-    "Counting…",
+  "settings.overlays.episodeStillsNoFailures": "No failed fetches.",
+  "settings.overlays.episodeStillsCount": "Count episodes",
+  "settings.overlays.episodeStillsCounting": "Counting…",
   "settings.overlays.episodeStillsCounts":
     "Episodes with a file: {{withFile}}. Stills kept: {{ready}}. Waiting: {{pending}}.",
   "settings.overlays.episodeStillsLoadError":
     "Episode still progress could not be loaded.",
   "settings.overlays.episodeStillsCountError":
     "The episodes could not be counted.",
-  "settings.overlays.turnOn":
-    "Turn on",
+  "settings.overlays.turnOn": "Turn on",
   "settings.overlays.builtinTemplate": "Built-in",
   "settings.overlays.countdownTitle": "Deletion countdown",
   "settings.overlays.countdownTemplate": "Countdown template",
   "settings.overlays.countdownTemplateHelp":
     "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
-  "settings.overlays.countdownStyle.cornerRibbon":
-    "Corner ribbon, top right",
+  "settings.overlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
   "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Corner ribbon, top left",
   "settings.overlays.countdownStyle.flag": "Flag",
@@ -8335,8 +8325,7 @@ const en: LocaleDictionary = {
   "settings.overlays.reconcileHelp":
     "How often every poster is rechecked for missed changes and new artwork. Checks run only overnight, between 3 and 9 AM.",
   "settings.overlays.settingsSaved": "Overlay settings saved.",
-  "settings.overlays.settingsInvalid":
-    "Enter a number for both settings.",
+  "settings.overlays.settingsInvalid": "Enter a number for both settings.",
   "settings.overlays.templatesTitle": "Templates",
   "settings.overlays.newTemplate": "New template",
   "settings.overlays.noTemplates":
@@ -8394,8 +8383,7 @@ const en: LocaleDictionary = {
   "settings.overlays.noEpisodeTemplates":
     "No custom episode templates. Libraries use the built-in episode template.",
   "settings.overlays.episodeTemplate": "Episode template",
-  "settings.overlays.episodeTemplateFor":
-    "Episode template for {{library}}",
+  "settings.overlays.episodeTemplateFor": "Episode template for {{library}}",
   "settings.overlays.duplicateTemplate": "Duplicate",
   "settings.overlays.templateCopyName": "{{name}} (copy)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
@@ -8445,8 +8433,7 @@ const en: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Edit as SVG",
   "settings.overlays.unsupportedTemplate":
     "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
-  "settings.overlays.resetToBuiltin":
-    "Start again from the built-in template",
+  "settings.overlays.resetToBuiltin": "Start again from the built-in template",
   "settings.overlays.preview": "Preview",
   "settings.overlays.previewRendering": "Rendering preview",
   "settings.overlays.previewLibraryPoster":
