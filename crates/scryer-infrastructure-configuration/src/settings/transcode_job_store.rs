@@ -20,7 +20,7 @@ const JOB_COLUMNS: &str = "id, media_file_id, title_id, episode_id, profile_id, 
 const OPEN_STATES: &str = "('queued', 'running', 'paused', 'assembling')";
 
 /// The states housekeeping deletes past history retention.
-const PURGED_STATES: &str = "('failed', 'refused', 'cancelled')";
+const PURGED_STATES: &str = "('placed', 'failed', 'refused', 'cancelled')";
 
 /// Ended jobs deleted per statement.
 const PURGE_CHUNK: i64 = 500;

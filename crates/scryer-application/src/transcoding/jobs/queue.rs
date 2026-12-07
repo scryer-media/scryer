@@ -14,6 +14,7 @@
 //! [`TranscodeQueue::proofs`], and the next round starts the job with it. A
 //! worker's status takes the proof for its job the same way before it locks.
 
+use super::PHASE_PLACING;
 use crate::transcoding::ssh_hosts::dispatch as ssh_dispatch;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -2487,6 +2488,19 @@ impl AppUseCase {
     async fn assemble_transcode_job(&self, job_id: &str) -> AppResult<()> {
         let assembler = self.services.config.transcode_assembler.clone();
         let queue = self.transcode_queue();
+        // A join that finished before a restart goes straight on to placement.
+        let joined = queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .is_some_and(|job| {
+                job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
+            });
+        if joined {
+            return self.place_transcode_job(job_id).await;
+        }
         if assembler.available()
             && let Some(scratch) = self.transcode_scratch()
         {
@@ -2616,23 +2630,14 @@ impl AppUseCase {
         match result {
             Ok(file) => {
                 discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
-                job.state = TranscodeJobState::Assembled;
+                // Still open: the joined file is verified and placed next.
                 job.output_size = Some(file.size);
                 job.output_blake3 = Some(file.blake3);
-                job.finished_at = Some(Utc::now());
                 job.reason = None;
                 self.store_transcode_job(&mut state, job).await?;
-                if let Some(run) = state.runs.remove(job_id) {
-                    run.finish(JobRunOutcome::Finished {
-                        summary_text: None,
-                        summary_json: None,
-                        library_scan_progress: None,
-                        status: None,
-                    })
-                    .await?;
-                }
+                drop(state);
                 info!(job_id, "assembled a transcode job");
-                Ok(())
+                self.place_transcode_job(job_id).await
             }
             Err(failure) => {
                 let facts = failure
@@ -2647,6 +2652,82 @@ impl AppUseCase {
                     facts,
                     bounded_detail(&failure.detail),
                     "joining the transcode's pieces failed",
+                )
+                .await
+            }
+        }
+    }
+
+    /// Verify a joined job's file and place it in the library. The job stays
+    /// open while it is placed; it ends placed, or failed with the original
+    /// left as it was. A job that ended meanwhile is left as it ended.
+    async fn place_transcode_job(&self, job_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let job = {
+            let mut state = queue.state.lock().await;
+            let Some(job) = state.jobs.get(job_id).cloned().filter(|job| {
+                job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
+            }) else {
+                return Ok(());
+            };
+            if let Some(run) = state.runs.get_mut(job_id) {
+                run.update_activity(|activity| {
+                    activity.runs_on = JobRunsOn::Scryer;
+                    activity.progress = JobRunProgress {
+                        phase: Some(PHASE_PLACING.to_string()),
+                        ..JobRunProgress::default()
+                    };
+                })
+                .await;
+            }
+            job
+        };
+        let result =
+            super::place::place_transcode_output(self, &super::place::PlacementRequest::of(&job))
+                .await;
+        let mut state = queue.state.lock().await;
+        let Some(mut job) = state
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| job.state == TranscodeJobState::Assembling)
+        else {
+            if let Ok(placed) = &result {
+                warn!(job_id, media_file_id = %placed.media_file_id, "a transcode job ended while its file was placed; the placed file stays");
+            }
+            return Ok(());
+        };
+        match result {
+            Ok(placed) => {
+                if let Some(output) = job.output_path.take() {
+                    remove_scratch_file(self.transcode_scratch(), job_id, &output).await;
+                }
+                job.state = TranscodeJobState::Placed;
+                job.reason = None;
+                job.reason_facts = placed.facts();
+                job.finished_at = Some(Utc::now());
+                self.store_transcode_job(&mut state, job).await?;
+                if let Some(run) = state.runs.remove(job_id) {
+                    run.finish(JobRunOutcome::Finished {
+                        summary_text: None,
+                        summary_json: None,
+                        library_scan_progress: None,
+                        status: None,
+                    })
+                    .await?;
+                }
+                self.transcode_queue().ring();
+                Ok(())
+            }
+            Err(failure) => {
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(failure.code),
+                    failure.facts,
+                    failure.detail.as_deref().and_then(bounded_detail),
+                    failure.message,
                 )
                 .await
             }

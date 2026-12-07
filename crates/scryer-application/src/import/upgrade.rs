@@ -1551,6 +1551,84 @@ async fn prepare_replacement_before_old_removal(
     })
 }
 
+/// A verified file placed next to the file it was made from.
+pub(crate) struct PlacedBesideOriginal {
+    pub new_file_id: String,
+}
+
+/// Place a verified file next to `original` as another file of the title,
+/// through the same import, ownership and validation steps as an upgrade's
+/// replacement, and leave `original`, its row and its episode links as they
+/// are. Nothing is recycled or deleted, so a failure leaves only the
+/// original. `dest_path` must differ from the original's path.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "placement carries the import's candidate and root context"
+)]
+pub(crate) async fn place_beside_original(
+    app: &AppUseCase,
+    import_id: &str,
+    title: &Title,
+    original: &TitleMediaFile,
+    source_path: &Path,
+    dest_path: &Path,
+    prepared: &crate::post_download_gate::PreparedImportCandidate,
+    target_episode_ids: &[String],
+    media_root: Option<&str>,
+    scoring_log: &str,
+) -> AppResult<PlacedBesideOriginal> {
+    if stored_path_to_path_buf(&original.file_path) == dest_path {
+        return Err(AppError::Repository(format!(
+            "refusing to place a file over the original it sits beside: {}",
+            dest_path.display()
+        )));
+    }
+    let score = original.acquisition_score.unwrap_or(0);
+    let replacement = prepare_replacement_before_old_removal(
+        app,
+        import_id,
+        title,
+        original,
+        source_path,
+        dest_path,
+        path_to_stored_string(dest_path),
+        false,
+        prepared,
+        original.quality_label.as_deref(),
+        score,
+        target_episode_ids,
+        media_root,
+        scoring_log,
+        &path_to_stored_string(source_path),
+        ImportMode::HardlinkOrCopy,
+        None,
+        None,
+    )
+    .await?;
+    for episode_id in target_episode_ids {
+        if let Err(error) = app
+            .services
+            .library
+            .media_files
+            .link_file_to_episode(&replacement.new_file_id, episode_id)
+            .await
+        {
+            rollback_new_replacement(
+                app,
+                &replacement.new_file_id,
+                &replacement.import_path,
+                replacement.reused_existing,
+                replacement.destination_created,
+            )
+            .await;
+            return Err(error);
+        }
+    }
+    Ok(PlacedBesideOriginal {
+        new_file_id: replacement.new_file_id,
+    })
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "finalizing an upgrade needs replacement and old-file root context"

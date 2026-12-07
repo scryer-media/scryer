@@ -111,13 +111,14 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .set_quality_profile_transcoding(
             &admin,
             crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
-            Some((profile.id.clone(), TranscodeOriginal::Delete)),
+            Some((profile.id.clone(), Some(TranscodeOriginal::Delete))),
         )
         .await
         .expect("stored")
         .expect("a choice");
     assert_eq!(stored.transcode_profile_id, profile.id);
-    assert_eq!(stored.original, TranscodeOriginal::Delete);
+    assert_eq!(stored.original, Some(TranscodeOriginal::Delete));
+    assert!(stored.removes_original());
     assert_eq!(
         app.list_quality_profile_transcodings(&admin)
             .await
@@ -142,7 +143,7 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .set_quality_profile_transcoding(
             &admin,
             "no-such-quality-profile",
-            Some((profile.id.clone(), TranscodeOriginal::Keep)),
+            Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
         )
         .await
         .expect_err("an unknown quality profile");
@@ -154,12 +155,32 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
             crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
             Some((
                 "no-such-transcode-profile".to_string(),
-                TranscodeOriginal::Keep,
+                Some(TranscodeOriginal::Keep),
             )),
         )
         .await
         .expect_err("an unknown transcode profile");
     assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+
+    let error = app
+        .set_quality_profile_transcoding(
+            &admin,
+            crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+            Some((profile.id.clone(), None)),
+        )
+        .await
+        .expect_err("keep or delete has no default");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ORIGINAL_NOT_CHOSEN)
+    );
+    assert_eq!(
+        app.list_quality_profile_transcodings(&admin)
+            .await
+            .expect("listed"),
+        vec![stored.clone()],
+        "a refused save leaves the stored choice as it was"
+    );
 
     let cleared = app
         .set_quality_profile_transcoding(&admin, crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID, None)
@@ -214,7 +235,7 @@ async fn transcode_profiles_need_catalog_settings_permission() {
         app.set_quality_profile_transcoding(
             &actor,
             crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
-            Some((profile.id.clone(), TranscodeOriginal::Keep)),
+            Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
         )
         .await
         .is_err()
@@ -244,7 +265,7 @@ async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
         app.set_quality_profile_transcoding(
             &admin,
             crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
-            Some((profile.id.clone(), TranscodeOriginal::Keep)),
+            Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
         )
     };
 

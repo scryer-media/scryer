@@ -19,6 +19,7 @@
 
 pub mod notice;
 pub mod pass_spec;
+mod place;
 pub mod plan;
 mod queue;
 pub mod refusal;
@@ -31,6 +32,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
+pub(crate) use place::PlacementRequest;
+#[cfg(test)]
+pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
@@ -84,8 +88,13 @@ pub enum TranscodeJobState {
     Paused,
     /// Every piece is in Scryer's scratch; they are being joined.
     Assembling,
-    /// The pieces were joined into one file in Scryer's scratch.
+    /// The pieces were joined into one file in Scryer's scratch. Jobs from
+    /// before placement existed end here; a join now goes on to placement.
     Assembled,
+    /// The joined file passed verification and is in the library as the
+    /// title's file. The `placedMediaFile` and `original` facts say which
+    /// file it became and what happened to the original.
+    Placed,
     Failed,
     /// Refused before it ran: the profile or the source cannot be served.
     Refused,
@@ -93,12 +102,13 @@ pub enum TranscodeJobState {
 }
 
 impl TranscodeJobState {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Queued,
         Self::Running,
         Self::Paused,
         Self::Assembling,
         Self::Assembled,
+        Self::Placed,
         Self::Failed,
         Self::Refused,
         Self::Cancelled,
@@ -111,6 +121,7 @@ impl TranscodeJobState {
             Self::Paused => "paused",
             Self::Assembling => "assembling",
             Self::Assembled => "assembled",
+            Self::Placed => "placed",
             Self::Failed => "failed",
             Self::Refused => "refused",
             Self::Cancelled => "cancelled",
@@ -360,7 +371,7 @@ pub trait TranscodeJobRepository: Send + Sync {
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<TranscodeJob>>;
-    /// Delete failed, refused and cancelled jobs that ended before
+    /// Delete placed, failed, refused and cancelled jobs that ended before
     /// `before`. Assembled jobs are kept: their output is not yet placed.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
 }
@@ -377,6 +388,9 @@ pub const SCRATCH_RECHECK: std::time::Duration = std::time::Duration::from_secs(
 pub const PHASE_ENCODING: &str = "TRANSCODE_ENCODING";
 /// The step a job's activity shows while its pieces are joined.
 pub const PHASE_ASSEMBLING: &str = "TRANSCODE_ASSEMBLING";
+/// The step a job's activity shows while its joined file is verified and
+/// placed.
+pub const PHASE_PLACING: &str = "TRANSCODE_PLACING";
 
 pub fn not_found(id: &str) -> AppError {
     AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode job {id}"))

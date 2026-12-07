@@ -180,9 +180,42 @@ impl MediaFileSource {
     }
 }
 
+impl MediaFileSource {
+    /// `original` recorded as the source of a transcode Scryer ran and placed
+    /// as the media file `transcode_id`. An original that is itself an encode
+    /// passes on its own source, so a chain stays judged by the first file.
+    pub fn transcode_of(
+        original: &TitleMediaFile,
+        transcode_id: &str,
+        job: &crate::transcoding::jobs::PlacementRequest,
+        recorded_at: DateTime<Utc>,
+    ) -> Self {
+        let carried = original.source.is_some();
+        Self {
+            media_file_id: transcode_id.to_string(),
+            facts: MediaFileSourceFacts::of(original, MediaFileSourceKind::Transcode),
+            content_hashes: if carried {
+                None
+            } else {
+                original.content_hashes.clone()
+            },
+            original_file_path: original.original_file_path.clone(),
+            grabbed_at: original.grabbed_at.clone(),
+            transcode_profile_id: Some(job.profile_id.clone()),
+            transcode_profile_revision: Some(job.profile_revision),
+            executor: Some(job.executor.clone()),
+            encoder_name: None,
+            encoder_version: None,
+            started_at: job.started_at,
+            finished_at: Some(recorded_at),
+            recorded_at,
+        }
+    }
+}
+
 /// How far a re-encode's duration may drift from its source's and still be
 /// the same programme: two seconds, or half a percent of a long one.
-fn durations_match(before: i32, after: i32) -> bool {
+pub(crate) fn durations_match(before: i32, after: i32) -> bool {
     let tolerance = (before.max(after) / 200).max(2);
     (before - after).abs() <= tolerance
 }

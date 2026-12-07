@@ -153,7 +153,7 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
             Ok(QualityProfileTranscoding {
                 quality_profile_id: row.text("quality_profile_id")?,
                 transcode_profile_id: row.text("transcode_profile_id")?,
-                original: TranscodeOriginal::from_stored(&original).ok_or_else(|| {
+                original: TranscodeOriginal::from_stored_choice(&original).ok_or_else(|| {
                     repo_err(format!("unknown stored transcode original {original:?}"))
                 })?,
             })
@@ -193,7 +193,9 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                         &[
                             SqlArg::Text(transcoding.quality_profile_id),
                             SqlArg::Text(transcoding.transcode_profile_id),
-                            SqlArg::Text(transcoding.original.as_str().to_string()),
+                            SqlArg::Text(
+                                TranscodeOriginal::stored_choice(transcoding.original).to_string(),
+                            ),
                             SqlArg::Timestamp(chrono::Utc::now()),
                         ],
                     )

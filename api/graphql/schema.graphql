@@ -25002,7 +25002,8 @@ type MutationRoot {
 	"""
 	Set the transcode profile a quality profile names and whether its
 	original is kept, or clear it by leaving out the transcode profile.
-	Only stored: nothing transcodes or deletes a file because of it.
+	Keep or delete has no default: naming a transcode profile without
+	`original` is refused with `TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN`.
 	"""
 	setQualityProfileTranscoding(
 		"""
@@ -25014,7 +25015,7 @@ type MutationRoot {
 		"""
 		transcodeProfileId: ID,
 		"""
-		Defaults to KEEP.
+		Required with a transcode profile; there is no default.
 		"""
 		original: TranscodeOriginalValue
 	): QualityProfileTranscodingPayload
@@ -28964,7 +28965,7 @@ type QualityProfileSettingsPayload {
 
 """
 The transcode profile a quality profile names, and what is to happen to
-the original. Stored only; nothing transcodes or deletes a file because of it.
+the original once a transcode of it is verified and placed.
 """
 type QualityProfileTranscodingPayload {
 	"""
@@ -28976,9 +28977,11 @@ type QualityProfileTranscodingPayload {
 	"""
 	transcodeProfileId: ID!
 	"""
-	What is to happen to the original.
+	What is to happen to the original. Null for a choice saved before
+	keep or delete had to be chosen: the original is kept, and the
+	quality profile needs a choice.
 	"""
-	original: TranscodeOriginalValue!
+	original: TranscodeOriginalValue
 }
 
 """
@@ -40665,9 +40668,16 @@ enum TranscodeJobState {
 	"""
 	ASSEMBLING
 	"""
-	The pieces were joined into one file in Scryer's scratch.
+	The pieces were joined into one file in Scryer's scratch. Jobs from
+	before placement existed end here.
 	"""
 	ASSEMBLED
+	"""
+	The joined file passed verification and is in the library. The
+	`placedMediaFile` and `original` reason facts say which file it
+	became and whether the original was kept or removed.
+	"""
+	PLACED
 	FAILED
 	"""
 	Refused before it ran: the profile or the source cannot be served.
@@ -40727,8 +40737,8 @@ enum TranscodeLosslessAudioValue {
 }
 
 """
-What a quality profile does with the file a transcode was made from.
-Stored only; nothing acts on it yet.
+What a quality profile does with the file a transcode was made from,
+once the transcode is verified and placed.
 """
 enum TranscodeOriginalValue {
 	"""

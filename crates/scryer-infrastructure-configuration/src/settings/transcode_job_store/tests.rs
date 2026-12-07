@@ -15,7 +15,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
-    for statement in include_str!("../../../../scryer/src/db/migrations/0398_transcode_jobs.sql")
+    for statement in include_str!("../../../../scryer/src/db/migrations/0401_transcode_jobs.sql")
         .split(';')
         .map(str::trim)
         .filter(|statement| !statement.is_empty())

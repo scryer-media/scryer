@@ -44,6 +44,9 @@ pub const QUALITY_PROFILE_NOT_FOUND: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_N
 /// The quality profile is a built-in default that has not been saved, so a
 /// choice for it has nowhere to be kept.
 pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED";
+/// A transcode profile was named for a quality profile without choosing
+/// whether the original is kept or deleted. There is no default.
+pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
 
 /// Every reason owned by transcode profiles.
 pub const ALL: &[&str] = &[
@@ -63,6 +66,7 @@ pub const ALL: &[&str] = &[
     IN_USE,
     QUALITY_PROFILE_NOT_FOUND,
     QUALITY_PROFILE_NOT_SAVED,
+    ORIGINAL_NOT_CHOSEN,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.

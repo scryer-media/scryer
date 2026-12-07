@@ -18,7 +18,7 @@ async fn store() -> TranscodeProfileStore {
         .await
         .expect("in-memory sqlite should open");
     for statement in
-        include_str!("../../../../scryer/src/db/migrations/0391_transcode_profiles.sql")
+        include_str!("../../../../scryer/src/db/migrations/0394_transcode_profiles.sql")
             .split(';')
             .map(str::trim)
             .filter(|statement| !statement.is_empty())
@@ -77,7 +77,7 @@ fn choice(quality_profile_id: &str, transcode_profile_id: &str) -> QualityProfil
     QualityProfileTranscoding {
         quality_profile_id: quality_profile_id.to_string(),
         transcode_profile_id: transcode_profile_id.to_string(),
-        original: TranscodeOriginal::Delete,
+        original: Some(TranscodeOriginal::Delete),
     }
 }
 
@@ -149,8 +149,25 @@ async fn a_profile_a_quality_profile_uses_is_not_deleted() {
         .set_quality_profile_transcoding(choice("qp-b", "tp-1"))
         .await
         .expect("set");
+    let mut unchosen = choice("qp-a", "tp-1");
+    unchosen.original = None;
+    store
+        .set_quality_profile_transcoding(unchosen.clone())
+        .await
+        .expect("unchosen stored");
+    assert_eq!(
+        store
+            .list_quality_profile_transcodings()
+            .await
+            .expect("listed")
+            .into_iter()
+            .find(|row| row.quality_profile_id == "qp-a")
+            .map(|row| row.original),
+        Some(None),
+        "a choice saved before one was required reads back as unchosen"
+    );
     let mut keep = choice("qp-a", "tp-1");
-    keep.original = TranscodeOriginal::Keep;
+    keep.original = Some(TranscodeOriginal::Keep);
     store
         .set_quality_profile_transcoding(keep.clone())
         .await

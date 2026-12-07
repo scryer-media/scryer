@@ -98,7 +98,8 @@ export type TranscodeProfile = {
 export type QualityProfileTranscoding = {
   qualityProfileId: string;
   transcodeProfileId: string;
-  original: TranscodeOriginal;
+  /** Null for a choice saved before keep or delete had to be chosen. */
+  original: TranscodeOriginal | null;
 };
 
 export type TranscodeWindow = {

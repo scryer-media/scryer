@@ -15,11 +15,11 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         .await
         .expect("in-memory sqlite should open");
     for statement in [
-        include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0396_transcode_worker_parked_jobs.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0397_transcode_worker_capabilities.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0399_transcode_executors.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0395_transcode_workers.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0398_transcode_worker_link.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0399_transcode_worker_parked_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0400_transcode_worker_capabilities.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0402_transcode_executors.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.
@@ -36,8 +36,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
             .map(|statement| statement.trim().to_string())
             .filter(|statement| !statement.is_empty())
             .collect::<Vec<_>>()
-    })
-    {
+    }) {
         sqlx::query(sqlx::AssertSqlSafe(statement))
             .execute(&pool)
             .await

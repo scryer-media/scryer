@@ -598,6 +598,7 @@ export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
 export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
   TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
+  TRANSCODE_PLACING: "transcoding.job.phase.placing",
 };
 
 function keyFor(

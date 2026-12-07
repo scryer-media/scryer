@@ -53,8 +53,8 @@ mirrored_enum!(
     }
 );
 mirrored_enum!(
-    /// What a quality profile does with the file a transcode was made from.
-    /// Stored only; nothing acts on it yet.
+    /// What a quality profile does with the file a transcode was made from,
+    /// once the transcode is verified and placed.
     TranscodeOriginalValue => TranscodeOriginal {
         /// Keep the original next to the transcode.
         Keep,
@@ -638,15 +638,17 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
 }
 
 /// The transcode profile a quality profile names, and what is to happen to
-/// the original. Stored only; nothing transcodes or deletes a file because of it.
+/// the original once a transcode of it is verified and placed.
 #[derive(SimpleObject)]
 pub struct QualityProfileTranscodingPayload {
     /// The quality profile.
     quality_profile_id: ID,
     /// The transcode profile it names.
     transcode_profile_id: ID,
-    /// What is to happen to the original.
-    original: TranscodeOriginalValue,
+    /// What is to happen to the original. Null for a choice saved before
+    /// keep or delete had to be chosen: the original is kept, and the
+    /// quality profile needs a choice.
+    original: Option<TranscodeOriginalValue>,
 }
 
 impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayload {
@@ -654,7 +656,7 @@ impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayloa
         Self {
             quality_profile_id: ID(value.quality_profile_id),
             transcode_profile_id: ID(value.transcode_profile_id),
-            original: value.original.into(),
+            original: value.original.map(Into::into),
         }
     }
 }
@@ -872,23 +874,20 @@ impl TranscodeProfileMutations {
 
     /// Set the transcode profile a quality profile names and whether its
     /// original is kept, or clear it by leaving out the transcode profile.
-    /// Only stored: nothing transcodes or deletes a file because of it.
+    /// Keep or delete has no default: naming a transcode profile without
+    /// `original` is refused with `TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN`.
     async fn set_quality_profile_transcoding(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The quality profile whose choice is set.")] quality_profile_id: ID,
         #[graphql(desc = "Omit to clear the quality profile's choice.")]
         transcode_profile_id: Option<ID>,
-        #[graphql(desc = "Defaults to KEEP.")] original: Option<TranscodeOriginalValue>,
+        #[graphql(desc = "Required with a transcode profile; there is no default.")]
+        original: Option<TranscodeOriginalValue>,
     ) -> GqlResult<Option<QualityProfileTranscodingPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let choice = transcode_profile_id.map(|id| {
-            (
-                id.0,
-                original.map_or(domain::TranscodeOriginal::Keep, Into::into),
-            )
-        });
+        let choice = transcode_profile_id.map(|id| (id.0, original.map(Into::into)));
         app.set_quality_profile_transcoding(&actor, quality_profile_id.as_str(), choice)
             .await
             .map(|stored| stored.map(Into::into))

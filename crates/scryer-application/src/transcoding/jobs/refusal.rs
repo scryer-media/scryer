@@ -94,6 +94,16 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
 pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
+/// The joined output is not smaller than its source, so it was kept out of
+/// the library. The `expectedSize` fact holds the source's size and
+/// `foundSize` the output's.
+pub const NOT_WORTH_ENCODING: &str = "TRANSCODE_JOB_NOT_WORTH_ENCODING";
+/// The joined output failed verification before placement; the
+/// `importReason` fact holds the import check's own code when it gave one.
+pub const OUTPUT_REJECTED: &str = "TRANSCODE_JOB_OUTPUT_REJECTED";
+/// The verified output could not be placed in the library; the original
+/// was left as it was.
+pub const PLACEMENT_FAILED: &str = "TRANSCODE_JOB_PLACEMENT_FAILED";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -134,6 +144,9 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
+    NOT_WORTH_ENCODING,
+    OUTPUT_REJECTED,
+    PLACEMENT_FAILED,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -178,6 +191,19 @@ pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 /// Free bytes the job needs there: what it writes next and the floor kept.
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 
+/// The import check's code for a rejected output.
+pub const IMPORT_REASON_FACT: &str = "importReason";
+/// The media file a placed transcode became.
+pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
+/// What happened to the original once its transcode was placed:
+/// [`ORIGINAL_KEPT`] or [`ORIGINAL_REMOVED`].
+pub const ORIGINAL_FACT: &str = "original";
+/// [`ORIGINAL_FACT`]: the original stays next to its transcode.
+pub const ORIGINAL_KEPT: &str = "KEPT";
+/// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
+/// through the recycle bin when it is on.
+pub const ORIGINAL_REMOVED: &str = "REMOVED";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
@@ -199,6 +225,9 @@ pub const ALL_FACTS: &[&str] = &[
     HEIGHT_FACT,
     AVAILABLE_BYTES_FACT,
     REQUIRED_BYTES_FACT,
+    IMPORT_REASON_FACT,
+    PLACED_MEDIA_FILE_FACT,
+    ORIGINAL_FACT,
 ];
 
 #[cfg(test)]

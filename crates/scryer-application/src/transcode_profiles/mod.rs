@@ -77,6 +77,26 @@ stored_tokens!(TranscodeLevel {
 });
 stored_tokens!(TranscodeOriginal { Keep => "keep", Delete => "delete" });
 
+impl TranscodeOriginal {
+    /// The token stored while the operator has not chosen keep or delete.
+    pub const UNCHOSEN_TOKEN: &'static str = "unchosen";
+
+    /// The token a choice, or the lack of one, is stored as.
+    pub fn stored_choice(choice: Option<Self>) -> &'static str {
+        choice.map_or(Self::UNCHOSEN_TOKEN, Self::as_str)
+    }
+
+    /// Reads a stored choice back: `Some(None)` while unchosen, `None` for a
+    /// token this build does not write.
+    pub fn from_stored_choice(value: &str) -> Option<Option<Self>> {
+        if value == Self::UNCHOSEN_TOKEN {
+            Some(None)
+        } else {
+            Self::from_stored(value).map(Some)
+        }
+    }
+}
+
 /// The video format an encode produces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -317,12 +337,22 @@ impl TranscodeProfile {
 }
 
 /// The transcode profile a quality profile names, and what happens to the
-/// original. Stored only: nothing acts on it yet.
+/// original once a transcode of it is placed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QualityProfileTranscoding {
     pub quality_profile_id: String,
     pub transcode_profile_id: String,
-    pub original: TranscodeOriginal,
+    /// The operator's keep or delete choice. There is no default: `None` is a
+    /// choice saved before one was required. It keeps the original and is
+    /// shown as needing a choice.
+    pub original: Option<TranscodeOriginal>,
+}
+
+impl QualityProfileTranscoding {
+    /// True only when the operator chose to delete the original.
+    pub fn removes_original(&self) -> bool {
+        self.original == Some(TranscodeOriginal::Delete)
+    }
 }
 
 /// The default a setting takes when a caller leaves it out: the choice that
@@ -950,16 +980,26 @@ impl AppUseCase {
     }
 
     /// Sets the transcode profile a quality profile names, and whether its
-    /// original is kept, or clears it with `None`. Only stored: nothing
-    /// transcodes or deletes a file because of it.
+    /// original is kept, or clears it with `None`. Keep or delete is a forced
+    /// choice: a profile given without one is refused.
     pub async fn set_quality_profile_transcoding(
         &self,
         actor: &User,
         quality_profile_id: &str,
-        choice: Option<(String, TranscodeOriginal)>,
+        choice: Option<(String, Option<TranscodeOriginal>)>,
     ) -> AppResult<Option<QualityProfileTranscoding>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        let choice = match choice {
+            None => None,
+            Some((transcode_profile_id, Some(original))) => Some((transcode_profile_id, original)),
+            Some((_, None)) => {
+                return Err(AppError::validation_refused(
+                    refusal::ORIGINAL_NOT_CHOSEN,
+                    "choose whether the original is kept or deleted once a transcode of it is placed",
+                ));
+            }
+        };
         // Held like a quality profile save, so a save cannot remove the profile
         // between this check and the write.
         let _profile_reference_guard = self
@@ -1013,7 +1053,7 @@ impl AppUseCase {
                 let transcoding = QualityProfileTranscoding {
                     quality_profile_id: quality_profile_id.clone(),
                     transcode_profile_id,
-                    original,
+                    original: Some(original),
                 };
                 repository
                     .set_quality_profile_transcoding(transcoding.clone())
