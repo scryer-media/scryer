@@ -65,7 +65,7 @@ pub use push_format::{
     PUSH_SIZE_STEP_PERCENT, PushImageFormat, PushServer, PushShape, fit_within, image_content_type,
 };
 #[cfg(test)]
-pub(crate) use runtime::start_pass_run;
+pub(crate) use runtime::{PassFailure, end_pass_run, follow_pass, start_pass_run};
 pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub(crate) use service::earliest_title_dates;
 pub use service::{

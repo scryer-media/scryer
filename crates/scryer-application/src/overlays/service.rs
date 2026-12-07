@@ -85,8 +85,9 @@ pub struct AppPosterOverlayServices {
     /// Asks the worker for a Plex list collection sync.
     pub(crate) collections_wake: Arc<tokio::sync::Notify>,
     /// The library-wide pass in progress, if any. Kept in memory so the
-    /// settings page can follow a rebuild without querying the database.
-    pass: Arc<Mutex<PosterOverlayPassProgress>>,
+    /// settings page can follow a rebuild without querying the database, and
+    /// the pass's run can follow it without polling.
+    pass: Arc<tokio::sync::watch::Sender<PosterOverlayPassProgress>>,
     /// The media-server connections posters can be pushed to.
     pub(crate) media_servers: Option<Arc<dyn MediaServerConnectionRepository>>,
     /// Pushes rendered posters to Plex; absent where no client is wired.
@@ -115,7 +116,9 @@ impl AppPosterOverlayServices {
             engine,
             wake: Arc::new(tokio::sync::Notify::new()),
             collections_wake: Arc::new(tokio::sync::Notify::new()),
-            pass: Arc::new(Mutex::new(PosterOverlayPassProgress::default())),
+            pass: Arc::new(tokio::sync::watch::Sender::new(
+                PosterOverlayPassProgress::default(),
+            )),
             media_servers: None,
             plex: None,
             jellyfin: None,
@@ -187,16 +190,20 @@ impl AppPosterOverlayServices {
 
     /// The library-wide pass in progress or queued, if any.
     pub fn pass_progress(&self) -> PosterOverlayPassProgress {
-        self.pass
-            .lock()
-            .map(|pass| pass.clone())
-            .unwrap_or_default()
+        self.pass.borrow().clone()
+    }
+
+    /// Follow the library-wide pass: the receiver wakes when it changes.
+    pub(crate) fn subscribe_pass(&self) -> tokio::sync::watch::Receiver<PosterOverlayPassProgress> {
+        self.pass.subscribe()
     }
 
     fn update_pass(&self, change: impl FnOnce(&mut PosterOverlayPassProgress)) {
-        if let Ok(mut pass) = self.pass.lock() {
-            change(&mut pass);
-        }
+        self.pass.send_if_modified(|pass| {
+            let before = pass.clone();
+            change(pass);
+            *pass != before
+        });
     }
 
     /// The overlaid poster for an image-route variant, or `None` to serve

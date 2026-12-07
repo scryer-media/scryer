@@ -317,3 +317,118 @@ async fn an_overlay_pass_with_nothing_to_do_records_no_run() {
     assert!(run.is_none(), "a pass with nothing to do records no run");
     assert!(job_runs.runs.lock().await.is_empty());
 }
+
+fn overlay_pass_registration() -> crate::JobRunRegistration {
+    crate::JobRunRegistration::new(
+        JobKey::PosterOverlayReconcile,
+        JobTriggerSource::SystemInternal,
+        crate::domain_events::DomainEventActor::system(),
+    )
+}
+
+#[tokio::test]
+async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure() {
+    let (app, _, _, job_runs, _) = walk_app();
+    let mut handle = app
+        .register_job_run(overlay_pass_registration())
+        .await
+        .expect("the run is recorded");
+    let run_id = handle.id().to_string();
+    let (pass, follow) =
+        tokio::sync::watch::channel(crate::overlays::PosterOverlayPassProgress::default());
+    let (finish, finished) = tokio::sync::oneshot::channel::<()>();
+    let following = tokio::spawn(async move {
+        let result =
+            crate::overlays::follow_pass(&mut handle, follow, async { finished.await }).await;
+        (handle, result)
+    });
+
+    pass.send_replace(crate::overlays::PosterOverlayPassProgress {
+        running: true,
+        total: 5,
+        processed: 2,
+        ..Default::default()
+    });
+    let shown = wait_for("the run to show the pass counts", || async {
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run_id)
+            .await
+            .map(|active| active.activity.progress)
+            .filter(|progress| progress.done == Some(2))
+    })
+    .await;
+    assert_eq!(shown.total, Some(5));
+    assert_eq!(shown.unit, Some(crate::JobProgressUnit::Titles));
+    assert_eq!(
+        shown.phase.as_deref(),
+        Some(crate::jobs::image_runs::PHASE_RENDERING)
+    );
+
+    pass.send_replace(crate::overlays::PosterOverlayPassProgress {
+        running: false,
+        total: 5,
+        processed: 5,
+        ..Default::default()
+    });
+    finish.send(()).expect("the pass is followed");
+    let (handle, result) = within_deadline("the pass to end", following)
+        .await
+        .expect("the follower does not panic");
+    assert!(result.is_ok());
+    crate::overlays::end_pass_run(
+        &app.runtime.jobs.service_tracker,
+        Some(handle),
+        Ok("rendered 5, unchanged 0, failed 0".to_string()),
+        Some("synthetic collection sync failure".to_string()),
+        None,
+    )
+    .await;
+
+    let record = job_runs
+        .get_job_run(&run_id)
+        .await
+        .unwrap()
+        .expect("the run is stored");
+    assert_eq!(record.status, JobRunStatus::Warning);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED)
+    );
+    assert_eq!(record.activity.progress.done, Some(5));
+    assert_eq!(record.activity.progress.total, Some(5));
+}
+
+#[tokio::test]
+async fn a_failed_overlay_pass_run_records_the_failure_reason() {
+    let (app, _, _, job_runs, _) = walk_app();
+    let handle = app
+        .register_job_run(overlay_pass_registration())
+        .await
+        .expect("the run is recorded");
+    let run_id = handle.id().to_string();
+    let error = AppError::Repository("synthetic overlay store failure".to_string());
+    crate::overlays::end_pass_run(
+        &app.runtime.jobs.service_tracker,
+        Some(handle),
+        Err(crate::overlays::PassFailure {
+            error_text: error.to_string(),
+            reason: crate::jobs::image_runs::failure_reason(&error),
+        }),
+        None,
+        None,
+    )
+    .await;
+
+    let record = job_runs
+        .get_job_run(&run_id)
+        .await
+        .unwrap()
+        .expect("the run is stored");
+    assert_eq!(record.status, JobRunStatus::Failed);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::jobs::TASK_FAILED)
+    );
+}
