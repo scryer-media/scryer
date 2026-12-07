@@ -21,11 +21,10 @@ async fn store_with_pool() -> (TranscodeProfileStore, sqlx::SqlitePool) {
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
-    for statement in
-        include_str!("../../../../scryer/src/db/migrations/0403_transcode_profiles.sql")
-            .split(';')
-            .map(str::trim)
-            .filter(|statement| !statement.is_empty())
+    for statement in crate::release_migration::section("transcode_profiles")
+        .split(';')
+        .map(str::trim)
+        .filter(|statement| !statement.is_empty())
     {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
             .execute(&pool)

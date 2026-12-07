@@ -738,11 +738,10 @@ mod tests {
         for ddl in PROFILE_DDL {
             sqlx::query(*ddl).execute(&pool).await.expect("profile ddl");
         }
-        for statement in
-            include_str!("../../../scryer/src/db/migrations/0403_transcode_profiles.sql")
-                .split(';')
-                .map(str::trim)
-                .filter(|statement| !statement.is_empty())
+        for statement in crate::release_migration::section("transcode_profiles")
+            .split(';')
+            .map(str::trim)
+            .filter(|statement| !statement.is_empty())
         {
             sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
                 .execute(&pool)

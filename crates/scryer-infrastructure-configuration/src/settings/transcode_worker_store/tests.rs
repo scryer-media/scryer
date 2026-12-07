@@ -15,12 +15,12 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         .await
         .expect("in-memory sqlite should open");
     for statement in [
-        include_str!("../../../../scryer/src/db/migrations/0404_transcode_workers.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0407_transcode_worker_link.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0408_transcode_worker_parked_jobs.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0409_transcode_worker_capabilities.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0411_transcode_executors.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0413_transcode_executor_threads.sql"),
+        crate::release_migration::section("transcode_workers"),
+        crate::release_migration::section("transcode_worker_link"),
+        crate::release_migration::section("transcode_worker_parked_jobs"),
+        crate::release_migration::section("transcode_worker_capabilities"),
+        crate::release_migration::section("transcode_executors"),
+        crate::release_migration::section("transcode_executor_threads"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.

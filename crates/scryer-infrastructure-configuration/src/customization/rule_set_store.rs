@@ -778,7 +778,6 @@ mod tests {
         include_str!("../../../scryer/src/db/migrations/0149_rule_set_managed_tag_filter.sql"),
         include_str!("../../../scryer/src/db/migrations/0225_tracked_rule_packs.sql"),
         include_str!("../../../scryer/src/db/migrations/0239_rule_pack_customizable.sql"),
-        include_str!("../../../scryer/src/db/migrations/0401_rule_pack_dismissals.sql"),
     ];
     const METADATA_MIGRATION: &str =
         include_str!("../../../scryer/src/db/migrations/0228_rule_set_evaluation_metadata.sql");
@@ -805,6 +804,11 @@ mod tests {
         for migration in RULE_SET_MIGRATIONS {
             apply_migration(&pool, migration).await;
         }
+        apply_migration(
+            &pool,
+            crate::release_migration::section("rule_pack_dismissals"),
+        )
+        .await;
         // This isolated fixture builds only rule tables. Include the rule-side
         // column from 0312 without requiring unrelated indexer tables.
         sqlx::query("ALTER TABLE rule_sets ADD COLUMN disabled_reason_code TEXT")

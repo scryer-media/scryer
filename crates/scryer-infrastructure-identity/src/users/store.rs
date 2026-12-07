@@ -2366,6 +2366,25 @@ mod tests {
 
     use super::*;
 
+    /// The 0.23.4 migration, one section per schema change in the order made.
+    const RELEASE_0_23_4: &str =
+        include_str!("../../../scryer/src/db/migrations/0377_release_0_23_4.sql");
+
+    /// The SQL of the 0.23.4 migration's section named `name`, up to the
+    /// next section.
+    fn release_migration_section(name: &str) -> &'static str {
+        let marker = format!("\n-- section: {name}\n");
+        let start = RELEASE_0_23_4
+            .find(&marker)
+            .unwrap_or_else(|| panic!("the 0.23.4 migration has no section {name}"))
+            + marker.len();
+        let rest = &RELEASE_0_23_4[start..];
+        let end = rest
+            .find("\n-- section: ")
+            .map_or(rest.len(), |end| end + 1);
+        &rest[..end]
+    }
+
     #[test]
     fn hidden_facets_decode_in_registry_order_and_drop_unknown_ids() {
         assert_eq!(decode_hidden_facets(""), Vec::<UiSettingsFacet>::new());
@@ -2538,18 +2557,14 @@ mod tests {
         .execute(&pool)
         .await
         .expect("create user_ui_settings table");
-        sqlx::raw_sql(include_str!(
-            "../../../scryer/src/db/migrations/0382_user_saved_filters.sql"
-        ))
-        .execute(&pool)
-        .await
-        .expect("create saved filter table");
-        sqlx::raw_sql(include_str!(
-            "../../../scryer/src/db/migrations/0383_user_saved_filter_defaults.sql"
-        ))
-        .execute(&pool)
-        .await
-        .expect("create saved filter defaults table");
+        sqlx::raw_sql(release_migration_section("user_saved_filters"))
+            .execute(&pool)
+            .await
+            .expect("create saved filter table");
+        sqlx::raw_sql(release_migration_section("user_saved_filter_defaults"))
+            .execute(&pool)
+            .await
+            .expect("create saved filter defaults table");
         sqlx::query(
             "CREATE TABLE user_ui_table_columns (
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

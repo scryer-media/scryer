@@ -8,8 +8,9 @@
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
-/// Version the catalog is replayed to before the upgrade is applied.
-const PRE_UPGRADE_VERSION: i64 = 385;
+/// Version the catalog is replayed to before the upgrade is applied: the
+/// last of release 0.23.3.
+const PRE_UPGRADE_VERSION: i64 = 376;
 
 const RULE: &str = "rule-synthetic-larkspur";
 const TITLE: &str = "title-synthetic-larkspur";

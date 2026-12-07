@@ -1,13 +1,13 @@
 use sqlx::sqlite::SqlitePoolOptions;
 
-/// The migration that lets the library mapping hold season rows.
-const SEASON_ITEMS_VERSION: i64 = 379;
+/// The migration that lets the library mapping hold season rows: release
+/// 0.23.4's.
+const SEASON_ITEMS_VERSION: i64 = 377;
 
 const SQLITE_MIGRATION: &str =
-    include_str!("../../../scryer/src/db/migrations/0379_media_server_playback_season_items.sql");
-const POSTGRES_MIGRATION: &str = include_str!(
-    "../../../scryer/src/db/postgres/migrations/0379_media_server_playback_season_items.sql"
-);
+    include_str!("../../../scryer/src/db/migrations/0377_release_0_23_4.sql");
+const POSTGRES_MIGRATION: &str =
+    include_str!("../../../scryer/src/db/postgres/migrations/0377_release_0_23_4.sql");
 
 async fn pool_before_upgrade() -> sqlx::SqlitePool {
     let pool = SqlitePoolOptions::new()

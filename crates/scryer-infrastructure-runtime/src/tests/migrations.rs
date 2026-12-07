@@ -8101,22 +8101,31 @@ fn migration_0346_is_registered_for_sqlite_and_postgres() {
     }
 }
 
-#[tokio::test]
-async fn migration_0382_keeps_saved_preferences_and_saved_filters_follow_their_user() {
-    let directory = tempfile::tempdir().expect("synthetic schema fixture");
-    let db = directory.path().join("saved-filters-0382.db");
+/// A database at 0.23.3's last migration, with foreign keys enforced.
+async fn pool_at_release_0_23_3(directory: &tempfile::TempDir, name: &str) -> sqlx::SqlitePool {
+    let db = directory.path().join(name);
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
         .await
         .expect("migration test database should open");
-    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(381), true)
+    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(376), true)
         .await
-        .expect("0381 fixture schema should install");
+        .expect("0376 fixture schema should install");
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&pool)
         .await
         .expect("enforce foreign keys");
+    pool
+}
+
+const RELEASE_0_23_4_MIGRATION: &str =
+    include_str!("../../../scryer/src/db/migrations/0377_release_0_23_4.sql");
+
+#[tokio::test]
+async fn migration_0377_keeps_saved_preferences_and_saved_filters_follow_their_user() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let pool = pool_at_release_0_23_3(&directory, "saved-filters-0377.db").await;
     for statement in [
         "INSERT INTO users (id, username, status, created_at, updated_at)
          VALUES ('filter-user', 'filter-user', 'active',
@@ -8129,12 +8138,10 @@ async fn migration_0382_keeps_saved_preferences_and_saved_filters_follow_their_u
             .expect("seed a user with saved preferences");
     }
 
-    sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0382_user_saved_filters.sql"
-    ))
-    .execute(&pool)
-    .await
-    .expect("0382 should apply");
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
 
     let preferences: (i64, i64) = sqlx::query_as(
         "SELECT hide_sponsor_button, restore_last_catalog_filters
@@ -8146,132 +8153,43 @@ async fn migration_0382_keeps_saved_preferences_and_saved_filters_follow_their_u
     assert_eq!(preferences, (1, 1), "the new preference starts on");
 
     let insert = "INSERT INTO user_saved_filters (
-                      id, user_id, scope, name, name_key, conditions_json, is_default,
+                      id, user_id, scope, name, name_key, conditions_json,
                       created_at, updated_at
-                  ) VALUES (?, 'filter-user', 'movies', ?, ?, '{}', ?,
+                  ) VALUES (?, 'filter-user', 'movies', ?, ?, '{}',
                             '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')";
-    for (id, name, is_default) in [("one", "Alpha", 1), ("two", "Bravo", 0)] {
+    for (id, name) in [("one", "Alpha"), ("two", "Bravo")] {
         sqlx::query(insert)
             .bind(id)
             .bind(name)
             .bind(name.to_lowercase())
-            .bind(is_default)
             .execute(&pool)
             .await
             .expect("save a filter");
     }
     assert!(
         sqlx::query(insert)
-            .bind("three")
-            .bind("Charlie")
-            .bind("charlie")
-            .bind(1)
-            .execute(&pool)
-            .await
-            .is_err(),
-        "a scope keeps at most one default"
-    );
-    assert!(
-        sqlx::query(insert)
             .bind("four")
             .bind("ALPHA")
             .bind("alpha")
-            .bind(0)
             .execute(&pool)
             .await
             .is_err(),
         "names are unique per user and scope"
     );
 
-    sqlx::query("DELETE FROM users WHERE id = 'filter-user'")
-        .execute(&pool)
-        .await
-        .expect("delete the user");
-    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_saved_filters")
-        .fetch_one(&pool)
-        .await
-        .expect("count saved filters");
-    assert_eq!(remaining, 0, "saved filters go with their user");
-}
-
-#[test]
-fn migration_0382_is_registered_for_sqlite_and_postgres() {
-    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir
-        .parent()
-        .and_then(std::path::Path::parent)
-        .expect("crate should live under repo/crates");
-    let manifest =
-        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
-            .expect("migration manifest should load");
-    for file in [
-        "migrations/0382_user_saved_filters.sql",
-        "postgres/migrations/0382_user_saved_filters.sql",
-    ] {
-        assert!(
-            manifest.contains(&format!("file = \"{file}\"")),
-            "{file} should be registered"
-        );
-        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
-            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
-        assert!(sql.contains("CREATE TABLE user_saved_filters"), "{file}");
-        assert!(sql.contains("ON DELETE CASCADE"), "{file}");
-        assert!(sql.contains("restore_last_catalog_filters"), "{file}");
-    }
-}
-
-#[tokio::test]
-async fn migration_0383_moves_each_default_to_its_own_row() {
-    let directory = tempfile::tempdir().expect("synthetic schema fixture");
-    let db = directory.path().join("saved-filter-defaults-0383.db");
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
-        .await
-        .expect("migration test database should open");
-    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(382), true)
-        .await
-        .expect("0382 fixture schema should install");
-    sqlx::query("PRAGMA foreign_keys = ON")
-        .execute(&pool)
-        .await
-        .expect("enforce foreign keys");
-    sqlx::query(
-        "INSERT INTO users (id, username, status, created_at, updated_at)
-         VALUES ('filter-user', 'filter-user', 'active',
-                 '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
-    )
-    .execute(&pool)
-    .await
-    .expect("seed a user");
-    let insert = "INSERT INTO user_saved_filters (
-                      id, user_id, scope, name, name_key, conditions_json, is_default,
-                      created_at, updated_at
-                  ) VALUES (?, 'filter-user', ?, ?, ?, '{}', ?,
-                            '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')";
-    for (id, scope, name, is_default) in [
-        ("one", "movies", "Alpha", 1),
-        ("two", "movies", "Bravo", 0),
-        ("three", "wanted", "Charlie", 1),
-    ] {
-        sqlx::query(insert)
-            .bind(id)
-            .bind(scope)
-            .bind(name)
-            .bind(name.to_lowercase())
-            .bind(is_default)
+    // One default per page, replaced in place; a filter saved on Movies may
+    // be the Wanted default too.
+    let set_default = "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
+         VALUES ('filter-user', ?, ?)
+         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id";
+    for (surface, filter) in [("movies", "one"), ("wanted", "one"), ("wanted", "two")] {
+        sqlx::query(set_default)
+            .bind(surface)
+            .bind(filter)
             .execute(&pool)
             .await
-            .expect("save a filter");
+            .expect("set a default");
     }
-
-    sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0383_user_saved_filter_defaults.sql"
-    ))
-    .execute(&pool)
-    .await
-    .expect("0383 should apply");
-
     let defaults: Vec<(String, String)> = sqlx::query_as(
         "SELECT surface, saved_filter_id FROM user_saved_filter_defaults ORDER BY surface",
     )
@@ -8282,19 +8200,9 @@ async fn migration_0383_moves_each_default_to_its_own_row() {
         defaults,
         vec![
             ("movies".to_string(), "one".to_string()),
-            ("wanted".to_string(), "three".to_string())
+            ("wanted".to_string(), "two".to_string())
         ]
     );
-
-    // A filter saved on Movies may now be the Wanted default too.
-    sqlx::query(
-        "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
-         VALUES ('filter-user', 'wanted', 'two')
-         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id",
-    )
-    .execute(&pool)
-    .await
-    .expect("replace the Wanted default");
     sqlx::query("DELETE FROM user_saved_filters WHERE id = 'two'")
         .execute(&pool)
         .await
@@ -8309,54 +8217,20 @@ async fn migration_0383_moves_each_default_to_its_own_row() {
         .execute(&pool)
         .await
         .expect("delete the user");
-    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_saved_filter_defaults")
-        .fetch_one(&pool)
-        .await
-        .expect("count defaults");
-    assert_eq!(remaining, 0, "defaults go with their user");
-}
-
-#[test]
-fn migration_0383_is_registered_for_sqlite_and_postgres() {
-    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_root = manifest_dir
-        .parent()
-        .and_then(std::path::Path::parent)
-        .expect("crate should live under repo/crates");
-    let manifest =
-        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
-            .expect("migration manifest should load");
-    for file in [
-        "migrations/0383_user_saved_filter_defaults.sql",
-        "postgres/migrations/0383_user_saved_filter_defaults.sql",
-    ] {
-        assert!(
-            manifest.contains(&format!("file = \"{file}\"")),
-            "{file} should be registered"
-        );
-        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
-            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
-        assert!(
-            sql.contains("CREATE TABLE user_saved_filter_defaults"),
-            "{file}"
-        );
-        assert!(sql.contains("PRIMARY KEY (user_id, surface)"), "{file}");
-        assert!(sql.contains("DROP COLUMN is_default"), "{file}");
+    for table in ["user_saved_filters", "user_saved_filter_defaults"] {
+        let remaining: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&pool)
+                .await
+                .expect("count rows");
+        assert_eq!(remaining, 0, "{table} rows go with their user");
     }
 }
 
 #[tokio::test]
-async fn migration_0402_media_file_sources_follow_their_media_file() {
+async fn migration_0377_media_file_sources_follow_their_media_file() {
     let directory = tempfile::tempdir().expect("synthetic schema fixture");
-    let db = directory.path().join("media-file-sources-0402.db");
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
-        .await
-        .expect("migration test database should open");
-    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(401), true)
-        .await
-        .expect("0401 fixture schema should install");
+    let pool = pool_at_release_0_23_3(&directory, "media-file-sources-0377.db").await;
     // The media file stands alone; only the source's own key is under test.
     sqlx::query("PRAGMA foreign_keys = OFF")
         .execute(&pool)
@@ -8370,12 +8244,10 @@ async fn migration_0402_media_file_sources_follow_their_media_file() {
     .execute(&pool)
     .await
     .expect("seed a media file");
-    sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0402_media_file_sources.sql"
-    ))
-    .execute(&pool)
-    .await
-    .expect("0402 should apply");
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&pool)
         .await
@@ -8419,7 +8291,7 @@ async fn migration_0402_media_file_sources_follow_their_media_file() {
 }
 
 #[test]
-fn migration_0402_is_registered_for_sqlite_and_postgres() {
+fn migration_0377_is_registered_for_sqlite_and_postgres() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo_root = manifest_dir
         .parent()
@@ -8429,8 +8301,8 @@ fn migration_0402_is_registered_for_sqlite_and_postgres() {
         std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
             .expect("migration manifest should load");
     for file in [
-        "migrations/0402_media_file_sources.sql",
-        "postgres/migrations/0402_media_file_sources.sql",
+        "migrations/0377_release_0_23_4.sql",
+        "postgres/migrations/0377_release_0_23_4.sql",
     ] {
         assert!(
             manifest.contains(&format!("file = \"{file}\"")),
@@ -8438,10 +8310,17 @@ fn migration_0402_is_registered_for_sqlite_and_postgres() {
         );
         let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
             .unwrap_or_else(|error| panic!("{file} should load: {error}"));
-        assert!(sql.contains("CREATE TABLE media_file_sources"), "{file}");
-        assert!(
-            sql.contains("REFERENCES media_files(id) ON DELETE CASCADE"),
-            "{file}"
-        );
+        for expected in [
+            "CREATE TABLE user_saved_filters",
+            "ON DELETE CASCADE",
+            "restore_last_catalog_filters",
+            "CREATE TABLE user_saved_filter_defaults",
+            "PRIMARY KEY (user_id, surface)",
+            "DROP COLUMN is_default",
+            "CREATE TABLE media_file_sources",
+            "REFERENCES media_files(id) ON DELETE CASCADE",
+        ] {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
     }
 }
