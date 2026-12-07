@@ -546,8 +546,6 @@ impl AppUseCase {
         Ok(probe)
     }
 
-    /// The last probe of each of these SSH hosts that has one, by host id.
-    /// One read serves the whole list.
     /// Why each listed host cannot open a forward for reading a source over
     /// its SSH connection, while that stands. Such a host runs only jobs
     /// whose source is mapped on it. Read from this Scryer's memory of its
@@ -569,6 +567,8 @@ impl AppUseCase {
             .collect())
     }
 
+    /// The last probe of each of these SSH hosts that has one, by host id.
+    /// One read serves the whole list.
     pub async fn transcode_ssh_host_probes(
         &self,
         actor: &User,
