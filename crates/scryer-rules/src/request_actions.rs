@@ -911,6 +911,7 @@ pub fn request_builder_schema() -> RuleBuilderSchema {
                 destructive: spec.destructive,
                 variants: spec.variants,
                 conflicts_with: spec.conflicts_with.unwrap_or_default().to_vec(),
+                choice: None,
             })
             .collect(),
         output_rules: vec![

@@ -62,14 +62,25 @@ pub enum LifecycleActionHead {
     DeleteEpisodeFiles,
     FetchEpisodeSubtitles,
     NotifyEpisode,
+    TranscodeKeep,
+    TranscodeReplace,
+    TranscodeSeasonKeep,
+    TranscodeSeasonReplace,
+    TranscodeEpisodeKeep,
+    TranscodeEpisodeReplace,
 }
+
+/// The rule names a transcode head would have without its `_keep` or
+/// `_replace` choice. They are refused rather than read as a default.
+pub const TRANSCODE_HEADS_WITHOUT_CHOICE: [&str; 3] =
+    ["transcode", "transcode_season", "transcode_episode"];
 
 /// The longest `notify` message, in bytes.
 pub const MAX_NOTIFY_LEN: usize = 500;
 
 impl LifecycleActionHead {
     /// Every action head, in the order the wrapper projects them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 28] = [
         Self::Unmonitor,
         Self::DeleteFiles,
         Self::DeleteTitle,
@@ -92,12 +103,18 @@ impl LifecycleActionHead {
         Self::DeleteEpisodeFiles,
         Self::FetchEpisodeSubtitles,
         Self::NotifyEpisode,
+        Self::TranscodeKeep,
+        Self::TranscodeReplace,
+        Self::TranscodeSeasonKeep,
+        Self::TranscodeSeasonReplace,
+        Self::TranscodeEpisodeKeep,
+        Self::TranscodeEpisodeReplace,
     ];
 
     /// Every action head, in the order the host applies them. A season or
     /// episode head follows the title head it narrows. The builder offers
     /// them in this order too.
-    pub const EXECUTION_ORDER: [Self; 22] = [
+    pub const EXECUTION_ORDER: [Self; 28] = [
         Self::AddTags,
         Self::RemoveTags,
         Self::SetQualityProfile,
@@ -110,6 +127,12 @@ impl LifecycleActionHead {
         Self::FetchEpisodeSubtitles,
         Self::MoveToLibrary,
         Self::MoveToRoot,
+        Self::TranscodeKeep,
+        Self::TranscodeSeasonKeep,
+        Self::TranscodeEpisodeKeep,
+        Self::TranscodeReplace,
+        Self::TranscodeSeasonReplace,
+        Self::TranscodeEpisodeReplace,
         Self::Unmonitor,
         Self::UnmonitorSeason,
         Self::UnmonitorEpisode,
@@ -147,6 +170,12 @@ impl LifecycleActionHead {
             Self::DeleteEpisodeFiles => "delete_episode_files",
             Self::FetchEpisodeSubtitles => "fetch_episode_subtitles",
             Self::NotifyEpisode => "notify_episode",
+            Self::TranscodeKeep => "transcode_keep",
+            Self::TranscodeReplace => "transcode_replace",
+            Self::TranscodeSeasonKeep => "transcode_season_keep",
+            Self::TranscodeSeasonReplace => "transcode_season_replace",
+            Self::TranscodeEpisodeKeep => "transcode_episode_keep",
+            Self::TranscodeEpisodeReplace => "transcode_episode_replace",
         }
     }
 
@@ -161,12 +190,16 @@ impl LifecycleActionHead {
             | Self::UnmonitorSeason
             | Self::DeleteSeasonFiles
             | Self::FetchSeasonSubtitles
-            | Self::NotifySeason => LifecycleSubjectKind::Season,
+            | Self::NotifySeason
+            | Self::TranscodeSeasonKeep
+            | Self::TranscodeSeasonReplace => LifecycleSubjectKind::Season,
             Self::MonitorEpisode
             | Self::UnmonitorEpisode
             | Self::DeleteEpisodeFiles
             | Self::FetchEpisodeSubtitles
-            | Self::NotifyEpisode => LifecycleSubjectKind::Episode,
+            | Self::NotifyEpisode
+            | Self::TranscodeEpisodeKeep
+            | Self::TranscodeEpisodeReplace => LifecycleSubjectKind::Episode,
             _ => LifecycleSubjectKind::Title,
         }
     }
@@ -181,6 +214,8 @@ impl LifecycleActionHead {
             Self::DeleteSeasonFiles | Self::DeleteEpisodeFiles => Self::DeleteFiles,
             Self::FetchSeasonSubtitles | Self::FetchEpisodeSubtitles => Self::FetchSubtitles,
             Self::NotifySeason | Self::NotifyEpisode => Self::Notify,
+            Self::TranscodeSeasonKeep | Self::TranscodeEpisodeKeep => Self::TranscodeKeep,
+            Self::TranscodeSeasonReplace | Self::TranscodeEpisodeReplace => Self::TranscodeReplace,
             other => other,
         }
     }
@@ -208,7 +243,18 @@ impl LifecycleActionHead {
                 | Self::Notify
                 | Self::NotifySeason
                 | Self::NotifyEpisode
+                | Self::TranscodeKeep
+                | Self::TranscodeReplace
+                | Self::TranscodeSeasonKeep
+                | Self::TranscodeSeasonReplace
+                | Self::TranscodeEpisodeKeep
+                | Self::TranscodeEpisodeReplace
         )
+    }
+
+    /// Whether the head is a transcode head, of either choice, at any level.
+    pub const fn is_transcode(self) -> bool {
+        matches!(self.base(), Self::TranscodeKeep | Self::TranscodeReplace)
     }
 
     /// Whether the head acts on one quality profile's files of a title rather
@@ -218,11 +264,18 @@ impl LifecycleActionHead {
     pub const fn acts_per_quality_profile(self) -> bool {
         matches!(
             self.base(),
-            Self::DeleteFiles | Self::Search | Self::SetQualityProfile | Self::FetchSubtitles
+            Self::DeleteFiles
+                | Self::Search
+                | Self::SetQualityProfile
+                | Self::FetchSubtitles
+                | Self::TranscodeKeep
+                | Self::TranscodeReplace
         )
     }
 
-    /// Whether the head removes media.
+    /// Whether the head removes media. A `_replace` transcode head counts: the
+    /// original file goes once its transcode is placed, so the rule is capped,
+    /// armed and held during playback like a delete rule.
     pub const fn is_destructive(self) -> bool {
         matches!(
             self,
@@ -230,6 +283,9 @@ impl LifecycleActionHead {
                 | Self::DeleteTitle
                 | Self::DeleteSeasonFiles
                 | Self::DeleteEpisodeFiles
+                | Self::TranscodeReplace
+                | Self::TranscodeSeasonReplace
+                | Self::TranscodeEpisodeReplace
         )
     }
 
@@ -263,6 +319,13 @@ impl LifecycleActionHead {
                 Self::DeleteEpisodeFiles,
                 Self::DeleteTitle,
             ],
+            // Keeping the original at one level while replacing it at another
+            // disagrees about the files both levels cover.
+            Self::TranscodeKeep | Self::TranscodeSeasonKeep | Self::TranscodeEpisodeKeep => &[
+                Self::TranscodeReplace,
+                Self::TranscodeSeasonReplace,
+                Self::TranscodeEpisodeReplace,
+            ],
             _ => &[],
         }
     }
@@ -291,6 +354,7 @@ impl LifecycleActionHead {
             Self::MoveToLibrary => "\"Movies\"",
             Self::MoveToRoot => "\"/media/movies\"",
             Self::Notify => "\"Archived to cold storage\"",
+            Self::TranscodeKeep | Self::TranscodeReplace => "\"HEVC archive\"",
             _ => "[\"stale\"]",
         }
     }
@@ -342,6 +406,14 @@ pub struct LifecycleActions {
     pub move_to_root: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notify: Option<String>,
+    /// The transcode profile to encode the subject's files with, keeping
+    /// each original.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transcode_keep: Option<String>,
+    /// The transcode profile to encode the subject's files with, replacing
+    /// each original once its transcode is placed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transcode_replace: Option<String>,
 }
 
 impl LifecycleActions {
@@ -358,6 +430,8 @@ impl LifecycleActions {
             search: self.search,
             set_quality_profile: self.set_quality_profile.take(),
             fetch_subtitles: self.fetch_subtitles,
+            transcode_keep: self.transcode_keep.take(),
+            transcode_replace: self.transcode_replace.take(),
             ..Self::default()
         };
     }
@@ -368,11 +442,37 @@ impl LifecycleActions {
         self.search = false;
         self.set_quality_profile = None;
         self.fetch_subtitles = false;
+        self.transcode_keep = None;
+        self.transcode_replace = None;
     }
 
-    /// True when the rule decided to delete files or the whole title.
+    /// True when the rule decided to delete files or the whole title, or to
+    /// replace files with their transcodes.
     pub fn defines_destructive_action(&self) -> bool {
-        self.delete_files || self.delete_title
+        self.delete_files || self.delete_title || self.transcode_replace.is_some()
+    }
+
+    /// Drop a transcode the same decision supersedes: a delete or a move
+    /// decided for the subject wins over transcoding its files.
+    pub fn drop_superseded_transcode(&mut self) {
+        if self.delete_files
+            || self.delete_title
+            || self.move_to_library.is_some()
+            || self.move_to_root.is_some()
+        {
+            self.transcode_keep = None;
+            self.transcode_replace = None;
+        }
+    }
+
+    /// The transcode the decision asks for, as the profile name and whether
+    /// the original is replaced.
+    pub fn transcode(&self) -> Option<(&str, bool)> {
+        match (&self.transcode_keep, &self.transcode_replace) {
+            (Some(profile), None) => Some((profile.as_str(), false)),
+            (None, Some(profile)) => Some((profile.as_str(), true)),
+            _ => None,
+        }
     }
 
     /// The heads that fired, in wrapper order.
@@ -392,6 +492,8 @@ impl LifecycleActions {
                 LifecycleActionHead::MoveToLibrary => self.move_to_library.is_some(),
                 LifecycleActionHead::MoveToRoot => self.move_to_root.is_some(),
                 LifecycleActionHead::Notify => self.notify.is_some(),
+                LifecycleActionHead::TranscodeKeep => self.transcode_keep.is_some(),
+                LifecycleActionHead::TranscodeReplace => self.transcode_replace.is_some(),
                 // Decoded actions hold title heads only: a season or episode
                 // head is decoded into the title head it narrows.
                 _ => false,
@@ -468,7 +570,7 @@ pub(crate) fn decode_actions(
         decode_tag_list(&value[name], name)
     };
 
-    Ok(LifecycleActions {
+    let mut actions = LifecycleActions {
         unmonitor: flag(LifecycleActionHead::Unmonitor)?,
         delete_files: flag(LifecycleActionHead::DeleteFiles)?,
         delete_title: flag(LifecycleActionHead::DeleteTitle)?,
@@ -481,7 +583,11 @@ pub(crate) fn decode_actions(
         move_to_library: string(LifecycleActionHead::MoveToLibrary)?,
         move_to_root: string(LifecycleActionHead::MoveToRoot)?,
         notify: string(LifecycleActionHead::Notify)?,
-    })
+        transcode_keep: string(LifecycleActionHead::TranscodeKeep)?,
+        transcode_replace: string(LifecycleActionHead::TranscodeReplace)?,
+    };
+    actions.drop_superseded_transcode();
+    Ok(actions)
 }
 
 // ── Host helper module ──────────────────────────────────────────────────────
@@ -593,6 +699,9 @@ pub struct LifecycleActionScan {
     /// Every message written for `notify`, `notify_season` or
     /// `notify_episode`, in source order.
     pub notifications: Vec<LifecycleActionLiteral>,
+    /// Every transcode profile name written for a transcode head, at any
+    /// level and of either choice, in source order.
+    pub transcode_profiles: Vec<LifecycleActionLiteral>,
     /// Conditions that refuse the rule.
     pub errors: Vec<LifecycleActionScanIssue>,
     /// Conditions worth telling the author about that do not refuse the rule.
@@ -621,6 +730,7 @@ impl LifecycleActionScan {
             LifecycleActionHead::Notify
             | LifecycleActionHead::NotifySeason
             | LifecycleActionHead::NotifyEpisode => &mut self.notifications,
+            head if head.is_transcode() => &mut self.transcode_profiles,
             _ => &mut self.remove_tags,
         }
     }
@@ -871,6 +981,18 @@ pub(crate) fn scan_module(module: &Module) -> LifecycleActionScan {
             scan.errors.push(helper_redefined(name, at));
             continue;
         }
+        if TRANSCODE_HEADS_WITHOUT_CHOICE.contains(&name) {
+            scan.errors.push(issue(
+                diagnostic_codes::RULE_TRANSCODE_CHOICE_REQUIRED,
+                name,
+                format!(
+                    "'{name}' does not say what becomes of the original file; write \
+                     '{name}_keep' to keep it or '{name}_replace' to replace it"
+                ),
+                at,
+            ));
+            continue;
+        }
 
         let Some(head) = LifecycleActionHead::from_rule_name(name) else {
             continue;
@@ -920,10 +1042,13 @@ pub(crate) fn scan_module(module: &Module) -> LifecycleActionScan {
     scan.errors.extend(protected_with_targets(module));
     let level_errors = level_read_errors(module, &scan);
     scan.errors.extend(level_errors);
+    let transcode_errors = transcode_choice_errors(&scan);
+    scan.errors.extend(transcode_errors);
 
     let referenced = referenced_names(module);
     for (name, at) in defined {
         if LifecycleActionHead::from_rule_name(&name).is_some()
+            || TRANSCODE_HEADS_WITHOUT_CHOICE.contains(&name.as_str())
             || CONTRACT_RULE_NAMES.contains(&name.as_str())
             || HOST_HELPER_NAMES.contains(&name.as_str())
             || referenced.contains(&name)
@@ -942,6 +1067,50 @@ pub(crate) fn scan_module(module: &Module) -> LifecycleActionScan {
     }
 
     scan
+}
+
+/// Refuse each level where the source defines both the `_keep` and the
+/// `_replace` transcode head. The error points at whichever is written later.
+fn transcode_choice_errors(scan: &LifecycleActionScan) -> Vec<LifecycleActionScanIssue> {
+    [
+        (
+            LifecycleActionHead::TranscodeKeep,
+            LifecycleActionHead::TranscodeReplace,
+        ),
+        (
+            LifecycleActionHead::TranscodeSeasonKeep,
+            LifecycleActionHead::TranscodeSeasonReplace,
+        ),
+        (
+            LifecycleActionHead::TranscodeEpisodeKeep,
+            LifecycleActionHead::TranscodeEpisodeReplace,
+        ),
+    ]
+    .into_iter()
+    .filter(|(keep, replace)| {
+        scan.defined_heads.contains(keep) && scan.defined_heads.contains(replace)
+    })
+    .map(|(keep, replace)| {
+        let keep_at = scan.head_positions.get(&keep).copied().unwrap_or((1, 1));
+        let replace_at = scan.head_positions.get(&replace).copied().unwrap_or((1, 1));
+        let (later, at) = if replace_at >= keep_at {
+            (replace, replace_at)
+        } else {
+            (keep, keep_at)
+        };
+        issue(
+            diagnostic_codes::RULE_TRANSCODE_KEEP_AND_REPLACE,
+            later.rule_name(),
+            format!(
+                "'{}' and '{}' are both defined; a rule either keeps the original file or \
+                 replaces it, so define only one of them",
+                keep.rule_name(),
+                replace.rule_name()
+            ),
+            at,
+        )
+    })
+    .collect()
 }
 
 /// Read one definition of a value head: record its literals, or refuse it.

@@ -14,6 +14,8 @@
         "FETCH_SUBTITLES",
         "MOVE_TO_LIBRARY",
         "MOVE_TO_ROOT",
+        "TRANSCODE_KEEP",
+        "TRANSCODE_REPLACE",
         "UNMONITOR",
         "DELETE_FILES",
         "DELETE_TITLE",
@@ -27,6 +29,8 @@
       "outputs": [
         "MONITOR_SEASON",
         "FETCH_SEASON_SUBTITLES",
+        "TRANSCODE_SEASON_KEEP",
+        "TRANSCODE_SEASON_REPLACE",
         "UNMONITOR_SEASON",
         "DELETE_SEASON_FILES",
         "NOTIFY_SEASON"
@@ -39,6 +43,8 @@
       "outputs": [
         "MONITOR_EPISODE",
         "FETCH_EPISODE_SUBTITLES",
+        "TRANSCODE_EPISODE_KEEP",
+        "TRANSCODE_EPISODE_REPLACE",
         "UNMONITOR_EPISODE",
         "DELETE_EPISODE_FILES",
         "NOTIFY_EPISODE"
@@ -300,6 +306,154 @@
         "DELETE_EPISODE_FILES",
         "DELETE_TITLE"
       ]
+    },
+    {
+      "id": "TRANSCODE_KEEP",
+      "head": "transcode_keep",
+      "labelKey": "ruleOutput.lifecycle.transcode_keep",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": false,
+      "variants": null,
+      "conflictsWith": [
+        "TRANSCODE_REPLACE",
+        "TRANSCODE_SEASON_REPLACE",
+        "TRANSCODE_EPISODE_REPLACE"
+      ],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.keep"
+      }
+    },
+    {
+      "id": "TRANSCODE_SEASON_KEEP",
+      "head": "transcode_season_keep",
+      "labelKey": "ruleOutput.lifecycle.transcode_season_keep",
+      "actionLabelKey": "ruleOutput.lifecycle.transcode_keep",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": false,
+      "variants": null,
+      "conflictsWith": [
+        "TRANSCODE_REPLACE",
+        "TRANSCODE_SEASON_REPLACE",
+        "TRANSCODE_EPISODE_REPLACE"
+      ],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.keep"
+      }
+    },
+    {
+      "id": "TRANSCODE_EPISODE_KEEP",
+      "head": "transcode_episode_keep",
+      "labelKey": "ruleOutput.lifecycle.transcode_episode_keep",
+      "actionLabelKey": "ruleOutput.lifecycle.transcode_keep",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": false,
+      "variants": null,
+      "conflictsWith": [
+        "TRANSCODE_REPLACE",
+        "TRANSCODE_SEASON_REPLACE",
+        "TRANSCODE_EPISODE_REPLACE"
+      ],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.keep"
+      }
+    },
+    {
+      "id": "TRANSCODE_REPLACE",
+      "head": "transcode_replace",
+      "labelKey": "ruleOutput.lifecycle.transcode_replace",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": true,
+      "variants": null,
+      "conflictsWith": [],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.replace"
+      }
+    },
+    {
+      "id": "TRANSCODE_SEASON_REPLACE",
+      "head": "transcode_season_replace",
+      "labelKey": "ruleOutput.lifecycle.transcode_season_replace",
+      "actionLabelKey": "ruleOutput.lifecycle.transcode_replace",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": true,
+      "variants": null,
+      "conflictsWith": [],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.replace"
+      }
+    },
+    {
+      "id": "TRANSCODE_EPISODE_REPLACE",
+      "head": "transcode_episode_replace",
+      "labelKey": "ruleOutput.lifecycle.transcode_episode_replace",
+      "actionLabelKey": "ruleOutput.lifecycle.transcode_replace",
+      "helpKey": null,
+      "valueKind": "CHOICE",
+      "options": "transcodeProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": null,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := {value} if {helper}",
+      "perItem": false,
+      "destructive": true,
+      "variants": null,
+      "conflictsWith": [],
+      "choice": {
+        "actionLabelKey": "ruleOutput.lifecycle.transcode",
+        "labelKey": "ruleOutput.lifecycle.transcode.replace"
+      }
     },
     {
       "id": "UNMONITOR",

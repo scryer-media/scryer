@@ -2044,6 +2044,12 @@ mod tests {
              \t\"delete_episode_files\": object.get(data.scryer.lifecycle.user.rule_1, \"delete_episode_files\", false),\n\
              \t\"fetch_episode_subtitles\": object.get(data.scryer.lifecycle.user.rule_1, \"fetch_episode_subtitles\", false),\n\
              \t\"notify_episode\": object.get(data.scryer.lifecycle.user.rule_1, \"notify_episode\", null),\n\
+             \t\"transcode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_keep\", null),\n\
+             \t\"transcode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_replace\", null),\n\
+             \t\"transcode_season_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_keep\", null),\n\
+             \t\"transcode_season_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_replace\", null),\n\
+             \t\"transcode_episode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_keep\", null),\n\
+             \t\"transcode_episode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_replace\", null),\n\
              }\n"
         );
         assert_eq!(
