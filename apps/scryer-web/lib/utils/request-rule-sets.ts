@@ -74,6 +74,12 @@ export const REQUEST_SHAPING_MONITOR_TYPES = [
   ...defaultMonitorTypesForFacet("SERIES"),
 ] as const;
 
+/// A monitoring value as `input.request.monitor_type` reports it: lower case
+/// with the underscores removed.
+export function requestMonitorTypeFactValue(value: string): string {
+  return value.toLowerCase().replaceAll("_", "");
+}
+
 /// Translation key for a monitoring value, or null for one this build does
 /// not know.
 export function requestMonitorTypeLabelKey(value: string): string | null {

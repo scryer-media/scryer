@@ -464,7 +464,8 @@
         {
           "field": "original_country",
           "type": "string?",
-          "descKey": "settings.refCtxOriginalCountry"
+          "descKey": "settings.refCtxOriginalCountry",
+          "values": ["AR", "AU", "BE", "BR", "CA", "CH", "CN", "DE", "DK", "ES", "FI", "FR", "GB", "HK", "IE", "IN", "IT", "JP", "KR", "MX", "NL", "NO", "NZ", "PH", "PL", "PT", "RU", "SE", "TH", "TR", "TW", "US"]
         },
         {
           "field": "inferred_original_audio_language",

@@ -406,3 +406,22 @@ test("an approval sends no quality profile choice until its switches load", () =
   );
   assert.equal(updatedApprovalProfileChoice(toggled, "request-2", []), toggled);
 });
+
+test("monitoring values are spelled the way the request fact reports them", async () => {
+  const { requestMonitorTypeFactValue, REQUEST_SHAPING_MONITOR_TYPES } =
+    await import("./request-rule-sets.ts");
+  assert.deepEqual(
+    REQUEST_SHAPING_MONITOR_TYPES.map(requestMonitorTypeFactValue),
+    [
+      "monitored",
+      "unmonitored",
+      "futureepisodes",
+      "missingandfutureepisodes",
+      "allepisodes",
+      "firstseason",
+      "pilot",
+      "allseasonpilots",
+      "none",
+    ],
+  );
+});
