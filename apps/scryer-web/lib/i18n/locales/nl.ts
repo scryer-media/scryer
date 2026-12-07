@@ -15272,6 +15272,8 @@ const nl: LocaleDictionary = {
   "transcoding.expert.scaler": "Schaler",
   "transcoding.expert.encoderParams": "Encoderparameters",
   "transcoding.expert.extraArgs": "Extra ffmpeg-argumenten",
+  "transcoding.expert.maxBitrateKbps": "Maximale bitrate (kbps)",
+  "transcoding.expert.bufferKbits": "Ratebuffer (kbit)",
   "transcoding.expert.deinterlace": "Deïnterliniëren",
   "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
   "transcoding.expert.vbr": "VBR-modus",
@@ -15313,6 +15315,10 @@ const nl: LocaleDictionary = {
     "Dit kwaliteitsprofiel bestaat niet meer.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Sla dit kwaliteitsprofiel op voordat je er een transcodeerprofiel voor kiest.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Een ratebuffer heeft een maximale bitrate nodig.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "De encoder kan deze maximale bitrate niet aanhouden. x265, libaom-av1 en NVENC houden die aan met een buffer; SVT-AV1 alleen zonder buffer.",
   "transcoding.refusal.originalNotChosen":
     "Kies of het originele bestand behouden of verwijderd wordt.",
   "transcoding.refusal.settingNotAtLevel":

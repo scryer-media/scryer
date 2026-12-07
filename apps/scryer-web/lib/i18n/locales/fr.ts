@@ -15483,6 +15483,8 @@ const fr: LocaleDictionary = {
   "transcoding.expert.scaler": "Mise à l’échelle",
   "transcoding.expert.encoderParams": "Paramètres de l’encodeur",
   "transcoding.expert.extraArgs": "Arguments ffmpeg supplémentaires",
+  "transcoding.expert.maxBitrateKbps": "Débit maximal (kbps)",
+  "transcoding.expert.bufferKbits": "Tampon de débit (kbit)",
   "transcoding.expert.deinterlace": "Désentrelacer",
   "transcoding.expert.bitrateKbps": "Débit (kbps)",
   "transcoding.expert.vbr": "Mode VBR",
@@ -15526,6 +15528,10 @@ const fr: LocaleDictionary = {
     "Ce profil de qualité n’existe plus.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Enregistrez ce profil de qualité avant de lui choisir un profil de transcodage.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Un tampon de débit nécessite un débit maximal.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "L’encodeur ne peut pas respecter ce débit maximal. x265, libaom-av1 et NVENC le respectent avec un tampon ; SVT-AV1 seulement sans tampon.",
   "transcoding.refusal.originalNotChosen":
     "Choisissez si le fichier d’origine est conservé ou supprimé.",
   "transcoding.refusal.settingNotAtLevel":

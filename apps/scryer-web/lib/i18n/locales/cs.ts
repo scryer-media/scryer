@@ -14948,6 +14948,8 @@ const cs: LocaleDictionary = {
   "transcoding.expert.scaler": "Škálovač",
   "transcoding.expert.encoderParams": "Parametry kodéru",
   "transcoding.expert.extraArgs": "Další argumenty ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Maximální datový tok (kbps)",
+  "transcoding.expert.bufferKbits": "Vyrovnávací paměť toku (kbit)",
   "transcoding.expert.deinterlace": "Odstranit prokládání",
   "transcoding.expert.bitrateKbps": "Datový tok (kbps)",
   "transcoding.expert.vbr": "Režim VBR",
@@ -14989,6 +14991,10 @@ const cs: LocaleDictionary = {
     "Tento profil kvality již neexistuje.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Před výběrem profilu překódování tento profil kvality uložte.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Vyrovnávací paměť toku vyžaduje maximální datový tok.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "Kodér tento maximální datový tok nedokáže dodržet. x265, libaom-av1 a NVENC jej dodrží s vyrovnávací pamětí, SVT-AV1 jen bez ní.",
   "transcoding.refusal.originalNotChosen":
     "Zvolte, zda se původní soubor ponechá, nebo smaže.",
   "transcoding.refusal.settingNotAtLevel":

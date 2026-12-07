@@ -13623,6 +13623,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.scaler": "缩放器",
   "transcoding.expert.encoderParams": "编码器参数",
   "transcoding.expert.extraArgs": "额外 ffmpeg 参数",
+  "transcoding.expert.maxBitrateKbps": "最大码率（kbps）",
+  "transcoding.expert.bufferKbits": "码率缓冲区（kbit）",
   "transcoding.expert.deinterlace": "去隔行",
   "transcoding.expert.bitrateKbps": "码率（kbps）",
   "transcoding.expert.vbr": "VBR 模式",
@@ -13656,6 +13658,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
   "transcoding.refusal.qualityProfileNotSaved":
     "请先保存此质量配置，再为它选择转码配置。",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "码率缓冲区需要设置最大码率。",
+  "transcoding.refusal.rateCapNotHonoured":
+    "该编码器无法遵守此最大码率。x265、libaom-av1 和 NVENC 需配合缓冲区遵守；SVT-AV1 仅在不设缓冲区时遵守。",
   "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
   "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
   "transcoding.refusal.settingRequired": "{{field}} 为必填项。",

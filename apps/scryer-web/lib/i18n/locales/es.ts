@@ -15415,6 +15415,8 @@ const es: LocaleDictionary = {
   "transcoding.expert.scaler": "Escalador",
   "transcoding.expert.encoderParams": "Parámetros del codificador",
   "transcoding.expert.extraArgs": "Argumentos extra de ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Tasa de bits máxima (kbps)",
+  "transcoding.expert.bufferKbits": "Búfer de tasa (kbit)",
   "transcoding.expert.deinterlace": "Desentrelazar",
   "transcoding.expert.bitrateKbps": "Tasa de bits (kbps)",
   "transcoding.expert.vbr": "Modo VBR",
@@ -15458,6 +15460,10 @@ const es: LocaleDictionary = {
     "Este perfil de calidad ya no existe.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Guarda este perfil de calidad antes de elegirle un perfil de transcodificación.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Un búfer de tasa necesita una tasa de bits máxima.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "El codificador no puede respetar esta tasa de bits máxima. x265, libaom-av1 y NVENC la respetan con un búfer; SVT-AV1, solo sin búfer.",
   "transcoding.refusal.originalNotChosen":
     "Elige si el archivo original se conserva o se elimina.",
   "transcoding.refusal.settingNotAtLevel":

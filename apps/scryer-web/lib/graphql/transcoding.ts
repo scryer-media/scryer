@@ -36,6 +36,8 @@ export type FfmpegVideoSettings = {
   deinterlace: boolean;
   encoderParams: string | null;
   extraArgs: string | null;
+  maxBitrateKbps: number | null;
+  bufferKbits: number | null;
 };
 
 export type FfmpegAudioSettings = {
@@ -322,7 +324,7 @@ const PROFILE_FIELDS = `
       format resolution qualityPreset qualityScale hdr bitDepth effort hardware
       ffmpeg {
         encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
-        scaler deinterlace encoderParams extraArgs
+        scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
       }
       rav1E {
         speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune

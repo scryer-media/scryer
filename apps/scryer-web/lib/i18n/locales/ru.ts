@@ -15297,6 +15297,8 @@ const ru: LocaleDictionary = {
   "transcoding.expert.scaler": "Масштабатор",
   "transcoding.expert.encoderParams": "Параметры кодировщика",
   "transcoding.expert.extraArgs": "Дополнительные аргументы ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Максимальный битрейт (кбит/с)",
+  "transcoding.expert.bufferKbits": "Буфер битрейта (кбит)",
   "transcoding.expert.deinterlace": "Деинтерлейсинг",
   "transcoding.expert.bitrateKbps": "Битрейт (кбит/с)",
   "transcoding.expert.vbr": "Режим VBR",
@@ -15338,6 +15340,10 @@ const ru: LocaleDictionary = {
     "Этот профиль качества больше не существует.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Для буфера битрейта нужен максимальный битрейт.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "Кодировщик не может соблюдать этот максимальный битрейт. x265, libaom-av1 и NVENC соблюдают его с буфером, SVT-AV1 — только без буфера.",
   "transcoding.refusal.originalNotChosen":
     "Выберите, сохранять исходный файл или удалять.",
   "transcoding.refusal.settingNotAtLevel":

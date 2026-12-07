@@ -381,6 +381,109 @@ fn expert_settings_belong_to_the_profiles_encoder_and_stay_in_bounds() {
 }
 
 #[test]
+fn a_rate_cap_is_refused_only_where_no_encoder_could_keep_it() {
+    let with = |format, hardware, encoder: Option<&str>, cap: Option<u32>, buffer: Option<u32>| {
+        let mut draft = expert_draft(TranscodeEncoder::RemoteWorker);
+        let video = draft.video.as_mut().unwrap();
+        video.format = format;
+        video.hardware = hardware;
+        video.ffmpeg = Some(FfmpegVideoSettings {
+            encoder: encoder.map(str::to_string),
+            max_bitrate_kbps: cap,
+            buffer_kbits: buffer,
+            ..Default::default()
+        });
+        draft
+    };
+    let av1 = TranscodeVideoFormat::Av1;
+    let hevc = TranscodeVideoFormat::Hevc;
+    let prefer = TranscodeHardware::PreferGpu;
+    let refused = |draft: TranscodeProfileDraft, reason: &'static str, field: &str| {
+        assert_eq!(
+            refusal_of(&draft),
+            (reason, Some(field.to_string())),
+            "{draft:?}"
+        );
+    };
+    let cap = "video.ffmpeg.maxBitrateKbps";
+    let buffer = "video.ffmpeg.bufferKbits";
+    refused(
+        with(hevc, prefer, None, None, Some(20_000)),
+        refusal::BUFFER_WITHOUT_RATE_CAP,
+        buffer,
+    );
+    refused(
+        with(hevc, prefer, None, Some(0), None),
+        refusal::EXPERT_VALUE_INVALID,
+        cap,
+    );
+    refused(
+        with(hevc, prefer, None, Some(MAX_RATE_CAP_KBPS + 1), None),
+        refusal::EXPERT_VALUE_INVALID,
+        cap,
+    );
+    refused(
+        with(
+            hevc,
+            prefer,
+            None,
+            Some(10_000),
+            Some(MAX_RATE_BUFFER_KBITS + 1),
+        ),
+        refusal::EXPERT_VALUE_INVALID,
+        buffer,
+    );
+    // VAAPI has no maximum rate over a rate factor.
+    refused(
+        with(hevc, prefer, Some("hevc_vaapi"), Some(10_000), None),
+        refusal::RATE_CAP_NOT_HONOURED,
+        cap,
+    );
+    // SVT-AV1 keeps a cap with no buffer, and it is the AV1 encoder a CPU
+    // runs when none is pinned.
+    refused(
+        with(av1, prefer, Some("libsvtav1"), Some(10_000), Some(20_000)),
+        refusal::RATE_CAP_NOT_HONOURED,
+        buffer,
+    );
+    refused(
+        with(av1, prefer, None, Some(10_000), Some(20_000)),
+        refusal::RATE_CAP_NOT_HONOURED,
+        buffer,
+    );
+
+    for accepted in [
+        with(av1, prefer, None, Some(10_000), None),
+        with(av1, prefer, Some("libsvtav1"), Some(10_000), None),
+        with(av1, prefer, Some("libaom-av1"), Some(10_000), Some(20_000)),
+        with(
+            av1,
+            TranscodeHardware::GpuOnly,
+            None,
+            Some(10_000),
+            Some(20_000),
+        ),
+        with(hevc, prefer, None, Some(10_000), Some(20_000)),
+        with(hevc, prefer, Some("libx265"), Some(10_000), None),
+        with(
+            hevc,
+            prefer,
+            Some("hevc_nvenc"),
+            Some(MAX_RATE_CAP_KBPS),
+            Some(MAX_RATE_BUFFER_KBITS),
+        ),
+    ] {
+        draft_ok(&accepted);
+    }
+}
+
+fn draft_ok(draft: &TranscodeProfileDraft) {
+    if let Err(error) = draft.validate() {
+        panic!("{draft:?} is refused: {error:?}");
+    }
+}
+
+#[test]
 fn normalizing_trims_the_name_and_drops_empty_expert_texts() {
     let mut draft = expert_draft(TranscodeEncoder::RemoteWorker);
     draft.name = "  Archive  ".to_string();

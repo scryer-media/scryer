@@ -37,6 +37,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED:
     "transcoding.refusal.qualityProfileNotSaved",
   TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN: "transcoding.refusal.originalNotChosen",
+  TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP:
+    "transcoding.refusal.bufferWithoutRateCap",
+  TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED:
+    "transcoding.refusal.rateCapNotHonoured",
   TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS: "transcoding.refusal.tooManyWindows",
   TRANSCODE_SCHEDULE_WINDOW_WITHOUT_DAYS:
     "transcoding.refusal.windowWithoutDays",

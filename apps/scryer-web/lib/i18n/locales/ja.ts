@@ -15151,6 +15151,8 @@ const ja: LocaleDictionary = {
   "transcoding.expert.scaler": "スケーラー",
   "transcoding.expert.encoderParams": "エンコーダーパラメーター",
   "transcoding.expert.extraArgs": "追加の ffmpeg 引数",
+  "transcoding.expert.maxBitrateKbps": "最大ビットレート（kbps）",
+  "transcoding.expert.bufferKbits": "レートバッファー（kbit）",
   "transcoding.expert.deinterlace": "インターレース解除",
   "transcoding.expert.bitrateKbps": "ビットレート（kbps）",
   "transcoding.expert.vbr": "VBR モード",
@@ -15190,6 +15192,10 @@ const ja: LocaleDictionary = {
     "この品質プロファイルはもう存在しません。",
   "transcoding.refusal.qualityProfileNotSaved":
     "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "レートバッファーには最大ビットレートが必要です。",
+  "transcoding.refusal.rateCapNotHonoured":
+    "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
   "transcoding.refusal.originalNotChosen":
     "元のファイルを残すか削除するかを選択してください。",
   "transcoding.refusal.settingNotAtLevel":

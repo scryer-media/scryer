@@ -120,12 +120,16 @@ export const FFMPEG_VIDEO_FIELDS = [
   "scaler",
   "encoderParams",
   "extraArgs",
+  "maxBitrateKbps",
+  "bufferKbits",
 ] as const;
 export type FfmpegVideoField = (typeof FFMPEG_VIDEO_FIELDS)[number];
 const FFMPEG_VIDEO_NUMBERS: ReadonlySet<FfmpegVideoField> = new Set([
   "crf",
   "filmGrain",
   "keyframeInterval",
+  "maxBitrateKbps",
+  "bufferKbits",
 ]);
 
 /** The expert ffmpeg audio settings, each as typed into its field. */

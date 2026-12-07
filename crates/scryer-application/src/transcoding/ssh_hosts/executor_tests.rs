@@ -1693,6 +1693,7 @@ libx265 AVOptions:\n\
                     hdr: None,
                     bit_depth: PlannedBitDepth::Ten,
                     stream: Some(0),
+                    rate_cap: None,
                 }),
                 tracks: vec![PlannedTrack::copy(1)],
                 attachments: false,

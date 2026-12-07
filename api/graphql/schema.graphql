@@ -8821,6 +8821,16 @@ type FfmpegVideoSettings {
 	Further ffmpeg arguments, on one line.
 	"""
 	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
 }
 
 """
@@ -8875,6 +8885,16 @@ input FfmpegVideoSettingsInput {
 	Further ffmpeg arguments, on one line.
 	"""
 	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
 }
 
 """

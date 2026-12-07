@@ -229,6 +229,12 @@ pub struct FfmpegVideoSettings {
     pub encoder_params: Option<String>,
     /// Further ffmpeg arguments, on one line.
     pub extra_args: Option<String>,
+    /// The most the video may average over the buffer, in kbit/s. Only an
+    /// encoder that can keep it runs the profile.
+    pub max_bitrate_kbps: Option<u32>,
+    /// The rate-control buffer the maximum is kept over, in kbit. Needs
+    /// `maxBitrateKbps`.
+    pub buffer_kbits: Option<u32>,
 }
 
 impl From<FfmpegVideoSettings> for domain::FfmpegVideoSettings {
@@ -246,6 +252,8 @@ impl From<FfmpegVideoSettings> for domain::FfmpegVideoSettings {
             deinterlace: value.deinterlace,
             encoder_params: value.encoder_params,
             extra_args: value.extra_args,
+            max_bitrate_kbps: value.max_bitrate_kbps,
+            buffer_kbits: value.buffer_kbits,
         }
     }
 }
@@ -265,6 +273,8 @@ impl From<domain::FfmpegVideoSettings> for FfmpegVideoSettings {
             deinterlace: value.deinterlace,
             encoder_params: value.encoder_params,
             extra_args: value.extra_args,
+            max_bitrate_kbps: value.max_bitrate_kbps,
+            buffer_kbits: value.buffer_kbits,
         }
     }
 }

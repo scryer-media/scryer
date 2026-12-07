@@ -14972,6 +14972,8 @@ const en: LocaleDictionary = {
   "transcoding.expert.scaler": "Scaler",
   "transcoding.expert.encoderParams": "Encoder parameters",
   "transcoding.expert.extraArgs": "Extra ffmpeg arguments",
+  "transcoding.expert.maxBitrateKbps": "Maximum bitrate (kbps)",
+  "transcoding.expert.bufferKbits": "Rate buffer (kbit)",
   "transcoding.expert.deinterlace": "Deinterlace",
   "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
   "transcoding.expert.vbr": "VBR mode",
@@ -15012,6 +15014,10 @@ const en: LocaleDictionary = {
     "This quality profile no longer exists.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Save this quality profile before choosing a transcode profile for it.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "A rate buffer needs a maximum bitrate.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "The encoder cannot keep this maximum bitrate. x265, libaom-av1 and NVENC keep one with a buffer; SVT-AV1 keeps one only without a buffer.",
   "transcoding.refusal.originalNotChosen":
     "Choose whether the original file is kept or deleted.",
   "transcoding.refusal.settingNotAtLevel":

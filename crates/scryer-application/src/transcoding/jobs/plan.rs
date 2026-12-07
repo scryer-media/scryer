@@ -154,6 +154,18 @@ impl PlannedEncoder {
         matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
     }
 
+    /// Whether the encoder keeps a maximum bit rate, with or without a
+    /// rate-control buffer: x265 by its VBV, SVT-AV1 as a capped rate
+    /// factor (it has no buffer for one), libaom in constrained quality mode
+    /// and NVENC by its maximum rate.
+    pub fn keeps_rate_cap(self, buffer: bool) -> bool {
+        match self {
+            Self::X265 | Self::Aom => true,
+            Self::SvtAv1 => !buffer,
+            encoder => encoder.is_nvenc(),
+        }
+    }
+
     pub fn format(self) -> TranscodeVideoFormat {
         match self {
             Self::X265
@@ -338,6 +350,19 @@ pub struct PlannedVideo {
     /// The source picture's width or height is odd; x265 cannot encode it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub odd_size: bool,
+    /// The Expert profile's maximum bit rate; only an encoder that keeps it
+    /// is chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_cap: Option<PlannedRateCap>,
+}
+
+/// A maximum bit rate and the buffer it is kept over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedRateCap {
+    pub max_kbps: u32,
+    /// None: the encoder's own buffer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buffer_kbits: Option<u32>,
 }
 
 /// The bit depth a pass encodes at.
@@ -464,6 +489,9 @@ pub struct PassVideo {
     /// streams; `None` leaves the worker to find the main video.
     #[serde(default)]
     pub stream: Option<u32>,
+    /// The maximum bit rate, with the buffer the encoder keeps it over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_cap: Option<PlannedRateCap>,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -535,6 +563,13 @@ impl TranscodePass {
         }
         if self.threads.is_some() {
             used.push(fields::THREADS);
+        }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.rate_cap.is_some())
+        {
+            used.push(fields::RATE_CAP);
         }
         used
     }
@@ -957,6 +992,7 @@ fn plan_video(
         bit_depth,
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
+        rate_cap: None,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -1024,6 +1060,15 @@ fn plan_video(
             planned.film_grain = Some(grain);
         }
         planned.key_interval = ffmpeg.keyframe_interval;
+        planned.rate_cap = ffmpeg.max_bitrate_kbps.map(|max_kbps| PlannedRateCap {
+            max_kbps,
+            buffer_kbits: ffmpeg.buffer_kbits,
+        });
+        if let Some(cap) = planned.rate_cap
+            && pinned.is_some_and(|encoder| !encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
+        {
+            return Err(unsupported("video.ffmpeg.maxBitrateKbps"));
+        }
         for (set, name) in [
             (ffmpeg.tune.is_some(), "video.ffmpeg.tune"),
             (ffmpeg.pixel_format.is_some(), "video.ffmpeg.pixelFormat"),
@@ -1512,6 +1557,9 @@ pub fn choose_encoder(
     let wanted = |encoder: &PlannedEncoder| {
         encoder.format() == video.format
             && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
+            && video
+                .rate_cap
+                .is_none_or(|cap| encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
             && !(video.odd_size && *encoder == PlannedEncoder::X265)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
@@ -1556,6 +1604,17 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
                 .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
             bit_depth: video.bit_depth,
             stream: Some(video.stream),
+            rate_cap: video.rate_cap.map(|cap| PlannedRateCap {
+                buffer_kbits: cap.buffer_kbits.or_else(|| {
+                    // x265 keeps a maximum only over a buffer.
+                    (encoder == PlannedEncoder::X265).then(|| {
+                        cap.max_kbps
+                            .saturating_mul(2)
+                            .min(crate::transcode_profiles::MAX_RATE_BUFFER_KBITS)
+                    })
+                }),
+                ..cap
+            }),
         });
     TranscodePass {
         source_format: plan.source_format,
@@ -2216,6 +2275,7 @@ mod tests {
             bit_depth: PlannedBitDepth::Source,
             source_bit_depth: None,
             odd_size: false,
+            rate_cap: None,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -2511,6 +2571,84 @@ mod tests {
         let (reason, facts) = refused_setting(error);
         assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
         assert!(facts.iter().any(|fact| fact.contains("1919")), "{facts:?}");
+    }
+
+    #[test]
+    fn only_an_encoder_that_keeps_the_rate_cap_is_chosen() {
+        use scryer_transcode_command::fields;
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        let plan_for = |format, buffer_kbits| {
+            let mut video = intermediate_video();
+            video.format = format;
+            video.hardware = TranscodeHardware::PreferGpu;
+            video.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+                max_bitrate_kbps: Some(8_000),
+                buffer_kbits,
+                ..Default::default()
+            });
+            compose(
+                &profile(video, audio.clone()),
+                &source(vec![video_stream(Some(10)), audio_stream(None)]),
+                &[],
+            )
+            .unwrap()
+        };
+        // VAAPI cannot keep a cap: the software encoder runs it.
+        let hevc = plan_for(TranscodeVideoFormat::Hevc, None);
+        let offered = check_in_offering(&["libx265"], &["hevc_vaapi"]);
+        assert_eq!(
+            choose_encoder(&hevc, &offered, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+        assert_eq!(
+            choose_encoder(&hevc, &check_in_offering(&[], &["hevc_vaapi"]), None),
+            None
+        );
+        // x265 keeps it only over a buffer: twice the cap unless one is set.
+        let pass = resolve(&hevc, Some(PlannedEncoder::X265));
+        let cap = pass.video.as_ref().unwrap().rate_cap;
+        assert_eq!(
+            cap,
+            Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits: Some(16_000),
+            })
+        );
+        assert!(pass.fields_used().contains(&fields::RATE_CAP));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        assert_eq!(
+            spec.video.unwrap().cap,
+            Some(scryer_transcode_command::RateCap {
+                max_kbps: 8_000,
+                buffer_kbits: Some(16_000),
+            })
+        );
+        // NVENC keeps the operator's own buffer.
+        let buffered = plan_for(TranscodeVideoFormat::Hevc, Some(12_000));
+        let offered = check_in_offering(&["libx265"], &["hevc_nvenc"]);
+        let encoder = choose_encoder(&buffered, &offered, None).unwrap();
+        assert_eq!(encoder, Some(PlannedEncoder::HevcNvenc));
+        let pass = resolve(&buffered, encoder);
+        assert_eq!(
+            pass.video.unwrap().rate_cap.unwrap().buffer_kbits,
+            Some(12_000)
+        );
+
+        // SVT-AV1 caps without a buffer, and takes no buffer of the encoder's.
+        let av1 = plan_for(TranscodeVideoFormat::Av1, None);
+        let offered = check_in_offering(&["libsvtav1"], &["av1_vaapi"]);
+        let encoder = choose_encoder(&av1, &offered, None).unwrap();
+        assert_eq!(encoder, Some(PlannedEncoder::SvtAv1));
+        let spec = super::super::pass_spec::pass_spec(&resolve(&av1, encoder));
+        spec.validate().expect("the spec is valid");
+        assert_eq!(
+            spec.video.unwrap().cap,
+            Some(scryer_transcode_command::RateCap {
+                max_kbps: 8_000,
+                buffer_kbits: None,
+            })
+        );
     }
 
     #[test]

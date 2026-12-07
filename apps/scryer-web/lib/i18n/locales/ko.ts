@@ -14776,6 +14776,8 @@ const ko: LocaleDictionary = {
   "transcoding.expert.scaler": "스케일러",
   "transcoding.expert.encoderParams": "인코더 매개변수",
   "transcoding.expert.extraArgs": "추가 ffmpeg 인수",
+  "transcoding.expert.maxBitrateKbps": "최대 비트레이트(kbps)",
+  "transcoding.expert.bufferKbits": "레이트 버퍼(kbit)",
   "transcoding.expert.deinterlace": "디인터레이스",
   "transcoding.expert.bitrateKbps": "비트레이트(kbps)",
   "transcoding.expert.vbr": "VBR 모드",
@@ -14816,6 +14818,10 @@ const ko: LocaleDictionary = {
     "이 품질 프로필은 더 이상 존재하지 않습니다.",
   "transcoding.refusal.qualityProfileNotSaved":
     "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "레이트 버퍼에는 최대 비트레이트가 필요합니다.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "이 인코더는 이 최대 비트레이트를 지킬 수 없습니다. x265, libaom-av1, NVENC는 버퍼와 함께, SVT-AV1은 버퍼 없이만 지킵니다.",
   "transcoding.refusal.originalNotChosen":
     "원본 파일을 유지할지 삭제할지 선택하세요.",
   "transcoding.refusal.settingNotAtLevel":

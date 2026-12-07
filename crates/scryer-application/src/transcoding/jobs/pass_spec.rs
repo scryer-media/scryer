@@ -42,6 +42,10 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     command::RateControl::Bitrate { bits_per_second }
                 }
             }),
+            cap: video.rate_cap.map(|cap| command::RateCap {
+                max_kbps: cap.max_kbps,
+                buffer_kbits: cap.buffer_kbits,
+            }),
             preset: video.preset.map(|preset| match preset {
                 PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
                 PassPreset::Aom { cpu_used } => command::Preset::Aom { cpu_used },
@@ -199,7 +203,7 @@ fn x265_speed(value: X265Preset) -> command::X265Speed {
 
 #[cfg(test)]
 mod tests {
-    use super::super::plan::{PassVideo, PlannedColour, PlannedHdr};
+    use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
 
     use super::*;
 
@@ -224,6 +228,7 @@ mod tests {
                 }),
                 bit_depth: PlannedBitDepth::Ten,
                 stream: Some(0),
+                rate_cap: None,
             }),
             tracks: vec![
                 PlannedTrack::copy(2),
@@ -342,6 +347,12 @@ mod tests {
         ];
         pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();
         pass.threads = Some(12);
+        if let Some(video) = &mut pass.video {
+            video.rate_cap = Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits: None,
+            });
+        }
         pass
     }
 

@@ -15326,6 +15326,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.expert.scaler": "Escalonador",
   "transcoding.expert.encoderParams": "Parâmetros do codificador",
   "transcoding.expert.extraArgs": "Argumentos extras do ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Taxa de bits máxima (kbps)",
+  "transcoding.expert.bufferKbits": "Buffer de taxa (kbit)",
   "transcoding.expert.deinterlace": "Desentrelaçar",
   "transcoding.expert.bitrateKbps": "Taxa de bits (kbps)",
   "transcoding.expert.vbr": "Modo VBR",
@@ -15367,6 +15369,10 @@ const pt_BR: LocaleDictionary = {
     "Este perfil de qualidade não existe mais.",
   "transcoding.refusal.qualityProfileNotSaved":
     "Salve este perfil de qualidade antes de escolher um perfil de transcodificação para ele.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Um buffer de taxa precisa de uma taxa de bits máxima.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "O codificador não consegue respeitar essa taxa de bits máxima. x265, libaom-av1 e NVENC a respeitam com um buffer; o SVT-AV1, apenas sem buffer.",
   "transcoding.refusal.originalNotChosen":
     "Escolha se o arquivo original é mantido ou excluído.",
   "transcoding.refusal.settingNotAtLevel":

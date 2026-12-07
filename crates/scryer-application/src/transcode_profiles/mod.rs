@@ -209,7 +209,17 @@ pub struct FfmpegVideoSettings {
     pub deinterlace: bool,
     pub encoder_params: Option<String>,
     pub extra_args: Option<String>,
+    /// The most the video may average over the buffer, kbit/s.
+    pub max_bitrate_kbps: Option<u32>,
+    /// The rate-control buffer the maximum is kept over, kbit. None: the
+    /// encoder's own, or twice the maximum for x265, which needs one.
+    pub buffer_kbits: Option<u32>,
 }
+
+/// The highest maximum bit rate a profile may set, kbit/s.
+pub const MAX_RATE_CAP_KBPS: u32 = 1_000_000;
+/// The largest rate-control buffer a profile may set, kbit.
+pub const MAX_RATE_BUFFER_KBITS: u32 = 4_000_000;
 
 /// rav1e's settings, named, for an Expert in-Scryer profile.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -466,7 +476,7 @@ impl TranscodeProfileDraft {
         match (in_scryer, &video.ffmpeg, &video.rav1e) {
             (true, Some(_), _) => Err(other_encoder("video.ffmpeg")),
             (false, _, Some(_)) => Err(other_encoder("video.rav1e")),
-            (_, Some(ffmpeg), _) => validate_ffmpeg_video(ffmpeg),
+            (_, Some(ffmpeg), _) => validate_ffmpeg_video(ffmpeg, video),
             (_, _, Some(rav1e)) => validate_rav1e(rav1e),
             (_, None, None) => Ok(()),
         }
@@ -523,7 +533,8 @@ const TOKEN_MAX_CHARS: usize = 64;
 /// The longest free-text expert setting, such as extra arguments.
 const TEXT_MAX_CHARS: usize = 2048;
 
-fn validate_ffmpeg_video(settings: &FfmpegVideoSettings) -> AppResult<()> {
+fn validate_ffmpeg_video(settings: &FfmpegVideoSettings, video: &TranscodeVideo) -> AppResult<()> {
+    validate_rate_cap(settings, video)?;
     token(&settings.encoder, "video.ffmpeg.encoder")?;
     at_most(settings.crf, 63, "video.ffmpeg.crf")?;
     token(&settings.preset, "video.ffmpeg.preset")?;
@@ -539,6 +550,56 @@ fn validate_ffmpeg_video(settings: &FfmpegVideoSettings) -> AppResult<()> {
     token(&settings.scaler, "video.ffmpeg.scaler")?;
     text(&settings.encoder_params, "video.ffmpeg.encoderParams")?;
     text(&settings.extra_args, "video.ffmpeg.extraArgs")
+}
+
+/// The maximum bit rate and its buffer, against the encoders the profile
+/// can run on. An encoder the plan may choose that cannot keep them is left
+/// out when the job is planned, so only a profile no encoder can keep them
+/// for is refused here.
+fn validate_rate_cap(settings: &FfmpegVideoSettings, video: &TranscodeVideo) -> AppResult<()> {
+    use crate::transcoding::jobs::plan::PlannedEncoder;
+    const CAP: &str = "video.ffmpeg.maxBitrateKbps";
+    const BUFFER: &str = "video.ffmpeg.bufferKbits";
+    positive_at_most(settings.max_bitrate_kbps, MAX_RATE_CAP_KBPS, CAP)?;
+    positive_at_most(settings.buffer_kbits, MAX_RATE_BUFFER_KBITS, BUFFER)?;
+    if settings.max_bitrate_kbps.is_none() {
+        return match settings.buffer_kbits {
+            Some(_) => Err(refused(
+                refusal::BUFFER_WITHOUT_RATE_CAP,
+                BUFFER,
+                "A rate-control buffer needs a maximum bit rate.",
+            )),
+            None => Ok(()),
+        };
+    }
+    let buffer = settings.buffer_kbits.is_some();
+    // A name the plan does not know is refused when the job is planned.
+    let pinned = settings
+        .encoder
+        .as_deref()
+        .and_then(PlannedEncoder::from_ffmpeg_name);
+    let kept = match pinned {
+        Some(encoder) => encoder.keeps_rate_cap(buffer),
+        // SVT-AV1 has no buffer for a capped rate factor, and it is the AV1
+        // encoder a CPU runs; libaom would be chosen in its place.
+        None if buffer => {
+            video.format != TranscodeVideoFormat::Av1
+                || video.hardware == TranscodeHardware::GpuOnly
+        }
+        None => true,
+    };
+    if kept {
+        return Ok(());
+    }
+    Err(refused(
+        refusal::RATE_CAP_NOT_HONOURED,
+        if buffer && pinned.is_none_or(|encoder| encoder.keeps_rate_cap(false)) {
+            BUFFER
+        } else {
+            CAP
+        },
+        "The profile's encoder cannot keep this maximum bit rate. x265, libaom-av1 and NVENC keep one with a buffer; SVT-AV1 keeps one without.",
+    ))
 }
 
 fn validate_rav1e(settings: &Rav1eSettings) -> AppResult<()> {
