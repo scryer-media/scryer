@@ -20,6 +20,9 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// software, read from the start of the source.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     command::PassSpec {
+        // No executor thread setting reaches the pass yet: each library
+        // picks for the machine it runs on.
+        threads: None,
         source: command::Source {
             format: source_format(pass.source_format),
             seek_cs: 0,
