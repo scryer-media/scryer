@@ -1823,6 +1823,20 @@ impl AppUseCase {
                             LifecycleActionStepState::AlreadySatisfied,
                         ))
                     }
+                    Outcome::Refused { provenance, cause } => {
+                        run.provenance_json = sequence_step_provenance(
+                            candidate,
+                            step,
+                            serde_json::json!({
+                                "expected_postcondition": "transcode_queued",
+                                "transcode": provenance,
+                            }),
+                        );
+                        Ok(SequenceStepResult::HeldBecause {
+                            reason: execution_reason::TRANSCODE_REFUSED,
+                            cause: Some(cause),
+                        })
+                    }
                     Outcome::Held(reason) => Ok(SequenceStepResult::Held(reason)),
                 }
             }

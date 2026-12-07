@@ -36,7 +36,30 @@ pub(super) enum LifecycleTranscodeOutcome {
     Queued(serde_json::Value),
     /// Every file is already produced by the profile or has a job.
     AlreadySatisfied(serde_json::Value),
+    /// A file could not be queued: the step holds with the first file's
+    /// refusal code, and the provenance names every file. A retry queues
+    /// only what has no job yet.
+    Refused {
+        provenance: serde_json::Value,
+        cause: &'static str,
+    },
     Held(&'static str),
+}
+
+/// The outcome of queuing: held while any file was refused, since a refused
+/// file is neither produced nor queued, otherwise queued or satisfied.
+pub(super) fn queued_outcome(
+    queued_any: bool,
+    refused: &[(String, &'static str)],
+    provenance: serde_json::Value,
+) -> LifecycleTranscodeOutcome {
+    if let Some((_, cause)) = refused.first() {
+        LifecycleTranscodeOutcome::Refused { provenance, cause }
+    } else if queued_any {
+        LifecycleTranscodeOutcome::Queued(provenance)
+    } else {
+        LifecycleTranscodeOutcome::AlreadySatisfied(provenance)
+    }
 }
 
 /// The original-file choice a head makes: replace removes the source once
@@ -229,11 +252,11 @@ impl AppUseCase {
                 .map(|(file_id, code)| serde_json::json!({"media_file_id": file_id, "code": code}))
                 .collect::<Vec<_>>(),
         });
-        Ok(if queued.queued.is_empty() {
-            LifecycleTranscodeOutcome::AlreadySatisfied(provenance)
-        } else {
-            LifecycleTranscodeOutcome::Queued(provenance)
-        })
+        Ok(queued_outcome(
+            !queued.queued.is_empty(),
+            &queued.refused,
+            provenance,
+        ))
     }
 }
 
@@ -382,6 +405,36 @@ mod tests {
             TranscodeOriginal::Delete
         ));
         assert!(!disagrees(None, "p-arch", TranscodeOriginal::Delete));
+    }
+
+    #[test]
+    fn a_refused_file_holds_the_step_and_nothing_else_does() {
+        let provenance = serde_json::json!({"synthetic": true});
+        let refused = [
+            ("f-a".to_string(), "TRANSCODE_EXECUTOR_UNAVAILABLE"),
+            ("f-b".to_string(), "TRANSCODE_SOURCE_NOT_ANALYZED"),
+        ];
+        // Every file refused, or some queued and one refused: held, with
+        // the first refusal's code.
+        for queued_any in [false, true] {
+            assert_eq!(
+                queued_outcome(queued_any, &refused, provenance.clone()),
+                LifecycleTranscodeOutcome::Refused {
+                    provenance: provenance.clone(),
+                    cause: "TRANSCODE_EXECUTOR_UNAVAILABLE",
+                }
+            );
+        }
+        assert_eq!(
+            queued_outcome(true, &[], provenance.clone()),
+            LifecycleTranscodeOutcome::Queued(provenance.clone())
+        );
+        // Nothing to queue and nothing refused: every file is produced or
+        // has a job.
+        assert_eq!(
+            queued_outcome(false, &[], provenance.clone()),
+            LifecycleTranscodeOutcome::AlreadySatisfied(provenance)
+        );
     }
 
     #[test]

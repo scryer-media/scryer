@@ -869,12 +869,13 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Replace every provider's block at once, so two can trade places.
     async fn replace_plex_collection_slots(&self, slots: &[(String, i64)]) -> AppResult<()>;
     async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>>;
-    async fn save_plex_collection_title(&self, title: &PlexCollectionTitle) -> AppResult<()>;
-    async fn delete_plex_collection_title(
+    /// Save these collection appearance records and remove those keyed in
+    /// `deleted`, as `(connection id, subscription id, section id)`, in one
+    /// transaction.
+    async fn write_plex_collection_titles(
         &self,
-        connection_id: &str,
-        subscription_id: &str,
-        section_id: &str,
+        saved: &[PlexCollectionTitle],
+        deleted: &[(String, String, String)],
     ) -> AppResult<()>;
 }
 

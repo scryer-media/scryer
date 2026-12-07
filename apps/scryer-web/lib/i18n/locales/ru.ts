@@ -5197,6 +5197,8 @@ const ru: LocaleDictionary = {
     "Перекодировать с заменой исходного",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "Отложено: нет профиля перекодирования с именем, указанным в этом правиле.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Отложено: не удалось поставить файл в очередь на перекодирование. Файлы остаются без изменений, шаг будет повторён.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Нет профиля перекодирования с именем, указанным в этом правиле.",
   "settings.refLifecycleFileTranscoded":

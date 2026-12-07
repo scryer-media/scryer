@@ -343,6 +343,10 @@ pub mod execution_reason {
     /// The transcode profile the rule names is not a configured profile now:
     /// it was renamed or removed after the rule was saved.
     pub const TRANSCODE_PROFILE_UNRESOLVED: &str = "transcode_profile_unresolved";
+    /// A file of the subject could not be queued for the transcode, such as
+    /// when no encoder can run it or its source is not analyzed yet. The
+    /// files stay as they are and the step retries.
+    pub const TRANSCODE_REFUSED: &str = "transcode_refused";
 
     /// Every code above.
     pub const ALL: &[&str] = &[
@@ -384,6 +388,7 @@ pub mod execution_reason {
         MONITORING_CONFLICT,
         QUALITY_PROFILE_GONE,
         TRANSCODE_PROFILE_UNRESOLVED,
+        TRANSCODE_REFUSED,
     ];
 
     #[cfg(test)]
@@ -408,7 +413,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 38);
+            assert_eq!(ALL.len(), 39);
         }
     }
 }

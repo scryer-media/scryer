@@ -11348,6 +11348,8 @@ const en: LocaleDictionary = {
     "Transcode, replacing the original",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "Held: no transcode profile has the name this rule gives.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Held: a file could not be queued for the transcode. The files stay as they are and the step retries.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "No transcode profile has the name this rule gives.",
   "settings.refLifecycleFileTranscoded":

@@ -13131,6 +13131,8 @@ const de: LocaleDictionary = {
     "Transkodieren, Original ersetzen",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "Angehalten: Kein Transkodierungsprofil trägt den Namen, den diese Regel angibt.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Angehalten: Eine Datei konnte nicht zur Transkodierung eingereiht werden. Die Dateien bleiben unverändert, und der Schritt wird erneut versucht.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Kein Transkodierungsprofil trägt den Namen, den diese Regel angibt.",
   "settings.refLifecycleFileTranscoded":

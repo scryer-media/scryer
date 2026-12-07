@@ -3000,54 +3000,54 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
-    async fn save_plex_collection_title(&self, title: &PlexCollectionTitle) -> AppResult<()> {
-        SqlRuntime::execute_write(
-            &self.datastore,
-            "save_plex_collection_title",
-            "INSERT INTO plex_collection_titles
-                (connection_id, subscription_id, section_id, collection_key, sort_title,
-                 poster_hash, poster_thumb, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {})
-             ON CONFLICT (connection_id, subscription_id, section_id) DO UPDATE SET
-                collection_key = excluded.collection_key,
-                sort_title = excluded.sort_title,
-                poster_hash = excluded.poster_hash,
-                poster_thumb = excluded.poster_thumb,
-                updated_at = excluded.updated_at",
-            vec![
-                SqlArg::Text(title.connection_id.clone()),
-                SqlArg::Text(title.subscription_id.clone()),
-                SqlArg::Text(title.section_id.clone()),
-                SqlArg::Text(title.collection_key.clone()),
-                SqlArg::Text(title.sort_title.clone()),
-                SqlArg::OptText(title.poster_hash.clone()),
-                SqlArg::OptText(title.poster_thumb.clone()),
-                SqlArg::Timestamp(Utc::now()),
-            ],
-        )
-        .await?;
-        Ok(())
-    }
-
-    async fn delete_plex_collection_title(
+    async fn write_plex_collection_titles(
         &self,
-        connection_id: &str,
-        subscription_id: &str,
-        section_id: &str,
+        saved: &[PlexCollectionTitle],
+        deleted: &[(String, String, String)],
     ) -> AppResult<()> {
-        SqlRuntime::execute_write(
-            &self.datastore,
-            "delete_plex_collection_title",
-            "DELETE FROM plex_collection_titles
-              WHERE connection_id = {} AND subscription_id = {} AND section_id = {}",
-            vec![
-                SqlArg::Text(connection_id.to_string()),
-                SqlArg::Text(subscription_id.to_string()),
-                SqlArg::Text(section_id.to_string()),
-            ],
-        )
-        .await?;
-        Ok(())
+        let now = Utc::now();
+        let mut statements = deleted
+            .iter()
+            .map(|(connection_id, subscription_id, section_id)| {
+                (
+                    "DELETE FROM plex_collection_titles
+                      WHERE connection_id = {} AND subscription_id = {} AND section_id = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(connection_id.clone()),
+                        SqlArg::Text(subscription_id.clone()),
+                        SqlArg::Text(section_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(saved.iter().map(|title| {
+            (
+                "INSERT INTO plex_collection_titles
+                    (connection_id, subscription_id, section_id, collection_key, sort_title,
+                     poster_hash, poster_thumb, updated_at)
+                 VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+                 ON CONFLICT (connection_id, subscription_id, section_id) DO UPDATE SET
+                    collection_key = excluded.collection_key,
+                    sort_title = excluded.sort_title,
+                    poster_hash = excluded.poster_hash,
+                    poster_thumb = excluded.poster_thumb,
+                    updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(title.connection_id.clone()),
+                    SqlArg::Text(title.subscription_id.clone()),
+                    SqlArg::Text(title.section_id.clone()),
+                    SqlArg::Text(title.collection_key.clone()),
+                    SqlArg::Text(title.sort_title.clone()),
+                    SqlArg::OptText(title.poster_hash.clone()),
+                    SqlArg::OptText(title.poster_thumb.clone()),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+        }));
+        self.write_all("write_plex_collection_titles", statements)
+            .await
     }
 }
 

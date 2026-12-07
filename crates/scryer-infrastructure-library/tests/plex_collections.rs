@@ -15,9 +15,9 @@ use chrono::Utc;
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, CollectionPosterRequest, LogoChoice, PlexCollectionMember,
-    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionSource, PlexMaintenanceWindow,
-    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayPlexClient,
-    PosterOverlayRepository,
+    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionSource, PlexCollectionTitle,
+    PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
+    PosterOverlayPlexClient, PosterOverlayRepository,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -557,7 +557,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     // Both titles join: the matched item, and each version of the other.
     let name = "IMDB Top 250 Movies";
     let counts = overlays
-        .sync_plex_collections(&[source(name, &[MAPPED_TITLE, VERSIONED_TITLE])])
+        .sync_plex_collections(&[source(name, &[MAPPED_TITLE, VERSIONED_TITLE])], &[])
         .await;
     assert_eq!((counts.added, counts.failed), (3, 0), "{counts:?}");
     assert_eq!(
@@ -572,7 +572,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     // Nothing changed: Plex is not asked again.
     let edits = plex.edits.load(Ordering::SeqCst);
     let counts = overlays
-        .sync_plex_collections(&[source(name, &[MAPPED_TITLE, VERSIONED_TITLE])])
+        .sync_plex_collections(&[source(name, &[MAPPED_TITLE, VERSIONED_TITLE])], &[])
         .await;
     assert_eq!((counts.added, counts.removed, counts.unchanged), (0, 0, 3));
     assert_eq!(plex.edits.load(Ordering::SeqCst), edits);
@@ -580,7 +580,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     // A rename moves every item to the new name.
     let renamed = "IMDb Top 250";
     overlays
-        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE, VERSIONED_TITLE])])
+        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE, VERSIONED_TITLE])], &[])
         .await;
     assert_eq!(
         plex.of(MAPPED_ITEM),
@@ -591,7 +591,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     // A failed change is recorded and retried on the next sync.
     plex.fail.store(true, Ordering::SeqCst);
     let counts = overlays
-        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE])], &[])
         .await;
     assert!(counts.failed > 0, "{counts:?}");
     let members = stored_members(&store).await;
@@ -600,7 +600,7 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
 
     // The versioned title left the list: its items leave the collection.
     let counts = overlays
-        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[source(renamed, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.failed, 0, "{counts:?}");
     for item in VERSION_ITEMS {
@@ -611,7 +611,129 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
     assert!(members[0].last_error.is_none());
 
     // Switched off: the last item leaves; the collection made in Plex stays.
-    overlays.sync_plex_collections(&[]).await;
+    overlays.sync_plex_collections(&[], &[]).await;
+    assert_eq!(plex.of(MAPPED_ITEM), vec![OWN_COLLECTION.to_string()]);
+    assert!(stored_members(&store).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_turned_off_facet_freezes_its_collection_items_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    a_turned_off_facet_freezes_its_collection_items(services.datastore(), dir.path()).await;
+}
+
+#[tokio::test]
+async fn a_turned_off_facet_freezes_its_collection_items_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!(
+            "skipping PostgreSQL Plex collection facet test; SCRYER_TEST_POSTGRES_URL is not set"
+        );
+        return;
+    };
+    let database = format!("scryer_collections_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        a_turned_off_facet_freezes_its_collection_items(services.datastore(), dir.path()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+async fn a_turned_off_facet_freezes_its_collection_items(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    let plex = Arc::new(FakePlex::with_items());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, Arc::new(NoFetch)).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections), plex.clone());
+    store.set_plex_collection_list(LIST, true).await.unwrap();
+    let name = "IMDB Top 250 Movies";
+    let movies_off = ["movie".to_string()];
+    let counts = overlays
+        .sync_plex_collections(&[source(name, &[MAPPED_TITLE])], &[])
+        .await;
+    assert_eq!((counts.added, counts.failed), (1, 0), "{counts:?}");
+    let edits = plex.edits.load(Ordering::SeqCst);
+
+    // Movies turned off: a movie that joins the list stays out of the
+    // collection, and the one already in it stays in.
+    let counts = overlays
+        .sync_plex_collections(
+            &[source(name, &[MAPPED_TITLE, VERSIONED_TITLE])],
+            &movies_off,
+        )
+        .await;
+    assert_eq!(
+        (counts.added, counts.removed, counts.failed),
+        (0, 0, 0),
+        "{counts:?}"
+    );
+    for item in VERSION_ITEMS {
+        assert!(plex.of(item).is_empty(), "{item}: {:?}", plex.of(item));
+    }
+    assert_eq!(
+        plex.of(MAPPED_ITEM),
+        vec![name.to_string(), OWN_COLLECTION.to_string()]
+    );
+
+    // The movie leaves the list while frozen: it keeps its collection, and
+    // the collection, still holding it, still takes its sort title.
+    let sort = "!1010_IMDB Top 250 Movies";
+    let counts = overlays
+        .sync_plex_collections(&[sorted_source(name, sort, &[])], &movies_off)
+        .await;
+    assert_eq!(
+        (counts.added, counts.removed, counts.sorted, counts.failed),
+        (0, 0, 1, 0),
+        "{counts:?}"
+    );
+    assert_eq!(
+        plex.of(MAPPED_ITEM),
+        vec![name.to_string(), OWN_COLLECTION.to_string()]
+    );
+    assert_eq!(plex.sort_title_of(name).as_deref(), Some(sort));
+    assert_eq!(plex.edits.load(Ordering::SeqCst), edits);
+    let members = stored_members(&store).await;
+    assert_eq!(members.len(), 1);
+    assert_eq!(members[0].title_id, MAPPED_TITLE);
+
+    // Movies on again: the item is where the list says, untouched.
+    let counts = overlays
+        .sync_plex_collections(&[source(name, &[MAPPED_TITLE])], &[])
+        .await;
+    assert_eq!((counts.added, counts.removed, counts.unchanged), (0, 0, 1));
+    assert_eq!(plex.edits.load(Ordering::SeqCst), edits);
+
+    // A list switched off is not frozen: its items leave even while their
+    // facet is off.
+    overlays.sync_plex_collections(&[], &movies_off).await;
     assert_eq!(plex.of(MAPPED_ITEM), vec![OWN_COLLECTION.to_string()]);
     assert!(stored_members(&store).await.is_empty());
 }
@@ -870,12 +992,12 @@ async fn collections_sort_where_scryer_orders_them(
     let name = "IMDB Top 250 Movies";
     let first = "!1010_IMDB Top 250 Movies";
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, first, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, first, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!((counts.sorted, counts.failed), (1, 0), "{counts:?}");
     assert_eq!(plex.sort_title_of(name).as_deref(), Some(first));
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, first, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, first, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.sorted, 0);
     assert_eq!(plex.sort_calls.load(Ordering::SeqCst), 1);
@@ -883,7 +1005,7 @@ async fn collections_sort_where_scryer_orders_them(
     // A move in Scryer renumbers it in Plex.
     let moved = "!2010_IMDB Top 250 Movies";
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, moved, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, moved, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.sorted, 1);
     assert_eq!(plex.sort_title_of(name).as_deref(), Some(moved));
@@ -891,17 +1013,17 @@ async fn collections_sort_where_scryer_orders_them(
     // The list empties, so Plex drops the collection; when it fills again
     // the new collection gets the sort title too.
     overlays
-        .sync_plex_collections(&[sorted_source(name, moved, &[])])
+        .sync_plex_collections(&[sorted_source(name, moved, &[])], &[])
         .await;
     assert_eq!(plex.sort_title_of(name), None);
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, moved, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, moved, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.sorted, 1);
     assert_eq!(plex.sort_title_of(name).as_deref(), Some(moved));
 
     // Switched off: what was pushed is forgotten.
-    overlays.sync_plex_collections(&[]).await;
+    overlays.sync_plex_collections(&[], &[]).await;
     assert!(
         store
             .list_plex_collection_titles()
@@ -909,6 +1031,53 @@ async fn collections_sort_where_scryer_orders_them(
             .unwrap()
             .is_empty()
     );
+
+    // One write saves new records, updates kept ones and drops others.
+    let record =
+        |list: &str, section: &str, sort_title: &str, poster: Option<&str>| PlexCollectionTitle {
+            connection_id: CONNECTION.into(),
+            subscription_id: list.into(),
+            section_id: section.into(),
+            collection_key: format!("key-{list}-{section}"),
+            sort_title: sort_title.into(),
+            poster_hash: poster.map(str::to_string),
+            poster_thumb: poster.map(|hash| format!("/thumb/{hash}")),
+        };
+    store
+        .write_plex_collection_titles(
+            &[
+                record(LIST, "1", "!1010_A", None),
+                record(LIST, "2", "!1010_A", Some("hash-a")),
+                record("list-2", "1", "!2010_B", None),
+            ],
+            &[],
+        )
+        .await
+        .unwrap();
+    store
+        .write_plex_collection_titles(
+            &[record(LIST, "2", "!3010_A", Some("hash-b"))],
+            &[
+                (CONNECTION.into(), "list-2".into(), "1".into()),
+                (CONNECTION.into(), "list-gone".into(), "1".into()),
+            ],
+        )
+        .await
+        .unwrap();
+    let mut stored = store.list_plex_collection_titles().await.unwrap();
+    stored.sort_by(|a, b| {
+        (&a.subscription_id, &a.section_id).cmp(&(&b.subscription_id, &b.section_id))
+    });
+    assert_eq!(
+        stored,
+        vec![
+            record(LIST, "1", "!1010_A", None),
+            record(LIST, "2", "!3010_A", Some("hash-b")),
+        ]
+    );
+    // Nothing to write is a no-op.
+    store.write_plex_collection_titles(&[], &[]).await.unwrap();
+    assert_eq!(store.list_plex_collection_titles().await.unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -1015,15 +1184,19 @@ async fn collection_posters_upload_once_per_design(
     };
 
     // Drawn, uploaded and locked once; not again while the design holds.
-    let counts = overlays.sync_plex_collections(&[design("TOP 250")]).await;
+    let counts = overlays
+        .sync_plex_collections(&[design("TOP 250")], &[])
+        .await;
     assert_eq!((counts.posters, counts.failed), (1, 0), "{counts:?}");
     assert_eq!(plex.poster_of(name), (1, Some(true)));
-    overlays.sync_plex_collections(&[design("TOP 250")]).await;
+    overlays
+        .sync_plex_collections(&[design("TOP 250")], &[])
+        .await;
     assert_eq!(plex.poster_of(name).0, 1);
 
     // A new label is a new design.
     let counts = overlays
-        .sync_plex_collections(&[design("IMDB TOP 250")])
+        .sync_plex_collections(&[design("IMDB TOP 250")], &[])
         .await;
     assert_eq!(counts.posters, 1);
     assert_eq!(plex.poster_of(name).0, 2);
@@ -1045,22 +1218,28 @@ async fn collection_posters_upload_once_per_design(
         }),
         ..sorted_source(name, sort, &[MAPPED_TITLE])
     };
-    let counts = overlays.sync_plex_collections(&[custom(&png(4))]).await;
+    let counts = overlays
+        .sync_plex_collections(&[custom(&png(4))], &[])
+        .await;
     assert_eq!((counts.posters, counts.failed), (1, 0), "{counts:?}");
     assert_eq!(plex.poster_of(name).0, 3);
-    overlays.sync_plex_collections(&[custom(&png(4))]).await;
+    overlays
+        .sync_plex_collections(&[custom(&png(4))], &[])
+        .await;
     assert_eq!(plex.poster_of(name).0, 3);
-    overlays.sync_plex_collections(&[custom(&png(8))]).await;
+    overlays
+        .sync_plex_collections(&[custom(&png(8))], &[])
+        .await;
     assert_eq!(plex.poster_of(name).0, 4);
 
     // Switched off: unlocked, nothing uploaded, and it stays that way.
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, sort, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, sort, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.posters, 1);
     assert_eq!(plex.poster_of(name), (4, Some(false)));
     let counts = overlays
-        .sync_plex_collections(&[sorted_source(name, sort, &[MAPPED_TITLE])])
+        .sync_plex_collections(&[sorted_source(name, sort, &[MAPPED_TITLE])], &[])
         .await;
     assert_eq!(counts.posters, 0);
 }

@@ -948,14 +948,10 @@ impl PosterOverlayRepository for CountingStore {
     async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
         unimplemented!("not read by item badge passes")
     }
-    async fn save_plex_collection_title(&self, _title: &PlexCollectionTitle) -> AppResult<()> {
-        unimplemented!("not read by item badge passes")
-    }
-    async fn delete_plex_collection_title(
+    async fn write_plex_collection_titles(
         &self,
-        _connection_id: &str,
-        _subscription_id: &str,
-        _section_id: &str,
+        _saved: &[PlexCollectionTitle],
+        _deleted: &[(String, String, String)],
     ) -> AppResult<()> {
         unimplemented!("not read by item badge passes")
     }

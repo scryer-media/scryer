@@ -12612,6 +12612,8 @@ const ko: LocaleDictionary = {
   "settings.lifecycleSequenceStepTranscodeReplace": "트랜스코딩하고 원본 교체",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "보류: 이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "보류: 트랜스코딩 대기열에 추가할 수 없는 파일이 있습니다. 파일은 그대로 있으며 이 단계를 재시도합니다.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
   "settings.refLifecycleFileTranscoded":

@@ -7895,6 +7895,8 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleSequenceStepTranscodeReplace": "轉碼並取代原始檔案",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "已暫緩：沒有名稱與此規則所指定名稱相同的轉碼配置。",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "已暫緩：有檔案無法加入轉碼佇列。檔案保持原樣，此步驟會重試。",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "沒有名稱與此規則所指定名稱相同的轉碼配置。",
   "settings.refLifecycleFileTranscoded": "當此檔案由 Scryer 轉碼產生時為真",

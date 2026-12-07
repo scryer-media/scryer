@@ -963,6 +963,99 @@ async fn grouped_title_counts_match_counting_each_subscriptions_rows() {
     );
 }
 
+#[tokio::test]
+async fn grouped_title_ids_match_reading_each_subscriptions_rows() {
+    let store = test_store(None).await;
+    for id in ["sub-1", "sub-2", "sub-3"] {
+        ListSubscriptionRepository::create(&store, subscription(id, ListScope::Public, OWNER))
+            .await
+            .expect("create");
+    }
+    let with_title =
+        |subscription_id: &str, item_key: &str, title_id: Option<&str>, at| ListMembership {
+            title_id: title_id.map(str::to_string),
+            ..membership(subscription_id, item_key, at)
+        };
+    let first_sync = Utc::now() - Duration::hours(2);
+    store
+        .upsert_many(&[
+            // Two items in one title give it once; an item with no title is
+            // left out.
+            with_title("sub-1", "emberfall", Some("title-b"), first_sync),
+            with_title("sub-1", "emberfall-cut", Some("title-b"), first_sync),
+            with_title("sub-1", "cinderwake", Some("title-a"), first_sync),
+            with_title("sub-1", "unmatched", None, first_sync),
+            with_title("sub-2", "ashgrove", Some("title-c"), first_sync),
+            with_title("sub-2", "duskmere", Some("title-a"), first_sync),
+            // Only departed or untitled rows: absent.
+            with_title("sub-3", "hollowmere", Some("title-d"), first_sync),
+            with_title("sub-3", "greyvale", None, first_sync),
+        ])
+        .await
+        .expect("first upsert");
+    let second_sync = first_sync + Duration::hours(1);
+    store
+        .upsert_many(&[
+            with_title("sub-2", "duskmere", Some("title-a"), second_sync),
+            with_title("sub-3", "greyvale", None, second_sync),
+        ])
+        .await
+        .expect("second upsert");
+    for id in ["sub-2", "sub-3"] {
+        store
+            .mark_left(id, second_sync, second_sync)
+            .await
+            .expect("mark left");
+    }
+
+    let ids = ["sub-1", "sub-2", "sub-3", "sub-missing"].map(str::to_string);
+    let expected = std::collections::HashMap::from([
+        (
+            "sub-1".to_string(),
+            vec!["title-a".to_string(), "title-b".to_string()],
+        ),
+        ("sub-2".to_string(), vec!["title-a".to_string()]),
+    ]);
+    // The same titles each subscription's own read gives.
+    for id in &ids {
+        let titles = store
+            .list_by_subscription(id)
+            .await
+            .expect("rows")
+            .into_iter()
+            .filter(|row| row.left_at.is_none())
+            .filter_map(|row| row.title_id)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        assert_eq!(
+            titles,
+            expected.get(id).cloned().unwrap_or_default(),
+            "{id}"
+        );
+    }
+    assert_eq!(
+        store
+            .list_active_title_ids_by_subscriptions(&ids)
+            .await
+            .expect("grouped titles"),
+        expected
+    );
+
+    // Past one statement's worth of ids: the same titles.
+    let mut long = (0..2000)
+        .map(|index| format!("sub-filler-{index}"))
+        .collect::<Vec<_>>();
+    long.extend(ids.iter().cloned());
+    assert_eq!(
+        store
+            .list_active_title_ids_by_subscriptions(&long)
+            .await
+            .expect("chunked titles"),
+        expected
+    );
+}
+
 fn exclusion(id: &str, scope: ListExclusionScope, ids: &[(&str, &str)]) -> ListExclusion {
     ListExclusion {
         id: id.into(),

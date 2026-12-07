@@ -13122,6 +13122,8 @@ const it: LocaleDictionary = {
     "Transcodifica sostituendo l’originale",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "In attesa: nessun profilo di transcodifica ha il nome indicato da questa regola.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "In attesa: non è stato possibile mettere in coda un file per la transcodifica. I file restano invariati e il passaggio verrà ritentato.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Nessun profilo di transcodifica ha il nome indicato da questa regola.",
   "settings.refLifecycleFileTranscoded":
