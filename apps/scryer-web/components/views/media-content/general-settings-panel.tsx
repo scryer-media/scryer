@@ -76,12 +76,14 @@ function GeneralSettingsSection({
 }
 
 function ToggleSettingRow({
+  id,
   label,
   description,
   checked,
   disabled,
   onChange,
 }: {
+  id?: string;
   label: string;
   description: string;
   checked: boolean;
@@ -99,6 +101,7 @@ function ToggleSettingRow({
         </p>
       </div>
       <SettingsToggleSwitch
+        id={id}
         checked={checked}
         ariaLabel={label}
         disabled={disabled}
@@ -352,6 +355,7 @@ export function GeneralSettingsPanel({
           className={`grid grid-cols-1 gap-3 ${showPlexmatch ? "@xl/facet-page:grid-cols-2" : ""}`}
         >
           <ToggleSettingRow
+            id="media-settings-nfo-write-on-import"
             label={t("settings.nfoWriteOnImportLabel")}
             description={t("settings.nfoWriteOnImportDescription")}
             checked={nfoWriteOnImport[activeQualityScopeId] === "true"}
@@ -360,6 +364,7 @@ export function GeneralSettingsPanel({
           />
           {showPlexmatch ? (
             <ToggleSettingRow
+              id="media-settings-plexmatch-write-on-import"
               label={t("settings.plexmatchWriteOnImportLabel")}
               description={t("settings.plexmatchWriteOnImportDescription")}
               checked={plexmatchWriteOnImport[activeQualityScopeId] === "true"}

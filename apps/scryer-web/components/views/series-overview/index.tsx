@@ -1355,6 +1355,8 @@ function SeriesOverviewViewImpl({
               style={{ position: "absolute", inset: 0, zIndex: 0 }}
             >
               <div
+                id="title-overview-backdrop"
+                data-backdrop-url={overviewBackdropUrl}
                 className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] brightness-[0.82] saturate-[0.9]"
                 style={{
                   backgroundImage: `url(${overviewBackdropUrl})`,
@@ -1403,6 +1405,7 @@ function SeriesOverviewViewImpl({
                 }
               >
                 <TitlePosterSlot
+                  id="title-overview-poster"
                   src={title.posterUrl}
                   countdown={title.posterCountdown}
                   countdownKey={posterCountdownKey("title", title.id)}

@@ -89,10 +89,7 @@ type SettingsPosterOverlaysSectionProps = {
     episodeTemplateId?: string | null,
   ) => void;
   /** Turning a switch on first shows its disk estimate and warning. */
-  onRequestEnable: (
-    library: OverlayLibrary,
-    which: OverlaySwitch,
-  ) => void;
+  onRequestEnable: (library: OverlayLibrary, which: OverlaySwitch) => void;
   settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
     React.SetStateAction<{ reconcileHours: string }>
@@ -237,9 +234,7 @@ export function SettingsPosterOverlaysSection({
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-      <p className={MUTED_TEXT_CLASS}>
-        {t("settings.overlays.description")}
-      </p>
+      <p className={MUTED_TEXT_CLASS}>{t("settings.overlays.description")}</p>
 
       {pane === "sync" ? (
         <>
@@ -452,11 +447,26 @@ export function SettingsPosterOverlaysSection({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
+                          <SelectItem
+                            id={selectorId(
+                              "settings-poster-overlays-template-option",
+                              library.libraryId,
+                              BUILTIN_TEMPLATE_VALUE,
+                            )}
+                            value={BUILTIN_TEMPLATE_VALUE}
+                          >
                             {t("settings.overlays.builtinTemplate")}
                           </SelectItem>
                           {posterTemplates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
+                            <SelectItem
+                              key={template.id}
+                              id={selectorId(
+                                "settings-poster-overlays-template-option",
+                                library.libraryId,
+                                template.id,
+                              )}
+                              value={template.id}
+                            >
                               {template.name}
                             </SelectItem>
                           ))}
@@ -495,12 +505,9 @@ export function SettingsPosterOverlaysSection({
                               library.libraryId,
                             )}
                             size="large"
-                            aria-label={t(
-                              "settings.overlays.episodesFor",
-                              {
-                                library: library.libraryName,
-                              },
-                            )}
+                            aria-label={t("settings.overlays.episodesFor", {
+                              library: library.libraryName,
+                            })}
                             checked={library.episodesEnabled}
                             disabled={disabled}
                             onCheckedChange={(checked) =>
@@ -550,12 +557,24 @@ export function SettingsPosterOverlaysSection({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
+                              <SelectItem
+                                id={selectorId(
+                                  "settings-poster-overlays-library-episode-template-option",
+                                  library.libraryId,
+                                  BUILTIN_TEMPLATE_VALUE,
+                                )}
+                                value={BUILTIN_TEMPLATE_VALUE}
+                              >
                                 {t("settings.overlays.builtinTemplate")}
                               </SelectItem>
                               {episodeTemplates.map((template) => (
                                 <SelectItem
                                   key={template.id}
+                                  id={selectorId(
+                                    "settings-poster-overlays-library-episode-template-option",
+                                    library.libraryId,
+                                    template.id,
+                                  )}
                                   value={template.id}
                                 >
                                   {template.name}
@@ -941,9 +960,7 @@ function PushTargetsPanel({
         </h3>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>
-          {t("settings.overlays.pushHelp")}
-        </p>
+        <p className={MUTED_TEXT_CLASS}>{t("settings.overlays.pushHelp")}</p>
         {loadError ? (
           <p
             id="settings-poster-overlays-push-load-error"

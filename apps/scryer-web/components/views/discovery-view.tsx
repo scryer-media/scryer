@@ -901,6 +901,7 @@ function DiscoveryHero({
           src={displayedBackdropUrl}
           alt=""
           aria-hidden="true"
+          id="discovery-hero-backdrop"
           data-discovery-hero-backdrop="true"
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 group-hover:blur-md group-hover:brightness-[0.6] group-focus-within:scale-105 group-focus-within:blur-md group-focus-within:brightness-[0.6]"
           onError={() => setFailedBackdropUrl(displayedBackdropUrl)}
