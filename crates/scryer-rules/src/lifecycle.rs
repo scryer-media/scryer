@@ -786,6 +786,31 @@ pub struct LifecycleFileDoc {
     pub video_bit_depth: Option<i32>,
     pub video_hdr_format: Option<String>,
     pub added_at: Option<String>,
+    /// Scryer encoded this file from another with a transcode profile.
+    #[serde(default)]
+    pub transcoded: bool,
+    /// The name of the transcode profile that encoded the file; `None` for
+    /// a file no profile encoded, or once that profile is removed.
+    #[serde(default)]
+    pub transcode_profile: Option<String>,
+    /// What the file was encoded from. For a file nothing was encoded from,
+    /// the file itself.
+    #[serde(default)]
+    pub source: LifecycleFileSourceDoc,
+}
+
+/// The facts of the file a lifecycle file was encoded from, as
+/// `input.facts.files[].source`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct LifecycleFileSourceDoc {
+    pub quality: Option<String>,
+    pub video_codec: Option<String>,
+    pub video_height: Option<i32>,
+    pub video_bit_depth: Option<i32>,
+    pub video_hdr_format: Option<String>,
+    pub audio_codec: Option<String>,
+    pub audio_channels: Option<i32>,
+    pub size_bytes: Option<i64>,
 }
 
 // ── Output contract ─────────────────────────────────────────────────────────
@@ -1310,6 +1335,18 @@ pub fn synthetic_title_input() -> LifecycleInput {
                 video_bit_depth: Some(10),
                 video_hdr_format: Some("hdr10".to_string()),
                 added_at: Some("2024-01-02T00:00:00Z".to_string()),
+                transcoded: false,
+                transcode_profile: None,
+                source: LifecycleFileSourceDoc {
+                    quality: Some("2160P".to_string()),
+                    video_codec: Some("hevc".to_string()),
+                    video_height: Some(2160),
+                    video_bit_depth: Some(10),
+                    video_hdr_format: Some("hdr10".to_string()),
+                    audio_codec: Some("eac3".to_string()),
+                    audio_channels: Some(6),
+                    size_bytes: Some(8_000_000_000),
+                },
             }]),
             episode_count: Observation::known(0),
             episode_file_count: Observation::known(0),
@@ -1494,6 +1531,9 @@ mod tests {
                 video_bit_depth: None,
                 video_hdr_format: None,
                 added_at: None,
+                transcoded: false,
+                transcode_profile: None,
+                source: LifecycleFileSourceDoc::default(),
             }]);
             let result = evaluate_against(std::slice::from_ref(&policy), input);
             assert!(result.errors.is_empty(), "{:?}", result.errors);

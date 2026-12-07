@@ -796,6 +796,67 @@
           "field": "added_at",
           "type": "string?",
           "descKey": "settings.refLifecycleFileAddedAt"
+        },
+        {
+          "field": "transcoded",
+          "type": "bool",
+          "descKey": "settings.refLifecycleFileTranscoded"
+        },
+        {
+          "field": "transcode_profile",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileTranscodeProfile"
+        },
+        {
+          "field": "source",
+          "type": "object",
+          "descKey": "settings.refLifecycleFileSource"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionFileSource",
+      "path": "input.facts.files[].source",
+      "fields": [
+        {
+          "field": "quality",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileQuality"
+        },
+        {
+          "field": "video_codec",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileVideoCodec"
+        },
+        {
+          "field": "video_height",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileVideoHeight"
+        },
+        {
+          "field": "video_bit_depth",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileVideoBitDepth"
+        },
+        {
+          "field": "video_hdr_format",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileVideoHdrFormat"
+        },
+        {
+          "field": "audio_codec",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileAudioCodec"
+        },
+        {
+          "field": "audio_channels",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileAudioChannels"
+        },
+        {
+          "field": "size_bytes",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileSizeBytes"
         }
       ]
     },
@@ -4241,6 +4302,67 @@
           "field": "added_at",
           "type": "string?",
           "descKey": "settings.refLifecycleFileAddedAt"
+        },
+        {
+          "field": "transcoded",
+          "type": "bool",
+          "descKey": "settings.refLifecycleFileTranscoded"
+        },
+        {
+          "field": "transcode_profile",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileTranscodeProfile"
+        },
+        {
+          "field": "source",
+          "type": "object",
+          "descKey": "settings.refLifecycleFileSource"
+        }
+      ]
+    },
+    {
+      "titleKey": "settings.refLifecycleSectionObsFileSource",
+      "path": "input.observations.files.value[].source",
+      "fields": [
+        {
+          "field": "quality",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileQuality"
+        },
+        {
+          "field": "video_codec",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileVideoCodec"
+        },
+        {
+          "field": "video_height",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileVideoHeight"
+        },
+        {
+          "field": "video_bit_depth",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileVideoBitDepth"
+        },
+        {
+          "field": "video_hdr_format",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileVideoHdrFormat"
+        },
+        {
+          "field": "audio_codec",
+          "type": "string?",
+          "descKey": "settings.refLifecycleFileAudioCodec"
+        },
+        {
+          "field": "audio_channels",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileAudioChannels"
+        },
+        {
+          "field": "size_bytes",
+          "type": "number?",
+          "descKey": "settings.refLifecycleFileSizeBytes"
         }
       ]
     },

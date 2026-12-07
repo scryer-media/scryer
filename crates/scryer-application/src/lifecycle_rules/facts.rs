@@ -1600,6 +1600,9 @@ fn episode_count_observation(facet: &MediaFacet) -> Observation<i64> {
 /// declares them optional, so a rule reading one gets undefined rather than a
 /// fabricated value.
 fn file_doc(file: &TitleMediaFile) -> LifecycleFileDoc {
+    let encoded = file.source.as_deref();
+    let transcoded =
+        encoded.is_some_and(|source| source.kind == crate::MediaFileSourceKind::Transcode);
     LifecycleFileDoc {
         is_3d: file.analysis_details.is_3d(),
         size_bytes: Some(file.size_bytes),
@@ -1619,6 +1622,49 @@ fn file_doc(file: &TitleMediaFile) -> LifecycleFileDoc {
         video_bit_depth: file.video_bit_depth,
         video_hdr_format: file.video_hdr_format.clone(),
         added_at: parse_timestamp(&file.created_at).map(|added| added.to_rfc3339()),
+        transcoded,
+        transcode_profile: encoded
+            .filter(|_| transcoded)
+            .and_then(|source| source.transcode_profile_name.clone()),
+        source: match encoded {
+            Some(source) => file_source_doc(source),
+            None => scryer_rules::lifecycle::LifecycleFileSourceDoc {
+                quality: file.quality_label.clone(),
+                video_codec: file
+                    .video_codec
+                    .or(file.video_codec_parsed)
+                    .map(|codec| codec.as_str().to_string()),
+                video_height: file.video_height,
+                video_bit_depth: file.video_bit_depth,
+                video_hdr_format: file.video_hdr_format.clone(),
+                audio_codec: file.audio_codec.clone(),
+                audio_channels: file.audio_channels,
+                size_bytes: Some(file.size_bytes),
+            },
+        },
+    }
+}
+
+/// The source facts a media file read carries, as the rule sees them: its
+/// analysis where it had one, else what its name said.
+fn file_source_doc(
+    source: &crate::MediaFileSourceFacts,
+) -> scryer_rules::lifecycle::LifecycleFileSourceDoc {
+    let analysis = source.analysis.as_ref();
+    scryer_rules::lifecycle::LifecycleFileSourceDoc {
+        quality: source.quality_label.clone(),
+        video_codec: analysis
+            .and_then(|analysis| analysis.video_codec)
+            .or(source.video_codec_parsed)
+            .map(|codec| codec.as_str().to_string()),
+        video_height: analysis.and_then(|analysis| analysis.video_height),
+        video_bit_depth: analysis.and_then(|analysis| analysis.video_bit_depth),
+        video_hdr_format: analysis.and_then(|analysis| analysis.video_hdr_format.clone()),
+        audio_codec: analysis
+            .and_then(|analysis| analysis.audio_codec.clone())
+            .or_else(|| source.audio_codec_parsed.clone()),
+        audio_channels: analysis.and_then(|analysis| analysis.audio_channels),
+        size_bytes: Some(source.size_bytes),
     }
 }
 
@@ -5822,5 +5868,88 @@ pub(crate) mod tests {
         ))
         .expect("input serializes");
         assert_progress_absent(&doc, &PROGRESS_FACTS, unknown_reason::NOT_A_SERIES);
+    }
+
+    #[test]
+    fn an_untranscoded_file_is_its_own_source() {
+        let file = TitleMediaFile {
+            id: "file-plain".to_string(),
+            size_bytes: 4_000,
+            quality_label: Some("1080p".to_string()),
+            video_codec: Some(crate::release_parser::VideoCodec::H264),
+            video_height: Some(1080),
+            video_bit_depth: Some(8),
+            audio_codec: Some("aac".to_string()),
+            audio_channels: Some(2),
+            ..TitleMediaFile::default()
+        };
+        let doc = file_doc(&file);
+        assert!(!doc.transcoded);
+        assert_eq!(doc.transcode_profile, None);
+        assert_eq!(
+            doc.source,
+            scryer_rules::lifecycle::LifecycleFileSourceDoc {
+                quality: Some("1080p".to_string()),
+                video_codec: doc.video_codec.clone(),
+                video_height: Some(1080),
+                video_bit_depth: Some(8),
+                video_hdr_format: None,
+                audio_codec: Some("aac".to_string()),
+                audio_channels: Some(2),
+                size_bytes: Some(4_000),
+            }
+        );
+    }
+
+    #[test]
+    fn a_transcoded_file_names_its_profile_and_the_file_it_came_from() {
+        let original = TitleMediaFile {
+            id: "file-original".to_string(),
+            size_bytes: 9_000,
+            quality_label: Some("2160p".to_string()),
+            ..TitleMediaFile::default()
+        };
+        let mut source =
+            crate::MediaFileSourceFacts::of(&original, crate::MediaFileSourceKind::Transcode);
+        source.transcode_profile_id = Some("profile-archive".to_string());
+        source.transcode_profile_revision = Some(2);
+        source.transcode_profile_name = Some("Synthetic Archive".to_string());
+        source.analysis = Some(crate::MediaFileAnalysis {
+            video_height: Some(2160),
+            video_bit_depth: Some(10),
+            video_hdr_format: Some("HDR10".to_string()),
+            audio_codec: Some("truehd".to_string()),
+            audio_channels: Some(8),
+            ..crate::MediaFileAnalysis::default()
+        });
+        let encoded = TitleMediaFile {
+            id: "file-encoded".to_string(),
+            size_bytes: 3_000,
+            quality_label: Some("2160p".to_string()),
+            video_height: Some(2160),
+            source: Some(Box::new(source)),
+            ..TitleMediaFile::default()
+        };
+        let doc = file_doc(&encoded);
+        assert!(doc.transcoded);
+        assert_eq!(doc.transcode_profile.as_deref(), Some("Synthetic Archive"));
+        assert_eq!(doc.size_bytes, Some(3_000));
+        assert_eq!(doc.source.size_bytes, Some(9_000));
+        assert_eq!(doc.source.quality.as_deref(), Some("2160p"));
+        assert_eq!(doc.source.video_bit_depth, Some(10));
+        assert_eq!(doc.source.video_hdr_format.as_deref(), Some("HDR10"));
+        assert_eq!(doc.source.audio_codec.as_deref(), Some("truehd"));
+        assert_eq!(doc.source.audio_channels, Some(8));
+
+        // A file replaced in place by an encode Scryer did not run has a
+        // source but no profile.
+        let mut external = encoded.clone();
+        if let Some(source) = external.source.as_deref_mut() {
+            source.kind = crate::MediaFileSourceKind::ExternalEncode;
+        }
+        let doc = file_doc(&external);
+        assert!(!doc.transcoded);
+        assert_eq!(doc.transcode_profile, None);
+        assert_eq!(doc.source.size_bytes, Some(9_000));
     }
 }
