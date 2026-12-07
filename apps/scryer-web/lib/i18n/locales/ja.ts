@@ -12940,6 +12940,8 @@ const ja: LocaleDictionary = {
     "トランスコードして元のファイルを置き換える",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "保留: このルールが指定した名前のトランスコードプロファイルがありません。",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "保留: トランスコードのキューに追加できないファイルがあります。ファイルはそのまま残り、このステップは再試行されます。",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "このルールが指定した名前のトランスコードプロファイルがありません。",
   "settings.refLifecycleFileTranscoded":

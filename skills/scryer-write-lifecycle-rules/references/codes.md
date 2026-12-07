@@ -85,6 +85,7 @@ it evaluates but does not act until a cap is set).
 | `tag_not_defined`, `tag_patch_conflict`, `monitoring_conflict`, `ambiguous_episode_file_coverage` | The change cannot be applied safely. |
 | `move_library_unresolved`, `move_library_facet_mismatch`, `move_root_not_in_library`, `move_refused` | A move cannot go ahead. |
 | `transcode_profile_unresolved` | No transcode profile has the name the rule gives any more. |
+| `transcode_refused` | A file could not be queued for the transcode; `causeCode` is the first file's refusal code. The step retries. |
 | `lease_reclaimed` | A worker stopped mid-attempt; the attempt was closed out and the candidate picked up again. |
 | `action_succeeded`, `already_satisfied` | Done, or nothing to do. |
 

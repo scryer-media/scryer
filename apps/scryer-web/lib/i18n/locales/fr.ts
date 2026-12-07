@@ -13220,6 +13220,8 @@ const fr: LocaleDictionary = {
     "Transcoder en remplaçant l’original",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "En attente : aucun profil de transcodage ne porte le nom indiqué par cette règle.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "En attente : un fichier n'a pas pu être mis en file pour le transcodage. Les fichiers restent inchangés et l'étape sera réessayée.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Aucun profil de transcodage ne porte le nom indiqué par cette règle.",
   "settings.refLifecycleFileTranscoded":

@@ -8503,6 +8503,8 @@ const cs: LocaleDictionary = {
     "Překódovat a nahradit původní",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "Pozdrženo: žádný profil překódování nemá název, který toto pravidlo uvádí.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Pozdrženo: soubor nebylo možné zařadit k překódování. Soubory zůstávají beze změny a krok se zopakuje.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Žádný profil překódování nemá název, který toto pravidlo uvádí.",
   "settings.refLifecycleFileTranscoded":

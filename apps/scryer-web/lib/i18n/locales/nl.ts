@@ -11838,6 +11838,8 @@ const nl: LocaleDictionary = {
     "Transcoderen, origineel vervangen",
   "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
     "Aangehouden: geen transcodeerprofiel heeft de naam die deze regel opgeeft.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Aangehouden: een bestand kon niet in de wachtrij voor transcoderen worden gezet. De bestanden blijven ongewijzigd en de stap wordt opnieuw geprobeerd.",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Geen transcodeerprofiel heeft de naam die deze regel opgeeft.",
   "settings.refLifecycleFileTranscoded":
