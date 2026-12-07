@@ -615,6 +615,9 @@ struct JobExecutionOutcome {
     library_scan_progress: Option<LibraryScanSession>,
     status_override: Option<JobRunStatus>,
     auto_backup_outcome: Option<crate::security::backup::AutoBackupRunOutcome>,
+    /// Reason code the run records for how it ended, when the outcome has
+    /// one.
+    outcome_reason: Option<&'static str>,
 }
 
 impl JobExecutionOutcome {
@@ -625,6 +628,7 @@ impl JobExecutionOutcome {
             library_scan_progress: None,
             status_override: None,
             auto_backup_outcome: None,
+            outcome_reason: None,
         }
     }
 
@@ -635,6 +639,7 @@ impl JobExecutionOutcome {
             library_scan_progress: None,
             status_override: Some(JobRunStatus::Warning),
             auto_backup_outcome: None,
+            outcome_reason: None,
         }
     }
 
@@ -1401,12 +1406,16 @@ impl AppUseCase {
         self.ensure_job_can_start(job_key, None).await?;
 
         let handle = self
-            .register_job_run(generic_job_registration(
+            .register_job_run(super::image_runs::with_run_token(
+                self,
                 job_key,
-                JobTriggerSource::Manual,
-                Some(actor.id.clone()),
-                None,
-                DomainEventActor::from(actor),
+                generic_job_registration(
+                    job_key,
+                    JobTriggerSource::Manual,
+                    Some(actor.id.clone()),
+                    None,
+                    DomainEventActor::from(actor),
+                ),
             ))
             .await?;
         drop(artwork_start);
@@ -1598,12 +1607,16 @@ impl AppUseCase {
 
         self.ensure_job_can_start(job_key, None).await?;
         let handle = self
-            .register_job_run(generic_job_registration(
+            .register_job_run(super::image_runs::with_run_token(
+                self,
                 job_key,
-                trigger_source,
-                None,
-                None,
-                DomainEventActor::system(),
+                generic_job_registration(
+                    job_key,
+                    trigger_source,
+                    None,
+                    None,
+                    DomainEventActor::system(),
+                ),
             ))
             .await?;
         drop(artwork_start);
@@ -1932,6 +1945,11 @@ impl AppUseCase {
         // A cancelled library scan keeps ending as a warning, the way its
         // scan session reports it.
         let cancelled = handle.is_cancel_requested() && !library_scan;
+        let mut handle = handle;
+        let image_job = super::image_runs::is_image_job(run.job_key);
+        if image_job {
+            super::image_runs::hold_tracked_progress(self, &mut handle).await;
+        }
         match result {
             Ok(outcome) if cancelled => {
                 handle
@@ -1944,6 +1962,9 @@ impl AppUseCase {
             }
             Ok(outcome) => {
                 let auto_backup_outcome = outcome.auto_backup_outcome.clone();
+                if let Some(reason) = outcome.outcome_reason {
+                    super::image_runs::record_outcome_reason(&mut handle, reason).await;
+                }
                 handle
                     .finish(JobRunOutcome::Finished {
                         summary_text: outcome.summary_text,
@@ -1964,6 +1985,13 @@ impl AppUseCase {
                 Ok(None)
             }
             Err(error) => {
+                if image_job {
+                    super::image_runs::record_outcome_reason(
+                        &mut handle,
+                        super::image_runs::failure_reason(&error),
+                    )
+                    .await;
+                }
                 handle
                     .finish(JobRunOutcome::Failed {
                         error_text: error.to_string(),
@@ -2353,7 +2381,7 @@ impl AppUseCase {
             }
             JobKey::DiscoverySync => self.run_discovery_sync_job(run.trigger_source).await,
             JobKey::ArtworkEncoding => {
-                let summary = self.run_artwork_encoding(run).await?;
+                let summary = self.run_artwork_encoding(run, cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.text()),
                     serde_json::to_string(&summary).ok(),
@@ -2361,10 +2389,15 @@ impl AppUseCase {
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
+                outcome.outcome_reason =
+                    summary.outcome.or((summary.failed > 0)
+                        .then_some(crate::error_reasons::image_jobs::IMAGES_FAILED));
                 Ok(outcome)
             }
             JobKey::TitleImageCacheRefresh => {
-                let summary = self.run_title_image_cache_refresh().await?;
+                let summary = self
+                    .run_title_image_cache_refresh_for_run(Some(&run.id))
+                    .await?;
                 Ok(JobExecutionOutcome::new(
                     Some(format!(
                         "Refreshed artwork URLs for {} title(s) and {} episode(s); image cache reset",

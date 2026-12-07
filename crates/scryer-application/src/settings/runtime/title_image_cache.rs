@@ -58,6 +58,15 @@ impl AppUseCase {
     }
 
     pub async fn run_title_image_cache_refresh(&self) -> AppResult<TitleImageCacheRefreshSummary> {
+        self.run_title_image_cache_refresh_for_run(None).await
+    }
+
+    /// Refresh artwork URLs and reset the image caches, showing the step and
+    /// the titles done so far on `run_id`'s activity when a run records it.
+    pub(crate) async fn run_title_image_cache_refresh_for_run(
+        &self,
+        run_id: Option<&str>,
+    ) -> AppResult<TitleImageCacheRefreshSummary> {
         let scheduled = self
             .runtime
             .catalog
@@ -79,6 +88,12 @@ impl AppUseCase {
                 .list_active()
                 .await;
             if !active_scans.is_empty() {
+                self.show_cache_refresh_progress(
+                    run_id,
+                    0,
+                    crate::jobs::image_runs::PHASE_WAITING_FOR_SCANS,
+                )
+                .await;
                 info!(
                     active_scans = active_scans.len(),
                     "title image cache refresh pausing while library scan is active"
@@ -108,7 +123,15 @@ impl AppUseCase {
             }
         };
 
-        let mut summary = self.rehydrate_remote_artwork_urls().await?;
+        self.show_cache_refresh_progress(run_id, 0, crate::jobs::image_runs::PHASE_REFRESHING_URLS)
+            .await;
+        let mut summary = self.rehydrate_remote_artwork_urls(run_id).await?;
+        self.show_cache_refresh_progress(
+            run_id,
+            summary.titles_scanned,
+            crate::jobs::image_runs::PHASE_CLEARING_CACHE,
+        )
+        .await;
         self.services
             .library
             .title_images
@@ -135,7 +158,36 @@ impl AppUseCase {
         Ok(summary)
     }
 
-    async fn rehydrate_remote_artwork_urls(&self) -> AppResult<TitleImageCacheRefreshSummary> {
+    /// Show a cache refresh's step and titles done on its run. Kept in
+    /// memory; the run's end stores the last of it.
+    async fn show_cache_refresh_progress(
+        &self,
+        run_id: Option<&str>,
+        titles_done: u64,
+        phase: &'static str,
+    ) {
+        let Some(run_id) = run_id else {
+            return;
+        };
+        self.runtime
+            .jobs
+            .job_run_tracker
+            .set_progress(
+                run_id,
+                crate::jobs::image_runs::progress(
+                    titles_done,
+                    None,
+                    crate::JobProgressUnit::Titles,
+                    phase,
+                ),
+            )
+            .await;
+    }
+
+    async fn rehydrate_remote_artwork_urls(
+        &self,
+        run_id: Option<&str>,
+    ) -> AppResult<TitleImageCacheRefreshSummary> {
         let language = self.metadata_language().await;
         let mut after_id = None;
         let mut summary = TitleImageCacheRefreshSummary::default();
@@ -163,6 +215,12 @@ impl AppUseCase {
             summary.missing_title_artwork_results += batch_summary.missing_title_artwork_results;
             summary.missing_episode_matches += batch_summary.missing_episode_matches;
             summary.missing_incoming_image_urls += batch_summary.missing_incoming_image_urls;
+            self.show_cache_refresh_progress(
+                run_id,
+                summary.titles_scanned,
+                crate::jobs::image_runs::PHASE_REFRESHING_URLS,
+            )
+            .await;
 
             info!(
                 titles_scanned = summary.titles_scanned,

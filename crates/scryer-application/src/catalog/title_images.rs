@@ -58,6 +58,10 @@ pub(crate) struct ArtworkEncodingSummary {
     pub processed: usize,
     pub failed: usize,
     pub reason: String,
+    /// Reason code for how the run stopped short of the backlog, when it
+    /// did; the run records it as its outcome.
+    #[serde(skip)]
+    pub outcome: Option<&'static str>,
 }
 
 impl ArtworkEncodingSummary {
@@ -90,10 +94,15 @@ impl AppUseCase {
             .is_empty())
     }
 
+    /// Show the run's counts and step at once; store them at most once per
+    /// [`crate::jobs::handle::PROGRESS_PERSIST_INTERVAL`]. The run's end
+    /// stores the last of them.
     pub(crate) async fn artwork_progress(
         &self,
         run: &JobRunRecord,
         summary: &ArtworkEncodingSummary,
+        phase: &'static str,
+        persisted_at: &mut Option<std::time::Instant>,
     ) -> AppResult<()> {
         let mut current = run.clone();
         current.progress_json = Some(
@@ -101,13 +110,25 @@ impl AppUseCase {
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         );
         current.summary_text = Some(summary.text());
+        current.activity.progress = crate::jobs::image_runs::progress(
+            (summary.processed + summary.failed) as u64,
+            None,
+            JobProgressUnit::Items,
+            phase,
+        );
         current.updated_at = Utc::now();
-        let current = self
-            .services
-            .events
-            .job_runs
-            .update_job_run(&current)
-            .await?;
+        let due = persisted_at
+            .is_none_or(|at| at.elapsed() >= crate::jobs::handle::PROGRESS_PERSIST_INTERVAL);
+        let current = if due {
+            *persisted_at = Some(std::time::Instant::now());
+            self.services
+                .events
+                .job_runs
+                .update_job_run(&current)
+                .await?
+        } else {
+            current
+        };
         self.runtime
             .jobs
             .job_run_tracker
@@ -117,12 +138,16 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Encode pending artwork until the backlog drains, the window closes or
+    /// `token` (the run's own, a child of the artwork shutdown) is cancelled.
     pub(crate) async fn run_artwork_encoding(
         &self,
         run: &JobRunRecord,
+        token: &CancellationToken,
     ) -> AppResult<ArtworkEncodingSummary> {
         let app = self.clone();
         let run = run.clone();
+        let token = token.clone();
         // Dropping the caller must not release disk admission while an encoder or
         // a blocking filesystem operation is still running.
         tokio::spawn(async move {
@@ -134,12 +159,15 @@ impl AppUseCase {
             app.run_artwork_encoding_with_workers(
                 &run,
                 workers,
-                &app.runtime.catalog.artwork_shutdown,
+                &token,
                 &|| app.runtime.environment.now().with_timezone(&Local),
             ).await
         })
         .await
-        .map_err(|error| AppError::Repository(format!("artwork invocation failed: {error}")))?
+        .map_err(|error| AppError::RepositoryFailed {
+            message: format!("artwork invocation failed: {error}"),
+            reason: crate::error_reasons::jobs::TASK_FAILED,
+        })?
     }
 
     pub(crate) async fn run_artwork_encoding_with_workers(
@@ -154,8 +182,9 @@ impl AppUseCase {
             concurrency: workers,
             ..Default::default()
         };
+        let mut persisted_at = None;
         let Some(_disk_admission) = self.acquire_image_maintenance(token).await else {
-            summary.reason = "Stopped for shutdown; remaining artwork is pending".into();
+            self.artwork_stopped(&mut summary);
             return Ok(summary);
         };
         let mut skipped = Vec::new();
@@ -168,11 +197,12 @@ impl AppUseCase {
         let mut pending: VecDeque<TitleImageSyncTask> = VecDeque::new();
         loop {
             if token.is_cancelled() {
-                summary.reason = "Stopped for shutdown; remaining artwork is pending".into();
+                self.artwork_stopped(&mut summary);
                 break;
             }
             if !manual && !artwork_window_open(&now()) {
                 summary.reason = "Waiting for the next nightly window".into();
+                summary.outcome = Some(crate::error_reasons::image_jobs::OUTSIDE_WINDOW);
                 break;
             }
             if !self
@@ -184,7 +214,13 @@ impl AppUseCase {
                 .is_empty()
             {
                 summary.reason = "Waiting for library scans".into();
-                self.artwork_progress(run, &summary).await?;
+                self.artwork_progress(
+                    run,
+                    &summary,
+                    crate::jobs::image_runs::PHASE_WAITING_FOR_SCANS,
+                    &mut persisted_at,
+                )
+                .await?;
                 tokio::select! {
                     _ = token.cancelled() => {},
                     _ = self.runtime.library.library_scan_tracker.wait_until_idle() => {},
@@ -234,11 +270,19 @@ impl AppUseCase {
                     "Artwork drained; failed images remain pending for a later run"
                 }
                 .into();
+                summary.outcome =
+                    (summary.failed > 0).then_some(crate::error_reasons::image_jobs::IMAGES_FAILED);
                 break;
             }
 
             summary.reason = "Encoding artwork".into();
-            self.artwork_progress(run, &summary).await?;
+            self.artwork_progress(
+                run,
+                &summary,
+                crate::jobs::image_runs::PHASE_ENCODING,
+                &mut persisted_at,
+            )
+            .await?;
             let mut tasks = tokio::task::JoinSet::new();
             for task in batch.into_iter().take(workers) {
                 // Fetching is part of admission: decoded inputs cannot accumulate outside the budget.
@@ -303,17 +347,41 @@ impl AppUseCase {
                 }
             }
             drop(maintenance);
-            self.artwork_progress(run, &summary).await?;
+            self.artwork_progress(
+                run,
+                &summary,
+                crate::jobs::image_runs::PHASE_ENCODING,
+                &mut persisted_at,
+            )
+            .await?;
             if let Some(error) = panic_error {
                 // Without a task identity we cannot safely exclude a panicking item and keep draining.
-                return Err(AppError::Repository(format!(
-                    "artwork worker task failed: {error}"
-                )));
+                return Err(AppError::RepositoryFailed {
+                    message: format!("artwork worker task failed: {error}"),
+                    reason: crate::error_reasons::jobs::TASK_FAILED,
+                });
             }
         }
-        self.artwork_progress(run, &summary).await?;
+        self.artwork_progress(
+            run,
+            &summary,
+            crate::jobs::image_runs::PHASE_ENCODING,
+            &mut persisted_at,
+        )
+        .await?;
         info!(processed = summary.processed, failed = summary.failed, workers, reason = %summary.reason, "artwork run settled");
         Ok(summary)
+    }
+
+    /// Why a run stopped on its token: the artwork shutdown, or a cancel of
+    /// that run alone.
+    fn artwork_stopped(&self, summary: &mut ArtworkEncodingSummary) {
+        if self.runtime.catalog.artwork_shutdown.is_cancelled() {
+            summary.reason = "Stopped for shutdown; remaining artwork is pending".into();
+            summary.outcome = Some(crate::error_reasons::jobs::ARTWORK_ENCODING_SHUTTING_DOWN);
+        } else {
+            summary.reason = "Stopped on request; remaining artwork is pending".into();
+        }
     }
 }
 

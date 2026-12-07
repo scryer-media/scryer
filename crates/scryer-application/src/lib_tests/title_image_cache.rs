@@ -542,9 +542,10 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     let running = app.clone();
+    let run_token = app.runtime.catalog.artwork_shutdown.child_token();
     let caller = tokio::spawn(async move {
         running
-            .run_artwork_encoding(&artwork_test_run(JobTriggerSource::Manual))
+            .run_artwork_encoding(&artwork_test_run(JobTriggerSource::Manual), &run_token)
             .await
     });
     wait_for_image_processor_starts(&processor, 2).await;
@@ -1111,4 +1112,161 @@ async fn artwork_failures_remain_pending_and_priority_failure_never_starts_image
             }
         );
     }
+}
+
+async fn ended_run(jobs: &RecordingJobRunRepo, run_id: &str) -> JobRunRecord {
+    wait_for("the run to end", || async {
+        jobs.get_job_run(run_id)
+            .await
+            .unwrap()
+            .filter(|record| record.status.is_terminal())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
+    for startup_error in [false, true] {
+        let (app, admin) = bootstrap();
+        let images = Arc::new(ChunkedTitleImageRepo::new(8));
+        let processor = Arc::new(FailingArtworkProcessor {
+            startup_error,
+            attempts: AtomicUsize::new(0),
+        });
+        let jobs = Arc::new(RecordingJobRunRepo::default());
+        let app = app.with_test_overrides(|services| {
+            services
+                .with_title_images(images.clone())
+                .with_title_image_processor(processor.clone())
+                .with_job_runs(jobs.clone())
+        });
+        let run = app
+            .trigger_job(&admin, JobKey::ArtworkEncoding)
+            .await
+            .unwrap();
+        let record = ended_run(&jobs, &run.id).await;
+        if startup_error {
+            assert_eq!(record.status, JobRunStatus::Failed);
+            assert_eq!(
+                record.activity.outcome_reason.as_deref(),
+                Some(crate::error_reasons::jobs::TASK_FAILED)
+            );
+        } else {
+            assert_eq!(record.status, JobRunStatus::Warning);
+            assert_eq!(
+                record.activity.outcome_reason.as_deref(),
+                Some(crate::error_reasons::image_jobs::IMAGES_FAILED)
+            );
+            let progress = &record.activity.progress;
+            assert_eq!(progress.done, Some(8));
+            assert_eq!(progress.unit, Some(JobProgressUnit::Items));
+            assert_eq!(
+                progress.phase.as_deref(),
+                Some(crate::jobs::image_runs::PHASE_ENCODING)
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
+    let (app, admin) = bootstrap();
+    let images = Arc::new(ChunkedTitleImageRepo::new(8));
+    let processor = Arc::new(ChunkGatedTitleImageProcessor::new());
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(images.clone())
+            .with_title_image_processor(processor.clone())
+            .with_job_runs(jobs.clone())
+    });
+    let run = app
+        .trigger_job(&admin, JobKey::ArtworkEncoding)
+        .await
+        .unwrap();
+    wait_for_image_processor_starts(&processor, 2).await;
+    let shown = wait_for("the run to show it is encoding", || async {
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run.id)
+            .await
+            .map(|active| active.activity.progress)
+            .filter(|progress| {
+                progress.phase.as_deref() == Some(crate::jobs::image_runs::PHASE_ENCODING)
+            })
+    })
+    .await;
+    assert_eq!(shown.done, Some(0));
+    assert_eq!(shown.unit, Some(JobProgressUnit::Items));
+
+    app.cancel_job_run(&admin, &run.id)
+        .await
+        .expect("an admin can cancel the run");
+    // The first group is the only one admitted; it drains, and no other
+    // group starts.
+    processor.first_chunk_gate.add_permits(4);
+    let record = ended_run(&jobs, &run.id).await;
+    let started = processor.started.load(Ordering::SeqCst);
+    assert_eq!(record.status, JobRunStatus::Cancelled);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::jobs::RUN_CANCELLED)
+    );
+    assert!(
+        record
+            .summary_text
+            .as_deref()
+            .is_some_and(|text| text.starts_with("Stopped on request")),
+        "{record:?}"
+    );
+    assert_eq!(record.activity.progress.done, Some(started as i64));
+    assert_eq!(images.pending_count().await, 8 - started);
+    assert!(
+        !app.runtime.catalog.artwork_shutdown.is_cancelled(),
+        "a cancel stops that run, not artwork encoding"
+    );
+}
+
+#[tokio::test]
+async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused() {
+    let (app, admin) = bootstrap();
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(Arc::new(ChunkedTitleImageRepo::new(0)))
+            .with_image_proxy_cache_control(Arc::new(RecordingImageProxyCacheControl::default()))
+            .with_job_runs(jobs.clone())
+    });
+    let run = app
+        .trigger_job(&admin, JobKey::TitleImageCacheRefresh)
+        .await
+        .unwrap();
+    let record = ended_run(&jobs, &run.id).await;
+    assert_eq!(record.status, JobRunStatus::Completed, "{record:?}");
+    assert_eq!(record.activity.outcome_reason, None);
+    let progress = &record.activity.progress;
+    assert_eq!(progress.done, Some(0));
+    assert_eq!(progress.unit, Some(JobProgressUnit::Titles));
+    assert_eq!(
+        progress.phase.as_deref(),
+        Some(crate::jobs::image_runs::PHASE_CLEARING_CACHE)
+    );
+
+    // A refresh that is already running refuses another; the run records
+    // the refusal's code.
+    app.runtime
+        .catalog
+        .title_image_cache_clear_scheduled
+        .store(true, Ordering::SeqCst);
+    let run = app
+        .trigger_job(&admin, JobKey::TitleImageCacheRefresh)
+        .await
+        .unwrap();
+    let record = ended_run(&jobs, &run.id).await;
+    assert_eq!(record.status, JobRunStatus::Failed);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING)
+    );
 }
