@@ -6,6 +6,7 @@ import {
   RulePaneTabs,
   type RulePaneTab,
 } from "@/components/views/settings/rule-pane-tabs";
+import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transcoding/transcode-managed-ffmpeg-panel";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
 import { TranscodeSshHostsPanel } from "@/components/views/settings/transcoding/transcode-ssh-hosts-panel";
 import { TranscodeWorkersPanel } from "@/components/views/settings/transcoding/transcode-workers-panel";
@@ -47,8 +48,8 @@ export function SettingsTranscodingContainer() {
     APP_PERMISSIONS.manageCatalogSettings,
   ]);
   // SSH hosts are reached through proxy configurations, which only system
-  // administrators can read.
-  const canManageSshHosts = hasAnyAppPermission(user, [
+  // administrators can read; installing Scryer's ffmpeg is theirs too.
+  const canManageSystem = hasAnyAppPermission(user, [
     APP_PERMISSIONS.manageSystemSettings,
   ]);
   const section = transcodingSectionFromPath(pathname);
@@ -88,7 +89,8 @@ export function SettingsTranscodingContainer() {
         <div className="space-y-8">
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
-          {canManageSshHosts ? <TranscodeSshHostsPanel /> : null}
+          {canManageSystem ? <TranscodeManagedFfmpegPanel /> : null}
+          {canManageSystem ? <TranscodeSshHostsPanel /> : null}
         </div>
       )}
     </div>

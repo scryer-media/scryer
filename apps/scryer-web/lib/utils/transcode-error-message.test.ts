@@ -11,6 +11,7 @@ import {
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
+  transcodeManagedFfmpegFailureMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
   transcodeRefusalField,
@@ -529,4 +530,51 @@ test("an SSH host that cannot open a forward says why from its facts", () => {
     lead,
   );
   assert.equal(transcodeSshForwardProblem(condition(null), t), lead);
+});
+
+test("a managed ffmpeg failure follows its stored code", () => {
+  const failure = (code: string) => ({
+    code,
+    message: "server words",
+    hostGlibc: null,
+    requiredGlibc: null,
+  });
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      failure("TRANSCODE_LOCAL_FFMPEG_ARCHIVE_UNSAFE"),
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegArchiveUnsafe"],
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      failure("TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED"),
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegInstallFailed"],
+  );
+  // A glibc refusal names both versions from their fields.
+  const glibc = transcodeManagedFfmpegFailureMessage(
+    {
+      ...failure("TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD"),
+      hostGlibc: "2.17",
+      requiredGlibc: "2.28",
+    },
+    t,
+  );
+  assert.equal(
+    glibc,
+    en["transcoding.refusal.managedFfmpegGlibcTooOld"]
+      .replace("{{host}}", "2.17")
+      .replace("{{required}}", "2.28"),
+  );
+  assert.ok(glibc.includes("2.17") && glibc.includes("2.28"));
+  // A code this client does not know shows the server's sentence.
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      failure("TRANSCODE_LOCAL_FFMPEG_SOMETHING_NEW"),
+      t,
+    ),
+    "server words",
+  );
 });

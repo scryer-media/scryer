@@ -14,8 +14,10 @@
 //! listings, read the way an SSH host's are, stand in for a worker's
 //! check-in. Only software encoders are offered.
 
+pub mod install;
 pub mod probe;
 pub mod refusal;
+pub mod release;
 pub mod run;
 
 mod binaries;
@@ -100,6 +102,8 @@ pub struct LocalFfmpegSettings {
 #[derive(Default)]
 pub struct LocalRuns {
     state: std::sync::Mutex<LocalState>,
+    /// Installs and updates of the managed ffmpeg.
+    pub(crate) install: install::InstallState,
 }
 
 #[derive(Default)]

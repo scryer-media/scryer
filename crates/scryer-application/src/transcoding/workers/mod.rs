@@ -49,8 +49,9 @@ pub use parked::{
     ParkedJobState, dispatch_refusal_reason, worker_accepts_dispatch,
 };
 pub use release::{
-    LINK_PROTOCOL_VERSION, LatestWorkerRelease, MAX_WORKER_VERSION_LEN, MIN_LINK_PROTOCOL_VERSION,
-    WorkerProtocolRange, WorkerReleaseLookup, WorkerVersionStanding, version_standing,
+    Answered, LINK_PROTOCOL_VERSION, LatestRelease, LatestReleaseLookup, LatestWorkerRelease,
+    MAX_WORKER_VERSION_LEN, MIN_LINK_PROTOCOL_VERSION, WorkerProtocolRange, WorkerReleaseLookup,
+    WorkerVersionStanding, version_standing,
 };
 
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};

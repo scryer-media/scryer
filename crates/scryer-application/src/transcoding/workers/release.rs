@@ -1,6 +1,7 @@
 //! The latest worker release, and where a worker's version stands against it.
 //!
-//! Scryer asks GitHub for the newest release of the worker repository. The
+//! Scryer asks GitHub for the newest release of the worker repository, and,
+//! through the same [`LatestReleaseLookup`], of the managed ffmpeg's. The
 //! answer is kept in memory: a lookup is made only by the background refresh,
 //! one at a time, and only when the kept answer is older than
 //! [`FRESH_FOR`]. A failed lookup is never kept as an answer; the previous one
@@ -42,16 +43,19 @@ pub const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
 /// The largest release response read.
 const MAX_RELEASE_RESPONSE_BYTES: usize = 256 * 1024;
 
-/// What is known about the newest worker release.
+/// What is known about a repository's newest release.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LatestWorkerRelease {
+pub enum LatestRelease<V> {
     /// No lookup has succeeded yet.
     Unknown,
     /// The repository has no published release.
     NoReleases,
     /// The newest published release.
-    Known(Version),
+    Known(V),
 }
+
+/// What is known about the newest worker release.
+pub type LatestWorkerRelease = LatestRelease<Version>;
 
 /// Where a worker's reported version stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,24 +127,63 @@ fn parse_release_tag(value: &str) -> Option<Version> {
     parse_worker_version(value.strip_prefix('v').unwrap_or(value))
 }
 
-struct Kept {
+struct Kept<V> {
     at: Instant,
-    release: LatestWorkerRelease,
+    release: LatestRelease<V>,
 }
 
-/// The kept answer and the lookup that refreshes it.
-pub struct WorkerReleaseLookup {
+/// Where an answer about the newest release came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answered {
+    /// The kept answer was young enough, or another call had just fetched
+    /// it; this call asked nothing.
+    Kept,
+    /// This call asked GitHub.
+    Asked,
+}
+
+/// An answer about the newest release, and where it came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refreshed<V> {
+    pub release: LatestRelease<V>,
+    pub answered: Answered,
+}
+
+/// The kept answer about one repository's newest release, and the lookup
+/// that refreshes it.
+pub struct LatestReleaseLookup<V> {
     url: String,
+    /// What the lookup is called in its rate-limit scope and errors.
+    label: &'static str,
+    /// Reads a release tag; a tag it refuses fails the lookup.
+    parse_tag: fn(&str) -> Option<V>,
     client: OutboundHttpClient,
-    kept: RwLock<Option<Kept>>,
+    kept: RwLock<Option<Kept<V>>>,
     in_flight: tokio::sync::Mutex<()>,
 }
+
+/// The newest worker release.
+pub type WorkerReleaseLookup = LatestReleaseLookup<Version>;
 
 impl WorkerReleaseLookup {
     /// A lookup against `url`; production uses [`WORKER_LATEST_RELEASE_URL`].
     pub fn new(url: impl Into<String>) -> Self {
+        Self::with_tags(url, "worker release", parse_release_tag)
+    }
+}
+
+impl<V: Clone> LatestReleaseLookup<V> {
+    /// A lookup against the GitHub "latest release" answer at `url`, whose
+    /// tag `parse_tag` reads.
+    pub fn with_tags(
+        url: impl Into<String>,
+        label: &'static str,
+        parse_tag: fn(&str) -> Option<V>,
+    ) -> Self {
         Self {
             url: url.into(),
+            label,
+            parse_tag,
             client: OutboundHttpClient::new(
                 scryer_outbound_http::generic_reqwest_client(),
                 RateLimitRegistry::new(),
@@ -151,30 +194,40 @@ impl WorkerReleaseLookup {
     }
 
     /// The kept answer. Never makes a request.
-    pub fn latest(&self) -> LatestWorkerRelease {
+    pub fn latest(&self) -> LatestRelease<V> {
         self.kept
             .read()
             .ok()
             .and_then(|kept| kept.as_ref().map(|kept| kept.release.clone()))
-            .unwrap_or(LatestWorkerRelease::Unknown)
+            .unwrap_or(LatestRelease::Unknown)
     }
 
-    fn fresh(&self) -> Option<LatestWorkerRelease> {
+    fn fresh_within(&self, max_age: Duration) -> Option<LatestRelease<V>> {
         let kept = self.kept.read().ok()?;
         let kept = kept.as_ref()?;
-        (kept.at.elapsed() < FRESH_FOR).then(|| kept.release.clone())
+        (kept.at.elapsed() < max_age).then(|| kept.release.clone())
     }
 
     /// Ask again when the kept answer is missing or stale. Callers that arrive
     /// while a lookup runs wait for it and share its answer. A failure leaves
     /// the kept answer as it was.
-    pub async fn refresh_if_stale(&self) -> AppResult<LatestWorkerRelease> {
-        if let Some(fresh) = self.fresh() {
-            return Ok(fresh);
+    pub async fn refresh_if_stale(&self) -> AppResult<LatestRelease<V>> {
+        Ok(self.refresh_if_older_than(FRESH_FOR).await?.release)
+    }
+
+    /// [`Self::refresh_if_stale`], with a kept answer younger than `max_age`
+    /// counting as fresh, saying whether this call asked or reused.
+    pub async fn refresh_if_older_than(&self, max_age: Duration) -> AppResult<Refreshed<V>> {
+        let kept = |release| Refreshed {
+            release,
+            answered: Answered::Kept,
+        };
+        if let Some(fresh) = self.fresh_within(max_age) {
+            return Ok(kept(fresh));
         }
         let _flight = self.in_flight.lock().await;
-        if let Some(fresh) = self.fresh() {
-            return Ok(fresh);
+        if let Some(fresh) = self.fresh_within(max_age) {
+            return Ok(kept(fresh));
         }
         let release = self.fetch().await?;
         if let Ok(mut kept) = self.kept.write() {
@@ -183,18 +236,24 @@ impl WorkerReleaseLookup {
                 release: release.clone(),
             });
         }
-        Ok(release)
+        Ok(Refreshed {
+            release,
+            answered: Answered::Asked,
+        })
     }
 
-    async fn fetch(&self) -> AppResult<LatestWorkerRelease> {
-        let url = reqwest::Url::parse(&self.url).map_err(|error| {
-            AppError::Repository(format!("invalid worker release url: {error}"))
-        })?;
+    async fn fetch(&self) -> AppResult<LatestRelease<V>> {
+        let label = self.label;
+        let url = reqwest::Url::parse(&self.url)
+            .map_err(|error| AppError::Repository(format!("invalid {label} url: {error}")))?;
         let response = self
             .client
             .send(
-                RequestPolicy::safe_read("transcode-worker-release", "worker release lookup")
-                    .with_max_retries(1),
+                RequestPolicy::safe_read(
+                    format!("latest-release:{label}"),
+                    format!("{label} lookup"),
+                )
+                .with_max_retries(1),
                 || {
                     self.client
                         .client()
@@ -204,15 +263,13 @@ impl WorkerReleaseLookup {
                 },
             )
             .await
-            .map_err(|error| {
-                AppError::Repository(format!("worker release lookup failed: {error}"))
-            })?;
+            .map_err(|error| AppError::Repository(format!("{label} lookup failed: {error}")))?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Ok(LatestWorkerRelease::NoReleases);
+            return Ok(LatestRelease::NoReleases);
         }
         if !response.status().is_success() {
             return Err(AppError::Repository(format!(
-                "worker release lookup answered {}",
+                "{label} lookup answered {}",
                 response.status()
             )));
         }
@@ -220,30 +277,31 @@ impl WorkerReleaseLookup {
             .content_length()
             .is_some_and(|length| length > MAX_RELEASE_RESPONSE_BYTES as u64)
         {
-            return Err(AppError::Repository(
-                "worker release response is too large".to_string(),
-            ));
+            return Err(AppError::Repository(format!(
+                "{label} response is too large"
+            )));
         }
-        let body = response.bytes().await.map_err(|error| {
-            AppError::Repository(format!("worker release lookup failed: {error}"))
-        })?;
+        let body = response
+            .bytes()
+            .await
+            .map_err(|error| AppError::Repository(format!("{label} lookup failed: {error}")))?;
         if body.len() > MAX_RELEASE_RESPONSE_BYTES {
-            return Err(AppError::Repository(
-                "worker release response is too large".to_string(),
-            ));
+            return Err(AppError::Repository(format!(
+                "{label} response is too large"
+            )));
         }
         #[derive(Deserialize)]
         struct Release {
             tag_name: String,
         }
         let release: Release = serde_json::from_slice(&body).map_err(|error| {
-            AppError::Repository(format!("worker release response is not a release: {error}"))
+            AppError::Repository(format!("{label} response is not a release: {error}"))
         })?;
-        parse_release_tag(&release.tag_name)
-            .map(LatestWorkerRelease::Known)
+        (self.parse_tag)(&release.tag_name)
+            .map(LatestRelease::Known)
             .ok_or_else(|| {
                 AppError::Repository(format!(
-                    "worker release tag {:?} is not a version",
+                    "{label} tag {:?} is not a version",
                     release.tag_name
                 ))
             })

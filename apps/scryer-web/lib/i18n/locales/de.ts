@@ -15322,6 +15322,69 @@ const de: LocaleDictionary = {
     "Transkodierung ist eine Vorschau. Diese Einstellungen werden gespeichert, aber noch werden keine Dateien umgewandelt oder gelöscht.",
   "transcoding.tab.settings": "Einstellungen",
   "transcoding.tab.profiles": "Profile",
+  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer kann einen eigenen ffmpeg-Build herunterladen, um Transkodierungen auf diesem Rechner auszuführen. Installiert werden nur signierte ffmpeg-Releases von Scryer, und jedes wird vor der Verwendung geprüft.",
+  "transcoding.managedFfmpeg.unavailable":
+    "Für diese Plattform gibt es keinen Build von Scryers ffmpeg.",
+  "transcoding.managedFfmpeg.notInstalled": "Nicht installiert.",
+  "transcoding.managedFfmpeg.installed": "Installiert: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "Version {{version}} ist verfügbar.",
+  "transcoding.managedFfmpeg.upToDate": "Auf dem neuesten Stand.",
+  "transcoding.managedFfmpeg.lastChecked": "Zuletzt geprüft: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Nach Updates suchen",
+  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installieren",
+  "transcoding.managedFfmpeg.update": "Auf {{version}} aktualisieren",
+  "transcoding.managedFfmpeg.installStarted":
+    "Scryers ffmpeg wird im Hintergrund installiert.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "Scryers ffmpeg wird im Hintergrund aktualisiert.",
+  "transcoding.managedFfmpeg.phase.verifying":
+    "Release {{version}} wird geprüft …",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "{{version}} wird heruntergeladen: {{downloaded}} von {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "{{version}} wird entpackt …",
+  "transcoding.managedFfmpeg.lastFailure":
+    "Der letzte Versuch ist fehlgeschlagen ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Automatisch aktualisieren",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Neuere Releases von Scryers ffmpeg installieren, sobald sie veröffentlicht werden. Der installierte Build bleibt in Gebrauch, bis der neue geprüft ist.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Dieser Rechner ist ein kleiner Host und transkodiert daher nur auf Remote-Workern und SSH-Hosts.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "Scryers ffmpeg ist nicht installiert.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "Für diese Plattform gibt es keinen Build von Scryers ffmpeg.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Eine Installation oder Aktualisierung von Scryers ffmpeg läuft bereits.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryers ffmpeg ist bereits installiert. Ändern Sie es über ein Update.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Es ist kein neueres Release von Scryers ffmpeg bekannt.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "Das ffmpeg-Release konnte nicht heruntergeladen werden. Versuchen Sie es später erneut.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "Die Signatur des ffmpeg-Release konnte nicht geprüft werden; es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer kann das Manifest des ffmpeg-Release nicht lesen; es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "Das heruntergeladene ffmpeg-Archiv passt nicht zu seinem Release; es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "Das ffmpeg-Archiv enthält einen unsicheren Eintrag; es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "Das ffmpeg im Archiv passt nicht zu seinem Release; es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "Scryers ffmpeg konnte auf diesem Rechner nicht gespeichert werden.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Dieser Scryer-Build kann ffmpeg-Releases nicht prüfen und installiert daher keine.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Die Programmdatei dieses Releases fehlt. Installieren Sie es erneut, um Scryers ffmpeg wieder zu verwenden.",
+  "transcoding.managedFfmpeg.reinstall": "{{version}} erneut installieren",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Dieser Build von Scryers ffmpeg benötigt glibc {{required}} oder neuer, dieses System hat glibc {{host}}. Es wurde nichts installiert.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Scryers ffmpeg konnte nicht installiert werden. Details stehen im Serverprotokoll.",
   "transcoding.settings.addWindow": "Zeitfenster hinzufügen",
   "transcoding.settings.allowedAlways": "Transkodierung darf jetzt laufen.",
   "transcoding.settings.allowedUntil":

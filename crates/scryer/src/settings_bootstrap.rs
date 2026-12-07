@@ -1517,6 +1517,23 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "null",
             is_sensitive: false,
         },
+        // No managed ffmpeg until the operator installs one.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_INSTALLED_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_AUTO_UPDATE_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,

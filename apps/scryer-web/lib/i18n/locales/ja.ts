@@ -15110,6 +15110,67 @@ const ja: LocaleDictionary = {
     "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
+  "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer は独自の ffmpeg ビルドをダウンロードして、このマシンでトランスコードを実行できます。インストールされるのは Scryer の署名付き ffmpeg リリースだけで、それぞれ使用前に検証されます。",
+  "transcoding.managedFfmpeg.unavailable":
+    "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
+  "transcoding.managedFfmpeg.notInstalled": "未インストールです。",
+  "transcoding.managedFfmpeg.installed": "インストール済み: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "バージョン {{version}} が利用できます。",
+  "transcoding.managedFfmpeg.upToDate": "最新です。",
+  "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
+  "transcoding.managedFfmpeg.check": "アップデートを確認",
+  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
+  "transcoding.managedFfmpeg.update": "{{version}} にアップデート",
+  "transcoding.managedFfmpeg.installStarted":
+    "Scryer の ffmpeg をバックグラウンドでインストールしています。",
+  "transcoding.managedFfmpeg.updateStarted":
+    "Scryer の ffmpeg をバックグラウンドでアップデートしています。",
+  "transcoding.managedFfmpeg.phase.verifying": "リリース {{version}} を検証中…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "{{version}} を展開中…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "前回の試行は失敗しました ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer の ffmpeg の新しいリリースが公開されたらインストールします。新しいビルドの検証が終わるまで、インストール済みのビルドが使われます。",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "このマシンは小規模ホストのため、トランスコードはリモートワーカーと SSH ホストでのみ行います。",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "Scryer の ffmpeg はインストールされていません。",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer の ffmpeg のインストールまたはアップデートがすでに実行中です。",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer の ffmpeg はすでにインストールされています。変更するにはアップデートを使ってください。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Scryer の ffmpeg の新しいリリースは見つかっていません。",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "ffmpeg のリリースをダウンロードできませんでした。後でもう一度お試しください。",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "ffmpeg リリースの署名を検証できなかったため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer が ffmpeg リリースのマニフェストを読み取れないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "ダウンロードした ffmpeg アーカイブがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg アーカイブに安全でない項目が含まれているため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "アーカイブ内の ffmpeg がリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "Scryer の ffmpeg をこのマシンに保存できませんでした。",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "この Scryer ビルドは ffmpeg リリースを検証できないため、何もインストールしません。",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "このリリースのバイナリが見つかりません。Scryer の ffmpeg を再び使うには再インストールしてください。",
+  "transcoding.managedFfmpeg.reinstall": "{{version}} を再インストール",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "この Scryer の ffmpeg ビルドには glibc {{required}} 以降が必要ですが、このマシンの glibc は {{host}} のため、何もインストールされませんでした。",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
   "transcoding.settings.addWindow": "時間帯を追加",
   "transcoding.settings.allowedAlways": "現在トランスコードを実行できます。",
   "transcoding.settings.allowedUntil":

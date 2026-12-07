@@ -14732,6 +14732,66 @@ const ko: LocaleDictionary = {
     "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
   "transcoding.tab.settings": "설정",
   "transcoding.tab.profiles": "프로필",
+  "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
+  "transcoding.managedFfmpeg.unavailable": "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+  "transcoding.managedFfmpeg.notInstalled": "설치되지 않았습니다.",
+  "transcoding.managedFfmpeg.installed": "설치됨: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "버전 {{version}}을(를) 사용할 수 있습니다.",
+  "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
+  "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
+  "transcoding.managedFfmpeg.check": "업데이트 확인",
+  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
+  "transcoding.managedFfmpeg.update": "{{version}}(으)로 업데이트",
+  "transcoding.managedFfmpeg.installStarted":
+    "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "백그라운드에서 Scryer ffmpeg를 업데이트하는 중입니다.",
+  "transcoding.managedFfmpeg.phase.verifying": "릴리스 {{version}} 검증 중…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "{{version}} 압축 해제 중…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "마지막 시도가 실패했습니다({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "Scryer ffmpeg가 설치되어 있지 않습니다.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer ffmpeg 설치 또는 업데이트가 이미 진행 중입니다.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer ffmpeg가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "더 새로운 Scryer ffmpeg 릴리스가 알려져 있지 않습니다.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "ffmpeg 릴리스를 내려받을 수 없습니다. 나중에 다시 시도하세요.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "ffmpeg 릴리스의 서명을 검증할 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer가 ffmpeg 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "내려받은 ffmpeg 아카이브가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg 아카이브에 안전하지 않은 항목이 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "아카이브의 ffmpeg가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "이 컴퓨터에 Scryer ffmpeg를 저장할 수 없습니다.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "이 Scryer 빌드는 ffmpeg 릴리스를 검증할 수 없으므로 아무것도 설치하지 않습니다.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "이 릴리스의 바이너리가 없습니다. Scryer ffmpeg를 다시 사용하려면 다시 설치하세요.",
+  "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "transcoding.settings.addWindow": "시간대 추가",
   "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
   "transcoding.settings.allowedUntil":

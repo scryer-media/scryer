@@ -161,6 +161,38 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.sshHostMappedSourceUnreadable",
   TRANSCODE_SSH_HOST_READINESS_NOT_CHECKED:
     "transcoding.refusal.sshHostReadinessNotChecked",
+  // Scryer's own ffmpeg (`transcoding/local_ffmpeg/refusal.rs`).
+  TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL:
+    "transcoding.refusal.managedFfmpegHostTooSmall",
+  TRANSCODE_LOCAL_FFMPEG_NOT_INSTALLED:
+    "transcoding.refusal.managedFfmpegNotInstalled",
+  TRANSCODE_LOCAL_FFMPEG_PLATFORM_UNSUPPORTED:
+    "transcoding.refusal.managedFfmpegPlatformUnsupported",
+  TRANSCODE_LOCAL_FFMPEG_INSTALL_IN_PROGRESS:
+    "transcoding.refusal.managedFfmpegInstallInProgress",
+  TRANSCODE_LOCAL_FFMPEG_ALREADY_INSTALLED:
+    "transcoding.refusal.managedFfmpegAlreadyInstalled",
+  TRANSCODE_LOCAL_FFMPEG_NO_UPDATE: "transcoding.refusal.managedFfmpegNoUpdate",
+  TRANSCODE_LOCAL_FFMPEG_RELEASE_UNREACHABLE:
+    "transcoding.refusal.managedFfmpegReleaseUnreachable",
+  TRANSCODE_LOCAL_FFMPEG_RELEASE_SIGNATURE_INVALID:
+    "transcoding.refusal.managedFfmpegSignatureInvalid",
+  TRANSCODE_LOCAL_FFMPEG_RELEASE_MANIFEST_INVALID:
+    "transcoding.refusal.managedFfmpegManifestInvalid",
+  TRANSCODE_LOCAL_FFMPEG_ARCHIVE_MISMATCH:
+    "transcoding.refusal.managedFfmpegArchiveMismatch",
+  TRANSCODE_LOCAL_FFMPEG_ARCHIVE_UNSAFE:
+    "transcoding.refusal.managedFfmpegArchiveUnsafe",
+  TRANSCODE_LOCAL_FFMPEG_BINARY_MISMATCH:
+    "transcoding.refusal.managedFfmpegBinaryMismatch",
+  TRANSCODE_LOCAL_FFMPEG_INSTALL_WRITE_FAILED:
+    "transcoding.refusal.managedFfmpegWriteFailed",
+  TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD:
+    "transcoding.refusal.managedFfmpegGlibcTooOld",
+  TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED:
+    "transcoding.refusal.managedFfmpegInstallFailed",
+  TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
+    "transcoding.refusal.managedFfmpegVerificationNotCompiled",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
@@ -341,6 +373,8 @@ function transcodeExecutorRefusalMessage(
     maxOutputBytes,
     timeoutSeconds,
     maxThreads,
+    hostGlibc,
+    requiredGlibc,
   } = facts;
   if (MAPPING_PATH_REASONS.has(reason)) {
     const sideKey =
@@ -390,6 +424,14 @@ function transcodeExecutorRefusalMessage(
   }
   if (reason === "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT") {
     return t(key, { seconds: numberFact(timeoutSeconds, 60) });
+  }
+  if (reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD") {
+    const version = (value: unknown) =>
+      typeof value === "string" && value !== "" ? value : "?";
+    return t(key, {
+      host: version(hostGlibc),
+      required: version(requiredGlibc),
+    });
   }
   return t(key);
 }
@@ -569,6 +611,31 @@ export function transcodeWorkerDispatchRefusalMessage(
   return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
     ? t(TRANSCODE_REFUSAL_KEYS[code])
     : code;
+}
+
+/**
+ * Why the last install or update of Scryer's ffmpeg failed, from the stored
+ * code and the facts beside it. A code this client does not know shows the
+ * server's sentence.
+ */
+export function transcodeManagedFfmpegFailureMessage(
+  failure: {
+    code: string;
+    message: string;
+    hostGlibc: string | null;
+    requiredGlibc: string | null;
+  },
+  t: Translate,
+): string {
+  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, failure.code)) {
+    return failure.message;
+  }
+  return transcodeExecutorRefusalMessage(
+    failure.code,
+    TRANSCODE_REFUSAL_KEYS[failure.code],
+    { hostGlibc: failure.hostGlibc, requiredGlibc: failure.requiredGlibc },
+    t,
+  );
 }
 
 /**

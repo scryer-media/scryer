@@ -25279,6 +25279,37 @@ type MutationRoot {
 		threads: TranscodeExecutorThreadsInput!
 	): TranscodeExecutorThreads!
 	"""
+	Install Scryer's ffmpeg: download the default release of the
+	scryer-ffmpeg fork from its GitHub releases, verify its signature and
+	digests, and keep the binary in Scryer's managed folder. It runs in
+	the background; `progress` and `lastFailure` follow it. Refused when
+	one is installed, one is running, or no build is made for this
+	platform.
+	"""
+	installTranscodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	Look the newest release of Scryer's ffmpeg up now; an answer under a
+	minute old is reused.
+	"""
+	checkTranscodeManagedFfmpegUpdate: TranscodeManagedFfmpeg!
+	"""
+	Update Scryer's ffmpeg to `updateVersion`. It runs in the background;
+	the installed binary stays in use until the new one is verified and
+	in place, and stays installed if the update fails.
+	"""
+	updateTranscodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	Turn auto-update of Scryer's ffmpeg on or off. While on, Scryer looks
+	the newest release up every few hours and installs it when it is
+	newer.
+	"""
+	setTranscodeManagedFfmpegAutoUpdate(
+		"""
+		Whether newer releases are installed without being asked.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedFfmpeg!
+	"""
 	Register an SSH transcode host.
 	"""
 	createTranscodeSshHost(
@@ -30779,6 +30810,11 @@ type QueryRoot {
 		"""
 		sshHostId: ID!
 	): TranscodeSshHostProbe
+	"""
+	Scryer's managed ffmpeg. Reads the settings and memory only; it never
+	looks a release up.
+	"""
+	transcodeManagedFfmpeg: TranscodeManagedFfmpeg!
 	"""
 	A transcode executor's storage mappings, in the order they were saved.
 	"""
@@ -41201,6 +41237,103 @@ enum TranscodeLosslessAudioValue {
 	Convert lossless tracks too.
 	"""
 	CONVERT
+}
+
+"""
+Scryer's managed ffmpeg: what is installed, what an install or update
+would take, and how the last one went. Progress, the last check and the
+last failure are kept in memory and forgotten on restart.
+"""
+type TranscodeManagedFfmpeg {
+	"""
+	The release target of Scryer's platform; null where no build of
+	Scryer's ffmpeg is made.
+	"""
+	target: String
+	installedVersion: String
+	"""
+	The installed binary.
+	"""
+	path: String
+	"""
+	The installed release's binary is gone from the managed folder; an
+	install or update puts it back.
+	"""
+	binaryMissing: Boolean!
+	"""
+	The release an install takes.
+	"""
+	defaultVersion: String!
+	"""
+	The newest published release, from the last lookup that succeeded.
+	"""
+	latestVersion: String
+	"""
+	The release an update would install; null when none is newer.
+	"""
+	updateVersion: String
+	"""
+	Whether newer releases are installed without being asked.
+	"""
+	autoUpdate: Boolean!
+	progress: TranscodeManagedFfmpegProgress
+	lastCheckedAt: DateTime
+	lastFailure: TranscodeManagedFfmpegFailure
+}
+
+"""
+The last install, update or check of the managed ffmpeg that failed.
+"""
+type TranscodeManagedFfmpegFailure {
+	"""
+	A `TRANSCODE_LOCAL_FFMPEG_` reason code.
+	"""
+	code: String!
+	message: String!
+	at: DateTime!
+	"""
+	The host's glibc version, beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+	"""
+	hostGlibc: String
+	"""
+	The glibc version the build needs, beside
+	`TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+	"""
+	requiredGlibc: String
+}
+
+"""
+Where an install or update of the managed ffmpeg is.
+"""
+enum TranscodeManagedFfmpegPhaseValue {
+	"""
+	Fetching and verifying the signed release manifest.
+	"""
+	VERIFYING
+	"""
+	Downloading the archive.
+	"""
+	DOWNLOADING
+	"""
+	Checking the archive and taking the binary out of it.
+	"""
+	UNPACKING
+}
+
+"""
+An install or update of the managed ffmpeg that is running.
+"""
+type TranscodeManagedFfmpegProgress {
+	"""
+	The release being installed.
+	"""
+	version: String!
+	phase: TranscodeManagedFfmpegPhaseValue!
+	downloadedBytes: Int!
+	"""
+	The archive's size; 0 until the manifest is read.
+	"""
+	totalBytes: Int!
 }
 
 """

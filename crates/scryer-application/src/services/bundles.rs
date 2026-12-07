@@ -527,7 +527,9 @@ impl AppServices {
                 ),
                 transcode_scratch: None,
                 transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
-                managed_ffmpeg: Arc::new(crate::transcoding::local_ffmpeg::NoManagedFfmpeg),
+                managed_ffmpeg: Arc::new(
+                    crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
+                ),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

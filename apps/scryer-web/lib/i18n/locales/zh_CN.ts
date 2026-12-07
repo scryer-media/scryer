@@ -13583,6 +13583,61 @@ const zh_CN: LocaleDictionary = {
     "转码处于预览阶段。这些设置会被保存，但目前还不会转换或删除任何文件。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
+  "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
+  "transcoding.managedFfmpeg.unavailable": "此平台没有 Scryer 的 ffmpeg 构建。",
+  "transcoding.managedFfmpeg.notInstalled": "未安装。",
+  "transcoding.managedFfmpeg.installed": "已安装：{{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可用。",
+  "transcoding.managedFfmpeg.upToDate": "已是最新。",
+  "transcoding.managedFfmpeg.lastChecked": "上次检查：{{time}}。",
+  "transcoding.managedFfmpeg.check": "检查更新",
+  "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "更新到 {{version}}",
+  "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "正在下载 {{version}}：{{downloaded}} / {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure": "上次尝试失败（{{time}}）：{{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "自动更新",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "这台机器是小型主机，因此只在远程工作节点和 SSH 主机上转码。",
+  "transcoding.refusal.managedFfmpegNotInstalled": "未安装 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "此平台没有 Scryer 的 ffmpeg 构建。",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer 的 ffmpeg 正在安装或更新。",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer 的 ffmpeg 已安装。请通过更新来更换。",
+  "transcoding.refusal.managedFfmpegNoUpdate": "没有已知的更新版本的 Scryer ffmpeg。",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "无法下载 ffmpeg 版本。请稍后再试。",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "无法验证 ffmpeg 版本的签名，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer 无法读取 ffmpeg 版本的清单，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "下载的 ffmpeg 压缩包与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg 压缩包含有不安全的条目，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "压缩包中的 ffmpeg 与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "无法在本机保存 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "此 Scryer 构建无法验证 ffmpeg 版本，因此不会安装任何版本。",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "此版本的二进制文件缺失。重新安装后即可再次使用 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
   "transcoding.settings.addWindow": "添加时段",
   "transcoding.settings.allowedAlways": "现在可以运行转码。",
   "transcoding.settings.allowedUntil": "现在可以运行转码，直到 {{time}}。",

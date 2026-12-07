@@ -15280,6 +15280,67 @@ const ru: LocaleDictionary = {
     "Перекодирование находится в режиме предварительного просмотра. Эти настройки сохраняются, но пока ничто не преобразует и не удаляет файлы.",
   "transcoding.tab.settings": "Настройки",
   "transcoding.tab.profiles": "Профили",
+  "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
+  "transcoding.managedFfmpeg.help":
+    "Scryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от Scryer, и каждый проверяется перед использованием.",
+  "transcoding.managedFfmpeg.unavailable":
+    "Для этой платформы сборки ffmpeg от Scryer нет.",
+  "transcoding.managedFfmpeg.notInstalled": "Не установлен.",
+  "transcoding.managedFfmpeg.installed": "Установлен: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "Доступна версия {{version}}.",
+  "transcoding.managedFfmpeg.upToDate": "Обновлений нет.",
+  "transcoding.managedFfmpeg.lastChecked": "Последняя проверка: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Проверить обновления",
+  "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "ffmpeg от Scryer устанавливается в фоне.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "ffmpeg от Scryer обновляется в фоне.",
+  "transcoding.managedFfmpeg.phase.verifying": "Проверка выпуска {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "Загрузка {{version}}: {{downloaded}} из {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "Распаковка {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "Последняя попытка не удалась ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Устанавливать новые выпуски ffmpeg от Scryer по мере их публикации. Установленная сборка используется, пока новая не пройдёт проверку.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Этот компьютер — маленький хост, поэтому перекодирование выполняется только на удалённых обработчиках и SSH-хостах.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "ffmpeg от Scryer не установлен.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "Для этой платформы сборки ffmpeg от Scryer нет.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Установка или обновление ffmpeg от Scryer уже выполняется.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "ffmpeg от Scryer уже установлен. Чтобы сменить его, используйте обновление.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Более новый выпуск ffmpeg от Scryer неизвестен.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "Не удалось скачать выпуск ffmpeg. Повторите попытку позже.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "Не удалось проверить подпись выпуска ffmpeg, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer не может прочитать манифест выпуска ffmpeg, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "Скачанный архив ffmpeg не соответствует своему выпуску, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "Архив ffmpeg содержит небезопасную запись, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "ffmpeg в архиве не соответствует своему выпуску, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "Не удалось сохранить ffmpeg от Scryer на этом компьютере.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Эта сборка Scryer не умеет проверять выпуски ffmpeg, поэтому не устанавливает их.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Исполняемый файл этого выпуска отсутствует. Переустановите его, чтобы снова использовать ffmpeg от Scryer.",
+  "transcoding.managedFfmpeg.reinstall": "Переустановить {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Этой сборке ffmpeg от Scryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
   "transcoding.settings.addWindow": "Добавить окно",
   "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
   "transcoding.settings.allowedUntil":
