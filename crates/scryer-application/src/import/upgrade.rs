@@ -1486,6 +1486,11 @@ async fn prepare_replacement_before_old_removal(
         release_listing_json: prepared.release_listing_json.clone(),
         // The replacement is kept for the profile of the file it replaces.
         profile_slot: existing_file.profile_slot.clone(),
+        // Only the operator promotes a file. The new file is additional
+        // until it replaces the existing one: the swap hands it that file's
+        // role in the same transaction, and a file placed beside the
+        // existing one stays additional.
+        role: crate::MediaFileRole::Additional,
         ..Default::default()
     };
     let persistence = match file_result
@@ -1549,6 +1554,95 @@ async fn prepare_replacement_before_old_removal(
         source_cleanup: file_result.source_cleanup.clone(),
         destination_permit: file_result.destination_permit(),
         replaced_episode_ids: replaced_episode_ids(target_episode_ids, existing_file),
+    })
+}
+
+/// A verified file placed next to the file it was made from.
+pub(crate) struct PlacedBesideOriginal {
+    pub new_file_id: String,
+}
+
+/// Place a verified file next to `original` as another file of the title,
+/// through the same import, ownership and validation steps as an upgrade's
+/// replacement, and leave `original`, its row and its episode links as they
+/// are. Nothing is recycled or deleted, so a failure leaves only the
+/// original. `dest_path` must differ from the original's path.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "placement carries the import's candidate and root context"
+)]
+pub(crate) async fn place_beside_original(
+    app: &AppUseCase,
+    import_id: &str,
+    title: &Title,
+    original: &TitleMediaFile,
+    source_path: &Path,
+    dest_path: &Path,
+    prepared: &crate::post_download_gate::PreparedImportCandidate,
+    target_episode_ids: &[String],
+    media_root: Option<&str>,
+    scoring_log: &str,
+) -> AppResult<PlacedBesideOriginal> {
+    if stored_path_to_path_buf(&original.file_path) == dest_path {
+        return Err(AppError::Repository(format!(
+            "refusing to place a file over the original it sits beside: {}",
+            dest_path.display()
+        )));
+    }
+    let score = original.acquisition_score.unwrap_or(0);
+    let replacement = prepare_replacement_before_old_removal(
+        app,
+        import_id,
+        title,
+        original,
+        source_path,
+        dest_path,
+        path_to_stored_string(dest_path),
+        false,
+        prepared,
+        original.quality_label.as_deref(),
+        score,
+        target_episode_ids,
+        media_root,
+        scoring_log,
+        &path_to_stored_string(source_path),
+        ImportMode::HardlinkOrCopy,
+        None,
+        None,
+    )
+    .await?;
+    // The import linked every target episode when it claimed the
+    // destination, in that one transaction, as it does for an upgrade.
+    // The import's own announcement of a new library file: media servers
+    // refresh and the title's file facts are re-read from it, exactly as
+    // after an import. The file is placed either way.
+    let dest_string = path_to_stored_string(dest_path);
+    let event = new_title_domain_event(
+        DomainEventActor::from(&scryer_domain::User::system_execution_actor()),
+        title,
+        DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
+            title: title_context_snapshot(title),
+            media_updates: vec![created_media_update(dest_string.clone())],
+            imported_count: 1,
+            import_id: Some(import_id.to_string()),
+            source_system: None,
+            source_ref: None,
+            source_title: original.scene_name.clone(),
+            source_path: Some(path_to_stored_string(source_path)),
+            dest_path: Some(dest_string.clone()),
+            quality: prepared.parsed.quality.clone(),
+            episode_ids: target_episode_ids.to_vec(),
+            size_bytes: Some(replacement.new_size_bytes),
+            upgrade: false,
+            file_placements: vec![replacement.placement.clone()],
+            profile_slot: original.profile_slot.clone(),
+        }),
+    );
+    if let Err(error) = app.append_domain_event(event).await {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "a file placed beside its original could not be announced");
+    }
+    Ok(PlacedBesideOriginal {
+        new_file_id: replacement.new_file_id,
     })
 }
 

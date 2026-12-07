@@ -3583,27 +3583,18 @@ const ja: LocaleDictionary = {
     "ファイルがコンテナの宣言より短く、一部が欠けています。インポートはレビュー待ちになります。",
   "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
     "コンテナ（{{structure}}）は {{declaredEnd}} を宣言していますが、ファイルは {{fileLength}} しかなく、{{missingBytes}} が欠けています。インポートはレビュー待ちになります。",
-  "media.extentStructure.matroskaSegment":
-    "Matroska セグメント",
-  "media.extentStructure.matroskaSeekEntry":
-    "Matroska シークエントリ",
-  "media.extentStructure.mp4TopLevelBox":
-    "MP4 トップレベルボックス",
-  "media.extentStructure.mp4SampleTable":
-    "MP4 サンプルテーブル",
-  "media.extentStructure.riffSize":
-    "RIFF ヘッダーのサイズ",
-  "media.extentStructure.aviMovi":
-    "AVI movi リスト",
-  "media.extentStructure.aviIndex":
-    "AVI インデックス",
-  "media.extentStructure.unknown":
-    "不明な構造",
+  "media.extentStructure.matroskaSegment": "Matroska セグメント",
+  "media.extentStructure.matroskaSeekEntry": "Matroska シークエントリ",
+  "media.extentStructure.mp4TopLevelBox": "MP4 トップレベルボックス",
+  "media.extentStructure.mp4SampleTable": "MP4 サンプルテーブル",
+  "media.extentStructure.riffSize": "RIFF ヘッダーのサイズ",
+  "media.extentStructure.aviMovi": "AVI movi リスト",
+  "media.extentStructure.aviIndex": "AVI インデックス",
+  "media.extentStructure.unknown": "不明な構造",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "このファイルはタイトルの不良ファイルとしてマークされているため、インポートされませんでした。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "タイトルの不良ファイルを確認できなかったため、インポートはレビュー待ちになります。",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "システム時計が5分以上ずれているため、Scryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
   "initialAuth.title": "Scryer へのアクセスを設定",
@@ -4731,7 +4722,6 @@ const ja: LocaleDictionary = {
   "nav.group.integrations": "連携",
   "nav.group.system": "システム",
   "nav.group.more": "その他",
-
   "dashboard.commandDescription": "運用状況の概要",
   "dashboard.greetingMorning": "おはようございます、{{name}}さん",
   "dashboard.greetingAfternoon": "こんにちは、{{name}}さん",
@@ -6598,14 +6588,12 @@ const ja: LocaleDictionary = {
   "search.facetSeries": "シリーズ",
   "search.facetAnime": "アニメ",
   "search.metadataSearch": "メタデータ検索",
-
   "toast.catalogAdded": "カタログに追加しました",
   "toast.catalogAddedAutoSearch": "自動検索をキューに追加しました。",
   "toast.releaseGrabbed": "リリースを取得しました",
   "toast.titleImported": "タイトルをインポートしました",
   "toast.viewInCatalog": "カタログで表示",
   "toast.viewInActivity": "アクティビティで表示",
-
   "label.back": "戻る",
   "label.close": "閉じる",
   "label.copy": "コピー",
@@ -7521,7 +7509,8 @@ const ja: LocaleDictionary = {
   "activity.jobs": "ジョブ",
   "activity.jobs.running": "実行中",
   "activity.jobs.noRunning": "実行中のジョブはありません。",
-  "activity.jobs.noHistory": "このフィルターに一致する終了済みの実行はありません。",
+  "activity.jobs.noHistory":
+    "このフィルターに一致する終了済みの実行はありません。",
   "activity.jobs.runsInScryer": "Scryer で実行",
   "activity.jobs.runsOnWorker": "{{worker}} で実行",
   "activity.jobs.finishesAt": "終了予定 {{value}}",
@@ -7573,22 +7562,45 @@ const ja: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} / {{total}} タイトル",
   "activity.jobs.progress.bytes": "{{done}} / {{total}}",
   "activity.jobs.progress.frames": "{{done}} / {{total}} フレーム",
+  "activity.jobs.progress.seconds": "{{done}} / {{total}} エンコード済み",
   "activity.jobs.progressDone.items": "{{done}} 項目",
   "activity.jobs.progressDone.files": "{{done}} ファイル",
   "activity.jobs.progressDone.titles": "{{done}} タイトル",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} フレーム",
+  "activity.jobs.progressDone.seconds": "{{done}} エンコード済み",
   "activity.jobs.refusal.notActive": "このジョブはすでに終了しています。",
   "activity.jobs.refusal.notCancellable": "このジョブはキャンセルできません。",
   "activity.jobs.refusal.notPausable": "このジョブは一時停止できません。",
   "activity.jobs.refusal.notPaused": "このジョブは一時停止されていません。",
-  "activity.jobs.refusal.cancelRequested": "このジョブはすでにキャンセル中です。",
-  "activity.jobs.refusal.controlDenied": "このジョブを変更できるのは、開始したユーザーまたは管理者のみです。",
-  "activity.jobs.refusal.sharedCancelDenied": "このジョブはすべてのユーザーのために実行されるため、キャンセルできるのは管理者のみです。",
+  "activity.jobs.refusal.cancelRequested":
+    "このジョブはすでにキャンセル中です。",
+  "activity.jobs.refusal.controlDenied":
+    "このジョブを変更できるのは、開始したユーザーまたは管理者のみです。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "このジョブはすべてのユーザーのために実行されるため、キャンセルできるのは管理者のみです。",
   "activity.jobs.outcome.cancelled": "キャンセル済み",
   "activity.jobs.outcome.abandoned": "結果を報告せずに停止しました",
   "activity.jobs.queuePosition": "待機列の {{position}} 番目 · {{reason}}",
   "transcoding.job.reason.passFailed": "エンコードが繰り返し失敗しました。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "エンコードが繰り返し失敗しました: ffmpeg がエラーで終了しました。",
+  "transcoding.job.reason.passEnd.stalled":
+    "エンコードが繰り返し失敗しました: ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "エンコードが繰り返し失敗しました: ワーカーが出力を Scryer に送れませんでした。",
+  "transcoding.job.reason.passEnd.workerError":
+    "エンコードが繰り返し失敗しました: ワーカーが ffmpeg を起動または監視できませんでした。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "エンコードが繰り返し失敗しました: エンコード中にソースの読み取りに失敗しました。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "エンコードが繰り返し失敗しました: ワーカーの一時領域の空きが不足しました。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "エンコードが繰り返し失敗しました: 実行中にワーカー自体が異常終了しました。",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "エンコードが繰り返し失敗しました: ホストの ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "エンコードが繰り返し失敗しました: Scryer のトランスコード用一時フォルダーの空き容量がなくなりました。",
   "transcoding.job.reason.passRefused":
     "ワーカーがエンコードの実行を拒否しました。",
   "transcoding.job.reason.workerRefused":
@@ -7623,38 +7635,71 @@ const ja: LocaleDictionary = {
     "空いているワーカーを待っています。",
   "transcoding.job.reason.waitingForCapableWorker":
     "プロファイルのエンコーダーを持つワーカーを待っています。",
-  "transcoding.job.reason.waitingForTenBitEncoder": "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
-  "transcoding.job.reason.waitingForNewerWorker": "このジョブを実行できる新しいワーカーを待っています。",
-  "transcoding.job.reason.attachmentsLost": "エンコードしたファイルに、ソースにある添付ファイルがありません。",
-  "transcoding.job.reason.guardBitDepth": "エンコーダーはこのソースに対してプロファイルのビット深度を書き出せません。",
-  "transcoding.job.reason.guardFilter": "ワーカーの ffmpeg に、エンコードに必要なフィルターがありません。",
-  "transcoding.job.reason.guardSubtitle": "ワーカーの ffmpeg は、エンコードに必要な字幕トラックを変換できません。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "このジョブを実行できる新しいワーカーを待っています。",
+  "transcoding.job.reason.attachmentsLost":
+    "エンコードしたファイルに、ソースにある添付ファイルがありません。",
+  "transcoding.job.reason.guardBitDepth":
+    "エンコーダーはこのソースに対してプロファイルのビット深度を書き出せません。",
+  "transcoding.job.reason.guardFilter":
+    "ワーカーの ffmpeg に、エンコードに必要なフィルターがありません。",
+  "transcoding.job.reason.guardSubtitle":
+    "ワーカーの ffmpeg は、エンコードに必要な字幕トラックを変換できません。",
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",
-  "transcoding.job.reason.waitingAfterSshHostRun": "再実行を待っています。{{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld": "再実行を待っています: SSH ホストでの前回の実行を開始できなかったか、ホストとの接続が失われました。",
-  "transcoding.job.reason.waitingForSourceForward": "ソースを読み取れるホストを待っています。転送を開けない SSH ホストは、ソースがそのホストにマッピングされているジョブだけを実行します。",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "再実行を待っています。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "再実行を待っています: SSH ホストでの前回の実行を開始できなかったか、ホストとの接続が失われました。",
+  "transcoding.job.reason.waitingForSourceForward":
+    "ソースを読み取れるホストを待っています。転送を開けない SSH ホストは、ソースがそのホストにマッピングされているジョブだけを実行します。",
+  "transcoding.job.reason.notWorthEncoding":
+    "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.outputRejected":
+    "トランスコード結果が検証に失敗したため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.placementFailed":
+    "トランスコード結果をライブラリに配置できませんでした。元のファイルはそのままです。",
+  "transcoding.job.reason.destinationTaken":
+    "トランスコード結果の配置先に別のファイルがあります。何も上書きしていません。",
+  "transcoding.job.reason.originalNotChosen":
+    "品質プロファイルで元のファイルを残すか削除するかが選ばれていないため、元のファイルはそのままです。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
-  "transcoding.job.source.mapped": "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",
+  "transcoding.job.phase.placing": "検証して配置中",
+  "transcoding.job.source.mapped":
+    "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",
   "transcoding.job.source.link": "リンク経由でソースを読み込みます。",
-  "transcoding.job.source.linkFallback": "リンク経由でソースを読み込みます: {{reason}}",
-  "transcoding.job.sourceFallback.invalid": "マッピングされたパスを使用できません",
-  "transcoding.job.sourceFallback.inScratch": "マッピングされたパスがワーカーの作業フォルダー内にあります",
-  "transcoding.job.sourceFallback.notFound": "マッピングされたファイルが見つかりません",
-  "transcoding.job.sourceFallback.notAFile": "マッピングされたパスはファイルではありません",
+  "transcoding.job.source.linkFallback":
+    "リンク経由でソースを読み込みます: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "マッピングされたパスを使用できません",
+  "transcoding.job.sourceFallback.inScratch":
+    "マッピングされたパスがワーカーの作業フォルダー内にあります",
+  "transcoding.job.sourceFallback.notFound":
+    "マッピングされたファイルが見つかりません",
+  "transcoding.job.sourceFallback.notAFile":
+    "マッピングされたパスはファイルではありません",
   "transcoding.job.sourceFallback.permissionDenied":
     "ワーカーにはマッピングされたファイルを読む権限がありません",
-  "transcoding.job.sourceFallback.sizeDiffers": "マッピングされたファイルのサイズが異なります",
-  "transcoding.job.sourceFallback.sampleDiffers": "マッピングされたファイルの内容が異なります",
-  "transcoding.job.sourceFallback.ioError": "マッピングされたファイルの読み込みに失敗しました",
-  "transcoding.job.sourceFallback.timedOut": "マッピングされたファイルの読み込みに時間がかかりすぎました",
-  "transcoding.job.sourceFallback.readFailed": "パスの途中でマッピングされたファイルを読めなくなりました",
-  "transcoding.job.sourceFallback.failedEarlier": "マッピングされたファイルは以前のパスで失敗しました",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "マッピングされたファイルのサイズが異なります",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "マッピングされたファイルの内容が異なります",
+  "transcoding.job.sourceFallback.ioError":
+    "マッピングされたファイルの読み込みに失敗しました",
+  "transcoding.job.sourceFallback.timedOut":
+    "マッピングされたファイルの読み込みに時間がかかりすぎました",
+  "transcoding.job.sourceFallback.readFailed":
+    "パスの途中でマッピングされたファイルを読めなくなりました",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "マッピングされたファイルは以前のパスで失敗しました",
   "transcoding.job.sourceFallback.sourceUnreadable":
     "Scryer は確認のためにソースを読めませんでした",
-  "transcoding.job.sourceFallback.proofMalformed": "ソースの保存済み内容証明が不正です",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "ソースの保存済み内容証明が不正です",
   "activity.importFilter.pending": "保留中",
   "activity.importFilter.blocked": "ブロック中",
   "activity.importFilter.failed": "失敗",
@@ -10450,7 +10495,6 @@ const ja: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "非対応",
   "appUpgrade.success": "{{version}} にアップグレードしました",
   "appUpgrade.failed": "アップグレードに失敗しました。",
-  // ── Lifecycle rules ──
   "settings.lifecycleRules": "ライフサイクルルール",
   "nav.rules": "ルール",
   "settings.rulesScoring": "スコアリングルール",
@@ -10578,12 +10622,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "有効にした後に編集されています。候補を確認して、もう一度有効にしてください。",
   "settings.lifecycleRuleSystemOwned": "組み込み",
-
-  // ── ライフサイクルルール — インスタンスの状態 ──
-
-  // ── ライフサイクルルール — インスタンスゲート ──
-
-  // ── ライフサイクルルール — モードと有効化 ──
   "settings.lifecycleArmDestructiveLoading":
     "このルールが保持している候補を数えています…",
   "settings.lifecycleArmDestructiveCount":
@@ -10598,8 +10636,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleCandidatesTitle": "まもなく削除",
   "settings.lifecycleCandidatesSubtitle":
     "ルールに一致したタイトルです。期限の近い順に表示します。ここにある項目はまだ処理されていません。",
-
-  // ── ライフサイクルルール — 候補 ──
   "settings.lifecycleCandidatesFilterRule": "ルール",
   "settings.lifecycleCandidatesFilterState": "状態",
   "settings.lifecycleCandidatesFilterLibrary": "ライブラリ",
@@ -10630,8 +10666,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}} 分超過",
   "settings.lifecycleCountdownOverdueHours": "{{count}} 時間超過",
   "settings.lifecycleCountdownOverdueDays": "{{count}} 日超過",
-
-  // ── ライフサイクルルール — 実行と履歴 ──
   "settings.lifecycleRunScope": "対象範囲",
   "settings.lifecycleRunScopeAll": "すべてのルール",
   "settings.lifecycleRunEvaluationNow": "今すぐ評価",
@@ -10665,8 +10699,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "すでに条件を満たしています",
   "settings.lifecycleRunStatusSkipped": "スキップ",
   "settings.lifecycleActionRunColAttempt": "試行回数",
-
-  // ── ライフサイクルルール — 除外 ──
   "settings.lifecycleExclusionsTitle": "除外",
   "settings.lifecycleExclusionsSubtitle":
     "ライフサイクルルールが決して手を触れてはならないタイトルです。全体除外はすべてのルールに適用されます。",
@@ -11398,8 +11430,6 @@ const ja: LocaleDictionary = {
     "このリリースは実行中の検索に含まれていません。検索をやり直してください。",
   "grabDialog.error.additionalScope":
     "{{name}} は複数のエピソードを含むため、追加ファイルとしてキューに入れられません。追加ファイルにできるのは映画か単一のエピソードだけです。",
-
-  // ── リクエストルール ──────────────────────────────────────────────
   "settings.requestRules": "リクエストルール",
   "settings.noRequestRulesFound": "リクエストルールはまだありません。",
   "settings.requestRulesDefault":
@@ -11968,8 +11998,6 @@ const ja: LocaleDictionary = {
     "同じ測定による総バイト数。不明の条件は storage_available_bytes と同じ",
   "settings.refReqFactsStorageAvailablePercentValue":
     "同じ測定による、空きバイト数に 100 を掛けて総バイト数で割った値。不明の条件は storage_available_bytes と同じ",
-  // Title tags: the administrator-defined registry in Settings, the per-title
-  // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "タグ",
   "settings.titleTagsExisting": "定義済みのタグ",
   "settings.titleTagsHelp":
@@ -12041,10 +12069,6 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "要確認",
   "title.catalogFilters.needsAttentionHint":
     "スキャンに失敗したか確認が必要なファイルがあるため、使用する前に確認が必要です。",
-
-  // Series-movie tags and the lifecycle tag actions (WP4). The long-form
-  // sentences carry the English string where no translation is available yet,
-  // the same way the WP3 block above does.
   "settings.titleTagSeriesMovieCount": "シリーズ映画",
   "settings.lifecycleActionAddTags": "タグを追加",
   "settings.lifecycleActionRemoveTags": "タグを削除",
@@ -12054,7 +12078,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleTemplateFlagForReviewTitle": "確認用にフラグ",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "1 年以上前にインポートされたものに needs-review タグを追加し、人が扱いを判断できるようにします。何も削除されません。",
-
   "mediaFile.allInfo": "情報",
   "mediaFile.noAnalysis":
     "このファイルのネイティブ解析はまだ記録されていません。",
@@ -14966,49 +14989,66 @@ const ja: LocaleDictionary = {
   "notifications.recent": "最近",
   "notifications.clearAll": "すべてクリア",
   "transcoding.title": "トランスコード",
-  "transcoding.unavailable": "トランスコードは実験的機能が有効なときに使用できます。",
-  "transcoding.previewNotice": "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
+  "transcoding.unavailable":
+    "トランスコードは実験的機能が有効なときに使用できます。",
+  "transcoding.previewNotice":
+    "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
   "transcoding.tab.settings": "設定",
   "transcoding.tab.profiles": "プロファイル",
   "transcoding.settings.addWindow": "時間帯を追加",
   "transcoding.settings.allowedAlways": "現在トランスコードを実行できます。",
-  "transcoding.settings.allowedUntil": "{{time}} まではトランスコードを実行できます。",
-  "transcoding.settings.blockedOutsideWindow": "現在はトランスコードのスケジュール外です。",
+  "transcoding.settings.allowedUntil":
+    "{{time}} まではトランスコードを実行できます。",
+  "transcoding.settings.blockedOutsideWindow":
+    "現在はトランスコードのスケジュール外です。",
   "transcoding.settings.blockedPaused": "トランスコードは一時停止中です。",
-  "transcoding.settings.blockedUntil": "{{time}} まではトランスコードのスケジュール外です。",
-  "transcoding.settings.noWindows": "時間帯なし: トランスコードはいつでも実行できます。",
+  "transcoding.settings.blockedUntil":
+    "{{time}} まではトランスコードのスケジュール外です。",
+  "transcoding.settings.noWindows":
+    "時間帯なし: トランスコードはいつでも実行できます。",
   "transcoding.settings.paused": "トランスコードを一時停止",
-  "transcoding.settings.pausedHelp": "オフにするまで、実行中のエンコードは一時停止し、待機中のエンコードは待ちます。",
+  "transcoding.settings.pausedHelp":
+    "オフにするまで、実行中のエンコードは一時停止し、待機中のエンコードは待ちます。",
   "transcoding.settings.removeWindow": "時間帯を削除",
   "transcoding.settings.saved": "トランスコード設定を保存しました。",
   "transcoding.settings.schedule": "スケジュール",
-  "transcoding.settings.scheduleHelp": "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
+  "transcoding.settings.scheduleHelp":
+    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
   "transcoding.settings.windowEnd": "終了",
-  "transcoding.settings.windowHelp": "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は終日です。",
+  "transcoding.settings.windowHelp":
+    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は終日です。",
   "transcoding.settings.windowStart": "開始",
   "transcoding.profile.audio": "音声",
   "transcoding.profile.audioCopied": "音声はそのままコピーされます。",
-  "transcoding.profile.deleteHelp": "トランスコードプロファイルを削除します。元に戻すことはできません。",
+  "transcoding.profile.deleteHelp":
+    "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
   "transcoding.profile.edit": "編集",
   "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
-  "transcoding.profile.intro": "トランスコードプロファイルはファイルの変換方法を決めます。使うには品質プロファイルで選択します。",
-  "transcoding.profile.mkvNote": "エンコードは MKV ファイルとして書き出されます。",
+  "transcoding.profile.intro":
+    "トランスコードプロファイルはファイルの変換方法を決めます。使うには品質プロファイルで選択します。",
+  "transcoding.profile.mkvNote":
+    "エンコードは MKV ファイルとして書き出されます。",
   "transcoding.profile.new": "新しいプロファイル",
   "transcoding.profile.notWholeNumber": "{{field}} は整数で入力してください。",
   "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
   "transcoding.profile.video": "映像",
   "transcoding.profile.videoCopied": "映像はそのままコピーされます。",
-  "transcoding.qualityProfile.help": "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
-  "transcoding.qualityProfile.noProfiles": "トランスコードプロファイルはまだありません。「自動化」の「トランスコード」で作成してください。",
+  "transcoding.qualityProfile.help":
+    "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
+  "transcoding.qualityProfile.noProfiles":
+    "トランスコードプロファイルはまだありません。「自動化」の「トランスコード」で作成してください。",
   "transcoding.qualityProfile.noTranscode": "トランスコードしない",
   "transcoding.qualityProfile.original": "元のファイル",
+  "transcoding.original.placeholder": "残すか削除するかを選択",
   "transcoding.qualityProfile.profile": "トランスコードプロファイル",
   "transcoding.qualityProfile.saved": "トランスコードの選択を保存しました。",
   "transcoding.original.KEEP": "元のファイルを残す",
   "transcoding.original.DELETE": "元のファイルを削除",
-  "transcoding.originalHelp.KEEP": "エンコードがライブラリに入った後も元のファイルは残ります。",
-  "transcoding.originalHelp.DELETE": "エンコードがライブラリに入ると、元のファイルは削除されます。",
+  "transcoding.originalHelp.KEEP":
+    "エンコードがライブラリに入った後も元のファイルは残ります。",
+  "transcoding.originalHelp.DELETE":
+    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。",
   "transcoding.mediaInfo.sectionSource": "エンコード元",
   "transcoding.mediaInfo.kind": "作成元",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
@@ -15033,21 +15073,31 @@ const ja: LocaleDictionary = {
   "transcoding.field.qualityScale": "品質（1～10）",
   "transcoding.field.rav1e": "rav1e の設定",
   "transcoding.field.resolution": "解像度",
-  "transcoding.help.effort": "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
-  "transcoding.help.expertBlank": "空欄にするとエンコーダーの既定値を使います。",
-  "transcoding.help.qualityScale": "10 が最高品質で、ファイルも最大になります。",
-  "transcoding.help.resolution": "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
-  "transcoding.help.simpleVideo": "「シンプル」では HDR は自動で処理され、ビット深度・処理負荷・ハードウェアは Scryer が選びます。",
+  "transcoding.help.effort":
+    "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
+  "transcoding.help.expertBlank":
+    "空欄にするとエンコーダーの既定値を使います。",
+  "transcoding.help.qualityScale":
+    "10 が最高品質で、ファイルも最大になります。",
+  "transcoding.help.resolution":
+    "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
+  "transcoding.help.simpleVideo":
+    "「シンプル」では HDR は自動で処理され、ビット深度・処理負荷・ハードウェアは Scryer が選びます。",
   "transcoding.encoder.REMOTE_WORKER": "リモートワーカー",
   "transcoding.encoder.IN_SCRYER": "Scryer 内",
-  "transcoding.encoderHelp.REMOTE_WORKER": "別のマシンで動かすワーカーが ffmpeg でエンコードし、ハードウェアエンコーダーがあれば使います。",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer が自身の動作するマシンで AV1 をエンコードします。",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "別のマシンで動かすワーカーが ffmpeg でエンコードし、ハードウェアエンコーダーがあれば使います。",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer が自身の動作するマシンで AV1 をエンコードします。",
   "transcoding.level.SIMPLE": "シンプル",
   "transcoding.level.INTERMEDIATE": "中級",
   "transcoding.level.EXPERT": "エキスパート",
-  "transcoding.levelHelp.SIMPLE": "品質のプリセットを選ぶと、残りは Scryer が決めます。",
-  "transcoding.levelHelp.INTERMEDIATE": "品質を 1～10 で設定し、HDR・ビット深度・処理負荷・ハードウェアを選びます。",
-  "transcoding.levelHelp.EXPERT": "中級のすべてに加え、エンコーダー固有の設定も使えます。",
+  "transcoding.levelHelp.SIMPLE":
+    "品質のプリセットを選ぶと、残りは Scryer が決めます。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "品質を 1～10 で設定し、HDR・ビット深度・処理負荷・ハードウェアを選びます。",
+  "transcoding.levelHelp.EXPERT":
+    "中級のすべてに加え、エンコーダー固有の設定も使えます。",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "元と同じ",
@@ -15095,6 +15145,8 @@ const ja: LocaleDictionary = {
   "transcoding.expert.scaler": "スケーラー",
   "transcoding.expert.encoderParams": "エンコーダーパラメーター",
   "transcoding.expert.extraArgs": "追加の ffmpeg 引数",
+  "transcoding.expert.maxBitrateKbps": "最大ビットレート（kbps）",
+  "transcoding.expert.bufferKbits": "レートバッファー（kbit）",
   "transcoding.expert.deinterlace": "インターレース解除",
   "transcoding.expert.bitrateKbps": "ビットレート（kbps）",
   "transcoding.expert.vbr": "VBR モード",
@@ -15110,48 +15162,83 @@ const ja: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval": "最大キーフレーム間隔",
   "transcoding.expert.lowLatency": "低遅延",
   "transcoding.expert.encoderDefault": "エンコーダーの既定値",
-  "transcoding.refusal.audioBitrateNotOffered": "その音声ビットレートは選べません。",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "これらのエキスパート設定はもう一方のエンコーダー用です。",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "その音声ビットレートは選べません。",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "これらのエキスパート設定はもう一方のエンコーダー用です。",
   "transcoding.refusal.expertValueInvalid": "{{field}} の値は使用できません。",
-  "transcoding.refusal.formatNotOffered": "その形式はこのエンコーダーでは選べません。",
-  "transcoding.refusal.hardwareNotOffered": "そのハードウェアの選択はこのエンコーダーでは選べません。",
+  "transcoding.refusal.formatNotOffered":
+    "その形式はこのエンコーダーでは選べません。",
+  "transcoding.refusal.hardwareNotOffered":
+    "そのハードウェアの選択はこのエンコーダーでは選べません。",
   "transcoding.refusal.nameRequired": "名前を入力してください。",
   "transcoding.refusal.nameTooLong": "名前が長すぎます。",
-  "transcoding.refusal.nothingToConvert": "映像か音声をオンにしてください。プロファイルは何かを変換する必要があります。",
-  "transcoding.refusal.profileInUse": "品質プロファイルがこのトランスコードプロファイルを使用しています。先にその選択を解除してください。",
-  "transcoding.refusal.profileNameTaken": "この名前のトランスコードプロファイルは既にあります。",
-  "transcoding.refusal.profileNotFound": "このトランスコードプロファイルはもう存在しません。",
+  "transcoding.refusal.nothingToConvert":
+    "映像か音声をオンにしてください。プロファイルは何かを変換する必要があります。",
+  "transcoding.refusal.profileInUse":
+    "品質プロファイルがこのトランスコードプロファイルを使用しています。先にその選択を解除してください。",
+  "transcoding.refusal.profileNameTaken":
+    "この名前のトランスコードプロファイルは既にあります。",
+  "transcoding.refusal.profileNotFound":
+    "このトランスコードプロファイルはもう存在しません。",
   "transcoding.refusal.qualityOutOfRange": "品質は 1～10 で指定してください。",
-  "transcoding.refusal.qualityProfileNotFound": "この品質プロファイルはもう存在しません。",
-  "transcoding.refusal.qualityProfileNotSaved": "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
-  "transcoding.refusal.settingNotAtLevel": "{{field}} はこのレベルでは使用できません。",
+  "transcoding.refusal.qualityProfileNotFound":
+    "この品質プロファイルはもう存在しません。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "レートバッファーには最大ビットレートが必要です。",
+  "transcoding.refusal.rateCapNotHonoured":
+    "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
+  "transcoding.refusal.originalNotChosen":
+    "元のファイルを残すか削除するかを選択してください。",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} はこのレベルでは使用できません。",
   "transcoding.refusal.settingRequired": "{{field}} は必須です。",
-  "transcoding.refusal.tooManyWindows": "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
+  "transcoding.refusal.tooManyWindows":
+    "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
   "transcoding.refusal.unnamedSetting": "ある設定",
-  "transcoding.refusal.windowTimeInvalid": "時間帯 {{window}} の開始または終了時刻が正しくありません。",
-  "transcoding.refusal.windowWithoutDays": "時間帯 {{window}} に曜日が選ばれていません。",
-  "transcoding.refusal.workerAlreadyRevoked": "このワーカーは既に失効しています。",
-  "transcoding.refusal.workerLimitReached": "登録できるワーカーは最大 {{max}} 台です。",
+  "transcoding.refusal.windowTimeInvalid":
+    "時間帯 {{window}} の開始または終了時刻が正しくありません。",
+  "transcoding.refusal.windowWithoutDays":
+    "時間帯 {{window}} に曜日が選ばれていません。",
+  "transcoding.refusal.workerAlreadyRevoked":
+    "このワーカーは既に失効しています。",
+  "transcoding.refusal.workerLimitReached":
+    "登録できるワーカーは最大 {{max}} 台です。",
   "transcoding.refusal.workerNameTaken": "この名前のワーカーは既にあります。",
   "transcoding.refusal.workerNotFound": "このワーカーはもう存在しません。",
-  "transcoding.health.scratchNotWritable": "作業フォルダーが書き込みテストに失敗しました。",
-  "transcoding.health.scratchBelowFloor": "作業フォルダーの空き容量がワーカーに必要な量を下回っています。",
+  "transcoding.health.scratchNotWritable":
+    "作業フォルダーが書き込みテストに失敗しました。",
+  "transcoding.health.scratchBelowFloor":
+    "作業フォルダーの空き容量がワーカーに必要な量を下回っています。",
   "transcoding.health.ffmpegMissing": "ffmpeg が見つかりません。",
-  "transcoding.health.noUsableEncoder": "ワーカーの ffmpeg には Scryer が使えるエンコーダーがありません。",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "ワーカーはハードウェアのみを使う設定ですが、どのハードウェアエンコーダーもテストに合格しませんでした。",
-  "transcoding.health.clockSkew": "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
-  "transcoding.health.sourceGuardUnavailable": "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
-  "transcoding.health.ffmpegTooOld": "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
-  "transcoding.health.ffmpegReleaseUnknown": "ワーカーの ffmpeg はバージョン番号を報告していません。Scryer には ffmpeg {{minimum}} 以降が必要なため、ジョブは割り当てられません。",
+  "transcoding.health.noUsableEncoder":
+    "ワーカーの ffmpeg には Scryer が使えるエンコーダーがありません。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "ワーカーはハードウェアのみを使う設定ですが、どのハードウェアエンコーダーもテストに合格しませんでした。",
+  "transcoding.health.clockSkew":
+    "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
+  "transcoding.health.sourceGuardUnavailable":
+    "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
+  "transcoding.health.ffmpegTooOld":
+    "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ワーカーの ffmpeg はバージョン番号を報告していません。Scryer には ffmpeg {{minimum}} 以降が必要なため、ジョブは割り当てられません。",
   "transcoding.workers.title": "ワーカー",
-  "transcoding.workers.help": "ワーカーは Scryer のために ffmpeg でエンコードを行うマシンです。ここで登録してから、トークンを渡してください。",
+  "transcoding.workers.help":
+    "ワーカーは Scryer のために ffmpeg でエンコードを行うマシンです。ここで登録してから、トークンを渡してください。",
   "transcoding.workers.empty": "登録されたワーカーはありません。",
   "transcoding.workers.register": "ワーカーを登録",
-  "transcoding.workers.registerHelp": "ワーカーに名前を付けてください。その後、接続用のトークンが一度だけ表示されます。",
+  "transcoding.workers.registerHelp":
+    "ワーカーに名前を付けてください。その後、接続用のトークンが一度だけ表示されます。",
   "transcoding.workers.tokenTitle": "{{name}} のトークン",
-  "transcoding.workers.tokenHelp": "このトークンをワーカーに渡して接続してください。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
-  "transcoding.workers.enrolmentHelp": "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
-  "transcoding.workers.linkNotListening": "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+  "transcoding.workers.tokenHelp":
+    "このトークンをワーカーに渡して接続してください。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
+  "transcoding.workers.enrolmentHelp":
+    "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
+  "transcoding.workers.linkNotListening":
+    "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
   "transcoding.workers.connected": "接続中",
   "transcoding.workers.disconnected": "未接続",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
@@ -15162,9 +15249,11 @@ const ja: LocaleDictionary = {
   "transcoding.workers.rename": "名前を変更",
   "transcoding.workers.revoke": "失効",
   "transcoding.workers.revokeTitle": "{{name}} を失効させますか？",
-  "transcoding.workers.revokeHelp": "ワーカーは接続できなくなります。削除するまでこの一覧に残ります。",
+  "transcoding.workers.revokeHelp":
+    "ワーカーは接続できなくなります。削除するまでこの一覧に残ります。",
   "transcoding.workers.removeTitle": "{{name}} を削除しますか？",
-  "transcoding.workers.removeHelp": "ワーカーはこの一覧から消え、接続できなくなります。",
+  "transcoding.workers.removeHelp":
+    "ワーカーはこの一覧から消え、接続できなくなります。",
   "transcoding.workers.runtime": "実行形態",
   "transcoding.workers.runtime.CONTAINER": "コンテナー",
   "transcoding.workers.runtime.NATIVE": "ネイティブ",
@@ -15194,23 +15283,36 @@ const ja: LocaleDictionary = {
   "transcoding.workers.standing.current": "最新",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
   "transcoding.workers.standing.behindUnknown": "アップデートあり",
-  "transcoding.workers.standing.refused": "古すぎて接続できません。更新してください",
-  "transcoding.workers.standing.tooNew": "この Scryer には新しすぎます。Scryer を更新してください",
+  "transcoding.workers.standing.refused":
+    "古すぎて接続できません。更新してください",
+  "transcoding.workers.standing.tooNew":
+    "この Scryer には新しすぎます。Scryer を更新してください",
   "transcoding.workers.standing.latestUnknown": "最新バージョン不明",
-  "transcoding.refusal.tooManyParkedJobs": "ジョブは割り当てられません: このワーカーは保留ジョブを多く抱えすぎています。解放すると再びジョブを受け取れます。",
-  "transcoding.refusal.parkedAfterFailedPasses": "ジョブは割り当てられません: このワーカーは別々のジョブでパスを続けて何度も失敗しました。次のチェックイン後に再びジョブを受け取れます。",
-  "transcoding.refusal.subtitleUnsupported": "このファイルには、トランスコードで引き継げない字幕トラックがあります: TTML、テレテキスト、または Scryer が認識できない形式です。",
-  "transcoding.notice.losesHdr10Plus": "エンコードではソースの HDR10+ 動的メタデータが失われ、HDR10 のみが残ります。",
-  "transcoding.notice.losesEmbeddedCaptions": "エンコードではソース映像に埋め込まれたクローズドキャプション ({{standards}}) が失われます。",
-  "transcoding.notice.coverNotCarried": "ソースの PNG カバー画像は出力に引き継がれません。",
-  "transcoding.notice.interlacedSource": "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
-  "transcoding.notice.hdrColourIncomplete": "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
-  "transcoding.notice.hdrMasteringNotWritten": "このソースでは、エンコーダー {{encoder}} に HDR のマスタリング情報や輝度レベル情報が渡されません。",
-  "transcoding.refusal.parkedJobNotFound": "ワーカーはこの保留ジョブをもう保持していません。",
+  "transcoding.refusal.tooManyParkedJobs":
+    "ジョブは割り当てられません: このワーカーは保留ジョブを多く抱えすぎています。解放すると再びジョブを受け取れます。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "ジョブは割り当てられません: このワーカーは別々のジョブでパスを続けて何度も失敗しました。次のチェックイン後に再びジョブを受け取れます。",
+  "transcoding.refusal.subtitleUnsupported":
+    "このファイルには、トランスコードで引き継げない字幕トラックがあります: TTML、テレテキスト、または Scryer が認識できない形式です。",
+  "transcoding.notice.losesHdr10Plus":
+    "エンコードではソースの HDR10+ 動的メタデータが失われ、HDR10 のみが残ります。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "エンコードではソース映像に埋め込まれたクローズドキャプション ({{standards}}) が失われます。",
+  "transcoding.notice.coverNotCarried":
+    "ソースの PNG カバー画像は出力に引き継がれません。",
+  "transcoding.notice.interlacedSource":
+    "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "このソースでは、エンコーダー {{encoder}} に HDR のマスタリング情報や輝度レベル情報が渡されません。",
+  "transcoding.refusal.parkedJobNotFound":
+    "ワーカーはこの保留ジョブをもう保持していません。",
   "transcoding.workers.parkedBadge": "保留ジョブ: {{count}}",
   "transcoding.workers.parkedJobs": "保留ジョブ",
   "transcoding.workers.parkedTitle": "{{name}} の保留ジョブ",
-  "transcoding.workers.parkedHelp": "ワーカーは同じ失敗を繰り返したため、これらのジョブを保留にしました。ジョブを解放すると、再び処理できるようになります。",
+  "transcoding.workers.parkedHelp":
+    "ワーカーは同じ失敗を繰り返したため、これらのジョブを保留にしました。ジョブを解放すると、再び処理できるようになります。",
   "transcoding.workers.parkedEmpty": "このワーカーに保留ジョブはありません。",
   "transcoding.workers.parkedJob": "ジョブ",
   "transcoding.workers.parkedJobGone": "存在しなくなったジョブ",
@@ -15220,23 +15322,31 @@ const ja: LocaleDictionary = {
   "transcoding.workers.parkedAt": "保留日時",
   "transcoding.workers.parkedRelease": "解放",
   "transcoding.workers.parkedReleaseTitle": "このジョブを解放しますか？",
-  "transcoding.workers.parkedReleaseHelp": "このジョブは {{name}} の保留数に数えられなくなり、ワーカーは再び処理できます。",
-  "transcoding.workers.parkedReason.panicLoop": "ワーカーがこのジョブで繰り返しパニックしました。",
-  "transcoding.workers.parkedReason.crashLoop": "ワーカーがこのジョブで繰り返しクラッシュしました。",
-  "transcoding.workers.parkedReason.unknown": "この Scryer が認識しない理由です。",
+  "transcoding.workers.parkedReleaseHelp":
+    "このジョブは {{name}} の保留数に数えられなくなり、ワーカーは再び処理できます。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "ワーカーがこのジョブで繰り返しパニックしました。",
+  "transcoding.workers.parkedReason.crashLoop":
+    "ワーカーがこのジョブで繰り返しクラッシュしました。",
+  "transcoding.workers.parkedReason.unknown":
+    "この Scryer が認識しない理由です。",
   "transcoding.workers.capabilities": "機能",
   "transcoding.capabilities.title": "{{name}} の機能",
-  "transcoding.capabilities.help": "このワーカーの ffmpeg とハードウェアが前回のチェックインで報告した内容です。",
+  "transcoding.capabilities.help":
+    "このワーカーの ffmpeg とハードウェアが前回のチェックインで報告した内容です。",
   "transcoding.capabilities.none": "このワーカーはまだ機能を報告していません。",
-  "transcoding.capabilities.unavailable": "ワーカーは次の ffmpeg 一覧を読み取れませんでした: {{listings}}",
+  "transcoding.capabilities.unavailable":
+    "ワーカーは次の ffmpeg 一覧を読み取れませんでした: {{listings}}",
   "transcoding.capabilities.build": "ffmpeg ビルド",
   "transcoding.capabilities.licence": "ライセンス",
   "transcoding.capabilities.compiler": "コンパイラー",
   "transcoding.capabilities.libraries": "ライブラリ",
-  "transcoding.capabilities.libraryBuiltLinked": "ビルド時 {{built}}、実行時 {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "ビルド時 {{built}}、実行時 {{linked}}",
   "transcoding.capabilities.configuration": "configure フラグ ({{count}})",
   "transcoding.capabilities.videoEncoders": "ビデオエンコーダー",
-  "transcoding.capabilities.videoEncodersEmpty": "この ffmpeg には Scryer が使うビデオエンコーダーがありません。",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "この ffmpeg には Scryer が使うビデオエンコーダーがありません。",
   "transcoding.capabilities.hardware": "ハードウェア",
   "transcoding.capabilities.software": "ソフトウェア",
   "transcoding.capabilities.bitDepths": "ビット深度",
@@ -15250,16 +15360,21 @@ const ja: LocaleDictionary = {
   "transcoding.capabilities.encodersPassed": "合格したエンコーダー",
   "transcoding.capabilities.decodersPassed": "合格したデコーダー",
   "transcoding.capabilities.probes": "ハードウェアテスト",
-  "transcoding.capabilities.probesEmpty": "ハードウェアテストは実行されていません。",
+  "transcoding.capabilities.probesEmpty":
+    "ハードウェアテストは実行されていません。",
   "transcoding.capabilities.probePassed": "合格",
   "transcoding.capabilities.probeFailed": "失敗",
   "transcoding.capabilities.probeKind.ENCODE": "エンコード",
   "transcoding.capabilities.probeKind.DECODE": "デコード",
-  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "デバイスが見つかりません",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "ffmpeg を起動できませんでした",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg がエラーで終了しました",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "デバイスが見つかりません",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg を起動できませんでした",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg がエラーで終了しました",
   "transcoding.capabilities.probeFailure.TIMEOUT": "タイムアウト",
-  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg が何も出力しませんでした",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT":
+    "ffmpeg が何も出力しませんでした",
   "transcoding.capabilities.probeFailure.UNKNOWN": "不明な理由",
   "transcoding.capabilities.hwaccels": "ハードウェアデコード方式",
   "transcoding.capabilities.listings": "ffmpeg の一覧",
@@ -15268,7 +15383,8 @@ const ja: LocaleDictionary = {
   "transcoding.capabilities.demuxers": "デマルチプレクサー ({{count}})",
   "transcoding.capabilities.muxers": "マルチプレクサー ({{count}})",
   "transcoding.capabilities.filters": "フィルター ({{count}})",
-  "transcoding.capabilities.bitstreamFilters": "ビットストリームフィルター ({{count}})",
+  "transcoding.capabilities.bitstreamFilters":
+    "ビットストリームフィルター ({{count}})",
   "transcoding.capabilities.inputProtocols": "入力プロトコル ({{count}})",
   "transcoding.capabilities.outputProtocols": "出力プロトコル ({{count}})",
   "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 以降",
@@ -15283,109 +15399,197 @@ const ja: LocaleDictionary = {
   "transcoding.capabilities.listing.DEMUXERS": "デマルチプレクサー",
   "transcoding.capabilities.listing.MUXERS": "マルチプレクサー",
   "transcoding.capabilities.listing.FILTERS": "フィルター",
-  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "ビットストリームフィルター",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS":
+    "ビットストリームフィルター",
   "transcoding.capabilities.listing.PROTOCOLS": "プロトコル",
   "transcoding.capabilities.listing.BUILD_CONF": "ビルド構成",
   "transcoding.capabilities.listing.UNKNOWN": "不明な一覧",
   "transcoding.capabilities.vendor.virtio": "仮想 GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "このプロキシは SSH トランスコードホストへの接続に使われています。",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "このプロキシは有効な SSH トランスコードホストへの接続に使われています。",
-  "error.proxyUsedByTranscodeSshHostsNamed": "SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先に別のプロキシを選ぶか、ホストを削除してください。",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "有効な SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先にホストを無効にするか、別のプロキシを選んでください。",
-  "transcoding.refusal.mappingTooMany": "ワーカーまたは SSH ホストのストレージマッピングは最大 {{max}} 件です。",
-  "transcoding.refusal.mappingPathRequired": "マッピング {{row}}、{{side}}: パスを入力してください。",
-  "transcoding.refusal.mappingPathTooLong": "マッピング {{row}}、{{side}}: パスが {{max}} 文字を超えています。",
-  "transcoding.refusal.mappingPathNotAbsolute": "マッピング {{row}}、{{side}}: ドライブまたは共有のルートから始まる完全なパスを入力してください。",
-  "transcoding.refusal.mappingPathInvalid": "マッピング {{row}}、{{side}}: このパスはマッピングできません。",
-  "transcoding.refusal.mappingDuplicate": "マッピング {{row}} は、別のマッピングがすでに対応付けている Scryer のパスを対応付けています。",
-  "transcoding.refusal.sshHostNameTaken": "この名前の SSH ホストはすでに存在します。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "このプロキシは SSH トランスコードホストへの接続に使われています。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "このプロキシは有効な SSH トランスコードホストへの接続に使われています。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先に別のプロキシを選ぶか、ホストを削除してください。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "有効な SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先にホストを無効にするか、別のプロキシを選んでください。",
+  "transcoding.refusal.mappingTooMany":
+    "ワーカーまたは SSH ホストのストレージマッピングは最大 {{max}} 件です。",
+  "transcoding.refusal.mappingPathRequired":
+    "マッピング {{row}}、{{side}}: パスを入力してください。",
+  "transcoding.refusal.mappingPathTooLong":
+    "マッピング {{row}}、{{side}}: パスが {{max}} 文字を超えています。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "マッピング {{row}}、{{side}}: ドライブまたは共有のルートから始まる完全なパスを入力してください。",
+  "transcoding.refusal.mappingPathInvalid":
+    "マッピング {{row}}、{{side}}: このパスはマッピングできません。",
+  "transcoding.refusal.mappingDuplicate":
+    "マッピング {{row}} は、別のマッピングがすでに対応付けている Scryer のパスを対応付けています。",
+  "transcoding.refusal.sshHostNameTaken":
+    "この名前の SSH ホストはすでに存在します。",
   "transcoding.refusal.sshHostNotFound": "この SSH ホストはもう存在しません。",
-  "transcoding.refusal.sshHostLimitReached": "追加できる SSH ホストは最大 {{max}} 件です。",
-  "transcoding.refusal.sshHostProxyRequired": "このホストへの接続に使う SSH トンネルプロキシを選んでください。",
-  "transcoding.refusal.sshHostProxyNotFound": "そのプロキシはもう存在しません。",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "SSH ホストには SSH トンネルプロキシ経由で接続します。プロキシを選んでください。",
-  "transcoding.refusal.sshHostProxyDisabled": "このホストを有効にする前に、プロキシを有効にしてください。",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
-  "transcoding.refusal.sshHostScratchDirRequired": "エンコード出力用のホスト上のフォルダーを入力してください。",
-  "transcoding.refusal.sshHostScratchDirInvalid": "作業フォルダーはホスト上の完全なパスで、{{max}} 文字以内にしてください。",
-  "transcoding.refusal.sshHostProxyUnusable": "このホストのプロキシに、Scryer が接続に必要な設定がありません。プロキシを確認してください。",
-  "transcoding.refusal.sshHostKeyMismatch": "ホストの SSH 鍵が、プロキシに固定された鍵と一致しません。",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer はホストに接続できませんでした。",
-  "transcoding.refusal.sshHostAuthFailed": "ホストはプロキシのユーザーと鍵を受け付けませんでした。",
-  "transcoding.refusal.sshHostExecRefused": "ホストがコマンドの実行を拒否しました。",
-  "transcoding.refusal.sshHostForwardRefused": "ホストがポートの転送を拒否しました。",
-  "transcoding.refusal.sshHostForwardTimedOut": "ポートの転送が時間内に開きませんでした。",
-  "transcoding.refusal.sshHostChannelClosed": "コマンドが終わる前にホストが閉じました。",
+  "transcoding.refusal.sshHostLimitReached":
+    "追加できる SSH ホストは最大 {{max}} 件です。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "このホストへの接続に使う SSH トンネルプロキシを選んでください。",
+  "transcoding.refusal.sshHostProxyNotFound":
+    "そのプロキシはもう存在しません。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH ホストには SSH トンネルプロキシ経由で接続します。プロキシを選んでください。",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "このホストを有効にする前に、プロキシを有効にしてください。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "エンコード出力用のホスト上のフォルダーを入力してください。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "作業フォルダーはホスト上の完全なパスで、{{max}} 文字以内にしてください。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "このホストのプロキシに、Scryer が接続に必要な設定がありません。プロキシを確認してください。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "ホストの SSH 鍵が、プロキシに固定された鍵と一致しません。",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer はホストに接続できませんでした。",
+  "transcoding.refusal.sshHostAuthFailed":
+    "ホストはプロキシのユーザーと鍵を受け付けませんでした。",
+  "transcoding.refusal.sshHostExecRefused":
+    "ホストがコマンドの実行を拒否しました。",
+  "transcoding.refusal.sshHostForwardRefused":
+    "ホストがポートの転送を拒否しました。",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "ポートの転送が時間内に開きませんでした。",
+  "transcoding.refusal.sshHostChannelClosed":
+    "コマンドが終わる前にホストが閉じました。",
   "transcoding.refusal.sshHostConnectionLost": "ホストとの接続が切れました。",
-  "transcoding.refusal.sshHostFfmpegNotFound": "設定されたパスに ffmpeg が見つかりません。",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "ffmpeg のパスは存在しますが、実行できません。",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg は終了ステータス {{status}} で終了しました。",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg はシグナル {{signal}} で停止しました。",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg がバージョンを報告しませんでした。",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "テストコマンドの出力が {{max}} バイトを超えました。",
-  "transcoding.refusal.sshHostProbeTimedOut": "テストが {{seconds}} 秒以内に終わりませんでした。",
-  "transcoding.refusal.sshHostScratchDirMissing": "ホストに作業フォルダーがありません。",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer はホストの作業フォルダーに書き込めません。",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "作業フォルダーに % や制御文字を含めることはできません。",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer はホストの作業フォルダーにファイルを作成できることを確認できませんでした。",
-  "transcoding.refusal.sshHostFfmpegTooOld": "ホストの ffmpeg はトランスコードには古すぎるか、リリースを読み取れません。",
-  "transcoding.refusal.sshHostShellUnsupported": "ホストのログインシェルがテストコマンドを正しく実行できませんでした。起動ファイルが何も出力しない POSIX シェルである必要があります。",
-  "transcoding.refusal.sshHostOsUnsupported": "SSH トランスコードは Linux などの POSIX ホストのみに対応しています。Windows ホストにはまだ対応していません。",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "ホストの ffmpeg が返した出力を Scryer が書き込めなかったため、実行を停止しました。",
-  "transcoding.refusal.sshHostRunDirUnusable": "ホスト上のジョブの実行フォルダーを開けませんでした。",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "実行の ffmpeg をホストの作業フォルダーに記録できなかったため、実行は開始前に停止しました。",
-  "transcoding.refusal.sshHostRunTimedOut": "ホスト上のコマンドが時間内に終わりませんでした。",
-  "transcoding.refusal.sshHostAnswerUnreadable": "ホスト上のコマンドが Scryer の読めない応答を返しました。",
-  "transcoding.refusal.sshHostPriorRunUnverified": "以前の実行が記録した ID でまだプロセスが動いていますが、その実行の ffmpeg であることを Scryer は確認できません。そのままにしてあり、終了するまでこのホストで実行は始まりません。",
-  "transcoding.refusal.sshHostPriorRunStuck": "以前の実行の ffmpeg がホスト上でまだ動いており、停止の指示に従いませんでした。",
-  "transcoding.refusal.sshHostScratchLow": "ホストの作業フォルダーの空き容量が実行に必要な量より少なくなっています。空きができるまでジョブは待機します。",
-  "transcoding.refusal.sshHostRunScratchFull": "実行中にホストの作業フォルダーの空き容量が不足したため、実行を停止しました。",
-  "transcoding.refusal.sshHostRunStalled": "ホストの ffmpeg が長時間進まなかったため、実行を停止しました。",
-  "transcoding.refusal.sshHostForwardUnavailable": "ホストが SSH 接続経由でソースを読み取れませんでした。",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "ホスト上のマッピングされたソースが Scryer の持つファイルと異なるため、ソースを SSH 接続経由で読み取りました。",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "ホスト上のマッピングされたソースを読み取れなかったため、ソースを SSH 接続経由で読み取りました。",
-  "transcoding.refusal.sshHostReadinessNotChecked": "この結果は準備状況の確認が導入される前に保存されたものです。ホストを再度テストしてください。",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "設定されたパスに ffmpeg が見つかりません。",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg のパスは存在しますが、実行できません。",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg は終了ステータス {{status}} で終了しました。",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg はシグナル {{signal}} で停止しました。",
+  "transcoding.refusal.sshHostFfmpegNoVersion":
+    "ffmpeg がバージョンを報告しませんでした。",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "テストコマンドの出力が {{max}} バイトを超えました。",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "テストが {{seconds}} 秒以内に終わりませんでした。",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "ホストに作業フォルダーがありません。",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer はホストの作業フォルダーに書き込めません。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "作業フォルダーに % や制御文字を含めることはできません。",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer はホストの作業フォルダーにファイルを作成できることを確認できませんでした。",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "ホストの ffmpeg はトランスコードには古すぎるか、リリースを読み取れません。",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "ホストのログインシェルがテストコマンドを正しく実行できませんでした。起動ファイルが何も出力しない POSIX シェルである必要があります。",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH トランスコードは Linux などの POSIX ホストのみに対応しています。Windows ホストにはまだ対応していません。",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "ホストの ffmpeg が返した出力を Scryer が書き込めなかったため、実行を停止しました。",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "ホスト上のジョブの実行フォルダーを開けませんでした。",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "実行の ffmpeg をホストの作業フォルダーに記録できなかったため、実行は開始前に停止しました。",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "ホスト上のコマンドが時間内に終わりませんでした。",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "ホスト上のコマンドが Scryer の読めない応答を返しました。",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "以前の実行が記録した ID でまだプロセスが動いていますが、その実行の ffmpeg であることを Scryer は確認できません。そのままにしてあり、終了するまでこのホストで実行は始まりません。",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "以前の実行の ffmpeg がホスト上でまだ動いており、停止の指示に従いませんでした。",
+  "transcoding.refusal.sshHostScratchLow":
+    "ホストの作業フォルダーの空き容量が実行に必要な量より少なくなっています。空きができるまでジョブは待機します。",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "実行中にホストの作業フォルダーの空き容量が不足したため、実行を停止しました。",
+  "transcoding.refusal.sshHostRunStalled":
+    "ホストの ffmpeg が長時間進まなかったため、実行を停止しました。",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "ホストが SSH 接続経由でソースを読み取れませんでした。",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "ホスト上のマッピングされたソースが Scryer の持つファイルと異なるため、ソースを SSH 接続経由で読み取りました。",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "ホスト上のマッピングされたソースを読み取れなかったため、ソースを SSH 接続経由で読み取りました。",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "この結果は準備状況の確認が導入される前に保存されたものです。ホストを再度テストしてください。",
   "transcoding.mappings.open": "ストレージマッピング",
   "transcoding.mappings.title": "{{name}} のストレージマッピング",
-  "transcoding.mappings.help": "このマシンに Scryer のメディアストレージがマウントされている場合、Scryer から見た各フォルダーを、このマシンから見た同じフォルダーに対応付けます。エンコードは接続経由で受け取る代わりに、そこからファイルを読み込みます。",
-  "transcoding.mappings.checkHelp": "マッピングしたファイルを使う前に、マシンは Scryer と同じファイルであることを確認します。異なる場合や読み込めない場合は、ファイルが接続経由で送られます。",
-  "transcoding.mappings.empty": "ストレージマッピングはありません。ファイルは接続経由で送られます。",
+  "transcoding.mappings.help":
+    "このマシンに Scryer のメディアストレージがマウントされている場合、Scryer から見た各フォルダーを、このマシンから見た同じフォルダーに対応付けます。エンコードは接続経由で受け取る代わりに、そこからファイルを読み込みます。",
+  "transcoding.mappings.checkHelp":
+    "マッピングしたファイルを使う前に、マシンは Scryer と同じファイルであることを確認します。異なる場合や読み込めない場合は、ファイルが接続経由で送られます。",
+  "transcoding.mappings.empty":
+    "ストレージマッピングはありません。ファイルは接続経由で送られます。",
   "transcoding.mappings.add": "マッピングを追加",
   "transcoding.mappings.removeRow": "マッピング {{row}} を削除",
   "transcoding.mappings.scryerPath": "Scryer でのパス",
   "transcoding.mappings.hostPath": "このマシンでのパス",
   "transcoding.mappings.path": "パス",
+  "transcoding.threads.open": "CPU スレッド",
+  "transcoding.threads.openCount": "CPU スレッド: {{count}}",
+  "transcoding.threads.title": "{{name}} の CPU スレッド",
+  "transcoding.threads.help":
+    "このマシンがエンコードのデコード、フィルター、ソフトウェアエンコードに割り当てる CPU スレッド数です。SVT-AV1 は並列度をスレッド数ではなくレベルで設定するため、SVT-AV1 では目安の数になります。",
+  "transcoding.threads.olderWorker":
+    "この設定を読めない古いワーカーは、この設定なしでエンコードします。",
+  "transcoding.threads.automatic":
+    "自動: エンコードの各部分がこのマシンに合わせて選びます",
+  "transcoding.threads.count": "スレッド数を指定",
+  "transcoding.threads.countLabel": "スレッド",
+  "transcoding.refusal.threadsOutOfBounds":
+    "スレッド数は 1 から {{max}} の範囲で入力してください。",
+  "transcoding.refusal.threadsCountMismatch":
+    "自動を選ぶか、スレッド数を整数で入力してください。",
   "transcoding.sshHosts.title": "SSH ホスト",
-  "transcoding.sshHosts.help": "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",
+  "transcoding.sshHosts.help":
+    "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",
   "transcoding.sshHosts.add": "SSH ホストを追加",
   "transcoding.sshHosts.edit": "SSH ホストを編集",
   "transcoding.sshHosts.empty": "SSH ホストは追加されていません。",
-  "transcoding.sshHosts.noProxies": "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
+  "transcoding.sshHosts.noProxies":
+    "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
   "transcoding.sshHosts.openProxies": "プロキシを設定",
   "transcoding.sshHosts.enabledFor": "{{name}} を有効化",
   "transcoding.sshHosts.through": "{{proxy}} 経由",
   "transcoding.sshHosts.proxyMissing": "存在しなくなったプロキシ",
-  "transcoding.sshHosts.proxyMissingHelp": "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
-  "transcoding.sshHosts.proxyOffHelp": "このホストのプロキシが無効なため、ホストは使われません。",
-  "transcoding.sshHosts.dialogHelp": "Scryer はプロキシ自身のユーザー、鍵、固定されたホスト鍵で接続します。",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "このホストのプロキシが無効なため、ホストは使われません。",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer はプロキシ自身のユーザー、鍵、固定されたホスト鍵で接続します。",
   "transcoding.sshHosts.proxy": "SSH トンネルプロキシ",
   "transcoding.sshHosts.proxyPlaceholder": "プロキシを選択",
   "transcoding.sshHosts.proxyOffOption": "{{name}}（無効）",
   "transcoding.sshHosts.proxyHelp": "SSH トンネルプロキシだけが表示されます。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
-  "transcoding.sshHosts.ffmpegPathHelp": "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
-  "transcoding.sshHosts.scratchDirHelp": "エンコードが出力を書き込むホスト上のフォルダー。",
+  "transcoding.sshHosts.scratchDirHelp":
+    "エンコードが出力を書き込むホスト上のフォルダー。",
   "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
-  "transcoding.sshHosts.removeHelp": "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
+  "transcoding.sshHosts.removeHelp":
+    "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
   "transcoding.sshHosts.test": "テスト",
-  "transcoding.sshHosts.capabilitiesHelp": "このホストの ffmpeg が前回のテストで報告した内容です（ビルド、一覧、エンコーダーのオプション）。SSH ホストではハードウェアを調べません。",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "このホストの ffmpeg が前回のテストで報告した内容です（ビルド、一覧、エンコーダーのオプション）。SSH ホストではハードウェアを調べません。",
   "transcoding.sshHosts.neverTested": "まだテストしていません。",
-  "transcoding.sshHosts.forwardUnavailable": "ループバックアドレス ({{address}}) で転送を開けないため、ソースがこのホストにマッピングされているジョブだけを実行します。{{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause": "SSH サーバーが転送を拒否しました。AllowTcpForwarding がこのユーザーのリモート転送を許可しているか確認してください。",
-  "transcoding.sshHosts.lastTestPassed": "前回のテストは合格 {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "前回のテストは失敗 {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "作業フォルダーを確認できませんでした。",
+  "transcoding.sshHosts.forwardUnavailable":
+    "ループバックアドレス ({{address}}) で転送を開けないため、ソースがこのホストにマッピングされているジョブだけを実行します。{{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "SSH サーバーが転送を拒否しました。AllowTcpForwarding がこのユーザーのリモート転送を許可しているか確認してください。",
+  "transcoding.sshHosts.lastTestPassed":
+    "前回のテストは合格 {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "前回のテストは失敗 {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "作業フォルダーを確認できませんでした。",
   "transcoding.sshHosts.readiness.title": "準備状況の確認",
   "transcoding.sshHosts.readiness.notChecked": "未確認",
   "transcoding.sshHosts.readiness.connection": "接続",
@@ -15393,12 +15597,17 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.readiness.notConnected": "未接続",
   "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
   "transcoding.sshHosts.readiness.ffmpegNotFound": "見つかりません",
-  "transcoding.sshHosts.readiness.encodersListed": "一覧にある動画エンコーダー: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed": "一覧に動画エンコーダーがありません。",
-  "transcoding.sshHosts.readiness.listingsUnread": "読み取れなかった一覧: {{listings}}",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "一覧にある動画エンコーダー: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "一覧に動画エンコーダーがありません。",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "読み取れなかった一覧: {{listings}}",
   "transcoding.sshHosts.readiness.scratchSpace": "作業フォルダーの空き容量",
-  "transcoding.sshHosts.readiness.scratchSpaceOk": "空き {{free}}、下限 {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow": "空き {{free}}、下限 {{floor}} を下回っています",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "空き {{free}}、下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "空き {{free}}、下限 {{floor}} を下回っています",
   "transcoding.sshHosts.readiness.scratchSpaceUnread": "読み取れませんでした",
 };
 

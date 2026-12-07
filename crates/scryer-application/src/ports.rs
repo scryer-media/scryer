@@ -11555,6 +11555,31 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// `(file id, stored path)` of each of the title's files of `size_bytes`
+    /// whose recorded source is of `kind` and lived at `source_file_path`.
+    /// SQL stores read the title's size-matched rows from the covering
+    /// title index and only their source rows; the default reads the title.
+    async fn list_media_files_produced_from(
+        &self,
+        title_id: &str,
+        kind: crate::MediaFileSourceKind,
+        source_file_path: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| {
+                file.size_bytes == size_bytes
+                    && file.source.as_deref().is_some_and(|source| {
+                        source.kind == kind && source.file_path == source_file_path
+                    })
+            })
+            .map(|file| (file.id, file.file_path))
+            .collect())
+    }
+
     /// Keep an unsuccessful attempt separate from the last successful analysis.
     async fn list_media_files_needing_analysis(
         &self,
@@ -11743,9 +11768,19 @@ pub trait MediaFileRepository: Send + Sync {
         replacement_file_id: &str,
         replacement_file_path: &str,
     ) -> AppResult<()> {
+        // The replacement inherits the replaced file's role; it is recorded
+        // as additional until this swap.
+        let old_file = self.get_media_file_by_id(old_file_id).await?;
         self.delete_media_file(old_file_id).await?;
         self.update_media_file_path(replacement_file_id, replacement_file_path)
-            .await
+            .await?;
+        match old_file {
+            Some(old) if old.role.is_primary() => {
+                self.set_media_file_roles_for_title(&old.title_id, replacement_file_id, &[])
+                    .await
+            }
+            _ => Ok(()),
+        }
     }
 
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()>;

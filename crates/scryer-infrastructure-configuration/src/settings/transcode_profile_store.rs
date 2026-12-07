@@ -153,8 +153,13 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
             Ok(QualityProfileTranscoding {
                 quality_profile_id: row.text("quality_profile_id")?,
                 transcode_profile_id: row.text("transcode_profile_id")?,
+                // Every write stores keep or delete, so anything else is a
+                // row no saved choice produced: it is never read as keep.
                 original: TranscodeOriginal::from_stored(&original).ok_or_else(|| {
-                    repo_err(format!("unknown stored transcode original {original:?}"))
+                    AppError::validation_refused(
+                        scryer_application::transcode_profiles::refusal::ORIGINAL_NOT_CHOSEN,
+                        format!("a quality profile holds no keep or delete choice ({original:?})"),
+                    )
                 })?,
             })
         })

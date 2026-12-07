@@ -9,12 +9,12 @@ use scryer_application::transcoding::ssh_hosts::{
     MAX_SSH_HOSTS, TranscodeSshHost, limit_reached, name_taken, not_found,
 };
 use scryer_application::transcoding::storage_mappings::StorageMapping;
+use scryer_application::transcoding::threads::ExecutorThreads;
 use scryer_application::transcoding::workers::capabilities::WorkerCapabilities;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
-const SSH_HOST_COLUMNS: &str =
-    "id, name, proxy_config_id, ffmpeg_path, scratch_dir, is_enabled, created_at, updated_at";
+const SSH_HOST_COLUMNS: &str = "id, name, proxy_config_id, ffmpeg_path, scratch_dir, is_enabled, created_at, updated_at, cpu_threads";
 
 /// Host ids read per statement; [`MAX_SSH_HOSTS`] fits in one.
 const PROBE_READ_CHUNK: usize = 500;
@@ -81,7 +81,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                     SqlExec::Tx(tx),
                     &format!(
                         "INSERT INTO transcode_ssh_hosts ({SSH_HOST_COLUMNS})
-                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
+                         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
                     ),
                     &[
                         SqlArg::Text(host.id),
@@ -92,6 +92,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                         SqlArg::Bool(host.is_enabled),
                         SqlArg::Timestamp(host.created_at),
                         SqlArg::Timestamp(host.updated_at),
+                        SqlArg::OptI32(host.cpu_threads.stored().map(i32::from)),
                     ],
                 )
                 .await?;
@@ -145,6 +146,23 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
             vec![
                 SqlArg::Bool(enabled),
                 SqlArg::Timestamp(at),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        if rows == 0 {
+            return Err(not_found(id));
+        }
+        Ok(())
+    }
+
+    async fn set_ssh_host_cpu_threads(&self, id: &str, threads: ExecutorThreads) -> AppResult<()> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "set_transcode_ssh_host_cpu_threads",
+            "UPDATE transcode_ssh_hosts SET cpu_threads = {} WHERE id = {}",
+            vec![
+                SqlArg::OptI32(threads.stored().map(i32::from)),
                 SqlArg::Text(id.to_string()),
             ],
         )
@@ -446,6 +464,7 @@ fn row_to_ssh_host(row: &SqlRow) -> AppResult<TranscodeSshHost> {
         is_enabled: row.bool("is_enabled")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
+        cpu_threads: ExecutorThreads::from_stored(row.opt_i64("cpu_threads")?),
     })
 }
 

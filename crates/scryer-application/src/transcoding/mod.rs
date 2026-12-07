@@ -12,6 +12,7 @@ pub mod workers;
 pub mod executors;
 pub mod ssh_hosts;
 pub mod storage_mappings;
+pub mod threads;
 
 pub use settings::{
     TRANSCODE_PAUSED_KEY, TRANSCODE_SCHEDULE_KEY, TranscodeSettings, TranscodeSettingsState,

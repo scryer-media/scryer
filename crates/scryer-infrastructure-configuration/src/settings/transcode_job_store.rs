@@ -2,9 +2,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::jobs::{
-    TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobRepository,
-    TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger, facts_from_stored, facts_to_stored,
-    not_found,
+    TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
+    TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
+    facts_from_stored, facts_to_stored, not_found,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
@@ -12,15 +12,15 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreData
 const JOB_COLUMNS: &str = "id, media_file_id, title_id, episode_id, profile_id, profile_revision, \
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
      source_path, source_size, output_path, output_size, output_blake3, reason, \
-     reason_facts_json, detail, job_run_id, queued_by, queued_at, started_at, updated_at, \
-     finished_at";
+     reason_facts_json, detail, failure_pass_end, failure_exit_code, job_run_id, queued_by, \
+     queued_at, started_at, updated_at, finished_at";
 
 /// The states of a job that has not ended, as the open-job indexes name
 /// them. Kept literal so each statement matches the partial indexes.
 const OPEN_STATES: &str = "('queued', 'running', 'paused', 'assembling')";
 
 /// The states housekeeping deletes past history retention.
-const PURGED_STATES: &str = "('failed', 'refused', 'cancelled')";
+const PURGED_STATES: &str = "('placed', 'failed', 'refused', 'cancelled')";
 
 /// Ended jobs deleted per statement.
 const PURGE_CHUNK: i64 = 500;
@@ -76,6 +76,8 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptText(job.reason.clone()),
         SqlArg::OptText(facts_to_stored(&job.reason_facts)),
         SqlArg::OptText(job.detail.clone()),
+        SqlArg::OptText(job.failure.as_ref().map(|failure| failure.pass_end.clone())),
+        SqlArg::OptI32(job.failure.as_ref().and_then(|failure| failure.exit_code)),
         SqlArg::OptText(job.job_run_id.clone()),
         SqlArg::OptText(job.queued_by.clone()),
         SqlArg::OptTimestamp(job.started_at),
@@ -89,7 +91,7 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
      plan_json = {}, ledger_json = {}, source_path = {}, source_size = {}, output_path = {},
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
-     job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}
+     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}
      WHERE id = {}";
 
 #[async_trait]
@@ -111,9 +113,10 @@ impl TranscodeJobRepository for TranscodeJobStore {
                  profile_revision, executor, state, worker_id, run, failed_runs,
                  confirmed_segments, plan_json, ledger_json, source_path, source_size,
                  output_path, output_size, output_blake3, reason, reason_facts_json, detail,
-                 job_run_id, queued_by, started_at, updated_at, finished_at
+                 failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
+                 updated_at, finished_at
              ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
              ON CONFLICT DO NOTHING",
             args,
         )
@@ -358,6 +361,17 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         reason: row.opt_text("reason")?,
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         detail: row.opt_text("detail")?,
+        failure: row
+            .opt_text("failure_pass_end")?
+            .map(|pass_end| -> AppResult<TranscodeJobFailure> {
+                Ok(TranscodeJobFailure {
+                    pass_end,
+                    exit_code: row
+                        .opt_i64("failure_exit_code")?
+                        .and_then(|code| i32::try_from(code).ok()),
+                })
+            })
+            .transpose()?,
         job_run_id: row.opt_text("job_run_id")?,
         queued_by: row.opt_text("queued_by")?,
         queued_at: row.timestamp("queued_at")?,

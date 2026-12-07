@@ -7,8 +7,8 @@ use std::ops::Range;
 use crate::ebml::{self, id};
 use crate::synth::{self, ReadPacket, SynthFile, SynthPacket, SynthTrack};
 use crate::{
-    Difference, InputRef, JoinError, JoinJob, JoinLimits, JoinReport, Malformation, Outcome,
-    SidePiece, TrackContinuation, TrackMapping, TrackRole, compare, digest_source, join,
+    Difference, InputRef, JoinError, JoinJob, JoinLimits, JoinReport, Malformation, MetadataInput,
+    Outcome, SidePiece, TrackContinuation, TrackMapping, TrackRole, compare, digest_source, join,
     locate_difference, verify_reasons,
 };
 
@@ -200,6 +200,7 @@ fn plain_job() -> (JoinJob<Vec<u8>>, Vec<SynthPacket>, Vec<SynthPacket>) {
             source: side_file().to_bytes(&side),
             tracks: vec![whole(1), whole(2), whole(3)],
         }],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     (job, video, side)
@@ -419,6 +420,62 @@ fn a_side_piece_of_only_chapters_and_attachments_is_carried() {
     meta.attachments.clear();
     job.side[0].source = meta.to_bytes(&[]);
     assert!(run(&job).is_err());
+}
+
+/// FFmpeg cannot write a side piece with no tracks, so a pass that encodes
+/// the video and nothing else writes no side piece; the join then takes the
+/// chapters and attachments from the source's own header.
+#[test]
+fn with_no_side_piece_the_metadata_input_gives_chapters_and_attachments() {
+    let (mut job, video, _) = plain_job();
+    job.side.clear();
+    // The source: tracks and packets the join must not copy.
+    let source = side_file().to_bytes(&side_packets(0..20, 0, 0..0, 0..0));
+    job.metadata = Some(MetadataInput {
+        source: source.clone(),
+        attachments: true,
+    });
+    let (out, report) = run(&job).unwrap();
+    assert_eq!(report.tracks.len(), 1);
+    assert_eq!(report.tracks[0].packets, 96);
+    assert!(report.chapters && report.attachments);
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got.keys().copied().collect::<Vec<_>>(), vec![1]);
+    assert_eq!(got[&1], expect(video));
+    let (header, _) = crate::reader::read_all(&out).unwrap();
+    let source_header = crate::reader::read_all(&source).unwrap().0;
+    assert_eq!(header.chapters, source_header.chapters);
+    let font = synth::packet_bytes(99, 0, 70_000);
+    assert!(out.windows(font.len()).any(|w| w == font.as_slice()));
+
+    // Attachments expected and none before the first cluster: refused.
+    let mut bare = side_file();
+    bare.attachments.clear();
+    job.metadata = Some(MetadataInput {
+        source: bare.to_bytes(&[]),
+        attachments: true,
+    });
+    assert_eq!(
+        run(&job).unwrap_err(),
+        JoinError::MetadataAttachmentsMissing
+    );
+    // Not expected: the chapters alone are carried.
+    job.metadata.as_mut().unwrap().attachments = false;
+    let (_, report) = run(&job).unwrap();
+    assert!(report.chapters && !report.attachments);
+}
+
+/// A side piece carries its own chapters and attachments; the metadata
+/// input is not read then.
+#[test]
+fn a_side_piece_wins_over_the_metadata_input() {
+    let (mut job, _, _) = plain_job();
+    job.metadata = Some(MetadataInput {
+        source: b"not matroska".to_vec(),
+        attachments: true,
+    });
+    let (_, report) = run(&job).unwrap();
+    assert!(report.chapters && report.attachments);
 }
 
 fn set_doc_versions(file: &mut [u8], version: u8, read_version: u8) {
@@ -876,6 +933,7 @@ fn a_finer_timestamp_scale_is_carried_without_conversion() {
     let job = JoinJob {
         segments: vec![mk(100_000, &a), mk(100_000, &b)],
         side: vec![],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     let (out, report) = run(&job).unwrap();
@@ -892,6 +950,7 @@ fn a_finer_timestamp_scale_is_carried_without_conversion() {
     let job = JoinJob {
         segments: vec![mk(100_000, &a), mk(1_000_000, &b)],
         side: vec![],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     assert_eq!(
@@ -1275,6 +1334,7 @@ fn refuses_elements_past_the_limits() {
     let job: JoinJob<Vec<u8>> = JoinJob {
         segments: vec![],
         side: vec![],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     assert_eq!(refuse(&job), JoinError::JobOutOfBounds);
@@ -1440,6 +1500,7 @@ fn damaged_inputs_never_panic() {
                     source: side.clone(),
                     tracks: vec![whole(1), whole(2), whole(3)],
                 }],
+                metadata: None,
                 limits: JoinLimits::default(),
             };
             if which == 0 {
@@ -1457,6 +1518,7 @@ fn refuses_an_input_that_cannot_be_opened() {
     let job = JoinJob {
         segments: vec![std::path::PathBuf::from("/nonexistent/synthetic/v0000.mkv")],
         side: vec![],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     let mut out = Cursor::new(vec![]);

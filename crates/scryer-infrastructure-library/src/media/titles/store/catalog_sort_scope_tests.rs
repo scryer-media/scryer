@@ -1159,7 +1159,12 @@ async fn catalog_quality_follows_a_files_source() {
     // (title, file, quality label, picture size): the encode and its plain twin
     // hold the same 720p file; the third holds the 2160p file the encode came from.
     let seeds = [
-        ("m-ashfall-encoded", "f-ashfall-encoded", "720p", (1280, 720)),
+        (
+            "m-ashfall-encoded",
+            "f-ashfall-encoded",
+            "720p",
+            (1280, 720),
+        ),
         ("m-ashfall-plain", "f-ashfall-plain", "720p", (1280, 720)),
         ("m-ashfall-uhd", "f-ashfall-uhd", "2160p", (3840, 2160)),
     ];
@@ -1202,8 +1207,13 @@ async fn catalog_quality_follows_a_files_source() {
             &resolution_filter,
             TitleCatalogSqlDialect::Sqlite,
         );
-        let sql = format!("SELECT titles.id AS id FROM titles WHERE {where_sql} ORDER BY titles.id");
-        (ids(&datastore, &sql, &args, "resolution filter").await, sql, args)
+        let sql =
+            format!("SELECT titles.id AS id FROM titles WHERE {where_sql} ORDER BY titles.id");
+        (
+            ids(&datastore, &sql, &args, "resolution filter").await,
+            sql,
+            args,
+        )
     };
     let options = || async {
         TitleRepository::title_catalog_value_options(
@@ -1225,7 +1235,10 @@ async fn catalog_quality_follows_a_files_source() {
         plain_before
     );
     assert_eq!(filtered().await.0, vec!["m-ashfall-uhd".to_string()]);
-    assert_eq!(options().await, vec!["2160P".to_string(), "720P".to_string()]);
+    assert_eq!(
+        options().await,
+        vec!["2160P".to_string(), "720P".to_string()]
+    );
 
     // The encode records the 2160p file it was made from, with other HDR and
     // audio and a larger size than its own.
@@ -1257,7 +1270,10 @@ async fn catalog_quality_follows_a_files_source() {
         matched,
         vec!["m-ashfall-encoded".to_string(), "m-ashfall-uhd".to_string()]
     );
-    assert_eq!(options().await, vec!["2160P".to_string(), "720P".to_string()]);
+    assert_eq!(
+        options().await,
+        vec!["2160P".to_string(), "720P".to_string()]
+    );
 
     // Each read reaches the source through its key, once, and scans no file.
     let probe =
@@ -1280,7 +1296,10 @@ async fn catalog_quality_follows_a_files_source() {
         )
     };
     let mut reads = vec![("resolution filter".to_string(), filter_sql, filter_args)];
-    for key in [TitleCatalogSortKey::Quality, TitleCatalogSortKey::MediaResolution] {
+    for key in [
+        TitleCatalogSortKey::Quality,
+        TitleCatalogSortKey::MediaResolution,
+    ] {
         let (sql, args) = page(key);
         reads.push((format!("{key:?} sort"), sql, args));
     }
@@ -1288,7 +1307,9 @@ async fn catalog_quality_follows_a_files_source() {
         let plan = sqlite_plan(&datastore, &sql, &args).await;
         println!("{name}:\n  {}", plan.join("\n  "));
         assert_eq!(
-            plan.iter().filter(|detail| detail.as_str() == probe).count(),
+            plan.iter()
+                .filter(|detail| detail.as_str() == probe)
+                .count(),
             1,
             "{name}: {plan:?}"
         );

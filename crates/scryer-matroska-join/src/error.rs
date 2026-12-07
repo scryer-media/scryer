@@ -54,6 +54,10 @@ pub mod reasons {
     pub const TRANSCODE_JOIN_SIDE_OVERLAP: &str = "TRANSCODE_JOIN_SIDE_OVERLAP";
     /// A side piece ends before the packets its ledger says to keep.
     pub const TRANSCODE_JOIN_SIDE_PIECE_SHORT: &str = "TRANSCODE_JOIN_SIDE_PIECE_SHORT";
+    /// The metadata input holds no attachments before its first cluster,
+    /// where the job expects them.
+    pub const TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING: &str =
+        "TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING";
 
     /// Every reason code.
     pub const ALL: &[&str] = &[
@@ -80,6 +84,7 @@ pub mod reasons {
         TRANSCODE_JOIN_SIDE_RESUME_NOT_KEY,
         TRANSCODE_JOIN_SIDE_OVERLAP,
         TRANSCODE_JOIN_SIDE_PIECE_SHORT,
+        TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING,
     ];
 }
 
@@ -92,6 +97,8 @@ pub enum InputRef {
     SidePiece(usize),
     /// The source a verification walks.
     Source,
+    /// The job's [`crate::JoinJob::metadata`] input.
+    Metadata,
     /// The joined file a verification reads back.
     Output,
 }
@@ -219,6 +226,9 @@ pub enum JoinError {
         kept: u64,
         needed: u64,
     },
+    /// The metadata input holds no attachments before its first cluster,
+    /// where the job expects them.
+    MetadataAttachmentsMissing,
 }
 
 impl JoinError {
@@ -249,6 +259,7 @@ impl JoinError {
             Self::SideResumeNotKey { .. } => TRANSCODE_JOIN_SIDE_RESUME_NOT_KEY,
             Self::SideOverlap { .. } => TRANSCODE_JOIN_SIDE_OVERLAP,
             Self::SidePieceShort { .. } => TRANSCODE_JOIN_SIDE_PIECE_SHORT,
+            Self::MetadataAttachmentsMissing => TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING,
         }
     }
 }
@@ -259,6 +270,7 @@ impl fmt::Display for InputRef {
             Self::Segment(i) => write!(f, "video segment {i}"),
             Self::SidePiece(i) => write!(f, "side piece {i}"),
             Self::Source => write!(f, "the source"),
+            Self::Metadata => write!(f, "the metadata input"),
             Self::Output => write!(f, "the joined file"),
         }
     }
@@ -386,6 +398,10 @@ impl fmt::Display for JoinError {
             } => write!(
                 f,
                 "side piece {piece} ends after {kept} packets of track {track}, the ledger needs {needed}"
+            ),
+            Self::MetadataAttachmentsMissing => write!(
+                f,
+                "the metadata input has no attachments before its first cluster"
             ),
         }
     }

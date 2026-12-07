@@ -2020,6 +2020,72 @@ async fn movie_title_scan_multiple_files_picks_initial_primary_and_marks_rest_ad
     );
 }
 
+/// A transcode kept beside its original (`<name>.enc.mkv`) is a media file
+/// like any other: a scan records each file once, and a second scan adds no
+/// row and leaves none behind.
+#[tokio::test]
+async fn movie_title_scan_records_a_kept_transcode_once_beside_its_original() {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let title_dir = tempdir.path().join("Kept Encode (2026)");
+    std::fs::create_dir(&title_dir).expect("create movie folder");
+    let original = title_dir.join("Kept.Encode.2026.1080p.WEB-DL.mkv");
+    let transcode = title_dir.join("Kept.Encode.2026.1080p.WEB-DL.enc.mkv");
+    std::fs::write(&original, vec![0_u8; 512]).expect("write original");
+    std::fs::write(&transcode, vec![0_u8; 256]).expect("write transcode");
+
+    let (app, user, _) = bootstrap_movie_scan_app(
+        tempdir.path(),
+        build_test_library_files(&[original.as_path(), transcode.as_path()]),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let title =
+        create_movie_title_with_folder(&app, &user, "Kept Encode", title_dir.as_path()).await;
+
+    let list = || async {
+        let mut files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
+        files
+    };
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("first scan");
+    let first = list().await;
+    let mut paths: Vec<_> = first
+        .iter()
+        .map(|file| PathBuf::from(&file.file_path))
+        .collect();
+    paths.sort();
+    let mut expected = vec![original.clone(), transcode.clone()];
+    expected.sort();
+    assert_eq!(
+        paths, expected,
+        "both files recorded, the transcode as a media file"
+    );
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("second scan");
+    let second = list().await;
+    assert_eq!(
+        second
+            .iter()
+            .map(|file| (&file.id, &file.file_path))
+            .collect::<Vec<_>>(),
+        first
+            .iter()
+            .map(|file| (&file.id, &file.file_path))
+            .collect::<Vec<_>>(),
+        "no duplicate and no orphan"
+    );
+}
+
 #[tokio::test]
 async fn movie_title_scan_backfills_stale_mtime_signature_then_skips_current_signature() {
     let tempdir = tempfile::tempdir().expect("tempdir");

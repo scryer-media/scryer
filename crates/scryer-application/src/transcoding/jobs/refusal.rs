@@ -21,8 +21,9 @@ pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The media file has attachments but no track beside the video to carry
-/// them in the side stream; `guard` holds the pass builder's code.
+/// The media file has attachments, no track beside the video to carry them
+/// in the side stream, and a container whose header the join cannot read
+/// them from (only Matroska's); `guard` holds the pass builder's code.
 pub const ATTACHMENTS_WITHOUT_SIDE_TRACK: &str = "TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK";
 /// A pass ended with another number of attachments in its side stream than
 /// the source has; `expectedAttachments` and `foundAttachments` hold both.
@@ -94,6 +95,22 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
 pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
+/// The joined output is not smaller than its source, so it was kept out of
+/// the library. The `expectedSize` fact holds the source's size and
+/// `foundSize` the output's.
+pub const NOT_WORTH_ENCODING: &str = "TRANSCODE_JOB_NOT_WORTH_ENCODING";
+/// The joined output failed verification before placement; the
+/// `importReason` fact holds the import check's own code when it gave one.
+pub const OUTPUT_REJECTED: &str = "TRANSCODE_JOB_OUTPUT_REJECTED";
+/// The verified output could not be placed in the library; the original
+/// was left as it was.
+pub const PLACEMENT_FAILED: &str = "TRANSCODE_JOB_PLACEMENT_FAILED";
+/// The path the transcode would be placed at holds another file; nothing
+/// was overwritten and the original was left as it was.
+pub const DESTINATION_TAKEN: &str = "TRANSCODE_JOB_DESTINATION_TAKEN";
+/// The quality profile names the transcode profile but holds no readable
+/// keep or delete choice; the original was left as it was.
+pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -134,12 +151,19 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_NEWER_WORKER,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
+    NOT_WORTH_ENCODING,
+    OUTPUT_REJECTED,
+    PLACEMENT_FAILED,
+    DESTINATION_TAKEN,
+    ORIGINAL_NOT_CHOSEN,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
 pub const SETTING_FACT: &str = "setting";
 /// The end code of the pass a job failed or was refused on.
 pub const PASS_END_FACT: &str = "passEnd";
+/// ffmpeg's exit status in the pass a job failed on, when it exited with one.
+pub const EXIT_CODE_FACT: &str = "exitCode";
 /// The worker's guard code for a refused pass.
 pub const GUARD_FACT: &str = "guard";
 /// The ffmpeg filter a refused pass needed that the worker's ffmpeg lacks.
@@ -178,10 +202,26 @@ pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 /// Free bytes the job needs there: what it writes next and the floor kept.
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 
+/// The import check's code for a rejected output.
+/// With [`DESTINATION_TAKEN`]: the library path another file holds.
+pub const DESTINATION_FACT: &str = "destination";
+pub const IMPORT_REASON_FACT: &str = "importReason";
+/// The media file a placed transcode became.
+pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
+/// What happened to the original once its transcode was placed:
+/// [`ORIGINAL_KEPT`] or [`ORIGINAL_REMOVED`].
+pub const ORIGINAL_FACT: &str = "original";
+/// [`ORIGINAL_FACT`]: the original stays next to its transcode.
+pub const ORIGINAL_KEPT: &str = "KEPT";
+/// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
+/// through the recycle bin when it is on.
+pub const ORIGINAL_REMOVED: &str = "REMOVED";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
     PASS_END_FACT,
+    EXIT_CODE_FACT,
     GUARD_FACT,
     FILTER_FACT,
     MAX_RUNS_FACT,
@@ -199,6 +239,10 @@ pub const ALL_FACTS: &[&str] = &[
     HEIGHT_FACT,
     AVAILABLE_BYTES_FACT,
     REQUIRED_BYTES_FACT,
+    IMPORT_REASON_FACT,
+    DESTINATION_FACT,
+    PLACED_MEDIA_FILE_FACT,
+    ORIGINAL_FACT,
 ];
 
 #[cfg(test)]

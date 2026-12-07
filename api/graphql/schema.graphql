@@ -8827,6 +8827,16 @@ type FfmpegVideoSettings {
 	Further ffmpeg arguments, on one line.
 	"""
 	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
 }
 
 """
@@ -8881,6 +8891,16 @@ input FfmpegVideoSettingsInput {
 	Further ffmpeg arguments, on one line.
 	"""
 	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
 }
 
 """
@@ -11745,6 +11765,10 @@ enum JobProgressUnitValue {
 	Video frames.
 	"""
 	FRAMES
+	"""
+	Seconds of media time.
+	"""
+	SECONDS
 }
 
 """
@@ -25073,7 +25097,8 @@ type MutationRoot {
 	"""
 	Set the transcode profile a quality profile names and whether its
 	original is kept, or clear it by leaving out the transcode profile.
-	Only stored: nothing transcodes or deletes a file because of it.
+	Keep or delete has no default: naming a transcode profile without
+	`original` is refused with `TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN`.
 	"""
 	setQualityProfileTranscoding(
 		"""
@@ -25085,7 +25110,7 @@ type MutationRoot {
 		"""
 		transcodeProfileId: ID,
 		"""
-		Defaults to KEEP.
+		Required with a transcode profile; there is no default.
 		"""
 		original: TranscodeOriginalValue
 	): QualityProfileTranscodingPayload
@@ -25188,6 +25213,21 @@ type MutationRoot {
 		"""
 		mappings: [TranscodeStorageMappingInput!]!
 	): [TranscodeStorageMapping!]!
+	"""
+	Set the CPU threads a transcode executor gives a pass's software
+	work. Passes started afterwards carry it; a worker that does not read
+	the setting runs its passes without it.
+	"""
+	setTranscodeExecutorThreads(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,		threads: TranscodeExecutorThreadsInput!
+	): TranscodeExecutorThreads!
 	"""
 	Register an SSH transcode host.
 	"""
@@ -29058,7 +29098,7 @@ type QualityProfileSettingsPayload {
 
 """
 The transcode profile a quality profile names, and what is to happen to
-the original. Stored only; nothing transcodes or deletes a file because of it.
+the original once a transcode of it is verified and placed.
 """
 type QualityProfileTranscodingPayload {
 	"""
@@ -40581,6 +40621,27 @@ enum TranscodeExecutorKindValue {
 }
 
 """
+The CPU threads an executor gives a pass's software work: decoding,
+filters, and a software encoder. SVT-AV1 takes a level of parallelism
+rather than a thread count, so for it the count is approximate.
+"""
+type TranscodeExecutorThreads {
+	mode: TranscodeThreadsModeValue!
+	"""
+	The count, 1 to 1024; null when automatic.
+	"""
+	count: Int
+}
+
+input TranscodeExecutorThreadsInput {
+	mode: TranscodeThreadsModeValue!
+	"""
+	With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
+	"""
+	count: Int
+}
+
+"""
 Whether a remote worker encodes on a GPU.
 """
 enum TranscodeHardwareValue {
@@ -40705,6 +40766,17 @@ type TranscodeJob {
 	"""
 	detail: String
 	"""
+	How the pass that failed the job ended, when a pass did: the
+	worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
+	or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+	"""
+	failurePassEnd: String
+	"""
+	ffmpeg's exit status in the pass that failed the job, when it exited
+	with one.
+	"""
+	failureExitCode: Int
+	"""
 	The job run Activity shows it under.
 	"""
 	jobRunId: ID
@@ -40795,9 +40867,16 @@ enum TranscodeJobState {
 	"""
 	ASSEMBLING
 	"""
-	The pieces were joined into one file in Scryer's scratch.
+	The pieces were joined into one file in Scryer's scratch. Jobs from
+	before placement existed end here.
 	"""
 	ASSEMBLED
+	"""
+	The joined file passed verification and is in the library. The
+	`placedMediaFile` and `original` reason facts say which file it
+	became and whether the original was kept or removed.
+	"""
+	PLACED
 	"""
 	Stopped by a failure; `reason` says why.
 	"""
@@ -40864,8 +40943,8 @@ enum TranscodeLosslessAudioValue {
 }
 
 """
-What a quality profile does with the file a transcode was made from.
-Stored only; nothing acts on it yet.
+What a quality profile does with the file a transcode was made from,
+once the transcode is verified and placed.
 """
 enum TranscodeOriginalValue {
 	"""
@@ -41063,6 +41142,10 @@ type TranscodeSshHost {
 	When the host's settings last changed.
 	"""
 	updatedAt: DateTime!
+	"""
+	The CPU threads the host gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
 	"""
 	The host's last probe; null before its first. Read only when asked
 	for.
@@ -41273,6 +41356,20 @@ input TranscodeStorageMappingInput {
 	or a UNC share.
 	"""
 	hostPrefix: String!
+}
+
+"""
+How an executor's thread setting is chosen.
+"""
+enum TranscodeThreadsModeValue {
+	"""
+	Each library on the executor chooses for itself.
+	"""
+	AUTOMATIC
+	"""
+	At most `count` threads.
+	"""
+	COUNT
 }
 
 """
@@ -41516,6 +41613,10 @@ type TranscodeWorker {
 	`TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
 	"""
 	dispatchRefusalReason: String
+	"""
+	The CPU threads the worker gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
 	"""
 	What its ffmpeg and hardware can do, as it reported at its last
 	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every

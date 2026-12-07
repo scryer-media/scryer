@@ -15,11 +15,12 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         .await
         .expect("in-memory sqlite should open");
     for statement in [
-        include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0396_transcode_worker_parked_jobs.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0397_transcode_worker_capabilities.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0399_transcode_executors.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0395_transcode_workers.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0398_transcode_worker_link.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0399_transcode_worker_parked_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0400_transcode_worker_capabilities.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0402_transcode_executors.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0416_transcode_executor_threads.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.
@@ -36,8 +37,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
             .map(|statement| statement.trim().to_string())
             .filter(|statement| !statement.is_empty())
             .collect::<Vec<_>>()
-    })
-    {
+    }) {
         sqlx::query(sqlx::AssertSqlSafe(statement))
             .execute(&pool)
             .await
@@ -70,6 +70,7 @@ fn worker(id: &str, name: &str) -> TranscodeWorker {
         ffmpeg_source: FfmpegSource::Unknown,
         current_run_id: None,
         check_in: None,
+        cpu_threads: Default::default(),
     }
 }
 
@@ -658,4 +659,42 @@ async fn capabilities_are_written_only_when_they_change_and_go_with_the_worker()
 
     store.remove("w1").await.expect("removed");
     assert_eq!(capabilities_row(&pool).await, None);
+}
+
+#[tokio::test]
+async fn a_worker_keeps_its_thread_setting_until_it_is_changed() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "Basement box"), "hash-1".to_string())
+        .await
+        .expect("created");
+    let read = |store: &TranscodeWorkerStore| {
+        let store = store.clone();
+        async move {
+            store
+                .get("w1")
+                .await
+                .expect("read")
+                .expect("present")
+                .cpu_threads
+        }
+    };
+    assert_eq!(read(&store).await, ExecutorThreads::Automatic);
+    store
+        .set_cpu_threads("w1", ExecutorThreads::Count(1024))
+        .await
+        .expect("set");
+    assert_eq!(read(&store).await, ExecutorThreads::Count(1024));
+    store.rename("w1", "Loft box").await.expect("renamed");
+    assert_eq!(read(&store).await, ExecutorThreads::Count(1024));
+    store
+        .set_cpu_threads("w1", ExecutorThreads::Automatic)
+        .await
+        .expect("set");
+    assert_eq!(read(&store).await, ExecutorThreads::Automatic);
+    let error = store
+        .set_cpu_threads("nope", ExecutorThreads::Count(4))
+        .await
+        .expect_err("missing");
+    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
 }

@@ -33,6 +33,7 @@ import {
   type JobStarter,
   type JobProgressUnit,
   type JobStateFilter,
+  formatMediaTime,
 } from "@/lib/utils/activity-jobs";
 import {
   SERVICE_NAME_KEYS,
@@ -114,13 +115,27 @@ const PROGRESS_KEYS: Readonly<
     done: "activity.jobs.progressDone.frames",
     of: "activity.jobs.progress.frames",
   },
+  SECONDS: {
+    done: "activity.jobs.progressDone.seconds",
+    of: "activity.jobs.progress.seconds",
+  },
 };
+
+function formatProgressValue(value: number, unit: JobProgressUnit): string {
+  switch (unit) {
+    case "BYTES":
+      return formatByteCount(value);
+    case "SECONDS":
+      return formatMediaTime(value);
+    default:
+      return value.toLocaleString();
+  }
+}
 
 function progressText(run: ActivityJobRun, t: Translate): string | null {
   const { done, total, unit } = run.progress;
   if (done === null || unit === null) return null;
-  const format = (value: number) =>
-    unit === "BYTES" ? formatByteCount(value) : value.toLocaleString();
+  const format = (value: number) => formatProgressValue(value, unit);
   const keys = PROGRESS_KEYS[unit];
   return total === null
     ? t(keys.done, { done: format(done) })

@@ -12,13 +12,17 @@ use sqlx::sqlite::SqlitePoolOptions;
 use super::*;
 
 async fn store() -> TranscodeProfileStore {
+    store_with_pool().await.0
+}
+
+async fn store_with_pool() -> (TranscodeProfileStore, sqlx::SqlitePool) {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
     for statement in
-        include_str!("../../../../scryer/src/db/migrations/0391_transcode_profiles.sql")
+        include_str!("../../../../scryer/src/db/migrations/0394_transcode_profiles.sql")
             .split(';')
             .map(str::trim)
             .filter(|statement| !statement.is_empty())
@@ -28,10 +32,11 @@ async fn store() -> TranscodeProfileStore {
             .await
             .expect("transcode profile schema should apply");
     }
-    TranscodeProfileStore::new(StoreDatastore::sqlite(
-        pool,
+    let store = TranscodeProfileStore::new(StoreDatastore::sqlite(
+        pool.clone(),
         Arc::new(tokio::sync::Mutex::new(())),
-    ))
+    ));
+    (store, pool)
 }
 
 fn profile(id: &str, name: &str) -> TranscodeProfile {
@@ -186,4 +191,30 @@ async fn a_profile_a_quality_profile_uses_is_not_deleted() {
     assert_eq!(store.get("tp-1").await.expect("read"), None);
     let error = store.delete("tp-1").await.expect_err("already gone");
     assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+}
+
+#[tokio::test]
+async fn a_row_without_a_keep_or_delete_choice_is_refused_never_read_as_keep() {
+    let (store, pool) = store_with_pool().await;
+    store
+        .create(profile("tp-1", "Archive"))
+        .await
+        .expect("profile created");
+    store
+        .set_quality_profile_transcoding(choice("qp-a", "tp-1"))
+        .await
+        .expect("set");
+    sqlx::query("UPDATE quality_profile_transcoding SET original = 'unchosen'")
+        .execute(&pool)
+        .await
+        .expect("a row no saved choice produced");
+
+    let error = store
+        .list_quality_profile_transcodings()
+        .await
+        .expect_err("no choice to read");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ORIGINAL_NOT_CHOSEN)
+    );
 }

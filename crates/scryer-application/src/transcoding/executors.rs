@@ -61,6 +61,12 @@ pub trait TranscodeExecutorRepository: Send + Sync {
         enabled: bool,
         at: DateTime<Utc>,
     ) -> AppResult<()>;
+    /// Set an SSH host's thread setting. Refuses an unknown id.
+    async fn set_ssh_host_cpu_threads(
+        &self,
+        id: &str,
+        threads: crate::transcoding::threads::ExecutorThreads,
+    ) -> AppResult<()>;
     /// Delete an SSH host, its storage mappings and its last probe. Refuses
     /// an unknown id.
     async fn remove_ssh_host(&self, id: &str) -> AppResult<()>;
@@ -176,6 +182,17 @@ impl TranscodeExecutorRepository for InMemoryTranscodeExecutorRepository {
         let host = hosts.get_mut(id).ok_or_else(|| ssh_hosts::not_found(id))?;
         host.is_enabled = enabled;
         host.updated_at = at;
+        Ok(())
+    }
+
+    async fn set_ssh_host_cpu_threads(
+        &self,
+        id: &str,
+        threads: crate::transcoding::threads::ExecutorThreads,
+    ) -> AppResult<()> {
+        let mut hosts = self.hosts.lock().await;
+        let host = hosts.get_mut(id).ok_or_else(|| ssh_hosts::not_found(id))?;
+        host.cpu_threads = threads;
         Ok(())
     }
 

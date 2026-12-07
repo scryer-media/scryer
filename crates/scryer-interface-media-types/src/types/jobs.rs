@@ -205,6 +205,8 @@ pub enum JobProgressUnitValue {
     Bytes,
     /// Video frames.
     Frames,
+    /// Seconds of media time.
+    Seconds,
 }
 
 /// Progress every run reports in the same shape. Each field is null when the

@@ -60,6 +60,7 @@ fuzz_target!(|data: &[u8]| {
             let job = JoinJob {
                 segments: vec![input],
                 side: vec![],
+                metadata: None,
                 limits,
             };
             let _ = join(&job, Cursor::new(Vec::new()));
@@ -71,6 +72,7 @@ fuzz_target!(|data: &[u8]| {
                     source: input,
                     tracks: vec![],
                 }],
+                metadata: None,
                 limits,
             };
             let _ = join(&job, Cursor::new(Vec::new()));

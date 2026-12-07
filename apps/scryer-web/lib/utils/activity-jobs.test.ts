@@ -7,6 +7,7 @@ import {
   activityJobHistoryFilter,
   applyActivityJobEvent,
   EMPTY_ACTIVITY_JOB_FILTERS,
+  formatMediaTime,
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
   JOB_RUN_REFUSAL_KEYS,
@@ -350,6 +351,24 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   assert.equal(jobRunOutcomeKey(null), null);
 });
 
+test("a transcode that kept failing says how its last pass ended", () => {
+  for (const code of [
+    "PASS_FFMPEG_FAILED",
+    "PASS_STALLED",
+    "PASS_UPLOAD_FAILED",
+    "PASS_WORKER_ERROR",
+    "PASS_SOURCE_FAILED",
+    "PASS_SCRATCH_LOW",
+    "PASS_WORKER_PANICKED",
+    "TRANSCODE_SSH_HOST_RUN_STALLED",
+    "TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL",
+  ]) {
+    const key = jobRunOutcomeKey(code);
+    assert.ok(key, code);
+    assert.ok(Object.hasOwn(en, key), key);
+  }
+});
+
 test("a waiting transcode run says what it waits for and where it stands", () => {
   const normalized = normalizeActivityJobRun({
     id: "run-transcode",
@@ -546,4 +565,25 @@ test("the shared list sync run offers cancel only to a system settings manager",
     controls: { cancellable: false, pausable: false },
   } as const;
   assert.equal(jobRunCancelOffered(fixed, true), false);
+});
+
+test("media time reads as a clock", () => {
+  assert.equal(formatMediaTime(0), "0:00");
+  assert.equal(formatMediaTime(59.9), "0:59");
+  assert.equal(formatMediaTime(754), "12:34");
+  assert.equal(formatMediaTime(5401), "1:30:01");
+});
+
+test("a run's progress in seconds keeps its unit", () => {
+  const run = normalizeActivityJobRun({
+    id: "run-1",
+    jobKey: "TRANSCODE",
+    status: "RUNNING",
+    triggerSource: "USER",
+    startedAt: "2026-12-01T00:00:00Z",
+    progress: { done: "754", total: "5401", unit: "SECONDS" },
+  });
+  assert.equal(run?.progress.unit, "SECONDS");
+  assert.equal(run?.progress.done, 754);
+  assert.equal(run?.progress.total, 5401);
 });

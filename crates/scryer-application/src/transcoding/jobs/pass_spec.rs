@@ -20,6 +20,7 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// software, read from the start of the source.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     command::PassSpec {
+        threads: pass.threads,
         source: command::Source {
             format: source_format(pass.source_format),
             seek_cs: 0,
@@ -40,6 +41,10 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 PassRate::Bitrate { bits_per_second } => {
                     command::RateControl::Bitrate { bits_per_second }
                 }
+            }),
+            cap: video.rate_cap.map(|cap| command::RateCap {
+                max_kbps: cap.max_kbps,
+                buffer_kbits: cap.buffer_kbits,
             }),
             preset: video.preset.map(|preset| match preset {
                 PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
@@ -93,6 +98,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             stream_id: video
                 .stream
                 .and_then(|stream| pass.stream_ids.get(&stream).copied()),
+            pad_even: video.pad_even,
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -102,7 +108,11 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             .tracks
             .iter()
             .map(|track| match track {
-                PlannedTrack::Copy { stream, subtitle } => command::SideTrack::Copy {
+                PlannedTrack::Copy {
+                    stream,
+                    subtitle,
+                    default,
+                } => command::SideTrack::Copy {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
@@ -114,13 +124,14 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                         },
                     }),
                     title: command::Title::Keep,
-                    default: command::DefaultFlag::Keep,
+                    default: default_flag(*default),
                 },
                 PlannedTrack::Opus {
                     stream,
                     channels,
                     bits_per_second,
                     added,
+                    default,
                 } => command::SideTrack::Opus {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
@@ -139,12 +150,20 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     default: if *added {
                         command::DefaultFlag::Off
                     } else {
-                        command::DefaultFlag::Keep
+                        default_flag(*default)
                     },
                 },
             })
             .collect(),
         attachments: pass.attachments,
+    }
+}
+
+fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
+    match flag {
+        None => command::DefaultFlag::Keep,
+        Some(true) => command::DefaultFlag::On,
+        Some(false) => command::DefaultFlag::Off,
     }
 }
 
@@ -198,7 +217,7 @@ fn x265_speed(value: X265Preset) -> command::X265Speed {
 
 #[cfg(test)]
 mod tests {
-    use super::super::plan::{PassVideo, PlannedColour, PlannedHdr};
+    use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
 
     use super::*;
 
@@ -223,6 +242,8 @@ mod tests {
                 }),
                 bit_depth: PlannedBitDepth::Ten,
                 stream: Some(0),
+                rate_cap: None,
+                pad_even: false,
             }),
             tracks: vec![
                 PlannedTrack::copy(2),
@@ -231,10 +252,12 @@ mod tests {
                     channels: 6,
                     bits_per_second: 256_000,
                     added: false,
+                    default: None,
                 },
             ],
             attachments: true,
             stream_ids: Default::default(),
+            threads: None,
         }
     }
 
@@ -330,16 +353,33 @@ mod tests {
                     codec: "mov_text".into(),
                     action: PlannedSubtitleAction::Srt,
                 }),
+                default: None,
             },
             PlannedTrack::Opus {
                 stream: 1,
                 channels: 2,
                 bits_per_second: 128_000,
                 added: true,
+                default: None,
             },
         ];
         pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();
+        pass.threads = Some(12);
+        if let Some(video) = &mut pass.video {
+            video.rate_cap = Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits: None,
+            });
+        }
         pass
+    }
+
+    #[test]
+    fn an_executor_thread_count_reaches_the_spec() {
+        let spec = pass_spec(&full_pass());
+        spec.validate().expect("the spec is valid");
+        assert_eq!(spec.threads, Some(12));
+        assert_eq!(pass_spec(&pass(PlannedEncoder::SvtAv1)).threads, None);
     }
 
     #[test]

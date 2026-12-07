@@ -628,6 +628,7 @@ impl FromApplication<scryer_application::JobProgressUnit> for JobProgressUnitVal
             Unit::Titles => Self::Titles,
             Unit::Bytes => Self::Bytes,
             Unit::Frames => Self::Frames,
+            Unit::Seconds => Self::Seconds,
         }
     }
 }

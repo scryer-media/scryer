@@ -254,7 +254,7 @@ mod tests;
 
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{InputRef, JoinError, Malformation, reasons};
-pub use job::{InputSource, JoinJob, JoinLimits, SidePiece, TrackContinuation};
+pub use job::{InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation};
 pub use join::{JoinReport, TrackReport, WRITING_APP, join};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;

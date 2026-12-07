@@ -77,6 +77,9 @@ function QualityProfileTranscodingChoice({
   const setGlobalStatus = useGlobalStatus();
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([]);
   const [choice, setChoice] = useState<QualityProfileTranscoding | null>(null);
+  // A transcode profile picked before keep or delete is chosen. It is saved
+  // with the operator's choice: there is no default.
+  const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -92,6 +95,7 @@ function QualityProfileTranscodingChoice({
         .toPromise();
       if (error) throw error;
       setProfiles(data?.transcodeProfiles ?? []);
+      setPendingProfileId(null);
       setChoice(
         data?.qualityProfileTranscodings?.find(
           (entry) => entry.qualityProfileId === qualityProfileId,
@@ -115,7 +119,7 @@ function QualityProfileTranscodingChoice({
 
   const save = async (
     transcodeProfileId: string | null,
-    original: TranscodeOriginal,
+    original: TranscodeOriginal | null,
   ) => {
     setSaving(true);
     try {
@@ -127,6 +131,7 @@ function QualityProfileTranscodingChoice({
         })
         .toPromise();
       if (error) throw error;
+      setPendingProfileId(null);
       setChoice(
         transcodeProfileId
           ? (data?.setQualityProfileTranscoding ?? null)
@@ -146,8 +151,24 @@ function QualityProfileTranscodingChoice({
   };
 
   const disabled = !canManage || saving || loading;
-  const selected = choice?.transcodeProfileId ?? NO_PROFILE;
-  const original = choice?.original ?? "KEEP";
+  const profileId = pendingProfileId ?? choice?.transcodeProfileId ?? null;
+  const selected = profileId ?? NO_PROFILE;
+  const original = pendingProfileId ? null : (choice?.original ?? null);
+
+  const pickProfile = (value: string) => {
+    if (value === NO_PROFILE) {
+      setPendingProfileId(null);
+      if (choice) void save(null, null);
+      return;
+    }
+    // Changing profile keeps the operator's keep or delete choice; with no
+    // choice yet, the profile waits for one.
+    if (original) {
+      void save(value, original);
+    } else {
+      setPendingProfileId(value);
+    }
+  };
 
   return (
     <section id={PANEL_ID} className={className}>
@@ -175,9 +196,7 @@ function QualityProfileTranscodingChoice({
               <Select
                 value={selected}
                 disabled={disabled}
-                onValueChange={(value) =>
-                  void save(value === NO_PROFILE ? null : value, original)
-                }
+                onValueChange={pickProfile}
               >
                 <SelectTrigger id={`${PANEL_ID}-profile`}>
                   <SelectValue />
@@ -206,23 +225,22 @@ function QualityProfileTranscodingChoice({
                 </p>
               ) : null}
             </div>
-            {choice ? (
+            {profileId ? (
               <div className="space-y-1.5">
                 <Label htmlFor={`${PANEL_ID}-original`}>
                   {t("transcoding.qualityProfile.original")}
                 </Label>
                 <Select
-                  value={original}
+                  value={original ?? undefined}
                   disabled={disabled}
                   onValueChange={(value) =>
-                    void save(
-                      choice.transcodeProfileId,
-                      value as TranscodeOriginal,
-                    )
+                    void save(profileId, value as TranscodeOriginal)
                   }
                 >
                   <SelectTrigger id={`${PANEL_ID}-original`}>
-                    <SelectValue />
+                    <SelectValue
+                      placeholder={t("transcoding.original.placeholder")}
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {ORIGINALS.map((value) => (
@@ -236,9 +254,11 @@ function QualityProfileTranscodingChoice({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  {t(`transcoding.originalHelp.${original}`)}
-                </p>
+                {original ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t(`transcoding.originalHelp.${original}`)}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>

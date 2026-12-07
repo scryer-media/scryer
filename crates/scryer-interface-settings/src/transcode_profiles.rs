@@ -53,8 +53,8 @@ mirrored_enum!(
     }
 );
 mirrored_enum!(
-    /// What a quality profile does with the file a transcode was made from.
-    /// Stored only; nothing acts on it yet.
+    /// What a quality profile does with the file a transcode was made from,
+    /// once the transcode is verified and placed.
     TranscodeOriginalValue => TranscodeOriginal {
         /// Keep the original next to the transcode.
         Keep,
@@ -229,6 +229,12 @@ pub struct FfmpegVideoSettings {
     pub encoder_params: Option<String>,
     /// Further ffmpeg arguments, on one line.
     pub extra_args: Option<String>,
+    /// The most the video may average over the buffer, in kbit/s. Only an
+    /// encoder that can keep it runs the profile.
+    pub max_bitrate_kbps: Option<u32>,
+    /// The rate-control buffer the maximum is kept over, in kbit. Needs
+    /// `maxBitrateKbps`.
+    pub buffer_kbits: Option<u32>,
 }
 
 impl From<FfmpegVideoSettings> for domain::FfmpegVideoSettings {
@@ -246,6 +252,8 @@ impl From<FfmpegVideoSettings> for domain::FfmpegVideoSettings {
             deinterlace: value.deinterlace,
             encoder_params: value.encoder_params,
             extra_args: value.extra_args,
+            max_bitrate_kbps: value.max_bitrate_kbps,
+            buffer_kbits: value.buffer_kbits,
         }
     }
 }
@@ -265,6 +273,8 @@ impl From<domain::FfmpegVideoSettings> for FfmpegVideoSettings {
             deinterlace: value.deinterlace,
             encoder_params: value.encoder_params,
             extra_args: value.extra_args,
+            max_bitrate_kbps: value.max_bitrate_kbps,
+            buffer_kbits: value.buffer_kbits,
         }
     }
 }
@@ -638,7 +648,7 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
 }
 
 /// The transcode profile a quality profile names, and what is to happen to
-/// the original. Stored only; nothing transcodes or deletes a file because of it.
+/// the original once a transcode of it is verified and placed.
 #[derive(SimpleObject)]
 pub struct QualityProfileTranscodingPayload {
     /// The quality profile.
@@ -872,23 +882,20 @@ impl TranscodeProfileMutations {
 
     /// Set the transcode profile a quality profile names and whether its
     /// original is kept, or clear it by leaving out the transcode profile.
-    /// Only stored: nothing transcodes or deletes a file because of it.
+    /// Keep or delete has no default: naming a transcode profile without
+    /// `original` is refused with `TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN`.
     async fn set_quality_profile_transcoding(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The quality profile whose choice is set.")] quality_profile_id: ID,
         #[graphql(desc = "Omit to clear the quality profile's choice.")]
         transcode_profile_id: Option<ID>,
-        #[graphql(desc = "Defaults to KEEP.")] original: Option<TranscodeOriginalValue>,
+        #[graphql(desc = "Required with a transcode profile; there is no default.")]
+        original: Option<TranscodeOriginalValue>,
     ) -> GqlResult<Option<QualityProfileTranscodingPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let choice = transcode_profile_id.map(|id| {
-            (
-                id.0,
-                original.map_or(domain::TranscodeOriginal::Keep, Into::into),
-            )
-        });
+        let choice = transcode_profile_id.map(|id| (id.0, original.map(Into::into)));
         app.set_quality_profile_transcoding(&actor, quality_profile_id.as_str(), choice)
             .await
             .map(|stored| stored.map(Into::into))

@@ -19,7 +19,13 @@ import {
 /** The run controls the section offers. */
 export type JobRunControl = "cancel" | "pause" | "resume";
 
-export type JobProgressUnit = "ITEMS" | "FILES" | "TITLES" | "BYTES" | "FRAMES";
+export type JobProgressUnit =
+  | "ITEMS"
+  | "FILES"
+  | "TITLES"
+  | "BYTES"
+  | "FRAMES"
+  | "SECONDS";
 
 /** One run as the Jobs section of Activity shows it. */
 export type JobRunSourceMode = "LINK" | "MAPPED";
@@ -73,6 +79,17 @@ function optionalCount(value: unknown): number | null {
   return typeof count === "number" && Number.isFinite(count) ? count : null;
 }
 
+/** Media time as a clock reading: `1:02:03`, or `2:03` under an hour. */
+export function formatMediaTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
+    : `${minutes}:${rest}`;
+}
+
 function normalizeUnit(value: unknown): JobProgressUnit | null {
   switch (value) {
     case "ITEMS":
@@ -80,6 +97,7 @@ function normalizeUnit(value: unknown): JobProgressUnit | null {
     case "TITLES":
     case "BYTES":
     case "FRAMES":
+    case "SECONDS":
       return value;
     default:
       return null;
@@ -533,6 +551,17 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
  */
 export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PASS_FAILED: "transcoding.job.reason.passFailed",
+  // How the last pass of a job that kept failing ended, as its run shows.
+  PASS_FFMPEG_FAILED: "transcoding.job.reason.passEnd.ffmpegFailed",
+  PASS_STALLED: "transcoding.job.reason.passEnd.stalled",
+  PASS_UPLOAD_FAILED: "transcoding.job.reason.passEnd.uploadFailed",
+  PASS_WORKER_ERROR: "transcoding.job.reason.passEnd.workerError",
+  PASS_SOURCE_FAILED: "transcoding.job.reason.passEnd.sourceFailed",
+  PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
+  PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
+  TRANSCODE_SSH_HOST_RUN_STALLED: "transcoding.job.reason.passEnd.sshRunStalled",
+  TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL:
+    "transcoding.job.reason.passEnd.sshRunScratchFull",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
   TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
   TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
@@ -573,6 +602,11 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",
+  TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
+  TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
+  TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
+  TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
+  TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
 };
 
 /** Why a transcode run reads its source over the link, by its code. */
@@ -598,6 +632,7 @@ export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
 export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
   TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
+  TRANSCODE_PLACING: "transcoding.job.phase.placing",
 };
 
 function keyFor(

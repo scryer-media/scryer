@@ -17,7 +17,9 @@ use scryer_application::transcoding::jobs::{
 use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
-use scryer_matroska_join::{JoinJob, JoinLimits, SidePiece, TrackContinuation, join};
+use scryer_matroska_join::{
+    JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation, join,
+};
 
 /// The join this build ships.
 #[derive(Clone, Copy, Debug, Default)]
@@ -103,6 +105,10 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
         let job: JoinJob<PathBuf> = JoinJob {
             segments: request.video_segments.clone(),
             side,
+            metadata: request.metadata.as_ref().map(|m| MetadataInput {
+                source: m.source.clone(),
+                attachments: m.attachments,
+            }),
             limits: JoinLimits::default(),
         };
         join(&job, &mut sink).map_err(|error| AssemblyFailure {
@@ -217,6 +223,7 @@ mod tests {
                 side: Some(side),
                 side_tracks: 1,
                 output: output.clone(),
+                metadata: None,
             })
             .await
             .expect("joined");
@@ -237,6 +244,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn with_no_side_stream_the_sources_attachments_are_carried() {
+        let dir = scratch("metadata");
+        let a = dir.join("r1-s0.mkv");
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        let source_file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1)],
+            attachments: vec![(
+                "synthetic.ttf".into(),
+                "font/ttf".into(),
+                packet_bytes(9, 1, 512),
+                0xC2,
+            )],
+            ..Default::default()
+        };
+        std::fs::write(&source, source_file.to_bytes(&[])).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a],
+                side: None,
+                side_tracks: 0,
+                output: output.clone(),
+                metadata: Some(scryer_application::transcoding::jobs::AssemblyMetadata {
+                    source: source.clone(),
+                    attachments: true,
+                }),
+            })
+            .await
+            .expect("joined");
+        let bytes = std::fs::read(&output).unwrap();
+        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        assert_eq!(packets.len(), 5);
+        let font = packet_bytes(9, 1, 512);
+        assert!(
+            bytes
+                .windows(font.len())
+                .any(|window| window == font.as_slice()),
+            "the source's attachment is carried"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn a_join_failure_carries_the_joins_code_and_never_replaces_a_file() {
         let dir = scratch("fail");
         let a = dir.join("r1-s0.mkv");
@@ -250,6 +304,7 @@ mod tests {
                 side: None,
                 side_tracks: 0,
                 output: output.clone(),
+                metadata: None,
             })
             .await
             .expect_err("not matroska");
@@ -265,6 +320,7 @@ mod tests {
                 side: None,
                 side_tracks: 0,
                 output: output.clone(),
+                metadata: None,
             })
             .await
             .expect_err("exists");

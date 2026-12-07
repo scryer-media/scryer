@@ -88,9 +88,8 @@ pub const DEFAULT_POLL: Duration = Duration::from_secs(5);
 pub const DEFAULT_SPACE_EVERY: Duration = Duration::from_secs(60);
 /// How often Scryer's own scratch is looked at again while it has no room.
 pub const ROOM_RETRY: Duration = Duration::from_secs(30);
-/// How often the source server's due progress
-/// ([`crate::transcoding::jobs::read_progress`]) is looked at and reported.
-const PROGRESS_EVERY: Duration = Duration::from_secs(5);
+/// How often the pass's encoded time is reported as the job's progress.
+pub const DEFAULT_PROGRESS_EVERY: Duration = Duration::from_secs(5);
 /// The watch's tick: stall checks and cancels are seen this often.
 const TICK: Duration = Duration::from_secs(1);
 
@@ -129,6 +128,8 @@ pub struct SshPassLimits {
     pub stall: Duration,
     pub poll: Duration,
     pub space_every: Duration,
+    /// How often the pass's encoded time is reported, when it rose.
+    pub progress_every: Duration,
     /// Below this much free space in the host's scratch no run starts, and a
     /// running one is stopped.
     pub scratch_floor: u64,
@@ -144,6 +145,7 @@ impl Default for SshPassLimits {
             stall: DEFAULT_STALL,
             poll: DEFAULT_POLL,
             space_every: DEFAULT_SPACE_EVERY,
+            progress_every: DEFAULT_PROGRESS_EVERY,
             scratch_floor: host_ops::HOST_SCRATCH_FLOOR,
         }
     }
@@ -152,8 +154,9 @@ impl Default for SshPassLimits {
 /// What a run asks of the job layer.
 #[async_trait]
 pub trait SshPassSink: Send + Sync {
-    /// How far ffmpeg has read the source, in bytes.
-    async fn read_progress(&self, done: u64);
+    /// How much media time the pass has encoded: ffmpeg's output time, in
+    /// microseconds.
+    async fn encoded_progress(&self, encoded_us: u64);
     /// Keep a piece written and checked in Scryer's scratch. `false` when
     /// the job no longer wants it: the run deletes it again.
     async fn record_piece(&self, piece: TranscodePiece) -> bool;
@@ -229,6 +232,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: Some(hold),
         forward: None,
@@ -270,6 +274,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: None,
         forward: None,
@@ -589,7 +594,6 @@ pub async fn run_ssh_pass(
         limits,
         abort: &abort,
     };
-    let reads_link = mapped_path.is_none();
     let main = async {
         let finish = running.finish();
         tokio::pin!(finish);
@@ -603,7 +607,7 @@ pub async fn run_ssh_pass(
         );
         let mut stopped_by = None;
         let mut reported = 0u64;
-        let mut next_progress = Instant::now() + PROGRESS_EVERY;
+        let mut next_progress = Instant::now() + limits.progress_every;
         let report = loop {
             tokio::select! {
                 biased;
@@ -623,12 +627,15 @@ pub async fn run_ssh_pass(
                         stopper.stop();
                         stopped_by = Some(Ended::Stalled);
                     }
-                    if reads_link && Instant::now() >= next_progress {
-                        next_progress = Instant::now() + PROGRESS_EVERY;
-                        let done = counters.progress_due.load(Ordering::Relaxed);
-                        if done != reported {
-                            reported = done;
-                            sink.read_progress(done).await;
+                    if Instant::now() >= next_progress {
+                        next_progress = Instant::now() + limits.progress_every;
+                        let encoded = watch
+                            .furthest()
+                            .out_time_us
+                            .and_then(|us| u64::try_from(us).ok());
+                        if let Some(encoded) = encoded.filter(|us| *us != reported) {
+                            reported = encoded;
+                            sink.encoded_progress(encoded).await;
                         }
                     }
                 }
@@ -749,6 +756,14 @@ pub async fn run_ssh_pass(
         hold = Some(probe_hold(report.end.reason()));
     }
 
+    // ffmpeg's own exit status, when the host reported one.
+    let exit_code = match &report.end {
+        RemoteFfmpegEnd::Failed(failure) => match failure.kind {
+            SshFailureKind::ExitStatus { code } => i32::try_from(code).ok(),
+            _ => None,
+        },
+        _ => None,
+    };
     let mut attachments = None;
     if outcome == TranscodePassOutcome::Done && command.stdout {
         match pieces
@@ -784,6 +799,7 @@ pub async fn run_ssh_pass(
             attachments,
             guard_filter: None,
             guard_stream: None,
+            exit_code,
         },
         hold,
         forward: opened_forward.then_some(Ok(())),
@@ -816,6 +832,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
             attachments: None,
             guard_filter: refused.filter,
             guard_stream: refused.stream,
+            exit_code: None,
         },
         hold: None,
         forward: None,
@@ -834,6 +851,7 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
             attachments: None,
             guard_filter: None,
             guard_stream: None,
+            exit_code: None,
         },
         hold: None,
         forward: None,

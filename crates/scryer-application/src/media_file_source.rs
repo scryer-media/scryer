@@ -16,8 +16,12 @@ use crate::{ArrFileEvidence, MediaFileAnalysis, TitleMediaFile};
 /// How a media file came to be produced from another file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaFileSourceKind {
-    /// An encode Scryer ran from a transcode profile.
+    /// An encode Scryer ran from a transcode profile, placed in its
+    /// original's stead.
     Transcode,
+    /// An encode Scryer ran from a transcode profile, placed beside the
+    /// original it was made from, which stays.
+    KeptTranscode,
     /// A file a library scan found replaced in place by an encode Scryer did
     /// not run: the same path, a different size and video codec, and the same
     /// duration.
@@ -25,12 +29,13 @@ pub enum MediaFileSourceKind {
 }
 
 impl MediaFileSourceKind {
-    pub const ALL: [Self; 2] = [Self::Transcode, Self::ExternalEncode];
+    pub const ALL: [Self; 3] = [Self::Transcode, Self::KeptTranscode, Self::ExternalEncode];
 
     /// The stored token. A stored token is a durable contract.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Transcode => "transcode",
+            Self::KeptTranscode => "kept_transcode",
             Self::ExternalEncode => "external_encode",
         }
     }
@@ -180,9 +185,48 @@ impl MediaFileSource {
     }
 }
 
+impl MediaFileSource {
+    /// `original` recorded as the source of a transcode Scryer ran and placed
+    /// as the media file `transcode_id`. An original that is itself an encode
+    /// passes on its own source, so a chain stays judged by the first file.
+    pub(crate) fn transcode_of(
+        original: &TitleMediaFile,
+        transcode_id: &str,
+        job: &crate::transcoding::jobs::PlacementRequest,
+        original_kept: bool,
+        recorded_at: DateTime<Utc>,
+    ) -> Self {
+        let carried = original.source.is_some();
+        let kind = if original_kept {
+            MediaFileSourceKind::KeptTranscode
+        } else {
+            MediaFileSourceKind::Transcode
+        };
+        Self {
+            media_file_id: transcode_id.to_string(),
+            facts: MediaFileSourceFacts::of(original, kind),
+            content_hashes: if carried {
+                None
+            } else {
+                original.content_hashes.clone()
+            },
+            original_file_path: original.original_file_path.clone(),
+            grabbed_at: original.grabbed_at.clone(),
+            transcode_profile_id: Some(job.profile_id.clone()),
+            transcode_profile_revision: Some(job.profile_revision),
+            executor: Some(job.executor.clone()),
+            encoder_name: None,
+            encoder_version: None,
+            started_at: job.started_at,
+            finished_at: Some(recorded_at),
+            recorded_at,
+        }
+    }
+}
+
 /// How far a re-encode's duration may drift from its source's and still be
 /// the same programme: two seconds, or half a percent of a long one.
-fn durations_match(before: i32, after: i32) -> bool {
+pub(crate) fn durations_match(before: i32, after: i32) -> bool {
     let tolerance = (before.max(after) / 200).max(2);
     (before - after).abs() <= tolerance
 }

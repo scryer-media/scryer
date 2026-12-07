@@ -1095,27 +1095,18 @@ const cs: LocaleDictionary = {
     "Soubor je kratší, než udává jeho kontejner, takže jeho část chybí. Import čeká na kontrolu.",
   "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
     "Kontejner ({{structure}}) udává {{declaredEnd}}, ale soubor má {{fileLength}}, takže chybí {{missingBytes}}. Import čeká na kontrolu.",
-  "media.extentStructure.matroskaSegment":
-    "segment Matroska",
-  "media.extentStructure.matroskaSeekEntry":
-    "položka SeekHead Matroska",
-  "media.extentStructure.mp4TopLevelBox":
-    "box MP4 nejvyšší úrovně",
-  "media.extentStructure.mp4SampleTable":
-    "tabulka vzorků MP4",
-  "media.extentStructure.riffSize":
-    "velikost v hlavičce RIFF",
-  "media.extentStructure.aviMovi":
-    "seznam movi AVI",
-  "media.extentStructure.aviIndex":
-    "index AVI",
-  "media.extentStructure.unknown":
-    "neznámá struktura",
+  "media.extentStructure.matroskaSegment": "segment Matroska",
+  "media.extentStructure.matroskaSeekEntry": "položka SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox": "box MP4 nejvyšší úrovně",
+  "media.extentStructure.mp4SampleTable": "tabulka vzorků MP4",
+  "media.extentStructure.riffSize": "velikost v hlavičce RIFF",
+  "media.extentStructure.aviMovi": "seznam movi AVI",
+  "media.extentStructure.aviIndex": "index AVI",
+  "media.extentStructure.unknown": "neznámá struktura",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Tento soubor je pro titul označen jako vadný, proto nebyl importován.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Vadné soubory titulu se nepodařilo zkontrolovat, proto import čeká na kontrolu.",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer se nemůže připojit k bráně metadat, protože se systémové hodiny liší o více než 5 minut. Synchronizujte systémové hodiny a restartujte Scryer.",
   "initialAuth.title": "Nastavení přístupu ke Scryeru",
@@ -4427,22 +4418,44 @@ const cs: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} z {{total}} titulů",
   "activity.jobs.progress.bytes": "{{done}} z {{total}}",
   "activity.jobs.progress.frames": "{{done}} z {{total}} snímků",
+  "activity.jobs.progress.seconds": "Zakódováno {{done}} z {{total}}",
   "activity.jobs.progressDone.items": "Položky: {{done}}",
   "activity.jobs.progressDone.files": "Soubory: {{done}}",
   "activity.jobs.progressDone.titles": "Tituly: {{done}}",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "Snímky: {{done}}",
+  "activity.jobs.progressDone.seconds": "Zakódováno {{done}}",
   "activity.jobs.refusal.notActive": "Tato úloha už skončila.",
   "activity.jobs.refusal.notCancellable": "Tuto úlohu nelze zrušit.",
   "activity.jobs.refusal.notPausable": "Tuto úlohu nelze pozastavit.",
   "activity.jobs.refusal.notPaused": "Tato úloha není pozastavená.",
   "activity.jobs.refusal.cancelRequested": "Tato úloha se už ruší.",
-  "activity.jobs.refusal.controlDenied": "Tuto úlohu může změnit jen ten, kdo ji spustil, nebo správce.",
-  "activity.jobs.refusal.sharedCancelDenied": "Tato úloha běží pro všechny uživatele, proto ji může zrušit jen správce.",
+  "activity.jobs.refusal.controlDenied":
+    "Tuto úlohu může změnit jen ten, kdo ji spustil, nebo správce.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Tato úloha běží pro všechny uživatele, proto ji může zrušit jen správce.",
   "activity.jobs.outcome.cancelled": "Zrušeno",
   "activity.jobs.outcome.abandoned": "Skončilo bez ohlášení výsledku",
   "activity.jobs.queuePosition": "#{{position}} ve frontě · {{reason}}",
   "transcoding.job.reason.passFailed": "Kódování opakovaně selhávalo.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Kódování opakovaně selhávalo: ffmpeg skončil s chybou.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Kódování opakovaně selhávalo: ffmpeg příliš dlouho nepostoupil.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Kódování opakovaně selhávalo: worker nemohl odeslat svůj výstup do Scryeru.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Kódování opakovaně selhávalo: worker nemohl spustit ani sledovat ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Kódování opakovaně selhávalo: během kódování selhalo čtení zdroje.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Kódování opakovaně selhávalo: workeru docházelo místo v pracovní složce.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Kódování opakovaně selhávalo: během něj selhal samotný worker.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "Kódování opakovaně selhávalo: ffmpeg hostitele příliš dlouho nepostoupil.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "Kódování opakovaně selhávalo: v pracovní složce Scryeru pro překódování došlo místo.",
   "transcoding.job.reason.passRefused": "Worker odmítl kódování spustit.",
   "transcoding.job.reason.workerRefused": "Worker úlohu nepřijal.",
   "transcoding.job.reason.sourceSizeOutOfRange":
@@ -4473,20 +4486,40 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingForFreeWorker": "Čeká na volný worker.",
   "transcoding.job.reason.waitingForCapableWorker":
     "Čeká na worker s kodérem profilu.",
-  "transcoding.job.reason.waitingForTenBitEncoder": "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
-  "transcoding.job.reason.waitingForNewerWorker": "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
-  "transcoding.job.reason.attachmentsLost": "Zakódovanému souboru chybí přílohy, které má zdroj.",
-  "transcoding.job.reason.guardBitDepth": "Kodér nedokáže pro tento zdroj zapsat bitovou hloubku z profilu.",
-  "transcoding.job.reason.guardFilter": "FFmpeg na workeru nemá filtr, který kódování potřebuje.",
-  "transcoding.job.reason.guardSubtitle": "FFmpeg pracovního uzlu nedokáže převést stopu titulků, kterou kódování potřebuje.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
+  "transcoding.job.reason.attachmentsLost":
+    "Zakódovanému souboru chybí přílohy, které má zdroj.",
+  "transcoding.job.reason.guardBitDepth":
+    "Kodér nedokáže pro tento zdroj zapsat bitovou hloubku z profilu.",
+  "transcoding.job.reason.guardFilter":
+    "FFmpeg na workeru nemá filtr, který kódování potřebuje.",
+  "transcoding.job.reason.guardSubtitle":
+    "FFmpeg pracovního uzlu nedokáže převést stopu titulků, kterou kódování potřebuje.",
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",
-  "transcoding.job.reason.waitingAfterSshHostRun": "Čeká na nové spuštění. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld": "Čeká na nové spuštění: poslední běh na SSH hostiteli se nepodařilo spustit nebo ztratil spojení s hostitelem.",
-  "transcoding.job.reason.waitingForSourceForward": "Čeká na hostitele, který dokáže číst jeho zdroj. SSH hostitelé, kteří nemohou otevřít přesměrování, spouštějí jen úlohy, jejichž zdroj je na nich namapován.",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "Čeká na nové spuštění. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "Čeká na nové spuštění: poslední běh na SSH hostiteli se nepodařilo spustit nebo ztratil spojení s hostitelem.",
+  "transcoding.job.reason.waitingForSourceForward":
+    "Čeká na hostitele, který dokáže číst jeho zdroj. SSH hostitelé, kteří nemohou otevřít přesměrování, spouštějí jen úlohy, jejichž zdroj je na nich namapován.",
+  "transcoding.job.reason.notWorthEncoding":
+    "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.outputRejected":
+    "Překódovaný soubor neprošel ověřením, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.placementFailed":
+    "Překódovaný soubor se nepodařilo umístit do knihovny. Originál zůstal beze změny.",
+  "transcoding.job.reason.destinationTaken":
+    "Na místě překódovaného souboru už je jiný soubor. Nic nebylo přepsáno.",
+  "transcoding.job.reason.originalNotChosen":
+    "Profil kvality nemá pro originál zvolené ponechání ani smazání, proto originál zůstal beze změny.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
+  "transcoding.job.phase.placing": "Ověřování a umísťování",
   "transcoding.job.source.mapped":
     "Čte zdroj z úložiště namapovaného na hostiteli workeru.",
   "transcoding.job.source.link": "Čte zdroj přes spojení.",
@@ -14778,49 +14811,65 @@ const cs: LocaleDictionary = {
   "notifications.recent": "Nedávné",
   "notifications.clearAll": "Vymazat vše",
   "transcoding.title": "Překódování",
-  "transcoding.unavailable": "Překódování je dostupné, když jsou zapnuté experimentální funkce.",
-  "transcoding.previewNotice": "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
+  "transcoding.unavailable":
+    "Překódování je dostupné, když jsou zapnuté experimentální funkce.",
+  "transcoding.previewNotice":
+    "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
   "transcoding.tab.settings": "Nastavení",
   "transcoding.tab.profiles": "Profily",
   "transcoding.settings.addWindow": "Přidat okno",
   "transcoding.settings.allowedAlways": "Překódování nyní může běžet.",
-  "transcoding.settings.allowedUntil": "Překódování nyní může běžet, až do {{time}}.",
-  "transcoding.settings.blockedOutsideWindow": "Překódování je nyní mimo svůj rozvrh.",
+  "transcoding.settings.allowedUntil":
+    "Překódování nyní může běžet, až do {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "Překódování je nyní mimo svůj rozvrh.",
   "transcoding.settings.blockedPaused": "Překódování je pozastaveno.",
-  "transcoding.settings.blockedUntil": "Překódování je mimo svůj rozvrh až do {{time}}.",
-  "transcoding.settings.noWindows": "Žádná okna: překódování může běžet kdykoli.",
+  "transcoding.settings.blockedUntil":
+    "Překódování je mimo svůj rozvrh až do {{time}}.",
+  "transcoding.settings.noWindows":
+    "Žádná okna: překódování může běžet kdykoli.",
   "transcoding.settings.paused": "Pozastavit překódování",
-  "transcoding.settings.pausedHelp": "Běžící kódování se pozastaví a čekající počkají, dokud tuto volbu nevypnete.",
+  "transcoding.settings.pausedHelp":
+    "Běžící kódování se pozastaví a čekající počkají, dokud tuto volbu nevypnete.",
   "transcoding.settings.removeWindow": "Odebrat okno",
   "transcoding.settings.saved": "Nastavení překódování bylo uloženo.",
   "transcoding.settings.schedule": "Rozvrh",
-  "transcoding.settings.scheduleHelp": "Překódování běží jen v těchto oknech, v místním čase této instance.",
+  "transcoding.settings.scheduleHelp":
+    "Překódování běží jen v těchto oknech, v místním čase této instance.",
   "transcoding.settings.windowEnd": "Konec",
-  "transcoding.settings.windowHelp": "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celý den.",
+  "transcoding.settings.windowHelp":
+    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celý den.",
   "transcoding.settings.windowStart": "Začátek",
   "transcoding.profile.audio": "Zvuk",
   "transcoding.profile.audioCopied": "Zvuk se zkopíruje beze změny.",
-  "transcoding.profile.deleteHelp": "Profil překódování bude smazán. Tuto akci nelze vrátit.",
+  "transcoding.profile.deleteHelp":
+    "Profil překódování bude smazán. Tuto akci nelze vrátit.",
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
   "transcoding.profile.edit": "Upravit",
   "transcoding.profile.empty": "Zatím žádné profily překódování.",
-  "transcoding.profile.intro": "Profil překódování určuje, jak soubor převést. Chcete-li ho použít, vyberte ho v profilu kvality.",
+  "transcoding.profile.intro":
+    "Profil překódování určuje, jak soubor převést. Chcete-li ho použít, vyberte ho v profilu kvality.",
   "transcoding.profile.mkvNote": "Kódované soubory se zapisují jako MKV.",
   "transcoding.profile.new": "Nový profil",
   "transcoding.profile.notWholeNumber": "{{field}} musí být celé číslo.",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
-  "transcoding.qualityProfile.help": "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
-  "transcoding.qualityProfile.noProfiles": "Zatím žádné profily překódování. Vytvořte je v části Automatizace, Překódování.",
+  "transcoding.qualityProfile.help":
+    "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
+  "transcoding.qualityProfile.noProfiles":
+    "Zatím žádné profily překódování. Vytvořte je v části Automatizace, Překódování.",
   "transcoding.qualityProfile.noTranscode": "Nepřekódovávat",
   "transcoding.qualityProfile.original": "Původní soubor",
+  "transcoding.original.placeholder": "Zvolte ponechat nebo smazat",
   "transcoding.qualityProfile.profile": "Profil překódování",
   "transcoding.qualityProfile.saved": "Volba překódování byla uložena.",
   "transcoding.original.KEEP": "Ponechat původní",
   "transcoding.original.DELETE": "Smazat původní",
-  "transcoding.originalHelp.KEEP": "Původní soubor zůstane zachován i poté, co je jeho kódovaná verze v knihovně.",
-  "transcoding.originalHelp.DELETE": "Jakmile je kódovaná verze v knihovně, původní soubor se smaže.",
+  "transcoding.originalHelp.KEEP":
+    "Původní soubor zůstane zachován i poté, co je jeho kódovaná verze v knihovně.",
+  "transcoding.originalHelp.DELETE":
+    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý.",
   "transcoding.mediaInfo.sectionSource": "Zakódováno z",
   "transcoding.mediaInfo.kind": "Vytvořeno",
   "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve Scryeru",
@@ -14845,21 +14894,30 @@ const cs: LocaleDictionary = {
   "transcoding.field.qualityScale": "Kvalita (1 až 10)",
   "transcoding.field.rav1e": "Nastavení rav1e",
   "transcoding.field.resolution": "Rozlišení",
-  "transcoding.help.effort": "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
-  "transcoding.help.expertBlank": "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
+  "transcoding.help.effort":
+    "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
+  "transcoding.help.expertBlank":
+    "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
-  "transcoding.help.resolution": "Volba Stejné jako zdroj zachová původní velikost obrazu.",
-  "transcoding.help.simpleVideo": "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku, úsilí i hardware.",
+  "transcoding.help.resolution":
+    "Volba Stejné jako zdroj zachová původní velikost obrazu.",
+  "transcoding.help.simpleVideo":
+    "Na úrovni Jednoduchá se HDR řeší automaticky a Scryer zvolí bitovou hloubku, úsilí i hardware.",
   "transcoding.encoder.REMOTE_WORKER": "Vzdálený worker",
   "transcoding.encoder.IN_SCRYER": "Ve Scryeru",
-  "transcoding.encoderHelp.REMOTE_WORKER": "Worker spuštěný na jiném počítači kóduje pomocí ffmpeg a využívá hardwarové kodéry, pokud je má.",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer kóduje AV1 sám, na počítači, na kterém běží.",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "Worker spuštěný na jiném počítači kóduje pomocí ffmpeg a využívá hardwarové kodéry, pokud je má.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer kóduje AV1 sám, na počítači, na kterém běží.",
   "transcoding.level.SIMPLE": "Jednoduchá",
   "transcoding.level.INTERMEDIATE": "Pokročilá",
   "transcoding.level.EXPERT": "Expertní",
-  "transcoding.levelHelp.SIMPLE": "Vyberte předvolbu kvality; zbytek zvolí Scryer.",
-  "transcoding.levelHelp.INTERMEDIATE": "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku, úsilí a hardware.",
-  "transcoding.levelHelp.EXPERT": "Vše z úrovně Pokročilá a navíc vlastní nastavení kodéru.",
+  "transcoding.levelHelp.SIMPLE":
+    "Vyberte předvolbu kvality; zbytek zvolí Scryer.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku, úsilí a hardware.",
+  "transcoding.levelHelp.EXPERT":
+    "Vše z úrovně Pokročilá a navíc vlastní nastavení kodéru.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Stejné jako zdroj",
@@ -14873,7 +14931,8 @@ const cs: LocaleDictionary = {
   "transcoding.hdr.AUTOMATIC": "Automaticky",
   "transcoding.hdr.TO_SDR": "Převést na SDR",
   "transcoding.hdr.KEEP": "Ponechat HDR",
-  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "Ponechat HDR, odebrat Dolby Vision",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "Ponechat HDR, odebrat Dolby Vision",
   "transcoding.bitDepth.TEN": "10bitová",
   "transcoding.bitDepth.EIGHT": "8bitová",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Stejná jako zdroj",
@@ -14893,7 +14952,8 @@ const cs: LocaleDictionary = {
   "transcoding.lossless.KEEP": "Ponechat bezeztrátové stopy",
   "transcoding.lossless.CONVERT": "Převést bezeztrátové stopy",
   "transcoding.audioLanguages.ALL": "Všechny jazyky",
-  "transcoding.audioLanguages.ORIGINAL_AND_USER": "Původní a preferované jazyky",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER":
+    "Původní a preferované jazyky",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychovizuální",
   "transcoding.expert.encoder": "Kodér",
@@ -14907,6 +14967,8 @@ const cs: LocaleDictionary = {
   "transcoding.expert.scaler": "Škálovač",
   "transcoding.expert.encoderParams": "Parametry kodéru",
   "transcoding.expert.extraArgs": "Další argumenty ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Maximální datový tok (kbps)",
+  "transcoding.expert.bufferKbits": "Vyrovnávací paměť toku (kbit)",
   "transcoding.expert.deinterlace": "Odstranit prokládání",
   "transcoding.expert.bitrateKbps": "Datový tok (kbps)",
   "transcoding.expert.vbr": "Režim VBR",
@@ -14918,52 +14980,88 @@ const cs: LocaleDictionary = {
   "transcoding.expert.speed": "Rychlost",
   "transcoding.expert.quantizer": "Kvantizér",
   "transcoding.expert.tiles": "Dlaždice",
-  "transcoding.expert.minKeyframeInterval": "Minimální interval klíčových snímků",
-  "transcoding.expert.maxKeyframeInterval": "Maximální interval klíčových snímků",
+  "transcoding.expert.minKeyframeInterval":
+    "Minimální interval klíčových snímků",
+  "transcoding.expert.maxKeyframeInterval":
+    "Maximální interval klíčových snímků",
   "transcoding.expert.lowLatency": "Nízká latence",
   "transcoding.expert.encoderDefault": "Výchozí kodéru",
-  "transcoding.refusal.audioBitrateNotOffered": "Tento datový tok zvuku není k dispozici.",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "Tato expertní nastavení patří k jinému kodéru.",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Tento datový tok zvuku není k dispozici.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "Tato expertní nastavení patří k jinému kodéru.",
   "transcoding.refusal.expertValueInvalid": "{{field}} má nepovolenou hodnotu.",
-  "transcoding.refusal.formatNotOffered": "Tento formát není pro tento kodér k dispozici.",
-  "transcoding.refusal.hardwareNotOffered": "Tato volba hardwaru není pro tento kodér k dispozici.",
+  "transcoding.refusal.formatNotOffered":
+    "Tento formát není pro tento kodér k dispozici.",
+  "transcoding.refusal.hardwareNotOffered":
+    "Tato volba hardwaru není pro tento kodér k dispozici.",
   "transcoding.refusal.nameRequired": "Zadejte název.",
   "transcoding.refusal.nameTooLong": "Název je příliš dlouhý.",
-  "transcoding.refusal.nothingToConvert": "Zapněte video nebo zvuk: profil musí něco převádět.",
-  "transcoding.refusal.profileInUse": "Tento profil překódování používá profil kvality. Nejprve tuto volbu zrušte.",
-  "transcoding.refusal.profileNameTaken": "Profil překódování s tímto názvem již existuje.",
-  "transcoding.refusal.profileNotFound": "Tento profil překódování již neexistuje.",
+  "transcoding.refusal.nothingToConvert":
+    "Zapněte video nebo zvuk: profil musí něco převádět.",
+  "transcoding.refusal.profileInUse":
+    "Tento profil překódování používá profil kvality. Nejprve tuto volbu zrušte.",
+  "transcoding.refusal.profileNameTaken":
+    "Profil překódování s tímto názvem již existuje.",
+  "transcoding.refusal.profileNotFound":
+    "Tento profil překódování již neexistuje.",
   "transcoding.refusal.qualityOutOfRange": "Kvalita musí být od 1 do 10.",
-  "transcoding.refusal.qualityProfileNotFound": "Tento profil kvality již neexistuje.",
-  "transcoding.refusal.qualityProfileNotSaved": "Před výběrem profilu překódování tento profil kvality uložte.",
-  "transcoding.refusal.settingNotAtLevel": "{{field}} na této úrovni není k dispozici.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Tento profil kvality již neexistuje.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Před výběrem profilu překódování tento profil kvality uložte.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Vyrovnávací paměť toku vyžaduje maximální datový tok.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "Kodér tento maximální datový tok nedokáže dodržet. x265, libaom-av1 a NVENC jej dodrží s vyrovnávací pamětí, SVT-AV1 jen bez ní.",
+  "transcoding.refusal.originalNotChosen":
+    "Zvolte, zda se původní soubor ponechá, nebo smaže.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} na této úrovni není k dispozici.",
   "transcoding.refusal.settingRequired": "{{field}} je povinné.",
-  "transcoding.refusal.tooManyWindows": "Rozvrh může obsahovat nejvýše {{max}} oken.",
+  "transcoding.refusal.tooManyWindows":
+    "Rozvrh může obsahovat nejvýše {{max}} oken.",
   "transcoding.refusal.unnamedSetting": "Nastavení",
-  "transcoding.refusal.windowTimeInvalid": "Okno {{window}} má neplatný čas začátku nebo konce.",
-  "transcoding.refusal.windowWithoutDays": "Okno {{window}} nemá vybrané žádné dny.",
+  "transcoding.refusal.windowTimeInvalid":
+    "Okno {{window}} má neplatný čas začátku nebo konce.",
+  "transcoding.refusal.windowWithoutDays":
+    "Okno {{window}} nemá vybrané žádné dny.",
   "transcoding.refusal.workerAlreadyRevoked": "Tento worker je již odvolán.",
-  "transcoding.refusal.workerLimitReached": "Můžete zaregistrovat nejvýše {{max}} workerů.",
+  "transcoding.refusal.workerLimitReached":
+    "Můžete zaregistrovat nejvýše {{max}} workerů.",
   "transcoding.refusal.workerNameTaken": "Worker s tímto názvem již existuje.",
   "transcoding.refusal.workerNotFound": "Tento worker již neexistuje.",
-  "transcoding.health.scratchNotWritable": "Pracovní složka neprošla testem zápisu.",
-  "transcoding.health.scratchBelowFloor": "Pracovní složka má méně volného místa, než worker potřebuje.",
+  "transcoding.health.scratchNotWritable":
+    "Pracovní složka neprošla testem zápisu.",
+  "transcoding.health.scratchBelowFloor":
+    "Pracovní složka má méně volného místa, než worker potřebuje.",
   "transcoding.health.ffmpegMissing": "ffmpeg nebyl nalezen.",
-  "transcoding.health.noUsableEncoder": "ffmpeg na workeru nenabízí žádný kodér, který může Scryer použít.",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "Worker je nastaven jen na hardware, ale žádný hardwarový kodér neprošel testem.",
-  "transcoding.health.clockSkew": "Hodiny workeru se od hodin Scryeru liší víc, než spojení dovoluje.",
-  "transcoding.health.sourceGuardUnavailable": "Worker nedokázal zabezpečit, jak ffmpeg čte zdrojové soubory, a proto nepřijímá žádné úlohy.",
-  "transcoding.health.ffmpegTooOld": "ffmpeg {{release}} na workeru je starší než {{minimum}}, nejstarší verze, kterou Scryer používá, proto nedostává žádné úlohy.",
-  "transcoding.health.ffmpegReleaseUnknown": "ffmpeg na workeru neuvádí číslo verze. Scryer potřebuje ffmpeg {{minimum}} nebo novější, proto worker nedostává žádné úlohy.",
+  "transcoding.health.noUsableEncoder":
+    "ffmpeg na workeru nenabízí žádný kodér, který může Scryer použít.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "Worker je nastaven jen na hardware, ale žádný hardwarový kodér neprošel testem.",
+  "transcoding.health.clockSkew":
+    "Hodiny workeru se od hodin Scryeru liší víc, než spojení dovoluje.",
+  "transcoding.health.sourceGuardUnavailable":
+    "Worker nedokázal zabezpečit, jak ffmpeg čte zdrojové soubory, a proto nepřijímá žádné úlohy.",
+  "transcoding.health.ffmpegTooOld":
+    "ffmpeg {{release}} na workeru je starší než {{minimum}}, nejstarší verze, kterou Scryer používá, proto nedostává žádné úlohy.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ffmpeg na workeru neuvádí číslo verze. Scryer potřebuje ffmpeg {{minimum}} nebo novější, proto worker nedostává žádné úlohy.",
   "transcoding.workers.title": "Workery",
-  "transcoding.workers.help": "Worker je počítač, který pro Scryer provádí kódování pomocí ffmpeg. Zaregistrujte ho zde a pak mu předejte jeho token.",
+  "transcoding.workers.help":
+    "Worker je počítač, který pro Scryer provádí kódování pomocí ffmpeg. Zaregistrujte ho zde a pak mu předejte jeho token.",
   "transcoding.workers.empty": "Nejsou zaregistrováni žádní workeři.",
   "transcoding.workers.register": "Zaregistrovat worker",
-  "transcoding.workers.registerHelp": "Pojmenujte worker. Scryer pak jednou zobrazí token pro jeho připojení.",
+  "transcoding.workers.registerHelp":
+    "Pojmenujte worker. Scryer pak jednou zobrazí token pro jeho připojení.",
   "transcoding.workers.tokenTitle": "Token pro {{name}}",
-  "transcoding.workers.tokenHelp": "Předejte tento token workeru, aby se připojil. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
-  "transcoding.workers.enrolmentHelp": "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
-  "transcoding.workers.linkNotListening": "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
+  "transcoding.workers.tokenHelp":
+    "Předejte tento token workeru, aby se připojil. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.enrolmentHelp":
+    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.linkNotListening":
+    "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
   "transcoding.workers.connected": "Připojen",
   "transcoding.workers.disconnected": "Nepřipojen",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
@@ -14974,9 +15072,11 @@ const cs: LocaleDictionary = {
   "transcoding.workers.rename": "Přejmenovat",
   "transcoding.workers.revoke": "Odvolat",
   "transcoding.workers.revokeTitle": "Odvolat {{name}}?",
-  "transcoding.workers.revokeHelp": "Worker se již nebude moci připojit. V tomto seznamu zůstane, dokud ho neodeberete.",
+  "transcoding.workers.revokeHelp":
+    "Worker se již nebude moci připojit. V tomto seznamu zůstane, dokud ho neodeberete.",
   "transcoding.workers.removeTitle": "Odebrat {{name}}?",
-  "transcoding.workers.removeHelp": "Worker zmizí z tohoto seznamu a již se nebude moci připojit.",
+  "transcoding.workers.removeHelp":
+    "Worker zmizí z tohoto seznamu a již se nebude moci připojit.",
   "transcoding.workers.runtime": "Běží jako",
   "transcoding.workers.runtime.CONTAINER": "Kontejner",
   "transcoding.workers.runtime.NATIVE": "Nativně",
@@ -15006,24 +15106,38 @@ const cs: LocaleDictionary = {
   "transcoding.workers.standing.current": "Aktuální",
   "transcoding.workers.standing.behind": "Dostupná aktualizace: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Dostupná aktualizace",
-  "transcoding.workers.standing.refused": "Příliš stará verze pro připojení; aktualizujte ji",
-  "transcoding.workers.standing.tooNew": "Příliš nová verze pro tento Scryer; aktualizujte Scryer",
+  "transcoding.workers.standing.refused":
+    "Příliš stará verze pro připojení; aktualizujte ji",
+  "transcoding.workers.standing.tooNew":
+    "Příliš nová verze pro tento Scryer; aktualizujte Scryer",
   "transcoding.workers.standing.latestUnknown": "Nejnovější verze neznámá",
-  "transcoding.refusal.tooManyParkedJobs": "Nedostává žádné úlohy: worker drží příliš mnoho odložených úloh. Uvolněte je, aby mohl znovu přijímat úlohy.",
-  "transcoding.refusal.parkedAfterFailedPasses": "Nedostává žádné úlohy: worker selhal v několika průchodech po sobě u různých úloh. Úlohy znovu dostane po příští kontrole.",
-  "transcoding.refusal.subtitleUnsupported": "Tento soubor má stopu titulků, kterou překódování nedokáže přenést: TTML, teletext nebo formát, který Scryer nezná.",
-  "transcoding.notice.losesHdr10Plus": "Kódování zahodí dynamická metadata HDR10+ zdroje a ponechá jen HDR10.",
-  "transcoding.notice.losesEmbeddedCaptions": "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
-  "transcoding.notice.coverNotCarried": "Obrázek obálky zdroje ve formátu PNG se do výstupu nepřenese.",
-  "transcoding.notice.interlacedSource": "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
-  "transcoding.notice.hdrColourIncomplete": "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
-  "transcoding.notice.hdrMasteringNotWritten": "Kodér {{encoder}} nedostane pro tento zdroj žádná metadata HDR o masteringu ani úrovni jasu.",
-  "transcoding.refusal.parkedJobNotFound": "Worker už tuto odloženou úlohu nedrží.",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Nedostává žádné úlohy: worker drží příliš mnoho odložených úloh. Uvolněte je, aby mohl znovu přijímat úlohy.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Nedostává žádné úlohy: worker selhal v několika průchodech po sobě u různých úloh. Úlohy znovu dostane po příští kontrole.",
+  "transcoding.refusal.subtitleUnsupported":
+    "Tento soubor má stopu titulků, kterou překódování nedokáže přenést: TTML, teletext nebo formát, který Scryer nezná.",
+  "transcoding.notice.losesHdr10Plus":
+    "Kódování zahodí dynamická metadata HDR10+ zdroje a ponechá jen HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
+  "transcoding.notice.coverNotCarried":
+    "Obrázek obálky zdroje ve formátu PNG se do výstupu nepřenese.",
+  "transcoding.notice.interlacedSource":
+    "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.hdrColourIncomplete":
+    "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "Kodér {{encoder}} nedostane pro tento zdroj žádná metadata HDR o masteringu ani úrovni jasu.",
+  "transcoding.refusal.parkedJobNotFound":
+    "Worker už tuto odloženou úlohu nedrží.",
   "transcoding.workers.parkedBadge": "Odložené úlohy: {{count}}",
   "transcoding.workers.parkedJobs": "Odložené úlohy",
   "transcoding.workers.parkedTitle": "Odložené úlohy na {{name}}",
-  "transcoding.workers.parkedHelp": "Worker tyto úlohy odložil, protože na nich opakovaně selhával stejným způsobem. Uvolněte úlohu, aby ji bylo možné znovu převzít.",
-  "transcoding.workers.parkedEmpty": "Tento worker nedrží žádné odložené úlohy.",
+  "transcoding.workers.parkedHelp":
+    "Worker tyto úlohy odložil, protože na nich opakovaně selhával stejným způsobem. Uvolněte úlohu, aby ji bylo možné znovu převzít.",
+  "transcoding.workers.parkedEmpty":
+    "Tento worker nedrží žádné odložené úlohy.",
   "transcoding.workers.parkedJob": "Úloha",
   "transcoding.workers.parkedJobGone": "Úloha, která už neexistuje",
   "transcoding.workers.parkedRun": "Běh",
@@ -15032,23 +15146,31 @@ const cs: LocaleDictionary = {
   "transcoding.workers.parkedAt": "Odloženo",
   "transcoding.workers.parkedRelease": "Uvolnit",
   "transcoding.workers.parkedReleaseTitle": "Uvolnit tuto úlohu?",
-  "transcoding.workers.parkedReleaseHelp": "Úloha se už nebude počítat proti {{name}} a worker ji může znovu převzít.",
-  "transcoding.workers.parkedReason.panicLoop": "Worker na ní opakovaně zpanikařil.",
+  "transcoding.workers.parkedReleaseHelp":
+    "Úloha se už nebude počítat proti {{name}} a worker ji může znovu převzít.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "Worker na ní opakovaně zpanikařil.",
   "transcoding.workers.parkedReason.crashLoop": "Worker na ní opakovaně spadl.",
-  "transcoding.workers.parkedReason.unknown": "Důvod, který tento Scryer nezná.",
+  "transcoding.workers.parkedReason.unknown":
+    "Důvod, který tento Scryer nezná.",
   "transcoding.workers.capabilities": "Schopnosti",
   "transcoding.capabilities.title": "Schopnosti {{name}}",
-  "transcoding.capabilities.help": "Co ffmpeg a hardware tohoto workeru nahlásily při posledním ohlášení.",
-  "transcoding.capabilities.none": "Tento worker zatím nenahlásil své schopnosti.",
-  "transcoding.capabilities.unavailable": "Worker nemohl přečíst tyto výpisy ffmpeg: {{listings}}",
+  "transcoding.capabilities.help":
+    "Co ffmpeg a hardware tohoto workeru nahlásily při posledním ohlášení.",
+  "transcoding.capabilities.none":
+    "Tento worker zatím nenahlásil své schopnosti.",
+  "transcoding.capabilities.unavailable":
+    "Worker nemohl přečíst tyto výpisy ffmpeg: {{listings}}",
   "transcoding.capabilities.build": "Sestavení ffmpeg",
   "transcoding.capabilities.licence": "Licence",
   "transcoding.capabilities.compiler": "Kompilátor",
   "transcoding.capabilities.libraries": "Knihovny",
-  "transcoding.capabilities.libraryBuiltLinked": "sestaveno s {{built}}, běží s {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "sestaveno s {{built}}, běží s {{linked}}",
   "transcoding.capabilities.configuration": "Přepínače configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Video kodéry",
-  "transcoding.capabilities.videoEncodersEmpty": "Tento ffmpeg nemá žádný z video kodérů, které Scryer používá.",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "Tento ffmpeg nemá žádný z video kodérů, které Scryer používá.",
   "transcoding.capabilities.hardware": "Hardwarový",
   "transcoding.capabilities.software": "Softwarový",
   "transcoding.capabilities.bitDepths": "Bitové hloubky",
@@ -15067,9 +15189,12 @@ const cs: LocaleDictionary = {
   "transcoding.capabilities.probeFailed": "Selhalo",
   "transcoding.capabilities.probeKind.ENCODE": "Kódování",
   "transcoding.capabilities.probeKind.DECODE": "Dekódování",
-  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "Nenalezeno žádné zařízení",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "ffmpeg se nepodařilo spustit",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg skončil s chybou",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Nenalezeno žádné zařízení",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg se nepodařilo spustit",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg skončil s chybou",
   "transcoding.capabilities.probeFailure.TIMEOUT": "Vypršel časový limit",
   "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg nic nevytvořil",
   "transcoding.capabilities.probeFailure.UNKNOWN": "Neznámý důvod",
@@ -15100,104 +15225,189 @@ const cs: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "Konfigurace sestavení",
   "transcoding.capabilities.listing.UNKNOWN": "Neznámý výpis",
   "transcoding.capabilities.vendor.virtio": "Virtuální GPU",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "Přes tuto proxy se připojují SSH hostitelé pro překódování.",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "Přes tuto proxy se připojují zapnutí SSH hostitelé pro překódování.",
-  "error.proxyUsedByTranscodeSshHostsNamed": "Přes tuto proxy se připojuje SSH hostitel pro překódování {{name}}. Nejprve mu vyberte jinou proxy, nebo ho odeberte.",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "Přes tuto proxy se připojuje zapnutý SSH hostitel pro překódování {{name}}. Nejprve ho vypněte, nebo mu vyberte jinou proxy.",
-  "transcoding.refusal.mappingTooMany": "Worker nebo SSH hostitel může mít nejvýše {{max}} mapování úložiště.",
-  "transcoding.refusal.mappingPathRequired": "Mapování {{row}}, {{side}}: zadejte cestu.",
-  "transcoding.refusal.mappingPathTooLong": "Mapování {{row}}, {{side}}: cesta je delší než {{max}} znaků.",
-  "transcoding.refusal.mappingPathNotAbsolute": "Mapování {{row}}, {{side}}: zadejte úplnou cestu od kořene disku nebo sdílené složky.",
-  "transcoding.refusal.mappingPathInvalid": "Mapování {{row}}, {{side}}: tuto cestu nelze mapovat.",
-  "transcoding.refusal.mappingDuplicate": "Mapování {{row}} mapuje cestu Scryeru, kterou už mapuje jiné mapování.",
-  "transcoding.refusal.sshHostNameTaken": "SSH hostitel s tímto názvem už existuje.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Přes tuto proxy se připojují SSH hostitelé pro překódování.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Přes tuto proxy se připojují zapnutí SSH hostitelé pro překódování.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "Přes tuto proxy se připojuje SSH hostitel pro překódování {{name}}. Nejprve mu vyberte jinou proxy, nebo ho odeberte.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "Přes tuto proxy se připojuje zapnutý SSH hostitel pro překódování {{name}}. Nejprve ho vypněte, nebo mu vyberte jinou proxy.",
+  "transcoding.refusal.mappingTooMany":
+    "Worker nebo SSH hostitel může mít nejvýše {{max}} mapování úložiště.",
+  "transcoding.refusal.mappingPathRequired":
+    "Mapování {{row}}, {{side}}: zadejte cestu.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Mapování {{row}}, {{side}}: cesta je delší než {{max}} znaků.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Mapování {{row}}, {{side}}: zadejte úplnou cestu od kořene disku nebo sdílené složky.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Mapování {{row}}, {{side}}: tuto cestu nelze mapovat.",
+  "transcoding.refusal.mappingDuplicate":
+    "Mapování {{row}} mapuje cestu Scryeru, kterou už mapuje jiné mapování.",
+  "transcoding.refusal.sshHostNameTaken":
+    "SSH hostitel s tímto názvem už existuje.",
   "transcoding.refusal.sshHostNotFound": "Tento SSH hostitel již neexistuje.",
-  "transcoding.refusal.sshHostLimitReached": "Můžete přidat nejvýše {{max}} SSH hostitelů.",
-  "transcoding.refusal.sshHostProxyRequired": "Vyberte SSH tunel proxy, přes kterou se k hostiteli připojit.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Můžete přidat nejvýše {{max}} SSH hostitelů.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Vyberte SSH tunel proxy, přes kterou se k hostiteli připojit.",
   "transcoding.refusal.sshHostProxyNotFound": "Tato proxy již neexistuje.",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "K SSH hostiteli se připojuje přes SSH tunel proxy. Vyberte ji.",
-  "transcoding.refusal.sshHostProxyDisabled": "Před zapnutím tohoto hostitele zapněte proxy.",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "Zadejte název programu, například ffmpeg, nebo úplnou cestu o nejvýše {{max}} znacích.",
-  "transcoding.refusal.sshHostScratchDirRequired": "Zadejte složku na hostiteli pro výstup kódování.",
-  "transcoding.refusal.sshHostScratchDirInvalid": "Pracovní složka musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
-  "transcoding.refusal.sshHostProxyUnusable": "Proxy tohoto hostitele postrádá nastavení, které Scryer potřebuje k připojení. Zkontrolujte proxy.",
-  "transcoding.refusal.sshHostKeyMismatch": "SSH klíč hostitele neodpovídá klíči připnutému v jeho proxy.",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer se nemohl připojit k hostiteli.",
-  "transcoding.refusal.sshHostAuthFailed": "Hostitel nepřijal uživatele a klíč proxy.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "K SSH hostiteli se připojuje přes SSH tunel proxy. Vyberte ji.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Před zapnutím tohoto hostitele zapněte proxy.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Zadejte název programu, například ffmpeg, nebo úplnou cestu o nejvýše {{max}} znacích.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Zadejte složku na hostiteli pro výstup kódování.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "Pracovní složka musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "Proxy tohoto hostitele postrádá nastavení, které Scryer potřebuje k připojení. Zkontrolujte proxy.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "SSH klíč hostitele neodpovídá klíči připnutému v jeho proxy.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer se nemohl připojit k hostiteli.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "Hostitel nepřijal uživatele a klíč proxy.",
   "transcoding.refusal.sshHostExecRefused": "Hostitel odmítl spustit příkaz.",
-  "transcoding.refusal.sshHostForwardRefused": "Hostitel odmítl přesměrovat port.",
-  "transcoding.refusal.sshHostForwardTimedOut": "Přesměrování portu se neotevřelo včas.",
-  "transcoding.refusal.sshHostChannelClosed": "Hostitel ukončil příkaz dříve, než doběhl.",
-  "transcoding.refusal.sshHostConnectionLost": "Spojení s hostitelem bylo ztraceno.",
-  "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg nebyl na nastavené cestě nalezen.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "Cesta k ffmpeg existuje, ale nelze ji spustit.",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg skončil s návratovým kódem {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg byl ukončen signálem {{signal}}.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "Hostitel odmítl přesměrovat port.",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "Přesměrování portu se neotevřelo včas.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "Hostitel ukončil příkaz dříve, než doběhl.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "Spojení s hostitelem bylo ztraceno.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "ffmpeg nebyl na nastavené cestě nalezen.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "Cesta k ffmpeg existuje, ale nelze ji spustit.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg skončil s návratovým kódem {{status}}.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg byl ukončen signálem {{signal}}.",
   "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg nenahlásil verzi.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "Testovací příkaz vypsal více než {{max}} bajtů.",
-  "transcoding.refusal.sshHostProbeTimedOut": "Test neskončil do {{seconds}} sekund.",
-  "transcoding.refusal.sshHostScratchDirMissing": "Pracovní složka na hostiteli neexistuje.",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer nemůže zapisovat do pracovní složky na hostiteli.",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "Pracovní složka nesmí obsahovat % ani řídicí znaky.",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer nemohl ověřit, že může v pracovní složce na hostiteli vytvářet soubory.",
-  "transcoding.refusal.sshHostFfmpegTooOld": "FFmpeg na hostiteli je pro překódování příliš starý nebo nelze zjistit jeho verzi.",
-  "transcoding.refusal.sshHostShellUnsupported": "Přihlašovací shell hostitele nespustil testovací příkaz čistě. Musí jít o shell POSIX, jehož spouštěcí soubory nic nevypisují.",
-  "transcoding.refusal.sshHostOsUnsupported": "Překódování přes SSH podporuje jen Linux a jiné hostitele POSIX. Hostitelé s Windows zatím podporováni nejsou.",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer nemohl zapsat výstup, který ffmpeg hostitele poslal zpět, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostRunDirUnusable": "Složku běhu úlohy na hostiteli nelze otevřít.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer nemohl zaznamenat ffmpeg běhu do pracovní složky hostitele, proto byl běh zastaven dřív, než začal.",
-  "transcoding.refusal.sshHostRunTimedOut": "Příkaz na hostiteli nedoběhl včas.",
-  "transcoding.refusal.sshHostAnswerUnreadable": "Příkaz na hostiteli vrátil odpověď, kterou Scryer nedokázal přečíst.",
-  "transcoding.refusal.sshHostPriorRunUnverified": "Pod ID, které zaznamenal dřívější běh, stále běží proces a Scryer nemůže potvrdit, že jde o ffmpeg tohoto běhu. Byl ponechán beze změny a na hostiteli se nespustí žádný běh, dokud neskončí.",
-  "transcoding.refusal.sshHostPriorRunStuck": "ffmpeg dřívějšího běhu na hostiteli stále běží a po pokynu se nezastavil.",
-  "transcoding.refusal.sshHostScratchLow": "Pracovní složka hostitele má méně volného místa, než běh potřebuje. Úloha čeká, dokud se místo neuvolní.",
-  "transcoding.refusal.sshHostRunScratchFull": "Během běhu docházelo místo v pracovní složce hostitele, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostRunStalled": "ffmpeg hostitele příliš dlouho nepostoupil, proto byl běh zastaven.",
-  "transcoding.refusal.sshHostForwardUnavailable": "Hostitel nemohl číst zdroj přes spojení SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "Namapovaný zdroj na hostiteli není stejný soubor, jaký má Scryer, proto byl zdroj čten přes spojení SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "Namapovaný zdroj nelze na hostiteli přečíst, proto byl zdroj čten přes spojení SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked": "Tento výsledek byl uložen dříve, než kontroly připravenosti existovaly. Otestujte hostitele znovu.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "Testovací příkaz vypsal více než {{max}} bajtů.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "Test neskončil do {{seconds}} sekund.",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "Pracovní složka na hostiteli neexistuje.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer nemůže zapisovat do pracovní složky na hostiteli.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "Pracovní složka nesmí obsahovat % ani řídicí znaky.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer nemohl ověřit, že může v pracovní složce na hostiteli vytvářet soubory.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "FFmpeg na hostiteli je pro překódování příliš starý nebo nelze zjistit jeho verzi.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "Přihlašovací shell hostitele nespustil testovací příkaz čistě. Musí jít o shell POSIX, jehož spouštěcí soubory nic nevypisují.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "Překódování přes SSH podporuje jen Linux a jiné hostitele POSIX. Hostitelé s Windows zatím podporováni nejsou.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer nemohl zapsat výstup, který ffmpeg hostitele poslal zpět, proto byl běh zastaven.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "Složku běhu úlohy na hostiteli nelze otevřít.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer nemohl zaznamenat ffmpeg běhu do pracovní složky hostitele, proto byl běh zastaven dřív, než začal.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "Příkaz na hostiteli nedoběhl včas.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "Příkaz na hostiteli vrátil odpověď, kterou Scryer nedokázal přečíst.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "Pod ID, které zaznamenal dřívější běh, stále běží proces a Scryer nemůže potvrdit, že jde o ffmpeg tohoto běhu. Byl ponechán beze změny a na hostiteli se nespustí žádný běh, dokud neskončí.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "ffmpeg dřívějšího běhu na hostiteli stále běží a po pokynu se nezastavil.",
+  "transcoding.refusal.sshHostScratchLow":
+    "Pracovní složka hostitele má méně volného místa, než běh potřebuje. Úloha čeká, dokud se místo neuvolní.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "Během běhu docházelo místo v pracovní složce hostitele, proto byl běh zastaven.",
+  "transcoding.refusal.sshHostRunStalled":
+    "ffmpeg hostitele příliš dlouho nepostoupil, proto byl běh zastaven.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "Hostitel nemohl číst zdroj přes spojení SSH.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "Namapovaný zdroj na hostiteli není stejný soubor, jaký má Scryer, proto byl zdroj čten přes spojení SSH.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "Namapovaný zdroj nelze na hostiteli přečíst, proto byl zdroj čten přes spojení SSH.",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "Tento výsledek byl uložen dříve, než kontroly připravenosti existovaly. Otestujte hostitele znovu.",
   "transcoding.mappings.open": "Mapování úložiště",
   "transcoding.mappings.title": "Mapování úložiště pro {{name}}",
-  "transcoding.mappings.help": "Pokud má tento počítač připojené úložiště médií Scryeru, namapujte každou složku tak, jak ji vidí Scryer, na tutéž složku, jak ji vidí tento počítač. Kódování pak čte soubor tam, místo aby se posílal přes spojení.",
-  "transcoding.mappings.checkHelp": "Před použitím namapovaného souboru počítač ověří, že jde o stejný soubor, jaký má Scryer. Pokud se liší nebo ho nelze přečíst, pošle se soubor přes spojení.",
-  "transcoding.mappings.empty": "Žádná mapování úložiště. Soubory se posílají přes spojení.",
+  "transcoding.mappings.help":
+    "Pokud má tento počítač připojené úložiště médií Scryeru, namapujte každou složku tak, jak ji vidí Scryer, na tutéž složku, jak ji vidí tento počítač. Kódování pak čte soubor tam, místo aby se posílal přes spojení.",
+  "transcoding.mappings.checkHelp":
+    "Před použitím namapovaného souboru počítač ověří, že jde o stejný soubor, jaký má Scryer. Pokud se liší nebo ho nelze přečíst, pošle se soubor přes spojení.",
+  "transcoding.mappings.empty":
+    "Žádná mapování úložiště. Soubory se posílají přes spojení.",
   "transcoding.mappings.add": "Přidat mapování",
   "transcoding.mappings.removeRow": "Odebrat mapování {{row}}",
   "transcoding.mappings.scryerPath": "Cesta ve Scryeru",
   "transcoding.mappings.hostPath": "Cesta na tomto počítači",
   "transcoding.mappings.path": "Cesta",
+  "transcoding.threads.open": "Vlákna CPU",
+  "transcoding.threads.openCount": "Vlákna CPU: {{count}}",
+  "transcoding.threads.title": "Vlákna CPU pro {{name}}",
+  "transcoding.threads.help":
+    "Kolik vláken CPU dává tento počítač kódování pro dekódování, filtry a softwarové kódování. SVT-AV1 nastavuje paralelismus v úrovních, ne ve vláknech, takže u něj je počet přibližný.",
+  "transcoding.threads.olderWorker":
+    "Worker příliš starý na to, aby toto nastavení přečetl, kóduje bez něj.",
+  "transcoding.threads.automatic":
+    "Automaticky: každá část kódování si zvolí sama podle tohoto počítače",
+  "transcoding.threads.count": "Nastavit počet vláken",
+  "transcoding.threads.countLabel": "Vlákna",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Zadejte počet vláken od 1 do {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Zvolte automaticky, nebo zadejte celý počet vláken.",
   "transcoding.sshHosts.title": "SSH hostitelé",
-  "transcoding.sshHosts.help": "Počítač, ke kterému se Scryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",
+  "transcoding.sshHosts.help":
+    "Počítač, ke kterému se Scryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",
   "transcoding.sshHosts.add": "Přidat SSH hostitele",
   "transcoding.sshHosts.edit": "Upravit SSH hostitele",
   "transcoding.sshHosts.empty": "Nejsou přidáni žádní SSH hostitelé.",
-  "transcoding.sshHosts.noProxies": "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
+  "transcoding.sshHosts.noProxies":
+    "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
   "transcoding.sshHosts.openProxies": "Nastavit proxy servery",
   "transcoding.sshHosts.enabledFor": "{{name}} zapnuto",
   "transcoding.sshHosts.through": "Přes {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "proxy, která již neexistuje",
-  "transcoding.sshHosts.proxyMissingHelp": "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",
-  "transcoding.sshHosts.proxyOffHelp": "Proxy tohoto hostitele je vypnutá, takže se hostitel nepoužívá.",
-  "transcoding.sshHosts.dialogHelp": "Scryer se připojuje s uživatelem, klíčem a připnutým klíčem hostitele dané proxy.",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "Proxy tohoto hostitele je vypnutá, takže se hostitel nepoužívá.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer se připojuje s uživatelem, klíčem a připnutým klíčem hostitele dané proxy.",
   "transcoding.sshHosts.proxy": "SSH tunel proxy",
   "transcoding.sshHosts.proxyPlaceholder": "Vyberte proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (vypnuto)",
   "transcoding.sshHosts.proxyHelp": "Zobrazují se jen SSH tunel proxy.",
   "transcoding.sshHosts.ffmpegPath": "Cesta k ffmpeg",
-  "transcoding.sshHosts.ffmpegPathHelp": "Název programu v PATH hostitele, nebo úplná cesta. Pro ffmpeg nechte prázdné.",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Název programu v PATH hostitele, nebo úplná cesta. Pro ffmpeg nechte prázdné.",
   "transcoding.sshHosts.scratchDir": "Pracovní složka",
-  "transcoding.sshHosts.scratchDirHelp": "Složka na hostiteli, do které kódování zapisuje výstup.",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Složka na hostiteli, do které kódování zapisuje výstup.",
   "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
-  "transcoding.sshHosts.removeHelp": "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
+  "transcoding.sshHosts.removeHelp":
+    "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
   "transcoding.sshHosts.test": "Otestovat",
-  "transcoding.sshHosts.capabilitiesHelp": "Co ffmpeg tohoto hostitele nahlásil při posledním testu: sestavení, výpisy a volby enkodérů. Hardware se na SSH hostitelích nezkoumá.",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "Co ffmpeg tohoto hostitele nahlásil při posledním testu: sestavení, výpisy a volby enkodérů. Hardware se na SSH hostitelích nezkoumá.",
   "transcoding.sshHosts.neverTested": "Zatím netestováno.",
-  "transcoding.sshHosts.forwardUnavailable": "Nelze otevřít přesměrování na jeho adrese loopback ({{address}}), proto spouští jen úlohy, jejichž zdroj je na něm namapován. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause": "Jeho SSH server přesměrování odmítl: ověřte, že AllowTcpForwarding tomuto uživateli povoluje vzdálené přesměrování.",
-  "transcoding.sshHosts.lastTestPassed": "Poslední test prošel {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "Poslední test selhal {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "Pracovní složku nebylo možné zkontrolovat.",
+  "transcoding.sshHosts.forwardUnavailable":
+    "Nelze otevřít přesměrování na jeho adrese loopback ({{address}}), proto spouští jen úlohy, jejichž zdroj je na něm namapován. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "Jeho SSH server přesměrování odmítl: ověřte, že AllowTcpForwarding tomuto uživateli povoluje vzdálené přesměrování.",
+  "transcoding.sshHosts.lastTestPassed":
+    "Poslední test prošel {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "Poslední test selhal {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "Pracovní složku nebylo možné zkontrolovat.",
   "transcoding.sshHosts.readiness.title": "Kontroly připravenosti",
   "transcoding.sshHosts.readiness.notChecked": "Nezkontrolováno",
   "transcoding.sshHosts.readiness.connection": "Připojení",
@@ -15205,12 +15415,18 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.readiness.notConnected": "Nepřipojeno",
   "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
   "transcoding.sshHosts.readiness.ffmpegNotFound": "Nenalezeno",
-  "transcoding.sshHosts.readiness.encodersListed": "Uvedené video enkodéry: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed": "Nejsou uvedeny žádné video enkodéry.",
-  "transcoding.sshHosts.readiness.listingsUnread": "Nepřečtené výpisy: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Volné místo v pracovní složce",
-  "transcoding.sshHosts.readiness.scratchSpaceOk": "Volno {{free}}, minimum {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow": "Volno {{free}}, pod minimem {{floor}}",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "Uvedené video enkodéry: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "Nejsou uvedeny žádné video enkodéry.",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "Nepřečtené výpisy: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace":
+    "Volné místo v pracovní složce",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "Volno {{free}}, minimum {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "Volno {{free}}, pod minimem {{floor}}",
   "transcoding.sshHosts.readiness.scratchSpaceUnread": "Nelze přečíst",
 };
 

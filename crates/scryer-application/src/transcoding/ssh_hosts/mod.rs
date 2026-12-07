@@ -56,6 +56,8 @@ pub struct TranscodeSshHost {
     pub is_enabled: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The CPU threads the host gives a pass's software work.
+    pub cpu_threads: crate::transcoding::threads::ExecutorThreads,
 }
 
 /// An SSH host as shown, with the proxy configuration it names.
@@ -412,6 +414,7 @@ impl AppUseCase {
             is_enabled: input.is_enabled,
             created_at: now,
             updated_at: now,
+            cpu_threads: crate::transcoding::threads::ExecutorThreads::Automatic,
         };
         let proxy_assignment = self
             .services

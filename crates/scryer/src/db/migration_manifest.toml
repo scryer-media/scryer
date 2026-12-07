@@ -5104,3 +5104,37 @@ kind = "sql"
 file = "postgres/migrations/0403_transcode_ssh_host_probes.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 416
+description = "transcode executor threads"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0416_transcode_executor_threads.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0416_transcode_executor_threads.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 417
+description = "transcode job failure"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0417_transcode_job_failure.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0417_transcode_job_failure.sql"
+engine = "postgres"
+scope = "all"

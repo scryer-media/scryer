@@ -2990,6 +2990,37 @@ impl MediaFileRepository for MediaFileStore {
         Ok(sources)
     }
 
+    async fn list_media_files_produced_from(
+        &self,
+        title_id: &str,
+        kind: scryer_application::MediaFileSourceKind,
+        source_file_path: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        // The title's rows of this size come from the covering
+        // (title_id, file_path, size_bytes, id) index; each is joined to its
+        // source row by primary key.
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT mf.id, mf.file_path
+               FROM media_files mf
+               JOIN media_file_sources mfs ON mfs.media_file_id = mf.id
+              WHERE mf.title_id = {} AND mf.size_bytes = {}
+                AND mfs.kind = {} AND mfs.file_path = {}
+              ORDER BY mf.id",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::I64(size_bytes),
+                SqlArg::Text(kind.as_str().to_string()),
+                SqlArg::Text(source_file_path.to_string()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("id")?, row.text("file_path")?)))
+        .collect()
+    }
+
     async fn list_media_files_needing_analysis(
         &self,
         library_id: &str,
@@ -3540,6 +3571,17 @@ impl MediaFileRepository for MediaFileStore {
                             "A file replaces only a file kept for the same quality profile.",
                         ));
                     }
+                    // The replacement inherits the replaced file's role, here
+                    // in the swap; it was recorded as additional until now.
+                    let old_role = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT role FROM media_files WHERE id = {}",
+                        &[SqlArg::Text(old_file_id.clone())],
+                    )
+                    .await?
+                    .map(|row| row.text("role"))
+                    .transpose()?
+                    .unwrap_or_else(|| MediaFileRole::Additional.as_str().to_string());
                     let primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         "SELECT old_link.episode_id
@@ -3601,9 +3643,10 @@ impl MediaFileRepository for MediaFileStore {
 
                     let updated = SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "UPDATE media_files SET file_path = {} WHERE id = {}",
+                        "UPDATE media_files SET file_path = {}, role = {} WHERE id = {}",
                         &[
                             SqlArg::Text(replacement_file_path),
+                            SqlArg::Text(old_role),
                             SqlArg::Text(replacement_file_id.clone()),
                         ],
                     )
@@ -4295,7 +4338,11 @@ const DISPLAYED_QUALITY: QualityFacts<'static> = QualityFacts::Ranked {
 /// Each title's displayed quality tier, for `count` bound title ids: its
 /// lowest-quality primary file, or its best additional file when it has no
 /// primary, among the main quality profile's files.
-fn title_quality_summaries_sql(dialect: SqlDialect, facts: QualityFacts<'_>, count: usize) -> String {
+fn title_quality_summaries_sql(
+    dialect: SqlDialect,
+    facts: QualityFacts<'_>,
+    count: usize,
+) -> String {
     let normalized_quality = normalized_quality_expression(facts);
     let quality_rank = quality_rank_expression(facts);
     format!(
@@ -4377,7 +4424,10 @@ pub(crate) enum QualityFacts<'a> {
     /// recorded, kept for tests that compare against it.
     #[cfg(test)]
     Own(&'a str),
-    Ranked { alias: &'a str, source: &'a str },
+    Ranked {
+        alias: &'a str,
+        source: &'a str,
+    },
 }
 
 impl QualityFacts<'_> {
@@ -6336,7 +6386,11 @@ mod tests {
             ),
             (
                 "title quality summaries",
-                title_quality_summaries_sql(SqlDialect::Sqlite, QualityFacts::Own("media_files"), 3),
+                title_quality_summaries_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Own("media_files"),
+                    3,
+                ),
                 title_quality_summaries_sql(SqlDialect::Sqlite, DISPLAYED_QUALITY, 3),
                 3,
             ),
@@ -6481,35 +6535,40 @@ mod tests {
             let services = &services;
             let title_ids = &title_ids;
             async move {
-                let args = title_ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                let args = title_ids
+                    .iter()
+                    .cloned()
+                    .map(SqlArg::Text)
+                    .collect::<Vec<_>>();
                 SqlRuntime::fetch_all(services.datastore().read_exec(), &sql, &args)
                     .await
                     .unwrap()
                     .iter()
-                    .map(|row| {
-                        (
-                            row.text("title_id").unwrap(),
-                            row.opt_text(column).unwrap(),
-                        )
-                    })
+                    .map(|row| (row.text("title_id").unwrap(), row.opt_text(column).unwrap()))
                     .collect::<std::collections::BTreeSet<_>>()
                     .into_iter()
                     .collect::<Vec<_>>()
             }
         };
         let own_display = || {
-            own_columns(title_quality_summaries_sql(
-                SqlDialect::Sqlite,
-                QualityFacts::Own("media_files"),
-                title_ids.len(),
-            ), "quality_tier")
+            own_columns(
+                title_quality_summaries_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Own("media_files"),
+                    title_ids.len(),
+                ),
+                "quality_tier",
+            )
         };
         let own_resolution = || {
-            own_columns(title_movie_media_summaries_sql(
-                SqlDialect::Sqlite,
-                QualityFacts::Own("media_files"),
-                title_ids.len(),
-            ), "resolution")
+            own_columns(
+                title_movie_media_summaries_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Own("media_files"),
+                    title_ids.len(),
+                ),
+                "resolution",
+            )
         };
         let shown = |rows: Vec<(String, String)>| {
             rows.into_iter()
@@ -6646,15 +6705,19 @@ mod tests {
             not_encoded(shown(display_after.clone())),
             not_encoded(shown(display_before.clone()))
         );
-        assert_eq!(not_encoded(shown(display_after)), not_encoded(own_display().await));
+        assert_eq!(
+            not_encoded(shown(display_after)),
+            not_encoded(own_display().await)
+        );
 
         let movie_media_after = movie_media().await;
-        let encoded_media = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
-            rows.iter()
-                .find(|(title_id, ..)| title_id == encoded_title)
-                .cloned()
-                .unwrap()
-        };
+        let encoded_media =
+            |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
+                rows.iter()
+                    .find(|(title_id, ..)| title_id == encoded_title)
+                    .cloned()
+                    .unwrap()
+            };
         let (_, resolution_before, hdr_before, audio_before) = encoded_media(&movie_media_before);
         let (_, resolution_after, hdr_after, audio_after) = encoded_media(&movie_media_after);
         assert_eq!(resolution_before.as_deref(), Some("720P"));

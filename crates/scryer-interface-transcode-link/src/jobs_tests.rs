@@ -39,7 +39,6 @@ impl Drop for Folder {
 
 #[derive(Default)]
 struct Sink {
-    progress: Mutex<Vec<u64>>,
     pieces: Mutex<Vec<TranscodePiece>>,
     refuse_pieces: AtomicBool,
     answer: Mutex<Option<TranscodeRunAnswer>>,
@@ -50,10 +49,6 @@ struct Sink {
 
 #[async_trait]
 impl JobSink for Sink {
-    async fn read_progress(&self, _job_id: &str, done: u64) {
-        self.progress.lock().unwrap().push(done);
-    }
-
     async fn record_piece(
         &self,
         _worker_id: &str,
@@ -247,6 +242,7 @@ fn copy_pass() -> TranscodePass {
         tracks: vec![PlannedTrack::copy(0)],
         attachments: false,
         stream_ids: Default::default(),
+        threads: None,
     }
 }
 
@@ -302,7 +298,6 @@ async fn a_source_cut_short_after_it_was_opened_ends_its_job() {
 async fn reads_carry_their_crc_and_the_crcs_of_whole_units_are_kept() {
     let fixture = Fixture::new("read", 3 * UNIT as usize + 100);
     let handle = fixture.grant();
-    let size = fixture.data.len() as u64;
 
     let source = fixture.source_lease(&handle, 0, 2 * UNIT);
     let (data, crc) = fixture
@@ -343,8 +338,6 @@ async fn reads_carry_their_crc_and_the_crcs_of_whole_units_are_kept() {
             crcs: vec![unit(0), unit(1), None, unit(3)],
         }
     );
-    // Reading to the end reports the whole source read.
-    assert_eq!(fixture.sink.progress.lock().unwrap().last(), Some(&size));
     assert!(
         fixture
             .jobs

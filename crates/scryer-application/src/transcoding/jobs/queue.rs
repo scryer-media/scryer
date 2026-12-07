@@ -14,6 +14,7 @@
 //! [`TranscodeQueue::proofs`], and the next round starts the job with it. A
 //! worker's status takes the proof for its job the same way before it locks.
 
+use super::PHASE_PLACING;
 use crate::transcoding::ssh_hosts::dispatch as ssh_dispatch;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -30,15 +31,16 @@ mod source_watch;
 
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
-    AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
-    SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState,
-    TranscodeLedger, TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode,
-    TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
+    AssemblyMetadata, AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING,
+    PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
+    TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
+    TranscodeSourceMode, TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
 };
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
 use crate::transcoding::storage_mappings::{self, MappedSource};
+use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
@@ -77,6 +79,9 @@ pub struct TranscodeQueue {
     /// Holds each proof read open until a test lets it go.
     #[cfg(test)]
     proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
+    /// Holds each placement, once it has begun, until a test lets it go.
+    #[cfg(test)]
+    placement_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
 }
 
 /// A test's hold on proof reads: each read adds a permit to `entered`, then
@@ -281,6 +286,10 @@ struct QueueState {
     /// subtitle their ffmpeg cannot convert), by job id: the job never goes
     /// back to them.
     cannot_on: HashMap<String, HashSet<String>>,
+    /// Jobs whose joined file is being verified and placed. Placement is
+    /// the point of no return: a cancel or pause does not end such a job,
+    /// which ends placed or failed.
+    placing: HashSet<String>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -312,11 +321,65 @@ struct WorkerInputs {
     depths: Option<Arc<plan::EncoderDepths>>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct ProgressMark {
     at: Instant,
+    /// Encoded media time, in microseconds.
     done: u64,
+    /// Media seconds encoded per second.
     rate: Option<f64>,
+}
+
+/// The rate reading after a report of `encoded_us` at `now`: kept as it is
+/// within [`RATE_INTERVAL`] of the last reading, measured from it after
+/// that, and started again when the encoded time went back (a new run).
+fn next_mark(last: Option<ProgressMark>, now: Instant, encoded_us: u64) -> ProgressMark {
+    match last {
+        Some(mark) if now.duration_since(mark.at) < RATE_INTERVAL => mark,
+        Some(mark) if encoded_us >= mark.done => {
+            let seconds = now.duration_since(mark.at).as_secs_f64();
+            ProgressMark {
+                at: now,
+                done: encoded_us,
+                rate: Some((encoded_us - mark.done) as f64 / 1_000_000.0 / seconds),
+            }
+        }
+        _ => ProgressMark {
+            at: now,
+            done: encoded_us,
+            rate: None,
+        },
+    }
+}
+
+/// A running job's progress in whole seconds of media time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct EncodedProgress {
+    done: i64,
+    total: Option<i64>,
+}
+
+/// The progress of a pass that has encoded `encoded_us` of a source
+/// `duration_us` long. Every run encodes the source from its start, so the
+/// pass's output time is the job's encoded time. The total is the duration
+/// rounded up to a whole second, and the done count stays below it: a pass
+/// that is still running is never shown complete. With no known duration
+/// there is no total, so no fraction.
+fn encoded_progress(encoded_us: u64, duration_us: Option<u64>) -> EncodedProgress {
+    let encoded_s = i64::try_from(encoded_us / 1_000_000).unwrap_or(i64::MAX);
+    match duration_us {
+        Some(duration_us) if duration_us > 0 => {
+            let total = i64::try_from(duration_us.div_ceil(1_000_000)).unwrap_or(i64::MAX);
+            EncodedProgress {
+                done: encoded_s.min(total - 1),
+                total: Some(total),
+            }
+        }
+        _ => EncodedProgress {
+            done: encoded_s,
+            total: None,
+        },
+    }
 }
 
 impl QueueState {
@@ -443,6 +506,8 @@ pub struct TranscodePassEnd {
     /// The stream the guard is about: its container id when the pass named
     /// it by id, else its index.
     pub guard_stream: Option<u32>,
+    /// ffmpeg's exit status, when it exited with one.
+    pub exit_code: Option<i32>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -610,30 +675,76 @@ const NAMED_GUARDS: &[&str] = &[
     scryer_transcode_command::codes::SUBTITLE,
 ];
 
+/// Pass end codes that Activity names on their own for a job that kept
+/// failing: the worker's, and an SSH host run's.
+const NAMED_PASS_ENDS: &[&str] = &[
+    "PASS_FFMPEG_FAILED",
+    "PASS_STALLED",
+    "PASS_UPLOAD_FAILED",
+    "PASS_WORKER_ERROR",
+    "PASS_SOURCE_FAILED",
+    "PASS_SCRATCH_LOW",
+    "PASS_WORKER_PANICKED",
+    crate::transcoding::ssh_hosts::refusal::RUN_STALLED,
+    crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL,
+];
+
 /// The outcome code a run shows: a refused pass shows the builder's guard
-/// code when Activity names it, and the job's reason otherwise.
+/// code, and a job that kept failing the end code of its last pass, when
+/// Activity names it; the job's reason otherwise.
 fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<String> {
-    let guard = (reason == Some(refusal::PASS_REFUSED))
-        .then(|| {
-            facts
-                .iter()
-                .find(|fact| fact.key == refusal::GUARD_FACT)
-                .and_then(|fact| match &fact.value {
-                    crate::RefusalFactValue::Text(value) => {
-                        NAMED_GUARDS.iter().find(|code| value == **code)
-                    }
-                    crate::RefusalFactValue::List(_) => None,
-                })
-        })
-        .flatten();
-    guard
-        .map(|code| code.to_string())
-        .or(reason.map(str::to_string))
+    let named = |key: &str, names: &[&'static str]| {
+        facts
+            .iter()
+            .find(|fact| fact.key == key)
+            .and_then(|fact| match &fact.value {
+                crate::RefusalFactValue::Text(value) => {
+                    names.iter().find(|code| value == **code).copied()
+                }
+                crate::RefusalFactValue::List(_) => None,
+            })
+    };
+    let specific = match reason {
+        Some(refusal::PASS_REFUSED) => named(refusal::GUARD_FACT, NAMED_GUARDS),
+        Some(refusal::PASS_FAILED) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
+        _ => None,
+    };
+    specific.map(str::to_string).or(reason.map(str::to_string))
+}
+
+/// How a pass that fails its job ended, as the job keeps it.
+fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
+    TranscodeJobFailure {
+        pass_end: end.code.clone(),
+        exit_code: end.exit_code,
+    }
 }
 
 /// The pass for a worker.
 fn worker_pass(plan: &super::TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
     plan::resolve(plan, encoder)
+}
+
+/// Give a run's pass the executor's thread count. An executor that does not
+/// read the field runs the pass without it, and the job keeps a note of the
+/// run.
+fn give_threads(
+    pass: &mut TranscodePass,
+    job: &mut TranscodeJob,
+    threads: ExecutorThreads,
+    check_in: Option<&WorkerCheckIn>,
+) {
+    let not_sent = match check_in {
+        Some(check_in) => pass.with_threads(threads, check_in),
+        None => {
+            pass.threads = None;
+            threads.count()
+        }
+    };
+    if let Some(count) = not_sent {
+        debug!(job_id = %job.id, run = job.run, threads = count, "a transcode executor does not read a thread count; the pass runs without it");
+        job.ledger.record_threads_not_sent(job.run, count);
+    }
 }
 
 /// The workers able to run plans of one capability key.
@@ -867,7 +978,19 @@ impl AppUseCase {
             }
             _ => Vec::new(),
         };
-        let plan = plan::compose(&profile, &file.analysis_details, &keep_languages)?;
+        // A file made from another is planned with what its source had, so a
+        // stereo track an earlier encode added is not added again.
+        let produced_from = file
+            .source
+            .as_deref()
+            .and_then(|source| source.analysis.as_ref())
+            .map(|analysis| &analysis.details);
+        let plan = plan::compose_from(
+            &profile,
+            &file.analysis_details,
+            produced_from,
+            &keep_languages,
+        )?;
         let now = Utc::now();
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
@@ -892,6 +1015,7 @@ impl AppUseCase {
             reason: None,
             reason_facts: Vec::new(),
             detail: None,
+            failure: None,
             job_run_id: Some(scryer_domain::Id::new().0),
             queued_by: Some(actor.id.clone()),
             queued_at: now,
@@ -959,6 +1083,7 @@ impl AppUseCase {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
             match state.jobs.get(id) {
+                Some(job) if state.placing.contains(id) => return Err(state_conflict(job)),
                 Some(_) => state.runs.get(id).map(|run| run.id().to_string()),
                 None => {
                     let job = self
@@ -1298,12 +1423,20 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Keep how the pass that fails a job ended with the job; the job's end,
+    /// which follows at once, stores it.
+    fn note_transcode_failure(&self, state: &mut QueueState, job_id: &str, end: &TranscodePassEnd) {
+        if let Some(job) = state.jobs.get_mut(job_id) {
+            job.failure = Some(failure_of(end));
+        }
+    }
+
     /// The cancel hook's work, and the cancel of a job with no run.
     pub(crate) async fn cancel_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
-        if !state.jobs.contains_key(job_id) {
+        if !state.jobs.contains_key(job_id) || state.placing.contains(job_id) {
             return Ok(());
         }
         self.end_transcode_job(
@@ -1765,6 +1898,16 @@ impl AppUseCase {
             .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
     }
 
+    /// Hold every placement at `gate` from now on, once it has begun.
+    #[cfg(test)]
+    pub(crate) fn hold_transcode_placements(&self, gate: Arc<ProofGate>) {
+        *self
+            .transcode_queue()
+            .placement_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
     /// Take the mapped-source choice for a job on a worker, with the queue
     /// lock released. Concurrent callers for the same pair share one read;
     /// the result waits in [`TranscodeQueue::proofs`] for the job's start.
@@ -1846,16 +1989,23 @@ impl AppUseCase {
         plan::note_encoder(&mut job.plan, encoder);
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
+        let mut pass = worker_pass(&job.plan, encoder);
+        give_threads(
+            &mut pass,
+            &mut job,
+            view.worker.cpu_threads,
+            view.worker.check_in.as_ref(),
+        );
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
             source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
             source_size: job.source_size,
-            pass: worker_pass(&job.plan, encoder),
+            pass,
             mapped,
         };
         let job_id = job.id.clone();
-        let source_size = job.source_size;
+        let started = encoded_progress(0, job.plan.duration_us);
         self.store_transcode_job(state, job).await?;
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
@@ -1868,9 +2018,9 @@ impl AppUseCase {
                 activity.source_read = source_read.clone();
                 activity.queue = None;
                 activity.progress = JobRunProgress {
-                    done: Some(0),
-                    total: i64::try_from(source_size).ok(),
-                    unit: Some(JobProgressUnit::Bytes),
+                    done: Some(started.done),
+                    total: started.total,
+                    unit: Some(JobProgressUnit::Seconds),
                     phase: Some(PHASE_ENCODING.to_string()),
                     ..JobRunProgress::default()
                 };
@@ -1893,20 +2043,33 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// The pass a worker runs for a job, from its stored check-in.
+    /// The pass a worker runs for a job, from its stored check-in, with the
+    /// executor's thread setting and the check-in it is given by.
     async fn transcode_pass_for(
         &self,
         worker_id: &str,
         job: &TranscodeJob,
-    ) -> AppResult<Option<TranscodePass>> {
+    ) -> AppResult<Option<(TranscodePass, ExecutorThreads, WorkerCheckIn)>> {
         if let Some(host_id) = ssh_dispatch::host_of(worker_id) {
             let queue = self.transcode_queue();
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
-            return Ok(queue.ssh.check_in(host_id).and_then(|check_in| {
+            let Some((pass, check_in)) = queue.ssh.check_in(host_id).and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
                     .map(|encoder| worker_pass(&job.plan, encoder))
                     .filter(|pass| pass.read_by(&check_in))
-            }));
+                    .map(|pass| (pass, check_in))
+            }) else {
+                return Ok(None);
+            };
+            let threads = self
+                .services
+                .config
+                .transcode_executors
+                .get_ssh_host(host_id)
+                .await?
+                .map(|host| host.cpu_threads)
+                .unwrap_or_default();
+            return Ok(Some((pass, threads, check_in)));
         }
         let Some(worker) = self
             .services
@@ -1917,14 +2080,16 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        Ok(worker.check_in.as_ref().and_then(|check_in| {
+        let threads = worker.cpu_threads;
+        Ok(worker.check_in.and_then(|check_in| {
             let depths = self
                 .transcode_queue()
                 .encoder_depths(worker_id)
                 .unwrap_or_default();
-            plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+            plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
                 .map(|encoder| worker_pass(&job.plan, encoder))
-                .filter(|pass| pass.read_by(check_in))
+                .filter(|pass| pass.read_by(&check_in))
+                .map(|pass| (pass, threads, check_in))
         }))
     }
 
@@ -1941,7 +2106,8 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
-        let Some(pass) = self.transcode_pass_for(worker_id, &job).await? else {
+        let Some((mut pass, threads, check_in)) = self.transcode_pass_for(worker_id, &job).await?
+        else {
             info!(
                 job_id,
                 worker_id,
@@ -1955,6 +2121,7 @@ impl AppUseCase {
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.run += 1;
         let run = job.run;
+        give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         self.store_transcode_job(state, job).await?;
         state.marks.remove(job_id);
@@ -2109,54 +2276,54 @@ impl AppUseCase {
         Ok(true)
     }
 
-    /// How far the worker has read the source of a running job, for its
-    /// progress and speed.
-    pub async fn transcode_job_read_progress(&self, job_id: &str, done: u64) {
+    /// How much media time a worker's running pass has encoded: the output
+    /// timestamp ffmpeg reports for it, in microseconds. A job's progress
+    /// is that time over the source's duration, and its speed is media
+    /// seconds encoded per second. A report for another worker or an older
+    /// run of the job is ignored.
+    pub async fn transcode_job_encoded_progress(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        encoded_us: u64,
+    ) {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(job) = state.jobs.get(job_id) else {
             return;
         };
-        if job.state != TranscodeJobState::Running {
+        if job.state != TranscodeJobState::Running
+            || job.run != run
+            || job.worker_id.as_deref() != Some(worker_id)
+        {
             return;
         }
-        let total = job.source_size;
+        let duration_us = job.plan.duration_us;
         let now = Instant::now();
-        let mark = match state.marks.get(job_id).copied() {
-            Some(mark) if now.duration_since(mark.at) < RATE_INTERVAL => mark,
-            Some(mark) if done >= mark.done => {
-                let seconds = now.duration_since(mark.at).as_secs_f64();
-                ProgressMark {
-                    at: now,
-                    done,
-                    rate: Some((done - mark.done) as f64 / seconds),
-                }
-            }
-            _ => ProgressMark {
-                at: now,
-                done,
-                rate: None,
-            },
-        };
+        let mark = next_mark(state.marks.get(job_id).copied(), now, encoded_us);
         state.marks.insert(job_id.to_string(), mark);
+        let progress = encoded_progress(encoded_us, duration_us);
         let estimated_finish_at = mark
             .rate
             .filter(|rate| *rate > 0.0)
-            .and_then(|rate| {
-                let left = total.saturating_sub(done) as f64 / rate;
+            .zip(duration_us)
+            .and_then(|(rate, total_us)| {
+                let left = total_us.saturating_sub(encoded_us) as f64 / 1_000_000.0 / rate;
                 chrono::Duration::from_std(StdDuration::from_secs_f64(left.min(1e9))).ok()
             })
             .map(|left| Utc::now() + left);
-        if let Some(run) = state.runs.get_mut(job_id) {
-            run.set_progress(JobRunProgress {
-                done: i64::try_from(done.min(total)).ok(),
-                total: i64::try_from(total).ok(),
-                unit: Some(JobProgressUnit::Bytes),
-                rate: mark.rate,
-                estimated_finish_at,
-                phase: Some(PHASE_ENCODING.to_string()),
-            })
-            .await;
+        if let Some(handle) = state.runs.get_mut(job_id) {
+            handle
+                .set_progress(JobRunProgress {
+                    done: Some(progress.done),
+                    total: progress.total,
+                    unit: Some(JobProgressUnit::Seconds),
+                    rate: mark.rate,
+                    estimated_finish_at,
+                    phase: Some(PHASE_ENCODING.to_string()),
+                })
+                .await;
         }
     }
 
@@ -2210,7 +2377,7 @@ impl AppUseCase {
             }
             None => job,
         };
-        let expected = job.plan.attachments;
+        let expected = job.plan.side_attachments();
         if end.outcome == TranscodePassOutcome::Done
             && expected > 0
             && end.attachments != Some(expected)
@@ -2227,6 +2394,7 @@ impl AppUseCase {
                     found.to_string(),
                 ));
             }
+            self.note_transcode_failure(&mut state, job_id, &end);
             self.end_transcode_job(
                 &mut state,
                 job_id,
@@ -2287,6 +2455,7 @@ impl AppUseCase {
                         stream.to_string(),
                     ));
                 }
+                self.note_transcode_failure(&mut state, job_id, &end);
                 self.end_transcode_job(
                     &mut state,
                     job_id,
@@ -2335,15 +2504,23 @@ impl AppUseCase {
                 self.store_transcode_job(&mut state, job).await?;
                 queue.note_failed_pass(worker_id, job_id);
                 if failed_runs >= MAX_RUNS {
+                    let mut facts = vec![
+                        RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
+                        RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
+                    ];
+                    if let Some(exit_code) = end.exit_code {
+                        facts.push(RefusalFact::new(
+                            refusal::EXIT_CODE_FACT,
+                            exit_code.to_string(),
+                        ));
+                    }
+                    self.note_transcode_failure(&mut state, job_id, &end);
                     self.end_transcode_job(
                         &mut state,
                         job_id,
                         TranscodeJobState::Failed,
                         Some(refusal::PASS_FAILED),
-                        vec![
-                            RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
-                            RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
-                        ],
+                        facts,
                         detail,
                         "the transcode kept failing on its worker",
                     )
@@ -2582,6 +2759,19 @@ impl AppUseCase {
     async fn assemble_transcode_job(&self, job_id: &str) -> AppResult<()> {
         let assembler = self.services.config.transcode_assembler.clone();
         let queue = self.transcode_queue();
+        // A join that finished before a restart goes straight on to placement.
+        let joined = queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .is_some_and(|job| {
+                job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
+            });
+        if joined {
+            return self.place_transcode_job(job_id).await;
+        }
         if assembler.available()
             && let Some(scratch) = self.transcode_scratch()
         {
@@ -2688,6 +2878,12 @@ impl AppUseCase {
             let request = AssemblyRequest {
                 job_id: job.id.clone(),
                 video_segments: segments,
+                metadata: (side.is_none() && job.plan.join_reads_source_metadata()).then(|| {
+                    AssemblyMetadata {
+                        source: PathBuf::from(&job.source_path),
+                        attachments: job.plan.attachments > 0,
+                    }
+                }),
                 side,
                 side_tracks: u32::try_from(job.plan.tracks.len()).unwrap_or(u32::MAX),
                 output,
@@ -2711,23 +2907,14 @@ impl AppUseCase {
         match result {
             Ok(file) => {
                 discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
-                job.state = TranscodeJobState::Assembled;
+                // Still open: the joined file is verified and placed next.
                 job.output_size = Some(file.size);
                 job.output_blake3 = Some(file.blake3);
-                job.finished_at = Some(Utc::now());
                 job.reason = None;
                 self.store_transcode_job(&mut state, job).await?;
-                if let Some(run) = state.runs.remove(job_id) {
-                    run.finish(JobRunOutcome::Finished {
-                        summary_text: None,
-                        summary_json: None,
-                        library_scan_progress: None,
-                        status: None,
-                    })
-                    .await?;
-                }
+                drop(state);
                 info!(job_id, "assembled a transcode job");
-                Ok(())
+                self.place_transcode_job(job_id).await
             }
             Err(failure) => {
                 let facts = failure
@@ -2782,6 +2969,98 @@ impl AppUseCase {
             .collect())
     }
 
+    /// Verify a joined job's file and place it in the library. The job stays
+    /// open while it is placed; it ends placed, or failed with the original
+    /// left as it was. A job that ended meanwhile is left as it ended.
+    async fn place_transcode_job(&self, job_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let job = {
+            let mut state = queue.state.lock().await;
+            let Some(job) = state.jobs.get(job_id).cloned().filter(|job| {
+                job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
+            }) else {
+                return Ok(());
+            };
+            state.placing.insert(job_id.to_string());
+            if let Some(run) = state.runs.get_mut(job_id) {
+                run.update_activity(|activity| {
+                    activity.runs_on = JobRunsOn::Scryer;
+                    activity.progress = JobRunProgress {
+                        phase: Some(PHASE_PLACING.to_string()),
+                        ..JobRunProgress::default()
+                    };
+                })
+                .await;
+            }
+            job
+        };
+        #[cfg(test)]
+        {
+            let gate = queue
+                .placement_gate
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .clone();
+            if let Some(gate) = gate {
+                gate.entered.add_permits(1);
+                if let Ok(permit) = gate.release.acquire().await {
+                    permit.forget();
+                }
+            }
+        }
+        let result =
+            super::place::place_transcode_output(self, &super::place::PlacementRequest::of(&job))
+                .await;
+        let mut state = queue.state.lock().await;
+        state.placing.remove(job_id);
+        let Some(mut job) = state
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| job.state == TranscodeJobState::Assembling)
+        else {
+            if let Ok(placed) = &result {
+                warn!(job_id, media_file_id = %placed.media_file_id, "a transcode job ended while its file was placed; the placed file stays");
+            }
+            return Ok(());
+        };
+        match result {
+            Ok(placed) => {
+                if let Some(output) = job.output_path.take() {
+                    remove_scratch_file(self.transcode_scratch(), job_id, &output).await;
+                }
+                job.state = TranscodeJobState::Placed;
+                job.reason = None;
+                job.reason_facts = placed.facts();
+                job.finished_at = Some(Utc::now());
+                self.store_transcode_job(&mut state, job).await?;
+                if let Some(run) = state.runs.remove(job_id) {
+                    run.finish(JobRunOutcome::Finished {
+                        summary_text: None,
+                        summary_json: None,
+                        library_scan_progress: None,
+                        status: None,
+                    })
+                    .await?;
+                }
+                self.transcode_queue().ring();
+                Ok(())
+            }
+            Err(failure) => {
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(failure.code),
+                    failure.facts,
+                    failure.detail.as_deref().and_then(bounded_detail),
+                    failure.message,
+                )
+                .await
+            }
+        }
+    }
+
     /// Delete failed, refused and cancelled jobs past history retention.
     /// Part of housekeeping.
     pub(crate) async fn purge_ended_transcode_jobs(
@@ -2820,6 +3099,177 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_is_encoded_time_over_the_source_duration() {
+        // A source of 1 h 30 min 0.4 s counts to 5401 whole seconds.
+        let duration = Some(5_400_400_000);
+        assert_eq!(
+            encoded_progress(0, duration),
+            EncodedProgress {
+                done: 0,
+                total: Some(5401)
+            }
+        );
+        assert_eq!(
+            encoded_progress(754_999_999, duration),
+            EncodedProgress {
+                done: 754,
+                total: Some(5401)
+            }
+        );
+        // The pass has written the whole duration but not ended: never
+        // complete until it does.
+        assert_eq!(
+            encoded_progress(5_400_400_000, duration),
+            EncodedProgress {
+                done: 5400,
+                total: Some(5401)
+            }
+        );
+        // A late timestamp past the analysed duration stays below the total.
+        assert_eq!(
+            encoded_progress(9_000_000_000, duration),
+            EncodedProgress {
+                done: 5400,
+                total: Some(5401)
+            }
+        );
+        // A source shorter than a second.
+        assert_eq!(
+            encoded_progress(400_000, Some(400_000)),
+            EncodedProgress {
+                done: 0,
+                total: Some(1)
+            }
+        );
+    }
+
+    #[test]
+    fn progress_with_no_known_duration_has_no_total() {
+        assert_eq!(
+            encoded_progress(61_500_000, None),
+            EncodedProgress {
+                done: 61,
+                total: None
+            }
+        );
+        assert_eq!(
+            encoded_progress(61_500_000, Some(0)),
+            EncodedProgress {
+                done: 61,
+                total: None
+            }
+        );
+    }
+
+    #[test]
+    fn reading_the_end_of_the_source_early_leaves_progress_early() {
+        // ffmpeg seeks to the end of the source to read its index while it
+        // has encoded 12 s of a 2 h source. Progress is made of the encoded
+        // time the worker reports, so the read position does not move it.
+        let progress = encoded_progress(12_250_000, Some(7_200_000_000));
+        assert_eq!(
+            progress,
+            EncodedProgress {
+                done: 12,
+                total: Some(7200)
+            }
+        );
+    }
+
+    #[test]
+    fn the_rate_is_media_seconds_per_second_and_restarts_with_a_run() {
+        let start = Instant::now();
+        let first = next_mark(None, start, 0);
+        assert_eq!(
+            first,
+            ProgressMark {
+                at: start,
+                done: 0,
+                rate: None
+            }
+        );
+        // Within the interval the reading stands.
+        let soon = start + RATE_INTERVAL / 2;
+        assert_eq!(next_mark(Some(first), soon, 3_000_000), first);
+        // 60 s of media in 40 s of wall time is 1.5 seconds per second.
+        let later = start + StdDuration::from_secs(40);
+        let second = next_mark(Some(first), later, 60_000_000);
+        assert_eq!(
+            second,
+            ProgressMark {
+                at: later,
+                done: 60_000_000,
+                rate: Some(1.5)
+            }
+        );
+        // A new run starts from the source's start again: no rate yet.
+        let after = later + StdDuration::from_secs(40);
+        assert_eq!(
+            next_mark(Some(second), after, 1_000_000),
+            ProgressMark {
+                at: after,
+                done: 1_000_000,
+                rate: None
+            }
+        );
+    }
+
+    #[test]
+    fn every_named_pass_end_is_a_code_a_pass_can_fail_with() {
+        use scryer_transcode_link::messages::PassEnd;
+        let worker_ends: Vec<&str> = PassEnd::ALL.iter().map(|end| end.code()).collect();
+        for code in NAMED_PASS_ENDS {
+            assert!(
+                worker_ends.contains(code)
+                    || crate::transcoding::ssh_hosts::refusal::ALL.contains(code),
+                "{code}"
+            );
+            assert!(
+                ![
+                    "PASS_DONE",
+                    "PASS_REFUSED",
+                    "PASS_CANCELLED",
+                    "PASS_NOT_HELD"
+                ]
+                .contains(code),
+                "{code} does not fail a job"
+            );
+        }
+    }
+
+    #[test]
+    fn a_job_that_kept_failing_shows_how_its_last_pass_ended() {
+        let facts = |end: &str| {
+            vec![
+                RefusalFact::new(refusal::PASS_END_FACT, end),
+                RefusalFact::new(refusal::MAX_RUNS_FACT, "3"),
+            ]
+        };
+        assert_eq!(
+            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_STALLED")).as_deref(),
+            Some("PASS_STALLED")
+        );
+        assert_eq!(
+            run_outcome_reason(
+                Some(refusal::PASS_FAILED),
+                &facts(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
+            )
+            .as_deref(),
+            Some(crate::transcoding::ssh_hosts::refusal::RUN_SCRATCH_FULL)
+        );
+        // An end Activity does not name, a newer worker's, shows the reason.
+        assert_eq!(
+            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_SOMETHING_NEW")).as_deref(),
+            Some(refusal::PASS_FAILED)
+        );
+        // Another reason's pass end is not taken for it.
+        assert_eq!(
+            run_outcome_reason(Some(refusal::ATTACHMENTS_LOST), &facts("PASS_STALLED")).as_deref(),
+            Some(refusal::ATTACHMENTS_LOST)
+        );
+    }
 
     #[test]
     fn the_worker_idle_longest_is_chosen_and_a_never_used_one_first() {

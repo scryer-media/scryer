@@ -23,7 +23,7 @@ use crate::transcode_profiles::{
 use crate::transcoding::workers::WorkerCheckIn;
 use crate::transcoding::workers::capabilities::WorkerFfmpegCapabilities;
 use crate::{AppError, AppResult, RefusalFact};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A source container a pass reads, by the demuxer it pins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +152,18 @@ impl PlannedEncoder {
 
     pub fn is_nvenc(self) -> bool {
         matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
+    }
+
+    /// Whether the encoder keeps a maximum bit rate, with or without a
+    /// rate-control buffer: x265 by its VBV, SVT-AV1 as a capped rate
+    /// factor (it has no buffer for one), libaom in constrained quality mode
+    /// and NVENC by its maximum rate.
+    pub fn keeps_rate_cap(self, buffer: bool) -> bool {
+        match self {
+            Self::X265 | Self::Aom => true,
+            Self::SvtAv1 => !buffer,
+            encoder => encoder.is_nvenc(),
+        }
     }
 
     pub fn format(self) -> TranscodeVideoFormat {
@@ -335,9 +347,23 @@ pub struct PlannedVideo {
     /// The source video's bit depth, when the analysis read it.
     #[serde(default)]
     pub source_bit_depth: Option<u8>,
-    /// The source picture's width or height is odd; x265 cannot encode it.
+    /// The source picture's width or height is odd. x265 cannot encode
+    /// that, so a pass with x265 pads it to an even size.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub odd_size: bool,
+    /// The Expert profile's maximum bit rate; only an encoder that keeps it
+    /// is chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_cap: Option<PlannedRateCap>,
+}
+
+/// A maximum bit rate and the buffer it is kept over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedRateCap {
+    pub max_kbps: u32,
+    /// None: the encoder's own buffer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buffer_kbits: Option<u32>,
 }
 
 /// The bit depth a pass encodes at.
@@ -361,6 +387,11 @@ pub enum PlannedTrack {
         /// as SRT.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subtitle: Option<PlannedSubtitle>,
+        /// The default flag the output sets, when the track order moved the
+        /// source's default audio track off the first audio place. None:
+        /// the source's flag.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
     },
     Opus {
         stream: u32,
@@ -370,6 +401,11 @@ pub enum PlannedTrack {
         /// title and is not the default.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         added: bool,
+        /// The default flag the output sets, when the track order moved the
+        /// source's default audio track off the first audio place. None:
+        /// the source's flag.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
     },
 }
 
@@ -379,6 +415,7 @@ impl PlannedTrack {
         Self::Copy {
             stream,
             subtitle: None,
+            default: None,
         }
     }
 
@@ -387,6 +424,22 @@ impl PlannedTrack {
         match self {
             Self::Copy { stream, .. } | Self::Opus { stream, .. } => *stream,
         }
+    }
+
+    fn default_flag(&self) -> Option<bool> {
+        match self {
+            Self::Copy { default, .. } | Self::Opus { default, .. } => *default,
+        }
+    }
+
+    fn set_default(&mut self, flag: bool) {
+        match self {
+            Self::Copy { default, .. } | Self::Opus { default, .. } => *default = Some(flag),
+        }
+    }
+
+    fn is_added(&self) -> bool {
+        matches!(self, Self::Opus { added: true, .. })
     }
 }
 
@@ -441,6 +494,43 @@ pub struct TranscodePlan {
     /// What the output will not carry from the source; none stops the job.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notices: Vec<PlanNotice>,
+    /// The time a run encodes, in microseconds: the source's duration from
+    /// its analysis. A job's progress is the encoded time over it; with no
+    /// known duration the progress has no total.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_us: Option<u64>,
+}
+
+/// The source duration a plan's progress is measured against, in
+/// microseconds: the analysed duration when it is finite and positive.
+fn duration_us(source: &AnalysisDetails) -> Option<u64> {
+    source
+        .duration_seconds
+        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
+        .map(|seconds| (seconds * 1_000_000.0).round().min(u64::MAX as f64) as u64)
+        .filter(|us| *us > 0)
+}
+
+impl TranscodePlan {
+    /// The attachments a pass's side stream carries: the source's, when
+    /// the pass writes a side stream. With no track beside the video there
+    /// is none, and the join takes them from the Matroska source itself.
+    pub fn side_attachments(&self) -> u32 {
+        if self.tracks.is_empty() {
+            0
+        } else {
+            self.attachments
+        }
+    }
+
+    /// Whether the join reads the source's header for the chapters and
+    /// attachments: a Matroska source whose pass writes no side stream.
+    /// FFmpeg cannot write a side stream with no track to carry them.
+    pub fn join_reads_source_metadata(&self) -> bool {
+        self.tracks.is_empty()
+            && self.video.is_some()
+            && self.source_format == PlannedSourceFormat::Matroska
+    }
 }
 
 /// The video encode of a pass, its encoder chosen.
@@ -464,6 +554,13 @@ pub struct PassVideo {
     /// streams; `None` leaves the worker to find the main video.
     #[serde(default)]
     pub stream: Option<u32>,
+    /// The maximum bit rate, with the buffer the encoder keeps it over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_cap: Option<PlannedRateCap>,
+    /// Pad an odd-sized picture to an even size before the encoder (x265);
+    /// the output gains one row or column.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pad_even: bool,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -482,6 +579,10 @@ pub struct TranscodePass {
     /// The plan's [`TranscodePlan::stream_ids`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stream_ids: BTreeMap<u32, u32>,
+    /// The CPU threads the executor gives the pass's software work; `None`
+    /// leaves the choice to each library there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threads: Option<u16>,
 }
 
 impl TranscodePass {
@@ -515,6 +616,13 @@ impl TranscodePass {
             .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
         if added {
             used.push(fields::TITLE);
+        }
+        if added
+            || self
+                .tracks
+                .iter()
+                .any(|track| track.default_flag().is_some())
+        {
             used.push(fields::DEFAULT);
         }
         let subtitles = self.tracks.iter().any(|track| {
@@ -529,7 +637,43 @@ impl TranscodePass {
         if subtitles {
             used.push(fields::SUBTITLE);
         }
+        if self.threads.is_some() {
+            used.push(fields::THREADS);
+        }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.rate_cap.is_some())
+        {
+            used.push(fields::RATE_CAP);
+        }
+        if self.video.as_ref().is_some_and(|video| video.pad_even) {
+            used.push(fields::PAD_EVEN);
+        }
         used
+    }
+
+    /// Give the pass the executor's thread count, when the executor reads
+    /// it. Returns the count left out because the executor does not: the
+    /// pass then runs without it.
+    pub fn with_threads(
+        &mut self,
+        threads: crate::transcoding::threads::ExecutorThreads,
+        check_in: &WorkerCheckIn,
+    ) -> Option<u16> {
+        use scryer_transcode_command::fields;
+        let count = threads.count()?;
+        if check_in
+            .pass_fields
+            .iter()
+            .any(|read| read == fields::THREADS)
+        {
+            self.threads = Some(count);
+            None
+        } else {
+            self.threads = None;
+            Some(count)
+        }
     }
 
     /// Whether a worker with this check-in reads every field the pass sets.
@@ -557,6 +701,20 @@ fn unsupported(setting: &str) -> AppError {
 pub fn compose(
     profile: &TranscodeProfile,
     source: &AnalysisDetails,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
+    compose_from(profile, source, None, keep_languages)
+}
+
+/// [`compose`] for a file Scryer knows the provenance of: `produced_from`
+/// is the analysis of the file it was made from, as its source snapshot
+/// keeps it. A stereo track an earlier encode added is then known by what
+/// the file has and its source did not, even when the file's own analysis
+/// leaves its channel count out.
+pub fn compose_from(
+    profile: &TranscodeProfile,
+    source: &AnalysisDetails,
+    produced_from: Option<&AnalysisDetails>,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
     if profile.encoder != TranscodeEncoder::RemoteWorker {
@@ -623,24 +781,33 @@ pub fn compose(
             StreamKind::Subtitle => tracks.push(PlannedTrack::Copy {
                 stream: index,
                 subtitle: Some(plan_subtitle(index, stream)?),
+                default: None,
             }),
             StreamKind::Audio => {}
         }
     }
-    plan_audio(profile.audio.as_ref(), source, keep_languages, &mut tracks)?;
-    // The side stream keeps the source's track order; a track made from
-    // another (the added stereo track) follows the one it is made from.
-    tracks.sort_by_key(PlannedTrack::stream);
+    let added_before = produced_from
+        .map(|from| added_stereo_languages(source, from))
+        .unwrap_or_default();
+    plan_audio(
+        profile.audio.as_ref(),
+        source,
+        keep_languages,
+        &added_before,
+        &mut tracks,
+    )?;
+    order_tracks(&mut tracks, source, profile.audio.as_ref(), keep_languages);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
             "The media file has no stream a transcode can write.",
         ));
     }
-    if attachments > 0 && tracks.is_empty() {
+    if attachments > 0 && tracks.is_empty() && source_format != PlannedSourceFormat::Matroska {
         // Attachments travel in the side stream, which a pass writes only
-        // when it has a track beside the video; the pass builder refuses
-        // the pass otherwise.
+        // when it has a track beside the video. With none, the join reads
+        // them from the source's own header, which only a Matroska source
+        // has; the pass builder refuses the pass otherwise.
         return Err(AppError::validation_refused_with_facts(
             refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
             "The media file has attachments but no audio or subtitle track to carry them beside the video.",
@@ -664,7 +831,69 @@ pub fn compose(
         attachments,
         stream_ids,
         notices,
+        duration_us: duration_us(source),
     })
+}
+
+/// Put the side tracks in the output's order, which no pass changes: other
+/// video (cover art) first, then audio, then subtitles, each in the
+/// source's order. Audio kept by language follows the order of the
+/// languages kept (the original first), and an added stereo track follows
+/// the track it is made from. When that order leaves the source's default
+/// audio track off the first audio place, the first audio track becomes the
+/// default and no other audio track is.
+fn order_tracks(
+    tracks: &mut [PlannedTrack],
+    source: &AnalysisDetails,
+    audio: Option<&TranscodeAudio>,
+    keep_languages: &[String],
+) {
+    let detail = |track: &PlannedTrack| {
+        usize::try_from(track.stream())
+            .ok()
+            .and_then(|index| source.streams.get(index))
+    };
+    let by_language = audio
+        .is_some_and(|audio| audio.languages == TranscodeAudioLanguages::OriginalAndUser)
+        && !keep_languages.is_empty();
+    let rank = |track: &PlannedTrack| {
+        let stream = detail(track);
+        let group = match stream.map(|stream| &stream.kind) {
+            Some(StreamKind::Audio) => 1,
+            Some(StreamKind::Subtitle) => 2,
+            _ => 0,
+        };
+        let language = match stream {
+            Some(stream) if by_language && group == 1 => audio_language(stream)
+                .and_then(|code| keep_languages.iter().position(|kept| *kept == code))
+                .unwrap_or(keep_languages.len()),
+            _ => 0,
+        };
+        (group, language, track.stream(), track.is_added())
+    };
+    tracks.sort_by_key(rank);
+
+    let is_default = |track: &PlannedTrack| detail(track).is_some_and(StreamDetail::is_default);
+    let audio_tracks: Vec<usize> = (0..tracks.len())
+        .filter(|at| {
+            !tracks[*at].is_added()
+                && detail(&tracks[*at]).is_some_and(|stream| stream.kind == StreamKind::Audio)
+        })
+        .collect();
+    let Some(&first) = audio_tracks.first() else {
+        return;
+    };
+    // Only a default past the first audio place needs moving; with none,
+    // players take the first audio track.
+    if !audio_tracks[1..].iter().any(|at| is_default(&tracks[*at])) {
+        return;
+    }
+    tracks[first].set_default(true);
+    for at in &audio_tracks[1..] {
+        if is_default(&tracks[*at]) {
+            tracks[*at].set_default(false);
+        }
+    }
 }
 
 /// What an encode of `stream` will not carry from it. Copying the video
@@ -904,6 +1133,7 @@ fn plan_video(
         bit_depth,
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
+        rate_cap: None,
     };
     if settings.rav1e.is_some() {
         return Err(unsupported("video.rav1e"));
@@ -927,19 +1157,6 @@ fn plan_video(
                 }
                 _ => {}
             }
-        }
-        if pinned == Some(PlannedEncoder::X265) && planned.odd_size {
-            let mut facts = vec![RefusalFact::new(
-                refusal::SETTING_FACT,
-                "video.ffmpeg.encoder",
-            )];
-            facts.extend(width.map(|w| RefusalFact::new(refusal::WIDTH_FACT, w.to_string())));
-            facts.extend(height.map(|h| RefusalFact::new(refusal::HEIGHT_FACT, h.to_string())));
-            return Err(AppError::validation_refused_with_facts(
-                refusal::SETTING_UNSUPPORTED,
-                "x265 cannot encode a picture with an odd width or height.",
-                facts,
-            ));
         }
         planned.pinned_encoder = pinned;
         if let Some(crf) = ffmpeg.crf {
@@ -971,6 +1188,15 @@ fn plan_video(
             planned.film_grain = Some(grain);
         }
         planned.key_interval = ffmpeg.keyframe_interval;
+        planned.rate_cap = ffmpeg.max_bitrate_kbps.map(|max_kbps| PlannedRateCap {
+            max_kbps,
+            buffer_kbits: ffmpeg.buffer_kbits,
+        });
+        if let Some(cap) = planned.rate_cap
+            && pinned.is_some_and(|encoder| !encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
+        {
+            return Err(unsupported("video.ffmpeg.maxBitrateKbps"));
+        }
         for (set, name) in [
             (ffmpeg.tune.is_some(), "video.ffmpeg.tune"),
             (ffmpeg.pixel_format.is_some(), "video.ffmpeg.pixelFormat"),
@@ -1165,6 +1391,7 @@ fn plan_audio(
     settings: Option<&TranscodeAudio>,
     source: &AnalysisDetails,
     keep_languages: &[String],
+    added_before: &BTreeSet<Option<String>>,
     tracks: &mut Vec<PlannedTrack>,
 ) -> AppResult<()> {
     let mut audio: Vec<(u32, &StreamDetail)> = source
@@ -1253,6 +1480,7 @@ fn plan_audio(
             channels,
             bits_per_second,
             added: false,
+            default: None,
         }
     };
     match settings.action {
@@ -1269,7 +1497,9 @@ fn plan_audio(
         }
         TranscodeAudioAction::AddStereoTrack => {
             tracks.extend(audio.iter().map(|(stream, _)| PlannedTrack::copy(*stream)));
-            if let Some((stream, detail)) = stereo_source(&audio) {
+            if let Some((stream, detail)) = stereo_source(&audio)
+                .filter(|(_, detail)| !added_before.contains(&audio_language(detail)))
+            {
                 let mut stereo = opus(stream, detail, TranscodeAudioChannels::Stereo);
                 if let PlannedTrack::Opus { added, .. } = &mut stereo {
                     *added = true;
@@ -1327,6 +1557,35 @@ fn stereo_source<'a>(audio: &[(u32, &'a StreamDetail)]) -> Option<(u32, &'a Stre
             && audio_language(other) == language
     });
     (!has_stereo).then_some((stream, detail))
+}
+
+/// The languages, by their normalised code (`None` for none), in which
+/// `file` has a stereo track an encode added: more Opus tracks of two
+/// channels or fewer, or of an unknown count, than the file it was produced
+/// from had in that language. Decided from stream facts alone; a track's
+/// title is never read.
+fn added_stereo_languages(
+    file: &AnalysisDetails,
+    produced_from: &AnalysisDetails,
+) -> BTreeSet<Option<String>> {
+    let small_opus = |analysis: &AnalysisDetails| {
+        let mut by_language: BTreeMap<Option<String>, usize> = BTreeMap::new();
+        for stream in analysis
+            .streams
+            .iter()
+            .filter(|stream| stream.kind == StreamKind::Audio && is_opus(stream))
+            .filter(|stream| channel_count(stream).is_none_or(|channels| channels <= 2))
+        {
+            *by_language.entry(audio_language(stream)).or_default() += 1;
+        }
+        by_language
+    };
+    let before = small_opus(produced_from);
+    small_opus(file)
+        .into_iter()
+        .filter(|(language, count)| *count > before.get(language).copied().unwrap_or(0))
+        .map(|(language, _)| language)
+        .collect()
 }
 
 /// Encoders a worker can run, as its check-in reports them.
@@ -1421,13 +1680,26 @@ pub fn choose_encoder(
                 _ => true,
             }
     };
+    // x265 takes an odd-sized picture only padded, which a worker that
+    // does not read the pad field would not do.
+    let pads = |encoder: PlannedEncoder| {
+        !(video.odd_size && encoder == PlannedEncoder::X265)
+            || check_in
+                .pass_fields
+                .iter()
+                .any(|field| field == scryer_transcode_command::fields::PAD_EVEN)
+    };
     if let Some(pinned) = video.pinned_encoder {
-        return (worker_offers(check_in, pinned) && depth_fits(pinned)).then_some(Some(pinned));
+        return (worker_offers(check_in, pinned) && depth_fits(pinned) && pads(pinned))
+            .then_some(Some(pinned));
     }
     let wanted = |encoder: &PlannedEncoder| {
         encoder.format() == video.format
             && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
-            && !(video.odd_size && *encoder == PlannedEncoder::X265)
+            && video
+                .rate_cap
+                .is_none_or(|cap| encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
+            && pads(*encoder)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
     };
@@ -1471,13 +1743,27 @@ pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> Transco
                 .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
             bit_depth: video.bit_depth,
             stream: Some(video.stream),
+            rate_cap: video.rate_cap.map(|cap| PlannedRateCap {
+                buffer_kbits: cap.buffer_kbits.or_else(|| {
+                    // x265 keeps a maximum only over a buffer.
+                    (encoder == PlannedEncoder::X265).then(|| {
+                        cap.max_kbps
+                            .saturating_mul(2)
+                            .min(crate::transcode_profiles::MAX_RATE_BUFFER_KBITS)
+                    })
+                }),
+                ..cap
+            }),
+            pad_even: video.odd_size && encoder == PlannedEncoder::X265,
         });
     TranscodePass {
         source_format: plan.source_format,
         video,
         tracks: plan.tracks.clone(),
-        attachments: plan.attachments > 0,
+        attachments: plan.side_attachments() > 0,
         stream_ids: plan.stream_ids.clone(),
+        // The executor's thread setting is added where the pass is given.
+        threads: None,
     }
 }
 
@@ -1779,6 +2065,7 @@ mod tests {
                 attachments: 0,
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
+                duration_us: None,
             },
             Some(PlannedEncoder::SvtAv1),
         );
@@ -1865,6 +2152,7 @@ mod tests {
             attachments: 0,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
+            duration_us: None,
         };
         let check_in = check_in_offering(&["libsvtav1"], &["av1_nvenc"]);
         // The hardware encoder lists only 8 bits, so the software one runs it.
@@ -1924,12 +2212,25 @@ mod tests {
         };
         assert!(pass.read_by(&newer));
 
-        // With no track beside the video there is no side stream to carry
-        // them, which the pass builder refuses.
+        assert_eq!(plan.side_attachments(), 1);
+        assert!(!plan.join_reads_source_metadata());
+
+        // With no track beside the video there is no side stream: the join
+        // reads a Matroska source's own header for them instead.
         let mut video_only = source(vec![video_stream(Some(10))]);
         video_only.attachments = vec![attachment];
         let mut no_audio = profile.clone();
         no_audio.audio = None;
+        let plan = compose(&no_audio, &video_only, &[]).unwrap();
+        assert_eq!(plan.attachments, 1);
+        assert_eq!(plan.side_attachments(), 0);
+        assert!(plan.join_reads_source_metadata());
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(!pass.attachments);
+        assert!(pass.tracks.is_empty());
+
+        // Any other container has no header the join reads: refused.
+        video_only.container_format = Some("avi".into());
         let error = compose(&no_audio, &video_only, &[]).unwrap_err();
         assert_eq!(
             error.validation_reason(),
@@ -1969,13 +2270,27 @@ mod tests {
     }
 
     fn stereo_plan(audio: Vec<StreamDetail>) -> Vec<PlannedTrack> {
+        stereo_plan_from(audio, None)
+    }
+
+    /// The plan for a file with `audio`, made from a file with
+    /// `produced_from` when that is known.
+    fn stereo_plan_from(
+        audio: Vec<StreamDetail>,
+        produced_from: Option<Vec<StreamDetail>>,
+    ) -> Vec<PlannedTrack> {
         let mut settings = crate::transcode_profiles::tests::simple_audio();
         settings.action = TranscodeAudioAction::AddStereoTrack;
-        let mut streams = vec![video_stream(Some(10))];
-        streams.extend(audio);
-        compose(
+        let with_video = |audio: Vec<StreamDetail>| {
+            let mut streams = vec![video_stream(Some(10))];
+            streams.extend(audio);
+            source(streams)
+        };
+        let produced_from = produced_from.map(with_video);
+        compose_from(
             &profile(intermediate_video(), settings),
-            &source(streams),
+            &with_video(audio),
+            produced_from.as_ref(),
             &[],
         )
         .unwrap()
@@ -2116,6 +2431,7 @@ mod tests {
             bit_depth: PlannedBitDepth::Source,
             source_bit_depth: None,
             odd_size: false,
+            rate_cap: None,
         };
         let rate = |source| bitrate_for(&video(source), PlannedEncoder::HevcVaapi, 1);
         // A low-rate source is not given more than it has.
@@ -2127,7 +2443,7 @@ mod tests {
     }
 
     #[test]
-    fn side_tracks_keep_the_source_order() {
+    fn side_tracks_are_video_then_audio_then_subtitles() {
         let subtitle = StreamDetail {
             kind: StreamKind::Subtitle,
             codec: Some("subrip".into()),
@@ -2154,7 +2470,80 @@ mod tests {
             .collect();
         assert_eq!(
             order,
-            vec![(1, false), (1, true), (2, false), (3, false), (4, false)]
+            vec![(1, false), (1, true), (3, false), (2, false), (4, false)]
+        );
+    }
+
+    #[test]
+    fn audio_follows_the_kept_languages_and_the_first_is_the_default() {
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        settings.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let mut french = audio_track("fre", 6);
+        french.metadata.disposition.default = Some(true);
+        let mut cover = video_stream(Some(8));
+        cover.codec = Some("mjpeg".into());
+        cover.metadata.disposition.attached_picture = Some(true);
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![
+                video_stream(Some(10)),
+                french,
+                audio_track("eng", 6),
+                cover,
+            ]),
+            &["eng".to_string(), "fra".to_string()],
+        )
+        .unwrap();
+        // Cover art, then English (kept first), then French with the stereo
+        // track made from it, the source's default.
+        let order: Vec<(u32, bool, Option<bool>)> = plan
+            .tracks
+            .iter()
+            .map(|track| (track.stream(), track.is_added(), track.default_flag()))
+            .collect();
+        assert_eq!(
+            order,
+            vec![
+                (3, false, None),
+                (2, false, Some(true)),
+                (1, false, Some(false)),
+                (1, true, None),
+            ]
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(
+            pass.fields_used()
+                .contains(&scryer_transcode_command::fields::DEFAULT)
+        );
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        let defaults: Vec<scryer_transcode_command::DefaultFlag> = spec
+            .tracks
+            .iter()
+            .map(|track| match track {
+                scryer_transcode_command::SideTrack::Copy { default, .. }
+                | scryer_transcode_command::SideTrack::Opus { default, .. } => *default,
+                _ => unreachable!(),
+            })
+            .collect();
+        use scryer_transcode_command::DefaultFlag::{Keep, Off, On};
+        assert_eq!(defaults, vec![Keep, On, Off, Off]);
+
+        // Kept in the source's order with its default first, nothing is set.
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.languages = TranscodeAudioLanguages::All;
+        let mut english = audio_track("eng", 2);
+        english.metadata.disposition.default = Some(true);
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![video_stream(Some(10)), english, audio_track("fre", 2)]),
+            &[],
+        )
+        .unwrap();
+        assert!(
+            plan.tracks
+                .iter()
+                .all(|track| track.default_flag().is_none())
         );
     }
 
@@ -2169,6 +2558,58 @@ mod tests {
         stereo.codec = Some("opus".into());
         stereo.channels = Some(2);
         assert!(stereo_added(&stereo_plan(vec![main, stereo])).is_empty());
+    }
+
+    #[test]
+    fn a_stereo_track_an_earlier_encode_added_is_known_by_provenance() {
+        let main = audio_track("eng", 6);
+        // The added track as an analysis that left its channel count out
+        // reads it: stream facts alone cannot say it is stereo.
+        let mut added = audio_track("eng", 2);
+        added.codec = Some("opus".into());
+        added.channels = None;
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![main.clone(), added.clone()])),
+            vec![(1, 2)],
+            "without provenance the track is not known for stereo"
+        );
+        // Its source had only the surround track: the Opus track is the
+        // one an encode added, and no other is added.
+        assert!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), added.clone()],
+                Some(vec![main.clone()])
+            ))
+            .is_empty()
+        );
+        // An Opus track the source already had was not added by an encode.
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), added.clone()],
+                Some(vec![main.clone(), added.clone()])
+            )),
+            vec![(1, 2)]
+        );
+        // One added in another language says nothing about this one.
+        let mut other = added.clone();
+        other.language = Some("fre".into());
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), other],
+                Some(vec![main.clone()])
+            )),
+            vec![(1, 2)]
+        );
+        // A track's title plays no part.
+        let mut titled = added.clone();
+        titled.name = Some("Stereo".into());
+        assert_eq!(
+            stereo_added(&stereo_plan_from(
+                vec![main.clone(), titled],
+                Some(vec![main.clone(), added])
+            )),
+            vec![(1, 2)]
+        );
     }
 
     #[test]
@@ -2239,6 +2680,7 @@ mod tests {
                 PlannedTrack::Copy {
                     stream,
                     subtitle: Some(subtitle),
+                    ..
                 } => Some((*stream, subtitle.action)),
                 _ => None,
             })
@@ -2327,7 +2769,8 @@ mod tests {
     }
 
     #[test]
-    fn x265_is_never_chosen_for_an_odd_sized_picture() {
+    fn x265_pads_an_odd_sized_picture_for_a_worker_that_reads_the_pad() {
+        use scryer_transcode_command::fields;
         let mut odd = video_stream(Some(10));
         odd.width = Some(1919);
         let mut hevc = intermediate_video();
@@ -2341,24 +2784,129 @@ mod tests {
         )
         .unwrap();
         assert!(plan.video.as_ref().unwrap().odd_size);
-        let check_in = check_in_offering(&["libx265"], &[]);
-        assert_eq!(choose_encoder(&plan, &check_in, None), None);
+        // A worker that does not read the pad field is not given x265.
+        let older = check_in_offering(&["libx265"], &[]);
+        assert_eq!(choose_encoder(&plan, &older, None), None);
+        let mut newer = older.clone();
+        newer.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        assert_eq!(
+            choose_encoder(&plan, &newer, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        assert!(pass.video.as_ref().unwrap().pad_even);
+        assert!(pass.fields_used().contains(&fields::PAD_EVEN));
+        assert!(!pass.read_by(&older));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        assert!(spec.video.as_ref().unwrap().pad_even);
 
-        // Pinned, it is refused with the size.
+        // Pinned, it is planned, and chosen only where the pad is read.
         let mut pinned = hevc;
         pinned.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
             encoder: Some("libx265".into()),
             ..Default::default()
         });
-        let error = compose(
-            &profile(pinned, audio),
+        let plan = compose(
+            &profile(pinned, audio.clone()),
             &source(vec![odd, audio_stream(None)]),
             &[],
         )
-        .unwrap_err();
-        let (reason, facts) = refused_setting(error);
-        assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
-        assert!(facts.iter().any(|fact| fact.contains("1919")), "{facts:?}");
+        .unwrap();
+        assert_eq!(choose_encoder(&plan, &older, None), None);
+        assert_eq!(
+            choose_encoder(&plan, &newer, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+
+        // An even picture is never padded.
+        let plan = compose(
+            &profile(intermediate_video(), audio),
+            &source(vec![video_stream(Some(10)), audio_stream(None)]),
+            &[],
+        )
+        .unwrap();
+        let pass = resolve(&plan, Some(PlannedEncoder::X265));
+        assert!(!pass.video.as_ref().unwrap().pad_even);
+        assert!(!pass.fields_used().contains(&fields::PAD_EVEN));
+    }
+
+    #[test]
+    fn only_an_encoder_that_keeps_the_rate_cap_is_chosen() {
+        use scryer_transcode_command::fields;
+        let audio = crate::transcode_profiles::tests::simple_audio();
+        let plan_for = |format, buffer_kbits| {
+            let mut video = intermediate_video();
+            video.format = format;
+            video.hardware = TranscodeHardware::PreferGpu;
+            video.ffmpeg = Some(crate::transcode_profiles::FfmpegVideoSettings {
+                max_bitrate_kbps: Some(8_000),
+                buffer_kbits,
+                ..Default::default()
+            });
+            compose(
+                &profile(video, audio.clone()),
+                &source(vec![video_stream(Some(10)), audio_stream(None)]),
+                &[],
+            )
+            .unwrap()
+        };
+        // VAAPI cannot keep a cap: the software encoder runs it.
+        let hevc = plan_for(TranscodeVideoFormat::Hevc, None);
+        let offered = check_in_offering(&["libx265"], &["hevc_vaapi"]);
+        assert_eq!(
+            choose_encoder(&hevc, &offered, None),
+            Some(Some(PlannedEncoder::X265))
+        );
+        assert_eq!(
+            choose_encoder(&hevc, &check_in_offering(&[], &["hevc_vaapi"]), None),
+            None
+        );
+        // x265 keeps it only over a buffer: twice the cap unless one is set.
+        let pass = resolve(&hevc, Some(PlannedEncoder::X265));
+        let cap = pass.video.as_ref().unwrap().rate_cap;
+        assert_eq!(
+            cap,
+            Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits: Some(16_000),
+            })
+        );
+        assert!(pass.fields_used().contains(&fields::RATE_CAP));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        spec.validate().expect("the spec is valid");
+        assert_eq!(
+            spec.video.unwrap().cap,
+            Some(scryer_transcode_command::RateCap {
+                max_kbps: 8_000,
+                buffer_kbits: Some(16_000),
+            })
+        );
+        // NVENC keeps the operator's own buffer.
+        let buffered = plan_for(TranscodeVideoFormat::Hevc, Some(12_000));
+        let offered = check_in_offering(&["libx265"], &["hevc_nvenc"]);
+        let encoder = choose_encoder(&buffered, &offered, None).unwrap();
+        assert_eq!(encoder, Some(PlannedEncoder::HevcNvenc));
+        let pass = resolve(&buffered, encoder);
+        assert_eq!(
+            pass.video.unwrap().rate_cap.unwrap().buffer_kbits,
+            Some(12_000)
+        );
+
+        // SVT-AV1 caps without a buffer, and takes no buffer of the encoder's.
+        let av1 = plan_for(TranscodeVideoFormat::Av1, None);
+        let offered = check_in_offering(&["libsvtav1"], &["av1_vaapi"]);
+        let encoder = choose_encoder(&av1, &offered, None).unwrap();
+        assert_eq!(encoder, Some(PlannedEncoder::SvtAv1));
+        let spec = super::super::pass_spec::pass_spec(&resolve(&av1, encoder));
+        spec.validate().expect("the spec is valid");
+        assert_eq!(
+            spec.video.unwrap().cap,
+            Some(scryer_transcode_command::RateCap {
+                max_kbps: 8_000,
+                buffer_kbits: None,
+            })
+        );
     }
 
     #[test]
@@ -2390,6 +2938,7 @@ mod tests {
             attachments: 0,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
+            duration_us: None,
         };
         let listed_ten = depths(&[("av1_vaapi", &[8, 10])]);
         let listed_eight = depths(&[("av1_vaapi", &[8])]);

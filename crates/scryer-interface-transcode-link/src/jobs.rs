@@ -34,8 +34,7 @@ use bytes::Bytes;
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
-    decode_link_json, encode_link_json, inside_transcode_scratch,
-    read_progress::SourceReadProgress, refusal,
+    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::{AppResult, AppUseCase};
@@ -67,7 +66,6 @@ const KEEP_FROM: u64 = 0;
 /// What the served jobs ask of the use cases.
 #[async_trait]
 pub trait JobSink: Send + Sync {
-    async fn read_progress(&self, job_id: &str, done: u64);
     async fn record_piece(
         &self,
         worker_id: &str,
@@ -90,10 +88,6 @@ pub trait JobSink: Send + Sync {
 
 #[async_trait]
 impl JobSink for AppUseCase {
-    async fn read_progress(&self, job_id: &str, done: u64) {
-        self.transcode_job_read_progress(job_id, done).await;
-    }
-
     async fn record_piece(
         &self,
         worker_id: &str,
@@ -170,12 +164,8 @@ struct Served {
     worker: String,
     handle: String,
     source: PathBuf,
-    size: u64,
     file: Option<Arc<File>>,
     units: ServedUnits,
-    /// How far the worker has read the source, as every executor measures
-    /// a run's progress.
-    progress: SourceReadProgress,
     parts: HashMap<Target, Part>,
     /// Upload files this job created and has not yet renamed into a piece.
     /// Only these are ever deleted.
@@ -372,6 +362,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
         attachments: report.attachments,
+        exit_code: report.exit_code,
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
             mode: match source.mode {
@@ -451,10 +442,8 @@ impl LinkJobs {
                         worker: worker_id.to_string(),
                         handle: handle.clone(),
                         source: source.to_path_buf(),
-                        size,
                         file: None,
                         units: ServedUnits::default(),
-                        progress: SourceReadProgress::default(),
                         parts: HashMap::new(),
                         created: HashSet::new(),
                         committed: HashMap::new(),
@@ -706,7 +695,7 @@ impl LinkJobs {
             sink.source_changed(worker_id, source.job(), None).await;
             return Err(source_changed());
         };
-        let progress = {
+        {
             let mut inner = self.lock();
             match inner
                 .jobs
@@ -717,13 +706,9 @@ impl LinkJobs {
                     for (unit, crc) in units {
                         served.units.insert(unit, crc);
                     }
-                    served.progress.note(offset, length, served.size)
                 }
                 None => return Err(unknown()),
             }
-        };
-        if let Some(done) = progress {
-            sink.read_progress(source.job(), done).await;
         }
         Ok((data, crc))
     }

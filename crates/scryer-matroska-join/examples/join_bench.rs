@@ -163,6 +163,7 @@ fn job(dir: &Path) -> (JoinJob<PathBuf>, Plan) {
                 ],
             },
         ],
+        metadata: None,
         limits: JoinLimits::default(),
     };
     (job, p)

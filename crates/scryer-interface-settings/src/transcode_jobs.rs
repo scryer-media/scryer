@@ -19,8 +19,13 @@ pub enum TranscodeJobStateValue {
     Paused,
     /// Every piece is in Scryer's scratch and they are being joined.
     Assembling,
-    /// The pieces were joined into one file in Scryer's scratch.
+    /// The pieces were joined into one file in Scryer's scratch. Jobs from
+    /// before placement existed end here.
     Assembled,
+    /// The joined file passed verification and is in the library. The
+    /// `placedMediaFile` and `original` reason facts say which file it
+    /// became and whether the original was kept or removed.
+    Placed,
     /// Stopped by a failure; `reason` says why.
     Failed,
     /// Refused before it ran: the profile or the source cannot be served.
@@ -38,6 +43,7 @@ impl From<TranscodeJobState> for TranscodeJobStateValue {
             TranscodeJobState::Paused => Self::Paused,
             TranscodeJobState::Assembling => Self::Assembling,
             TranscodeJobState::Assembled => Self::Assembled,
+            TranscodeJobState::Placed => Self::Placed,
             TranscodeJobState::Failed => Self::Failed,
             TranscodeJobState::Refused => Self::Refused,
             TranscodeJobState::Cancelled => Self::Cancelled,
@@ -53,6 +59,7 @@ impl From<TranscodeJobStateValue> for TranscodeJobState {
             TranscodeJobStateValue::Paused => Self::Paused,
             TranscodeJobStateValue::Assembling => Self::Assembling,
             TranscodeJobStateValue::Assembled => Self::Assembled,
+            TranscodeJobStateValue::Placed => Self::Placed,
             TranscodeJobStateValue::Failed => Self::Failed,
             TranscodeJobStateValue::Refused => Self::Refused,
             TranscodeJobStateValue::Cancelled => Self::Cancelled,
@@ -176,6 +183,13 @@ pub struct TranscodeJobPayload {
     notices: Vec<TranscodeJobNoticePayload>,
     /// The last error as ffmpeg or the worker reported it, for people to read.
     detail: Option<String>,
+    /// How the pass that failed the job ended, when a pass did: the
+    /// worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
+    /// or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    failure_pass_end: Option<String>,
+    /// ffmpeg's exit status in the pass that failed the job, when it exited
+    /// with one.
+    failure_exit_code: Option<i32>,
     /// The job run Activity shows it under.
     job_run_id: Option<ID>,
     /// When the job was queued.
@@ -218,6 +232,8 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
             notices: job.plan.notices.into_iter().map(Into::into).collect(),
             detail: job.detail,
+            failure_pass_end: job.failure.as_ref().map(|failure| failure.pass_end.clone()),
+            failure_exit_code: job.failure.and_then(|failure| failure.exit_code),
             job_run_id: job.job_run_id.map(ID),
             queued_at: job.queued_at,
             started_at: job.started_at,

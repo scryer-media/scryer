@@ -3569,27 +3569,18 @@ const it: LocaleDictionary = {
     "Il file è più corto di quanto dichiara il suo contenitore, quindi ne manca una parte. L'importazione attende una revisione.",
   "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
     "Il contenitore ({{structure}}) dichiara {{declaredEnd}}, ma il file è di {{fileLength}}, quindi mancano {{missingBytes}}. L'importazione attende una revisione.",
-  "media.extentStructure.matroskaSegment":
-    "segmento Matroska",
-  "media.extentStructure.matroskaSeekEntry":
-    "voce SeekHead Matroska",
-  "media.extentStructure.mp4TopLevelBox":
-    "box MP4 di primo livello",
-  "media.extentStructure.mp4SampleTable":
-    "tabella dei campioni MP4",
-  "media.extentStructure.riffSize":
-    "dimensione dell'intestazione RIFF",
-  "media.extentStructure.aviMovi":
-    "lista movi AVI",
-  "media.extentStructure.aviIndex":
-    "indice AVI",
-  "media.extentStructure.unknown":
-    "struttura sconosciuta",
+  "media.extentStructure.matroskaSegment": "segmento Matroska",
+  "media.extentStructure.matroskaSeekEntry": "voce SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox": "box MP4 di primo livello",
+  "media.extentStructure.mp4SampleTable": "tabella dei campioni MP4",
+  "media.extentStructure.riffSize": "dimensione dell'intestazione RIFF",
+  "media.extentStructure.aviMovi": "lista movi AVI",
+  "media.extentStructure.aviIndex": "indice AVI",
+  "media.extentStructure.unknown": "struttura sconosciuta",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Questo file è contrassegnato come difettoso per il titolo, quindi non è stato importato.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Impossibile controllare i file difettosi del titolo, quindi l'importazione attende una revisione.",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer non può connettersi al gateway dei metadati perché l’orologio di sistema ha uno scarto superiore a 5 minuti. Sincronizza l’orologio di sistema e riavvia Scryer.",
   "initialAuth.title": "Configura l'accesso a Scryer",
@@ -4730,7 +4721,6 @@ const it: LocaleDictionary = {
   "nav.group.integrations": "Integrazioni",
   "nav.group.system": "Sistema",
   "nav.group.more": "Altro",
-
   "dashboard.commandDescription": "Panoramica operativa",
   "dashboard.greetingMorning": "Buongiorno, {{name}}",
   "dashboard.greetingAfternoon": "Buon pomeriggio, {{name}}",
@@ -6645,14 +6635,12 @@ const it: LocaleDictionary = {
   "search.facetSeries": "Serie",
   "search.facetAnime": "Anime",
   "search.metadataSearch": "Ricerca metadati",
-
   "toast.catalogAdded": "Aggiunto al catalogo",
   "toast.catalogAddedAutoSearch": "Ricerca automatica in coda.",
   "toast.releaseGrabbed": "Release acquisita",
   "toast.titleImported": "Titolo importato",
   "toast.viewInCatalog": "Vedi nel catalogo",
   "toast.viewInActivity": "Vedi nell’attività",
-
   "label.back": "Indietro",
   "label.close": "Chiudi",
   "label.copy": "Copia",
@@ -7575,7 +7563,8 @@ const it: LocaleDictionary = {
   "activity.jobs": "Job",
   "activity.jobs.running": "In esecuzione ora",
   "activity.jobs.noRunning": "Nessun job in esecuzione.",
-  "activity.jobs.noHistory": "Nessuna esecuzione terminata corrisponde a questi filtri.",
+  "activity.jobs.noHistory":
+    "Nessuna esecuzione terminata corrisponde a questi filtri.",
   "activity.jobs.runsInScryer": "Eseguito in Scryer",
   "activity.jobs.runsOnWorker": "Eseguito su {{worker}}",
   "activity.jobs.finishesAt": "Fine prevista {{value}}",
@@ -7630,22 +7619,47 @@ const it: LocaleDictionary = {
   "activity.jobs.progress.titles": "{{done}} di {{total}} titoli",
   "activity.jobs.progress.bytes": "{{done}} di {{total}}",
   "activity.jobs.progress.frames": "{{done}} di {{total}} fotogrammi",
+  "activity.jobs.progress.seconds": "{{done}} di {{total}} codificati",
   "activity.jobs.progressDone.items": "{{done}} elementi",
   "activity.jobs.progressDone.files": "{{done}} file",
   "activity.jobs.progressDone.titles": "{{done}} titoli",
   "activity.jobs.progressDone.bytes": "{{done}}",
   "activity.jobs.progressDone.frames": "{{done}} fotogrammi",
+  "activity.jobs.progressDone.seconds": "{{done}} codificati",
   "activity.jobs.refusal.notActive": "Questo job è già terminato.",
-  "activity.jobs.refusal.notCancellable": "Questo job non può essere annullato.",
-  "activity.jobs.refusal.notPausable": "Questo job non può essere messo in pausa.",
+  "activity.jobs.refusal.notCancellable":
+    "Questo job non può essere annullato.",
+  "activity.jobs.refusal.notPausable":
+    "Questo job non può essere messo in pausa.",
   "activity.jobs.refusal.notPaused": "Questo job non è in pausa.",
-  "activity.jobs.refusal.cancelRequested": "L’annullamento di questo job è già in corso.",
-  "activity.jobs.refusal.controlDenied": "Solo chi ha avviato questo job o un amministratore può modificarlo.",
-  "activity.jobs.refusal.sharedCancelDenied": "Questo job viene eseguito per tutti gli utenti, quindi solo un amministratore può annullarlo.",
+  "activity.jobs.refusal.cancelRequested":
+    "L’annullamento di questo job è già in corso.",
+  "activity.jobs.refusal.controlDenied":
+    "Solo chi ha avviato questo job o un amministratore può modificarlo.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Questo job viene eseguito per tutti gli utenti, quindi solo un amministratore può annullarlo.",
   "activity.jobs.outcome.cancelled": "Annullato",
   "activity.jobs.outcome.abandoned": "Interrotto senza riportare un risultato",
   "activity.jobs.queuePosition": "N. {{position}} in coda · {{reason}}",
   "transcoding.job.reason.passFailed": "La codifica ha continuato a fallire.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "La codifica ha continuato a fallire: ffmpeg si è fermato con un errore.",
+  "transcoding.job.reason.passEnd.stalled":
+    "La codifica ha continuato a fallire: ffmpeg non ha fatto progressi troppo a lungo.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "La codifica ha continuato a fallire: il worker non è riuscito a inviare il suo output a Scryer.",
+  "transcoding.job.reason.passEnd.workerError":
+    "La codifica ha continuato a fallire: il worker non è riuscito ad avviare o controllare ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "La codifica ha continuato a fallire: la lettura dell'origine non è riuscita durante la codifica.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "La codifica ha continuato a fallire: lo spazio temporaneo del worker stava finendo.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "La codifica ha continuato a fallire: il worker stesso si è guastato durante l'esecuzione.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "La codifica ha continuato a fallire: il ffmpeg dell'host non ha fatto progressi troppo a lungo.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "La codifica ha continuato a fallire: la cartella temporanea di transcodifica di Scryer ha esaurito lo spazio.",
   "transcoding.job.reason.passRefused":
     "Il worker si è rifiutato di eseguire la codifica.",
   "transcoding.job.reason.workerRefused":
@@ -7682,20 +7696,40 @@ const it: LocaleDictionary = {
     "In attesa di un worker libero.",
   "transcoding.job.reason.waitingForCapableWorker":
     "In attesa di un worker con il codificatore del profilo.",
-  "transcoding.job.reason.waitingForTenBitEncoder": "In attesa di un worker il cui codificatore scriva video a 10 bit.",
-  "transcoding.job.reason.waitingForNewerWorker": "In attesa di un worker abbastanza recente da eseguire questo processo.",
-  "transcoding.job.reason.attachmentsLost": "Al file codificato mancano allegati presenti nella sorgente.",
-  "transcoding.job.reason.guardBitDepth": "Il codificatore non può scrivere la profondità di bit del profilo per questa sorgente.",
-  "transcoding.job.reason.guardFilter": "Al ffmpeg del worker manca un filtro necessario alla codifica.",
-  "transcoding.job.reason.guardSubtitle": "L'ffmpeg del worker non può convertire una traccia di sottotitoli necessaria alla codifica.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "In attesa di un worker il cui codificatore scriva video a 10 bit.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "In attesa di un worker abbastanza recente da eseguire questo processo.",
+  "transcoding.job.reason.attachmentsLost":
+    "Al file codificato mancano allegati presenti nella sorgente.",
+  "transcoding.job.reason.guardBitDepth":
+    "Il codificatore non può scrivere la profondità di bit del profilo per questa sorgente.",
+  "transcoding.job.reason.guardFilter":
+    "Al ffmpeg del worker manca un filtro necessario alla codifica.",
+  "transcoding.job.reason.guardSubtitle":
+    "L'ffmpeg del worker non può convertire una traccia di sottotitoli necessaria alla codifica.",
   "transcoding.job.reason.waitingInQueue": "In attesa dei lavori precedenti.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "In attesa che il suo worker si riconnetta.",
-  "transcoding.job.reason.waitingAfterSshHostRun": "In attesa di essere eseguito di nuovo. {{reason}}",
-  "transcoding.job.reason.sshHostRunNotHeld": "In attesa di essere eseguito di nuovo: l'ultima esecuzione su un host SSH non è potuta partire o ha perso l'host.",
-  "transcoding.job.reason.waitingForSourceForward": "In attesa di un host in grado di leggerne la sorgente. Gli host SSH che non possono aprire un inoltro eseguono solo i lavori la cui sorgente è mappata su di essi.",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "In attesa di essere eseguito di nuovo. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "In attesa di essere eseguito di nuovo: l'ultima esecuzione su un host SSH non è potuta partire o ha perso l'host.",
+  "transcoding.job.reason.waitingForSourceForward":
+    "In attesa di un host in grado di leggerne la sorgente. Gli host SSH che non possono aprire un inoltro eseguono solo i lavori la cui sorgente è mappata su di essi.",
+  "transcoding.job.reason.notWorthEncoding":
+    "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
+  "transcoding.job.reason.outputRejected":
+    "La transcodifica non ha superato la verifica, quindi non è stata aggiunta alla libreria.",
+  "transcoding.job.reason.placementFailed":
+    "Impossibile collocare la transcodifica nella libreria. L'originale è rimasto com'era.",
+  "transcoding.job.reason.destinationTaken":
+    "Dove andrebbe la transcodifica c'è già un altro file. Non è stato sovrascritto nulla.",
+  "transcoding.job.reason.originalNotChosen":
+    "Il profilo di qualità non indica se l'originale va conservato o eliminato, quindi l'originale è rimasto com'era.",
   "transcoding.job.phase.encoding": "Codifica",
   "transcoding.job.phase.assembling": "Unione delle parti",
+  "transcoding.job.phase.placing": "Verifica e collocazione",
   "transcoding.job.source.mapped":
     "Legge la sorgente dall'archivio mappato sull'host del worker.",
   "transcoding.job.source.link": "Legge la sorgente tramite il collegamento.",
@@ -10568,7 +10602,6 @@ const it: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "Non supportato",
   "appUpgrade.success": "Aggiornato a {{version}}",
   "appUpgrade.failed": "Aggiornamento non riuscito.",
-  // ── Lifecycle rules ──
   "settings.lifecycleRules": "Regole del ciclo di vita",
   "nav.rules": "Regole",
   "settings.rulesScoring": "Regole di punteggio",
@@ -10700,12 +10733,6 @@ const it: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "Modificata dopo l'attivazione. Esamina i candidati e attivala di nuovo.",
   "settings.lifecycleRuleSystemOwned": "Integrata",
-
-  // ── Regole del ciclo di vita — stato dell'istanza ──
-
-  // ── Regole del ciclo di vita — cancelli dell'istanza ──
-
-  // ── Regole del ciclo di vita — modalità e armamento ──
   "settings.lifecycleArmDestructiveLoading":
     "Conteggio dei candidati già in carico a questa regola…",
   "settings.lifecycleArmDestructiveCount":
@@ -10720,8 +10747,6 @@ const it: LocaleDictionary = {
   "settings.lifecycleCandidatesTitle": "In uscita a breve",
   "settings.lifecycleCandidatesSubtitle":
     "Titoli corrispondenti a una regola, dal più imminente. Su nessuno di questi è stata ancora eseguita alcuna azione.",
-
-  // ── Regole del ciclo di vita — candidati ──
   "settings.lifecycleCandidatesFilterRule": "Regola",
   "settings.lifecycleCandidatesFilterState": "Stato",
   "settings.lifecycleCandidatesFilterLibrary": "Libreria",
@@ -10752,8 +10777,6 @@ const it: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}} min di ritardo",
   "settings.lifecycleCountdownOverdueHours": "{{count}} h di ritardo",
   "settings.lifecycleCountdownOverdueDays": "{{count}} g di ritardo",
-
-  // ── Regole del ciclo di vita — esecuzioni e cronologia ──
   "settings.lifecycleRunScope": "Ambito",
   "settings.lifecycleRunScopeAll": "Tutte le regole",
   "settings.lifecycleRunEvaluationNow": "Valuta ora",
@@ -10789,8 +10812,6 @@ const it: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Già soddisfatta",
   "settings.lifecycleRunStatusSkipped": "Saltata",
   "settings.lifecycleActionRunColAttempt": "Tentativo",
-
-  // ── Regole del ciclo di vita — esclusioni ──
   "settings.lifecycleExclusionsTitle": "Esclusioni",
   "settings.lifecycleExclusionsSubtitle":
     "Titoli su cui una regola del ciclo di vita non deve mai agire. Un'esclusione globale vale per ogni regola.",
@@ -11541,8 +11562,6 @@ const it: LocaleDictionary = {
     "Questa release non è più in una ricerca attiva. Esegui di nuovo la ricerca.",
   "grabDialog.error.additionalScope":
     "{{name}} copre più di un episodio, quindi non può essere accodato come file aggiuntivo. È possibile solo per un film o un singolo episodio.",
-
-  // ── Regole delle richieste ──────────────────────────────────────────
   "settings.requestRules": "Regole delle richieste",
   "settings.noRequestRulesFound": "Nessuna regola delle richieste per ora.",
   "settings.requestRulesDefault":
@@ -12136,8 +12155,6 @@ const it: LocaleDictionary = {
     "Byte totali dallo stesso campionamento; unknown come per storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
     "Byte disponibili per 100 diviso i byte totali, dallo stesso campionamento; unknown come per storage_available_bytes",
-  // Title tags: the administrator-defined registry in Settings, the per-title
-  // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "Tag",
   "settings.titleTagsExisting": "Tag definiti",
   "settings.titleTagsHelp":
@@ -12208,10 +12225,6 @@ const it: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "Da controllare",
   "title.catalogFilters.needsAttentionHint":
     "Contiene un file la cui scansione non è riuscita o che richiede revisione, quindi qualcosa va controllato prima che sia utilizzabile.",
-
-  // Series-movie tags and the lifecycle tag actions (WP4). The long-form
-  // sentences carry the English string where no translation is available yet,
-  // the same way the WP3 block above does.
   "settings.titleTagSeriesMovieCount": "Film della serie",
   "settings.lifecycleActionAddTags": "Aggiungi tag",
   "settings.lifecycleActionRemoveTags": "Rimuovi tag",
@@ -12222,7 +12235,6 @@ const it: LocaleDictionary = {
   "settings.lifecycleTemplateFlagForReviewTitle": "Contrassegna per revisione",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "Aggiunge il tag needs-review a tutto ciò che è stato importato più di un anno fa, così una persona può decidere cosa farne. Non viene eliminato nulla.",
-
   "mediaFile.allInfo": "Informazioni",
   "mediaFile.noAnalysis":
     "Nessuna analisi nativa ancora registrata per questo file.",
@@ -15181,53 +15193,72 @@ const it: LocaleDictionary = {
   "notifications.recent": "Recenti",
   "notifications.clearAll": "Cancella tutto",
   "transcoding.title": "Transcodifica",
-  "transcoding.unavailable": "La transcodifica è disponibile quando le funzionalità sperimentali sono attive.",
-  "transcoding.previewNotice": "La transcodifica è in anteprima. Queste impostazioni vengono salvate, ma per ora nessun file viene convertito o eliminato.",
+  "transcoding.unavailable":
+    "La transcodifica è disponibile quando le funzionalità sperimentali sono attive.",
+  "transcoding.previewNotice":
+    "La transcodifica è in anteprima. Queste impostazioni vengono salvate, ma per ora nessun file viene convertito o eliminato.",
   "transcoding.tab.settings": "Impostazioni",
   "transcoding.tab.profiles": "Profili",
   "transcoding.settings.addWindow": "Aggiungi fascia",
-  "transcoding.settings.allowedAlways": "La transcodifica può essere eseguita ora.",
-  "transcoding.settings.allowedUntil": "La transcodifica può essere eseguita ora, fino a {{time}}.",
-  "transcoding.settings.blockedOutsideWindow": "La transcodifica è ora fuori dalla sua pianificazione.",
+  "transcoding.settings.allowedAlways":
+    "La transcodifica può essere eseguita ora.",
+  "transcoding.settings.allowedUntil":
+    "La transcodifica può essere eseguita ora, fino a {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "La transcodifica è ora fuori dalla sua pianificazione.",
   "transcoding.settings.blockedPaused": "La transcodifica è in pausa.",
-  "transcoding.settings.blockedUntil": "La transcodifica è fuori dalla sua pianificazione fino a {{time}}.",
-  "transcoding.settings.noWindows": "Nessuna fascia: la transcodifica può essere eseguita in qualsiasi momento.",
+  "transcoding.settings.blockedUntil":
+    "La transcodifica è fuori dalla sua pianificazione fino a {{time}}.",
+  "transcoding.settings.noWindows":
+    "Nessuna fascia: la transcodifica può essere eseguita in qualsiasi momento.",
   "transcoding.settings.paused": "Metti in pausa la transcodifica",
-  "transcoding.settings.pausedHelp": "Le codifiche in corso si mettono in pausa e quelle in coda attendono finché non disattivi questa opzione.",
+  "transcoding.settings.pausedHelp":
+    "Le codifiche in corso si mettono in pausa e quelle in coda attendono finché non disattivi questa opzione.",
   "transcoding.settings.removeWindow": "Rimuovi fascia",
   "transcoding.settings.saved": "Impostazioni di transcodifica salvate.",
   "transcoding.settings.schedule": "Pianificazione",
-  "transcoding.settings.scheduleHelp": "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza.",
+  "transcoding.settings.scheduleHelp":
+    "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza.",
   "transcoding.settings.windowEnd": "Fine",
-  "transcoding.settings.windowHelp": "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano l’intera giornata.",
+  "transcoding.settings.windowHelp":
+    "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano l’intera giornata.",
   "transcoding.settings.windowStart": "Inizio",
   "transcoding.profile.audio": "Audio",
   "transcoding.profile.audioCopied": "L’audio viene copiato senza modifiche.",
-  "transcoding.profile.deleteHelp": "Il profilo di transcodifica viene eliminato. L’operazione non può essere annullata.",
+  "transcoding.profile.deleteHelp":
+    "Il profilo di transcodifica viene eliminato. L’operazione non può essere annullata.",
   "transcoding.profile.deleteTitle": "Eliminare {{name}}?",
   "transcoding.profile.edit": "Modifica",
   "transcoding.profile.empty": "Nessun profilo di transcodifica per ora.",
-  "transcoding.profile.intro": "Un profilo di transcodifica indica come convertire un file. Sceglilo in un profilo qualità per usarlo.",
+  "transcoding.profile.intro":
+    "Un profilo di transcodifica indica come convertire un file. Sceglilo in un profilo qualità per usarlo.",
   "transcoding.profile.mkvNote": "Le codifiche vengono scritte come file MKV.",
   "transcoding.profile.new": "Nuovo profilo",
-  "transcoding.profile.notWholeNumber": "{{field}} deve essere un numero intero.",
+  "transcoding.profile.notWholeNumber":
+    "{{field}} deve essere un numero intero.",
   "transcoding.profile.saved": "Profilo di transcodifica salvato.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Il video viene copiato senza modifiche.",
-  "transcoding.qualityProfile.help": "Converti con un profilo di transcodifica i file ottenuti da questo profilo qualità.",
-  "transcoding.qualityProfile.noProfiles": "Nessun profilo di transcodifica per ora. Creane uno in Automazione, Transcodifica.",
+  "transcoding.qualityProfile.help":
+    "Converti con un profilo di transcodifica i file ottenuti da questo profilo qualità.",
+  "transcoding.qualityProfile.noProfiles":
+    "Nessun profilo di transcodifica per ora. Creane uno in Automazione, Transcodifica.",
   "transcoding.qualityProfile.noTranscode": "Non transcodificare",
   "transcoding.qualityProfile.original": "File originale",
+  "transcoding.original.placeholder": "Scegli conserva o elimina",
   "transcoding.qualityProfile.profile": "Profilo di transcodifica",
   "transcoding.qualityProfile.saved": "Scelta di transcodifica salvata.",
   "transcoding.original.KEEP": "Conserva l’originale",
   "transcoding.original.DELETE": "Elimina l’originale",
-  "transcoding.originalHelp.KEEP": "Il file originale viene conservato dopo che la sua codifica è nella libreria.",
-  "transcoding.originalHelp.DELETE": "Quando la sua codifica è nella libreria, il file originale viene eliminato.",
+  "transcoding.originalHelp.KEEP":
+    "Il file originale viene conservato dopo che la sua codifica è nella libreria.",
+  "transcoding.originalHelp.DELETE":
+    "Quando la sua codifica è verificata e nella libreria, il file originale viene rimosso, nel cestino se è attivo.",
   "transcoding.mediaInfo.sectionSource": "Codificato da",
   "transcoding.mediaInfo.kind": "Creato da",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transcodifica di Scryer",
-  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Codifica fatta fuori da Scryer",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
+    "Codifica fatta fuori da Scryer",
   "transcoding.mediaInfo.sourceFile": "File di origine",
   "transcoding.mediaInfo.quality": "Qualità",
   "transcoding.field.audioAction": "Tracce audio",
@@ -15248,21 +15279,31 @@ const it: LocaleDictionary = {
   "transcoding.field.qualityScale": "Qualità (da 1 a 10)",
   "transcoding.field.rav1e": "Impostazioni di rav1e",
   "transcoding.field.resolution": "Risoluzione",
-  "transcoding.help.effort": "Più impegno produce un file più piccolo a parità di qualità, ma richiede più tempo.",
-  "transcoding.help.expertBlank": "Lascia un campo vuoto per usare il valore predefinito dell’encoder.",
-  "transcoding.help.qualityScale": "10 è la qualità più alta e il file più grande.",
-  "transcoding.help.resolution": "«Come l’origine» mantiene la dimensione originale dell’immagine.",
-  "transcoding.help.simpleVideo": "In Semplice, l’HDR è gestito automaticamente e Scryer sceglie profondità di bit, impegno e hardware.",
+  "transcoding.help.effort":
+    "Più impegno produce un file più piccolo a parità di qualità, ma richiede più tempo.",
+  "transcoding.help.expertBlank":
+    "Lascia un campo vuoto per usare il valore predefinito dell’encoder.",
+  "transcoding.help.qualityScale":
+    "10 è la qualità più alta e il file più grande.",
+  "transcoding.help.resolution":
+    "«Come l’origine» mantiene la dimensione originale dell’immagine.",
+  "transcoding.help.simpleVideo":
+    "In Semplice, l’HDR è gestito automaticamente e Scryer sceglie profondità di bit, impegno e hardware.",
   "transcoding.encoder.REMOTE_WORKER": "Worker remoto",
   "transcoding.encoder.IN_SCRYER": "In Scryer",
-  "transcoding.encoderHelp.REMOTE_WORKER": "Un worker eseguito su un’altra macchina codifica con ffmpeg, usando gli encoder hardware se disponibili.",
-  "transcoding.encoderHelp.IN_SCRYER": "Scryer codifica in AV1 da solo, sulla macchina su cui gira.",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "Un worker eseguito su un’altra macchina codifica con ffmpeg, usando gli encoder hardware se disponibili.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer codifica in AV1 da solo, sulla macchina su cui gira.",
   "transcoding.level.SIMPLE": "Semplice",
   "transcoding.level.INTERMEDIATE": "Intermedio",
   "transcoding.level.EXPERT": "Esperto",
-  "transcoding.levelHelp.SIMPLE": "Scegli un preset di qualità; Scryer sceglie il resto.",
-  "transcoding.levelHelp.INTERMEDIATE": "Imposta la qualità da 1 a 10 e scegli HDR, profondità di bit, impegno e hardware.",
-  "transcoding.levelHelp.EXPERT": "Tutto ciò che offre Intermedio, più le impostazioni proprie dell’encoder.",
+  "transcoding.levelHelp.SIMPLE":
+    "Scegli un preset di qualità; Scryer sceglie il resto.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Imposta la qualità da 1 a 10 e scegli HDR, profondità di bit, impegno e hardware.",
+  "transcoding.levelHelp.EXPERT":
+    "Tutto ciò che offre Intermedio, più le impostazioni proprie dell’encoder.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Come l’origine",
@@ -15276,7 +15317,8 @@ const it: LocaleDictionary = {
   "transcoding.hdr.AUTOMATIC": "Automatico",
   "transcoding.hdr.TO_SDR": "Converti in SDR",
   "transcoding.hdr.KEEP": "Mantieni HDR",
-  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "Mantieni HDR, rimuovi Dolby Vision",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "Mantieni HDR, rimuovi Dolby Vision",
   "transcoding.bitDepth.TEN": "10 bit",
   "transcoding.bitDepth.EIGHT": "8 bit",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Come l’origine",
@@ -15296,7 +15338,8 @@ const it: LocaleDictionary = {
   "transcoding.lossless.KEEP": "Mantieni le tracce lossless",
   "transcoding.lossless.CONVERT": "Converti le tracce lossless",
   "transcoding.audioLanguages.ALL": "Tutte le lingue",
-  "transcoding.audioLanguages.ORIGINAL_AND_USER": "Lingua originale e lingue preferite",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER":
+    "Lingua originale e lingue preferite",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psicovisivo",
   "transcoding.expert.encoder": "Encoder",
@@ -15310,6 +15353,8 @@ const it: LocaleDictionary = {
   "transcoding.expert.scaler": "Scaler",
   "transcoding.expert.encoderParams": "Parametri dell’encoder",
   "transcoding.expert.extraArgs": "Argomenti ffmpeg aggiuntivi",
+  "transcoding.expert.maxBitrateKbps": "Bitrate massimo (kbps)",
+  "transcoding.expert.bufferKbits": "Buffer di bitrate (kbit)",
   "transcoding.expert.deinterlace": "Deinterlacciamento",
   "transcoding.expert.bitrateKbps": "Bitrate (kbps)",
   "transcoding.expert.vbr": "Modalità VBR",
@@ -15321,52 +15366,91 @@ const it: LocaleDictionary = {
   "transcoding.expert.speed": "Velocità",
   "transcoding.expert.quantizer": "Quantizzatore",
   "transcoding.expert.tiles": "Tile",
-  "transcoding.expert.minKeyframeInterval": "Intervallo minimo dei fotogrammi chiave",
-  "transcoding.expert.maxKeyframeInterval": "Intervallo massimo dei fotogrammi chiave",
+  "transcoding.expert.minKeyframeInterval":
+    "Intervallo minimo dei fotogrammi chiave",
+  "transcoding.expert.maxKeyframeInterval":
+    "Intervallo massimo dei fotogrammi chiave",
   "transcoding.expert.lowLatency": "Bassa latenza",
   "transcoding.expert.encoderDefault": "Predefinito dell’encoder",
-  "transcoding.refusal.audioBitrateNotOffered": "Questo bitrate audio non è disponibile.",
-  "transcoding.refusal.expertSettingsForOtherEncoder": "Queste impostazioni esperte appartengono all’altro encoder.",
-  "transcoding.refusal.expertValueInvalid": "{{field}} ha un valore non consentito.",
-  "transcoding.refusal.formatNotOffered": "Questo formato non è disponibile per questo encoder.",
-  "transcoding.refusal.hardwareNotOffered": "Questa scelta hardware non è disponibile per questo encoder.",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Questo bitrate audio non è disponibile.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "Queste impostazioni esperte appartengono all’altro encoder.",
+  "transcoding.refusal.expertValueInvalid":
+    "{{field}} ha un valore non consentito.",
+  "transcoding.refusal.formatNotOffered":
+    "Questo formato non è disponibile per questo encoder.",
+  "transcoding.refusal.hardwareNotOffered":
+    "Questa scelta hardware non è disponibile per questo encoder.",
   "transcoding.refusal.nameRequired": "Inserisci un nome.",
   "transcoding.refusal.nameTooLong": "Il nome è troppo lungo.",
-  "transcoding.refusal.nothingToConvert": "Attiva il video o l’audio: un profilo deve convertire qualcosa.",
-  "transcoding.refusal.profileInUse": "Un profilo qualità usa questo profilo di transcodifica. Rimuovi prima quella scelta.",
-  "transcoding.refusal.profileNameTaken": "Esiste già un profilo di transcodifica con questo nome.",
-  "transcoding.refusal.profileNotFound": "Questo profilo di transcodifica non esiste più.",
-  "transcoding.refusal.qualityOutOfRange": "La qualità deve essere compresa tra 1 e 10.",
-  "transcoding.refusal.qualityProfileNotFound": "Questo profilo qualità non esiste più.",
-  "transcoding.refusal.qualityProfileNotSaved": "Salva questo profilo qualità prima di sceglierne un profilo di transcodifica.",
-  "transcoding.refusal.settingNotAtLevel": "{{field}} non è disponibile a questo livello.",
+  "transcoding.refusal.nothingToConvert":
+    "Attiva il video o l’audio: un profilo deve convertire qualcosa.",
+  "transcoding.refusal.profileInUse":
+    "Un profilo qualità usa questo profilo di transcodifica. Rimuovi prima quella scelta.",
+  "transcoding.refusal.profileNameTaken":
+    "Esiste già un profilo di transcodifica con questo nome.",
+  "transcoding.refusal.profileNotFound":
+    "Questo profilo di transcodifica non esiste più.",
+  "transcoding.refusal.qualityOutOfRange":
+    "La qualità deve essere compresa tra 1 e 10.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Questo profilo qualità non esiste più.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Salva questo profilo qualità prima di sceglierne un profilo di transcodifica.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Un buffer di bitrate richiede un bitrate massimo.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "Questo encoder non può rispettare il bitrate massimo. x265, libaom-av1 e NVENC lo rispettano con un buffer; SVT-AV1 solo senza buffer.",
+  "transcoding.refusal.originalNotChosen":
+    "Scegli se il file originale viene conservato o eliminato.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} non è disponibile a questo livello.",
   "transcoding.refusal.settingRequired": "{{field}} è obbligatorio.",
-  "transcoding.refusal.tooManyWindows": "Una pianificazione può contenere al massimo {{max}} fasce.",
+  "transcoding.refusal.tooManyWindows":
+    "Una pianificazione può contenere al massimo {{max}} fasce.",
   "transcoding.refusal.unnamedSetting": "Un’impostazione",
-  "transcoding.refusal.windowTimeInvalid": "La fascia {{window}} ha un orario di inizio o fine non valido.",
-  "transcoding.refusal.windowWithoutDays": "La fascia {{window}} non ha giorni selezionati.",
+  "transcoding.refusal.windowTimeInvalid":
+    "La fascia {{window}} ha un orario di inizio o fine non valido.",
+  "transcoding.refusal.windowWithoutDays":
+    "La fascia {{window}} non ha giorni selezionati.",
   "transcoding.refusal.workerAlreadyRevoked": "Questo worker è già revocato.",
-  "transcoding.refusal.workerLimitReached": "Puoi registrare al massimo {{max}} worker.",
-  "transcoding.refusal.workerNameTaken": "Esiste già un worker con questo nome.",
+  "transcoding.refusal.workerLimitReached":
+    "Puoi registrare al massimo {{max}} worker.",
+  "transcoding.refusal.workerNameTaken":
+    "Esiste già un worker con questo nome.",
   "transcoding.refusal.workerNotFound": "Questo worker non esiste più.",
-  "transcoding.health.scratchNotWritable": "La cartella di lavoro non ha superato il test di scrittura.",
-  "transcoding.health.scratchBelowFloor": "La cartella di lavoro ha meno spazio libero di quello che serve al worker.",
+  "transcoding.health.scratchNotWritable":
+    "La cartella di lavoro non ha superato il test di scrittura.",
+  "transcoding.health.scratchBelowFloor":
+    "La cartella di lavoro ha meno spazio libero di quello che serve al worker.",
   "transcoding.health.ffmpegMissing": "ffmpeg non è stato trovato.",
-  "transcoding.health.noUsableEncoder": "L’ffmpeg del worker non offre alcun encoder utilizzabile da Scryer.",
-  "transcoding.health.hardwareOnlyWithoutHardwareEncoder": "Il worker è impostato per usare solo l’hardware, ma nessun encoder hardware ha superato il test.",
-  "transcoding.health.clockSkew": "L’orologio del worker differisce da quello di Scryer più di quanto consenta la connessione.",
-  "transcoding.health.sourceGuardUnavailable": "Il worker non è riuscito a proteggere il modo in cui ffmpeg legge i file sorgente, quindi non accetta lavori.",
-  "transcoding.health.ffmpegTooOld": "L’ffmpeg {{release}} del worker è precedente a {{minimum}}, la versione più vecchia usata da Scryer, quindi non riceve lavori.",
-  "transcoding.health.ffmpegReleaseUnknown": "L’ffmpeg del worker non riporta alcun numero di versione. Scryer richiede ffmpeg {{minimum}} o successivo, quindi non riceve lavori.",
+  "transcoding.health.noUsableEncoder":
+    "L’ffmpeg del worker non offre alcun encoder utilizzabile da Scryer.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "Il worker è impostato per usare solo l’hardware, ma nessun encoder hardware ha superato il test.",
+  "transcoding.health.clockSkew":
+    "L’orologio del worker differisce da quello di Scryer più di quanto consenta la connessione.",
+  "transcoding.health.sourceGuardUnavailable":
+    "Il worker non è riuscito a proteggere il modo in cui ffmpeg legge i file sorgente, quindi non accetta lavori.",
+  "transcoding.health.ffmpegTooOld":
+    "L’ffmpeg {{release}} del worker è precedente a {{minimum}}, la versione più vecchia usata da Scryer, quindi non riceve lavori.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "L’ffmpeg del worker non riporta alcun numero di versione. Scryer richiede ffmpeg {{minimum}} o successivo, quindi non riceve lavori.",
   "transcoding.workers.title": "Worker",
-  "transcoding.workers.help": "Un worker è una macchina che esegue codifiche ffmpeg per Scryer. Registralo qui, poi dagli il suo token.",
+  "transcoding.workers.help":
+    "Un worker è una macchina che esegue codifiche ffmpeg per Scryer. Registralo qui, poi dagli il suo token.",
   "transcoding.workers.empty": "Nessun worker registrato.",
   "transcoding.workers.register": "Registra worker",
-  "transcoding.workers.registerHelp": "Dai un nome al worker. Scryer mostrerà poi, una sola volta, un token per collegarlo.",
+  "transcoding.workers.registerHelp":
+    "Dai un nome al worker. Scryer mostrerà poi, una sola volta, un token per collegarlo.",
   "transcoding.workers.tokenTitle": "Token per {{name}}",
-  "transcoding.workers.tokenHelp": "Dai questo token al worker per collegarlo. Viene mostrato solo ora, funziona una volta e scade se non viene usato.",
-  "transcoding.workers.enrolmentHelp": "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo di collegamento di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
-  "transcoding.workers.linkNotListening": "Il collegamento dei worker non è in ascolto, quindi viene mostrato solo il token. Imposta SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
+  "transcoding.workers.tokenHelp":
+    "Dai questo token al worker per collegarlo. Viene mostrato solo ora, funziona una volta e scade se non viene usato.",
+  "transcoding.workers.enrolmentHelp":
+    "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo di collegamento di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
+  "transcoding.workers.linkNotListening":
+    "Il collegamento dei worker non è in ascolto, quindi viene mostrato solo il token. Imposta SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
   "transcoding.workers.connected": "Connesso",
   "transcoding.workers.disconnected": "Non connesso",
   "transcoding.workers.tokenExpires": "Il token scade il {{time}}",
@@ -15377,9 +15461,11 @@ const it: LocaleDictionary = {
   "transcoding.workers.rename": "Rinomina",
   "transcoding.workers.revoke": "Revoca",
   "transcoding.workers.revokeTitle": "Revocare {{name}}?",
-  "transcoding.workers.revokeHelp": "Il worker non potrà più collegarsi. Resta in questo elenco finché non lo rimuovi.",
+  "transcoding.workers.revokeHelp":
+    "Il worker non potrà più collegarsi. Resta in questo elenco finché non lo rimuovi.",
   "transcoding.workers.removeTitle": "Rimuovere {{name}}?",
-  "transcoding.workers.removeHelp": "Il worker esce da questo elenco e non potrà più collegarsi.",
+  "transcoding.workers.removeHelp":
+    "Il worker esce da questo elenco e non potrà più collegarsi.",
   "transcoding.workers.runtime": "Eseguito come",
   "transcoding.workers.runtime.CONTAINER": "Container",
   "transcoding.workers.runtime.NATIVE": "Nativo",
@@ -15387,7 +15473,8 @@ const it: LocaleDictionary = {
   "transcoding.workers.status.REVOKED": "Revocato",
   "transcoding.workers.status.AWAITING_ENROLMENT": "In attesa di collegamento",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token scaduto",
-  "transcoding.workers.status.NEVER_CONNECTED": "Collegato, non ancora segnalato",
+  "transcoding.workers.status.NEVER_CONNECTED":
+    "Collegato, non ancora segnalato",
   "transcoding.workers.status.SEEN": "Segnalato",
   "transcoding.workers.system": "Sistema",
   "transcoding.workers.cpu": "CPU",
@@ -15400,33 +15487,49 @@ const it: LocaleDictionary = {
   "transcoding.workers.ffmpegNotFound": "Non trovato",
   "transcoding.workers.ffmpegNoRelease": "Nessun numero di versione",
   "transcoding.workers.ffmpegSource.BUNDLED": "Incluso nel worker",
-  "transcoding.workers.ffmpegSource.OPERATOR": "Scelto nelle impostazioni del worker",
+  "transcoding.workers.ffmpegSource.OPERATOR":
+    "Scelto nelle impostazioni del worker",
   "transcoding.workers.ffmpegSource.PATH": "Trovato nel percorso di sistema",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Build di Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origine sconosciuta",
   "transcoding.workers.encoders": "Encoder",
   "transcoding.workers.hardwareEncoders": "Encoder hardware",
   "transcoding.workers.standing.current": "Aggiornato",
-  "transcoding.workers.standing.behind": "Aggiornamento disponibile: {{version}}",
+  "transcoding.workers.standing.behind":
+    "Aggiornamento disponibile: {{version}}",
   "transcoding.workers.standing.behindUnknown": "Aggiornamento disponibile",
-  "transcoding.workers.standing.refused": "Troppo vecchio per collegarsi; aggiornalo",
-  "transcoding.workers.standing.tooNew": "Troppo recente per questo Scryer; aggiorna Scryer",
+  "transcoding.workers.standing.refused":
+    "Troppo vecchio per collegarsi; aggiornalo",
+  "transcoding.workers.standing.tooNew":
+    "Troppo recente per questo Scryer; aggiorna Scryer",
   "transcoding.workers.standing.latestUnknown": "Ultima versione sconosciuta",
-  "transcoding.refusal.tooManyParkedJobs": "Non riceve lavori: questo worker trattiene troppi lavori accantonati. Rilasciali perché possa ricevere di nuovo lavori.",
-  "transcoding.refusal.parkedAfterFailedPasses": "Non riceve lavori: questo worker ha fallito più passate di seguito su lavori diversi. Riceverà di nuovo lavori dopo il prossimo check-in.",
-  "transcoding.refusal.subtitleUnsupported": "Questo file ha una traccia di sottotitoli che una transcodifica non può mantenere: TTML, televideo o un formato che Scryer non conosce.",
-  "transcoding.notice.losesHdr10Plus": "La codifica scarta i metadati dinamici HDR10+ della sorgente e mantiene solo l'HDR10.",
-  "transcoding.notice.losesEmbeddedCaptions": "La codifica scarta i sottotitoli per non udenti incorporati nel video della sorgente ({{standards}}).",
-  "transcoding.notice.coverNotCarried": "L'immagine di copertina PNG della sorgente non viene riportata nell'output.",
-  "transcoding.notice.interlacedSource": "Il video sorgente è interlacciato ({{fieldOrder}}); la codifica non lo deinterlaccia.",
-  "transcoding.notice.hdrColourIncomplete": "La sorgente HDR omette parte della descrizione del colore ({{missing}}); la codifica scrive solo ciò che la sorgente indica.",
-  "transcoding.notice.hdrMasteringNotWritten": "L'encoder {{encoder}} non riceve metadati HDR di mastering né di livello di luminosità per questa sorgente.",
-  "transcoding.refusal.parkedJobNotFound": "Il worker non trattiene più questo lavoro accantonato.",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Non riceve lavori: questo worker trattiene troppi lavori accantonati. Rilasciali perché possa ricevere di nuovo lavori.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Non riceve lavori: questo worker ha fallito più passate di seguito su lavori diversi. Riceverà di nuovo lavori dopo il prossimo check-in.",
+  "transcoding.refusal.subtitleUnsupported":
+    "Questo file ha una traccia di sottotitoli che una transcodifica non può mantenere: TTML, televideo o un formato che Scryer non conosce.",
+  "transcoding.notice.losesHdr10Plus":
+    "La codifica scarta i metadati dinamici HDR10+ della sorgente e mantiene solo l'HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "La codifica scarta i sottotitoli per non udenti incorporati nel video della sorgente ({{standards}}).",
+  "transcoding.notice.coverNotCarried":
+    "L'immagine di copertina PNG della sorgente non viene riportata nell'output.",
+  "transcoding.notice.interlacedSource":
+    "Il video sorgente è interlacciato ({{fieldOrder}}); la codifica non lo deinterlaccia.",
+  "transcoding.notice.hdrColourIncomplete":
+    "La sorgente HDR omette parte della descrizione del colore ({{missing}}); la codifica scrive solo ciò che la sorgente indica.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "L'encoder {{encoder}} non riceve metadati HDR di mastering né di livello di luminosità per questa sorgente.",
+  "transcoding.refusal.parkedJobNotFound":
+    "Il worker non trattiene più questo lavoro accantonato.",
   "transcoding.workers.parkedBadge": "Lavori accantonati: {{count}}",
   "transcoding.workers.parkedJobs": "Lavori accantonati",
   "transcoding.workers.parkedTitle": "Lavori accantonati su {{name}}",
-  "transcoding.workers.parkedHelp": "Il worker ha accantonato questi lavori dopo aver fallito su di essi sempre nello stesso modo. Rilascia un lavoro perché possa essere ripreso.",
-  "transcoding.workers.parkedEmpty": "Questo worker non trattiene lavori accantonati.",
+  "transcoding.workers.parkedHelp":
+    "Il worker ha accantonato questi lavori dopo aver fallito su di essi sempre nello stesso modo. Rilascia un lavoro perché possa essere ripreso.",
+  "transcoding.workers.parkedEmpty":
+    "Questo worker non trattiene lavori accantonati.",
   "transcoding.workers.parkedJob": "Lavoro",
   "transcoding.workers.parkedJobGone": "Un lavoro che non esiste più",
   "transcoding.workers.parkedRun": "Esecuzione",
@@ -15435,23 +15538,32 @@ const it: LocaleDictionary = {
   "transcoding.workers.parkedAt": "Accantonato",
   "transcoding.workers.parkedRelease": "Rilascia",
   "transcoding.workers.parkedReleaseTitle": "Rilasciare questo lavoro?",
-  "transcoding.workers.parkedReleaseHelp": "Il lavoro non conta più contro {{name}} e il worker può riprenderlo.",
-  "transcoding.workers.parkedReason.panicLoop": "Il worker è andato in panic su di esso più e più volte.",
-  "transcoding.workers.parkedReason.crashLoop": "Il worker è andato in crash su di esso più e più volte.",
-  "transcoding.workers.parkedReason.unknown": "Un motivo che questo Scryer non conosce.",
+  "transcoding.workers.parkedReleaseHelp":
+    "Il lavoro non conta più contro {{name}} e il worker può riprenderlo.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "Il worker è andato in panic su di esso più e più volte.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "Il worker è andato in crash su di esso più e più volte.",
+  "transcoding.workers.parkedReason.unknown":
+    "Un motivo che questo Scryer non conosce.",
   "transcoding.workers.capabilities": "Capacità",
   "transcoding.capabilities.title": "Capacità di {{name}}",
-  "transcoding.capabilities.help": "Ciò che ffmpeg e l’hardware di questo worker hanno riportato all’ultimo check-in.",
-  "transcoding.capabilities.none": "Questo worker non ha ancora riportato le sue capacità.",
-  "transcoding.capabilities.unavailable": "Il worker non è riuscito a leggere questi elenchi di ffmpeg: {{listings}}",
+  "transcoding.capabilities.help":
+    "Ciò che ffmpeg e l’hardware di questo worker hanno riportato all’ultimo check-in.",
+  "transcoding.capabilities.none":
+    "Questo worker non ha ancora riportato le sue capacità.",
+  "transcoding.capabilities.unavailable":
+    "Il worker non è riuscito a leggere questi elenchi di ffmpeg: {{listings}}",
   "transcoding.capabilities.build": "Build di ffmpeg",
   "transcoding.capabilities.licence": "Licenza",
   "transcoding.capabilities.compiler": "Compilatore",
   "transcoding.capabilities.libraries": "Librerie",
-  "transcoding.capabilities.libraryBuiltLinked": "compilata con {{built}}, in uso {{linked}}",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "compilata con {{built}}, in uso {{linked}}",
   "transcoding.capabilities.configuration": "Opzioni di configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Encoder video",
-  "transcoding.capabilities.videoEncodersEmpty": "Questo ffmpeg non ha nessuno degli encoder video usati da Scryer.",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "Questo ffmpeg non ha nessuno degli encoder video usati da Scryer.",
   "transcoding.capabilities.hardware": "Hardware",
   "transcoding.capabilities.software": "Software",
   "transcoding.capabilities.bitDepths": "Profondità di bit",
@@ -15462,19 +15574,25 @@ const it: LocaleDictionary = {
   "transcoding.capabilities.gpusEmpty": "Nessuna GPU trovata.",
   "transcoding.capabilities.driver": "Driver",
   "transcoding.capabilities.families": "Famiglie",
-  "transcoding.capabilities.encodersPassed": "Encoder che hanno superato il test",
-  "transcoding.capabilities.decodersPassed": "Decoder che hanno superato il test",
+  "transcoding.capabilities.encodersPassed":
+    "Encoder che hanno superato il test",
+  "transcoding.capabilities.decodersPassed":
+    "Decoder che hanno superato il test",
   "transcoding.capabilities.probes": "Test hardware",
   "transcoding.capabilities.probesEmpty": "Nessun test hardware eseguito.",
   "transcoding.capabilities.probePassed": "Superato",
   "transcoding.capabilities.probeFailed": "Non riuscito",
   "transcoding.capabilities.probeKind.ENCODE": "Codifica",
   "transcoding.capabilities.probeKind.DECODE": "Decodifica",
-  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "Nessun dispositivo trovato",
-  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "Impossibile avviare ffmpeg",
-  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg è terminato con un errore",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Nessun dispositivo trovato",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "Impossibile avviare ffmpeg",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg è terminato con un errore",
   "transcoding.capabilities.probeFailure.TIMEOUT": "Tempo scaduto",
-  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg non ha prodotto nulla",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT":
+    "ffmpeg non ha prodotto nulla",
   "transcoding.capabilities.probeFailure.UNKNOWN": "Motivo sconosciuto",
   "transcoding.capabilities.hwaccels": "Metodi di decodifica hardware",
   "transcoding.capabilities.listings": "Elenchi di ffmpeg",
@@ -15485,12 +15603,14 @@ const it: LocaleDictionary = {
   "transcoding.capabilities.filters": "Filtri ({{count}})",
   "transcoding.capabilities.bitstreamFilters": "Filtri bitstream ({{count}})",
   "transcoding.capabilities.inputProtocols": "Protocolli di input ({{count}})",
-  "transcoding.capabilities.outputProtocols": "Protocolli di output ({{count}})",
+  "transcoding.capabilities.outputProtocols":
+    "Protocolli di output ({{count}})",
   "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 o successiva",
   "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 o successiva",
   "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 o successiva",
   "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 o successiva",
-  "transcoding.capabilities.licence.NONFREE": "Non libera: non può essere ridistribuita",
+  "transcoding.capabilities.licence.NONFREE":
+    "Non libera: non può essere ridistribuita",
   "transcoding.capabilities.listing.DECODERS": "Decoder",
   "transcoding.capabilities.listing.ENCODERS": "Encoder",
   "transcoding.capabilities.listing.ENCODER_HELP": "Dettagli degli encoder",
@@ -15503,104 +15623,191 @@ const it: LocaleDictionary = {
   "transcoding.capabilities.listing.BUILD_CONF": "Configurazione di build",
   "transcoding.capabilities.listing.UNKNOWN": "Elenco sconosciuto",
   "transcoding.capabilities.vendor.virtio": "GPU virtuale",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS": "Questo proxy viene usato per raggiungere host SSH di transcodifica.",
-  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS": "Questo proxy viene usato per raggiungere host SSH di transcodifica attivi.",
-  "error.proxyUsedByTranscodeSshHostsNamed": "L'host SSH di transcodifica {{name}} viene raggiunto tramite questo proxy. Prima scegli un altro proxy per l'host, oppure rimuovilo.",
-  "error.proxyUsedByEnabledTranscodeSshHostsNamed": "L'host SSH di transcodifica attivo {{name}} viene raggiunto tramite questo proxy. Prima disattivalo oppure scegli un altro proxy per l'host.",
-  "transcoding.refusal.mappingTooMany": "Un worker o host SSH può avere al massimo {{max}} mappature di archiviazione.",
-  "transcoding.refusal.mappingPathRequired": "Mappatura {{row}}, {{side}}: inserisci un percorso.",
-  "transcoding.refusal.mappingPathTooLong": "Mappatura {{row}}, {{side}}: il percorso supera {{max}} caratteri.",
-  "transcoding.refusal.mappingPathNotAbsolute": "Mappatura {{row}}, {{side}}: inserisci un percorso completo, dalla radice di un'unità o di una condivisione.",
-  "transcoding.refusal.mappingPathInvalid": "Mappatura {{row}}, {{side}}: questo percorso non si può mappare.",
-  "transcoding.refusal.mappingDuplicate": "La mappatura {{row}} mappa un percorso di Scryer già mappato da un'altra mappatura.",
-  "transcoding.refusal.sshHostNameTaken": "Esiste già un host SSH con questo nome.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Questo proxy viene usato per raggiungere host SSH di transcodifica.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Questo proxy viene usato per raggiungere host SSH di transcodifica attivi.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "L'host SSH di transcodifica {{name}} viene raggiunto tramite questo proxy. Prima scegli un altro proxy per l'host, oppure rimuovilo.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "L'host SSH di transcodifica attivo {{name}} viene raggiunto tramite questo proxy. Prima disattivalo oppure scegli un altro proxy per l'host.",
+  "transcoding.refusal.mappingTooMany":
+    "Un worker o host SSH può avere al massimo {{max}} mappature di archiviazione.",
+  "transcoding.refusal.mappingPathRequired":
+    "Mappatura {{row}}, {{side}}: inserisci un percorso.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Mappatura {{row}}, {{side}}: il percorso supera {{max}} caratteri.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Mappatura {{row}}, {{side}}: inserisci un percorso completo, dalla radice di un'unità o di una condivisione.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Mappatura {{row}}, {{side}}: questo percorso non si può mappare.",
+  "transcoding.refusal.mappingDuplicate":
+    "La mappatura {{row}} mappa un percorso di Scryer già mappato da un'altra mappatura.",
+  "transcoding.refusal.sshHostNameTaken":
+    "Esiste già un host SSH con questo nome.",
   "transcoding.refusal.sshHostNotFound": "Questo host SSH non esiste più.",
-  "transcoding.refusal.sshHostLimitReached": "Puoi aggiungere al massimo {{max}} host SSH.",
-  "transcoding.refusal.sshHostProxyRequired": "Scegli il proxy tunnel SSH con cui raggiungere questo host.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Puoi aggiungere al massimo {{max}} host SSH.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Scegli il proxy tunnel SSH con cui raggiungere questo host.",
   "transcoding.refusal.sshHostProxyNotFound": "Quel proxy non esiste più.",
-  "transcoding.refusal.sshHostProxyNotSshTunnel": "Un host SSH si raggiunge tramite un proxy tunnel SSH. Scegline uno.",
-  "transcoding.refusal.sshHostProxyDisabled": "Attiva il proxy prima di attivare questo host.",
-  "transcoding.refusal.sshHostFfmpegPathInvalid": "Inserisci un nome di programma, come ffmpeg, o un percorso completo di al massimo {{max}} caratteri.",
-  "transcoding.refusal.sshHostScratchDirRequired": "Inserisci una cartella sull'host per l'output della codifica.",
-  "transcoding.refusal.sshHostScratchDirInvalid": "La cartella di lavoro deve essere un percorso completo sull'host, di al massimo {{max}} caratteri.",
-  "transcoding.refusal.sshHostProxyUnusable": "Al proxy di questo host manca un'impostazione che serve a Scryer per connettersi. Controlla il proxy.",
-  "transcoding.refusal.sshHostKeyMismatch": "La chiave SSH dell'host non corrisponde alla chiave fissata nel suo proxy.",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer non è riuscito a connettersi all'host.",
-  "transcoding.refusal.sshHostAuthFailed": "L'host non ha accettato l'utente e la chiave del proxy.",
-  "transcoding.refusal.sshHostExecRefused": "L'host ha rifiutato di eseguire il comando.",
-  "transcoding.refusal.sshHostForwardRefused": "L'host ha rifiutato di inoltrare una porta.",
-  "transcoding.refusal.sshHostForwardTimedOut": "L'inoltro della porta non si è aperto in tempo.",
-  "transcoding.refusal.sshHostChannelClosed": "L'host ha chiuso il comando prima che terminasse.",
-  "transcoding.refusal.sshHostConnectionLost": "La connessione all'host è stata persa.",
-  "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg non è stato trovato nel percorso configurato.",
-  "transcoding.refusal.sshHostFfmpegNotExecutable": "Il percorso di ffmpeg esiste, ma non può essere eseguito.",
-  "transcoding.refusal.sshHostFfmpegExited": "ffmpeg è terminato con il codice di uscita {{status}}.",
-  "transcoding.refusal.sshHostFfmpegSignalled": "ffmpeg è stato fermato dal segnale {{signal}}.",
-  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg non ha riportato alcuna versione.",
-  "transcoding.refusal.sshHostProbeOutputTooLarge": "Un comando di test ha stampato più di {{max}} byte.",
-  "transcoding.refusal.sshHostProbeTimedOut": "Il test non è terminato entro {{seconds}} secondi.",
-  "transcoding.refusal.sshHostScratchDirMissing": "La cartella di lavoro non esiste sull'host.",
-  "transcoding.refusal.sshHostScratchDirNotWritable": "Scryer non può scrivere nella cartella di lavoro sull'host.",
-  "transcoding.refusal.sshHostScratchDirUnsafe": "La cartella di lavoro non deve contenere % né caratteri di controllo.",
-  "transcoding.refusal.sshHostScratchDirUnverified": "Scryer non ha potuto confermare di poter creare file nella cartella di lavoro sull'host.",
-  "transcoding.refusal.sshHostFfmpegTooOld": "Il ffmpeg dell'host è troppo vecchio per la transcodifica, oppure non se ne riesce a leggere la versione.",
-  "transcoding.refusal.sshHostShellUnsupported": "La shell di login dell'host non ha eseguito correttamente un comando di prova. Deve essere una shell POSIX i cui file di avvio non stampano nulla.",
-  "transcoding.refusal.sshHostOsUnsupported": "La transcodifica via SSH supporta solo Linux e altri host POSIX. Gli host Windows non sono ancora supportati.",
-  "transcoding.refusal.sshHostRunSideWriteFailed": "Scryer non è riuscito a scrivere l'output restituito dal ffmpeg dell'host, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostRunDirUnusable": "Non è stato possibile aprire la cartella di esecuzione del lavoro sull'host.",
-  "transcoding.refusal.sshHostRunPidFileUnwritable": "Scryer non è riuscito a registrare il ffmpeg dell'esecuzione nella cartella temporanea dell'host, quindi l'esecuzione è stata interrotta prima di iniziare.",
-  "transcoding.refusal.sshHostRunTimedOut": "Un comando sull'host non è terminato in tempo.",
-  "transcoding.refusal.sshHostAnswerUnreadable": "Un comando sull'host ha dato una risposta che Scryer non è riuscito a leggere.",
-  "transcoding.refusal.sshHostPriorRunUnverified": "Un processo è ancora in esecuzione con l'ID registrato da un'esecuzione precedente e Scryer non può confermare che sia il ffmpeg di quell'esecuzione. È stato lasciato com'è e nessuna esecuzione parte sull'host finché non termina.",
-  "transcoding.refusal.sshHostPriorRunStuck": "Il ffmpeg di un'esecuzione precedente è ancora in esecuzione sull'host e non si è fermato quando richiesto.",
-  "transcoding.refusal.sshHostScratchLow": "La cartella temporanea dell'host ha meno spazio libero di quanto serva a un'esecuzione. Il lavoro attende che si liberi spazio.",
-  "transcoding.refusal.sshHostRunScratchFull": "La cartella temporanea dell'host ha esaurito lo spazio durante l'esecuzione, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostRunStalled": "Il ffmpeg dell'host non ha fatto progressi troppo a lungo, quindi l'esecuzione è stata interrotta.",
-  "transcoding.refusal.sshHostForwardUnavailable": "L'host non è riuscito a leggere la sorgente tramite la connessione SSH.",
-  "transcoding.refusal.sshHostMappedSourceDiffers": "La sorgente mappata sull'host non è lo stesso file di Scryer, quindi la sorgente è stata letta tramite la connessione SSH.",
-  "transcoding.refusal.sshHostMappedSourceUnreadable": "Non è stato possibile leggere la sorgente mappata sull'host, quindi la sorgente è stata letta tramite la connessione SSH.",
-  "transcoding.refusal.sshHostReadinessNotChecked": "Questo risultato è stato salvato prima che esistessero i controlli di disponibilità. Prova di nuovo l'host.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "Un host SSH si raggiunge tramite un proxy tunnel SSH. Scegline uno.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Attiva il proxy prima di attivare questo host.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Inserisci un nome di programma, come ffmpeg, o un percorso completo di al massimo {{max}} caratteri.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Inserisci una cartella sull'host per l'output della codifica.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "La cartella di lavoro deve essere un percorso completo sull'host, di al massimo {{max}} caratteri.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "Al proxy di questo host manca un'impostazione che serve a Scryer per connettersi. Controlla il proxy.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "La chiave SSH dell'host non corrisponde alla chiave fissata nel suo proxy.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer non è riuscito a connettersi all'host.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "L'host non ha accettato l'utente e la chiave del proxy.",
+  "transcoding.refusal.sshHostExecRefused":
+    "L'host ha rifiutato di eseguire il comando.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "L'host ha rifiutato di inoltrare una porta.",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "L'inoltro della porta non si è aperto in tempo.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "L'host ha chiuso il comando prima che terminasse.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "La connessione all'host è stata persa.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "ffmpeg non è stato trovato nel percorso configurato.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "Il percorso di ffmpeg esiste, ma non può essere eseguito.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg è terminato con il codice di uscita {{status}}.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg è stato fermato dal segnale {{signal}}.",
+  "transcoding.refusal.sshHostFfmpegNoVersion":
+    "ffmpeg non ha riportato alcuna versione.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "Un comando di test ha stampato più di {{max}} byte.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "Il test non è terminato entro {{seconds}} secondi.",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "La cartella di lavoro non esiste sull'host.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer non può scrivere nella cartella di lavoro sull'host.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "La cartella di lavoro non deve contenere % né caratteri di controllo.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer non ha potuto confermare di poter creare file nella cartella di lavoro sull'host.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "Il ffmpeg dell'host è troppo vecchio per la transcodifica, oppure non se ne riesce a leggere la versione.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "La shell di login dell'host non ha eseguito correttamente un comando di prova. Deve essere una shell POSIX i cui file di avvio non stampano nulla.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "La transcodifica via SSH supporta solo Linux e altri host POSIX. Gli host Windows non sono ancora supportati.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer non è riuscito a scrivere l'output restituito dal ffmpeg dell'host, quindi l'esecuzione è stata interrotta.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "Non è stato possibile aprire la cartella di esecuzione del lavoro sull'host.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer non è riuscito a registrare il ffmpeg dell'esecuzione nella cartella temporanea dell'host, quindi l'esecuzione è stata interrotta prima di iniziare.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "Un comando sull'host non è terminato in tempo.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "Un comando sull'host ha dato una risposta che Scryer non è riuscito a leggere.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "Un processo è ancora in esecuzione con l'ID registrato da un'esecuzione precedente e Scryer non può confermare che sia il ffmpeg di quell'esecuzione. È stato lasciato com'è e nessuna esecuzione parte sull'host finché non termina.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "Il ffmpeg di un'esecuzione precedente è ancora in esecuzione sull'host e non si è fermato quando richiesto.",
+  "transcoding.refusal.sshHostScratchLow":
+    "La cartella temporanea dell'host ha meno spazio libero di quanto serva a un'esecuzione. Il lavoro attende che si liberi spazio.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "La cartella temporanea dell'host ha esaurito lo spazio durante l'esecuzione, quindi l'esecuzione è stata interrotta.",
+  "transcoding.refusal.sshHostRunStalled":
+    "Il ffmpeg dell'host non ha fatto progressi troppo a lungo, quindi l'esecuzione è stata interrotta.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "L'host non è riuscito a leggere la sorgente tramite la connessione SSH.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "La sorgente mappata sull'host non è lo stesso file di Scryer, quindi la sorgente è stata letta tramite la connessione SSH.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "Non è stato possibile leggere la sorgente mappata sull'host, quindi la sorgente è stata letta tramite la connessione SSH.",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "Questo risultato è stato salvato prima che esistessero i controlli di disponibilità. Prova di nuovo l'host.",
   "transcoding.mappings.open": "Mappature di archiviazione",
   "transcoding.mappings.title": "Mappature di archiviazione di {{name}}",
-  "transcoding.mappings.help": "Se questa macchina ha montato l'archivio multimediale di Scryer, mappa ogni cartella come la vede Scryer sulla stessa cartella come la vede questa macchina. Le codifiche leggono così il file lì invece di riceverlo tramite la connessione.",
-  "transcoding.mappings.checkHelp": "Prima di usare un file mappato, la macchina verifica che sia lo stesso file che ha Scryer. Se è diverso o non si può leggere, il file viene inviato tramite la connessione.",
-  "transcoding.mappings.empty": "Nessuna mappatura di archiviazione. I file vengono inviati tramite la connessione.",
+  "transcoding.mappings.help":
+    "Se questa macchina ha montato l'archivio multimediale di Scryer, mappa ogni cartella come la vede Scryer sulla stessa cartella come la vede questa macchina. Le codifiche leggono così il file lì invece di riceverlo tramite la connessione.",
+  "transcoding.mappings.checkHelp":
+    "Prima di usare un file mappato, la macchina verifica che sia lo stesso file che ha Scryer. Se è diverso o non si può leggere, il file viene inviato tramite la connessione.",
+  "transcoding.mappings.empty":
+    "Nessuna mappatura di archiviazione. I file vengono inviati tramite la connessione.",
   "transcoding.mappings.add": "Aggiungi mappatura",
   "transcoding.mappings.removeRow": "Rimuovi mappatura {{row}}",
   "transcoding.mappings.scryerPath": "Percorso in Scryer",
   "transcoding.mappings.hostPath": "Percorso su questa macchina",
   "transcoding.mappings.path": "Percorso",
+  "transcoding.threads.open": "Thread CPU",
+  "transcoding.threads.openCount": "Thread CPU: {{count}}",
+  "transcoding.threads.title": "Thread CPU di {{name}}",
+  "transcoding.threads.help":
+    "Quanti thread CPU questa macchina dedica a una codifica per decodifica, filtri e codifica software. SVT-AV1 imposta il parallelismo per livelli anziché per thread, quindi con esso il numero è approssimativo.",
+  "transcoding.threads.olderWorker":
+    "Un worker troppo vecchio per leggere questa impostazione codifica senza di essa.",
+  "transcoding.threads.automatic":
+    "Automatico: ogni parte della codifica sceglie in base a questa macchina",
+  "transcoding.threads.count": "Imposta un numero di thread",
+  "transcoding.threads.countLabel": "Thread",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Inserisci un numero di thread da 1 a {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Scegli automatico oppure inserisci un numero intero di thread.",
   "transcoding.sshHosts.title": "Host SSH",
-  "transcoding.sshHosts.help": "Una macchina che Scryer raggiunge tramite un proxy tunnel SSH per eseguire ffmpeg. Ogni host esegue una codifica alla volta, come un worker.",
+  "transcoding.sshHosts.help":
+    "Una macchina che Scryer raggiunge tramite un proxy tunnel SSH per eseguire ffmpeg. Ogni host esegue una codifica alla volta, come un worker.",
   "transcoding.sshHosts.add": "Aggiungi host SSH",
   "transcoding.sshHosts.edit": "Modifica host SSH",
   "transcoding.sshHosts.empty": "Nessun host SSH aggiunto.",
-  "transcoding.sshHosts.noProxies": "Un host SSH si raggiunge tramite un proxy tunnel SSH, e non ne è ancora configurato nessuno.",
+  "transcoding.sshHosts.noProxies":
+    "Un host SSH si raggiunge tramite un proxy tunnel SSH, e non ne è ancora configurato nessuno.",
   "transcoding.sshHosts.openProxies": "Configura i proxy",
   "transcoding.sshHosts.enabledFor": "{{name}} attivo",
   "transcoding.sshHosts.through": "Tramite {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "un proxy che non esiste più",
-  "transcoding.sshHosts.proxyMissingHelp": "Il proxy usato da questo host non esiste più. Modifica l'host e scegline un altro.",
-  "transcoding.sshHosts.proxyOffHelp": "Il proxy di questo host è disattivato, quindi l'host non viene usato.",
-  "transcoding.sshHosts.dialogHelp": "Scryer si connette con l'utente, la chiave e la chiave host fissata del proxy.",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "Il proxy usato da questo host non esiste più. Modifica l'host e scegline un altro.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "Il proxy di questo host è disattivato, quindi l'host non viene usato.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer si connette con l'utente, la chiave e la chiave host fissata del proxy.",
   "transcoding.sshHosts.proxy": "Proxy tunnel SSH",
   "transcoding.sshHosts.proxyPlaceholder": "Scegli un proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (disattivato)",
   "transcoding.sshHosts.proxyHelp": "Sono elencati solo i proxy tunnel SSH.",
   "transcoding.sshHosts.ffmpegPath": "Percorso di ffmpeg",
-  "transcoding.sshHosts.ffmpegPathHelp": "Un nome di programma nel PATH dell'host o un percorso completo. Lascia vuoto per ffmpeg.",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Un nome di programma nel PATH dell'host o un percorso completo. Lascia vuoto per ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Cartella di lavoro",
-  "transcoding.sshHosts.scratchDirHelp": "Una cartella sull'host in cui le codifiche scrivono il loro output.",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Una cartella sull'host in cui le codifiche scrivono il loro output.",
   "transcoding.sshHosts.removeTitle": "Rimuovere {{name}}?",
-  "transcoding.sshHosts.removeHelp": "L'host e le sue mappature di archiviazione escono da questo elenco. Sull'host non cambia nulla.",
+  "transcoding.sshHosts.removeHelp":
+    "L'host e le sue mappature di archiviazione escono da questo elenco. Sull'host non cambia nulla.",
   "transcoding.sshHosts.test": "Prova",
-  "transcoding.sshHosts.capabilitiesHelp": "Ciò che ffmpeg su questo host ha riportato all'ultimo test: build, elenchi e opzioni degli encoder. Sugli host SSH l'hardware non viene sondato.",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "Ciò che ffmpeg su questo host ha riportato all'ultimo test: build, elenchi e opzioni degli encoder. Sugli host SSH l'hardware non viene sondato.",
   "transcoding.sshHosts.neverTested": "Non ancora provato.",
-  "transcoding.sshHosts.forwardUnavailable": "Non può aprire un inoltro sul suo indirizzo di loopback ({{address}}), quindi esegue solo i lavori la cui sorgente è mappata su di esso. {{cause}}",
-  "transcoding.sshHosts.forwardRefusedCause": "Il suo server SSH ha rifiutato l'inoltro: verifica che AllowTcpForwarding consenta l'inoltro remoto a questo utente.",
-  "transcoding.sshHosts.lastTestPassed": "Ultimo test superato {{time}}: {{version}}",
-  "transcoding.sshHosts.lastTestFailed": "Ultimo test non riuscito {{time}}: {{problem}}",
-  "transcoding.sshHosts.scratchNotChecked": "Non è stato possibile controllare la cartella di lavoro.",
+  "transcoding.sshHosts.forwardUnavailable":
+    "Non può aprire un inoltro sul suo indirizzo di loopback ({{address}}), quindi esegue solo i lavori la cui sorgente è mappata su di esso. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "Il suo server SSH ha rifiutato l'inoltro: verifica che AllowTcpForwarding consenta l'inoltro remoto a questo utente.",
+  "transcoding.sshHosts.lastTestPassed":
+    "Ultimo test superato {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "Ultimo test non riuscito {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "Non è stato possibile controllare la cartella di lavoro.",
   "transcoding.sshHosts.readiness.title": "Controlli di disponibilità",
   "transcoding.sshHosts.readiness.notChecked": "Non controllato",
   "transcoding.sshHosts.readiness.connection": "Connessione",
@@ -15608,12 +15815,18 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.readiness.notConnected": "Non connesso",
   "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
   "transcoding.sshHosts.readiness.ffmpegNotFound": "Non trovato",
-  "transcoding.sshHosts.readiness.encodersListed": "Encoder video elencati: {{encoders}}",
-  "transcoding.sshHosts.readiness.noEncodersListed": "Nessun encoder video elencato.",
-  "transcoding.sshHosts.readiness.listingsUnread": "Elenchi non letti: {{listings}}",
-  "transcoding.sshHosts.readiness.scratchSpace": "Spazio libero nella cartella temporanea",
-  "transcoding.sshHosts.readiness.scratchSpaceOk": "{{free}} liberi, soglia {{floor}}",
-  "transcoding.sshHosts.readiness.scratchSpaceLow": "{{free}} liberi, sotto la soglia di {{floor}}",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "Encoder video elencati: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "Nessun encoder video elencato.",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "Elenchi non letti: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace":
+    "Spazio libero nella cartella temporanea",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "{{free}} liberi, soglia {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "{{free}} liberi, sotto la soglia di {{floor}}",
   "transcoding.sshHosts.readiness.scratchSpaceUnread": "Impossibile leggerlo",
 };
 

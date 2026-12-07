@@ -44,6 +44,15 @@ pub const QUALITY_PROFILE_NOT_FOUND: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_N
 /// The quality profile is a built-in default that has not been saved, so a
 /// choice for it has nowhere to be kept.
 pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED";
+/// A transcode profile was named for a quality profile without choosing
+/// whether the original is kept or deleted. There is no default.
+pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
+/// A rate-control buffer was given without a maximum bit rate for it to
+/// serve.
+pub const BUFFER_WITHOUT_RATE_CAP: &str = "TRANSCODE_PROFILE_BUFFER_WITHOUT_RATE_CAP";
+/// The profile's encoder cannot keep the maximum bit rate, or its buffer,
+/// as the profile sets them.
+pub const RATE_CAP_NOT_HONOURED: &str = "TRANSCODE_PROFILE_RATE_CAP_NOT_HONOURED";
 
 /// Every reason owned by transcode profiles.
 pub const ALL: &[&str] = &[
@@ -63,6 +72,9 @@ pub const ALL: &[&str] = &[
     IN_USE,
     QUALITY_PROFILE_NOT_FOUND,
     QUALITY_PROFILE_NOT_SAVED,
+    ORIGINAL_NOT_CHOSEN,
+    BUFFER_WITHOUT_RATE_CAP,
+    RATE_CAP_NOT_HONOURED,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.
