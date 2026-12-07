@@ -196,6 +196,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::NotHeld,
             code: reason.to_string(),
+            facts: hold.facts.clone(),
             guard: None,
             detail,
             source: None,
@@ -235,6 +236,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
         end: TranscodePassEnd {
             outcome,
             code: code.to_string(),
+            facts: Vec::new(),
             guard: None,
             detail,
             source: None,
@@ -734,6 +736,11 @@ pub async fn run_ssh_pass(
         end: TranscodePassEnd {
             outcome,
             code,
+            facts: hold
+                .as_ref()
+                .filter(|_| outcome == TranscodePassOutcome::NotHeld)
+                .map(|hold| hold.facts.clone())
+                .unwrap_or_default(),
             guard: None,
             detail,
             source: Some(used),
@@ -764,6 +771,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Refused,
             code: PassEnd::PassRefused.code().to_string(),
+            facts: Vec::new(),
             guard: Some(refused.code.to_string()),
             detail: refused.detail,
             source: None,
@@ -780,6 +788,7 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Cancelled,
             code: PassEnd::PassCancelled.code().to_string(),
+            facts: Vec::new(),
             guard: None,
             detail,
             source: Some(used),

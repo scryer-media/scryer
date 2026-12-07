@@ -368,6 +368,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
     TranscodePassEnd {
         outcome,
         code: report.end.code().to_string(),
+        facts: Vec::new(),
         guard: report.guard,
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,

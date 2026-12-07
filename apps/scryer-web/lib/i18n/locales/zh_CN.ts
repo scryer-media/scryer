@@ -7118,6 +7118,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.waitingAfterSshHostRun": "正在等待重新运行。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "正在等待重新运行：上次在 SSH 主机上的运行无法启动，或与主机的连接已丢失。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.source.mapped": "从工作节点主机上映射的存储读取源文件。",

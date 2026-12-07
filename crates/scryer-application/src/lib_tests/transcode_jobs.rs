@@ -449,6 +449,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
         outcome,
         code: code.to_string(),
+        facts: Vec::new(),
         guard: None,
         detail: "synthetic worker detail".to_string(),
         source: None,
@@ -846,6 +847,86 @@ async fn pause_and_resume_go_through_the_runs_controls() {
     let running = f.job(&job.id).await;
     assert_eq!(running.state, TranscodeJobState::Running);
     assert_eq!(running.run, 2);
+}
+
+#[tokio::test]
+async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_next_run() {
+    use crate::transcoding::ssh_hosts::refusal as ssh;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+
+    let end = TranscodePassEnd {
+        facts: vec![
+            RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
+            RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
+        ],
+        detail: "synthetic host words".to_string(),
+        ..pass_end(TranscodePassOutcome::NotHeld, ssh::SCRATCH_LOW)
+    };
+    f.app
+        .transcode_pass_ended(&worker, &job.id, 1, end)
+        .await
+        .expect("answered");
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.reason.as_deref(), Some(ssh::SCRATCH_LOW));
+    assert_eq!(
+        waiting.reason_facts,
+        vec![
+            RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
+            RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
+        ]
+    );
+    assert_eq!(waiting.detail.as_deref(), Some("synthetic host words"));
+    let stored = crate::transcoding::jobs::facts_to_stored(&waiting.reason_facts);
+    assert_eq!(
+        crate::transcoding::jobs::facts_from_stored(stored.as_deref()),
+        waiting.reason_facts,
+        "an SSH host's facts survive a stored row"
+    );
+
+    // While no worker can take it, the run shows the reason, not a generic
+    // wait.
+    f.link.disconnect(&worker);
+    f.pass().await;
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((Some(1), ssh::SCRATCH_LOW.to_string()))
+    );
+
+    f.link.connect(&worker);
+    f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.run, 2);
+    assert_eq!(running.reason, None);
+    assert!(running.reason_facts.is_empty());
+    assert_eq!(running.detail, None);
+}
+
+#[tokio::test]
+async fn a_worker_s_own_not_held_end_leaves_no_reason() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::NotHeld, "PASS_NOT_HELD"),
+        )
+        .await
+        .expect("answered");
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.reason, None);
 }
 
 #[tokio::test]

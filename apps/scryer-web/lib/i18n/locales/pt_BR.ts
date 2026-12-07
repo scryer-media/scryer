@@ -7676,6 +7676,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Aguardando tarefas anteriores.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Aguardando seu worker se reconectar.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Aguardando para ser executada de novo. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Aguardando para ser executada de novo: a última execução em um host SSH não pôde começar ou perdeu o host.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Juntando partes",
   "transcoding.job.source.mapped":

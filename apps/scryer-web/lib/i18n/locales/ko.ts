@@ -7458,6 +7458,8 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "다시 실행되기를 기다리는 중입니다. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "다시 실행되기를 기다리는 중입니다: SSH 호스트에서의 마지막 실행을 시작하지 못했거나 호스트와의 연결이 끊겼습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.source.mapped": "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",

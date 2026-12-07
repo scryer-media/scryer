@@ -414,6 +414,8 @@ pub struct TranscodePassEnd {
     pub outcome: TranscodePassOutcome,
     /// The worker's end code.
     pub code: String,
+    /// The facts behind `code`, when the executor gave any.
+    pub facts: Vec<RefusalFact>,
     /// The worker's guard code for a refused pass.
     pub guard: Option<String>,
     /// For people.
@@ -538,6 +540,35 @@ fn worker_eligible(view: &TranscodeWorkerView) -> bool {
 
 /// Whether a paused job was paused by the schedule or the pause switch, and
 /// so goes back to the queue when transcoding is allowed again.
+/// Why a job's run did not hold, kept on the job while it waits again.
+struct RequeueReason {
+    code: String,
+    facts: Vec<RefusalFact>,
+    detail: Option<String>,
+}
+
+impl RequeueReason {
+    /// The reason a not-held end carries, when its code is one Scryer's SSH
+    /// route gives. A worker's own not-held end carries none.
+    fn of(end: &TranscodePassEnd, detail: Option<String>) -> Option<Self> {
+        let code = ssh_requeue_reason(Some(end.code.as_str()))?;
+        Some(Self {
+            code: code.to_string(),
+            facts: end.facts.clone(),
+            detail,
+        })
+    }
+}
+
+/// The SSH host code a queued job carries from its last run, if any.
+fn ssh_requeue_reason(reason: Option<&str>) -> Option<&'static str> {
+    let reason = reason?;
+    crate::transcoding::ssh_hosts::refusal::ALL
+        .iter()
+        .copied()
+        .find(|code| *code == reason)
+}
+
 fn held_by_allowance(reason: Option<&str>) -> bool {
     matches!(
         reason,
@@ -1143,6 +1174,20 @@ impl AppUseCase {
         job_id: &str,
         tell_worker: bool,
     ) -> AppResult<()> {
+        self.requeue_transcode_job_for(state, job_id, tell_worker, None)
+            .await
+    }
+
+    /// [`Self::requeue_transcode_job`], recording why the run did not hold
+    /// when the executor said: the job shows that while it waits, until its
+    /// next run starts.
+    async fn requeue_transcode_job_for(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        tell_worker: bool,
+        why: Option<RequeueReason>,
+    ) -> AppResult<()> {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
@@ -1152,8 +1197,17 @@ impl AppUseCase {
         }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Queued;
-        job.reason = None;
-        job.reason_facts.clear();
+        match why {
+            Some(why) => {
+                job.reason = Some(why.code);
+                job.reason_facts = why.facts;
+                job.detail = why.detail;
+            }
+            None => {
+                job.reason = None;
+                job.reason_facts.clear();
+            }
+        }
         self.store_transcode_job(state, job).await?;
         Self::transcode_worker_freed(state, worker.as_deref());
         self.set_transcode_run_status(state, job_id, JobRunStatus::Queued)
@@ -1634,7 +1688,11 @@ impl AppUseCase {
                 position -= 1;
                 continue;
             }
-            let waiting_for = if eligible.is_empty() {
+            // A job whose last run an SSH host lost or could not start
+            // shows why until a run starts again.
+            let waiting_for = if let Some(reason) = ssh_requeue_reason(job.reason.as_deref()) {
+                reason
+            } else if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
             } else if capable.lacks_only_fields {
                 refusal::WAITING_FOR_NEWER_WORKER
@@ -1746,6 +1804,10 @@ impl AppUseCase {
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());
         job.run += 1;
+        if ssh_requeue_reason(job.reason.as_deref()).is_some() {
+            // The words went with the run that did not hold.
+            job.detail = None;
+        }
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
@@ -2208,7 +2270,8 @@ impl AppUseCase {
                 })
             }
             TranscodePassOutcome::NotHeld => {
-                self.requeue_transcode_job(&mut state, job_id, false)
+                let why = RequeueReason::of(&end, detail);
+                self.requeue_transcode_job_for(&mut state, job_id, false, why)
                     .await?;
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),

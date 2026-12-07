@@ -7612,6 +7612,8 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",
+  "transcoding.job.reason.waitingAfterSshHostRun": "再実行を待っています。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "再実行を待っています: SSH ホストでの前回の実行を開始できなかったか、ホストとの接続が失われました。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.source.mapped": "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",

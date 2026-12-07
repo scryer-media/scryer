@@ -4462,6 +4462,8 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Čeká na nové spuštění. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Čeká na nové spuštění: poslední běh na SSH hostiteli se nepodařilo spustit nebo ztratil spojení s hostitelem.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.source.mapped":

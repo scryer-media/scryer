@@ -7555,6 +7555,8 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Wacht om opnieuw te draaien. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Wacht om opnieuw te draaien: de laatste run op een SSH-host kon niet starten of verloor de host.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.source.mapped":

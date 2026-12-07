@@ -2132,6 +2132,8 @@ const ru: LocaleDictionary = {
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Ожидает повторного подключения своего обработчика.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Ожидает повторного запуска. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Ожидает повторного запуска: последний запуск на SSH-хосте не удалось начать или связь с хостом была потеряна.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.source.mapped":

@@ -611,6 +611,7 @@ impl AppUseCase {
                 TranscodePassEnd {
                     outcome: TranscodePassOutcome::NotHeld,
                     code: reason.to_string(),
+                    facts: Vec::new(),
                     guard: None,
                     detail,
                     source: None,

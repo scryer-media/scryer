@@ -156,7 +156,10 @@ pub struct TranscodeJobPayload {
     /// BLAKE3 of the joined file, hex, once assembled.
     output_blake3: Option<String>,
     /// Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
-    /// refused, is paused or is waiting.
+    /// refused, is paused or is waiting. A queued job whose last run an SSH
+    /// host could not start or lost carries that run's code, prefixed
+    /// `TRANSCODE_SSH_HOST_`, with its facts and detail, until its next run
+    /// starts.
     reason: Option<String>,
     /// The facts behind the reason.
     reason_facts: Vec<TranscodeJobFactPayload>,
