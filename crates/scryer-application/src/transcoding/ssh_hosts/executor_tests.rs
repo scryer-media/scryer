@@ -1474,14 +1474,20 @@ libx265 AVOptions:\n\
         let session = plain_session(&server, &ledger).await;
         let run_dir = host_ops::run_dir(&bench.scratch().to_string_lossy(), "job-1").expect("dir");
 
-        let listed = bounded(host_ops::prepare_run_dir(&session, &run_dir))
+        let listed = bounded(host_ops::prepare_run_dir(&session, &run_dir, "job-1"))
             .await
             .expect("prepare");
+        // The marker is left out of the listing; it names the job.
         assert!(listed.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(Path::new(&run_dir).join(host_ops::RUN_MARKER_NAME))
+                .expect("marker"),
+            "scryer-transcode-run\njob-1\n"
+        );
         for name in ["v.csv", "v0000.mkv", "v0001.mkv", "operator.mkv"] {
             std::fs::write(Path::new(&run_dir).join(name), name).expect("file");
         }
-        let mut listed = bounded(host_ops::prepare_run_dir(&session, &run_dir))
+        let mut listed = bounded(host_ops::prepare_run_dir(&session, &run_dir, "job-1"))
             .await
             .expect("prepare again");
         listed.sort();
@@ -1499,7 +1505,9 @@ libx265 AVOptions:\n\
             .expect("remove");
 
         // A file the pass does not write stays, and so does its folder.
-        assert_eq!(entries(Path::new(&run_dir)), vec!["operator.mkv"]);
+        let mut left = entries(Path::new(&run_dir));
+        left.sort();
+        assert_eq!(left, vec![host_ops::RUN_MARKER_NAME, "operator.mkv"]);
         assert!(
             !bounded(host_ops::remove_run_dir(&session, &run_dir))
                 .await
@@ -1513,6 +1521,9 @@ libx265 AVOptions:\n\
             None
         );
         std::fs::remove_file(Path::new(&run_dir).join("operator.mkv")).expect("test cleanup");
+        bounded(host_ops::remove_run_marker(&session, &run_dir))
+            .await
+            .expect("unmark");
         assert!(
             bounded(host_ops::remove_run_dir(&session, &run_dir))
                 .await

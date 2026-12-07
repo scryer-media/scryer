@@ -2748,6 +2748,40 @@ impl AppUseCase {
         }
     }
 
+    /// Of `job_ids`, those this Scryer stores as jobs that have ended: no run
+    /// of them can start or resume. An id this Scryer does not store is left
+    /// out, so nothing is decided about another Scryer's job. One read of
+    /// the open jobs in memory and one batched read of the store.
+    pub(crate) async fn ended_transcode_jobs(
+        &self,
+        job_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        if job_ids.is_empty() {
+            return Ok(std::collections::HashSet::new());
+        }
+        let queue = self.transcode_queue();
+        let open: std::collections::HashSet<String> = {
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            job_ids
+                .iter()
+                .filter(|id| state.jobs.contains_key(id.as_str()))
+                .cloned()
+                .collect()
+        };
+        let stored = self
+            .services
+            .config
+            .transcode_jobs
+            .subjects(job_ids)
+            .await?;
+        Ok(stored
+            .into_iter()
+            .map(|subject| subject.job_id)
+            .filter(|id| !open.contains(id))
+            .collect())
+    }
+
     /// Delete failed, refused and cancelled jobs past history retention.
     /// Part of housekeeping.
     pub(crate) async fn purge_ended_transcode_jobs(

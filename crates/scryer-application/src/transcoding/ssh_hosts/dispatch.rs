@@ -310,7 +310,7 @@ impl AppUseCase {
             .unwrap_or_else(|poison| poison.into_inner()) = Some(bytes);
     }
 
-    fn ssh_executor(&self) -> ProxySshTranscodeExecutor {
+    pub(crate) fn ssh_executor(&self) -> ProxySshTranscodeExecutor {
         ProxySshTranscodeExecutor::new(self.services.integrations.proxy_configs.clone())
     }
 
@@ -538,6 +538,22 @@ impl AppUseCase {
             .session(host)
             .await
             .map_err(|_| hold(refusal::CONNECT_FAILED))?;
+        // An ffmpeg an earlier run left running is ended first; while one
+        // runs that cannot be tied to its run, nothing else is touched.
+        let prior = host_ops::end_prior_run(
+            &session,
+            &host_ops::pid_file(&host.scratch_dir),
+            &host.ffmpeg_path,
+            super::remote_ffmpeg::DEFAULT_GRACE,
+        )
+        .await
+        .map_err(|error| hold(error.reason()))?;
+        if let Some(reason) = prior.reason() {
+            return Err(hold(reason));
+        }
+        // No run of this Scryer is on the host while it is probed, so run
+        // folders left for ended jobs go before its free space is read.
+        self.sweep_ssh_run_dirs(host, &session).await;
         let space = host_ops::scratch_space(&session, &host.scratch_dir)
             .await
             .map_err(|error| hold(error.reason()))?;
@@ -562,18 +578,86 @@ impl AppUseCase {
             }
             Err(failure) => Err(forward_unavailable(&failure)),
         };
-        let prior = host_ops::end_prior_run(
-            &session,
-            &host_ops::pid_file(&host.scratch_dir),
-            &host.ffmpeg_path,
-            super::remote_ffmpeg::DEFAULT_GRACE,
-        )
-        .await
-        .map_err(|error| hold(error.reason()))?;
-        if let Some(reason) = prior.reason() {
-            return Err(hold(reason));
-        }
         Ok(forward)
+    }
+
+    /// Remove the run folders this Scryer made in the host's scratch folder
+    /// for jobs that have ended. A folder goes only when all of these hold:
+    /// its name is a run folder's for a plain job id; it holds the marker
+    /// Scryer writes when it makes a run folder, naming that same job; it
+    /// holds nothing but that marker and the files a pass writes; the job is
+    /// one this Scryer stores and it has ended, so no run of it can start or
+    /// resume; and this Scryer has no run of it on the host. Each file goes
+    /// by its exact name, then the folder with `rmdir`. Anything else is
+    /// kept, and a step that fails stops the sweep. Called only from a
+    /// probe, which runs while this Scryer has no run on the host. Returns
+    /// how many folders were removed and how many kept.
+    pub(crate) async fn sweep_ssh_run_dirs(
+        &self,
+        host: &TranscodeSshHost,
+        session: &super::executor::SshHostSession,
+    ) -> (usize, usize) {
+        let found = match host_ops::list_run_dirs(session, &host.scratch_dir).await {
+            Ok(found) => found,
+            Err(error) => {
+                debug!(ssh_host_id = %host.id, reason = error.reason(), "could not list an SSH host's run folders; none is removed");
+                return (0, 0);
+            }
+        };
+        if found.is_empty() {
+            return (0, 0);
+        }
+        let marked: Vec<String> = found
+            .iter()
+            .filter(|dir| dir.removable().is_some())
+            .map(|dir| dir.job_id.clone())
+            .collect();
+        let ended = match self.ended_transcode_jobs(&marked).await {
+            Ok(ended) => ended,
+            Err(error) => {
+                debug!(ssh_host_id = %host.id, error = %error, "could not read which jobs ended; no SSH run folder is removed");
+                return (0, found.len());
+            }
+        };
+        let queue = self.transcode_queue();
+        let mut removed = 0;
+        let mut kept = 0;
+        for dir in &found {
+            let pass_files = dir.removable();
+            let eligible = pass_files.is_some()
+                && ended.contains(&dir.job_id)
+                && !queue.ssh.runs(&host.id, &dir.job_id);
+            let (Some(pass_files), true) = (pass_files, eligible) else {
+                kept += 1;
+                continue;
+            };
+            let Some(run_dir) = host_ops::run_dir(&host.scratch_dir, &dir.job_id) else {
+                kept += 1;
+                continue;
+            };
+            let gone = async {
+                host_ops::remove_pass_files(session, &run_dir, &pass_files).await?;
+                host_ops::remove_run_marker(session, &run_dir).await?;
+                host_ops::remove_run_dir(session, &run_dir).await
+            }
+            .await;
+            match gone {
+                Ok(true) => removed += 1,
+                Ok(false) => {
+                    debug!(ssh_host_id = %host.id, job_id = %dir.job_id, "an SSH run folder was not empty after its files went; it is kept");
+                    kept += 1;
+                }
+                Err(error) => {
+                    debug!(ssh_host_id = %host.id, job_id = %dir.job_id, reason = error.reason(), "could not remove an SSH run folder; the sweep stops");
+                    kept += found.len() - removed - kept;
+                    break;
+                }
+            }
+        }
+        if removed > 0 || kept > 0 {
+            info!(ssh_host_id = %host.id, removed, kept, "looked at run folders left in an SSH host's scratch folder");
+        }
+        (removed, kept)
     }
 
     /// Run a job given to an SSH host, run after run, until the job layer

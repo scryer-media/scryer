@@ -2457,4 +2457,204 @@ mod ssh_hosts {
             done.ledger.mapped
         );
     }
+
+    mod run_dir_sweep {
+        use super::*;
+        use crate::transcoding::ssh_hosts::host_ops::{RUN_DIR_PREFIX, RUN_MARKER_NAME};
+
+        /// A run folder in the host's scratch folder, as a run of `marked_for`
+        /// would have left it, holding `names`.
+        fn run_folder(lab: &Lab, job_id: &str, marked_for: Option<&str>, names: &[&str]) {
+            let dir = Path::new(&lab.host.scratch_dir).join(format!("{RUN_DIR_PREFIX}{job_id}"));
+            std::fs::create_dir_all(&dir).expect("run folder");
+            if let Some(marked_for) = marked_for {
+                std::fs::write(
+                    dir.join(RUN_MARKER_NAME),
+                    format!("scryer-transcode-run\n{marked_for}\n"),
+                )
+                .expect("marker");
+            }
+            for name in names {
+                std::fs::write(dir.join(name), b"synthetic bytes").expect("file");
+            }
+        }
+
+        fn left_in(lab: &Lab) -> Vec<String> {
+            let mut left = Vec::new();
+            for entry in std::fs::read_dir(&lab.host.scratch_dir).expect("scratch") {
+                let entry = entry.expect("entry");
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if entry.path().is_dir() {
+                    let mut inner: Vec<String> = std::fs::read_dir(entry.path())
+                        .expect("folder")
+                        .map(|inner| {
+                            inner
+                                .expect("entry")
+                                .file_name()
+                                .to_string_lossy()
+                                .into_owned()
+                        })
+                        .collect();
+                    inner.sort();
+                    left.push(format!("{name}/[{}]", inner.join(",")));
+                } else {
+                    left.push(name);
+                }
+            }
+            left.sort();
+            left
+        }
+
+        /// A job on its own synthetic source; cancelled when `ended`.
+        async fn job_named(lab: &Lab, name: &str, ended: bool) -> TranscodeJob {
+            let source = lab.dir.path().join(format!("{name}.mkv"));
+            std::fs::write(&source, vec![7u8; 4096]).expect("source");
+            let profile = lab
+                .f
+                .profile(&format!("Profile {name}"), TranscodeHardware::PreferGpu)
+                .await;
+            let file = lab.f.media_file_at(&format!("file-{name}"), &source).await;
+            let job = lab.f.queue(&file, &profile).await;
+            if ended {
+                lab.f
+                    .app
+                    .cancel_transcode_job(&lab.f.admin, &job.id)
+                    .await
+                    .expect("cancelled");
+            }
+            job
+        }
+
+        async fn sweep(lab: &Lab) -> (usize, usize) {
+            let session = lab
+                .f
+                .app
+                .ssh_executor()
+                .session(&lab.host)
+                .await
+                .expect("session");
+            lab.f.app.sweep_ssh_run_dirs(&lab.host, &session).await
+        }
+
+        #[tokio::test]
+        async fn only_folders_scryer_made_for_ended_jobs_are_removed() {
+            let lab = Lab::build("sweep", "exit 0", true).await;
+            let ended = job_named(&lab, "ended", true).await;
+            let ended_foreign = job_named(&lab, "ended-foreign", true).await;
+            let ended_unmarked = job_named(&lab, "ended-unmarked", true).await;
+            let ended_other_marker = job_named(&lab, "ended-other-marker", true).await;
+            let open = job_named(&lab, "open", false).await;
+            assert_eq!(lab.f.job(&open.id).await.state, TranscodeJobState::Queued);
+
+            // Removed: made by Scryer for an ended job, holding only its
+            // pass files.
+            run_folder(
+                &lab,
+                &ended.id,
+                Some(&ended.id),
+                &["v.csv", "v0000.mkv", "v0001.mkv"],
+            );
+            // Kept: an operator's file sits in it.
+            run_folder(
+                &lab,
+                &ended_foreign.id,
+                Some(&ended_foreign.id),
+                &["v0000.mkv", "notes.txt"],
+            );
+            // Kept: no marker, so not proven Scryer's.
+            run_folder(&lab, &ended_unmarked.id, None, &["v0000.mkv"]);
+            // Kept: the marker names another job.
+            run_folder(
+                &lab,
+                &ended_other_marker.id,
+                Some(&ended.id),
+                &["v0000.mkv"],
+            );
+            // Kept: its job may still run.
+            run_folder(&lab, &open.id, Some(&open.id), &["v0000.mkv"]);
+            // Kept: a job this Scryer does not store (another Scryer's, say).
+            let unknown = "0f0e0d0c-0000-4000-8000-000000000000";
+            run_folder(&lab, unknown, Some(unknown), &["v0000.mkv"]);
+            // Kept: the operator's own things beside the run folders.
+            let scratch = Path::new(&lab.host.scratch_dir);
+            std::fs::write(scratch.join("operator-notes.txt"), b"keep").expect("notes");
+            std::fs::create_dir_all(scratch.join("operator-folder")).expect("folder");
+            std::fs::write(scratch.join(format!("{RUN_DIR_PREFIX}a-file")), b"keep").expect("file");
+            std::fs::write(scratch.join(PID_FILE_NAME), b"").expect("pid file");
+
+            let before = left_in(&lab);
+            let (removed, kept) = sweep(&lab).await;
+
+            assert_eq!((removed, kept), (1, 5));
+            let ended_dir = format!("{RUN_DIR_PREFIX}{}", ended.id);
+            let mut expected: Vec<String> = before
+                .into_iter()
+                .filter(|entry| !entry.starts_with(&format!("{ended_dir}/")))
+                .collect();
+            expected.sort();
+            assert_eq!(left_in(&lab), expected);
+
+            // A second look removes nothing more.
+            assert_eq!(sweep(&lab).await, (0, 5));
+            assert_eq!(left_in(&lab), expected);
+        }
+
+        #[tokio::test]
+        async fn a_removal_that_fails_keeps_the_folder_and_its_marker() {
+            let lab = Lab::build("sweep-fail", "exit 0", true).await;
+            let ended = job_named(&lab, "ended", true).await;
+            run_folder(&lab, &ended.id, Some(&ended.id), &["v.csv"]);
+            // A segment name that is a folder: `rm` without recursion
+            // refuses it, and the sweep stops there.
+            let dir =
+                Path::new(&lab.host.scratch_dir).join(format!("{RUN_DIR_PREFIX}{}", ended.id));
+            std::fs::create_dir_all(dir.join("v0000.mkv")).expect("folder named like a segment");
+            std::fs::write(dir.join("v0000.mkv").join("inside.bin"), b"keep").expect("inside");
+
+            assert_eq!(sweep(&lab).await, (0, 1));
+            assert!(dir.join(RUN_MARKER_NAME).is_file());
+            assert!(dir.join("v0000.mkv").join("inside.bin").is_file());
+        }
+
+        #[tokio::test]
+        async fn a_scratch_folder_that_cannot_be_listed_removes_nothing() {
+            let lab = Lab::build("sweep-missing", "exit 0", true).await;
+            let ended = job_named(&lab, "ended", true).await;
+            run_folder(&lab, &ended.id, Some(&ended.id), &["v.csv"]);
+            let mut host = lab.host.clone();
+            host.scratch_dir = lab
+                .dir
+                .path()
+                .join("missing-scratch")
+                .to_string_lossy()
+                .into_owned();
+            let session = lab
+                .f
+                .app
+                .ssh_executor()
+                .session(&host)
+                .await
+                .expect("session");
+            assert_eq!(lab.f.app.sweep_ssh_run_dirs(&host, &session).await, (0, 0));
+            assert!(
+                Path::new(&lab.host.scratch_dir)
+                    .join(format!("{RUN_DIR_PREFIX}{}", ended.id))
+                    .join("v.csv")
+                    .is_file()
+            );
+        }
+
+        #[tokio::test]
+        async fn a_finished_run_leaves_no_folder_and_no_marker() {
+            let lab = Lab::new("sweep-finish", FINISHING).await;
+            let job = lab.job().await;
+            lab.f.pass().await;
+            wait_until("the run's folder to go", || async {
+                lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
+                    && lab.host_scratch_left().is_empty()
+            })
+            .await;
+            assert!(!lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id));
+        }
+    }
 }

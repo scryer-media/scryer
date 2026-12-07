@@ -435,7 +435,7 @@ pub async fn run_ssh_pass(
         Ok(_) => {}
         Err(error) => return step_failed(&error),
     }
-    match host_ops::prepare_run_dir(session, &run_dir).await {
+    match host_ops::prepare_run_dir(session, &run_dir, pass.job_id).await {
         Ok(left) => {
             if let Err(error) = host_ops::remove_pass_files(session, &run_dir, &left).await {
                 return step_failed(&error);
@@ -841,11 +841,13 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
 }
 
 /// Remove what the pass left in its run folder, by exact name, then the
-/// folder if that left it empty. Three commands; failures are logged, and
-/// the next run of the job removes what is left before it starts.
+/// folder's marker and the folder if that left it empty. Up to four
+/// commands; failures are logged, and the next run of the job, or the next
+/// probe of the host once the job has ended, removes what is left.
 async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
-    let left = match host_ops::prepare_run_dir(session, run_dir).await {
-        Ok(left) => left,
+    let left = match host_ops::list_run_dir(session, run_dir).await {
+        Ok(Some(left)) => left,
+        Ok(None) => return,
         Err(error) => {
             tracing::debug!(
                 run_dir,
@@ -860,6 +862,24 @@ async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
             run_dir,
             reason = error.reason(),
             "could not remove an SSH pass's files"
+        );
+        return;
+    }
+    // The marker goes only when nothing but the pass's files was there, so
+    // a folder that keeps something else keeps the proof of who made it.
+    let only_ours = left
+        .iter()
+        .all(|name| name == host_ops::RUN_MARKER_NAME || host_ops::is_pass_file(name));
+    if !only_ours {
+        return;
+    }
+    if left.iter().any(|name| name == host_ops::RUN_MARKER_NAME)
+        && let Err(error) = host_ops::remove_run_marker(session, run_dir).await
+    {
+        tracing::debug!(
+            run_dir,
+            reason = error.reason(),
+            "could not remove an SSH run folder's marker"
         );
         return;
     }
