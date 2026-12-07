@@ -11517,6 +11517,26 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "选择根文件夹",
   "settings.ruleBuilderTagsPlaceholder": "选择标签",
   "settings.ruleBuilderNoTags": "尚未创建任何标签。",
+  "settings.ruleBuilderActionChoice": "选项",
+  "settings.ruleBuilderActionChoicePlaceholder": "选择选项",
+  "settings.ruleBuilderProblemActionChoiceRequired": "请为此动作选择一个选项。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "选择转码配置",
+  "settings.ruleBuilderNoTranscodeProfiles": "尚未创建任何转码配置。",
+  "settings.lifecycleSequenceStepTranscodeKeep": "转码并保留原始文件",
+  "settings.lifecycleSequenceStepTranscodeReplace": "转码并替换原始文件",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "已暂缓：没有名称与此规则所给名称相同的转码配置。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "没有名称与此规则所给名称相同的转码配置。",
+  "settings.refLifecycleFileTranscoded": "当此文件由 Scryer 转码生成时为真",
+  "settings.refLifecycleFileTranscodeProfile":
+    "生成此文件的转码配置名称；文件未经转码时不存在",
+  "settings.refLifecycleFileSource":
+    "生成此文件的源文件信息；未经转码的文件即为文件本身",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files 中每个文件的来源",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value 中每个文件的来源",
   "settings.ruleBuilderOpIsTrue": "为真",
   "settings.ruleBuilderOpIsFalse": "为假",
   "settings.ruleBuilderOpEquals": "等于",
@@ -12752,6 +12772,15 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "取消监控集数",
   "ruleOutput.lifecycle.delete_episode_files": "删除集数文件",
   "ruleOutput.lifecycle.notify_episode": "通知集数",
+  "ruleOutput.lifecycle.transcode": "转码",
+  "ruleOutput.lifecycle.transcode.keep": "保留原始文件",
+  "ruleOutput.lifecycle.transcode.replace": "替换原始文件",
+  "ruleOutput.lifecycle.transcode_keep": "转码并保留原始文件",
+  "ruleOutput.lifecycle.transcode_replace": "转码并替换原始文件",
+  "ruleOutput.lifecycle.transcode_season_keep": "转码整季并保留原始文件",
+  "ruleOutput.lifecycle.transcode_season_replace": "转码整季并替换原始文件",
+  "ruleOutput.lifecycle.transcode_episode_keep": "转码单集并保留原始文件",
+  "ruleOutput.lifecycle.transcode_episode_replace": "转码单集并替换原始文件",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",
   "ruleSubject.lifecycle.episode": "集数",

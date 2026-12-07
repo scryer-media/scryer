@@ -376,6 +376,11 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
   }
 }`;
 
+/** The profile names a rule's transcode action picks from. */
+export const transcodeProfileNamesQuery = `query TranscodeProfileNames {
+  transcodeProfiles { name }
+}`;
+
 /** The profile names a quality profile's picker offers, and the choices made. */
 export const qualityProfileTranscodingQuery = `query QualityProfileTranscoding {
   transcodeProfiles { id name }

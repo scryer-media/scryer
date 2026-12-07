@@ -13118,6 +13118,30 @@ enum LifecycleActionHead {
 	`notify_episode`: send a notification naming the rule and the episode.
 	"""
 	NOTIFY_EPISODE
+	"""
+	`transcode_keep`: encode the subject's files with a transcode profile, by name, and keep the originals.
+	"""
+	TRANSCODE_KEEP
+	"""
+	`transcode_replace`: encode the subject's files with a transcode profile, by name, and replace the originals once the encodes are placed.
+	"""
+	TRANSCODE_REPLACE
+	"""
+	`transcode_season_keep`: encode one season's files and keep the originals.
+	"""
+	TRANSCODE_SEASON_KEEP
+	"""
+	`transcode_season_replace`: encode one season's files and replace the originals.
+	"""
+	TRANSCODE_SEASON_REPLACE
+	"""
+	`transcode_episode_keep`: encode one episode's files and keep the originals.
+	"""
+	TRANSCODE_EPISODE_KEEP
+	"""
+	`transcode_episode_replace`: encode one episode's files and replace the originals.
+	"""
+	TRANSCODE_EPISODE_REPLACE
 }
 
 """
@@ -13329,6 +13353,15 @@ enum LifecycleActionStepKind {
 	Move the selected title to another root folder of its library.
 	"""
 	MOVE_TO_ROOT
+	"""
+	Queue encodes of the selected scope's files and keep the originals.
+	"""
+	TRANSCODE_KEEP
+	"""
+	Queue encodes of the selected scope's files that replace the
+	originals once placed.
+	"""
+	TRANSCODE_REPLACE
 }
 
 """
@@ -13363,6 +13396,10 @@ type LifecycleActionStepParameters {
 	Root folder path a move-to-root step sends the title to.
 	"""
 	targetRoot: String
+	"""
+	Transcode profile name a transcode step encodes with.
+	"""
+	transcodeProfile: String
 }
 
 """
@@ -13721,6 +13758,11 @@ type LifecycleDecidedActions {
 	Notification text to send, or null.
 	"""
 	notification: String
+	"""
+	Transcode profile name to encode the subject's files with, or null.
+	Whether the originals are kept or replaced is in `heads`.
+	"""
+	transcodeProfile: String
 }
 
 """
@@ -13761,6 +13803,10 @@ type LifecycleDeclaredActions {
 	Every notification text written for `notify`.
 	"""
 	notifications: [String!]!
+	"""
+	Every transcode profile name written for a transcode head.
+	"""
+	transcodeProfiles: [String!]!
 }
 
 """
@@ -33737,6 +33783,27 @@ type RuleBuilderOutput {
 	Outputs that cannot be chosen with this one. Each pair is listed once.
 	"""
 	conflictsWith: [String!]!
+	"""
+	Set when the output is one choice of a single action: the builder
+	offers the action once and asks for the choice, with nothing chosen
+	until the author picks one. Null otherwise.
+	"""
+	choice: RuleBuilderOutputChoice
+}
+
+"""
+One choice of an action the builder offers once.
+"""
+type RuleBuilderOutputChoice {
+	"""
+	Translation key of the action, shared by every choice of it on every
+	subject.
+	"""
+	actionLabelKey: String!
+	"""
+	Translation key of this choice.
+	"""
+	labelKey: String!
 }
 
 """

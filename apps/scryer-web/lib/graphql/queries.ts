@@ -4629,7 +4629,8 @@ export const LIFECYCLE_DECLARED_ACTIONS_FIELDS = `
       removeTags
       libraries
       roots
-      notifications`;
+      notifications
+      transcodeProfiles`;
 
 /// What a rule decided for one subject, on preview rows and candidates.
 export const LIFECYCLE_DECIDED_ACTIONS_FIELDS = `
@@ -4639,7 +4640,8 @@ export const LIFECYCLE_DECIDED_ACTIONS_FIELDS = `
       removeTags
       library
       root
-      notification`;
+      notification
+      transcodeProfile`;
 
 export const LIFECYCLE_RULE_SET_FIELDS = `
     id
@@ -4753,6 +4755,10 @@ export const ruleBuilderSchemaQuery = `query RuleBuilderSchema($family: String!)
       variants
       conflictsWith
       actionLabelKey
+      choice {
+        actionLabelKey
+        labelKey
+      }
     }
     outputRules {
       rule

@@ -6,6 +6,7 @@ import {
   ruleBuilderTagLabelsQuery,
   ruleBuilderUserOptionsQuery,
 } from "@/lib/graphql/queries";
+import { transcodeProfileNamesQuery } from "@/lib/graphql/transcoding";
 import type { RuleBuilderOptionValue } from "@/lib/utils/rule-builder";
 
 /// Catalogs the rule builder's pickers can load, shared by every rule page.
@@ -20,6 +21,18 @@ export async function loadQualityProfileNames(
   if (error) throw error;
   const profiles: { name: string }[] =
     data?.qualityProfileSettings?.profiles ?? [];
+  return profiles.map((profile) => profile.name);
+}
+
+/// Transcode profile names, for a rule's transcode action.
+export async function loadTranscodeProfileNames(
+  client: Client,
+): Promise<string[]> {
+  const { data, error } = await client
+    .query(transcodeProfileNamesQuery, {})
+    .toPromise();
+  if (error) throw error;
+  const profiles: { name: string }[] = data?.transcodeProfiles ?? [];
   return profiles.map((profile) => profile.name);
 }
 

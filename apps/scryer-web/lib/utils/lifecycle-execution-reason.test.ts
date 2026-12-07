@@ -67,6 +67,7 @@ test("the client translates exactly the server's execution reasons", () => {
     "tag_not_defined",
     "tag_patch_conflict",
     "title_missing",
+    "transcode_profile_unresolved",
     "unknown_at_execution",
     "watch_recheck_newer_favorite",
     "watch_recheck_newer_play",
