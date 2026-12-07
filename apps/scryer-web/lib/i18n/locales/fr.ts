@@ -9944,7 +9944,7 @@ const fr: LocaleDictionary = {
   "settings.notificationEvent.download": "Échec du téléchargement",
   "settings.notificationEvent.upgrade": "Mise à niveau importée",
   "settings.notificationEvent.importComplete": "Importation terminée",
-  "settings.notificationEvent.importRejected": "Importation bloquée",
+  "settings.notificationEvent.importRejected": "Importation rejetée",
   "settings.notificationEvent.rename": "Fichier renommé",
   "settings.notificationEvent.titleAdded": "Titre ajouté",
   "settings.notificationEvent.titleDeleted": "Titre supprimé",

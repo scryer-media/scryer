@@ -9534,7 +9534,7 @@ const ko: LocaleDictionary = {
   "settings.notificationEvent.download": "다운로드 실패함",
   "settings.notificationEvent.upgrade": "업그레이드 가져옴",
   "settings.notificationEvent.importComplete": "가져오기 완료",
-  "settings.notificationEvent.importRejected": "가져오기가 차단되었습니다.",
+  "settings.notificationEvent.importRejected": "가져오기 거부됨",
   "settings.notificationEvent.rename": "파일 이름이 변경됨",
   "settings.notificationEvent.titleAdded": "제목이 추가되었습니다",
   "settings.notificationEvent.titleDeleted": "제목이 삭제되었습니다.",

@@ -3862,7 +3862,7 @@ const ru: LocaleDictionary = {
   "settings.notificationEvent.download": "Ошибка загрузки",
   "settings.notificationEvent.upgrade": "Обновление импортировано",
   "settings.notificationEvent.importComplete": "Импорт завершён",
-  "settings.notificationEvent.importRejected": "Импорт заблокирован",
+  "settings.notificationEvent.importRejected": "Импорт отклонён",
   "settings.notificationEvent.rename": "Файл переименован",
   "settings.notificationEvent.titleAdded": "Название добавлено",
   "settings.notificationEvent.titleDeleted": "Название удалено",

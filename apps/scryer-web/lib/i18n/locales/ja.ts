@@ -9772,7 +9772,7 @@ const ja: LocaleDictionary = {
   "settings.notificationEvent.download": "ダウンロードに失敗しました",
   "settings.notificationEvent.upgrade": "インポートされたアップグレード",
   "settings.notificationEvent.importComplete": "インポートが完了しました",
-  "settings.notificationEvent.importRejected": "輸入がブロックされました",
+  "settings.notificationEvent.importRejected": "インポートが拒否されました",
   "settings.notificationEvent.rename": "ファイル名が変更されました",
   "settings.notificationEvent.titleAdded": "タイトル追加",
   "settings.notificationEvent.titleDeleted": "タイトルを削除しました",

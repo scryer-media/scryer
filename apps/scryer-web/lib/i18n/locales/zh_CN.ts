@@ -8684,7 +8684,7 @@ const zh_CN: LocaleDictionary = {
   "settings.notificationEvent.download": "下载失败",
   "settings.notificationEvent.upgrade": "升级进口",
   "settings.notificationEvent.importComplete": "导入完成",
-  "settings.notificationEvent.importRejected": "进口受阻",
+  "settings.notificationEvent.importRejected": "导入被拒绝",
   "settings.notificationEvent.rename": "文件已重命名",
   "settings.notificationEvent.titleAdded": "标题已添加",
   "settings.notificationEvent.titleDeleted": "标题已删除",

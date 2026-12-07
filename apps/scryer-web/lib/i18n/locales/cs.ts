@@ -6901,7 +6901,7 @@ const cs: LocaleDictionary = {
   "settings.notificationEvent.download": "Stahování selhalo",
   "settings.notificationEvent.upgrade": "Upgrade importován",
   "settings.notificationEvent.importComplete": "Import dokončen",
-  "settings.notificationEvent.importRejected": "Import zablokován",
+  "settings.notificationEvent.importRejected": "Import zamítnut",
   "settings.notificationEvent.rename": "Soubor přejmenován",
   "settings.notificationEvent.titleAdded": "Titul přidán",
   "settings.notificationEvent.titleDeleted": "Titul smazán",

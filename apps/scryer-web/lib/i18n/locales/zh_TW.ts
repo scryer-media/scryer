@@ -6397,7 +6397,7 @@ const zh_TW: LocaleDictionary = {
   "settings.notificationEvent.download": "下載失敗",
   "settings.notificationEvent.upgrade": "升級進口",
   "settings.notificationEvent.importComplete": "匯入完成",
-  "settings.notificationEvent.importRejected": "進口受阻",
+  "settings.notificationEvent.importRejected": "匯入遭拒",
   "settings.notificationEvent.rename": "檔案已重新命名",
   "settings.notificationEvent.titleAdded": "標題已新增",
   "settings.notificationEvent.titleDeleted": "標題已刪除",
