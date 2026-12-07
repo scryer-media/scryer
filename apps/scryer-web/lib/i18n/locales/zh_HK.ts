@@ -4186,6 +4186,9 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待較早的任務。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",
+  "transcoding.job.reason.waitingAfterSshHostRun": "正在等待重新執行。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "正在等待重新執行：上次在 SSH 主機上的執行無法開始，或與主機的連線已中斷。",
+  "transcoding.job.reason.waitingForSourceForward": "正在等待能夠讀取其來源的主機。無法開啟轉發的 SSH 主機只執行來源已在其上對應的工作。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.source.mapped": "從工作節點主機上映射的儲存空間讀取來源檔案。",
@@ -13846,6 +13849,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.sshHosts.test": "測試",
   "transcoding.sshHosts.capabilitiesHelp": "此主機的 ffmpeg 在上次測試時回報的內容：建置、清單和編碼器選項。不會探測 SSH 主機的硬件。",
   "transcoding.sshHosts.neverTested": "尚未測試。",
+  "transcoding.sshHosts.forwardUnavailable": "無法在其迴環位址（{{address}}）上開啟轉發，因此只執行來源已在其上對應的工作。{{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "其 SSH 伺服器拒絕了轉發：請檢查 AllowTcpForwarding 是否允許此用戶進行遠端轉發。",
   "transcoding.sshHosts.lastTestPassed": "上次測試通過 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次測試失敗 {{time}}：{{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "無法檢查臨時資料夾。",

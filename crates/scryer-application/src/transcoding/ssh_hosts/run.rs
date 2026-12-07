@@ -65,7 +65,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::TranscodeSshHost;
-use super::executor::{SshFailureKind, SshHostSession};
+use super::executor::{SshFailure, SshFailureKind, SshHostSession};
 use super::host_ops::{self, HostStepError, MappedCheck, PullError};
 use super::refusal;
 use super::remote_ffmpeg::{
@@ -88,7 +88,8 @@ pub const DEFAULT_POLL: Duration = Duration::from_secs(5);
 pub const DEFAULT_SPACE_EVERY: Duration = Duration::from_secs(60);
 /// How often Scryer's own scratch is looked at again while it has no room.
 pub const ROOM_RETRY: Duration = Duration::from_secs(30);
-/// How often the source bytes served are reported as the job's progress.
+/// How often the source server's due progress
+/// ([`crate::transcoding::jobs::read_progress`]) is looked at and reported.
 const PROGRESS_EVERY: Duration = Duration::from_secs(5);
 /// The watch's tick: stall checks and cancels are seen this often.
 const TICK: Duration = Duration::from_secs(1);
@@ -180,7 +181,32 @@ pub struct HostHold {
 pub struct SshPassResult {
     pub end: TranscodePassEnd,
     pub hold: Option<HostHold>,
+    /// Whether the run could open a forward for reading its source: `None`
+    /// when it did not try (its source was mapped, or it ended before).
+    pub forward: Option<Result<(), HostHold>>,
 }
+
+/// How long a host whose forward failed is given no job that reads its
+/// source over the SSH connection. Jobs whose source is mapped on the host
+/// still run there; the first such job after this tries the forward again.
+pub const FORWARD_RETRY: Duration = Duration::from_secs(10 * 60);
+
+/// Why a host cannot open a forward for reading a source over the SSH
+/// connection, with the failure's typed kind and where the host was asked
+/// to listen. It does not hold the host: mapped jobs still run there.
+pub fn forward_unavailable(failure: &SshFailure) -> HostHold {
+    HostHold {
+        reason: refusal::FORWARD_UNAVAILABLE,
+        facts: vec![
+            RefusalFact::new(refusal::FORWARD_CAUSE_FACT, failure.reason()),
+            RefusalFact::new(refusal::FORWARD_ADDRESS_FACT, FORWARD_ADDRESS),
+        ],
+        until_probe: false,
+    }
+}
+
+/// Where a forward listens on the host.
+const FORWARD_ADDRESS: &str = "127.0.0.1";
 
 fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> TranscodeSourceUse {
     TranscodeSourceUse {
@@ -196,6 +222,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::NotHeld,
             code: reason.to_string(),
+            facts: hold.facts.clone(),
             guard: None,
             detail,
             source: None,
@@ -204,6 +231,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
             guard_stream: None,
         },
         hold: Some(hold),
+        forward: None,
     }
 }
 
@@ -235,6 +263,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
         end: TranscodePassEnd {
             outcome,
             code: code.to_string(),
+            facts: Vec::new(),
             guard: None,
             detail,
             source: None,
@@ -243,6 +272,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
             guard_stream: None,
         },
         hold: None,
+        forward: None,
     }
 }
 
@@ -405,7 +435,7 @@ pub async fn run_ssh_pass(
         Ok(_) => {}
         Err(error) => return step_failed(&error),
     }
-    match host_ops::prepare_run_dir(session, &run_dir).await {
+    match host_ops::prepare_run_dir(session, &run_dir, pass.job_id).await {
         Ok(left) => {
             if let Err(error) = host_ops::remove_pass_files(session, &run_dir, &left).await {
                 return step_failed(&error);
@@ -444,14 +474,23 @@ pub async fn run_ssh_pass(
                 (Some(forward), Some(url))
             }
             Err(failure) => {
-                return not_held(
+                // The host is not held: jobs whose source is mapped there
+                // still run. This one goes back to the queue with the
+                // cause, and says how it would have read its source.
+                let unavailable = forward_unavailable(&failure);
+                let mut result = not_held(
                     refusal::FORWARD_UNAVAILABLE,
                     failure.message,
-                    probe_hold(refusal::FORWARD_UNAVAILABLE),
+                    unavailable.clone(),
                 );
+                result.end.source = Some(source_use(TranscodeSourceMode::Link, fallback));
+                result.hold = None;
+                result.forward = Some(Err(unavailable));
+                return result;
             }
         }
     };
+    let opened_forward = forward.is_some();
     let used = match mapped_path {
         Some(_) => source_use(TranscodeSourceMode::Mapped, None),
         None => source_use(TranscodeSourceMode::Link, fallback),
@@ -586,7 +625,7 @@ pub async fn run_ssh_pass(
                     }
                     if reads_link && Instant::now() >= next_progress {
                         next_progress = Instant::now() + PROGRESS_EVERY;
-                        let done = served();
+                        let done = counters.progress_due.load(Ordering::Relaxed);
                         if done != reported {
                             reported = done;
                             sink.read_progress(done).await;
@@ -734,6 +773,11 @@ pub async fn run_ssh_pass(
         end: TranscodePassEnd {
             outcome,
             code,
+            facts: hold
+                .as_ref()
+                .filter(|_| outcome == TranscodePassOutcome::NotHeld)
+                .map(|hold| hold.facts.clone())
+                .unwrap_or_default(),
             guard: None,
             detail,
             source: Some(used),
@@ -742,6 +786,7 @@ pub async fn run_ssh_pass(
             guard_stream: None,
         },
         hold,
+        forward: opened_forward.then_some(Ok(())),
     }
 }
 
@@ -764,6 +809,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Refused,
             code: PassEnd::PassRefused.code().to_string(),
+            facts: Vec::new(),
             guard: Some(refused.code.to_string()),
             detail: refused.detail,
             source: None,
@@ -772,6 +818,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
             guard_stream: refused.stream,
         },
         hold: None,
+        forward: None,
     }
 }
 
@@ -780,6 +827,7 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
         end: TranscodePassEnd {
             outcome: TranscodePassOutcome::Cancelled,
             code: PassEnd::PassCancelled.code().to_string(),
+            facts: Vec::new(),
             guard: None,
             detail,
             source: Some(used),
@@ -788,15 +836,18 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
             guard_stream: None,
         },
         hold: None,
+        forward: None,
     }
 }
 
 /// Remove what the pass left in its run folder, by exact name, then the
-/// folder if that left it empty. Three commands; failures are logged, and
-/// the next run of the job removes what is left before it starts.
+/// folder's marker and the folder if that left it empty. Up to four
+/// commands; failures are logged, and the next run of the job, or the next
+/// probe of the host once the job has ended, removes what is left.
 async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
-    let left = match host_ops::prepare_run_dir(session, run_dir).await {
-        Ok(left) => left,
+    let left = match host_ops::list_run_dir(session, run_dir).await {
+        Ok(Some(left)) => left,
+        Ok(None) => return,
         Err(error) => {
             tracing::debug!(
                 run_dir,
@@ -811,6 +862,24 @@ async fn finish_run_dir(session: &SshHostSession, run_dir: &str) {
             run_dir,
             reason = error.reason(),
             "could not remove an SSH pass's files"
+        );
+        return;
+    }
+    // The marker goes only when nothing but the pass's files was there, so
+    // a folder that keeps something else keeps the proof of who made it.
+    let only_ours = left
+        .iter()
+        .all(|name| name == host_ops::RUN_MARKER_NAME || host_ops::is_pass_file(name));
+    if !only_ours {
+        return;
+    }
+    if left.iter().any(|name| name == host_ops::RUN_MARKER_NAME)
+        && let Err(error) = host_ops::remove_run_marker(session, run_dir).await
+    {
+        tracing::debug!(
+            run_dir,
+            reason = error.reason(),
+            "could not remove an SSH run folder's marker"
         );
         return;
     }

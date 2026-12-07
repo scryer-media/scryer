@@ -546,6 +546,27 @@ impl AppUseCase {
         Ok(probe)
     }
 
+    /// Why each listed host cannot open a forward for reading a source over
+    /// its SSH connection, while that stands. Such a host runs only jobs
+    /// whose source is mapped on it. Read from this Scryer's memory of its
+    /// last probe or run; a host absent from the map opened one, or has not
+    /// tried since Scryer started.
+    pub async fn transcode_ssh_host_forwards(
+        &self,
+        actor: &User,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, (&'static str, Vec<RefusalFact>)>> {
+        self.require_ssh_host_admin(actor).await?;
+        let queue = self.transcode_queue();
+        Ok(ids
+            .iter()
+            .filter_map(|id| {
+                let hold = queue.ssh.forward_unavailable(id)?;
+                Some((id.clone(), (hold.reason, hold.facts)))
+            })
+            .collect())
+    }
+
     /// The last probe of each of these SSH hosts that has one, by host id.
     /// One read serves the whole list.
     pub async fn transcode_ssh_host_probes(

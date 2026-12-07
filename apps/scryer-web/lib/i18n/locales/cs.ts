@@ -4462,6 +4462,9 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Čeká na nové spuštění. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Čeká na nové spuštění: poslední běh na SSH hostiteli se nepodařilo spustit nebo ztratil spojení s hostitelem.",
+  "transcoding.job.reason.waitingForSourceForward": "Čeká na hostitele, který dokáže číst jeho zdroj. SSH hostitelé, kteří nemohou otevřít přesměrování, spouštějí jen úlohy, jejichž zdroj je na nich namapován.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.source.mapped":
@@ -15168,6 +15171,8 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.test": "Otestovat",
   "transcoding.sshHosts.capabilitiesHelp": "Co ffmpeg tohoto hostitele nahlásil při posledním testu: sestavení, výpisy a volby enkodérů. Hardware se na SSH hostitelích nezkoumá.",
   "transcoding.sshHosts.neverTested": "Zatím netestováno.",
+  "transcoding.sshHosts.forwardUnavailable": "Nelze otevřít přesměrování na jeho adrese loopback ({{address}}), proto spouští jen úlohy, jejichž zdroj je na něm namapován. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Jeho SSH server přesměrování odmítl: ověřte, že AllowTcpForwarding tomuto uživateli povoluje vzdálené přesměrování.",
   "transcoding.sshHosts.lastTestPassed": "Poslední test prošel {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Poslední test selhal {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Pracovní složku nebylo možné zkontrolovat.",

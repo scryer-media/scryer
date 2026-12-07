@@ -15,6 +15,7 @@ import {
   transcodePlanNoticeMessage,
   transcodeRefusalField,
   transcodeRefusalMappingIndex,
+  transcodeSshForwardProblem,
   transcodeSshProbeProblem,
   transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
@@ -143,10 +144,13 @@ test("a dispatch refusal is translated by its code, and an unknown one shown as 
 });
 
 test("releasing a job the worker no longer holds names that, not the sentence", () => {
-  const error = refusal("not found: transcode worker w1 holds no parked job j1", {
-    code: "NOT_FOUND",
-    reason: "TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND",
-  });
+  const error = refusal(
+    "not found: transcode worker w1 holds no parked job j1",
+    {
+      code: "NOT_FOUND",
+      reason: "TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND",
+    },
+  );
   assert.equal(
     transcodeErrorMessage(error, t, "Failed"),
     en["transcoding.refusal.parkedJobNotFound"],
@@ -403,4 +407,39 @@ test("a plan notice is said from its code and facts, and an unknown one shown as
     transcodePlanNoticeMessage("TRANSCODE_PLAN_SOMETHING_NEW", [], t),
     "TRANSCODE_PLAN_SOMETHING_NEW",
   );
+});
+
+test("an SSH host that cannot open a forward says why from its facts", () => {
+  const condition = (cause: string | null) => ({
+    reason: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
+    facts: [
+      { key: "forwardAddress", value: "127.0.0.1" },
+      ...(cause === null ? [] : [{ key: "forwardCause", value: cause }]),
+    ],
+  });
+  const lead =
+    "Cannot open a forward on its loopback address (127.0.0.1), so it runs only jobs whose source is mapped on it.";
+  assert.equal(
+    transcodeSshForwardProblem(
+      condition("TRANSCODE_SSH_HOST_FORWARD_REFUSED"),
+      t,
+    ),
+    `${lead} Its SSH server refused the forward: check that AllowTcpForwarding permits remote forwarding for this user.`,
+  );
+  assert.equal(
+    transcodeSshForwardProblem(
+      condition("TRANSCODE_SSH_HOST_CONNECTION_LOST"),
+      t,
+    ),
+    `${lead} The connection to the host was lost.`,
+  );
+  // A cause this client does not know adds nothing.
+  assert.equal(
+    transcodeSshForwardProblem(
+      condition("TRANSCODE_SSH_HOST_SOMETHING_NEW"),
+      t,
+    ),
+    lead,
+  );
+  assert.equal(transcodeSshForwardProblem(condition(null), t), lead);
 });

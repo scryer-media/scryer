@@ -151,6 +151,19 @@ impl TranscodeQueue {
         proofs.get(key).is_some_and(|cell| cell.initialized())
     }
 
+    /// Whether a choice taken for this pair found no mapped source, so a
+    /// start there reads over the link.
+    fn proof_reads_over_link(&self, key: &ProofKey) -> bool {
+        let proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        proofs
+            .get(key)
+            .and_then(|cell| cell.get())
+            .is_some_and(|choice| choice.source.is_none())
+    }
+
     /// Forget choices for jobs no longer open.
     fn prune_proofs(&self, open: &HashMap<String, TranscodeJob>) {
         let mut proofs = self
@@ -414,6 +427,8 @@ pub struct TranscodePassEnd {
     pub outcome: TranscodePassOutcome,
     /// The worker's end code.
     pub code: String,
+    /// The facts behind `code`, when the executor gave any.
+    pub facts: Vec<RefusalFact>,
     /// The worker's guard code for a refused pass.
     pub guard: Option<String>,
     /// For people.
@@ -538,6 +553,35 @@ fn worker_eligible(view: &TranscodeWorkerView) -> bool {
 
 /// Whether a paused job was paused by the schedule or the pause switch, and
 /// so goes back to the queue when transcoding is allowed again.
+/// Why a job's run did not hold, kept on the job while it waits again.
+struct RequeueReason {
+    code: String,
+    facts: Vec<RefusalFact>,
+    detail: Option<String>,
+}
+
+impl RequeueReason {
+    /// The reason a not-held end carries, when its code is one Scryer's SSH
+    /// route gives. A worker's own not-held end carries none.
+    fn of(end: &TranscodePassEnd, detail: Option<String>) -> Option<Self> {
+        let code = ssh_requeue_reason(Some(end.code.as_str()))?;
+        Some(Self {
+            code: code.to_string(),
+            facts: end.facts.clone(),
+            detail,
+        })
+    }
+}
+
+/// The SSH host code a queued job carries from its last run, if any.
+fn ssh_requeue_reason(reason: Option<&str>) -> Option<&'static str> {
+    let reason = reason?;
+    crate::transcoding::ssh_hosts::refusal::ALL
+        .iter()
+        .copied()
+        .find(|code| *code == reason)
+}
+
 fn held_by_allowance(reason: Option<&str>) -> bool {
     matches!(
         reason,
@@ -1143,6 +1187,20 @@ impl AppUseCase {
         job_id: &str,
         tell_worker: bool,
     ) -> AppResult<()> {
+        self.requeue_transcode_job_for(state, job_id, tell_worker, None)
+            .await
+    }
+
+    /// [`Self::requeue_transcode_job`], recording why the run did not hold
+    /// when the executor said: the job shows that while it waits, until its
+    /// next run starts.
+    async fn requeue_transcode_job_for(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        tell_worker: bool,
+        why: Option<RequeueReason>,
+    ) -> AppResult<()> {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
@@ -1152,8 +1210,17 @@ impl AppUseCase {
         }
         discard_pieces(self.transcode_scratch(), &mut job, None).await;
         job.state = TranscodeJobState::Queued;
-        job.reason = None;
-        job.reason_facts.clear();
+        match why {
+            Some(why) => {
+                job.reason = Some(why.code);
+                job.reason_facts = why.facts;
+                job.detail = why.detail;
+            }
+            None => {
+                job.reason = None;
+                job.reason_facts.clear();
+            }
+        }
         self.store_transcode_job(state, job).await?;
         Self::transcode_worker_freed(state, worker.as_deref());
         self.set_transcode_run_status(state, job_id, JobRunStatus::Queued)
@@ -1598,12 +1665,20 @@ impl AppUseCase {
                 });
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
+            // An SSH host that cannot open a forward runs only jobs whose
+            // source is mapped there.
+            let forward_blocked = |worker: &str| {
+                ssh_dispatch::host_of(worker).is_some_and(|host_id| {
+                    queue.ssh.link_blocked(host_id) && reads_over_link(&queue, job, worker)
+                })
+            };
             let free = || {
                 capable
                     .workers
                     .iter()
                     .filter(|(worker, _)| !busy.contains(worker))
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
+                    .filter(|(worker, _)| !forward_blocked(worker))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -1634,7 +1709,22 @@ impl AppUseCase {
                 position -= 1;
                 continue;
             }
-            let waiting_for = if eligible.is_empty() {
+            // A job whose last run an SSH host lost or could not start
+            // shows why until a run starts again.
+            let waiting_for = if let Some(reason) = ssh_requeue_reason(job.reason.as_deref()) {
+                reason
+            } else if {
+                let mut able = capable
+                    .workers
+                    .iter()
+                    .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
+                    .peekable();
+                able.peek().is_some() && able.all(|(worker, _)| forward_blocked(worker))
+            } {
+                // Only hosts that cannot open a forward could run it, and it
+                // reads its source over the link.
+                crate::transcoding::ssh_hosts::refusal::FORWARD_UNAVAILABLE
+            } else if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
             } else if capable.lacks_only_fields {
                 refusal::WAITING_FOR_NEWER_WORKER
@@ -1746,6 +1836,10 @@ impl AppUseCase {
         job.state = TranscodeJobState::Running;
         job.worker_id = Some(view.worker.id.clone());
         job.run += 1;
+        if ssh_requeue_reason(job.reason.as_deref()).is_some() {
+            // The words went with the run that did not hold.
+            job.detail = None;
+        }
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
@@ -2208,7 +2302,8 @@ impl AppUseCase {
                 })
             }
             TranscodePassOutcome::NotHeld => {
-                self.requeue_transcode_job(&mut state, job_id, false)
+                let why = RequeueReason::of(&end, detail);
+                self.requeue_transcode_job_for(&mut state, job_id, false, why)
                     .await?;
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
@@ -2653,6 +2748,40 @@ impl AppUseCase {
         }
     }
 
+    /// Of `job_ids`, those this Scryer stores as jobs that have ended: no run
+    /// of them can start or resume. An id this Scryer does not store is left
+    /// out, so nothing is decided about another Scryer's job. One read of
+    /// the open jobs in memory and one batched read of the store.
+    pub(crate) async fn ended_transcode_jobs(
+        &self,
+        job_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        if job_ids.is_empty() {
+            return Ok(std::collections::HashSet::new());
+        }
+        let queue = self.transcode_queue();
+        let open: std::collections::HashSet<String> = {
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            job_ids
+                .iter()
+                .filter(|id| state.jobs.contains_key(id.as_str()))
+                .cloned()
+                .collect()
+        };
+        let stored = self
+            .services
+            .config
+            .transcode_jobs
+            .subjects(job_ids)
+            .await?;
+        Ok(stored
+            .into_iter()
+            .map(|subject| subject.job_id)
+            .filter(|id| !open.contains(id))
+            .collect())
+    }
+
     /// Delete failed, refused and cancelled jobs past history retention.
     /// Part of housekeeping.
     pub(crate) async fn purge_ended_transcode_jobs(
@@ -2829,6 +2958,20 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
         mode,
         fallback: used.fallback.clone(),
     })
+}
+
+/// Whether a start of `job` on `worker_id` is known to read its source over
+/// the link: its choice there, kept or taken, found no mapped source.
+fn reads_over_link(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
+    match job
+        .ledger
+        .mapped
+        .as_ref()
+        .filter(|choice| choice.worker_id == worker_id)
+    {
+        Some(choice) => choice.source.is_none(),
+        None => queue.proof_reads_over_link(&(job.id.clone(), worker_id.to_string())),
+    }
 }
 
 /// Whether a start of `job` on `worker_id` still needs its mapped-source

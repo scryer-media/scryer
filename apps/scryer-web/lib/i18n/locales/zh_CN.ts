@@ -7118,6 +7118,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.waitingAfterSshHostRun": "正在等待重新运行。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "正在等待重新运行：上次在 SSH 主机上的运行无法启动，或与主机的连接已丢失。",
+  "transcoding.job.reason.waitingForSourceForward": "正在等待能够读取其来源的主机。无法打开转发的 SSH 主机只运行来源已在其上映射的任务。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.source.mapped": "从工作节点主机上映射的存储读取源文件。",
@@ -13853,6 +13856,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.test": "测试",
   "transcoding.sshHosts.capabilitiesHelp": "此主机的 ffmpeg 在上次测试时报告的内容：构建、列表和编码器选项。不会探测 SSH 主机的硬件。",
   "transcoding.sshHosts.neverTested": "尚未测试。",
+  "transcoding.sshHosts.forwardUnavailable": "无法在其回环地址（{{address}}）上打开转发，因此只运行来源已在其上映射的任务。{{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "其 SSH 服务器拒绝了转发：请检查 AllowTcpForwarding 是否允许此用户进行远程转发。",
   "transcoding.sshHosts.lastTestPassed": "上次测试通过 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次测试失败 {{time}}：{{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "无法检查临时文件夹。",

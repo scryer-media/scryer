@@ -7555,6 +7555,9 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "Wacht om opnieuw te draaien. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "Wacht om opnieuw te draaien: de laatste run op een SSH-host kon niet starten of verloor de host.",
+  "transcoding.job.reason.waitingForSourceForward": "Wacht op een host die de bron kan lezen. SSH-hosts die geen doorsturing kunnen openen, voeren alleen taken uit waarvan de bron op die host is gekoppeld.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.source.mapped":
@@ -15490,6 +15493,8 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.test": "Testen",
   "transcoding.sshHosts.capabilitiesHelp": "Wat de ffmpeg van deze host bij de laatste test meldde: de build, de lijsten en de encoderopties. Hardware wordt op SSH-hosts niet onderzocht.",
   "transcoding.sshHosts.neverTested": "Nog niet getest.",
+  "transcoding.sshHosts.forwardUnavailable": "Kan geen doorsturing openen op het loopbackadres ({{address}}), dus voert alleen taken uit waarvan de bron op deze host is gekoppeld. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "De SSH-server weigerde de doorsturing: controleer of AllowTcpForwarding externe doorsturing voor deze gebruiker toestaat.",
   "transcoding.sshHosts.lastTestPassed": "Laatste test geslaagd {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Laatste test mislukt {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "De werkmap kon niet worden gecontroleerd.",

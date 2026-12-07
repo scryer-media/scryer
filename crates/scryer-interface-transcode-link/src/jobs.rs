@@ -34,7 +34,8 @@ use bytes::Bytes;
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
-    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    decode_link_json, encode_link_json, inside_transcode_scratch,
+    read_progress::SourceReadProgress, refusal,
 };
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::{AppResult, AppUseCase};
@@ -56,8 +57,6 @@ use crate::registry::Registry;
 
 /// Most file reads and writes the link runs at once.
 pub const IO_PERMITS: usize = 8;
-/// How far a worker's reads move on before the job's progress is updated.
-const PROGRESS_STEP: u64 = 64 << 20;
 /// The least a job's uploads may hold, whatever its source's size.
 const MIN_OUTPUT_BUDGET: u64 = 1 << 30;
 /// Bytes read at a time when a finished upload is checked.
@@ -174,9 +173,9 @@ struct Served {
     size: u64,
     file: Option<Arc<File>>,
     units: ServedUnits,
-    /// The furthest source byte read, and the one last reported.
-    read_to: u64,
-    reported: u64,
+    /// How far the worker has read the source, as every executor measures
+    /// a run's progress.
+    progress: SourceReadProgress,
     parts: HashMap<Target, Part>,
     /// Upload files this job created and has not yet renamed into a piece.
     /// Only these are ever deleted.
@@ -368,6 +367,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
     TranscodePassEnd {
         outcome,
         code: report.end.code().to_string(),
+        facts: Vec::new(),
         guard: report.guard,
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
@@ -454,8 +454,7 @@ impl LinkJobs {
                         size,
                         file: None,
                         units: ServedUnits::default(),
-                        read_to: 0,
-                        reported: 0,
+                        progress: SourceReadProgress::default(),
                         parts: HashMap::new(),
                         created: HashSet::new(),
                         committed: HashMap::new(),
@@ -718,15 +717,7 @@ impl LinkJobs {
                     for (unit, crc) in units {
                         served.units.insert(unit, crc);
                     }
-                    served.read_to = served.read_to.max(offset + length);
-                    let due = served.read_to >= served.reported.saturating_add(PROGRESS_STEP)
-                        || (served.read_to == served.size && served.reported < served.size);
-                    if due {
-                        served.reported = served.read_to;
-                        Some(served.read_to)
-                    } else {
-                        None
-                    }
+                    served.progress.note(offset, length, served.size)
                 }
                 None => return Err(unknown()),
             }

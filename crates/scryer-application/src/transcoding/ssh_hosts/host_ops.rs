@@ -10,9 +10,10 @@
 //! bound on what it may print.
 //!
 //! What is removed on the host is only ever a file this job's pass writes, by
-//! its exact name, in the job's own run folder, and the run folder itself
-//! with `rmdir` (which removes only an empty folder). Nothing is removed by
-//! a pattern, and nothing is removed recursively.
+//! its exact name, in the job's own run folder, the marker Scryer wrote when
+//! it made that folder, and the run folder itself with `rmdir` (which removes
+//! only an empty folder). Nothing is removed by a pattern, and nothing is
+//! removed recursively.
 
 use std::time::Duration;
 
@@ -37,6 +38,13 @@ const MAX_STEP_OUTPUT: usize = 1024 * 1024;
 pub const PID_FILE_NAME: &str = ".scryer-ffmpeg.pid";
 /// The start of every run folder's name, in the scratch folder.
 pub const RUN_DIR_PREFIX: &str = ".scryer-job-";
+/// The marker Scryer writes in a run folder when it makes the folder: proof
+/// that this Scryer made it for the job its name says.
+pub const RUN_MARKER_NAME: &str = ".scryer-run";
+/// The marker's first line; its second is the job id.
+pub const RUN_MARKER_TAG: &str = "scryer-transcode-run";
+/// The most run folders one look at a scratch folder considers.
+pub const MAX_RUN_DIRS_LISTED: usize = 4096;
 /// The longest job id a run folder is named with.
 const MAX_JOB_ID_CHARS: usize = 64;
 /// The worker's scratch floor, applied to a host's scratch folder: a host
@@ -121,15 +129,20 @@ pub fn pid_file(scratch_dir: &str) -> String {
     format!("{}/{PID_FILE_NAME}", scratch_dir.trim_end_matches('/'))
 }
 
-/// The job's run folder, or `None` for a job id that is not plain letters,
-/// digits and dashes (it never is: job ids are UUIDs).
-pub fn run_dir(scratch_dir: &str, job_id: &str) -> Option<String> {
-    let plain = !job_id.is_empty()
+/// Whether `job_id` is one a run folder is named with: plain letters, digits
+/// and dashes, and not too long.
+fn plain_job_id(job_id: &str) -> bool {
+    !job_id.is_empty()
         && job_id.len() <= MAX_JOB_ID_CHARS
         && job_id
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
-    plain.then(|| {
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+/// The job's run folder, or `None` for a job id that is not plain letters,
+/// digits and dashes (it never is: job ids are UUIDs).
+pub fn run_dir(scratch_dir: &str, job_id: &str) -> Option<String> {
+    plain_job_id(job_id).then(|| {
         format!(
             "{}/{RUN_DIR_PREFIX}{job_id}",
             scratch_dir.trim_end_matches('/')
@@ -320,14 +333,28 @@ pub fn is_pass_file(name: &str) -> bool {
     name == SEGMENT_LIST || segment_index(name).is_some()
 }
 
-/// Make the run folder if it is missing and list what is in it, one name per
-/// line. One command.
+/// Make the run folder if it is missing, with the marker that says this
+/// Scryer made it for `job_id`, and list what is in it but the marker. A
+/// folder that already exists is used as it is: no marker is added to a
+/// folder Scryer did not just make. One command.
 pub async fn prepare_run_dir(
     session: &SshHostSession,
     run_dir: &str,
+    job_id: &str,
 ) -> Result<Vec<String>, HostStepError> {
-    const SCRIPT: &str = r#"mkdir -p -- "$1" && cd -- "$1" && ls -A"#;
-    let ran = step(session, &sh(SCRIPT, "scryer-prepare", &[run_dir])).await?;
+    const SCRIPT: &str = r#"if [ ! -e "$1" ]; then
+  mkdir -p -- "$1" && printf '%s\n%s\n' "$3" "$4" > "$1/$2" || exit 1
+fi
+cd -- "$1" && ls -A"#;
+    let ran = step(
+        session,
+        &sh(
+            SCRIPT,
+            "scryer-prepare",
+            &[run_dir, RUN_MARKER_NAME, RUN_MARKER_TAG, job_id],
+        ),
+    )
+    .await?;
     if ran.exit != RemoteExit::Status(0) {
         return Err(HostStepError::Failed(SshFailure {
             kind: SshFailureKind::ExitStatus {
@@ -341,8 +368,158 @@ pub async fn prepare_run_dir(
     }
     Ok(String::from_utf8_lossy(&ran.stdout)
         .lines()
+        .filter(|name| *name != RUN_MARKER_NAME)
         .map(str::to_string)
         .collect())
+}
+
+/// What is in the run folder, one name per line, or `None` when it is gone.
+/// Makes nothing. One command.
+pub async fn list_run_dir(
+    session: &SshHostSession,
+    run_dir: &str,
+) -> Result<Option<Vec<String>>, HostStepError> {
+    const SCRIPT: &str = r#"[ -e "$1" ] || exit 3; cd -- "$1" && ls -A"#;
+    let ran = step(session, &sh(SCRIPT, "scryer-list-run", &[run_dir])).await?;
+    match ran.exit {
+        RemoteExit::Status(0) => Ok(Some(
+            String::from_utf8_lossy(&ran.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect(),
+        )),
+        RemoteExit::Status(3) => Ok(None),
+        _ => Err(HostStepError::Unreadable),
+    }
+}
+
+/// Remove the run folder's marker, by its exact name. One command.
+pub async fn remove_run_marker(
+    session: &SshHostSession,
+    run_dir: &str,
+) -> Result<(), HostStepError> {
+    const SCRIPT: &str = r#"cd -- "$1" && rm -- "$2""#;
+    let ran = step(
+        session,
+        &sh(SCRIPT, "scryer-unmark", &[run_dir, RUN_MARKER_NAME]),
+    )
+    .await?;
+    if ran.exit != RemoteExit::Status(0) {
+        return Err(HostStepError::Unreadable);
+    }
+    Ok(())
+}
+
+/// A run folder found in a scratch folder, as listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundRunDir {
+    /// The job id its name gives.
+    pub job_id: String,
+    /// The job id its marker names, when it has a marker that reads as one.
+    pub marked_for: Option<String>,
+    /// Every name in it, the marker included.
+    pub names: Vec<String>,
+}
+
+impl FoundRunDir {
+    /// The pass files to remove before the folder can go, when the folder is
+    /// one Scryer made for its job and holds nothing but that job's pass
+    /// files and its marker. `None` for any other folder: it is kept.
+    pub fn removable(&self) -> Option<Vec<String>> {
+        if self.marked_for.as_deref() != Some(self.job_id.as_str()) {
+            return None;
+        }
+        let mut pass_files = Vec::new();
+        for name in &self.names {
+            if name == RUN_MARKER_NAME {
+                continue;
+            }
+            if !is_pass_file(name) {
+                return None;
+            }
+            pass_files.push(name.clone());
+        }
+        Some(pass_files)
+    }
+}
+
+/// Lists every run folder in the scratch folder: one `dir` line with its
+/// name, a `marker` line with its marker's words when it has a plain-file
+/// marker, and one `file` line per name in it. Symbolic links are skipped.
+/// The pattern only lists; nothing is removed by it.
+///
+/// Arguments: the scratch folder, the run folder prefix, the marker name.
+const LIST_RUN_DIRS_SCRIPT: &str = r#"cd -- "$1" || exit 2
+for d in "$2"*; do
+  [ -d "$d" ] && [ ! -L "$d" ] || continue
+  printf 'dir %s\n' "$d"
+  if [ -f "$d/$3" ] && [ ! -L "$d/$3" ]; then
+    printf 'marker %s\n' "$(head -c 256 -- "$d/$3" | tr '\n' ' ')"
+  fi
+  (cd -- "$d" && ls -A) | while IFS= read -r f; do printf 'file %s\n' "$f"; done
+done"#;
+
+/// Read [`LIST_RUN_DIRS_SCRIPT`]'s answer strictly: `None` for any line it
+/// does not make, so nothing is decided from an answer that was not read in
+/// full. A folder whose name is not a run folder's is left out.
+pub fn parse_run_dirs(output: &str) -> Option<Vec<FoundRunDir>> {
+    let mut found: Vec<FoundRunDir> = Vec::new();
+    for line in output.lines() {
+        let (kind, rest) = line.split_once(' ')?;
+        match kind {
+            "dir" => {
+                let job_id = rest.strip_prefix(RUN_DIR_PREFIX)?;
+                // A folder listed twice means a name in some folder looked
+                // like a line of the answer: nothing is decided from it.
+                if found.iter().any(|dir| dir.job_id == job_id) {
+                    return None;
+                }
+                found.push(FoundRunDir {
+                    job_id: job_id.to_string(),
+                    marked_for: None,
+                    names: Vec::new(),
+                });
+            }
+            "marker" => {
+                let dir = found.last_mut()?;
+                let words: Vec<&str> = rest.split_whitespace().collect();
+                if let [RUN_MARKER_TAG, job_id] = words.as_slice() {
+                    dir.marked_for = Some((*job_id).to_string());
+                }
+            }
+            "file" => found.last_mut()?.names.push(rest.to_string()),
+            _ => return None,
+        }
+        if found.len() > MAX_RUN_DIRS_LISTED {
+            return None;
+        }
+    }
+    Some(
+        found
+            .into_iter()
+            .filter(|dir| plain_job_id(&dir.job_id))
+            .collect(),
+    )
+}
+
+/// Every run folder in the scratch folder, with what is in it. One command.
+pub async fn list_run_dirs(
+    session: &SshHostSession,
+    scratch_dir: &str,
+) -> Result<Vec<FoundRunDir>, HostStepError> {
+    let ran = step(
+        session,
+        &sh(
+            LIST_RUN_DIRS_SCRIPT,
+            "scryer-run-dirs",
+            &[scratch_dir, RUN_DIR_PREFIX, RUN_MARKER_NAME],
+        ),
+    )
+    .await?;
+    if ran.exit != RemoteExit::Status(0) {
+        return Err(HostStepError::Unreadable);
+    }
+    parse_run_dirs(&String::from_utf8_lossy(&ran.stdout)).ok_or(HostStepError::Unreadable)
 }
 
 /// Remove `names` from the run folder: each one exactly, and only names
@@ -638,5 +815,81 @@ mod tests {
             assert_eq!(run_dir("/scratch", id), None, "{id:?}");
         }
         assert_eq!(pid_file("/scratch/"), "/scratch/.scryer-ffmpeg.pid");
+    }
+
+    fn found(job_id: &str, marked_for: Option<&str>, names: &[&str]) -> FoundRunDir {
+        FoundRunDir {
+            job_id: job_id.to_string(),
+            marked_for: marked_for.map(str::to_string),
+            names: names.iter().map(|name| name.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn the_run_folder_listing_is_read_strictly() {
+        let answer = "dir .scryer-job-job-a\n\
+            marker scryer-transcode-run job-a \n\
+            file .scryer-run\n\
+            file v.csv\n\
+            file v0000.mkv\n\
+            dir .scryer-job-job-b\n\
+            file v0000.mkv\n\
+            dir .scryer-job-job-c\n\
+            marker something else entirely\n\
+            dir .scryer-job-not/plain\n";
+        assert_eq!(
+            parse_run_dirs(answer),
+            Some(vec![
+                found(
+                    "job-a",
+                    Some("job-a"),
+                    &[".scryer-run", "v.csv", "v0000.mkv"]
+                ),
+                found("job-b", None, &["v0000.mkv"]),
+                found("job-c", None, &[]),
+            ])
+        );
+        assert_eq!(parse_run_dirs(""), Some(Vec::new()));
+        // A line the script does not make, a file before any folder, or a
+        // folder listed twice: nothing is decided.
+        assert_eq!(parse_run_dirs("dir .scryer-job-a\nstray line\n"), None);
+        assert_eq!(parse_run_dirs("file v0000.mkv\n"), None);
+        assert_eq!(parse_run_dirs("dir other-folder\n"), None);
+        assert_eq!(
+            parse_run_dirs("dir .scryer-job-a\ndir .scryer-job-a\n"),
+            None
+        );
+    }
+
+    #[test]
+    fn only_a_folder_marked_for_its_own_job_and_holding_only_pass_files_is_removable() {
+        assert_eq!(
+            found(
+                "job-a",
+                Some("job-a"),
+                &[".scryer-run", "v.csv", "v0001.mkv"]
+            )
+            .removable(),
+            Some(vec!["v.csv".to_string(), "v0001.mkv".to_string()])
+        );
+        assert_eq!(
+            found("job-a", Some("job-a"), &[".scryer-run"]).removable(),
+            Some(Vec::new())
+        );
+        // No marker, a marker for another job, or anything Scryer's pass
+        // does not write: kept.
+        assert_eq!(found("job-a", None, &["v.csv"]).removable(), None);
+        assert_eq!(
+            found("job-a", Some("job-b"), &[".scryer-run", "v.csv"]).removable(),
+            None
+        );
+        assert_eq!(
+            found("job-a", Some("job-a"), &[".scryer-run", "notes.txt"]).removable(),
+            None
+        );
+        assert_eq!(
+            found("job-a", Some("job-a"), &[".scryer-run", "v0000.mkv.part"]).removable(),
+            None
+        );
     }
 }

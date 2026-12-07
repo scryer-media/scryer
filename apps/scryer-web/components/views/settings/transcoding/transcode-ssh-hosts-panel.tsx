@@ -54,6 +54,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
   transcodeErrorMessage,
+  transcodeSshForwardProblem,
   transcodeSshProbeProblem,
 } from "@/lib/utils/transcode-error-message";
 
@@ -513,6 +514,21 @@ export function TranscodeSshHostsPanel() {
                           : null}
                       </span>
                     </p>
+                    {host.sourceForward ? (
+                      <p
+                        id={selectorId(idPrefix, "source-forward")}
+                        data-forward-reason={host.sourceForward.reason}
+                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
+                      >
+                        <TriangleAlert
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 break-words">
+                          {transcodeSshForwardProblem(host.sourceForward, t)}
+                        </span>
+                      </p>
+                    ) : null}
                     {host.proxyName === null || !host.proxyEnabled ? (
                       <p
                         id={selectorId(idPrefix, "proxy-problem")}

@@ -9,6 +9,7 @@ use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageM
 use scryer_application::transcoding::workers::WorkerCapabilities;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
+use crate::transcode_jobs::TranscodeJobFactPayload;
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
 
 /// Which kind of transcode executor.
@@ -257,6 +258,39 @@ impl TranscodeSshHostPayload {
             .remove(&id)
             .map(|probe| TranscodeSshHostProbePayload::stored(id, probe)))
     }
+
+    /// Why the host cannot open a forward on its loopback, from its last
+    /// probe or run that tried one; null when it opened one, or has not
+    /// tried since Scryer started. While this stands the host runs only jobs
+    /// whose source is mapped on it.
+    async fn source_forward(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TranscodeSshHostConditionPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let id = self.id.to_string();
+        let mut found = app
+            .transcode_ssh_host_forwards(&actor, std::slice::from_ref(&id))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(found
+            .remove(&id)
+            .map(|(reason, facts)| TranscodeSshHostConditionPayload {
+                reason: reason.to_string(),
+                facts: facts.into_iter().map(Into::into).collect(),
+            }))
+    }
+}
+
+/// A condition on an SSH transcode host, as a stable code and its facts.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeSshHostCondition")]
+pub struct TranscodeSshHostConditionPayload {
+    /// Stable `TRANSCODE_SSH_HOST_` reason code.
+    reason: String,
+    /// The facts behind it, such as `forwardCause` and `forwardAddress`.
+    facts: Vec<TranscodeJobFactPayload>,
 }
 
 impl From<TranscodeSshHostView> for TranscodeSshHostPayload {

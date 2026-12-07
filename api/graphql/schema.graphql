@@ -40574,7 +40574,10 @@ type TranscodeJob {
 	outputBlake3: String
 	"""
 	Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
-	refused, is paused or is waiting.
+	refused, is paused or is waiting. A queued job whose last run an SSH
+	host could not start or lost carries that run's code, prefixed
+	`TRANSCODE_SSH_HOST_`, with its facts and detail, until its next run
+	starts.
 	"""
 	reason: String
 	"""
@@ -40916,6 +40919,27 @@ type TranscodeSshHost {
 	for.
 	"""
 	lastProbe: TranscodeSshHostProbe
+	"""
+	Why the host cannot open a forward on its loopback, from its last
+	probe or run that tried one; null when it opened one, or has not
+	tried since Scryer started. While this stands the host runs only jobs
+	whose source is mapped on it.
+	"""
+	sourceForward: TranscodeSshHostCondition
+}
+
+"""
+A condition on an SSH transcode host, as a stable code and its facts.
+"""
+type TranscodeSshHostCondition {
+	"""
+	Stable `TRANSCODE_SSH_HOST_` reason code.
+	"""
+	reason: String!
+	"""
+	The facts behind it, such as `forwardCause` and `forwardAddress`.
+	"""
+	facts: [TranscodeJobFact!]!
 }
 
 type TranscodeSshHostProbe {

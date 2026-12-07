@@ -411,6 +411,34 @@ export function transcodeSshProbeProblem(
 }
 
 /**
+ * Why an SSH host cannot open a forward on its loopback, from the facts kept
+ * beside the code: the address it tried and the typed cause. A refused
+ * forward names the sshd setting to check; another known cause says its own
+ * sentence, and an unknown one adds nothing.
+ */
+export function transcodeSshForwardProblem(
+  condition: {
+    reason: string;
+    facts: { key: string; value: string | null }[];
+  },
+  t: Translate,
+): string {
+  const fact = (key: string) =>
+    condition.facts.find((candidate) => candidate.key === key)?.value ?? null;
+  const cause = fact("forwardCause");
+  let causeText = "";
+  if (cause === "TRANSCODE_SSH_HOST_FORWARD_REFUSED") {
+    causeText = t("transcoding.sshHosts.forwardRefusedCause");
+  } else if (cause !== null && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, cause)) {
+    causeText = t(TRANSCODE_REFUSAL_KEYS[cause]);
+  }
+  return t("transcoding.sshHosts.forwardUnavailable", {
+    address: fact("forwardAddress") ?? "127.0.0.1",
+    cause: causeText,
+  }).trim();
+}
+
+/**
  * Health problems a worker reports, by stable code
  * (`crates/scryer-application/src/transcoding/workers/check_in.rs`). A code
  * this client does not know is shown as sent.
@@ -489,12 +517,11 @@ export function transcodeWorkerDispatchRefusalMessage(
  * (`TranscodeWorkerParkedJob.reason`). A code this client does not know is
  * shown as sent.
  */
-export const TRANSCODE_PARKED_REASON_KEYS: Readonly<Record<string, string>> =
-  {
-    WORKER_PANIC_LOOP: "transcoding.workers.parkedReason.panicLoop",
-    WORKER_CRASH_LOOP: "transcoding.workers.parkedReason.crashLoop",
-    UNKNOWN: "transcoding.workers.parkedReason.unknown",
-  };
+export const TRANSCODE_PARKED_REASON_KEYS: Readonly<Record<string, string>> = {
+  WORKER_PANIC_LOOP: "transcoding.workers.parkedReason.panicLoop",
+  WORKER_CRASH_LOOP: "transcoding.workers.parkedReason.crashLoop",
+  UNKNOWN: "transcoding.workers.parkedReason.unknown",
+};
 
 export function transcodeParkedReasonMessage(
   code: string,

@@ -7458,6 +7458,9 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingAfterSshHostRun": "다시 실행되기를 기다리는 중입니다. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld": "다시 실행되기를 기다리는 중입니다: SSH 호스트에서의 마지막 실행을 시작하지 못했거나 호스트와의 연결이 끊겼습니다.",
+  "transcoding.job.reason.waitingForSourceForward": "소스를 읽을 수 있는 호스트를 기다리는 중입니다. 포워딩을 열 수 없는 SSH 호스트는 소스가 해당 호스트에 매핑된 작업만 실행합니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.source.mapped": "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
@@ -14988,6 +14991,8 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.test": "테스트",
   "transcoding.sshHosts.capabilitiesHelp": "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
   "transcoding.sshHosts.neverTested": "아직 테스트하지 않았습니다.",
+  "transcoding.sshHosts.forwardUnavailable": "루프백 주소({{address}})에서 포워딩을 열 수 없으므로 소스가 이 호스트에 매핑된 작업만 실행합니다. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "SSH 서버가 포워딩을 거부했습니다. AllowTcpForwarding이 이 사용자에게 원격 포워딩을 허용하는지 확인하세요.",
   "transcoding.sshHosts.lastTestPassed": "마지막 테스트 통과 {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "마지막 테스트 실패 {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "작업 폴더를 확인할 수 없었습니다.",

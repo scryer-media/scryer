@@ -24,6 +24,7 @@ import {
   jobRunWaitingText,
   matchesActivityJobFilters,
   normalizeActivityJobRun,
+  SSH_HOST_RUN_WAIT_KEYS,
   TRANSCODE_JOB_REASON_KEYS,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
@@ -399,6 +400,46 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     ),
     "Synthetic server sentence",
   );
+  // A job whose last run an SSH host lost says so while it waits.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        summaryText: "Synthetic server sentence",
+        queue: {
+          position: 1,
+          waitingFor: "TRANSCODE_SSH_HOST_CONNECTION_LOST",
+        },
+      }),
+      fill,
+    ),
+    "#1 in line · Waiting to run again. The connection to the host was lost.",
+  );
+  // A code whose sentence needs values the slot lacks says it generally.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: 1,
+          waitingFor: "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT",
+        },
+      }),
+      fill,
+    ),
+    "#1 in line · Waiting to run again: its last run on an SSH host could not start or lost the host.",
+  );
+  // A job only hosts without a forward could run says what it waits for.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: 2,
+          waitingFor: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
+        },
+      }),
+      fill,
+    ),
+    "#2 in line · Waiting for a host that can read its source. SSH hosts that cannot open a forward run only jobs whose source is mapped on them.",
+  );
   assert.equal(jobRunWaitingText(run(), fill), null);
   assert.equal(
     jobRunOutcomeKey("TRANSCODE_JOB_SOURCE_CHANGED"),
@@ -472,6 +513,7 @@ test("a transcode run says how it reads its source and why it fell back", () => 
 test("every key the section uses has English text", () => {
   for (const table of [
     TRANSCODE_JOB_REASON_KEYS,
+    SSH_HOST_RUN_WAIT_KEYS,
     JOB_RUN_PHASE_KEYS,
     JOB_RUN_REFUSAL_KEYS,
     JOB_RUN_SOURCE_FALLBACK_KEYS,

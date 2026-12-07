@@ -200,13 +200,7 @@ export type TranscodeWorkerParkedJob = {
 };
 
 export type TranscodeWorkerHardwareFamily =
-  | "VAAPI"
-  | "QSV"
-  | "NVENC"
-  | "VIDEOTOOLBOX"
-  | "VULKAN"
-  | "AMF"
-  | "UNKNOWN";
+  "VAAPI" | "QSV" | "NVENC" | "VIDEOTOOLBOX" | "VULKAN" | "AMF" | "UNKNOWN";
 
 export type TranscodeWorkerFfmpegLicence =
   | "LGPL21_OR_LATER"
@@ -526,6 +520,14 @@ export type TranscodeSshHost = {
   scratchDir: string;
   isEnabled: boolean;
   lastProbe: TranscodeSshHostProbe | null;
+  /** Why the host cannot open a forward; it then runs mapped jobs only. */
+  sourceForward: TranscodeSshHostCondition | null;
+};
+
+/** A condition on an SSH host: a stable code and the facts behind it. */
+export type TranscodeSshHostCondition = {
+  reason: string;
+  facts: { key: string; value: string | null; values: string[] }[];
 };
 
 export type TranscodeSshScratchCheck =
@@ -583,6 +585,14 @@ const SSH_HOST_FIELDS = `
     scratchDir
     isEnabled
     lastProbe {${SSH_HOST_PROBE_FIELDS}
+    }
+    sourceForward {
+      reason
+      facts {
+        key
+        value
+        values
+      }
     }`;
 
 export const transcodeStorageMappingsQuery = `query TranscodeStorageMappings($executorKind: TranscodeExecutorKindValue!, $executorId: ID!) {

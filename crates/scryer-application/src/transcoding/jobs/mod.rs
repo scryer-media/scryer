@@ -21,6 +21,7 @@ pub mod notice;
 pub mod pass_spec;
 pub mod plan;
 mod queue;
+pub mod read_progress;
 pub mod refusal;
 
 use std::collections::HashMap;
@@ -297,7 +298,10 @@ pub struct TranscodeJob {
     pub output_size: Option<u64>,
     /// BLAKE3 of the joined file, hex.
     pub output_blake3: Option<String>,
-    /// A code from [`refusal`]: why the job failed, was refused or paused.
+    /// A code from [`refusal`]: why the job failed, was refused, paused or
+    /// waits. A queued job whose last run an SSH host could not start or
+    /// lost carries that run's code from the SSH hosts' refusal list until
+    /// its next run starts.
     pub reason: Option<String>,
     pub reason_facts: Vec<RefusalFact>,
     /// For people: a worker's or the join's own words. Never matched.
@@ -410,7 +414,10 @@ pub fn facts_from_stored(stored: Option<&str>) -> Vec<RefusalFact> {
     };
     map.into_iter()
         .filter_map(|(key, value)| {
-            let key = refusal::ALL_FACTS.iter().find(|known| **known == key)?;
+            let key = refusal::ALL_FACTS
+                .iter()
+                .chain(crate::transcoding::ssh_hosts::refusal::ALL_FACTS)
+                .find(|known| **known == key)?;
             match value {
                 serde_json::Value::String(text) => Some(RefusalFact::new(key, text)),
                 serde_json::Value::Array(values) => Some(RefusalFact::list(
