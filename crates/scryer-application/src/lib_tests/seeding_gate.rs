@@ -8371,6 +8371,7 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         let settled = crate::completed_download_handler::apply_import_result_with_completed(

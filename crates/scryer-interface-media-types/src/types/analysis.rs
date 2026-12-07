@@ -277,6 +277,9 @@ pub struct MediaProbeWarningPayload {
     pub stream_id: Option<String>,
     /// Byte offset from the start of the inspected source.
     pub offset: Option<Long>,
+    /// For a `container_truncated` warning, the structure that declares the
+    /// file reaches further than it does; null for any other warning.
+    pub declared_extent: Option<MediaDeclaredExtentPayload>,
 }
 impl From<scryer_media_types::ProbeWarning> for MediaProbeWarningPayload {
     fn from(value: scryer_media_types::ProbeWarning) -> Self {
@@ -287,6 +290,69 @@ impl From<scryer_media_types::ProbeWarning> for MediaProbeWarningPayload {
             offset: value
                 .offset
                 .map(|value| Long::from(i64::try_from(value).unwrap_or(i64::MAX))),
+            declared_extent: value.declared_extent.map(Into::into),
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone, Debug, PartialEq, Eq)]
+/// A container structure that declares the file reaches further than it does.
+pub struct MediaDeclaredExtentPayload {
+    /// The structure that makes the claim.
+    pub structure: MediaExtentStructureValue,
+    /// The byte offset the structure says the file reaches at least.
+    pub declared_end: Long,
+    /// The file's length in bytes when it was probed.
+    pub file_length: Long,
+    /// How many bytes the file lacks to reach the declared end.
+    pub missing_bytes: Long,
+}
+impl From<scryer_media_types::DeclaredExtent> for MediaDeclaredExtentPayload {
+    fn from(value: scryer_media_types::DeclaredExtent) -> Self {
+        let long = |value: u64| Long::from(i64::try_from(value).unwrap_or(i64::MAX));
+        Self {
+            structure: value.structure.into(),
+            declared_end: long(value.declared_end),
+            file_length: long(value.file_length),
+            missing_bytes: long(value.missing_bytes()),
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+/// The container structure behind a declared extent.
+pub enum MediaExtentStructureValue {
+    /// A Matroska or WebM Segment with a known size.
+    MatroskaSegment,
+    /// A Matroska SeekHead entry for Cues, Tags, Attachments or Chapters.
+    MatroskaSeekEntry,
+    /// An MP4 or QuickTime top-level box, most often `mdat`.
+    #[graphql(name = "MP4_TOP_LEVEL_BOX")]
+    Mp4TopLevelBox,
+    /// An MP4 or QuickTime track's sample table.
+    #[graphql(name = "MP4_SAMPLE_TABLE")]
+    Mp4SampleTable,
+    /// The size in an AVI file's RIFF header.
+    RiffSize,
+    /// An AVI `movi` list.
+    AviMovi,
+    /// An AVI `idx1` index.
+    AviIndex,
+    /// Not recorded, or a structure this version does not know.
+    Unknown,
+}
+impl From<scryer_media_types::ExtentStructure> for MediaExtentStructureValue {
+    fn from(value: scryer_media_types::ExtentStructure) -> Self {
+        use scryer_media_types::ExtentStructure;
+        match value {
+            ExtentStructure::MatroskaSegment => Self::MatroskaSegment,
+            ExtentStructure::MatroskaSeekEntry => Self::MatroskaSeekEntry,
+            ExtentStructure::Mp4TopLevelBox => Self::Mp4TopLevelBox,
+            ExtentStructure::Mp4SampleTable => Self::Mp4SampleTable,
+            ExtentStructure::RiffSize => Self::RiffSize,
+            ExtentStructure::AviMovi => Self::AviMovi,
+            ExtentStructure::AviIndex => Self::AviIndex,
+            _ => Self::Unknown,
         }
     }
 }

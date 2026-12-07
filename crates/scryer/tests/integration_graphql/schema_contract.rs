@@ -875,8 +875,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     // The background services' status is read through `services`: 230->231.
+    // Transcode jobs and their executors add a worker's capabilities and
+    // parked jobs, the job list and one job, SSH hosts and a host's probe,
+    // and storage mappings: 231->238.
+    for name in [
+        "transcodeWorkerCapabilities",
+        "transcodeWorkerParkedJobs",
+        "transcodeJobs",
+        "transcodeJob",
+        "transcodeSshHosts",
+        "transcodeSshHostProbe",
+        "transcodeStorageMappings",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
     assert_eq!(
-        query_field_count, 231,
+        query_field_count, 238,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1099,8 +1113,27 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Run controls add `cancelJobRun`, `pauseJobRun` and `resumeJobRun`:
     // 346->349.
+    // Transcode jobs and their executors add releasing a parked job,
+    // queueing and cancelling a job, setting storage mappings, and creating,
+    // updating, turning on or off, probing and removing an SSH host: 349->358.
+    for name in [
+        "releaseTranscodeWorkerParkedJob",
+        "queueTranscodeJob",
+        "cancelTranscodeJob",
+        "setTranscodeStorageMappings",
+        "createTranscodeSshHost",
+        "updateTranscodeSshHost",
+        "setTranscodeSshHostEnabled",
+        "probeTranscodeSshHost",
+        "removeTranscodeSshHost",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 349,
+        mutation_field_count, 358,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1884,9 +1917,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Run controls, typed run progress, run history paging and background
     // services add four objects, two inputs and three enums: 1223->1232.
+    // Transcode jobs and their executors add 21 objects, two inputs and 15
+    // enums (listed with the OBJECT, INPUT_OBJECT and ENUM counts below):
+    // 1232->1270. An SSH host's source forward condition replaces the
+    // probe's forward check enum: one object in, one enum out, still 1270.
     assert_eq!(
         public_types.len(),
-        1232,
+        1270,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1934,7 +1971,40 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // census update: OBJECT 618->637.
     // Run controls, typed run progress, where a run executes and background
     // service status: OBJECT 637->641.
-    assert_eq!(kind_count("OBJECT"), 641);
+    // Transcode jobs and their executors: the job, its page, facts, notices
+    // and subject; a run's queue position and source read; SSH hosts, a
+    // host's probe and storage mappings; a worker's parked job and its
+    // reported capabilities (ffmpeg listings, build, library versions,
+    // codecs, video encoders, GPUs and hardware probes); and the declared
+    // extent of a truncated container: OBJECT 641->662. An SSH host's
+    // source forward condition adds TranscodeSshHostCondition: 662->663.
+    for name in [
+        "TranscodeJob",
+        "TranscodeJobPage",
+        "TranscodeJobFact",
+        "TranscodeJobNotice",
+        "TranscodeJobSubject",
+        "JobRunQueuePayload",
+        "JobRunSourceReadPayload",
+        "TranscodeSshHost",
+        "TranscodeSshHostProbe",
+        "TranscodeStorageMapping",
+        "TranscodeWorkerParkedJob",
+        "TranscodeWorkerCapabilities",
+        "TranscodeWorkerFfmpegCapabilities",
+        "TranscodeWorkerFfmpegBuild",
+        "TranscodeWorkerLibraryVersion",
+        "TranscodeWorkerLibVersion",
+        "TranscodeWorkerCodec",
+        "TranscodeWorkerVideoEncoderDetail",
+        "TranscodeWorkerGpuDevice",
+        "TranscodeWorkerHardwareProbe",
+        "MediaDeclaredExtentPayload",
+        "TranscodeSshHostCondition",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 663);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1950,7 +2020,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Transcoding adds eight inputs, and toast history's two arrived without
     // a census update: 288->298.
     // Run history filtering and paging: INPUT_OBJECT 298->300.
-    assert_eq!(kind_count("INPUT_OBJECT"), 300);
+    // SSH host settings and storage mappings: INPUT_OBJECT 300->302.
+    for name in [
+        "TranscodeSshHostSettingsInput",
+        "TranscodeStorageMappingInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("INPUT_OBJECT"), 302);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -1967,7 +2044,33 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 24 enums, and ToastTone arrived without a census update: ENUM 249->276.
     // Run progress units and background service keys and states: ENUM
     // 276->279.
-    assert_eq!(kind_count("ENUM"), 279);
+    // Transcode jobs and their executors add the job state, the executor and
+    // executor kind, a run's source read mode, an SSH host's forward and
+    // scratch checks, a worker's media kinds, hardware families, video
+    // encoders, ffmpeg licence and listings, GPU vendors and probe kinds and
+    // failures, and the structure behind a declared extent: ENUM 279->294.
+    // The probe's forward check gives way to the host's source forward:
+    // TranscodeSshForwardCheckValue goes, 294->293.
+    for name in [
+        "TranscodeJobState",
+        "TranscodeExecutor",
+        "TranscodeExecutorKindValue",
+        "JobRunSourceModeValue",
+        "TranscodeSshScratchCheckValue",
+        "TranscodeWorkerMediaKind",
+        "TranscodeWorkerHardwareFamily",
+        "TranscodeWorkerVideoEncoder",
+        "TranscodeWorkerFfmpegLicence",
+        "TranscodeWorkerFfmpegListing",
+        "TranscodeWorkerGpuVendor",
+        "TranscodeWorkerProbeKind",
+        "TranscodeWorkerProbeFailure",
+        "MediaExtentStructureValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("ENUM"), 293);
+    assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

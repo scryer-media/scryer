@@ -3541,6 +3541,26 @@ const nl: LocaleDictionary = {
     "De mediastructuur is ongeldig. Controleer het bronbestand voordat je het importeert.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Het mediabestand is versleuteld en kon niet worden geverifieerd.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Het bestand is korter dan de container aangeeft, dus een deel ontbreekt. De import wacht op controle.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "De container ({{structure}}) geeft {{declaredEnd}} aan, maar het bestand is {{fileLength}}, dus er ontbreekt {{missingBytes}}. De import wacht op controle.",
+  "media.extentStructure.matroskaSegment":
+    "Matroska-segment",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska-seekvermelding",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4-box op het hoogste niveau",
+  "media.extentStructure.mp4SampleTable":
+    "MP4-sampletabel",
+  "media.extentStructure.riffSize":
+    "RIFF-headergrootte",
+  "media.extentStructure.aviMovi":
+    "AVI-movi-lijst",
+  "media.extentStructure.aviIndex":
+    "AVI-index",
+  "media.extentStructure.unknown":
+    "onbekende structuur",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Dit bestand is als slecht gemarkeerd voor de titel en is daarom niet geïmporteerd.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15428,6 +15448,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "De host accepteerde de gebruiker en sleutel van de proxy niet.",
   "transcoding.refusal.sshHostExecRefused": "De host weigerde de opdracht uit te voeren.",
   "transcoding.refusal.sshHostForwardRefused": "De host weigerde een poort door te sturen.",
+  "transcoding.refusal.sshHostForwardTimedOut": "Het doorsturen van de poort ging niet op tijd open.",
   "transcoding.refusal.sshHostChannelClosed": "De host sloot de opdracht voordat die klaar was.",
   "transcoding.refusal.sshHostConnectionLost": "De verbinding met de host is verbroken.",
   "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg is niet gevonden op het ingestelde pad.",
@@ -15457,6 +15478,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "De host kon de bron niet lezen via de SSH-verbinding.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "De gekoppelde bron op de host is niet hetzelfde bestand als dat van Scryer, dus de bron is via de SSH-verbinding gelezen.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "De gekoppelde bron kon op de host niet worden gelezen, dus de bron is via de SSH-verbinding gelezen.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "Dit resultaat is bewaard voordat de gereedheidscontroles bestonden. Test de host opnieuw.",
   "transcoding.mappings.open": "Opslagkoppelingen",
   "transcoding.mappings.title": "Opslagkoppelingen voor {{name}}",
   "transcoding.mappings.help": "Als deze machine de mediaopslag van Scryer heeft gekoppeld, koppel dan elke map zoals Scryer die ziet aan dezelfde map zoals deze machine die ziet. Coderingen lezen het bestand dan daar, in plaats van het via de verbinding te ontvangen.",
@@ -15498,6 +15520,20 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Laatste test geslaagd {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Laatste test mislukt {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "De werkmap kon niet worden gecontroleerd.",
+  "transcoding.sshHosts.readiness.title": "Gereedheidscontroles",
+  "transcoding.sshHosts.readiness.notChecked": "Niet gecontroleerd",
+  "transcoding.sshHosts.readiness.connection": "Verbinding",
+  "transcoding.sshHosts.readiness.connected": "Verbonden",
+  "transcoding.sshHosts.readiness.notConnected": "Niet verbonden",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Niet gevonden",
+  "transcoding.sshHosts.readiness.encodersListed": "Vermelde video-encoders: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "Geen video-encoders vermeld.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Niet gelezen lijsten: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Vrije ruimte in de werkmap",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "{{free}} vrij, ondergrens {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "{{free}} vrij, onder de ondergrens van {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Kon niet worden gelezen",
 };
 
 export default nl;

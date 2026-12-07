@@ -4881,6 +4881,7 @@ mod tests {
             tracked_status_messages: vec![],
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 

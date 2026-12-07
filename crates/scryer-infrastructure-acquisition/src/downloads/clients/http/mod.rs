@@ -793,6 +793,7 @@ pub(crate) fn queue_item_for(
         },
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

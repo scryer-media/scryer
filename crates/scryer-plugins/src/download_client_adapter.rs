@@ -659,6 +659,7 @@ fn map_queue_item(
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding,
+        attention_declared_extent: None,
     }
 }
 
@@ -807,6 +808,7 @@ fn map_history_item_from_completed(
         // A completed-download envelope carries no seeding fields; the
         // adapter stamps the last queue observation on afterwards.
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

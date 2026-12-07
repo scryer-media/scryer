@@ -374,6 +374,7 @@ async fn retry_tracked_snapshot(
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     };
     Ok(Some(
         crate::tracked_downloads::TrackedDownloadService::build_new_tracked_download(

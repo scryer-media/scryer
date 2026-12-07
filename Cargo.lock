@@ -3830,8 +3830,7 @@ dependencies = [
 [[package]]
 name = "mediaprobe"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e020d3c0ed027cee5c3df7911db52db41bc5155800328ac012fbbe92f04e2968"
+source = "git+https://github.com/scryer-media/mediaprobe.git?rev=4ab058992b553e398c1de227c764af941320ec2a#4ab058992b553e398c1de227c764af941320ec2a"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -3844,8 +3843,9 @@ dependencies = [
 
 [[package]]
 name = "mediaprobe"
-version = "0.1.0"
-source = "git+https://github.com/scryer-media/mediaprobe.git?rev=4ab058992b553e398c1de227c764af941320ec2a#4ab058992b553e398c1de227c764af941320ec2a"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b64a432ca64556d79da9f2f66a3c25326a41f5efcec4a8420dba09a12b3fad9b"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -5948,7 +5948,7 @@ dependencies = [
  "http",
  "jsonwebtoken",
  "libc",
- "mediaprobe 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "mediaprobe 0.2.1",
  "metrics",
  "metrics-util",
  "proxy-tunnels",
@@ -6554,14 +6554,14 @@ dependencies = [
  "blake3",
  "crc-turbo",
  "flate2",
- "mediaprobe 0.1.0 (git+https://github.com/scryer-media/mediaprobe.git?rev=4ab058992b553e398c1de227c764af941320ec2a)",
+ "mediaprobe 0.1.0",
 ]
 
 [[package]]
 name = "scryer-media-types"
 version = "0.23.3"
 dependencies = [
- "mediaprobe 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "mediaprobe 0.2.1",
 ]
 
 [[package]]

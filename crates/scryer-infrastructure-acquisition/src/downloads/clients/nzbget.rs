@@ -811,6 +811,7 @@ impl NzbgetDownloadClient {
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
                     seeding: None,
+                    attention_declared_extent: None,
                 })
             })
             .collect();
@@ -1014,6 +1015,7 @@ impl NzbgetDownloadClient {
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
                     seeding: None,
+                    attention_declared_extent: None,
                 });
                 let next_index = items.len() - 1;
                 item_index_by_id.insert(id, next_index);
@@ -1242,6 +1244,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     })
 }
 
@@ -3353,6 +3356,7 @@ mod tests {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         };
         let wrong_release = DownloadQueueItem {
             attention_reason_code: None,

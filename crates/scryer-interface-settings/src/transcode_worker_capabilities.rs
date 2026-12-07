@@ -12,10 +12,15 @@ use scryer_application::transcoding::workers::capabilities as domain;
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerMediaKindValue {
+    /// A video stream.
     Video,
+    /// An audio stream.
     Audio,
+    /// A subtitle stream.
     Subtitle,
+    /// A data stream.
     Data,
+    /// An attachment, such as a font.
     Attachment,
     /// Not reported, or a kind this Scryer does not know.
     Unknown,
@@ -29,11 +34,17 @@ pub enum TranscodeWorkerMediaKindValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerHardwareFamilyValue {
+    /// VA-API, on Linux GPUs.
     Vaapi,
+    /// Intel Quick Sync Video.
     Qsv,
+    /// NVIDIA NVENC.
     Nvenc,
+    /// Apple VideoToolbox.
     Videotoolbox,
+    /// Vulkan video.
     Vulkan,
+    /// AMD AMF.
     Amf,
     /// A family this Scryer does not know.
     Unknown,
@@ -47,26 +58,40 @@ pub enum TranscodeWorkerHardwareFamilyValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerVideoEncoderValue {
+    /// SVT-AV1, in software.
     #[graphql(name = "SVT_AV1")]
     SvtAv1,
+    /// libaom AV1, in software.
     Aom,
+    /// x265 HEVC, in software.
     #[graphql(name = "X265")]
     X265,
+    /// AV1 through VA-API.
     #[graphql(name = "AV1_VAAPI")]
     Av1Vaapi,
+    /// HEVC through VA-API.
     HevcVaapi,
+    /// AV1 through Quick Sync Video.
     #[graphql(name = "AV1_QSV")]
     Av1Qsv,
+    /// HEVC through Quick Sync Video.
     HevcQsv,
+    /// AV1 through NVENC.
     #[graphql(name = "AV1_NVENC")]
     Av1Nvenc,
+    /// HEVC through NVENC.
     HevcNvenc,
+    /// HEVC through VideoToolbox.
     HevcVideotoolbox,
+    /// AV1 through Vulkan video.
     #[graphql(name = "AV1_VULKAN")]
     Av1Vulkan,
+    /// HEVC through Vulkan video.
     HevcVulkan,
+    /// AV1 through AMF.
     #[graphql(name = "AV1_AMF")]
     Av1Amf,
+    /// HEVC through AMF.
     HevcAmf,
     /// An encoder this Scryer does not know.
     Unknown,
@@ -80,16 +105,21 @@ pub enum TranscodeWorkerVideoEncoderValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerFfmpegLicenceValue {
+    /// LGPL version 2.1 or later.
     #[graphql(name = "LGPL21_OR_LATER")]
     Lgpl21OrLater,
+    /// LGPL version 3 or later.
     #[graphql(name = "LGPL3_OR_LATER")]
     Lgpl3OrLater,
+    /// GPL version 2 or later.
     #[graphql(name = "GPL2_OR_LATER")]
     Gpl2OrLater,
+    /// GPL version 3 or later.
     #[graphql(name = "GPL3_OR_LATER")]
     Gpl3OrLater,
     /// Built with `--enable-nonfree`: it may not be redistributed.
     Nonfree,
+    /// Not reported, or not recognised from the configure flags.
     Unknown,
 }
 
@@ -101,16 +131,27 @@ pub enum TranscodeWorkerFfmpegLicenceValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerFfmpegListingValue {
+    /// The decoder listing.
     Decoders,
+    /// The encoder listing.
     Encoders,
+    /// The per-encoder help that gives pixel formats and profiles.
     EncoderHelp,
+    /// The hardware decode method listing.
     Hwaccels,
+    /// The demuxer listing.
     Demuxers,
+    /// The muxer listing.
     Muxers,
+    /// The filter listing.
     Filters,
+    /// The bitstream filter listing.
     BitstreamFilters,
+    /// The protocol listing.
     Protocols,
+    /// The build configuration.
     BuildConf,
+    /// A listing this Scryer does not know.
     Unknown,
 }
 
@@ -122,14 +163,21 @@ pub enum TranscodeWorkerFfmpegListingValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerGpuVendorValue {
+    /// Intel.
     Intel,
+    /// AMD.
     Amd,
+    /// NVIDIA.
     Nvidia,
+    /// Apple.
     Apple,
+    /// Qualcomm.
     Qualcomm,
+    /// Arm.
     Arm,
     /// A virtual GPU.
     Virtio,
+    /// A vendor id this Scryer does not know, or none.
     Unknown,
 }
 
@@ -141,8 +189,11 @@ pub enum TranscodeWorkerGpuVendorValue {
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerProbeKindValue {
+    /// The probe encoded a short clip.
     Encode,
+    /// The probe decoded a short clip.
     Decode,
+    /// A kind this Scryer does not know.
     Unknown,
 }
 
@@ -164,6 +215,7 @@ pub enum TranscodeWorkerProbeFailureValue {
     Timeout,
     /// ffmpeg exited cleanly but produced nothing.
     NoOutput,
+    /// A failure this Scryer does not know.
     Unknown,
 }
 
@@ -171,10 +223,15 @@ pub enum TranscodeWorkerProbeFailureValue {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerCodec")]
 pub struct TranscodeWorkerCodecPayload {
+    /// ffmpeg's name for it.
     name: String,
+    /// The kind of stream it handles.
     kind: TranscodeWorkerMediaKindValue,
+    /// Whether it supports frame threading.
     frame_threads: bool,
+    /// Whether it supports slice threading.
     slice_threads: bool,
+    /// Whether ffmpeg marks it experimental.
     experimental: bool,
     /// Whether it runs on hardware.
     hardware: bool,
@@ -182,6 +239,7 @@ pub struct TranscodeWorkerCodecPayload {
     family: Option<TranscodeWorkerHardwareFamilyValue>,
     /// The codec it handles, when ffmpeg names one.
     codec: Option<String>,
+    /// ffmpeg's description of it.
     description: String,
 }
 
@@ -207,12 +265,17 @@ impl From<domain::WorkerCodec> for TranscodeWorkerCodecPayload {
 pub struct TranscodeWorkerVideoEncoderDetailPayload {
     /// ffmpeg's name for it.
     name: String,
+    /// The encoder this is.
     encoder: TranscodeWorkerVideoEncoderValue,
+    /// Whether it runs on hardware.
     hardware: bool,
     /// The hardware device types it takes.
     hardware_devices: Vec<String>,
+    /// The pixel formats it accepts.
     pixel_formats: Vec<String>,
+    /// The bit depths it can encode.
     bit_depths: Vec<i32>,
+    /// The profiles it offers.
     profiles: Vec<String>,
 }
 
@@ -234,8 +297,11 @@ impl From<domain::WorkerVideoEncoderDetail> for TranscodeWorkerVideoEncoderDetai
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerLibVersion")]
 pub struct TranscodeWorkerLibVersionPayload {
+    /// The major version.
     major: i64,
+    /// The minor version.
     minor: i64,
+    /// The micro version.
     micro: i64,
 }
 
@@ -253,6 +319,7 @@ impl From<domain::WorkerLibVersion> for TranscodeWorkerLibVersionPayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerLibraryVersion")]
 pub struct TranscodeWorkerLibraryVersionPayload {
+    /// The library's name, such as `libavcodec`.
     name: String,
     /// The version ffmpeg was built against.
     built: Option<TranscodeWorkerLibVersionPayload>,
@@ -276,8 +343,11 @@ impl From<domain::WorkerLibraryVersion> for TranscodeWorkerLibraryVersionPayload
 pub struct TranscodeWorkerFfmpegBuildPayload {
     /// Its configure flags.
     configuration: Vec<String>,
+    /// The versions of ffmpeg's libraries.
     libraries: Vec<TranscodeWorkerLibraryVersionPayload>,
+    /// The licence the build is under.
     licence: TranscodeWorkerFfmpegLicenceValue,
+    /// The compiler it was built with, when ffmpeg names it.
     compiler: Option<String>,
 }
 
@@ -296,16 +366,25 @@ impl From<domain::WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildPayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerFfmpegCapabilities")]
 pub struct TranscodeWorkerFfmpegCapabilitiesPayload {
+    /// Every decoder ffmpeg lists.
     decoders: Vec<TranscodeWorkerCodecPayload>,
+    /// Every encoder ffmpeg lists.
     encoders: Vec<TranscodeWorkerCodecPayload>,
     /// The video encoders a pass may name that this ffmpeg has.
     video_encoders: Vec<TranscodeWorkerVideoEncoderDetailPayload>,
+    /// The demuxers ffmpeg lists.
     demuxers: Vec<String>,
+    /// The muxers ffmpeg lists.
     muxers: Vec<String>,
+    /// The filters ffmpeg lists.
     filters: Vec<String>,
+    /// The bitstream filters ffmpeg lists.
     bitstream_filters: Vec<String>,
+    /// The protocols ffmpeg can read from.
     input_protocols: Vec<String>,
+    /// The protocols ffmpeg can write to.
     output_protocols: Vec<String>,
+    /// How ffmpeg was built.
     build: TranscodeWorkerFfmpegBuildPayload,
     /// Listings the worker could not read.
     unavailable: Vec<TranscodeWorkerFfmpegListingValue>,
@@ -338,6 +417,7 @@ pub struct TranscodeWorkerGpuDevicePayload {
     id: String,
     /// Families whose probes ran on it.
     families: Vec<TranscodeWorkerHardwareFamilyValue>,
+    /// Its maker.
     vendor: TranscodeWorkerGpuVendorValue,
     /// Its PCI vendor id, when the system shows it.
     vendor_id: Option<i32>,
@@ -370,9 +450,11 @@ impl From<domain::WorkerGpuDevice> for TranscodeWorkerGpuDevicePayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerHardwareProbe")]
 pub struct TranscodeWorkerHardwareProbePayload {
+    /// Whether it encoded or decoded.
     kind: TranscodeWorkerProbeKindValue,
     /// The encoder (`hevc_vaapi`) or decoded codec.
     name: String,
+    /// The hardware family it ran on.
     family: TranscodeWorkerHardwareFamilyValue,
     /// The GPU it ran on; null for families that need no device (NVENC,
     /// VideoToolbox, Vulkan).
@@ -398,9 +480,11 @@ impl From<domain::WorkerHardwareProbe> for TranscodeWorkerHardwareProbePayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerCapabilities")]
 pub struct TranscodeWorkerCapabilitiesPayload {
+    /// What the worker's ffmpeg lists and how it was built.
     ffmpeg: TranscodeWorkerFfmpegCapabilitiesPayload,
     /// The hardware decode methods ffmpeg was built with.
     hwaccels: Vec<String>,
+    /// The GPUs the worker found.
     devices: Vec<TranscodeWorkerGpuDevicePayload>,
     /// Every hardware probe, passed or not.
     probes: Vec<TranscodeWorkerHardwareProbePayload>,

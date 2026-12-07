@@ -2863,6 +2863,15 @@ pub struct ManualImportFileResult {
     pub dest_path: Option<String>,
     pub error_code: Option<ImportErrorCode>,
     pub error_message: Option<String>,
+    /// `MEDIA_PROBE_CONTAINER_TRUNCATED` when the file is shorter than its
+    /// container declares: the hold on a failed file, a warning on one the
+    /// operator imported anyway.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<String>,
+    /// For a file shorter than its container declares, the structure behind
+    /// the code, its declared end and the file's length.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
 }
 
 fn manual_import_file_result(
@@ -2886,7 +2895,24 @@ fn manual_import_file_result(
         dest_path,
         error_code,
         error_message,
+        declared_extent: None,
+        reason_code: None,
     }
+}
+
+/// Records the truncated-container code and declared extent on a file
+/// result: on a failed file the hold, so the queue can name it; on a file the
+/// operator imported anyway, the warning. Other codes leave it unchanged.
+fn with_container_truncation(
+    mut result: ManualImportFileResult,
+    reason_code: Option<&str>,
+    declared_extent: Option<scryer_media_types::DeclaredExtent>,
+) -> ManualImportFileResult {
+    if reason_code == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED) {
+        result.reason_code = reason_code.map(str::to_string);
+        result.declared_extent = declared_extent;
+    }
+    result
 }
 
 fn manual_import_skipped_file_result(
@@ -3334,15 +3360,20 @@ async fn execute_manual_series_movie_import(
     {
         Ok(prepared) => prepared,
         Err(rejection) => {
-            return Ok(manual_import_file_result(
-                mapping,
-                false,
-                None,
-                Some(ImportErrorCode::PolicyMismatch),
-                Some(rejection.message),
+            return Ok(with_container_truncation(
+                manual_import_file_result(
+                    mapping,
+                    false,
+                    None,
+                    Some(ImportErrorCode::PolicyMismatch),
+                    Some(rejection.message),
+                ),
+                Some(rejection.recycle_reason),
+                rejection.declared_extent,
             ));
         }
     };
+    let container_truncation = prepared.accepted.container_truncation;
     let parsed = &prepared.parsed;
     let ext = import_video_destination_extension(source, content_qualified).to_string();
     let linked_episode = resolve_series_movie_linked_episode(app, title, &link).await?;
@@ -3654,12 +3685,16 @@ async fn execute_manual_series_movie_import(
         quality: parsed.quality.clone(),
     });
 
-    Ok(manual_import_file_result(
-        mapping,
-        true,
-        Some(path_to_stored_string(&dest_path)),
-        None,
-        None,
+    Ok(with_container_truncation(
+        manual_import_file_result(
+            mapping,
+            true,
+            Some(path_to_stored_string(&dest_path)),
+            None,
+            None,
+        ),
+        container_truncation.map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE),
+        container_truncation.and_then(|truncation| truncation.declared_extent),
     ))
 }
 
@@ -4246,12 +4281,16 @@ async fn execute_manual_import_with_release_evidence_inner(
                         if success {
                             self_notified_results.insert(results.len());
                         }
-                        manual_import_file_result(
-                            mapping,
-                            success,
-                            import_result.dest_path,
-                            (!success).then_some(ImportErrorCode::Unknown),
-                            import_result.error_message,
+                        with_container_truncation(
+                            manual_import_file_result(
+                                mapping,
+                                success,
+                                import_result.dest_path,
+                                (!success).then_some(ImportErrorCode::Unknown),
+                                import_result.error_message,
+                            ),
+                            import_result.reason_code.as_deref(),
+                            import_result.declared_extent,
                         )
                     }
                     Err(error) if error.requires_manual_reconciliation() => return Err(error),
@@ -4479,6 +4518,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 previous_path,
                 placement,
                 destination_permit: _destination_permit,
+                container_truncation,
                 ..
             }) => {
                 if reason_code.as_deref() == Some("upgrade") {
@@ -4532,12 +4572,11 @@ async fn execute_manual_import_with_release_evidence_inner(
                         Some(imported_size_bytes.unwrap_or(0).saturating_add(size_bytes));
                 }
                 result_placements.insert(results.len(), placement);
-                results.push(manual_import_file_result(
-                    mapping,
-                    true,
-                    Some(dest_path),
-                    None,
-                    None,
+                results.push(with_container_truncation(
+                    manual_import_file_result(mapping, true, Some(dest_path), None, None),
+                    container_truncation
+                        .map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE),
+                    container_truncation.and_then(|truncation| truncation.declared_extent),
                 ));
             }
             Ok(EpisodeImportOutcome::Skipped {
@@ -4545,6 +4584,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 reason_code,
                 skip_reason,
                 already_present_destination,
+                declared_extent,
                 ..
             }) => {
                 if episode_skip_is_already_present(skip_reason.as_ref()) {
@@ -4580,12 +4620,16 @@ async fn execute_manual_import_with_release_evidence_inner(
                     ));
                     continue;
                 }
-                results.push(manual_import_file_result(
-                    mapping,
-                    false,
-                    None,
-                    Some(manual_import_error_from_skip_reason(skip_reason.clone())),
-                    Some(message),
+                results.push(with_container_truncation(
+                    manual_import_file_result(
+                        mapping,
+                        false,
+                        None,
+                        Some(manual_import_error_from_skip_reason(skip_reason.clone())),
+                        Some(message),
+                    ),
+                    reason_code.as_deref(),
+                    declared_extent,
                 ));
             }
             Ok(EpisodeImportOutcome::Ignored { message, .. }) => {
@@ -5174,6 +5218,7 @@ impl QueuedManualImportOutcome {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
         Self {
             status: ImportStatus::Skipped,
@@ -5728,6 +5773,8 @@ mod manual_import_recovery_tests {
                 dest_path: file_success.then(|| "/library/episode.mkv".to_string()),
                 error_code: None,
                 error_message: None,
+                declared_extent: None,
+                reason_code: None,
             }],
             completed_at: Utc::now(),
         };
@@ -5983,6 +6030,8 @@ mod manual_import_recovery_tests {
             dest_path: None,
             error_code: None,
             error_message: Some("skipped: not the primary movie file".to_string()),
+            declared_extent: None,
+            reason_code: None,
         }
     }
 
@@ -6043,6 +6092,8 @@ mod manual_import_recovery_tests {
             dest_path: success.then(|| format!("/library/{path}")),
             error_code: (!success).then_some(ImportErrorCode::PolicyMismatch),
             error_message: message.map(str::to_string),
+            declared_extent: None,
+            reason_code: None,
         }
     }
 

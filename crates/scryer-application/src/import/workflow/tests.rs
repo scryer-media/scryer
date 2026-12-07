@@ -1208,6 +1208,7 @@ mod tests {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         assert_eq!(
@@ -1344,6 +1345,7 @@ mod tests {
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         };
         let message = crate::post_download_gate::replace_runtime_band_block(
             crate::post_download_gate::RuntimeSampleValidation::automatic(None),
@@ -1382,6 +1384,7 @@ mod tests {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         assert_eq!(
@@ -1421,6 +1424,7 @@ mod tests {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         for message in [
@@ -2018,6 +2022,7 @@ mod pack_blocklist_ledger_tests {
             recycle_reason: "truth_blocked",
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["quality_contradicted:1080P->720P".to_string()],
+            declared_extent: None,
         }
     }
 
@@ -2163,6 +2168,7 @@ mod pack_blocklist_ledger_tests {
             recycle_reason: "post_download_rule_blocked",
             skip_reason: Some(scryer_domain::ImportSkipReason::PostDownloadRuleBlocked),
             blocking_rule_codes: vec!["no_eight_bit".to_string()],
+            declared_extent: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(
@@ -2177,6 +2183,7 @@ mod pack_blocklist_ledger_tests {
             recycle_reason: "probe_failed",
             skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
+            declared_extent: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(

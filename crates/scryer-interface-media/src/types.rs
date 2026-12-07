@@ -1236,6 +1236,10 @@ pub struct DownloadQueueItemPayload {
     pub attention_reason: Option<String>,
     /// Stable condition explaining why attention is needed.
     pub attention_reason_code: Option<String>,
+    /// For an import held with `MEDIA_PROBE_CONTAINER_TRUNCATED`, the
+    /// structure that declares the file reaches further than it does, with
+    /// its declared end and the file's length; null otherwise.
+    pub attention_declared_extent: Option<MediaDeclaredExtentPayload>,
     /// Stable password-related download failure classification; never contains credentials.
     pub password_failure_code: Option<DownloadPasswordFailureCodeValue>,
     /// Client-local item identifier; together with `client_id` it identifies the remote item.

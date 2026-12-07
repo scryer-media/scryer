@@ -64,6 +64,26 @@ const ru: LocaleDictionary = {
     "Структура медиафайла повреждена. Проверьте исходный файл перед импортом.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Медиафайл зашифрован, и его не удалось проверить.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Файл короче, чем указывает его контейнер, поэтому часть отсутствует. Импорт ждёт проверки.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "Контейнер ({{structure}}) указывает {{declaredEnd}}, но размер файла {{fileLength}}, поэтому не хватает {{missingBytes}}. Импорт ждёт проверки.",
+  "media.extentStructure.matroskaSegment":
+    "сегмент Matroska",
+  "media.extentStructure.matroskaSeekEntry":
+    "запись SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox":
+    "блок MP4 верхнего уровня",
+  "media.extentStructure.mp4SampleTable":
+    "таблица сэмплов MP4",
+  "media.extentStructure.riffSize":
+    "размер в заголовке RIFF",
+  "media.extentStructure.aviMovi":
+    "список movi AVI",
+  "media.extentStructure.aviIndex":
+    "индекс AVI",
+  "media.extentStructure.unknown":
+    "неизвестная структура",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Этот файл помечен плохим для тайтла, поэтому он не импортирован.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15452,6 +15472,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "Хост не принял пользователя и ключ прокси.",
   "transcoding.refusal.sshHostExecRefused": "Хост отказался выполнить команду.",
   "transcoding.refusal.sshHostForwardRefused": "Хост отказался перенаправить порт.",
+  "transcoding.refusal.sshHostForwardTimedOut": "Перенаправление порта не открылось вовремя.",
   "transcoding.refusal.sshHostChannelClosed": "Хост закрыл команду до её завершения.",
   "transcoding.refusal.sshHostConnectionLost": "Соединение с хостом потеряно.",
   "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg не найден по указанному пути.",
@@ -15481,6 +15502,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "Хост не смог прочитать источник через SSH-соединение.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "Сопоставленный источник на хосте не совпадает с файлом Scryer, поэтому источник прочитан через SSH-соединение.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "Не удалось прочитать сопоставленный источник на хосте, поэтому источник прочитан через SSH-соединение.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "Этот результат сохранён до появления проверок готовности. Проверьте хост снова.",
   "transcoding.mappings.open": "Сопоставления хранилища",
   "transcoding.mappings.title": "Сопоставления хранилища для {{name}}",
   "transcoding.mappings.help": "Если на этой машине подключено медиахранилище Scryer, сопоставь каждую папку, как её видит Scryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
@@ -15522,6 +15544,20 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Последняя проверка пройдена {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Последняя проверка не пройдена {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Рабочую папку не удалось проверить.",
+  "transcoding.sshHosts.readiness.title": "Проверки готовности",
+  "transcoding.sshHosts.readiness.notChecked": "Не проверено",
+  "transcoding.sshHosts.readiness.connection": "Подключение",
+  "transcoding.sshHosts.readiness.connected": "Подключено",
+  "transcoding.sshHosts.readiness.notConnected": "Не подключено",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Не найден",
+  "transcoding.sshHosts.readiness.encodersListed": "Перечисленные видеокодировщики: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "Видеокодировщики не перечислены.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Непрочитанные списки: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Свободное место в рабочей папке",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "Свободно {{free}}, минимум {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "Свободно {{free}}, ниже минимума {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Не удалось прочитать",
 };
 
 export default ru;

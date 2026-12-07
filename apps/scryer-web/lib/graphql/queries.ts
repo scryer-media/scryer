@@ -559,6 +559,12 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     attentionRequired
     attentionReason
     attentionReasonCode
+    attentionDeclaredExtent {
+      structure
+      declaredEnd
+      fileLength
+      missingBytes
+    }
     passwordFailureCode
     passwordRetryImportId
     heldImportSources {

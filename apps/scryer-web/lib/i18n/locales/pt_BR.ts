@@ -3576,6 +3576,26 @@ const pt_BR: LocaleDictionary = {
     "A estrutura da mídia está malformada. Revise o arquivo de origem antes de importar.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "A mídia está criptografada e não pôde ser verificada.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "O arquivo é menor do que o contêiner declara, então falta uma parte dele. A importação aguarda revisão.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "O contêiner ({{structure}}) declara {{declaredEnd}}, mas o arquivo tem {{fileLength}}, então faltam {{missingBytes}}. A importação aguarda revisão.",
+  "media.extentStructure.matroskaSegment":
+    "segmento Matroska",
+  "media.extentStructure.matroskaSeekEntry":
+    "entrada SeekHead do Matroska",
+  "media.extentStructure.mp4TopLevelBox":
+    "caixa MP4 de nível superior",
+  "media.extentStructure.mp4SampleTable":
+    "tabela de amostras MP4",
+  "media.extentStructure.riffSize":
+    "tamanho do cabeçalho RIFF",
+  "media.extentStructure.aviMovi":
+    "lista movi do AVI",
+  "media.extentStructure.aviIndex":
+    "índice AVI",
+  "media.extentStructure.unknown":
+    "estrutura desconhecida",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Este arquivo está marcado como ruim para o título, então não foi importado.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15480,6 +15500,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "O host não aceitou o usuário e a chave do proxy.",
   "transcoding.refusal.sshHostExecRefused": "O host recusou executar o comando.",
   "transcoding.refusal.sshHostForwardRefused": "O host recusou encaminhar uma porta.",
+  "transcoding.refusal.sshHostForwardTimedOut": "O encaminhamento da porta não abriu a tempo.",
   "transcoding.refusal.sshHostChannelClosed": "O host fechou o comando antes de ele terminar.",
   "transcoding.refusal.sshHostConnectionLost": "A conexão com o host foi perdida.",
   "transcoding.refusal.sshHostFfmpegNotFound": "O ffmpeg não foi encontrado no caminho configurado.",
@@ -15509,6 +15530,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "O host não conseguiu ler a origem pela conexão SSH.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "A origem mapeada no host não é o mesmo arquivo que o Scryer tem, então a origem foi lida pela conexão SSH.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "Não foi possível ler a origem mapeada no host, então a origem foi lida pela conexão SSH.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "Este resultado foi salvo antes de as verificações de prontidão existirem. Teste o host novamente.",
   "transcoding.mappings.open": "Mapeamentos de armazenamento",
   "transcoding.mappings.title": "Mapeamentos de armazenamento de {{name}}",
   "transcoding.mappings.help": "Se esta máquina tem o armazenamento de mídia do Scryer montado, mapeie cada pasta como o Scryer a vê para a mesma pasta como esta máquina a vê. Assim as codificações leem o arquivo lá em vez de recebê-lo pela conexão.",
@@ -15550,6 +15572,20 @@ const pt_BR: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Último teste aprovado {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Último teste falhou {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Não foi possível verificar a pasta de trabalho.",
+  "transcoding.sshHosts.readiness.title": "Verificações de prontidão",
+  "transcoding.sshHosts.readiness.notChecked": "Não verificado",
+  "transcoding.sshHosts.readiness.connection": "Conexão",
+  "transcoding.sshHosts.readiness.connected": "Conectado",
+  "transcoding.sshHosts.readiness.notConnected": "Não conectado",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Não encontrado",
+  "transcoding.sshHosts.readiness.encodersListed": "Codificadores de vídeo listados: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "Nenhum codificador de vídeo listado.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Listas não lidas: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Espaço livre na pasta temporária",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "{{free}} livres, mínimo {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "{{free}} livres, abaixo do mínimo de {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Não foi possível ler",
 };
 
 export default pt_BR;

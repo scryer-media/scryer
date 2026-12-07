@@ -5,7 +5,10 @@ import type {
   DownloadQueueItem,
 } from "@/lib/types";
 import type { Translate } from "@/components/root/types";
-import { MEDIA_REFUSAL_KEYS } from "./media-error-message.ts";
+import {
+  MEDIA_REFUSAL_KEYS,
+  containerTruncatedDetail,
+} from "./media-error-message.ts";
 import { HTTP_RELEASE_REFUSAL_KEYS } from "./http-release-error-message.ts";
 import { TORBOX_REFUSAL_KEYS } from "./torbox-error-message.ts";
 
@@ -23,6 +26,7 @@ export type DownloadQueueDisplayStateInput = Pick<
   | "state"
   | "attentionReason"
   | "attentionReasonCode"
+  | "attentionDeclaredExtent"
   | "importStatus"
   | "importErrorMessage"
   | "deleteStatus"
@@ -33,7 +37,10 @@ export type DownloadQueueDisplayStateInput = Pick<
 
 type QueueItemValueKey = Exclude<
   keyof DownloadQueueItem,
-  "trackedStatusMessages" | "queueScope" | "heldImportSources"
+  | "trackedStatusMessages"
+  | "queueScope"
+  | "heldImportSources"
+  | "attentionDeclaredExtent"
 >;
 
 const QUEUE_ITEM_VALUE_KEYS: readonly QueueItemValueKey[] = [
@@ -98,7 +105,9 @@ export function sameDownloadQueueItem(
       ) &&
       JSON.stringify(current.queueScope) === JSON.stringify(next.queueScope) &&
       JSON.stringify(current.heldImportSources ?? null) ===
-        JSON.stringify(next.heldImportSources ?? null))
+        JSON.stringify(next.heldImportSources ?? null) &&
+      JSON.stringify(current.attentionDeclaredExtent ?? null) ===
+        JSON.stringify(next.attentionDeclaredExtent ?? null))
   );
 }
 
@@ -343,6 +352,8 @@ function fillMissingQueueItemFields(
     attentionReason: primary.attentionReason ?? secondary.attentionReason,
     attentionReasonCode:
       primary.attentionReasonCode ?? secondary.attentionReasonCode,
+    attentionDeclaredExtent:
+      primary.attentionDeclaredExtent ?? secondary.attentionDeclaredExtent,
     importStatus: primary.importStatus ?? secondary.importStatus,
     importTransferPhase: primaryHasImportOverlay
       ? primary.importTransferPhase
@@ -523,6 +534,10 @@ export function buildQueueStatusDetail(
     code && Object.hasOwn(QUEUE_ATTENTION_REASON_KEYS, code)
       ? QUEUE_ATTENTION_REASON_KEYS[code]
       : null;
+  const truncated =
+    code === "MEDIA_PROBE_CONTAINER_TRUNCATED" && t
+      ? containerTruncatedDetail(queueItem.attentionDeclaredExtent, t)
+      : null;
   const messages = [
     // A refusal the web translates replaces the client's own status lines;
     // other attention codes keep them (the password-retry hint is additive).
@@ -534,7 +549,7 @@ export function buildQueueStatusDetail(
       Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code))
       ? []
       : (queueItem.trackedStatusMessages ?? [])),
-    key && t ? t(key) : reason,
+    truncated ?? (key && t ? t(key) : reason),
     queueItem.deleteErrorMessage,
     code &&
     t &&

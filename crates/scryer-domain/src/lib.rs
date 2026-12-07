@@ -3645,6 +3645,11 @@ pub struct DownloadQueueItem {
     /// Stable attention condition, independent of the display sentence.
     #[serde(default)]
     pub attention_reason_code: Option<String>,
+    /// For an import held because the file is shorter than its container
+    /// declares, the structure behind the hold, its declared end and the
+    /// file's length; `None` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention_declared_extent: Option<scryer_media_types::DeclaredExtent>,
     pub download_client_item_id: String,
     #[serde(default)]
     pub download_id: Option<String>,
@@ -4258,6 +4263,11 @@ pub struct ImportResult {
     /// failure names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason_code: Option<String>,
+    /// For a file held because it is shorter than its container declares,
+    /// the structure behind the hold, its declared end and the file's
+    /// length; `None` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
     /// The attempt stopped where only the operator can settle what is on
     /// disk: the download must stay blocked, and is never taken as imported
     /// whatever the attempt recorded before it stopped.

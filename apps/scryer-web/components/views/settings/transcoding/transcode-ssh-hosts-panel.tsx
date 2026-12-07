@@ -41,6 +41,7 @@ import {
   probeTranscodeSshHostMutation,
   removeTranscodeSshHostMutation,
   setTranscodeSshHostEnabledMutation,
+  transcodeSshHostSourceForwardsQuery,
   transcodeSshHostsQuery,
   transcodeSshProxyOptionsQuery,
   updateTranscodeSshHostMutation,
@@ -49,13 +50,14 @@ import {
   type TranscodeSshHostSettingsInput,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
   transcodeErrorMessage,
   transcodeSshForwardProblem,
-  transcodeSshProbeProblem,
+  transcodeSshReadinessProblem,
 } from "@/lib/utils/transcode-error-message";
 
 /** The longest SSH host name the server keeps. */
@@ -266,6 +268,34 @@ export function TranscodeSshHostsPanel() {
               )
             : current,
         );
+        // The test keeps what it found about the forward as the host's
+        // source forward; read that alone.
+        const forwards = await client
+          .query<{
+            transcodeSshHosts?: Pick<
+              TranscodeSshHost,
+              "id" | "sourceForward"
+            >[];
+          }>(
+            transcodeSshHostSourceForwardsQuery,
+            {},
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (forwards.error) throw forwards.error;
+        const sourceForward =
+          forwards.data?.transcodeSshHosts?.find(
+            (candidate) => candidate.id === host.id,
+          )?.sourceForward ?? null;
+        setHosts((current) =>
+          current
+            ? current.map((existing) =>
+                existing.id === host.id
+                  ? { ...existing, sourceForward }
+                  : existing,
+              )
+            : current,
+        );
       }
     } catch (error) {
       fail(error);
@@ -276,7 +306,7 @@ export function TranscodeSshHostsPanel() {
 
   const probeSummary = (probe: TranscodeSshHostProbe) => {
     const time = formatUiDateTime(probe.probedAt, dateTimeFormat);
-    const problem = transcodeSshProbeProblem(probe, t);
+    const problem = transcodeSshReadinessProblem(probe, t, formatByteCount);
     return problem === null
       ? t("transcoding.sshHosts.lastTestPassed", {
           time,
@@ -491,14 +521,21 @@ export function TranscodeSshHostsPanel() {
                     </dl>
                     <p
                       id={selectorId(idPrefix, "last-test")}
-                      data-probe-reason={host.lastProbe?.reason ?? undefined}
+                      data-probe-reason={
+                        host.lastProbe?.readyReason ?? undefined
+                      }
+                      data-ready={
+                        host.lastProbe
+                          ? String(host.lastProbe.ready)
+                          : undefined
+                      }
                       className={
-                        host.lastProbe && !host.lastProbe.ok
+                        host.lastProbe && !host.lastProbe.ready
                           ? "flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
                           : "text-xs text-muted-foreground"
                       }
                     >
-                      {host.lastProbe && !host.lastProbe.ok ? (
+                      {host.lastProbe && !host.lastProbe.ready ? (
                         <TriangleAlert
                           className="mt-0.5 h-4 w-4 shrink-0"
                           aria-hidden="true"
@@ -514,6 +551,12 @@ export function TranscodeSshHostsPanel() {
                           : null}
                       </span>
                     </p>
+                    {host.lastProbe ? (
+                      <SshHostReadiness
+                        idPrefix={idPrefix}
+                        probe={host.lastProbe}
+                      />
+                    ) : null}
                     {host.sourceForward ? (
                       <p
                         id={selectorId(idPrefix, "source-forward")}
@@ -751,4 +794,142 @@ export function TranscodeSshHostsPanel() {
       ) : null}
     </section>
   );
+}
+
+/** Readiness check states, as one row shows them. */
+type CheckState = "passed" | "failed" | "notChecked";
+
+/**
+ * Each check the dispatcher makes before it gives an SSH host a job, as the
+ * host's last test found it.
+ */
+function SshHostReadiness({
+  idPrefix,
+  probe,
+}: {
+  idPrefix: string;
+  probe: TranscodeSshHostProbe;
+}) {
+  const t = useTranslate();
+  const notChecked = t("transcoding.sshHosts.readiness.notChecked");
+  const rows: Array<{
+    key: string;
+    label: string;
+    state: CheckState;
+    value: string;
+    detail?: string;
+  }> = [
+    {
+      key: "connection",
+      label: t("transcoding.sshHosts.readiness.connection"),
+      state: probe.connected ? "passed" : "failed",
+      value: probe.connected
+        ? t("transcoding.sshHosts.readiness.connected")
+        : t("transcoding.sshHosts.readiness.notConnected"),
+    },
+    {
+      key: "ffmpeg",
+      label: t("transcoding.sshHosts.readiness.ffmpeg"),
+      state: !probe.connected
+        ? "notChecked"
+        : probe.ffmpegFound
+          ? "passed"
+          : "failed",
+      value: !probe.connected
+        ? notChecked
+        : probe.ffmpegFound
+          ? (probe.ffmpegVersion ?? t("label.unknown"))
+          : t("transcoding.sshHosts.readiness.ffmpegNotFound"),
+      detail: probe.ffmpegFound
+        ? [
+            probe.listedVideoEncoders.length > 0
+              ? t("transcoding.sshHosts.readiness.encodersListed", {
+                  encoders: probe.listedVideoEncoders.join(", "),
+                })
+              : t("transcoding.sshHosts.readiness.noEncodersListed"),
+            probe.unavailableListings.length > 0
+              ? t("transcoding.sshHosts.readiness.listingsUnread", {
+                  listings: probe.unavailableListings
+                    .map((listing) =>
+                      t(`transcoding.capabilities.listing.${listing}`),
+                    )
+                    .join(", "),
+                })
+              : null,
+          ]
+            .filter((line) => line !== null)
+            .join(" ")
+        : undefined,
+    },
+    scratchSpaceRow(probe, t, notChecked),
+  ];
+  return (
+    <dl
+      id={selectorId(idPrefix, "readiness")}
+      aria-label={t("transcoding.sshHosts.readiness.title")}
+      className="grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[max-content_1fr]"
+    >
+      {rows.map((row) => (
+        <div key={row.key} className="contents">
+          <dt className="text-muted-foreground">{row.label}</dt>
+          <dd
+            id={selectorId(idPrefix, `readiness-${row.key}`)}
+            data-check-state={row.state}
+            className={
+              row.state === "failed"
+                ? "min-w-0 break-words text-[var(--scry-warning-text,inherit)]"
+                : "min-w-0 break-words text-foreground"
+            }
+          >
+            {row.value}
+            {row.detail ? (
+              <span className="block text-muted-foreground">{row.detail}</span>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The scratch free space row: the bytes free against the floor. */
+function scratchSpaceRow(
+  probe: TranscodeSshHostProbe,
+  t: ReturnType<typeof useTranslate>,
+  notChecked: string,
+): { key: string; label: string; state: CheckState; value: string } {
+  const label = t("transcoding.sshHosts.readiness.scratchSpace");
+  if (!probe.readinessChecked) {
+    return {
+      key: "scratch-space",
+      label,
+      state: "notChecked",
+      value: notChecked,
+    };
+  }
+  if (probe.scratchFreeBytes === null || probe.scratchFloorBytes === null) {
+    return {
+      key: "scratch-space",
+      label,
+      state: "failed",
+      value: t("transcoding.sshHosts.readiness.scratchSpaceUnread"),
+    };
+  }
+  const values = {
+    free: formatByteCount(probe.scratchFreeBytes),
+    floor: formatByteCount(probe.scratchFloorBytes),
+  };
+  return probe.scratchFreeBytes < probe.scratchFloorBytes
+    ? {
+        key: "scratch-space",
+        label,
+        state: "failed",
+        value: t("transcoding.sshHosts.readiness.scratchSpaceLow", values),
+      }
+    : {
+        key: "scratch-space",
+        label,
+        state: "passed",
+        value: t("transcoding.sshHosts.readiness.scratchSpaceOk", values),
+      };
 }

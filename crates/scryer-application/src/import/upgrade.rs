@@ -279,6 +279,7 @@ pub(crate) fn incumbent_other_profile_rejection(
         recycle_reason: crate::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE,
         skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 

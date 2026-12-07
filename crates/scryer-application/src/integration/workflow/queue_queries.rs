@@ -320,6 +320,9 @@ pub struct ImportRecordResultOverlay {
     /// result, when it is one this release knows. A queue rebuilt from the
     /// record carries it as the attention code instead of a generic one.
     pub reason_code: Option<String>,
+    /// For a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold, the container's declared
+    /// extent against the file's length.
+    pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
     pub decision: Option<scryer_domain::ImportDecision>,
     pub skip_reason: Option<scryer_domain::ImportSkipReason>,
     pub title_id: Option<String>,
@@ -339,6 +342,7 @@ fn known_import_reason_code(code: Option<&str>) -> Option<String> {
     crate::error_reasons::import::ALL
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
+        .chain(&[crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED])
         .copied()
         .find(|known| *known == code)
         .map(str::to_owned)
@@ -379,11 +383,18 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
                 .iter()
                 .find_map(|file| file.dest_path.clone()),
         );
-        let reason_code = known_import_reason_code(result.reason_code.as_deref());
+        let reason_code = known_import_reason_code(
+            result
+                .reason_code
+                .as_deref()
+                .or_else(|| first_failure.and_then(|file| file.reason_code.as_deref())),
+        );
+        let declared_extent = first_failure.and_then(|file| file.declared_extent);
         return ImportRecordResultOverlay {
             error_code,
             error_message,
             reason_code,
+            declared_extent,
             decision: None,
             skip_reason: None,
             title_id: non_empty(result.title_id),
@@ -400,6 +411,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         error_code: None,
         error_message: non_empty(result.error_message),
         reason_code,
+        declared_extent: result.declared_extent,
         decision: Some(result.decision),
         skip_reason: result.skip_reason,
         title_id: non_empty(result.title_id),
@@ -410,31 +422,18 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     }
 }
 
-pub(crate) fn import_record_error_overlay(
-    record: &ImportRecord,
-) -> (
-    Option<scryer_domain::ImportErrorCode>,
-    Option<String>,
-    Option<String>,
-) {
-    let overlay = import_record_result_overlay(record);
-    (
-        overlay.error_code,
-        overlay.error_message,
-        overlay.reason_code,
-    )
-}
-
 fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &ImportRecord) {
     apply_import_record_overlay_to_queue_item(item, record);
-    let (error_code, error_message, reason_code) = import_record_error_overlay(record);
+    let overlay = import_record_result_overlay(record);
+    let error_code = overlay.error_code;
     item.import_error_code = error_code;
-    item.import_error_message = error_message.clone();
-    if let Some(error_message) = error_message {
+    item.import_error_message = overlay.error_message.clone();
+    if let Some(error_message) = overlay.error_message {
         item.attention_reason = Some(error_message);
-        item.attention_reason_code = reason_code.or_else(|| {
+        item.attention_reason_code = overlay.reason_code.or_else(|| {
             error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
         });
+        item.attention_declared_extent = overlay.declared_extent;
     }
 }
 fn apply_delete_command_to_queue_item(
@@ -446,6 +445,7 @@ fn apply_delete_command_to_queue_item(
     if let Some(error_text) = command.error_text.as_ref() {
         item.attention_reason = Some(error_text.clone());
         item.attention_reason_code = None;
+        item.attention_declared_extent = None;
     }
 }
 fn queue_item_import_state_eligible(item: &DownloadQueueItem) -> bool {
@@ -1256,6 +1256,7 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_status_messages: Vec::new(),
         tracked_match_type: Some(scryer_domain::TitleMatchType::Submission),
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -2191,6 +2192,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
     if existing.attention_reason.is_none() {
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
+        existing.attention_declared_extent = incoming.attention_declared_extent;
     }
     if incoming.import_status.is_some() {
         existing.import_status = incoming.import_status;
@@ -2284,6 +2286,7 @@ mod queue_query_unit_tests {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 

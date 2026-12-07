@@ -921,6 +921,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -1011,6 +1012,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     let items = app
@@ -1128,6 +1130,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -1372,6 +1375,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     let record = ImportRecord {
         id: result.import_id.clone(),
@@ -2709,6 +2713,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         completed_at: now,
         upgrade: false,
         upgrade_previous_path: None,
+        declared_extent: None,
     };
     let error =
         run_manual_import_beside_a_prior_import(Some(serde_json::to_string(&refused).unwrap()))
@@ -2791,6 +2796,7 @@ async fn a_queued_manual_import_pass_runs_as_a_manual_import_job() {
         completed_at: now,
         upgrade: false,
         upgrade_previous_path: None,
+        declared_extent: None,
     };
     let job_runs = Arc::new(RecordingJobRunRepo::default());
     let error = run_manual_import_beside_a_prior_import_recording_runs(
@@ -8507,6 +8513,7 @@ fn post_download_rule_error_rejection_is_held_by_the_disposition_helpers() {
                 recycle_reason: rejection.recycle_reason,
                 skip_reason: rejection.skip_reason.clone(),
                 blocking_rule_codes: rejection.blocking_rule_codes.clone(),
+                declared_extent: None,
             });
             assert!(wrapped.requires_review(), "{origin:?}");
             assert_eq!(
@@ -9022,6 +9029,219 @@ async fn manual_import_lands_content_qualified_extensionless_matroska_episode() 
 #[tokio::test]
 async fn manual_import_names_content_qualified_extensionless_mp4_episode_by_container() {
     assert_manual_import_lands_extensionless_episode("h264_aac.mp4", "mp4").await;
+}
+
+/// A sparse episode-sized MKV whose Segment declares eight bytes more than
+/// the file holds: the fixture's own elements, then one Void element that
+/// runs past the end of the file. Returns the extent a probe reports.
+#[cfg(feature = "runtime-media-analysis")]
+fn write_truncated_pack_video(
+    dir: &Path,
+    file_name: &str,
+) -> (std::path::PathBuf, scryer_media_types::DeclaredExtent) {
+    let path = dir.join(file_name);
+    let mut bytes = include_bytes!("../../test-fixtures/media/h264_aac.mkv").to_vec();
+    // Segment header at 0x28: ID 18 53 80 67, then an 8-byte size vint.
+    assert_eq!(&bytes[0x28..0x2c], &[0x18, 0x53, 0x80, 0x67]);
+    assert_eq!(bytes[0x2c], 0x01);
+    let content_end = bytes.len() as u64;
+    let file_length = PACK_VIDEO_SIZE_BYTES;
+    let declared_end = file_length + 8;
+    let segment_size = (declared_end - 0x34) | 0x0100_0000_0000_0000;
+    bytes[0x2c..0x34].copy_from_slice(&segment_size.to_be_bytes());
+    // Void: ID EC, an 8-byte size vint, then its data to the declared end.
+    let void_size = (declared_end - (content_end + 9)) | 0x0100_0000_0000_0000;
+    bytes.push(0xec);
+    bytes.extend(void_size.to_be_bytes());
+    std::fs::write(&path, &bytes).expect("write truncated video");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("open truncated video")
+        .set_len(file_length)
+        .expect("size truncated video above the import sample threshold");
+    (
+        path,
+        scryer_media_types::DeclaredExtent {
+            structure: scryer_media_types::ExtentStructure::MatroskaSegment,
+            declared_end,
+            file_length,
+        },
+    )
+}
+
+/// The length and leading bytes of a file, to show an import left it as it
+/// was without reading the whole sparse file.
+#[cfg(feature = "runtime-media-analysis")]
+fn file_fingerprint(path: &Path) -> (u64, Vec<u8>) {
+    use std::io::Read;
+    let length = std::fs::metadata(path).expect("file metadata").len();
+    let mut head = vec![0u8; 64 * 1024];
+    let read = std::fs::File::open(path)
+        .expect("open file")
+        .read(&mut head)
+        .expect("read file head");
+    head.truncate(read);
+    (length, head)
+}
+
+/// An operator's manual import releases the truncation hold: the episode is
+/// imported, and its result names the code and the container's extent.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn manual_import_of_a_truncated_episode_proceeds_with_the_truncation_named() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        library_dir: _library_dir,
+        ..
+    } = fail_closed_pack_fixture().await;
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let (source_file, expected) = write_truncated_pack_video(
+        source_dir.path(),
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+    );
+    let before = file_fingerprint(&source_file);
+
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        "manual-import-truncated-episode",
+        &title.id,
+        None,
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: Some(episode.id.clone()),
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+
+    let [result] = results.as_slice() else {
+        panic!("one mapping, one result: {results:?}");
+    };
+    assert!(result.success, "{result:?}");
+    assert!(result.dest_path.is_some(), "{result:?}");
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+    );
+    assert_eq!(result.declared_extent, Some(expected));
+    // The copy importer leaves the operator's source where it was.
+    assert_eq!(file_fingerprint(&source_file), before);
+}
+
+/// A pack with one complete and one truncated member imports the complete
+/// one and holds the other, and the pack's result keeps the hold's code and
+/// extent so the queue row can name it. The held file stays as it was.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        library_dir: _library_dir,
+        import_repo,
+        ..
+    } = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await
+    .0;
+    let second = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            episode.collection_id.clone(),
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            Some("S01E02".into()),
+            Some("Second".into()),
+            None,
+            Some(1_500),
+            false,
+            false,
+        )
+        .await
+        .expect("create second episode");
+    let source = tempfile::tempdir().unwrap();
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    let (held, expected) =
+        write_truncated_pack_video(source.path(), "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv");
+    let before = file_fingerprint(&held);
+    let completed = series_pack_completed_download(
+        "download-truncated-member",
+        &title.id,
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        source.path(),
+    );
+
+    let result = {
+        // The complete member's probe agrees with its name; the truncated
+        // member is probed for real.
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("import returns an outcome")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{:?} {result:?}",
+        result.error_message
+    );
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED),
+        "{result:?}"
+    );
+    assert_eq!(result.declared_extent, Some(expected), "{result:?}");
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert_eq!(media_files.len(), 1, "{media_files:?}");
+    assert_eq!(
+        media_files[0].episode_id.as_deref(),
+        Some(episode.id.as_str())
+    );
+    assert_ne!(
+        media_files[0].episode_id.as_deref(),
+        Some(second.id.as_str())
+    );
+    // The hold stops the import only: the file is where it was, unchanged.
+    assert_eq!(file_fingerprint(&held), before);
+
+    let record = import_repo
+        .records
+        .lock()
+        .await
+        .iter()
+        .find(|record| record.id == result.import_id)
+        .cloned()
+        .expect("the pack's import record");
+    let overlay = crate::integration::workflow::import_record_result_overlay(&record);
+    assert_eq!(
+        overlay.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+    );
+    assert_eq!(overlay.declared_extent, Some(expected));
+    assert!(overlay.error_message.is_some(), "{overlay:?}");
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -15438,6 +15658,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -17339,6 +17560,7 @@ fn probe_agreement(width: i32, height: i32) -> crate::post_download_gate::Import
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     }
 }
 
@@ -17392,6 +17614,7 @@ async fn a_release_quality_mismatch_is_held_without_blocklisting_or_reopening() 
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -17886,6 +18109,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -17964,6 +18188,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -19760,6 +19985,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
                 scan_error: None,
                 rule_file_doc: None,
                 audio_language_warning: None,
+                container_truncation: None,
             },
         )
     });
@@ -20054,6 +20280,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -24021,6 +24248,7 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

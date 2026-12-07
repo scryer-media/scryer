@@ -1457,6 +1457,7 @@ mod expected_episode_release_title_tests {
                 tracked_status_messages: vec![],
                 tracked_match_type: None,
                 seeding: None,
+                attention_declared_extent: None,
             },
             completed_source: None,
             state: TrackedDownloadState::ImportPending,

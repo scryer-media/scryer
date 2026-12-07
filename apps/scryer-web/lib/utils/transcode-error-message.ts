@@ -94,6 +94,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_EXEC_REFUSED: "transcoding.refusal.sshHostExecRefused",
   TRANSCODE_SSH_HOST_FORWARD_REFUSED:
     "transcoding.refusal.sshHostForwardRefused",
+  TRANSCODE_SSH_HOST_FORWARD_TIMED_OUT:
+    "transcoding.refusal.sshHostForwardTimedOut",
   TRANSCODE_SSH_HOST_CHANNEL_CLOSED: "transcoding.refusal.sshHostChannelClosed",
   TRANSCODE_SSH_HOST_CONNECTION_LOST:
     "transcoding.refusal.sshHostConnectionLost",
@@ -147,6 +149,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.sshHostMappedSourceDiffers",
   TRANSCODE_SSH_HOST_MAPPED_SOURCE_UNREADABLE:
     "transcoding.refusal.sshHostMappedSourceUnreadable",
+  TRANSCODE_SSH_HOST_READINESS_NOT_CHECKED:
+    "transcoding.refusal.sshHostReadinessNotChecked",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
@@ -408,6 +412,47 @@ export function transcodeSshProbeProblem(
     },
     t,
   );
+}
+
+/**
+ * Why an SSH host is not ready for jobs, from its last test, or `null` when
+ * it is: the probe's own failure first, then the readiness checks after it.
+ * Scratch space below the floor names both numbers from their fields. A
+ * reason this client does not know shows the server's sentence.
+ */
+export function transcodeSshReadinessProblem(
+  probe: {
+    reason: string | null;
+    message: string | null;
+    exitStatus: number | null;
+    signal: string | null;
+    maxOutputBytes: number | null;
+    timeoutSeconds: number | null;
+    readyReason: string | null;
+    readyMessage: string | null;
+    scratchFreeBytes: number | null;
+    scratchFloorBytes: number | null;
+  },
+  t: Translate,
+  formatSize: (bytes: number) => string,
+): string | null {
+  if (probe.reason !== null) return transcodeSshProbeProblem(probe, t);
+  const reason = probe.readyReason;
+  if (reason === null) return null;
+  if (
+    reason === "TRANSCODE_SSH_HOST_SCRATCH_LOW" &&
+    probe.scratchFreeBytes !== null &&
+    probe.scratchFloorBytes !== null
+  ) {
+    return t("transcoding.sshHosts.readiness.scratchSpaceLow", {
+      free: formatSize(probe.scratchFreeBytes),
+      floor: formatSize(probe.scratchFloorBytes),
+    });
+  }
+  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
+    return probe.readyMessage ?? reason;
+  }
+  return t(TRANSCODE_REFUSAL_KEYS[reason]);
 }
 
 /**

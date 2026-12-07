@@ -6650,6 +6650,9 @@ pub mod media {
     pub const PROBE_MALFORMED: &str = "MEDIA_PROBE_MALFORMED";
     /// Encrypted media requires manual review.
     pub const PROBE_ENCRYPTED: &str = "MEDIA_PROBE_ENCRYPTED";
+    /// The file is shorter than its container declares, so part of it is
+    /// missing; it is held for review instead of imported.
+    pub const PROBE_CONTAINER_TRUNCATED: &str = "MEDIA_PROBE_CONTAINER_TRUNCATED";
     /// Media file was not found.
     pub const FILE_NOT_FOUND: &str = "MEDIA_FILE_NOT_FOUND";
     /// Registered media path changed before inspection.
@@ -6740,6 +6743,7 @@ pub mod media {
         PROBE_IO_FAILED,
         PROBE_MALFORMED,
         PROBE_ENCRYPTED,
+        PROBE_CONTAINER_TRUNCATED,
         FILE_NOT_FOUND,
         REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION,
         SOURCE_CHANGED_DURING_INSPECTION,

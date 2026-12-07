@@ -114,6 +114,26 @@ const en: LocaleDictionary = {
     "The media structure is malformed. Review the source file before importing.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "The media is encrypted and could not be verified.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "The file is shorter than its container declares, so part of it is missing. The import waits for review.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "The container ({{structure}}) declares {{declaredEnd}}, but the file is {{fileLength}}, so {{missingBytes}} are missing. The import waits for review.",
+  "media.extentStructure.matroskaSegment":
+    "Matroska segment",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska seek entry",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4 top-level box",
+  "media.extentStructure.mp4SampleTable":
+    "MP4 sample table",
+  "media.extentStructure.riffSize":
+    "RIFF header size",
+  "media.extentStructure.aviMovi":
+    "AVI movi list",
+  "media.extentStructure.aviIndex":
+    "AVI index",
+  "media.extentStructure.unknown":
+    "unknown structure",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "This file is marked bad for the title, so it was not imported.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15129,6 +15149,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "The host did not accept the proxy's user and key.",
   "transcoding.refusal.sshHostExecRefused": "The host refused to run the command.",
   "transcoding.refusal.sshHostForwardRefused": "The host refused to forward a port.",
+  "transcoding.refusal.sshHostForwardTimedOut": "The port forward did not open in time.",
   "transcoding.refusal.sshHostChannelClosed": "The host closed the command before it finished.",
   "transcoding.refusal.sshHostConnectionLost": "The connection to the host was lost.",
   "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg was not found at the configured path.",
@@ -15158,6 +15179,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "The host could not read the source through the SSH connection.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "The mapped source on the host is not the same file Scryer holds, so the source was read through the SSH connection instead.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "The mapped source could not be read on the host, so the source was read through the SSH connection instead.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "This result was kept before the readiness checks existed. Test the host again.",
   "transcoding.mappings.open": "Storage mappings",
   "transcoding.mappings.title": "Storage mappings for {{name}}",
   "transcoding.mappings.help": "When this machine has Scryer's media storage mounted, map each folder as Scryer sees it to the same folder as this machine sees it. Encodes then read the file there instead of sending it over the connection.",
@@ -15199,6 +15221,20 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Last test passed {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Last test failed {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "The scratch folder could not be checked.",
+  "transcoding.sshHosts.readiness.title": "Readiness checks",
+  "transcoding.sshHosts.readiness.notChecked": "Not checked",
+  "transcoding.sshHosts.readiness.connection": "Connection",
+  "transcoding.sshHosts.readiness.connected": "Connected",
+  "transcoding.sshHosts.readiness.notConnected": "Not connected",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Not found",
+  "transcoding.sshHosts.readiness.encodersListed": "Video encoders listed: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "No video encoders listed.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Listings not read: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Scratch free space",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "{{free}} free, floor {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "{{free}} free, below the floor of {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Could not be read",
 };
 
 export default en;

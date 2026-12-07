@@ -3582,6 +3582,26 @@ const de: LocaleDictionary = {
     "Die Medienstruktur ist fehlerhaft. Prüfe die Quelldatei vor dem Import.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Die Mediendatei ist verschlüsselt und konnte nicht überprüft werden.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Die Datei ist kürzer, als ihr Container angibt, daher fehlt ein Teil davon. Der Import wartet auf eine Überprüfung.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "Der Container ({{structure}}) gibt {{declaredEnd}} an, die Datei hat aber nur {{fileLength}}, daher fehlen {{missingBytes}}. Der Import wartet auf eine Überprüfung.",
+  "media.extentStructure.matroskaSegment":
+    "Matroska-Segment",
+  "media.extentStructure.matroskaSeekEntry":
+    "Matroska-Seek-Eintrag",
+  "media.extentStructure.mp4TopLevelBox":
+    "MP4-Box der obersten Ebene",
+  "media.extentStructure.mp4SampleTable":
+    "MP4-Sample-Tabelle",
+  "media.extentStructure.riffSize":
+    "RIFF-Headergröße",
+  "media.extentStructure.aviMovi":
+    "AVI-movi-Liste",
+  "media.extentStructure.aviIndex":
+    "AVI-Index",
+  "media.extentStructure.unknown":
+    "unbekannte Struktur",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Diese Datei ist für den Titel als fehlerhaft markiert und wurde daher nicht importiert.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -15518,6 +15538,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.sshHostAuthFailed": "Der Host hat Benutzer und Schlüssel des Proxys nicht akzeptiert.",
   "transcoding.refusal.sshHostExecRefused": "Der Host hat das Ausführen des Befehls abgelehnt.",
   "transcoding.refusal.sshHostForwardRefused": "Der Host hat das Weiterleiten eines Ports abgelehnt.",
+  "transcoding.refusal.sshHostForwardTimedOut": "Die Port-Weiterleitung wurde nicht rechtzeitig geöffnet.",
   "transcoding.refusal.sshHostChannelClosed": "Der Host hat den Befehl beendet, bevor er fertig war.",
   "transcoding.refusal.sshHostConnectionLost": "Die Verbindung zum Host ist abgebrochen.",
   "transcoding.refusal.sshHostFfmpegNotFound": "ffmpeg wurde unter dem eingestellten Pfad nicht gefunden.",
@@ -15547,6 +15568,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable": "Der Host konnte die Quelle nicht über die SSH-Verbindung lesen.",
   "transcoding.refusal.sshHostMappedSourceDiffers": "Die zugeordnete Quelle auf dem Host ist nicht dieselbe Datei wie bei Scryer, daher wurde die Quelle stattdessen über die SSH-Verbindung gelesen.",
   "transcoding.refusal.sshHostMappedSourceUnreadable": "Die zugeordnete Quelle konnte auf dem Host nicht gelesen werden, daher wurde die Quelle stattdessen über die SSH-Verbindung gelesen.",
+  "transcoding.refusal.sshHostReadinessNotChecked": "Dieses Ergebnis wurde gespeichert, bevor es die Bereitschaftsprüfungen gab. Teste den Host erneut.",
   "transcoding.mappings.open": "Speicherzuordnungen",
   "transcoding.mappings.title": "Speicherzuordnungen für {{name}}",
   "transcoding.mappings.help": "Wenn dieser Rechner den Medienspeicher von Scryer eingebunden hat, ordnen Sie jeden Ordner, wie Scryer ihn sieht, demselben Ordner zu, wie dieser Rechner ihn sieht. Kodierungen lesen die Datei dann dort, statt sie über die Verbindung zu senden.",
@@ -15588,6 +15610,20 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.lastTestPassed": "Letzter Test bestanden {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Letzter Test fehlgeschlagen {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Der Arbeitsordner konnte nicht geprüft werden.",
+  "transcoding.sshHosts.readiness.title": "Bereitschaftsprüfungen",
+  "transcoding.sshHosts.readiness.notChecked": "Nicht geprüft",
+  "transcoding.sshHosts.readiness.connection": "Verbindung",
+  "transcoding.sshHosts.readiness.connected": "Verbunden",
+  "transcoding.sshHosts.readiness.notConnected": "Nicht verbunden",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Nicht gefunden",
+  "transcoding.sshHosts.readiness.encodersListed": "Aufgeführte Video-Encoder: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed": "Keine Video-Encoder aufgeführt.",
+  "transcoding.sshHosts.readiness.listingsUnread": "Nicht gelesene Listen: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "Freier Speicher im Arbeitsordner",
+  "transcoding.sshHosts.readiness.scratchSpaceOk": "{{free}} frei, Untergrenze {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow": "{{free}} frei, unter der Untergrenze von {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Konnte nicht gelesen werden",
 };
 
 export default de;

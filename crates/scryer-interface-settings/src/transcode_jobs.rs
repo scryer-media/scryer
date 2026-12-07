@@ -21,9 +21,12 @@ pub enum TranscodeJobStateValue {
     Assembling,
     /// The pieces were joined into one file in Scryer's scratch.
     Assembled,
+    /// Stopped by a failure; `reason` says why.
     Failed,
     /// Refused before it ran: the profile or the source cannot be served.
     Refused,
+    /// Cancelled, by an administrator or because its source file was
+    /// replaced, moved or deleted.
     Cancelled,
 }
 
@@ -131,15 +134,21 @@ impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for Transco
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeJob")]
 pub struct TranscodeJobPayload {
+    /// The job's id.
     id: ID,
     /// The media file being encoded.
     media_file_id: ID,
+    /// The title the media file belongs to.
     title_id: ID,
+    /// The episode the media file belongs to; null for a movie.
     episode_id: Option<ID>,
-    /// The transcode profile, and the revision of it the job was planned from.
+    /// The transcode profile the job was planned from.
     profile_id: ID,
+    /// The revision of the transcode profile the job was planned from.
     profile_revision: Long,
+    /// The kind of executor the job runs on.
     executor: TranscodeExecutorValue,
+    /// Where the job is.
     state: TranscodeJobStateValue,
     /// The worker the job is given to, while it has one.
     worker_id: Option<ID>,
@@ -169,9 +178,13 @@ pub struct TranscodeJobPayload {
     detail: Option<String>,
     /// The job run Activity shows it under.
     job_run_id: Option<ID>,
+    /// When the job was queued.
     queued_at: chrono::DateTime<chrono::Utc>,
+    /// When the job first started; null until then.
     started_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// When the job last changed.
     updated_at: chrono::DateTime<chrono::Utc>,
+    /// When the job reached a final state; null until then.
     finished_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
@@ -218,6 +231,7 @@ impl From<TranscodeJob> for TranscodeJobPayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeJobPage")]
 pub struct TranscodeJobPagePayload {
+    /// The jobs on this page.
     jobs: Vec<TranscodeJobPayload>,
     /// Whether more jobs follow this page.
     has_more: bool,

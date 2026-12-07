@@ -6622,6 +6622,12 @@ type DownloadQueueItemPayload {
 	"""
 	attentionReasonCode: String
 	"""
+	For an import held with `MEDIA_PROBE_CONTAINER_TRUNCATED`, the
+	structure that declares the file reaches further than it does, with
+	its declared end and the file's length; null otherwise.
+	"""
+	attentionDeclaredExtent: MediaDeclaredExtentPayload
+	"""
 	Stable password-related download failure classification; never contains credentials.
 	"""
 	passwordFailureCode: DownloadPasswordFailureCodeValue
@@ -18967,6 +18973,28 @@ type MediaContentLightPayload {
 }
 
 """
+A container structure that declares the file reaches further than it does.
+"""
+type MediaDeclaredExtentPayload {
+	"""
+	The structure that makes the claim.
+	"""
+	structure: MediaExtentStructureValue!
+	"""
+	The byte offset the structure says the file reaches at least.
+	"""
+	declaredEnd: Long!
+	"""
+	The file's length in bytes when it was probed.
+	"""
+	fileLength: Long!
+	"""
+	How many bytes the file lacks to reach the declared end.
+	"""
+	missingBytes: Long!
+}
+
+"""
 Byte range read during structural diagnostics.
 """
 type MediaDiagnosticCoveragePayload {
@@ -19180,6 +19208,44 @@ type MediaDolbyVisionPayload {
 	Whether a Dolby Vision base layer is signaled.
 	"""
 	baseLayerPresent: Boolean
+}
+
+"""
+The container structure behind a declared extent.
+"""
+enum MediaExtentStructureValue {
+	"""
+	A Matroska or WebM Segment with a known size.
+	"""
+	MATROSKA_SEGMENT
+	"""
+	A Matroska SeekHead entry for Cues, Tags, Attachments or Chapters.
+	"""
+	MATROSKA_SEEK_ENTRY
+	"""
+	An MP4 or QuickTime top-level box, most often `mdat`.
+	"""
+	MP4_TOP_LEVEL_BOX
+	"""
+	An MP4 or QuickTime track's sample table.
+	"""
+	MP4_SAMPLE_TABLE
+	"""
+	The size in an AVI file's RIFF header.
+	"""
+	RIFF_SIZE
+	"""
+	An AVI `movi` list.
+	"""
+	AVI_MOVI
+	"""
+	An AVI `idx1` index.
+	"""
+	AVI_INDEX
+	"""
+	Not recorded, or a structure this version does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -19652,6 +19718,11 @@ type MediaProbeWarningPayload {
 	Byte offset from the start of the inspected source.
 	"""
 	offset: Long
+	"""
+	For a `container_truncated` warning, the structure that declares the
+	file reaches further than it does; null for any other warning.
+	"""
+	declaredExtent: MediaDeclaredExtentPayload
 }
 
 """
@@ -25120,7 +25191,12 @@ type MutationRoot {
 	"""
 	Register an SSH transcode host.
 	"""
-	createTranscodeSshHost(input: TranscodeSshHostSettingsInput!): TranscodeSshHost!
+	createTranscodeSshHost(
+		"""
+		The new host's settings.
+		"""
+		input: TranscodeSshHostSettingsInput!
+	): TranscodeSshHost!
 	"""
 	Replace an SSH transcode host's settings.
 	"""
@@ -25128,7 +25204,11 @@ type MutationRoot {
 		"""
 		The SSH host to change.
 		"""
-		id: ID!,		input: TranscodeSshHostSettingsInput!
+		id: ID!,
+		"""
+		The host's new settings, replacing the old ones.
+		"""
+		input: TranscodeSshHostSettingsInput!
 	): TranscodeSshHost!
 	"""
 	Turn an SSH transcode host on or off. Turning one on needs its proxy on.
@@ -25137,14 +25217,23 @@ type MutationRoot {
 		"""
 		The SSH host to change.
 		"""
-		id: ID!,		enabled: Boolean!
+		id: ID!,
+		"""
+		Whether jobs may run on the host.
+		"""
+		enabled: Boolean!
 	): TranscodeSshHost!
 	"""
 	Probe an SSH transcode host now: connect through its proxy, run
-	`ffmpeg -version`, and check that the scratch folder takes a file
-	(an empty file the probe creates and removes). The result is kept as
-	the host's `lastProbe` whatever it found; only an unknown host or an
-	unusable proxy configuration is refused.
+	`ffmpeg -version` and its listings, check that the scratch folder
+	takes a file (an empty file the probe creates and removes), then make
+	the check the dispatcher makes before it gives the host a job: the
+	scratch free space against the floor. `ready` and `readyReason` give
+	the verdict. It also tries a port forward on the host's loopback and
+	keeps what it found as the host's `sourceForward`; a host that cannot
+	open one is still ready, for jobs whose source is mapped there. The
+	result is kept as the host's `lastProbe` whatever it found; only an
+	unknown host or an unusable proxy configuration is refused.
 	"""
 	probeTranscodeSshHost(
 		"""
@@ -25155,7 +25244,12 @@ type MutationRoot {
 	"""
 	Remove an SSH transcode host, its storage mappings and its last probe.
 	"""
-	removeTranscodeSshHost(id: ID!): Boolean!
+	removeTranscodeSshHost(
+		"""
+		The SSH host to remove.
+		"""
+		id: ID!
+	): Boolean!
 	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
@@ -40530,19 +40624,37 @@ enum TranscodeHdrValue {
 A transcode job: one media file encoded with one transcode profile.
 """
 type TranscodeJob {
+	"""
+	The job's id.
+	"""
 	id: ID!
 	"""
 	The media file being encoded.
 	"""
 	mediaFileId: ID!
+	"""
+	The title the media file belongs to.
+	"""
 	titleId: ID!
+	"""
+	The episode the media file belongs to; null for a movie.
+	"""
 	episodeId: ID
 	"""
-	The transcode profile, and the revision of it the job was planned from.
+	The transcode profile the job was planned from.
 	"""
 	profileId: ID!
+	"""
+	The revision of the transcode profile the job was planned from.
+	"""
 	profileRevision: Long!
+	"""
+	The kind of executor the job runs on.
+	"""
 	executor: TranscodeExecutor!
+	"""
+	Where the job is.
+	"""
 	state: TranscodeJobState!
 	"""
 	The worker the job is given to, while it has one.
@@ -40596,9 +40708,21 @@ type TranscodeJob {
 	The job run Activity shows it under.
 	"""
 	jobRunId: ID
+	"""
+	When the job was queued.
+	"""
 	queuedAt: DateTime!
+	"""
+	When the job first started; null until then.
+	"""
 	startedAt: DateTime
+	"""
+	When the job last changed.
+	"""
 	updatedAt: DateTime!
+	"""
+	When the job reached a final state; null until then.
+	"""
 	finishedAt: DateTime
 }
 
@@ -40639,6 +40763,9 @@ type TranscodeJobNotice {
 A page of transcode jobs.
 """
 type TranscodeJobPage {
+	"""
+	The jobs on this page.
+	"""
 	jobs: [TranscodeJob!]!
 	"""
 	Whether more jobs follow this page.
@@ -40671,11 +40798,18 @@ enum TranscodeJobState {
 	The pieces were joined into one file in Scryer's scratch.
 	"""
 	ASSEMBLED
+	"""
+	Stopped by a failure; `reason` says why.
+	"""
 	FAILED
 	"""
 	Refused before it ran: the profile or the source cannot be served.
 	"""
 	REFUSED
+	"""
+	Cancelled, by an administrator or because its source file was
+	replaced, moved or deleted.
+	"""
 	CANCELLED
 }
 
@@ -40887,7 +41021,13 @@ type TranscodeSettingsPayload {
 An SSH transcode host.
 """
 type TranscodeSshHost {
+	"""
+	The host's id.
+	"""
 	id: ID!
+	"""
+	The host's name.
+	"""
 	name: String!
 	"""
 	The SSH tunnel proxy configuration the host is reached through.
@@ -40911,8 +41051,17 @@ type TranscodeSshHost {
 	The folder on the host a pass writes its output to.
 	"""
 	scratchDir: String!
+	"""
+	Whether jobs may run on the host.
+	"""
 	isEnabled: Boolean!
+	"""
+	When the host was registered.
+	"""
 	createdAt: DateTime!
+	"""
+	When the host's settings last changed.
+	"""
 	updatedAt: DateTime!
 	"""
 	The host's last probe; null before its first. Read only when asked
@@ -40942,7 +41091,15 @@ type TranscodeSshHostCondition {
 	facts: [TranscodeJobFact!]!
 }
 
+"""
+What a probe of an SSH host found: whether it connected, its ffmpeg,
+its scratch folder and whether it is ready for jobs. Whether the host
+could open a forward is the host's `sourceForward`.
+"""
 type TranscodeSshHostProbe {
+	"""
+	When the probe ran.
+	"""
 	probedAt: DateTime!
 	"""
 	Whether every check passed.
@@ -40978,7 +41135,57 @@ type TranscodeSshHostProbe {
 	The time bound the probe went past, in seconds.
 	"""
 	timeoutSeconds: Int
+	"""
+	Whether the probe created a file in the scratch folder and removed it
+	again.
+	"""
 	scratchCheck: TranscodeSshScratchCheckValue!
+	"""
+	Whether a command ran on the host: the SSH session came up and the
+	host answered.
+	"""
+	connected: Boolean!
+	"""
+	Whether ffmpeg ran at the ffmpeg path and printed a version line.
+	"""
+	ffmpegFound: Boolean!
+	"""
+	The video encoders the host's ffmpeg lists that a pass may name.
+	"""
+	listedVideoEncoders: [String!]!
+	"""
+	The ffmpeg listings the probe could not read.
+	"""
+	unavailableListings: [TranscodeWorkerFfmpegListing!]!
+	"""
+	The free bytes in the scratch folder's file system; null when not
+	read.
+	"""
+	scratchFreeBytes: Int
+	"""
+	The free bytes the scratch folder must keep for a run to start; null
+	when the readiness checks did not run.
+	"""
+	scratchFloorBytes: Int
+	"""
+	Whether the readiness checks after the probe ran. They run only when
+	the probe passed.
+	"""
+	readinessChecked: Boolean!
+	"""
+	Whether every check the dispatcher makes before it gives the host a
+	job passed.
+	"""
+	ready: Boolean!
+	"""
+	The stable code of the first check that keeps the host from jobs (a
+	`TRANSCODE_SSH_HOST_*` reason); null when the host is ready.
+	"""
+	readyReason: String
+	"""
+	The sentence for that check.
+	"""
+	readyMessage: String
 	"""
 	What the host's ffmpeg can do, from a probe that ran it: its
 	version, listings and encoder options. A listing that could not be
@@ -40988,6 +41195,9 @@ type TranscodeSshHostProbe {
 	capabilities: TranscodeWorkerCapabilities
 }
 
+"""
+The settings of an SSH transcode host.
+"""
 input TranscodeSshHostSettingsInput {
 	"""
 	At most 64 characters and unique ignoring case.
@@ -41006,6 +41216,9 @@ input TranscodeSshHostSettingsInput {
 	An absolute folder on the host.
 	"""
 	scratchDir: String!
+	"""
+	Whether jobs may run on the host.
+	"""
 	isEnabled: Boolean!
 }
 
@@ -41047,6 +41260,9 @@ type TranscodeStorageMapping {
 	hostPrefix: String!
 }
 
+"""
+One storage mapping: the same storage as Scryer and the executor see it.
+"""
 input TranscodeStorageMappingInput {
 	"""
 	An absolute path prefix as Scryer sees it.
@@ -41314,11 +41530,17 @@ What a worker's ffmpeg and hardware can do, as it reported at its last
 check-in.
 """
 type TranscodeWorkerCapabilities {
+	"""
+	What the worker's ffmpeg lists and how it was built.
+	"""
 	ffmpeg: TranscodeWorkerFfmpegCapabilities!
 	"""
 	The hardware decode methods ffmpeg was built with.
 	"""
 	hwaccels: [String!]!
+	"""
+	The GPUs the worker found.
+	"""
 	devices: [TranscodeWorkerGpuDevice!]!
 	"""
 	Every hardware probe, passed or not.
@@ -41414,10 +41636,25 @@ type TranscodeWorkerCheckIn {
 One decoder or encoder the worker's ffmpeg lists.
 """
 type TranscodeWorkerCodec {
+	"""
+	ffmpeg's name for it.
+	"""
 	name: String!
+	"""
+	The kind of stream it handles.
+	"""
 	kind: TranscodeWorkerMediaKind!
+	"""
+	Whether it supports frame threading.
+	"""
 	frameThreads: Boolean!
+	"""
+	Whether it supports slice threading.
+	"""
 	sliceThreads: Boolean!
+	"""
+	Whether ffmpeg marks it experimental.
+	"""
 	experimental: Boolean!
 	"""
 	Whether it runs on hardware.
@@ -41431,6 +41668,9 @@ type TranscodeWorkerCodec {
 	The codec it handles, when ffmpeg names one.
 	"""
 	codec: String
+	"""
+	ffmpeg's description of it.
+	"""
 	description: String!
 }
 
@@ -41460,8 +41700,17 @@ type TranscodeWorkerFfmpegBuild {
 	Its configure flags.
 	"""
 	configuration: [String!]!
+	"""
+	The versions of ffmpeg's libraries.
+	"""
 	libraries: [TranscodeWorkerLibraryVersion!]!
+	"""
+	The licence the build is under.
+	"""
 	licence: TranscodeWorkerFfmpegLicence!
+	"""
+	The compiler it was built with, when ffmpeg names it.
+	"""
 	compiler: String
 }
 
@@ -41469,18 +41718,45 @@ type TranscodeWorkerFfmpegBuild {
 Everything the worker's ffmpeg lists.
 """
 type TranscodeWorkerFfmpegCapabilities {
+	"""
+	Every decoder ffmpeg lists.
+	"""
 	decoders: [TranscodeWorkerCodec!]!
+	"""
+	Every encoder ffmpeg lists.
+	"""
 	encoders: [TranscodeWorkerCodec!]!
 	"""
 	The video encoders a pass may name that this ffmpeg has.
 	"""
 	videoEncoders: [TranscodeWorkerVideoEncoderDetail!]!
+	"""
+	The demuxers ffmpeg lists.
+	"""
 	demuxers: [String!]!
+	"""
+	The muxers ffmpeg lists.
+	"""
 	muxers: [String!]!
+	"""
+	The filters ffmpeg lists.
+	"""
 	filters: [String!]!
+	"""
+	The bitstream filters ffmpeg lists.
+	"""
 	bitstreamFilters: [String!]!
+	"""
+	The protocols ffmpeg can read from.
+	"""
 	inputProtocols: [String!]!
+	"""
+	The protocols ffmpeg can write to.
+	"""
 	outputProtocols: [String!]!
+	"""
+	How ffmpeg was built.
+	"""
 	build: TranscodeWorkerFfmpegBuild!
 	"""
 	Listings the worker could not read.
@@ -41492,14 +41768,29 @@ type TranscodeWorkerFfmpegCapabilities {
 The licence an ffmpeg build is under, from its configure flags.
 """
 enum TranscodeWorkerFfmpegLicence {
+	"""
+	LGPL version 2.1 or later.
+	"""
 	LGPL21_OR_LATER
+	"""
+	LGPL version 3 or later.
+	"""
 	LGPL3_OR_LATER
+	"""
+	GPL version 2 or later.
+	"""
 	GPL2_OR_LATER
+	"""
+	GPL version 3 or later.
+	"""
 	GPL3_OR_LATER
 	"""
 	Built with `--enable-nonfree`: it may not be redistributed.
 	"""
 	NONFREE
+	"""
+	Not reported, or not recognised from the configure flags.
+	"""
 	UNKNOWN
 }
 
@@ -41507,16 +41798,49 @@ enum TranscodeWorkerFfmpegLicence {
 One of ffmpeg's listings.
 """
 enum TranscodeWorkerFfmpegListing {
+	"""
+	The decoder listing.
+	"""
 	DECODERS
+	"""
+	The encoder listing.
+	"""
 	ENCODERS
+	"""
+	The per-encoder help that gives pixel formats and profiles.
+	"""
 	ENCODER_HELP
+	"""
+	The hardware decode method listing.
+	"""
 	HWACCELS
+	"""
+	The demuxer listing.
+	"""
 	DEMUXERS
+	"""
+	The muxer listing.
+	"""
 	MUXERS
+	"""
+	The filter listing.
+	"""
 	FILTERS
+	"""
+	The bitstream filter listing.
+	"""
 	BITSTREAM_FILTERS
+	"""
+	The protocol listing.
+	"""
 	PROTOCOLS
+	"""
+	The build configuration.
+	"""
 	BUILD_CONF
+	"""
+	A listing this Scryer does not know.
+	"""
 	UNKNOWN
 }
 
@@ -41558,6 +41882,9 @@ type TranscodeWorkerGpuDevice {
 	Families whose probes ran on it.
 	"""
 	families: [TranscodeWorkerHardwareFamily!]!
+	"""
+	Its maker.
+	"""
 	vendor: TranscodeWorkerGpuVendor!
 	"""
 	Its PCI vendor id, when the system shows it.
@@ -41585,16 +41912,37 @@ type TranscodeWorkerGpuDevice {
 A GPU's maker, from its PCI vendor id.
 """
 enum TranscodeWorkerGpuVendor {
+	"""
+	Intel.
+	"""
 	INTEL
+	"""
+	AMD.
+	"""
 	AMD
+	"""
+	NVIDIA.
+	"""
 	NVIDIA
+	"""
+	Apple.
+	"""
 	APPLE
+	"""
+	Qualcomm.
+	"""
 	QUALCOMM
+	"""
+	Arm.
+	"""
 	ARM
 	"""
 	A virtual GPU.
 	"""
 	VIRTIO
+	"""
+	A vendor id this Scryer does not know, or none.
+	"""
 	UNKNOWN
 }
 
@@ -41602,11 +41950,29 @@ enum TranscodeWorkerGpuVendor {
 A hardware family a worker can run a pipeline on.
 """
 enum TranscodeWorkerHardwareFamily {
+	"""
+	VA-API, on Linux GPUs.
+	"""
 	VAAPI
+	"""
+	Intel Quick Sync Video.
+	"""
 	QSV
+	"""
+	NVIDIA NVENC.
+	"""
 	NVENC
+	"""
+	Apple VideoToolbox.
+	"""
 	VIDEOTOOLBOX
+	"""
+	Vulkan video.
+	"""
 	VULKAN
+	"""
+	AMD AMF.
+	"""
 	AMF
 	"""
 	A family this Scryer does not know.
@@ -41618,11 +41984,17 @@ enum TranscodeWorkerHardwareFamily {
 One probe encode or decode on hardware.
 """
 type TranscodeWorkerHardwareProbe {
+	"""
+	Whether it encoded or decoded.
+	"""
 	kind: TranscodeWorkerProbeKind!
 	"""
 	The encoder (`hevc_vaapi`) or decoded codec.
 	"""
 	name: String!
+	"""
+	The hardware family it ran on.
+	"""
 	family: TranscodeWorkerHardwareFamily!
 	"""
 	The GPU it ran on; null for families that need no device (NVENC,
@@ -41639,8 +42011,17 @@ type TranscodeWorkerHardwareProbe {
 A library version.
 """
 type TranscodeWorkerLibVersion {
+	"""
+	The major version.
+	"""
 	major: Int!
+	"""
+	The minor version.
+	"""
 	minor: Int!
+	"""
+	The micro version.
+	"""
 	micro: Int!
 }
 
@@ -41648,6 +42029,9 @@ type TranscodeWorkerLibVersion {
 One of ffmpeg's libraries.
 """
 type TranscodeWorkerLibraryVersion {
+	"""
+	The library's name, such as `libavcodec`.
+	"""
 	name: String!
 	"""
 	The version ffmpeg was built against.
@@ -41663,10 +42047,25 @@ type TranscodeWorkerLibraryVersion {
 What kind of stream a codec handles.
 """
 enum TranscodeWorkerMediaKind {
+	"""
+	A video stream.
+	"""
 	VIDEO
+	"""
+	An audio stream.
+	"""
 	AUDIO
+	"""
+	A subtitle stream.
+	"""
 	SUBTITLE
+	"""
+	A data stream.
+	"""
 	DATA
+	"""
+	An attachment, such as a font.
+	"""
 	ATTACHMENT
 	"""
 	Not reported, or a kind this Scryer does not know.
@@ -41743,6 +42142,9 @@ enum TranscodeWorkerProbeFailure {
 	ffmpeg exited cleanly but produced nothing.
 	"""
 	NO_OUTPUT
+	"""
+	A failure this Scryer does not know.
+	"""
 	UNKNOWN
 }
 
@@ -41750,8 +42152,17 @@ enum TranscodeWorkerProbeFailure {
 Whether a hardware probe encoded or decoded.
 """
 enum TranscodeWorkerProbeKind {
+	"""
+	The probe encoded a short clip.
+	"""
 	ENCODE
+	"""
+	The probe decoded a short clip.
+	"""
 	DECODE
+	"""
+	A kind this Scryer does not know.
+	"""
 	UNKNOWN
 }
 
@@ -41888,19 +42299,61 @@ enum TranscodeWorkerStatusValue {
 A video encoder a pass may name.
 """
 enum TranscodeWorkerVideoEncoder {
+	"""
+	SVT-AV1, in software.
+	"""
 	SVT_AV1
+	"""
+	libaom AV1, in software.
+	"""
 	AOM
+	"""
+	x265 HEVC, in software.
+	"""
 	X265
+	"""
+	AV1 through VA-API.
+	"""
 	AV1_VAAPI
+	"""
+	HEVC through VA-API.
+	"""
 	HEVC_VAAPI
+	"""
+	AV1 through Quick Sync Video.
+	"""
 	AV1_QSV
+	"""
+	HEVC through Quick Sync Video.
+	"""
 	HEVC_QSV
+	"""
+	AV1 through NVENC.
+	"""
 	AV1_NVENC
+	"""
+	HEVC through NVENC.
+	"""
 	HEVC_NVENC
+	"""
+	HEVC through VideoToolbox.
+	"""
 	HEVC_VIDEOTOOLBOX
+	"""
+	AV1 through Vulkan video.
+	"""
 	AV1_VULKAN
+	"""
+	HEVC through Vulkan video.
+	"""
 	HEVC_VULKAN
+	"""
+	AV1 through AMF.
+	"""
 	AV1_AMF
+	"""
+	HEVC through AMF.
+	"""
 	HEVC_AMF
 	"""
 	An encoder this Scryer does not know.
@@ -41916,14 +42369,29 @@ type TranscodeWorkerVideoEncoderDetail {
 	ffmpeg's name for it.
 	"""
 	name: String!
+	"""
+	The encoder this is.
+	"""
 	encoder: TranscodeWorkerVideoEncoder!
+	"""
+	Whether it runs on hardware.
+	"""
 	hardware: Boolean!
 	"""
 	The hardware device types it takes.
 	"""
 	hardwareDevices: [String!]!
+	"""
+	The pixel formats it accepts.
+	"""
 	pixelFormats: [String!]!
+	"""
+	The bit depths it can encode.
+	"""
 	bitDepths: [Int!]!
+	"""
+	The profiles it offers.
+	"""
 	profiles: [String!]!
 }
 

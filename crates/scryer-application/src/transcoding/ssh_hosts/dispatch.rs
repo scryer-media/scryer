@@ -24,10 +24,8 @@ use tracing::{debug, info, warn};
 
 use super::executor::{ProxySshTranscodeExecutor, SshFfmpegProbe};
 use super::host_ops;
-use super::run::{
-    FORWARD_RETRY, HostHold, SshPass, SshPassLimits, SshPassSink, forward_unavailable, run_ssh_pass,
-};
-use super::{TranscodeSshHost, refusal};
+use super::run::{FORWARD_RETRY, HostHold, SshPass, SshPassLimits, SshPassSink, run_ssh_pass};
+use super::{TranscodeSshHost, readiness, refusal};
 use crate::AppUseCase;
 use crate::transcoding::jobs::plan::EncoderDepths;
 use crate::transcoding::jobs::{
@@ -186,6 +184,12 @@ impl SshRuns {
                 .as_ref()
                 .is_some_and(|(_, retry_at)| Instant::now() < *retry_at)
         })
+    }
+
+    /// Record what an operator's probe found about the host's forward, so
+    /// the host's source forward and the dispatcher agree after it.
+    pub(crate) fn record_forward(&self, host_id: &str, forward: Option<Result<(), HostHold>>) {
+        self.with(host_id, |state| Self::note_forward(state, forward));
     }
 
     /// Record whether a forward opened on the host.
@@ -506,42 +510,51 @@ impl AppUseCase {
         &self,
         host: &TranscodeSshHost,
     ) -> Result<Result<(), HostHold>, HostHold> {
+        let executor = self.ssh_executor();
+        let mut probed = readiness::probe(&executor, host).await.map_err(|error| {
+            debug!(ssh_host_id = %host.id, error = %error, "an SSH transcode host could not be probed");
+            HostHold {
+                reason: refusal::CONNECT_FAILED,
+                facts: Vec::new(),
+                until_probe: true,
+            }
+        })?;
+        let checked = self.ready_ssh_host(host, &executor, &mut probed).await;
+        // Keep the probe whatever it found, with the readiness checks that
+        // ran, so the settings page shows what the dispatcher acted on.
+        if let Err(error) = self
+            .services
+            .config
+            .transcode_executors
+            .record_ssh_host_probe(&host.id, &probed.probe)
+            .await
+        {
+            warn!(ssh_host_id = %host.id, error = %error, "could not keep an SSH transcode host's probe");
+        }
+        checked
+    }
+
+    /// The dispatcher's checks after the probe, in order: the probe's own
+    /// result, an ffmpeg an earlier run left running, run folders left for
+    /// ended jobs, the scratch free space against the floor, then a forward.
+    async fn ready_ssh_host(
+        &self,
+        host: &TranscodeSshHost,
+        executor: &ProxySshTranscodeExecutor,
+        probed: &mut readiness::ProbedHost,
+    ) -> Result<Result<(), HostHold>, HostHold> {
         let hold = |reason: &'static str| HostHold {
             reason,
             facts: Vec::new(),
             until_probe: true,
         };
-        let executor = self.ssh_executor();
-        let probe = executor.probe(host).await.map_err(|error| {
-            debug!(ssh_host_id = %host.id, error = %error, "an SSH transcode host could not be probed");
-            hold(refusal::CONNECT_FAILED)
-        })?;
-        if let Err(error) = self
-            .services
-            .config
-            .transcode_executors
-            .record_ssh_host_probe(&host.id, &probe)
-            .await
-        {
-            warn!(ssh_host_id = %host.id, error = %error, "could not keep an SSH transcode host's probe");
+        if let Some(reason) = probed.probe_reason() {
+            return Err(hold(reason));
         }
-        if let Some(reason) = probe.reason.as_deref() {
-            return Err(hold(
-                refusal::ALL
-                    .iter()
-                    .copied()
-                    .find(|code| *code == reason)
-                    .unwrap_or(refusal::CONNECT_FAILED),
-            ));
-        }
-        let session = executor
-            .session(host)
-            .await
-            .map_err(|_| hold(refusal::CONNECT_FAILED))?;
         // An ffmpeg an earlier run left running is ended first; while one
         // runs that cannot be tied to its run, nothing else is touched.
         let prior = host_ops::end_prior_run(
-            &session,
+            &probed.session,
             &host_ops::pid_file(&host.scratch_dir),
             &host.ffmpeg_path,
             super::remote_ffmpeg::DEFAULT_GRACE,
@@ -553,32 +566,15 @@ impl AppUseCase {
         }
         // No run of this Scryer is on the host while it is probed, so run
         // folders left for ended jobs go before its free space is read.
-        self.sweep_ssh_run_dirs(host, &session).await;
-        let space = host_ops::scratch_space(&session, &host.scratch_dir)
-            .await
-            .map_err(|error| hold(error.reason()))?;
+        self.sweep_ssh_run_dirs(host, &probed.session).await;
         let floor = self.transcode_queue().ssh.scratch_floor();
-        if space.free_bytes < floor {
-            return Err(HostHold {
-                reason: refusal::SCRATCH_LOW,
-                facts: vec![
-                    crate::RefusalFact::new(refusal::FREE_BYTES_FACT, space.free_bytes.to_string()),
-                    crate::RefusalFact::new(refusal::FLOOR_BYTES_FACT, floor.to_string()),
-                ],
-                until_probe: true,
-            });
+        if let Some(held) = readiness::check_scratch(probed, host, floor).await {
+            return Err(held);
         }
         // Whether the host lets Scryer open a forward on its loopback: a pass
         // whose source is not mapped reads it there. A host that does not
         // still runs jobs whose source is mapped on it.
-        let forward = match session.forward_remote(|_connection| async {}).await {
-            Ok(forward) => {
-                drop(forward);
-                Ok(())
-            }
-            Err(failure) => Err(forward_unavailable(&failure)),
-        };
-        Ok(forward)
+        Ok(readiness::check_forward(&probed.session, executor.limits().timeout).await)
     }
 
     /// Remove the run folders this Scryer made in the host's scratch folder
