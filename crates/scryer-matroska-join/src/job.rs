@@ -1,32 +1,16 @@
 //! The typed job description: inputs, the per-track ledger, and limits.
 
-use std::fs::File;
-use std::io::{self, BufReader, Cursor, Read};
-use std::path::{Path, PathBuf};
+use std::io::{self, Cursor, Read};
 
 /// Something the join can read from the start, as often as it needs. The
 /// join opens each input at most three times: once for its header, once to
 /// stream its blocks, and once more to copy attachments from the input that
 /// carries them.
+///
+/// The crate reads no files itself: a caller with files on disk supplies a
+/// source that opens them the way it reaches its disk.
 pub trait InputSource {
     fn open(&self) -> io::Result<Box<dyn Read + '_>>;
-}
-
-const FILE_BUFFER: usize = 128 * 1024;
-
-impl InputSource for Path {
-    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
-        Ok(Box::new(BufReader::with_capacity(
-            FILE_BUFFER,
-            File::open(self)?,
-        )))
-    }
-}
-
-impl InputSource for PathBuf {
-    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
-        self.as_path().open()
-    }
 }
 
 impl InputSource for [u8] {

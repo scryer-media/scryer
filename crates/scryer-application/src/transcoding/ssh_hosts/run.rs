@@ -74,6 +74,7 @@ use super::remote_ffmpeg::{
 };
 use super::source_server::SourceServer;
 use crate::RefusalFact;
+use crate::disk::{Disk, Open, Parents, Remove};
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSourceMode, TranscodeSourceUse,
 };
@@ -949,23 +950,15 @@ impl Pieces {
     }
 
     pub(crate) async fn create(&self, path: &Path) -> io::Result<tokio::fs::File> {
-        tokio::fs::create_dir_all(&self.dir).await?;
-        tokio::fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(path)
-            .await
+        let disk = Disk::process();
+        disk.create_dir(self.dir.clone(), Parents::Create).await?;
+        Ok(disk.open(path, Open::create()).await?)
     }
 
     /// Delete a part file this run created.
     pub(crate) async fn discard(&self, path: &Path) {
-        match tokio::fs::remove_file(path).await {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => {
-                tracing::warn!(path = %path.display(), error = %error, "could not delete an SSH pass's piece file");
-            }
+        if let Err(error) = Disk::process().remove(path, Remove::File).await {
+            tracing::warn!(path = %path.display(), reason = error.reason(), error = %error, "could not delete an SSH pass's piece file");
         }
     }
 
@@ -980,14 +973,16 @@ impl Pieces {
         sink: &dyn SshPassSink,
     ) -> Result<(), String> {
         let checked = async {
-            let file = tokio::fs::OpenOptions::new().write(true).open(part).await?;
+            let disk = Disk::process();
+            let file = disk.open(part, Open::write_existing()).await?;
             let len = file.metadata().await?.len();
             if len != size {
                 return Err(io::Error::other(format!(
                     "the piece holds {len} bytes, not {size}"
                 )));
             }
-            file.sync_all().await
+            disk.finish(part, file).await?;
+            Ok(())
         }
         .await;
         if let Err(error) = checked {
@@ -995,7 +990,9 @@ impl Pieces {
             return Err(error.to_string());
         }
         let piece_path = part.with_extension("mkv");
-        if let Err(error) = tokio::fs::rename(part, &piece_path).await {
+        // The piece name is this run's own: a piece an earlier attempt left
+        // under it is replaced.
+        if let Err(error) = Disk::process().move_replacing(part, &piece_path).await {
             self.discard(part).await;
             return Err(error.to_string());
         }

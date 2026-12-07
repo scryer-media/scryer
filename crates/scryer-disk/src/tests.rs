@@ -3486,3 +3486,52 @@ async fn a_write_through_a_handle_that_refuses_it_fails_on_the_path() {
     written.await.expect("a writable handle takes them");
     assert_eq!(std::fs::read(&path).expect("fixture"), b"synthetic");
 }
+
+/// Positioned reads and writes land at their offsets whatever order they
+/// come in, and a read past the end is a short read, not a failure.
+#[test]
+fn positioned_reads_and_writes_through_a_handle() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let path = temp.path().join("fixture.part");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
+    let file = disk
+        .open_blocking(&path, Open::create_or_keep())
+        .expect("handle");
+
+    disk.write_all_at_blocking(&path, &file, b"world", 6)
+        .expect("written");
+    disk.write_all_at_blocking(&path, &file, b"hello ", 0)
+        .expect("written");
+    assert_eq!(std::fs::read(&path).expect("fixture"), b"hello world");
+
+    let mut buf = [0u8; 5];
+    assert_eq!(
+        disk.read_exact_at_blocking(&path, &file, &mut buf, 6)
+            .expect("read"),
+        ReadAt::Filled
+    );
+    assert_eq!(&buf, b"world");
+    let mut past = [0u8; 4];
+    assert_eq!(
+        disk.read_exact_at_blocking(&path, &file, &mut past, 9)
+            .expect("read"),
+        ReadAt::Short
+    );
+}
+
+/// A write the handle refuses is a write failure on the path, and leaves
+/// the file as it was.
+#[test]
+fn a_positioned_write_through_a_read_handle_fails_on_the_path() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let path = temp.path().join("fixture.part");
+    std::fs::write(&path, b"kept").expect("fixture");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
+    let read_only = disk.open_blocking(&path, Open::read()).expect("handle");
+
+    let error = disk
+        .write_all_at_blocking(&path, &read_only, b"synthetic", 0)
+        .expect_err("a read-only handle takes no bytes");
+    assert_eq!((error.verb(), error.path()), (DiskVerb::Write, &*path));
+    assert_eq!(std::fs::read(&path).expect("fixture"), b"kept");
+}

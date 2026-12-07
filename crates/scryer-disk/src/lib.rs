@@ -250,6 +250,16 @@ pub enum MoveOutcome {
     Renamed,
 }
 
+/// How a read at an offset through an open handle ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadAt {
+    /// The whole buffer was filled from the offset.
+    Filled,
+    /// The file ended before the buffer was filled; what the buffer holds
+    /// past the bytes read is unspecified.
+    Short,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
     Hard,
@@ -1714,6 +1724,39 @@ impl Disk {
         let failed = |error| DiskError::new(DiskVerb::Write, path, error);
         file.write_all(bytes).await.map_err(failed)?;
         file.flush().await.map_err(failed)
+    }
+
+    /// Fill `buf` from byte `offset` of `file`, a handle on `path` from
+    /// [`Self::open_blocking`], without moving the handle's own position, so
+    /// one handle can serve reads from several threads at once. A file that
+    /// ends first is [`ReadAt::Short`], not a failure.
+    pub fn read_exact_at_blocking(
+        &self,
+        path: &Path,
+        file: &std::fs::File,
+        buf: &mut [u8],
+        offset: u64,
+    ) -> Result<ReadAt, DiskError> {
+        match self.call("read_at", || backend::read_exact_at(file, buf, offset)) {
+            Ok(()) => Ok(ReadAt::Filled),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(ReadAt::Short),
+            Err(error) => Err(DiskError::new(DiskVerb::Read, path, error)),
+        }
+    }
+
+    /// Write all of `bytes` at byte `offset` of `file`, a handle on `path`
+    /// opened for writing by [`Self::open_blocking`], without moving the
+    /// handle's own position. Neither synced nor evicted: call
+    /// [`Self::finish_blocking`], or sync the handle, when done writing.
+    pub fn write_all_at_blocking(
+        &self,
+        path: &Path,
+        file: &std::fs::File,
+        bytes: &[u8],
+        offset: u64,
+    ) -> Result<(), DiskError> {
+        self.call("write_at", || backend::write_all_at(file, bytes, offset))
+            .map_err(|error| DiskError::new(DiskVerb::Write, path, error))
     }
 
     /// Sync what was written through `file`, a handle on `path`, close it,

@@ -194,7 +194,10 @@ impl SourceServer {
         let fail = || {
             self.counters.read_failed.store(true, Ordering::Relaxed);
         };
-        let mut file = match tokio::fs::File::open(self.path.as_ref()).await {
+        let mut file = match crate::disk::Disk::process()
+            .open(self.path.as_path(), crate::disk::Open::read())
+            .await
+        {
             Ok(file) => file,
             Err(_) => {
                 fail();

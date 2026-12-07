@@ -63,8 +63,14 @@ pub(crate) fn open_file_count() -> Option<u64> {
     } else {
         "/dev/fd"
     };
-    let entries = std::fs::read_dir(directory).ok()?;
-    let count = entries.filter(Result::is_ok).count() as u64;
+    // A visit reads no entry's kind, so counting makes no probe per entry.
+    let mut count = 0u64;
+    scryer_application::disk::Disk::process()
+        .visit_blocking(std::path::Path::new(directory), |entry| {
+            count += u64::from(entry.is_ok());
+            std::ops::ControlFlow::Continue(())
+        })
+        .ok()?;
     // The listing's own descriptor is one of the entries.
     Some(count.saturating_sub(1))
 }

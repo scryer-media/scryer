@@ -1513,10 +1513,19 @@ fn damaged_inputs_never_panic() {
     }
 }
 
+/// A file input opened directly, as a caller with files on disk supplies one.
+struct FileInput(std::path::PathBuf);
+
+impl crate::InputSource for FileInput {
+    fn open(&self) -> std::io::Result<Box<dyn std::io::Read + '_>> {
+        Ok(Box::new(std::fs::File::open(&self.0)?))
+    }
+}
+
 #[test]
 fn refuses_an_input_that_cannot_be_opened() {
     let job = JoinJob {
-        segments: vec![std::path::PathBuf::from("/nonexistent/synthetic/v0000.mkv")],
+        segments: vec![FileInput("/nonexistent/synthetic/v0000.mkv".into())],
         side: vec![],
         metadata: None,
         limits: JoinLimits::default(),

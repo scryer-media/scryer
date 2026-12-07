@@ -6,11 +6,12 @@
 //! when it fails, the queue discards the output by the exact path it
 //! recorded before the join started.
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
 use std::path::PathBuf;
 
 use async_trait::async_trait;
+use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, TranscodeAssembler,
 };
@@ -18,8 +19,21 @@ use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation, join,
+    InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation, join,
 };
+
+/// Bytes the join reads from an input at a time.
+const INPUT_BUFFER: usize = 128 * 1024;
+
+/// A piece or source the join reads, opened through the disk service.
+struct DiskInput(PathBuf);
+
+impl InputSource for DiskInput {
+    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
+        let file = Disk::process().open_blocking(&self.0, Open::read().sequentially())?;
+        Ok(Box::new(BufReader::with_capacity(INPUT_BUFFER, file)))
+    }
+}
 
 /// The join this build ships.
 #[derive(Clone, Copy, Debug, Default)]
@@ -52,16 +66,14 @@ fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
 
 fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
     // `create_new`: the output must not exist, so nothing else is replaced.
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .open(&request.output)
+    // Read back through the same handle for its digest.
+    let file = Disk::process()
+        .open_blocking(&request.output, Open::create_new().with_read_back())
         .map_err(|error| {
             io_failure(
                 TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
                 "creating the joined file",
-                &error,
+                &error.into(),
             )
         })?;
     let mut sink = BufWriter::new(file);
@@ -71,13 +83,15 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             code: None,
             detail: "the transcode has no pieces to join".to_string(),
         })?;
-        let mut input = File::open(side).map_err(|error| {
-            io_failure(
-                TRANSCODE_JOIN_INPUT_UNREADABLE,
-                "reading the side stream",
-                &error,
-            )
-        })?;
+        let mut input = Disk::process()
+            .open_blocking(side, Open::read().sequentially())
+            .map_err(|error| {
+                io_failure(
+                    TRANSCODE_JOIN_INPUT_UNREADABLE,
+                    "reading the side stream",
+                    &error.into(),
+                )
+            })?;
         io::copy(&mut input, &mut sink).map_err(|error| {
             io_failure(
                 TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
@@ -90,7 +104,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             .side
             .iter()
             .map(|path| SidePiece {
-                source: path.clone(),
+                source: DiskInput(path.clone()),
                 tracks: (1..=u64::from(request.side_tracks))
                     .map(|track| TrackContinuation {
                         track,
@@ -102,11 +116,16 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             })
             .filter(|piece| !piece.tracks.is_empty())
             .collect();
-        let job: JoinJob<PathBuf> = JoinJob {
-            segments: request.video_segments.clone(),
+        let job: JoinJob<DiskInput> = JoinJob {
+            segments: request
+                .video_segments
+                .iter()
+                .cloned()
+                .map(DiskInput)
+                .collect(),
             side,
             metadata: request.metadata.as_ref().map(|m| MetadataInput {
-                source: m.source.clone(),
+                source: DiskInput(m.source.clone()),
                 attachments: m.attachments,
             }),
             limits: JoinLimits::default(),

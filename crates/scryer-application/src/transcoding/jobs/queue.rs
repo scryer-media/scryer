@@ -37,6 +37,7 @@ use super::{
     TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
     TranscodeSourceMode, TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
 };
+use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
@@ -871,12 +872,8 @@ async fn remove_scratch_file(scratch: Option<&Path>, job_id: &str, path: &str) {
         );
         return;
     }
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => {
-            warn!(job_id, path, error = %error, "could not delete a transcode scratch file");
-        }
+    if let Err(error) = Disk::process().remove(path, Remove::File).await {
+        warn!(job_id, path, reason = error.reason(), error = %error, "could not delete a transcode scratch file");
     }
 }
 

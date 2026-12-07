@@ -8,15 +8,27 @@
 //! ```
 
 use std::fs::{self, File};
-use std::io::{BufWriter, Write};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use scryer_matroska_join::synth::{self, SynthFile, SynthPacket, SynthTrack};
-use scryer_matroska_join::{JoinJob, JoinLimits, SidePiece, TrackContinuation, join};
+use scryer_matroska_join::{InputSource, JoinJob, JoinLimits, SidePiece, TrackContinuation, join};
 
 const SEGMENT_FRAMES: u64 = 240; // 10 s at 24000/1001
 const GOP: u64 = 48;
+
+/// An input file, opened directly: the join crate reads no files itself.
+struct FileInput(PathBuf);
+
+impl InputSource for FileInput {
+    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
+        Ok(Box::new(BufReader::with_capacity(
+            128 * 1024,
+            File::open(&self.0)?,
+        )))
+    }
+}
 
 fn frame_ts(i: u64) -> i64 {
     ((u128::from(i) * 41_708_333 + 500_000) / 1_000_000) as i64
@@ -130,7 +142,7 @@ fn generate(dir: &Path, minutes: u64, frame_bytes: usize) {
     fs::write(dir.join("plan.txt"), format!("{minutes} {frame_bytes}\n")).unwrap();
 }
 
-fn job(dir: &Path) -> (JoinJob<PathBuf>, Plan) {
+fn job(dir: &Path) -> (JoinJob<FileInput>, Plan) {
     let s = fs::read_to_string(dir.join("plan.txt")).unwrap();
     let minutes: u64 = s.split_whitespace().next().unwrap().parse().unwrap();
     let p = plan(minutes);
@@ -146,17 +158,17 @@ fn job(dir: &Path) -> (JoinJob<PathBuf>, Plan) {
         resume_timestamp: resume,
     };
     let job = JoinJob {
-        segments,
+        segments: segments.into_iter().map(FileInput).collect(),
         side: vec![
             SidePiece {
-                source: dir.join("side1.mkv"),
+                source: FileInput(dir.join("side1.mkv")),
                 tracks: vec![
                     c(1, 0, Some(p.k1 as u64), None),
                     c(2, 0, Some(p.t1 as u64), None),
                 ],
             },
             SidePiece {
-                source: dir.join("side2.mkv"),
+                source: FileInput(dir.join("side2.mkv")),
                 tracks: vec![
                     c(1, 50, None, Some(p.k1 * 20 - 7)),
                     c(2, 100, None, Some(p.t1 * 10)),
@@ -180,7 +192,7 @@ fn main() {
                 .segments
                 .iter()
                 .chain(job.side.iter().map(|s| &s.source))
-                .map(|p| fs::metadata(p).unwrap().len())
+                .map(|p| fs::metadata(&p.0).unwrap().len())
                 .sum();
             let out = File::create(dir.join("out.mkv")).unwrap();
             let t = Instant::now();

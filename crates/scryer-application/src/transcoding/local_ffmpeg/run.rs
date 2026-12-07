@@ -43,6 +43,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::refusal;
+use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Open, Parents, Remove, reason};
 use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
 use crate::transcoding::ssh_hosts::run::{
     HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
@@ -469,7 +470,8 @@ struct LocalSegments<'a, S> {
 
 impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
     async fn read_list(&self, list: &str) -> String {
-        tokio::fs::read_to_string(self.dir.join(list))
+        Disk::process()
+            .read_to_string(self.dir.join(list))
             .await
             .unwrap_or_default()
     }
@@ -479,8 +481,12 @@ impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
             return Err(TakeError::msg("the pass was stopped"));
         }
         let part = self.pieces.part(Some(index));
-        // Both lie in the job's folder: a rename, not a copy.
-        tokio::fs::rename(self.dir.join(name), &part).await?;
+        // Both lie in the job's folder: a rename, not a copy. The part name
+        // is this run's own, so a part an earlier attempt left is replaced.
+        Disk::process()
+            .move_replacing(self.dir.join(name), part.clone())
+            .await
+            .map_err(io::Error::from)?;
         let checked = {
             let part = part.clone();
             tokio::task::spawn_blocking(move || size_and_crc(&part)).await
@@ -531,7 +537,7 @@ impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
 /// A file's size and CRC64-NVMe, read in bounded chunks.
 fn size_and_crc(path: &Path) -> io::Result<(u64, u64)> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
+    let mut file = Disk::process().open_blocking(path, Open::read().sequentially())?;
     let mut crc = crc_turbo::Digest::new(crc_turbo::CrcAlgorithm::Crc64Nvme);
     let mut buffer = vec![0u8; 1 << 20];
     let mut size = 0u64;
@@ -559,55 +565,65 @@ pub(crate) fn run_of(name: &str) -> Option<u32> {
         .flatten()
 }
 
+/// An entry's own name, when it is text.
+fn pass_name(path: &Path) -> Option<&str> {
+    path.file_name().and_then(|name| name.to_str())
+}
+
 /// Make the job's folder and the run's folder, after clearing run folders
 /// an earlier run of the job left. Blocking.
 pub(crate) fn prepare_run_dir(job_dir: &Path, dir: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(job_dir)?;
-    for entry in std::fs::read_dir(job_dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        if run_of(name).is_some() && entry.file_type()?.is_dir() {
-            clear_run_dir(&entry.path());
+    let disk = Disk::process();
+    disk.create_dir_blocking(job_dir, Parents::Create)?;
+    for entry in disk.list_blocking(job_dir)? {
+        // Whether it is a folder is settled by the clearing itself, which
+        // holds the name without following a link and keeps anything else.
+        if pass_name(&entry.path).is_some_and(|name| run_of(name).is_some()) {
+            clear_run_dir(&entry.path);
         }
     }
-    std::fs::create_dir(dir)
+    Ok(disk.create_dir_blocking(dir, Parents::MustExist)?)
 }
 
 /// Remove what a pass left in a run folder, each file by its exact name,
 /// then the folder when that left it empty. Anything else is kept, and so
-/// is the folder. Blocking; failures are logged.
+/// is the folder; a link at the folder's name is never followed. Blocking;
+/// failures are logged.
 pub(crate) fn clear_run_dir(dir: &Path) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+    let disk = Disk::process();
+    let names: Vec<std::ffi::OsString> = match disk.list_blocking(dir) {
+        Ok(entries) => entries
+            .iter()
+            .filter_map(|entry| pass_name(&entry.path))
+            .filter(|name| is_pass_file(name))
+            .map(std::ffi::OsString::from)
+            .collect(),
+        Err(error) if error.reason() == reason::DISK_PATH_MISSING => return,
         Err(error) => {
-            tracing::debug!(dir = %dir.display(), error = %error, "could not list a local transcode run folder");
+            tracing::debug!(dir = %dir.display(), reason = error.reason(), error = %error, "could not list a local transcode run folder");
             return;
         }
     };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        if !is_pass_file(name) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
-            continue;
-        }
-        match std::fs::remove_file(dir.join(name)) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => {
-                tracing::debug!(dir = %dir.display(), file = name, error = %error, "could not remove a local transcode pass's file");
+    match disk.remove_files_in_folder_unfollowed_blocking(dir, &names) {
+        FolderFilesRemoval::Held(outcomes) => {
+            for (name, outcome) in names.iter().zip(outcomes) {
+                if let FileInFolderRemoval::Failed(error) = outcome {
+                    tracing::debug!(dir = %dir.display(), file = %name.to_string_lossy(), reason = error.reason(), error = %error, "could not remove a local transcode pass's file");
+                }
             }
         }
+        FolderFilesRemoval::NotFound => return,
+        FolderFilesRemoval::Link | FolderFilesRemoval::NotAFolder => {
+            tracing::debug!(dir = %dir.display(), "kept a local transcode run folder that is not a plain folder");
+            return;
+        }
+        FolderFilesRemoval::Failed { error, .. } => {
+            tracing::debug!(dir = %dir.display(), reason = error.reason(), error = %error, "could not open a local transcode run folder");
+            return;
+        }
     }
-    if let Err(error) = std::fs::remove_dir(dir)
-        && error.kind() != io::ErrorKind::NotFound
-    {
-        tracing::debug!(dir = %dir.display(), error = %error, "kept a local transcode run folder that is not empty");
+    if let Err(error) = disk.remove_blocking(dir, Remove::EmptyDir) {
+        tracing::debug!(dir = %dir.display(), reason = error.reason(), error = %error, "kept a local transcode run folder that is not empty");
     }
 }
 

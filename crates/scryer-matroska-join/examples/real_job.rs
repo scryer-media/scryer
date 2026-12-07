@@ -31,19 +31,31 @@
 //! ```
 
 use std::fs::{self, File};
-use std::io::BufReader;
+use std::io::{self, BufReader, Read};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use scryer_matroska_join::synth;
 use scryer_matroska_join::{
-    JoinJob, JoinLimits, SidePiece, SourceDigests, SourceTap, TapOptions, TapStats,
+    InputSource, JoinJob, JoinLimits, SidePiece, SourceDigests, SourceTap, TapOptions, TapStats,
     TrackContinuation, TrackMapping, TrackRole, compare, digest_source, join, locate_difference,
     mp4_walk,
 };
 
 const UNIT: u64 = 64 << 10;
+
+/// An input file, opened directly: the join crate reads no files itself.
+struct FileInput(PathBuf);
+
+impl InputSource for FileInput {
+    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
+        Ok(Box::new(BufReader::with_capacity(
+            128 * 1024,
+            File::open(&self.0)?,
+        )))
+    }
+}
 
 fn is_mp4(path: &Path) -> bool {
     path.extension()
@@ -226,7 +238,7 @@ fn main() {
                 mp4_walk(&bytes, &[], &JoinLimits::default())
                     .unwrap_or_else(|e| panic!("walk refused {}: {e}", e.reason()))
             } else {
-                digest_source(path, &[], &JoinLimits::default())
+                digest_source(&FileInput(path.into()), &[], &JoinLimits::default())
                     .unwrap_or_else(|e| panic!("walk refused {}: {e}", e.reason()))
             };
             println!("walked in {:.3} s", t.elapsed().as_secs_f64());
@@ -301,9 +313,9 @@ fn main() {
                 if let (false, TrackRole::Copy { source_track }) = (ranges.is_empty(), m.role) {
                     let t = Instant::now();
                     let d = locate_difference(
-                        source,
+                        &FileInput(source.into()),
                         source_track,
-                        Path::new(out),
+                        &FileInput(out.into()),
                         v.output_track,
                         &ranges,
                         &limits,
@@ -333,9 +345,9 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn parse_spec(path: &str) -> JoinJob<PathBuf> {
+fn parse_spec(path: &str) -> JoinJob<FileInput> {
     let spec = fs::read_to_string(path).expect("spec");
-    let mut job: JoinJob<PathBuf> = JoinJob {
+    let mut job: JoinJob<FileInput> = JoinJob {
         segments: vec![],
         side: vec![],
         metadata: None,
@@ -351,10 +363,10 @@ fn parse_spec(path: &str) -> JoinJob<PathBuf> {
                     .filter(|p| p.extension().is_some_and(|x| x == "mkv"))
                     .collect();
                 s.sort();
-                job.segments = s;
+                job.segments = s.into_iter().map(FileInput).collect();
             }
             ["piece", path] => job.side.push(SidePiece {
-                source: PathBuf::from(path),
+                source: FileInput(PathBuf::from(path)),
                 tracks: vec![],
             }),
             ["track", n, skip, keep, resume] => job

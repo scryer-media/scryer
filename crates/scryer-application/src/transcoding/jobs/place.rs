@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use chrono::Utc;
 
 use super::{TranscodeJob, refusal};
+use crate::disk::{Disk, EntryKind, Open, PathReading};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::transcode_profiles::TranscodeOriginal;
 use crate::types::TitleMediaFile;
@@ -500,21 +501,23 @@ async fn destination_holds(
     let size = job.output_size;
     let blake3 = job.output_blake3.clone();
     tokio::task::spawn_blocking(move || -> std::io::Result<Destination> {
-        let metadata = match std::fs::symlink_metadata(&dest) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Destination::Free);
-            }
-            Err(error) => return Err(error),
-        };
+        let disk = Disk::process();
+        // Asked of the disk itself: the answer decides a placement.
+        let reading = disk.uncached_blocking(&dest);
+        if matches!(reading, PathReading::Missing { .. }) {
+            return Ok(Destination::Free);
+        }
+        if let Some(reason) = reading.unknown_reason() {
+            return Err(std::io::Error::other(reason));
+        }
         let (Some(size), Some(blake3)) = (size, blake3) else {
             return Ok(Destination::AnotherFile);
         };
-        if !metadata.is_file() || metadata.len() != size {
+        if !reading.is(EntryKind::File) || reading.size() != Some(size) {
             return Ok(Destination::AnotherFile);
         }
         let mut hasher = blake3::Hasher::new();
-        hasher.update_reader(std::fs::File::open(&dest)?)?;
+        hasher.update_reader(disk.open_blocking(&dest, Open::read().sequentially())?)?;
         Ok(if hasher.finalize().to_hex().as_str() == blake3 {
             Destination::ThisTranscode
         } else {

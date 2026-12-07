@@ -24,13 +24,14 @@
 //! checked, once per job.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use async_trait::async_trait;
 use bytes::Bytes;
+use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
@@ -243,50 +244,6 @@ fn output_budget(size: u64) -> u64 {
         .min(MAX_OUTPUT_BYTES)
 }
 
-#[cfg(unix)]
-fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
-    std::os::unix::fs::FileExt::read_exact_at(file, buf, offset)
-}
-
-#[cfg(windows)]
-fn read_at(file: &File, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
-    use std::os::windows::fs::FileExt;
-    while !buf.is_empty() {
-        match file.seek_read(buf, offset) {
-            Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
-            Ok(read) => {
-                buf = &mut buf[read..];
-                offset += read as u64;
-            }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn write_at(file: &File, buf: &[u8], offset: u64) -> io::Result<()> {
-    std::os::unix::fs::FileExt::write_all_at(file, buf, offset)
-}
-
-#[cfg(windows)]
-fn write_at(file: &File, mut buf: &[u8], mut offset: u64) -> io::Result<()> {
-    use std::os::windows::fs::FileExt;
-    while !buf.is_empty() {
-        match file.seek_write(buf, offset) {
-            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
-            Ok(written) => {
-                buf = &buf[written..];
-                offset += written as u64;
-            }
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(())
-}
-
 /// Delete upload files by their exact paths, off the runtime. A path that
 /// is not inside the scratch folder is kept and logged.
 fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
@@ -308,13 +265,11 @@ fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
         return;
     }
     let delete = move || {
+        let disk = Disk::process();
         for path in paths {
-            match std::fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => {
-                    warn!(path = %path.display(), error = %error, "could not delete a transcode upload file");
-                }
+            // A file already gone is not a failure.
+            if let Err(error) = disk.remove_blocking(&path, Remove::File) {
+                warn!(path = %path.display(), reason = error.reason(), error = %error, "could not delete a transcode upload file");
             }
         }
     };
@@ -613,16 +568,18 @@ impl LinkJobs {
         sink: &dyn JobSink,
         worker_id: &str,
         source: &SourceLease,
-    ) -> Result<Arc<File>, LinkError> {
+    ) -> Result<(Arc<File>, PathBuf), LinkError> {
         let (file, path) = self.served_file(worker_id, source)?;
         if let Some(file) = file {
-            return Ok(file);
+            return Ok((file, path));
         }
         let size = source.size();
+        let open_path = path.clone();
         let opened = self
             .blocking(move || {
-                let file =
-                    File::open(&path).map_err(|error| io_error("open the source", &error))?;
+                let file = Disk::process()
+                    .open_blocking(&open_path, Open::read())
+                    .map_err(|error| io_error("open the source", &error.into()))?;
                 // The size is read from the file already open, not by path.
                 let len = file
                     .metadata()
@@ -649,7 +606,7 @@ impl LinkJobs {
             .get_mut(source.job())
             .filter(|served| served.worker == worker_id && served.handle == source.handle())
             .ok_or_else(unknown)?;
-        Ok(served.file.get_or_insert(opened).clone())
+        Ok((served.file.get_or_insert(opened).clone(), path))
     }
 
     /// `READ`: the bytes and their CRC64-NVMe.
@@ -661,20 +618,18 @@ impl LinkJobs {
         offset: u64,
         length: u64,
     ) -> Result<(Bytes, u64), LinkError> {
-        let file = self.source_file(sink, worker_id, source).await?;
+        let (file, path) = self.source_file(sink, worker_id, source).await?;
         let size = source.size();
         let len = usize::try_from(length)
             .map_err(|_| LinkError::new(ErrorKind::Protocol, "read too long"))?;
         let read = self
             .blocking(move || {
                 let mut data = vec![0u8; len];
-                match read_at(&file, &mut data, offset) {
-                    Ok(()) => {}
+                match Disk::process().read_exact_at_blocking(&path, &file, &mut data, offset) {
+                    Ok(ReadAt::Filled) => {}
                     // Shorter than when it was opened: it changed since.
-                    Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
-                        return Ok(None);
-                    }
-                    Err(error) => return Err(io_error("read the source", &error)),
+                    Ok(ReadAt::Short) => return Ok(None),
+                    Err(error) => return Err(io_error("read the source", &error.into())),
                 }
                 let mut whole = Crc64::default();
                 let mut units = Vec::new();
@@ -793,15 +748,12 @@ impl LinkJobs {
         let open_path = path.clone();
         let file = self
             .blocking(move || {
-                std::fs::create_dir_all(&folder)
-                    .map_err(|error| io_error("create the job's scratch folder", &error))?;
-                let file = OpenOptions::new()
-                    .create(true)
-                    .read(true)
-                    .write(true)
-                    .truncate(false)
-                    .open(&open_path)
-                    .map_err(|error| io_error("open an upload file", &error))?;
+                let disk = Disk::process();
+                disk.create_dir_blocking(&folder, Parents::Create)
+                    .map_err(|error| io_error("create the job's scratch folder", &error.into()))?;
+                let file = disk
+                    .open_blocking(&open_path, Open::create_or_keep())
+                    .map_err(|error| io_error("open an upload file", &error.into()))?;
                 Ok(Arc::new(file))
             })
             .await?;
@@ -846,8 +798,9 @@ impl LinkJobs {
                     "the block does not match its CRC64-NVMe",
                 ));
             }
-            write_at(&part.file, &data, offset)
-                .map_err(|error| io_error("write an upload block", &error))
+            Disk::process()
+                .write_all_at_blocking(&part.path, &part.file, &data, offset)
+                .map_err(|error| io_error("write an upload block", &error.into()))
         })
         .await?;
         block.written();
@@ -895,8 +848,21 @@ impl LinkJobs {
             let mut at = 0u64;
             while at < size {
                 let len = (size - at).min(CHECK_CHUNK as u64) as usize;
-                read_at(&check.file, &mut buf[..len], at)
-                    .map_err(|error| io_error("read an upload file back", &error))?;
+                match Disk::process().read_exact_at_blocking(
+                    &check.path,
+                    &check.file,
+                    &mut buf[..len],
+                    at,
+                ) {
+                    Ok(ReadAt::Filled) => {}
+                    Ok(ReadAt::Short) => {
+                        return Err(io_error(
+                            "read an upload file back",
+                            &io::ErrorKind::UnexpectedEof.into(),
+                        ));
+                    }
+                    Err(error) => return Err(io_error("read an upload file back", &error.into())),
+                }
                 crc.update(&buf[..len]);
                 at += len as u64;
             }
@@ -929,7 +895,12 @@ impl LinkJobs {
         let (from, to) = (part.path.clone(), piece_path.clone());
         self.blocking(move || {
             leases.commit(sealed, || {
-                std::fs::rename(&from, &to).map_err(|error| io_error("rename an upload", &error))
+                // The piece name is this job's own: a piece an earlier finish
+                // left under it is replaced, as a rename does.
+                Disk::process()
+                    .move_replacing_blocking(&from, &to)
+                    .map(|_| ())
+                    .map_err(|error| io_error("rename an upload", &error.into()))
             })
         })
         .await?;

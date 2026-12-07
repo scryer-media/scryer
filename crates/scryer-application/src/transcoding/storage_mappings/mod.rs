@@ -229,7 +229,7 @@ fn digest_bytes(hex: &str) -> Result<[u8; 32], MappedSourceUnavailable> {
 /// on the open handle for the size, and the two window reads of
 /// [`scryer_disk::sample_reader`]. Blocking.
 fn take_proof(path: &std::path::Path) -> std::io::Result<ContentSample> {
-    let mut file = std::fs::File::open(path)?;
+    let mut file = crate::disk::Disk::process().open_blocking(path, crate::disk::Open::read())?;
     let size = file.metadata()?.len();
     scryer_disk::sample_reader(&mut file, size).map_err(|(_, error)| error)
 }
