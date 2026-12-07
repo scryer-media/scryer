@@ -7230,6 +7230,7 @@ const en: LocaleDictionary = {
     "Waiting for its worker to reconnect.",
   "transcoding.job.reason.waitingAfterSshHostRun": "Waiting to run again. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "Waiting to run again: its last run on an SSH host could not start or lost the host.",
+  "transcoding.job.reason.waitingForSourceForward": "Waiting for a host that can read its source. SSH hosts that cannot open a forward run only jobs whose source is mapped on them.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.source.mapped":
@@ -15193,6 +15194,8 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.test": "Test",
   "transcoding.sshHosts.capabilitiesHelp": "What this host's ffmpeg reported when it was last tested: its build, listings and encoder options. Hardware is not probed on SSH hosts.",
   "transcoding.sshHosts.neverTested": "Not tested yet.",
+  "transcoding.sshHosts.forwardUnavailable": "Cannot open a forward on its loopback address ({{address}}), so it runs only jobs whose source is mapped on it. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Its SSH server refused the forward: check that AllowTcpForwarding permits remote forwarding for this user.",
   "transcoding.sshHosts.lastTestPassed": "Last test passed {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Last test failed {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "The scratch folder could not be checked.",

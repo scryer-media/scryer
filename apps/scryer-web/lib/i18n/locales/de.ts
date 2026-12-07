@@ -7671,6 +7671,7 @@ const de: LocaleDictionary = {
     "Wartet, bis sich sein Worker wieder verbindet.",
   "transcoding.job.reason.waitingAfterSshHostRun": "Wartet auf einen neuen Lauf. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "Wartet auf einen neuen Lauf: Der letzte Lauf auf einem SSH-Host konnte nicht starten oder hat den Host verloren.",
+  "transcoding.job.reason.waitingForSourceForward": "Wartet auf einen Host, der die Quelle lesen kann. SSH-Hosts, die keine Weiterleitung öffnen können, führen nur Aufträge aus, deren Quelle auf ihnen zugeordnet ist.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "transcoding.job.source.mapped":
@@ -15582,6 +15583,8 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.test": "Testen",
   "transcoding.sshHosts.capabilitiesHelp": "Was ffmpeg auf diesem Host beim letzten Test gemeldet hat: Build, Listen und Encoder-Optionen. Hardware wird auf SSH-Hosts nicht geprüft.",
   "transcoding.sshHosts.neverTested": "Noch nicht getestet.",
+  "transcoding.sshHosts.forwardUnavailable": "Kann keine Weiterleitung auf seiner Loopback-Adresse ({{address}}) öffnen und führt daher nur Aufträge aus, deren Quelle auf ihm zugeordnet ist. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Sein SSH-Server hat die Weiterleitung abgelehnt: Prüfen Sie, ob AllowTcpForwarding diesem Benutzer Remote-Weiterleitungen erlaubt.",
   "transcoding.sshHosts.lastTestPassed": "Letzter Test bestanden {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Letzter Test fehlgeschlagen {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Der Arbeitsordner konnte nicht geprüft werden.",

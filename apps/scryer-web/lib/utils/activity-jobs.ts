@@ -629,7 +629,8 @@ export function jobRunPhaseKey(phase: string | null): string | null {
 export const SSH_HOST_RUN_WAIT_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_NOT_FOUND: "transcoding.refusal.sshHostNotFound",
   TRANSCODE_SSH_HOST_PROXY_UNUSABLE: "transcoding.refusal.sshHostProxyUnusable",
-  TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH: "transcoding.refusal.sshHostKeyMismatch",
+  TRANSCODE_SSH_HOST_HOST_KEY_MISMATCH:
+    "transcoding.refusal.sshHostKeyMismatch",
   TRANSCODE_SSH_HOST_CONNECT_FAILED: "transcoding.refusal.sshHostConnectFailed",
   TRANSCODE_SSH_HOST_AUTH_FAILED: "transcoding.refusal.sshHostAuthFailed",
   TRANSCODE_SSH_HOST_EXEC_REFUSED: "transcoding.refusal.sshHostExecRefused",
@@ -651,8 +652,6 @@ export const SSH_HOST_RUN_WAIT_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_SSH_HOST_PRIOR_RUN_STUCK:
     "transcoding.refusal.sshHostPriorRunStuck",
   TRANSCODE_SSH_HOST_SCRATCH_LOW: "transcoding.refusal.sshHostScratchLow",
-  TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE:
-    "transcoding.refusal.sshHostForwardUnavailable",
 };
 
 /** SSH host codes whose sentence needs values the queue slot lacks. */
@@ -664,6 +663,11 @@ const SSH_HOST_RUN_WAIT_GENERIC = new Set([
 ]);
 
 function sshHostRunWaitText(code: string, t: Translate): string | null {
+  if (code === "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE") {
+    // Said the same whether a run found it or the queue kept the job off a
+    // host that cannot open one.
+    return t("transcoding.job.reason.waitingForSourceForward");
+  }
   const key = keyFor(SSH_HOST_RUN_WAIT_KEYS, code);
   if (key !== null) {
     return t("transcoding.job.reason.waitingAfterSshHostRun", {

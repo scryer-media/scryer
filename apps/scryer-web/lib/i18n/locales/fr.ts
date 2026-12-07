@@ -7727,6 +7727,7 @@ const fr: LocaleDictionary = {
     "En attente de la reconnexion de son worker.",
   "transcoding.job.reason.waitingAfterSshHostRun": "En attente d'une nouvelle exécution. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "En attente d'une nouvelle exécution : sa dernière exécution sur un hôte SSH n'a pas pu démarrer ou a perdu l'hôte.",
+  "transcoding.job.reason.waitingForSourceForward": "En attente d'un hôte capable de lire sa source. Les hôtes SSH qui ne peuvent pas ouvrir de redirection n'exécutent que les tâches dont la source y est mappée.",
   "transcoding.job.phase.encoding": "Encodage",
   "transcoding.job.phase.assembling": "Réunion des parties",
   "transcoding.job.source.mapped":
@@ -15698,6 +15699,8 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.test": "Tester",
   "transcoding.sshHosts.capabilitiesHelp": "Ce que le ffmpeg de cet hôte a signalé lors du dernier test : sa compilation, ses listes et les options de ses encodeurs. Le matériel n'est pas sondé sur les hôtes SSH.",
   "transcoding.sshHosts.neverTested": "Pas encore testé.",
+  "transcoding.sshHosts.forwardUnavailable": "Impossible d'ouvrir une redirection sur son adresse de bouclage ({{address}}) ; il n'exécute donc que les tâches dont la source y est mappée. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Son serveur SSH a refusé la redirection : vérifiez qu'AllowTcpForwarding autorise la redirection distante pour cet utilisateur.",
   "transcoding.sshHosts.lastTestPassed": "Dernier test réussi {{time}} : {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Dernier test échoué {{time}} : {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Le dossier de travail n'a pas pu être vérifié.",

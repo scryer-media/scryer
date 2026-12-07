@@ -7701,6 +7701,7 @@ const es: LocaleDictionary = {
     "Esperando a que su worker se vuelva a conectar.",
   "transcoding.job.reason.waitingAfterSshHostRun": "Esperando para ejecutarse de nuevo. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "Esperando para ejecutarse de nuevo: su última ejecución en un host SSH no pudo iniciarse o perdió el host.",
+  "transcoding.job.reason.waitingForSourceForward": "Esperando un host que pueda leer su origen. Los hosts SSH que no pueden abrir un reenvío solo ejecutan trabajos cuyo origen está asignado en ellos.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
   "transcoding.job.source.mapped":
@@ -15633,6 +15634,8 @@ const es: LocaleDictionary = {
   "transcoding.sshHosts.test": "Probar",
   "transcoding.sshHosts.capabilitiesHelp": "Lo que el ffmpeg de este host informó en la última prueba: su compilación, listados y opciones de codificador. En los hosts SSH no se sondea el hardware.",
   "transcoding.sshHosts.neverTested": "Aún no se ha probado.",
+  "transcoding.sshHosts.forwardUnavailable": "No puede abrir un reenvío en su dirección de loopback ({{address}}), así que solo ejecuta trabajos cuyo origen está asignado en él. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Su servidor SSH rechazó el reenvío: comprueba que AllowTcpForwarding permita el reenvío remoto para este usuario.",
   "transcoding.sshHosts.lastTestPassed": "Última prueba superada {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Última prueba fallida {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "No se pudo comprobar la carpeta temporal.",

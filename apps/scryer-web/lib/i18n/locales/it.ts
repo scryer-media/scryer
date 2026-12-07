@@ -7673,6 +7673,7 @@ const it: LocaleDictionary = {
     "In attesa che il suo worker si riconnetta.",
   "transcoding.job.reason.waitingAfterSshHostRun": "In attesa di essere eseguito di nuovo. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "In attesa di essere eseguito di nuovo: l'ultima esecuzione su un host SSH non è potuta partire o ha perso l'host.",
+  "transcoding.job.reason.waitingForSourceForward": "In attesa di un host in grado di leggerne la sorgente. Gli host SSH che non possono aprire un inoltro eseguono solo i lavori la cui sorgente è mappata su di essi.",
   "transcoding.job.phase.encoding": "Codifica",
   "transcoding.job.phase.assembling": "Unione delle parti",
   "transcoding.job.source.mapped":
@@ -15573,6 +15574,8 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.test": "Prova",
   "transcoding.sshHosts.capabilitiesHelp": "Ciò che ffmpeg su questo host ha riportato all'ultimo test: build, elenchi e opzioni degli encoder. Sugli host SSH l'hardware non viene sondato.",
   "transcoding.sshHosts.neverTested": "Non ancora provato.",
+  "transcoding.sshHosts.forwardUnavailable": "Non può aprire un inoltro sul suo indirizzo di loopback ({{address}}), quindi esegue solo i lavori la cui sorgente è mappata su di esso. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Il suo server SSH ha rifiutato l'inoltro: verifica che AllowTcpForwarding consenta l'inoltro remoto a questo utente.",
   "transcoding.sshHosts.lastTestPassed": "Ultimo test superato {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Ultimo test non riuscito {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Non è stato possibile controllare la cartella di lavoro.",

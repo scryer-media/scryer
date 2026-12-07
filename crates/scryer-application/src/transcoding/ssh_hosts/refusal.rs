@@ -116,7 +116,11 @@ pub const SCRATCH_LOW: &str = "TRANSCODE_SSH_HOST_SCRATCH_LOW";
 pub const RUN_SCRATCH_FULL: &str = "TRANSCODE_SSH_HOST_RUN_SCRATCH_FULL";
 /// A remote ffmpeg made no progress for too long and was stopped.
 pub const RUN_STALLED: &str = "TRANSCODE_SSH_HOST_RUN_STALLED";
-/// The host could not reach the source through the SSH connection.
+/// The host could not open a forward for reading the source through the SSH
+/// connection. Its facts name the cause, as the code of the SSH failure's
+/// kind (`forwardCause`), and where the host was asked to listen
+/// (`forwardAddress`). Jobs whose source is mapped on the host still run
+/// there; the others go to another executor or wait.
 pub const FORWARD_UNAVAILABLE: &str = "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE";
 /// The mapped source on the host is not the file Scryer holds, so the pass
 /// read the source through the SSH connection instead.
@@ -198,6 +202,12 @@ pub const FREE_BYTES_FACT: &str = "freeBytes";
 pub const FLOOR_BYTES_FACT: &str = "floorBytes";
 /// How long a run went without progress, in seconds.
 pub const STALL_SECONDS_FACT: &str = "stallSeconds";
+/// Why a forward failed: a code from this list for the SSH failure's kind,
+/// such as [`FORWARD_REFUSED`] when the host's SSH server refuses to forward
+/// ports for the user.
+pub const FORWARD_CAUSE_FACT: &str = "forwardCause";
+/// The address on the host a forward was asked to listen on.
+pub const FORWARD_ADDRESS_FACT: &str = "forwardAddress";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -211,6 +221,8 @@ pub const ALL_FACTS: &[&str] = &[
     SIGNAL_FACT,
     MAX_OUTPUT_BYTES_FACT,
     TIMEOUT_SECONDS_FACT,
+    FORWARD_CAUSE_FACT,
+    FORWARD_ADDRESS_FACT,
 ];
 
 #[cfg(test)]

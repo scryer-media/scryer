@@ -151,6 +151,19 @@ impl TranscodeQueue {
         proofs.get(key).is_some_and(|cell| cell.initialized())
     }
 
+    /// Whether a choice taken for this pair found no mapped source, so a
+    /// start there reads over the link.
+    fn proof_reads_over_link(&self, key: &ProofKey) -> bool {
+        let proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        proofs
+            .get(key)
+            .and_then(|cell| cell.get())
+            .is_some_and(|choice| choice.source.is_none())
+    }
+
     /// Forget choices for jobs no longer open.
     fn prune_proofs(&self, open: &HashMap<String, TranscodeJob>) {
         let mut proofs = self
@@ -1652,12 +1665,20 @@ impl AppUseCase {
                 });
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
+            // An SSH host that cannot open a forward runs only jobs whose
+            // source is mapped there.
+            let forward_blocked = |worker: &str| {
+                ssh_dispatch::host_of(worker).is_some_and(|host_id| {
+                    queue.ssh.link_blocked(host_id) && reads_over_link(&queue, job, worker)
+                })
+            };
             let free = || {
                 capable
                     .workers
                     .iter()
                     .filter(|(worker, _)| !busy.contains(worker))
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
+                    .filter(|(worker, _)| !forward_blocked(worker))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -1692,6 +1713,17 @@ impl AppUseCase {
             // shows why until a run starts again.
             let waiting_for = if let Some(reason) = ssh_requeue_reason(job.reason.as_deref()) {
                 reason
+            } else if {
+                let mut able = capable
+                    .workers
+                    .iter()
+                    .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
+                    .peekable();
+                able.peek().is_some() && able.all(|(worker, _)| forward_blocked(worker))
+            } {
+                // Only hosts that cannot open a forward could run it, and it
+                // reads its source over the link.
+                crate::transcoding::ssh_hosts::refusal::FORWARD_UNAVAILABLE
             } else if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
             } else if capable.lacks_only_fields {
@@ -2892,6 +2924,20 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
         mode,
         fallback: used.fallback.clone(),
     })
+}
+
+/// Whether a start of `job` on `worker_id` is known to read its source over
+/// the link: its choice there, kept or taken, found no mapped source.
+fn reads_over_link(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
+    match job
+        .ledger
+        .mapped
+        .as_ref()
+        .filter(|choice| choice.worker_id == worker_id)
+    {
+        Some(choice) => choice.source.is_none(),
+        None => queue.proof_reads_over_link(&(job.id.clone(), worker_id.to_string())),
+    }
 }
 
 /// Whether a start of `job` on `worker_id` still needs its mapped-source

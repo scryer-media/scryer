@@ -7678,6 +7678,7 @@ const pt_BR: LocaleDictionary = {
     "Aguardando seu worker se reconectar.",
   "transcoding.job.reason.waitingAfterSshHostRun": "Aguardando para ser executada de novo. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "Aguardando para ser executada de novo: a última execução em um host SSH não pôde começar ou perdeu o host.",
+  "transcoding.job.reason.waitingForSourceForward": "Aguardando um host que consiga ler a origem. Hosts SSH que não conseguem abrir um encaminhamento executam apenas tarefas cuja origem está mapeada neles.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Juntando partes",
   "transcoding.job.source.mapped":
@@ -15544,6 +15545,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.sshHosts.test": "Testar",
   "transcoding.sshHosts.capabilitiesHelp": "O que o ffmpeg deste host informou no último teste: a compilação, as listagens e as opções de codificador. O hardware não é sondado em hosts SSH.",
   "transcoding.sshHosts.neverTested": "Ainda não testado.",
+  "transcoding.sshHosts.forwardUnavailable": "Não consegue abrir um encaminhamento no seu endereço de loopback ({{address}}), então executa apenas tarefas cuja origem está mapeada nele. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "O servidor SSH recusou o encaminhamento: verifique se AllowTcpForwarding permite encaminhamento remoto para este usuário.",
   "transcoding.sshHosts.lastTestPassed": "Último teste aprovado {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Último teste falhou {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Não foi possível verificar a pasta de trabalho.",

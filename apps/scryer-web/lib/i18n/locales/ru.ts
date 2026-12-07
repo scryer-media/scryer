@@ -2134,6 +2134,7 @@ const ru: LocaleDictionary = {
     "Ожидает повторного подключения своего обработчика.",
   "transcoding.job.reason.waitingAfterSshHostRun": "Ожидает повторного запуска. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld": "Ожидает повторного запуска: последний запуск на SSH-хосте не удалось начать или связь с хостом была потеряна.",
+  "transcoding.job.reason.waitingForSourceForward": "Ожидает хост, который сможет прочитать источник. SSH-хосты, которые не могут открыть переадресацию, выполняют только задания, чей источник сопоставлен на них.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.source.mapped":
@@ -15516,6 +15517,8 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.test": "Проверить",
   "transcoding.sshHosts.capabilitiesHelp": "Что ffmpeg этого хоста сообщил при последней проверке: сборка, списки и параметры кодировщиков. Оборудование на SSH-хостах не проверяется.",
   "transcoding.sshHosts.neverTested": "Ещё не проверялся.",
+  "transcoding.sshHosts.forwardUnavailable": "Не удаётся открыть переадресацию на его loopback-адресе ({{address}}), поэтому он выполняет только задания, чей источник сопоставлен на нём. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause": "Его SSH-сервер отклонил переадресацию: проверьте, что AllowTcpForwarding разрешает удалённую переадресацию для этого пользователя.",
   "transcoding.sshHosts.lastTestPassed": "Последняя проверка пройдена {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Последняя проверка не пройдена {{time}}: {{problem}}",
   "transcoding.sshHosts.scratchNotChecked": "Рабочую папку не удалось проверить.",

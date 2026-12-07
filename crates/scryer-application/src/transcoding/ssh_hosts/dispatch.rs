@@ -24,7 +24,9 @@ use tracing::{debug, info, warn};
 
 use super::executor::{ProxySshTranscodeExecutor, SshFfmpegProbe};
 use super::host_ops;
-use super::run::{HostHold, SshPass, SshPassLimits, SshPassSink, run_ssh_pass};
+use super::run::{
+    FORWARD_RETRY, HostHold, SshPass, SshPassLimits, SshPassSink, forward_unavailable, run_ssh_pass,
+};
 use super::{TranscodeSshHost, refusal};
 use crate::AppUseCase;
 use crate::transcoding::jobs::plan::EncoderDepths;
@@ -83,6 +85,10 @@ struct HostState {
     next_probe_at: Option<Instant>,
     /// The last probe read, by when it was taken, and what it found.
     probe: Option<KnownProbe>,
+    /// The last forward the host could not open, and until when it is given
+    /// no job that reads its source over the SSH connection. Cleared when a
+    /// forward opens.
+    forward: Option<(HostHold, Instant)>,
 }
 
 #[derive(Clone)]
@@ -160,6 +166,35 @@ impl SshRuns {
                 state.hold.as_ref().map(|(hold, _)| hold.reason),
             )
         })
+    }
+
+    /// Why the host could not open a forward for reading a source over the
+    /// SSH connection, while that stands: from its last probe or run that
+    /// tried one, until one opens.
+    pub(crate) fn forward_unavailable(&self, host_id: &str) -> Option<HostHold> {
+        self.with(host_id, |state| {
+            state.forward.as_ref().map(|(hold, _)| hold.clone())
+        })
+    }
+
+    /// Whether the host is given no job that reads its source over the SSH
+    /// connection now. Jobs whose source is mapped there still run.
+    pub(crate) fn link_blocked(&self, host_id: &str) -> bool {
+        self.with(host_id, |state| {
+            state
+                .forward
+                .as_ref()
+                .is_some_and(|(_, retry_at)| Instant::now() < *retry_at)
+        })
+    }
+
+    /// Record whether a forward opened on the host.
+    fn note_forward(state: &mut HostState, forward: Option<Result<(), HostHold>>) {
+        match forward {
+            Some(Ok(())) => state.forward = None,
+            Some(Err(hold)) => state.forward = Some((hold, Instant::now() + FORWARD_RETRY)),
+            None => {}
+        }
     }
 
     /// Whether this Scryer runs the job on the host now. A job recorded as
@@ -423,6 +458,9 @@ impl AppUseCase {
         let app = self.clone();
         tokio::spawn(async move {
             let checked = app.probe_ssh_host_for_jobs(&host).await;
+            if let Ok(Err(hold)) = &checked {
+                info!(ssh_host_id = %host.id, cause = ?hold.facts, "an SSH transcode host could not open a forward; only jobs whose source is mapped there run on it");
+            }
             // Keep a host key the probe's connect learned on first use. The
             // drain writes nothing when no key is waiting.
             crate::challenge_solver::flush_solver_health(
@@ -433,10 +471,11 @@ impl AppUseCase {
             queue.ssh.with(&host.id, |state| {
                 state.probing = false;
                 match &checked {
-                    Ok(()) => {
+                    Ok(forward) => {
                         state.ready = true;
                         state.hold = None;
                         state.next_probe_at = None;
+                        SshRuns::note_forward(state, Some(forward.clone()));
                     }
                     Err(hold) => {
                         state.ready = false;
@@ -446,7 +485,7 @@ impl AppUseCase {
                 }
             });
             match checked {
-                Ok(()) => {
+                Ok(_) => {
                     info!(ssh_host_id = %host.id, "an SSH transcode host is ready for jobs");
                     app.ring_transcode_queue();
                 }
@@ -461,7 +500,12 @@ impl AppUseCase {
         });
     }
 
-    async fn probe_ssh_host_for_jobs(&self, host: &TranscodeSshHost) -> Result<(), HostHold> {
+    /// Probe a host for jobs. `Ok` carries whether it could open a forward:
+    /// a host that cannot still takes jobs whose source is mapped there.
+    async fn probe_ssh_host_for_jobs(
+        &self,
+        host: &TranscodeSshHost,
+    ) -> Result<Result<(), HostHold>, HostHold> {
         let hold = |reason: &'static str| HostHold {
             reason,
             facts: Vec::new(),
@@ -508,13 +552,16 @@ impl AppUseCase {
                 until_probe: true,
             });
         }
-        // The host lets Scryer open a forward on its loopback: a pass whose
-        // source is not mapped reads it there.
-        let forward = session
-            .forward_remote(|_connection| async {})
-            .await
-            .map_err(|_| hold(refusal::FORWARD_UNAVAILABLE))?;
-        drop(forward);
+        // Whether the host lets Scryer open a forward on its loopback: a pass
+        // whose source is not mapped reads it there. A host that does not
+        // still runs jobs whose source is mapped on it.
+        let forward = match session.forward_remote(|_connection| async {}).await {
+            Ok(forward) => {
+                drop(forward);
+                Ok(())
+            }
+            Err(failure) => Err(forward_unavailable(&failure)),
+        };
         let prior = host_ops::end_prior_run(
             &session,
             &host_ops::pid_file(&host.scratch_dir),
@@ -526,7 +573,7 @@ impl AppUseCase {
         if let Some(reason) = prior.reason() {
             return Err(hold(reason));
         }
-        Ok(())
+        Ok(forward)
     }
 
     /// Run a job given to an SSH host, run after run, until the job layer
@@ -556,10 +603,11 @@ impl AppUseCase {
         let executor = executor_id(host_id);
         let job_id = start.job_id.clone();
         loop {
-            let (end, hold) = self.one_ssh_run(host_id, &start, cancelled.clone()).await;
+            let (end, hold, forward) = self.one_ssh_run(host_id, &start, cancelled.clone()).await;
             let outcome = end.outcome;
             let queue = self.transcode_queue();
             queue.ssh.with(host_id, |state| {
+                SshRuns::note_forward(state, forward);
                 if let Some(hold) = hold {
                     let until = (!hold.until_probe).then(|| Instant::now() + SCRATCH_LOW_HOLD);
                     state.hold = Some((hold, until));
@@ -605,7 +653,11 @@ impl AppUseCase {
         host_id: &str,
         start: &TranscodeStart,
         cancelled: watch::Receiver<bool>,
-    ) -> (TranscodePassEnd, Option<HostHold>) {
+    ) -> (
+        TranscodePassEnd,
+        Option<HostHold>,
+        Option<Result<(), HostHold>>,
+    ) {
         let not_held = |reason: &'static str, detail: String| {
             (
                 TranscodePassEnd {
@@ -624,6 +676,7 @@ impl AppUseCase {
                     facts: Vec::new(),
                     until_probe: true,
                 }),
+                None,
             )
         };
         let host = match self.transcode_ssh_host(host_id).await {
@@ -676,6 +729,6 @@ impl AppUseCase {
             cancelled,
         )
         .await;
-        (result.end, result.hold)
+        (result.end, result.hold, result.forward)
     }
 }

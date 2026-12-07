@@ -2354,4 +2354,107 @@ mod ssh_hosts {
         assert_eq!(held.state, TranscodeJobState::Queued);
         assert_eq!(held.worker_id, None);
     }
+
+    #[tokio::test]
+    async fn a_host_that_refuses_forwards_gives_a_link_job_back_with_why_and_stays_usable() {
+        use crate::transcoding::ssh_hosts::refusal;
+
+        let lab = Lab::build("no-forward", FINISHING, false).await;
+        let ssh = &lab.f.app.transcode_queue().ssh;
+        ssh.mark_ready(&lab.host.id);
+        let job = lab.job().await;
+
+        lab.f.pass().await;
+        wait_until("the run to give the job back", || async {
+            let job = lab.f.job(&job.id).await;
+            job.state == TranscodeJobState::Queued && job.reason.is_some()
+        })
+        .await;
+
+        let back = lab.f.job(&job.id).await;
+        assert_eq!(back.reason.as_deref(), Some(refusal::FORWARD_UNAVAILABLE));
+        let cause = back
+            .reason_facts
+            .iter()
+            .find(|fact| fact.key == refusal::FORWARD_CAUSE_FACT)
+            .expect("the cause is kept");
+        assert_eq!(
+            cause.value,
+            RefusalFactValue::Text(refusal::FORWARD_REFUSED.to_string())
+        );
+        // The host is not held: it still takes jobs whose source is mapped.
+        assert_eq!(ssh.probe_state(&lab.host.id), (false, None));
+        assert!(ssh.link_blocked(&lab.host.id));
+        let shown = lab
+            .f
+            .app
+            .transcode_ssh_host_forwards(&lab.f.admin, std::slice::from_ref(&lab.host.id))
+            .await
+            .expect("forwards");
+        let (reason, facts) = shown.get(&lab.host.id).expect("shown on the host");
+        assert_eq!(*reason, refusal::FORWARD_UNAVAILABLE);
+        assert!(
+            facts
+                .iter()
+                .any(|fact| fact.key == refusal::FORWARD_ADDRESS_FACT)
+        );
+
+        // The job reads over the link, so it is not given to the host again
+        // while the forward stays unavailable.
+        for _ in 0..2 {
+            lab.f.pass().await;
+            let waiting = lab.f.job(&job.id).await;
+            assert_eq!(waiting.state, TranscodeJobState::Queued);
+            assert_eq!(waiting.worker_id, None);
+        }
+        assert_eq!(
+            lab.f.waiting_for(&job).await,
+            Some((Some(1), refusal::FORWARD_UNAVAILABLE.to_string()))
+        );
+        assert!(!ssh.runs(&lab.host.id, &job.id));
+        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_host_without_a_forward_still_runs_a_job_whose_source_is_mapped() {
+        let lab = Lab::build("mapped-no-forward", FINISHING, false).await;
+        let ssh = &lab.f.app.transcode_queue().ssh;
+        ssh.mark_ready(&lab.host.id);
+        let prefix = lab.dir.path().to_string_lossy().into_owned();
+        lab.f
+            .app
+            .set_transcode_storage_mappings(
+                &lab.f.admin,
+                &crate::transcoding::executors::ExecutorRef::SshHost(lab.host.id.clone()),
+                vec![crate::transcoding::storage_mappings::StorageMappingInput {
+                    scryer_prefix: prefix.clone(),
+                    host_prefix: prefix,
+                }],
+            )
+            .await
+            .expect("mapped");
+        let job = lab.job().await;
+
+        // The first pass takes the mapped-source choice; a later one starts
+        // the job with it.
+        wait_until("the job to start on the host", || async {
+            lab.f.pass().await;
+            lab.f.job(&job.id).await.worker_id.is_some()
+        })
+        .await;
+        wait_until("the join to be asked for", || async {
+            lab.assembler.calls.load(AtomicOrdering::SeqCst) == 1
+        })
+        .await;
+        let done = lab.f.job(&job.id).await;
+        assert_eq!(
+            done.ledger
+                .mapped
+                .as_ref()
+                .map(|choice| choice.source.is_some()),
+            Some(true),
+            "{:?}",
+            done.ledger.mapped
+        );
+    }
 }

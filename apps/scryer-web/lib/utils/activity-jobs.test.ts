@@ -405,7 +405,10 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     jobRunWaitingText(
       run({
         summaryText: "Synthetic server sentence",
-        queue: { position: 1, waitingFor: "TRANSCODE_SSH_HOST_CONNECTION_LOST" },
+        queue: {
+          position: 1,
+          waitingFor: "TRANSCODE_SSH_HOST_CONNECTION_LOST",
+        },
       }),
       fill,
     ),
@@ -423,6 +426,19 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
       fill,
     ),
     "#1 in line · Waiting to run again: its last run on an SSH host could not start or lost the host.",
+  );
+  // A job only hosts without a forward could run says what it waits for.
+  assert.equal(
+    jobRunWaitingText(
+      run({
+        queue: {
+          position: 2,
+          waitingFor: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
+        },
+      }),
+      fill,
+    ),
+    "#2 in line · Waiting for a host that can read its source. SSH hosts that cannot open a forward run only jobs whose source is mapped on them.",
   );
   assert.equal(jobRunWaitingText(run(), fill), null);
   assert.equal(

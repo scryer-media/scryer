@@ -65,7 +65,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::TranscodeSshHost;
-use super::executor::{SshFailureKind, SshHostSession};
+use super::executor::{SshFailure, SshFailureKind, SshHostSession};
 use super::host_ops::{self, HostStepError, MappedCheck, PullError};
 use super::refusal;
 use super::remote_ffmpeg::{
@@ -181,7 +181,32 @@ pub struct HostHold {
 pub struct SshPassResult {
     pub end: TranscodePassEnd,
     pub hold: Option<HostHold>,
+    /// Whether the run could open a forward for reading its source: `None`
+    /// when it did not try (its source was mapped, or it ended before).
+    pub forward: Option<Result<(), HostHold>>,
 }
+
+/// How long a host whose forward failed is given no job that reads its
+/// source over the SSH connection. Jobs whose source is mapped on the host
+/// still run there; the first such job after this tries the forward again.
+pub const FORWARD_RETRY: Duration = Duration::from_secs(10 * 60);
+
+/// Why a host cannot open a forward for reading a source over the SSH
+/// connection, with the failure's typed kind and where the host was asked
+/// to listen. It does not hold the host: mapped jobs still run there.
+pub fn forward_unavailable(failure: &SshFailure) -> HostHold {
+    HostHold {
+        reason: refusal::FORWARD_UNAVAILABLE,
+        facts: vec![
+            RefusalFact::new(refusal::FORWARD_CAUSE_FACT, failure.reason()),
+            RefusalFact::new(refusal::FORWARD_ADDRESS_FACT, FORWARD_ADDRESS),
+        ],
+        until_probe: false,
+    }
+}
+
+/// Where a forward listens on the host.
+const FORWARD_ADDRESS: &str = "127.0.0.1";
 
 fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> TranscodeSourceUse {
     TranscodeSourceUse {
@@ -206,6 +231,7 @@ fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResu
             guard_stream: None,
         },
         hold: Some(hold),
+        forward: None,
     }
 }
 
@@ -246,6 +272,7 @@ fn simple_end(outcome: TranscodePassOutcome, code: &str, detail: String) -> SshP
             guard_stream: None,
         },
         hold: None,
+        forward: None,
     }
 }
 
@@ -447,14 +474,23 @@ pub async fn run_ssh_pass(
                 (Some(forward), Some(url))
             }
             Err(failure) => {
-                return not_held(
+                // The host is not held: jobs whose source is mapped there
+                // still run. This one goes back to the queue with the
+                // cause, and says how it would have read its source.
+                let unavailable = forward_unavailable(&failure);
+                let mut result = not_held(
                     refusal::FORWARD_UNAVAILABLE,
                     failure.message,
-                    probe_hold(refusal::FORWARD_UNAVAILABLE),
+                    unavailable.clone(),
                 );
+                result.end.source = Some(source_use(TranscodeSourceMode::Link, fallback));
+                result.hold = None;
+                result.forward = Some(Err(unavailable));
+                return result;
             }
         }
     };
+    let opened_forward = forward.is_some();
     let used = match mapped_path {
         Some(_) => source_use(TranscodeSourceMode::Mapped, None),
         None => source_use(TranscodeSourceMode::Link, fallback),
@@ -750,6 +786,7 @@ pub async fn run_ssh_pass(
             guard_stream: None,
         },
         hold,
+        forward: opened_forward.then_some(Ok(())),
     }
 }
 
@@ -781,6 +818,7 @@ fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
             guard_stream: refused.stream,
         },
         hold: None,
+        forward: None,
     }
 }
 
@@ -798,6 +836,7 @@ fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
             guard_stream: None,
         },
         hold: None,
+        forward: None,
     }
 }
 
