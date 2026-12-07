@@ -588,6 +588,7 @@ pub struct MediaHdrCapabilitiesPayload {
     /// Whether Dolby Vision is established by the available evidence.
     pub dolby_vision: Option<bool>,
     /// Whether HDR10+ dynamic metadata was detected.
+    #[graphql(name = "hdr10Plus")]
     pub hdr10plus: Option<bool>,
     /// Whether the available bit-depth and color evidence establishes HDR10.
     pub hdr10: Option<bool>,

@@ -312,6 +312,7 @@ impl From<AcquisitionWalkIntensityValue> for scryer_application::AcquisitionWalk
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Origin of an OAuth client registration.
+#[graphql(name = "OauthClientSourceValue")]
 pub enum OAuthClientSourceValue {
     /// Registration managed by Scryer and not editable through settings.
     Managed,
@@ -322,6 +323,7 @@ pub enum OAuthClientSourceValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// What a registered OAuth client is for. Set at creation and immutable afterwards.
+#[graphql(name = "OauthClientKindValue")]
 pub enum OAuthClientKindValue {
     /// A generic third-party application an administrator registered by hand.
     Custom,
@@ -331,6 +333,7 @@ pub enum OAuthClientKindValue {
 
 #[derive(SimpleObject, Clone)]
 /// An OAuth application allowed to receive Scryer authorization codes.
+#[graphql(name = "OauthClientRegistrationPayload")]
 pub struct OAuthClientRegistrationPayload {
     /// Immutable OAuth client identifier.
     pub client_id: String,
@@ -348,6 +351,7 @@ pub struct OAuthClientRegistrationPayload {
 
 #[derive(SimpleObject, Clone)]
 /// Public authorization-screen identity for a validated OAuth request.
+#[graphql(name = "OauthAuthorizationClientPayload")]
 pub struct OAuthAuthorizationClientPayload {
     /// Requested OAuth client identifier.
     pub client_id: String,
@@ -1036,6 +1040,7 @@ pub struct UpdateTitleTagDefinitionInput {
 /// Optional boolean scoring overrides for quality evaluation.
 pub struct ScoringOverridesPayload {
     /// Whether non-4K x265 releases are allowed.
+    #[graphql(name = "allowX265Non4K")]
     pub allow_x265_non4k: Option<bool>,
     /// Whether Dolby Vision without a fallback is blocked.
     pub block_dv_without_fallback: Option<bool>,
@@ -1857,6 +1862,7 @@ pub struct UpdateAcquisitionSettingsInput {
 /// Per-title scoring behavior overrides.
 pub struct ScoringOverridesInput {
     /// Whether non-4K x265 releases are allowed.
+    #[graphql(name = "allowX265Non4K")]
     pub allow_x265_non4k: Option<bool>,
     /// Whether Dolby Vision without a fallback is blocked.
     pub block_dv_without_fallback: Option<bool>,

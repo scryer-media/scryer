@@ -9810,7 +9810,7 @@ const nl: LocaleDictionary = {
   "settings.notificationEvent.download": "Download mislukt",
   "settings.notificationEvent.upgrade": "Upgrade geïmporteerd",
   "settings.notificationEvent.importComplete": "Import voltooid",
-  "settings.notificationEvent.importRejected": "Import geblokkeerd",
+  "settings.notificationEvent.importRejected": "Import afgewezen",
   "settings.notificationEvent.rename": "Bestand hernoemd",
   "settings.notificationEvent.titleAdded": "Titel toegevoegd",
   "settings.notificationEvent.titleDeleted": "Titel verwijderd",

@@ -70,7 +70,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json", "tracing-log"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-async-graphql = { version = "7.2", default-features = false, features = ["chrono", "dataloader"] }
+async-graphql = { version = "=8.0.0-rc.5", default-features = false, features = ["chrono", "dataloader", "tokio"] }
+async-graphql-parser = "=8.0.0-rc.5"
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 rand_core = "0.10"
 webauthn-rs = { package = "scryer-webauthn", path = "crates/scryer-webauthn" }

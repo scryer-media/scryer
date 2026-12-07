@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_graphql::dataloader::{DataLoader, Loader};
+use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -790,7 +791,12 @@ impl RequestLoaders {
         });
         macro_rules! dl {
             ($loader:ident) => {
-                DataLoader::new($loader(ctx.clone()), tokio::spawn).delay(LOAD_DELAY)
+                DataLoader::new(
+                    $loader(ctx.clone()),
+                    TokioSpawner::current(),
+                    TokioTimer::default(),
+                )
+                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {

@@ -892,7 +892,7 @@ async fn write_uploaded_bundle(
                     error.words()
                 ))
             })?;
-        let mut reader = upload.into_read();
+        let mut reader = std::io::Cursor::new(upload.content);
         std::io::copy(&mut reader, &mut output).map_err(|error| {
             AppError::Repository(format!("failed to write restore staging bundle: {error}"))
         })?;
