@@ -52,6 +52,7 @@ import {
 } from "@/lib/utils/rule-builder-mode";
 import { ruleTemplateBuilderModel } from "@/lib/constants/rule-template-builder-models";
 import { useRuleBuilderSchema } from "@/lib/hooks/use-rule-builder-schema";
+import { AUDIO_LANGUAGES } from "@/lib/constants/audio-languages";
 import {
   SCORING_RULE_BUILDER_BASE,
   SCORING_RULE_BUILDER_SCHEMA,
@@ -94,6 +95,14 @@ type PendingRuleEditorAction =
     }
   | { type: "import"; draft: ArrCustomFormatDraft }
   | null;
+
+/// Audio languages as the scoring facts report them, picked by name.
+const SCORING_BUILDER_STATIC_OPTIONS = {
+  audioLanguageCodes: AUDIO_LANGUAGES.map((language) => ({
+    value: language.code,
+    label: language.name,
+  })),
+};
 
 export function SettingsRulesContainer({
   canManageCatalogSettings,
@@ -184,6 +193,7 @@ export function SettingsRulesContainer({
     setDraft: setRuleSetDraft,
     isEditorOpen,
     optionLoaders: builderOptionLoaders,
+    staticOptions: SCORING_BUILDER_STATIC_OPTIONS,
     onLoadError: reportLoadError,
   });
   const beginBuilderSession = builderEditor.beginSession;

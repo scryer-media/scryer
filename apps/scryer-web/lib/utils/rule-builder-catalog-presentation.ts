@@ -43,6 +43,15 @@ export const RULE_BUILDER_CATALOGS: Readonly<
   audioLanguages: {
     placeholderKey: "settings.requestBuilderLanguagesPlaceholder",
   },
+  // Audio languages as a fact reports them: codes only, without the
+  // per-title "original" entry a requirement can name.
+  audioLanguageCodes: {
+    placeholderKey: "settings.requestBuilderLanguagesPlaceholder",
+  },
+  // Monitoring as the request fact spells it.
+  requestedMonitorTypes: {
+    placeholderKey: "settings.requestBuilderMonitorPlaceholder",
+  },
 };
 
 /// The stored values a loaded catalog does not list. Nothing is reported while

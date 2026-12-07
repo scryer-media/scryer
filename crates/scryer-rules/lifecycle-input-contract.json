@@ -248,12 +248,16 @@
         {
           "field": "file_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsFileCount"
+          "descKey": "settings.refLifecycleFactsFileCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "total_file_size_bytes",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsTotalFileSizeBytes"
+          "descKey": "settings.refLifecycleFactsTotalFileSizeBytes",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "files",
@@ -263,32 +267,42 @@
         {
           "field": "episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsEpisodeCount"
+          "descKey": "settings.refLifecycleFactsEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "episode_file_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsEpisodeFileCount"
+          "descKey": "settings.refLifecycleFactsEpisodeFileCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "monitored_episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsMonitoredEpisodeCount"
+          "descKey": "settings.refLifecycleFactsMonitoredEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "policy_skipped_episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsPolicySkippedEpisodeCount"
+          "descKey": "settings.refLifecycleFactsPolicySkippedEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "episode_position_by_air_date",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsEpisodePositionByAirDate"
+          "descKey": "settings.refLifecycleFactsEpisodePositionByAirDate",
+          "min": 0
         },
         {
           "field": "season_position_by_air_date",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsSeasonPositionByAirDate"
+          "descKey": "settings.refLifecycleFactsSeasonPositionByAirDate",
+          "min": 0
         },
         {
           "field": "active_downloads",
@@ -338,7 +352,8 @@
         {
           "field": "request_lease_state",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsRequestLeaseState"
+          "descKey": "settings.refLifecycleFactsRequestLeaseState",
+          "values": ["none", "dormant", "active", "expired"]
         },
         {
           "field": "request_lease_expires_at",
@@ -348,7 +363,8 @@
         {
           "field": "active_retention_claims",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsActiveRetentionClaims"
+          "descKey": "settings.refLifecycleFactsActiveRetentionClaims",
+          "min": 0
         },
         {
           "field": "lists_added_by_list",
@@ -388,12 +404,16 @@
         {
           "field": "lists_public_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsListsPublicCount"
+          "descKey": "settings.refLifecycleFactsListsPublicCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "lists_personal_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsListsPersonalCount"
+          "descKey": "settings.refLifecycleFactsListsPersonalCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "lists_first_seen_at",
@@ -408,17 +428,21 @@
         {
           "field": "lists_days_on_list",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsListsDaysOnList"
+          "descKey": "settings.refLifecycleFactsListsDaysOnList",
+          "min": 0
         },
         {
           "field": "lists_best_rank",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsListsBestRank"
+          "descKey": "settings.refLifecycleFactsListsBestRank",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "lists_on_leave",
           "type": "string[]",
-          "descKey": "settings.refLifecycleFactsListsOnLeave"
+          "descKey": "settings.refLifecycleFactsListsOnLeave",
+          "values": ["keep", "log", "unmonitor", "tag"]
         },
         {
           "field": "lists_left_handled",
@@ -433,7 +457,8 @@
         {
           "field": "request_origin",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsRequestOrigin"
+          "descKey": "settings.refLifecycleFactsRequestOrigin",
+          "values": ["manual", "public_list", "personal_list"]
         },
         {
           "field": "request_list_name",
@@ -453,7 +478,8 @@
         {
           "field": "runtime_minutes",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRuntimeMinutes"
+          "descKey": "settings.refLifecycleFactsRuntimeMinutes",
+          "min": 0
         },
         {
           "field": "original_language",
@@ -468,7 +494,8 @@
         {
           "field": "first_aired",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsFirstAired"
+          "descKey": "settings.refLifecycleFactsFirstAired",
+          "format": "date"
         },
         {
           "field": "network",
@@ -488,62 +515,81 @@
         {
           "field": "popularity",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsPopularity"
+          "descKey": "settings.refLifecycleFactsPopularity",
+          "min": 0
         },
         {
           "field": "release_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsReleaseDate"
+          "descKey": "settings.refLifecycleFactsReleaseDate",
+          "format": "date"
         },
         {
           "field": "days_since_added",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsDaysSinceAdded"
+          "descKey": "settings.refLifecycleFactsDaysSinceAdded",
+          "min": 0
         },
         {
           "field": "max_video_height",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsMaxVideoHeight"
+          "descKey": "settings.refLifecycleFactsMaxVideoHeight",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "season_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsSeasonCount"
+          "descKey": "settings.refLifecycleFactsSeasonCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "aired_episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsAiredEpisodeCount"
+          "descKey": "settings.refLifecycleFactsAiredEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "unaired_episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsUnairedEpisodeCount"
+          "descKey": "settings.refLifecycleFactsUnairedEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "missing_episode_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsMissingEpisodeCount"
+          "descKey": "settings.refLifecycleFactsMissingEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "aired_episode_file_percent",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsAiredEpisodeFilePercent"
+          "descKey": "settings.refLifecycleFactsAiredEpisodeFilePercent",
+          "min": 0,
+          "max": 100
         },
         {
           "field": "latest_season_number",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsLatestSeasonNumber"
+          "descKey": "settings.refLifecycleFactsLatestSeasonNumber",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "latest_aired_episode_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsLatestAiredEpisodeDate"
+          "descKey": "settings.refLifecycleFactsLatestAiredEpisodeDate",
+          "format": "date"
         },
         {
           "field": "next_episode_air_date",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsNextEpisodeAirDate"
+          "descKey": "settings.refLifecycleFactsNextEpisodeAirDate",
+          "format": "date"
         },
         {
           "field": "genres",
@@ -553,7 +599,8 @@
         {
           "field": "rating",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRating"
+          "descKey": "settings.refLifecycleFactsRating",
+          "min": 0
         },
         {
           "field": "ratings",
@@ -563,7 +610,8 @@
         {
           "field": "age_rating",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsAgeRating"
+          "descKey": "settings.refLifecycleFactsAgeRating",
+          "min": 0
         },
         {
           "field": "certifications",
@@ -573,17 +621,22 @@
         {
           "field": "certification_label",
           "type": "string",
-          "descKey": "settings.refLifecycleFactsCertificationLabel"
+          "descKey": "settings.refLifecycleFactsCertificationLabel",
+          "values": ["G", "TV-Y", "TV-Y7", "TV-G", "PG", "TV-PG", "PG-13", "TV-14", "R", "NC-17", "TV-MA"]
         },
         {
           "field": "certification_rank",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsCertificationRank"
+          "descKey": "settings.refLifecycleFactsCertificationRank",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "award_count",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsAwardCount"
+          "descKey": "settings.refLifecycleFactsAwardCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "awards",
@@ -593,7 +646,8 @@
         {
           "field": "play_count_total",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsPlayCountTotal"
+          "descKey": "settings.refLifecycleFactsPlayCountTotal",
+          "min": 0
         },
         {
           "field": "watchlisted_by_user_ids",
@@ -653,27 +707,37 @@
         {
           "field": "requester_furthest_season_number",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumber"
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonNumber",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "requester_furthest_episode_number",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumber"
+          "descKey": "settings.refLifecycleFactsRequesterFurthestEpisodeNumber",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "requester_furthest_season_progress_percent",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent"
+          "descKey": "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent",
+          "min": 0,
+          "max": 100
         },
         {
           "field": "requester_last_watched_season_number",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber"
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "requester_last_watched_episode_number",
           "type": "number",
-          "descKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber"
+          "descKey": "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "watch_progress_by_user",

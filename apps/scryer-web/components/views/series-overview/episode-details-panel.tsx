@@ -92,6 +92,7 @@ export function EpisodeDetailsPanel({
           <div className="relative w-full overflow-hidden rounded">
             {showsStill && episodeImageUrl ? (
               <img
+                id={selectorId("series-overview-episode-still", episode.id)}
                 src={episodeImageUrl}
                 alt={episodeImageAlt}
                 loading="lazy"
@@ -133,6 +134,7 @@ export function EpisodeDetailsPanel({
           </div>
           <WatchInMediaServerMenu
             links={episode.playbackLinks}
+            idScope={episode.id}
             showLabel
             className="w-full justify-start"
           />

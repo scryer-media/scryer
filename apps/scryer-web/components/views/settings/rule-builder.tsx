@@ -40,6 +40,7 @@ import {
   setRuleBuilderActionOutput,
   setRuleBuilderActionSubject,
   translatedOr,
+  RULE_BUILDER_MAX_TEXT_BYTES,
   type RuleBuilderActionRow,
   type RuleBuilderCondition,
   type RuleBuilderField,
@@ -71,6 +72,36 @@ function outputLabel(schema: RuleBuilderSchema, id: string, t: Translate) {
   const output = schema.outputs.find((entry) => entry.id === id);
   return output ? ruleBuilderOutputLabel(t, output) : id;
 }
+
+/// A value is typed into an input shaped the way the fact is. A number
+/// input is bounded: days are whole and never negative, and a fact's own
+/// bounds apply to a number compared with it. A date fact takes a date, and
+/// other text is held to the longest value a condition accepts.
+function valueInputProps(
+  valueKind: RuleBuilderConditionValue,
+  field: RuleBuilderField | undefined,
+): React.ComponentProps<typeof Input> {
+  if (valueKind === "days")
+    return { type: "number", inputMode: "numeric", min: 0, step: 1 };
+  if (valueKind !== "number")
+    return field?.format === "date"
+      ? { type: "date" }
+      : { maxLength: RULE_BUILDER_MAX_TEXT_BYTES };
+  const whole = field?.whole === true;
+  return {
+    type: "number",
+    inputMode: whole ? "numeric" : "decimal",
+    min: field?.min,
+    max: field?.max,
+    step: whole ? 1 : "any",
+  };
+}
+
+/// How a field's own fixed values are presented: one value, or several.
+const FIXED_VALUES_PRESENTATION = {
+  one: { placeholderKey: "settings.ruleBuilderValue" },
+  set: { placeholderKey: "settings.ruleBuilderValues" },
+} as const;
 
 /// Options for a picker, keeping a stored value that the catalog no longer
 /// lists so the operator still sees what the rule holds.
@@ -198,11 +229,24 @@ function ConditionRow({
     valueKind === "text" || valueKind === "text_set"
       ? field?.options
       : undefined;
-  const catalogNames =
-    catalog && Object.hasOwn(options, catalog) ? options[catalog] : undefined;
-  const catalogPresentation = catalog
-    ? RULE_BUILDER_CATALOGS[catalog]
-    : undefined;
+  // A field with a fixed set of values is picked from that set, in the
+  // order the server lists it.
+  const fixedValues =
+    !catalog && (valueKind === "text" || valueKind === "text_set")
+      ? field?.values
+      : undefined;
+  const catalogNames = fixedValues
+    ? fixedValues
+    : catalog && Object.hasOwn(options, catalog)
+      ? options[catalog]
+      : undefined;
+  const catalogPresentation = fixedValues
+    ? FIXED_VALUES_PRESENTATION[valueKind === "text_set" ? "set" : "one"]
+    : catalog
+      ? RULE_BUILDER_CATALOGS[catalog]
+      : undefined;
+  const orderOptions = <T extends { label: string }>(list: T[]): T[] =>
+    fixedValues ? list : list.sort((a, b) => a.label.localeCompare(b.label));
   const pickFromCatalog =
     catalogPresentation !== undefined &&
     catalogNames !== undefined &&
@@ -269,8 +313,8 @@ function ConditionRow({
               : t(catalogPresentation.placeholderKey)
           }
           onValueChange={(value) => onChange({ ...condition, value })}
-          options={pickerOptions(catalogNames ?? [], [condition.value]).sort(
-            (a, b) => a.label.localeCompare(b.label),
+          options={orderOptions(
+            pickerOptions(catalogNames ?? [], [condition.value]),
           )}
         />
       </>
@@ -293,9 +337,7 @@ function ConditionRow({
                   : t(catalogPresentation.placeholderKey)
             }
             ariaLabel={t(catalogPresentation.placeholderKey)}
-            options={pickerOptions(catalogNames ?? [], setItems).sort((a, b) =>
-              a.label.localeCompare(b.label),
-            )}
+            options={orderOptions(pickerOptions(catalogNames ?? [], setItems))}
             selectedValues={setItems}
             onSelectedValuesChange={(items) =>
               onChange({ ...condition, value: ruleBuilderSetValue(items) })
@@ -332,7 +374,7 @@ function ConditionRow({
           placeholder={
             valueKind === "days" ? t("settings.ruleBuilderDays") : undefined
           }
-          inputMode={valueKind === "text" ? undefined : "decimal"}
+          {...valueInputProps(valueKind, field)}
           onChange={(event) =>
             onChange({ ...condition, value: event.target.value })
           }
@@ -455,9 +497,10 @@ function defaultOperator(
   field: RuleBuilderField,
 ): string {
   const operators = ruleBuilderOperators(schema, field.kind);
-  const set = field.options
-    ? operators.find((operator) => operator.value === "text_set")
-    : undefined;
+  const set =
+    field.options || field.values
+      ? operators.find((operator) => operator.value === "text_set")
+      : undefined;
   return (set ?? operators[0])?.id ?? "";
 }
 

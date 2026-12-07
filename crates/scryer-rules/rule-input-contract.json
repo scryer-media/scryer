@@ -7,7 +7,8 @@
         {
           "field": "protocol",
           "type": "string?",
-          "descKey": "settings.refReleaseProtocol"
+          "descKey": "settings.refReleaseProtocol",
+          "values": ["usenet", "torrent", "http"]
         },
         {
           "field": "raw_title",
@@ -22,22 +23,26 @@
         {
           "field": "source",
           "type": "string?",
-          "descKey": "settings.refReleaseSource"
+          "descKey": "settings.refReleaseSource",
+          "values": ["WEB-DL", "WEBRip", "BluRay", "BRDISK", "DVD", "HDTV", "CAM", "TELESYNC", "TELECINE", "DVDSCR", "WORKPRINT"]
         },
         {
           "field": "video_codec",
           "type": "string?",
-          "descKey": "settings.refReleaseVideoCodec"
+          "descKey": "settings.refReleaseVideoCodec",
+          "values": ["H.264", "H.265", "AV1", "VP9", "VC1", "MPEG2", "MPEG4", "XVID", "DIVX", "VVC"]
         },
         {
           "field": "audio",
           "type": "string?",
-          "descKey": "settings.refReleaseAudio"
+          "descKey": "settings.refReleaseAudio",
+          "values": ["DDP", "EAC3", "AC3", "AAC", "TRUEHD", "DTSMA", "DTSX", "DTSHD", "DTS", "FLAC", "OPUS", "VORBIS", "MP3", "PCM"]
         },
         {
           "field": "audio_codecs",
           "type": "string[]",
-          "descKey": "settings.refReleaseAudioCodecs"
+          "descKey": "settings.refReleaseAudioCodecs",
+          "values": ["DDP", "EAC3", "AC3", "AAC", "TRUEHD", "DTSMA", "DTSX", "DTSHD", "DTS", "FLAC", "OPUS", "VORBIS", "MP3", "PCM"]
         },
         {
           "field": "audio_channels",
@@ -177,7 +182,8 @@
         {
           "field": "streaming_service",
           "type": "string?",
-          "descKey": "settings.refReleaseStreamingService"
+          "descKey": "settings.refReleaseStreamingService",
+          "values": ["Amazon", "Netflix", "Apple TV+", "Disney+", "HBO Max", "Paramount+", "Peacock", "Hulu", "Crunchyroll", "Funimation", "HIDIVE", "Stan", "iTunes", "Bilibili", "Hotstar", "BBC iPlayer", "YouTube", "ABEMA", "ABC iview", "ADN", "ATV", "BCORE", "B-Global", "CANAL+", "CBC Gem", "Channel 4", "Coupang Play", "Crave", "DC Universe", "Discovery+", "Disney+ Hotstar", "DMM TV", "FOD", "friDay Video", "Hami Video", "iQIYI", "ITVX", "KKTV", "KOCOWA", "LINE TV", "My5", "myTV SUPER", "NLZiet", "NOW", "OVID.tv", "Pathé Thuis", "PLAY", "Quibi", "The Roku Channel", "Salto", "Showtime", "Star+", "SYFY", "TVer", "TVING", "Videoland", "Viki", "Viu", "VRV", "Wakanim", "Wavve", "WeTV", "Youku", "YouTube Premium"]
         },
         {
           "field": "edition",
@@ -187,12 +193,14 @@
         {
           "field": "anime_version",
           "type": "number?",
-          "descKey": "settings.refReleaseAnimeVersion"
+          "descKey": "settings.refReleaseAnimeVersion",
+          "min": 0
         },
         {
           "field": "episode_release_type",
           "type": "string?",
-          "descKey": "settings.refReleaseEpisodeReleaseType"
+          "descKey": "settings.refReleaseEpisodeReleaseType",
+          "values": ["single_episode", "multi_episode", "season_pack", "unknown"]
         },
         {
           "field": "is_season_pack",
@@ -212,32 +220,40 @@
         {
           "field": "year",
           "type": "number?",
-          "descKey": "settings.refReleaseYear"
+          "descKey": "settings.refReleaseYear",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "parse_confidence",
           "type": "float",
-          "descKey": "settings.refReleaseParseConf"
+          "descKey": "settings.refReleaseParseConf",
+          "min": 0
         },
         {
           "field": "size_bytes",
           "type": "number?",
-          "descKey": "settings.refReleaseSizeBytes"
+          "descKey": "settings.refReleaseSizeBytes",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "age_days",
           "type": "number?",
-          "descKey": "settings.refReleaseAgeDays"
+          "descKey": "settings.refReleaseAgeDays",
+          "min": 0
         },
         {
           "field": "thumbs_up",
           "type": "number?",
-          "descKey": "settings.refReleaseThumbsUp"
+          "descKey": "settings.refReleaseThumbsUp",
+          "min": 0
         },
         {
           "field": "thumbs_down",
           "type": "number?",
-          "descKey": "settings.refReleaseThumbsDown"
+          "descKey": "settings.refReleaseThumbsDown",
+          "min": 0
         },
         {
           "field": "normalized_tokens",
@@ -258,22 +274,26 @@
         {
           "field": "presentation",
           "type": "string",
-          "descKey": "settings.refStereoPresentation"
+          "descKey": "settings.refStereoPresentation",
+          "values": ["two_d", "three_d", "mixed_2d_3d"]
         },
         {
           "field": "layout",
           "type": "string?",
-          "descKey": "settings.refStereoLayout"
+          "descKey": "settings.refStereoLayout",
+          "values": ["side_by_side", "top_bottom", "frame_sequential", "row_interleaved", "column_interleaved", "checkerboard", "anaglyph"]
         },
         {
           "field": "sampling",
           "type": "string?",
-          "descKey": "settings.refStereoSampling"
+          "descKey": "settings.refStereoSampling",
+          "values": ["half", "full"]
         },
         {
           "field": "encoding",
           "type": "string?",
-          "descKey": "settings.refStereoEncoding"
+          "descKey": "settings.refStereoEncoding",
+          "values": ["mvc"]
         }
       ]
     },
@@ -380,7 +400,8 @@
         {
           "field": "scoring_persona",
           "type": "string",
-          "descKey": "settings.refProfileScoringPersona"
+          "descKey": "settings.refProfileScoringPersona",
+          "values": ["balanced", "audiophile", "efficient", "compatible"]
         },
         {
           "field": "scoring_overrides",
@@ -452,7 +473,8 @@
         {
           "field": "original_country",
           "type": "string?",
-          "descKey": "settings.refCtxOriginalCountry"
+          "descKey": "settings.refCtxOriginalCountry",
+          "values": ["AR", "AU", "BE", "BR", "CA", "CH", "CN", "DE", "DK", "ES", "FI", "FR", "GB", "HK", "IE", "IN", "IT", "JP", "KR", "MX", "NL", "NO", "NZ", "PH", "PL", "PT", "RU", "SE", "TH", "TR", "TW", "US"]
         },
         {
           "field": "inferred_original_audio_language",
@@ -477,27 +499,33 @@
         {
           "field": "search_mode",
           "type": "string",
-          "descKey": "settings.refCtxSearchMode"
+          "descKey": "settings.refCtxSearchMode",
+          "values": ["canonical", "post_download"]
         },
         {
           "field": "runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxRuntimeMin"
+          "descKey": "settings.refCtxRuntimeMin",
+          "min": 0
         },
         {
           "field": "coverage_total_runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageTotalRuntime"
+          "descKey": "settings.refCtxCoverageTotalRuntime",
+          "min": 0
         },
         {
           "field": "coverage_member_runtime_minutes",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageMemberRuntime"
+          "descKey": "settings.refCtxCoverageMemberRuntime",
+          "min": 0
         },
         {
           "field": "coverage_member_count",
           "type": "number?",
-          "descKey": "settings.refCtxCoverageMemberCount"
+          "descKey": "settings.refCtxCoverageMemberCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "is_anime",
@@ -544,22 +572,29 @@
         {
           "field": "video_width",
           "type": "number?",
-          "descKey": "settings.refFileVideoWidth"
+          "descKey": "settings.refFileVideoWidth",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_height",
           "type": "number?",
-          "descKey": "settings.refFileVideoHeight"
+          "descKey": "settings.refFileVideoHeight",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_bitrate_kbps",
           "type": "number?",
-          "descKey": "settings.refFileVideoBitrateKbps"
+          "descKey": "settings.refFileVideoBitrateKbps",
+          "min": 0
         },
         {
           "field": "video_bit_depth",
           "type": "number?",
-          "descKey": "settings.refFileVideoBitDepth"
+          "descKey": "settings.refFileVideoBitDepth",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "video_hdr_format",
@@ -569,12 +604,14 @@
         {
           "field": "dovi_profile",
           "type": "number?",
-          "descKey": "settings.refFileDoviProfile"
+          "descKey": "settings.refFileDoviProfile",
+          "min": 0
         },
         {
           "field": "dovi_bl_compat_id",
           "type": "number?",
-          "descKey": "settings.refFileDoviBlCompatId"
+          "descKey": "settings.refFileDoviBlCompatId",
+          "min": 0
         },
         {
           "field": "video_frame_rate",
@@ -599,12 +636,14 @@
         {
           "field": "audio_channels",
           "type": "number?",
-          "descKey": "settings.refFileAudioChannels"
+          "descKey": "settings.refFileAudioChannels",
+          "min": 0
         },
         {
           "field": "audio_bitrate_kbps",
           "type": "number?",
-          "descKey": "settings.refFileAudioBitrateKbps"
+          "descKey": "settings.refFileAudioBitrateKbps",
+          "min": 0
         },
         {
           "field": "audio_languages",
@@ -639,12 +678,15 @@
         {
           "field": "duration_seconds",
           "type": "number?",
-          "descKey": "settings.refFileDurationSeconds"
+          "descKey": "settings.refFileDurationSeconds",
+          "min": 0
         },
         {
           "field": "num_chapters",
           "type": "number?",
-          "descKey": "settings.refFileNumChapters"
+          "descKey": "settings.refFileNumChapters",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "container_format",
