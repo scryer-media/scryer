@@ -1,11 +1,12 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::AppResult;
+use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobRepository,
     TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger, facts_from_stored, facts_to_stored,
     not_found,
 };
+use scryer_application::{AppResult, JobTriggerSource};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
@@ -13,7 +14,7 @@ const JOB_COLUMNS: &str = "id, media_file_id, title_id, episode_id, profile_id, 
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
      source_path, source_size, output_path, output_size, output_blake3, reason, \
      reason_facts_json, detail, job_run_id, queued_by, queued_at, started_at, updated_at, \
-     finished_at";
+     finished_at, original_choice, started_by, started_by_ref_id";
 
 /// The states of a job that has not ended, as the open-job indexes name
 /// them. Kept literal so each statement matches the partial indexes.
@@ -84,6 +85,39 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
     ])
 }
 
+/// Store a job unless its media file has one that has not ended: the unique
+/// index on open jobs per media file refuses a second one, and the insert
+/// then writes nothing.
+const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
+                 id, media_file_id, queued_at, title_id, episode_id, profile_id,
+                 profile_revision, executor, state, worker_id, run, failed_runs,
+                 confirmed_segments, plan_json, ledger_json, source_path, source_size,
+                 output_path, output_size, output_blake3, reason, reason_facts_json, detail,
+                 job_run_id, queued_by, started_at, updated_at, finished_at,
+                 original_choice, started_by, started_by_ref_id
+             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT DO NOTHING";
+
+/// The arguments of [`INSERT_IF_NONE_OPEN`] for a job. The original-file
+/// choice and what queued the job are written once, here.
+fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
+    let mut args = vec![
+        SqlArg::Text(job.id.clone()),
+        SqlArg::Text(job.media_file_id.clone()),
+        SqlArg::Timestamp(job.queued_at),
+    ];
+    args.extend(mutable_args(job)?);
+    args.push(SqlArg::OptText(
+        job.original.map(|original| original.as_str().to_string()),
+    ));
+    args.push(SqlArg::OptText(
+        job.started_by.map(|source| source.as_str().to_string()),
+    ));
+    args.push(SqlArg::OptText(job.started_by_ref_id.clone()));
+    Ok(args)
+}
+
 const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      title_id = {}, episode_id = {}, profile_id = {}, profile_revision = {}, executor = {},
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
@@ -95,30 +129,35 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
 #[async_trait]
 impl TranscodeJobRepository for TranscodeJobStore {
     async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
-        let mut args = vec![
-            SqlArg::Text(job.id.clone()),
-            SqlArg::Text(job.media_file_id.clone()),
-            SqlArg::Timestamp(job.queued_at),
-        ];
-        args.extend(mutable_args(job)?);
-        // The unique index on open jobs per media file refuses a second one;
-        // the insert then writes nothing.
         let rows = SqlRuntime::execute_write(
             &self.datastore,
             "insert_transcode_job",
-            "INSERT INTO transcode_jobs (
-                 id, media_file_id, queued_at, title_id, episode_id, profile_id,
-                 profile_revision, executor, state, worker_id, run, failed_runs,
-                 confirmed_segments, plan_json, ledger_json, source_path, source_size,
-                 output_path, output_size, output_blake3, reason, reason_facts_json, detail,
-                 job_run_id, queued_by, started_at, updated_at, finished_at
-             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-             ON CONFLICT DO NOTHING",
-            args,
+            INSERT_IF_NONE_OPEN,
+            insert_args(job)?,
         )
         .await?;
         Ok(rows > 0)
+    }
+
+    async fn insert_many_if_none_open(&self, jobs: &[TranscodeJob]) -> AppResult<Vec<bool>> {
+        if jobs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let args: Vec<Vec<SqlArg>> = jobs.iter().map(insert_args).collect::<AppResult<_>>()?;
+        let args = std::sync::Arc::new(args);
+        SqlRuntime::run_in_transaction(&self.datastore, "insert_transcode_jobs", move |tx| {
+            let args = std::sync::Arc::clone(&args);
+            Box::pin(async move {
+                let mut stored = Vec::with_capacity(args.len());
+                for job_args in args.iter() {
+                    let rows =
+                        SqlRuntime::execute(SqlExec::Tx(tx), INSERT_IF_NONE_OPEN, job_args).await?;
+                    stored.push(rows > 0);
+                }
+                Ok(stored)
+            })
+        })
+        .await
     }
 
     async fn update(&self, job: &TranscodeJob) -> AppResult<()> {
@@ -226,6 +265,32 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .iter()
         .map(row_to_job)
         .collect()
+    }
+
+    async fn list_open_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeJob>> {
+        let mut found = Vec::new();
+        for chunk in media_file_ids.chunks(SUBJECT_CHUNK) {
+            let marks = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let args: Vec<SqlArg> = chunk.iter().map(|id| SqlArg::Text(id.clone())).collect();
+            for row in SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT {JOB_COLUMNS} FROM transcode_jobs
+                     WHERE media_file_id IN ({marks}) AND state IN {OPEN_STATES}"
+                ),
+                &args,
+            )
+            .await?
+            {
+                found.push(row_to_job(&row)?);
+            }
+        }
+        Ok(found)
     }
 
     async fn list(
@@ -364,6 +429,16 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         started_at: row.opt_timestamp("started_at")?,
         updated_at: row.timestamp("updated_at")?,
         finished_at: row.opt_timestamp("finished_at")?,
+        // A token this build does not write reads as no choice.
+        original: row
+            .opt_text("original_choice")?
+            .as_deref()
+            .and_then(TranscodeOriginal::from_stored),
+        started_by: row
+            .opt_text("started_by")?
+            .as_deref()
+            .and_then(JobTriggerSource::parse),
+        started_by_ref_id: row.opt_text("started_by_ref_id")?,
         id,
     })
 }

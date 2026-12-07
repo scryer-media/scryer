@@ -5104,3 +5104,20 @@ kind = "sql"
 file = "postgres/migrations/0403_transcode_ssh_host_probes.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 420
+description = "transcode job rule choice"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0420_transcode_job_rule_choice.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0420_transcode_job_rule_choice.sql"
+engine = "postgres"
+scope = "all"
