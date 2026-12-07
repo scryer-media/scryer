@@ -1226,6 +1226,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         },
         DownloadQueueItem {
             supports_pause: true,
@@ -1270,6 +1271,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         },
         DownloadQueueItem {
             supports_pause: true,
@@ -1314,6 +1316,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         },
     ];
 

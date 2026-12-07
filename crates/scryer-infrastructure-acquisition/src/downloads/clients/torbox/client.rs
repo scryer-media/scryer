@@ -2656,6 +2656,7 @@ fn remote_queue_item(
         },
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

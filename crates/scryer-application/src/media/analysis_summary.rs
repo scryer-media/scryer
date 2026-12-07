@@ -333,6 +333,7 @@ mod tests {
         let signals = |dolby_vision, hdr10plus, hdr10, hlg| HdrCapabilities {
             dolby_vision,
             hdr10plus,
+            hdr10plus_examined: true,
             hdr10,
             hlg,
             pq: Some(true),

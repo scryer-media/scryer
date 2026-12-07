@@ -28,6 +28,7 @@ fn base_completed_import_result(
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     }
 }
 fn facet_for_completed_download(completed: &CompletedDownload) -> Option<MediaFacet> {
@@ -116,6 +117,9 @@ async fn import_series_download(
     let mut last_rejection_skip_reason: Option<ImportSkipReason> = None;
     let mut last_skipped_message: Option<String> = None;
     let mut last_skipped_skip_reason: Option<ImportSkipReason> = None;
+    // Set when a member was held because it is shorter than its container
+    // declares, with that container's declared extent.
+    let mut truncation_hold: Option<Option<scryer_media_types::DeclaredExtent>> = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
     let mut imported_placements: Vec<scryer_domain::ImportFilePlacement> = Vec::new();
     let mut imported_upgrade = false;
@@ -224,12 +228,19 @@ async fn import_series_download(
             }
             Ok(EpisodeImportOutcome::Skipped {
                 message,
+                reason_code,
                 skip_reason,
                 episode_ids,
                 already_present_destination,
                 refused,
+                declared_extent,
                 ..
             }) => {
+                if reason_code.as_deref()
+                    == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+                {
+                    truncation_hold = Some(declared_extent);
+                }
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
                     subtitle_deliveries.push((
@@ -325,6 +336,16 @@ async fn import_series_download(
         last_skipped_message,
     );
 
+    // A download with a member held because it is truncated names that hold,
+    // even when other members imported, so the queue can show it with the
+    // container's declared extent.
+    let (reason_code, declared_extent) = match truncation_hold {
+        Some(declared_extent) => (
+            Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
+            declared_extent,
+        ),
+        None => (None, None),
+    };
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,
@@ -346,9 +367,10 @@ async fn import_series_download(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
+        reason_code,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent,
     };
     let result_json = serde_json::to_string(&result).ok();
     let status = completed_import_status_for_result(&result, status);
@@ -407,6 +429,9 @@ enum EpisodeImportOutcome {
         /// per download: twelve members of a pack that all trip this must not
         /// write twelve identical blocklist rows. See [`DownloadBlocklistLedger`].
         blocklist_after_import: Option<crate::import_decide::BlocklistDirective>,
+        /// Set when an operator imported the file although it is shorter
+        /// than its container declares.
+        container_truncation: Option<crate::post_download_gate::ContainerTruncation>,
     },
     Skipped {
         message: String,
@@ -422,6 +447,9 @@ enum EpisodeImportOutcome {
         /// library. Reported, like `blocklist_after_import`, so a pack writes
         /// one row.
         blocklist: Option<crate::import_decide::BlocklistDirective>,
+        /// The container's declared extent when the file was held because it
+        /// is shorter than its container declares.
+        declared_extent: Option<scryer_media_types::DeclaredExtent>,
     },
     Ignored {
         message: String,
@@ -515,6 +543,7 @@ impl DownloadBlocklistLedger {
                 recycle_reason: rejection.recycle_reason,
                 skip_reason: rejection.skip_reason.clone(),
                 blocking_rule_codes: rejection.blocking_rule_codes.clone(),
+                declared_extent: None,
             });
         }
     }
@@ -1682,6 +1711,7 @@ async fn import_single_episode_file(
                     recycle_reason: reason_code,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![(*reason_code).to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some((*reason_code).to_string()),
@@ -1762,6 +1792,7 @@ async fn import_single_episode_file(
                     recycle_reason: ANIME_NUMBERING_AMBIGUOUS_REASON,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some(ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()),
@@ -1797,6 +1828,7 @@ async fn import_single_episode_file(
                     recycle_reason: reason_code,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![reason_code.to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some(reason_code.to_string()),
@@ -1883,6 +1915,7 @@ async fn import_single_episode_file(
             skip_reason: Some(ImportSkipReason::UnparseableEpisode),
             episode_ids: Vec::new(),
             already_present_destination: None,
+            declared_extent: None,
         });
     };
     let target_episode_ids: Vec<String> = target_episodes
@@ -1923,6 +1956,7 @@ async fn import_single_episode_file(
                 recycle_reason: "episode_not_found_for_title",
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec!["episode_not_found_for_title".to_string()],
+                declared_extent: None,
             },
             // The file stays in the completed-download directory: leaving the
             // rest of the pack importable is Sonarr-compatible, and burning the
@@ -1968,6 +2002,7 @@ async fn import_single_episode_file(
                 recycle_reason: "episode_outside_grabbed_release",
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec!["episode_outside_grabbed_release".to_string()],
+                declared_extent: None,
             },
             disposition: crate::import_decide::RejectionDisposition::Hold,
             reason_code: Some("episode_outside_grabbed_release".to_string()),

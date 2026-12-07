@@ -419,6 +419,7 @@ async fn carry_out_import_rejection(
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     let result_json = serde_json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
@@ -1724,6 +1725,7 @@ async fn hold_replacement_for_manual_resolution(
     quality: Option<String>,
     code: &'static str,
     message: String,
+    declared_extent: Option<scryer_media_types::DeclaredExtent>,
     started_at: DateTime<Utc>,
 ) -> AppResult<ImportResult> {
     tracing::info!(
@@ -1768,9 +1770,13 @@ async fn hold_replacement_for_manual_resolution(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
+        // A truncated file's hold names its code, so the queue shows the
+        // hold with its facts rather than only the sentence.
+        reason_code: (code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+            .then(|| code.to_string()),
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent,
     };
     let result_json = serde_json::to_string(&result).ok();
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -1971,6 +1977,7 @@ async fn import_additional_movie_download(
                 parsed.quality.clone(),
                 rejection.recycle_reason,
                 rejection.message,
+                rejection.declared_extent,
                 started_at,
             )
             .await;
@@ -2060,6 +2067,7 @@ async fn import_additional_movie_download(
             parsed.quality.clone(),
             crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
             destination_other_profile_message(&dest_path),
+            None,
             started_at,
         )
         .await;
@@ -2159,6 +2167,7 @@ async fn import_additional_movie_download(
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
         let result_json = serde_json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2286,6 +2295,7 @@ async fn import_additional_movie_download(
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     let result_json = serde_json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
@@ -2444,6 +2454,7 @@ async fn import_movie_download(
             format!(
                 "This download holds {episode_files} episode files, not a movie. Automatic import is held; use Manual Import if it is the right content."
             ),
+            None,
             started_at,
         )
         .await;
@@ -2511,6 +2522,7 @@ async fn import_movie_download(
                     parsed.quality.clone(),
                     rejection.recycle_reason,
                     rejection.message.clone(),
+                    rejection.declared_extent,
                     started_at,
                 )
                 .await;
@@ -2530,6 +2542,7 @@ async fn import_movie_download(
                         "held for manual import because the file failed {}: {}",
                         rejection.recycle_reason, rejection.message
                     ),
+                    rejection.declared_extent,
                     started_at,
                 )
                 .await;
@@ -2582,6 +2595,7 @@ async fn import_movie_download(
                 reason_code: None,
                 needs_reconciliation: false,
                 source_cleanup_failed: false,
+                declared_extent: None,
             };
             let result_json = serde_json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2590,6 +2604,11 @@ async fn import_movie_download(
             return Ok(result);
         }
     };
+    // An operator's import of a truncated file proceeds; its result names it.
+    let container_truncation = prepared.accepted.container_truncation;
+    let truncation_reason =
+        container_truncation.map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE);
+    let truncation_extent = container_truncation.and_then(|truncation| truncation.declared_extent);
 
     let ext =
         import_video_destination_extension(&source_video, largest.content_qualified).to_string();
@@ -2626,6 +2645,7 @@ async fn import_movie_download(
             prepared.parsed.quality.clone(),
             crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
             destination_other_profile_message(&dest_path),
+            None,
             started_at,
         )
         .await;
@@ -2704,6 +2724,7 @@ async fn import_movie_download(
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
         let result_json = serde_json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2736,6 +2757,7 @@ async fn import_movie_download(
             prepared.parsed.quality.clone(),
             crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
             message,
+            None,
             started_at,
         )
         .await;
@@ -2983,9 +3005,10 @@ async fn import_movie_download(
                     completed_at: Utc::now(),
                     upgrade: true,
                     upgrade_previous_path: outcome.previous_path.clone(),
-                    reason_code: None,
+                    reason_code: truncation_reason.map(str::to_string),
                     needs_reconciliation: false,
                     source_cleanup_failed: false,
+                    declared_extent: truncation_extent,
                 };
                 tracing::info!(
                     title = %title.name,
@@ -3268,9 +3291,10 @@ async fn import_movie_download(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
+        reason_code: truncation_reason.map(str::to_string),
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: truncation_extent,
     };
     let result_json = serde_json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
@@ -3525,6 +3549,7 @@ async fn import_series_movie_download(
             parsed.quality.clone(),
             crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
             destination_other_profile_message(&dest_path),
+            None,
             started_at,
         )
         .await;
@@ -3597,6 +3622,7 @@ async fn import_series_movie_download(
                     parsed.quality.clone(),
                     rejection.recycle_reason,
                     rejection.message.clone(),
+                    rejection.declared_extent,
                     started_at,
                 )
                 .await;
@@ -3616,6 +3642,7 @@ async fn import_series_movie_download(
                         "held for manual import because the file failed {}: {}",
                         rejection.recycle_reason, rejection.message
                     ),
+                    rejection.declared_extent,
                     started_at,
                 )
                 .await;
@@ -3671,6 +3698,7 @@ async fn import_series_movie_download(
                 reason_code: None,
                 needs_reconciliation: false,
                 source_cleanup_failed: false,
+                declared_extent: None,
             };
             let result_json = serde_json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
@@ -3703,6 +3731,7 @@ async fn import_series_movie_download(
             prepared.parsed.quality.clone(),
             crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
             message,
+            None,
             started_at,
         )
         .await;
@@ -3993,6 +4022,7 @@ async fn import_series_movie_download(
                         reason_code: None,
                         needs_reconciliation: false,
                         source_cleanup_failed: false,
+                        declared_extent: None,
                     };
                     let result_json = serde_json::to_string(&result).ok();
                     app.update_import_status_and_notify(
@@ -4068,6 +4098,7 @@ async fn import_series_movie_download(
                         reason_code: None,
                         needs_reconciliation: false,
                         source_cleanup_failed: false,
+                        declared_extent: None,
                     };
                     let result_json = serde_json::to_string(&result).ok();
                     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -4312,6 +4343,7 @@ async fn import_series_movie_download(
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     let result_json = serde_json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)

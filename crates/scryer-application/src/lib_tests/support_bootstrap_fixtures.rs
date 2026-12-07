@@ -2147,6 +2147,7 @@ pub(super) fn queue_history_fixture_item(
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -2307,6 +2308,7 @@ pub(super) fn failed_history_item(
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

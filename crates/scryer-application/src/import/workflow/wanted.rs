@@ -58,6 +58,7 @@ fn destination_other_profile_outcome(
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         episode_ids: target_episode_ids.to_vec(),
         already_present_destination: None,
+        declared_extent: None,
     }
 }
 
@@ -229,6 +230,7 @@ async fn execute_resolved_episode_import(
                     recycle_reason: "additional_file_multi_episode",
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec!["additional_file_multi_episode".to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some("additional_file_multi_episode".to_string()),
@@ -333,6 +335,7 @@ async fn execute_resolved_episode_import(
                     prior.file.file_path.clone(),
                     prior.file.id.clone(),
                 )),
+                declared_extent: None,
             });
         }
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
@@ -407,6 +410,7 @@ async fn execute_resolved_episode_import(
                     &dest_path,
                 )
                 .await?,
+                declared_extent: None,
             });
         }
 
@@ -497,6 +501,7 @@ async fn execute_resolved_episode_import(
             previous_path: None,
             // An additional file never reaches the gate, so it never earns one.
             blocklist_after_import: None,
+            container_truncation: None,
         });
     }
     let existing_incumbents = existing_incumbents
@@ -606,6 +611,7 @@ async fn execute_resolved_episode_import(
                 &precheck_dest_path,
             )
             .await?,
+            declared_extent: None,
         });
     }
 
@@ -669,6 +675,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: Some(rejection.review_hold_skip_reason()),
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
+                    declared_extent: rejection.declared_extent,
                 });
             }
             // The probe refused the bytes outright. A corrupt container or a
@@ -710,6 +717,7 @@ async fn execute_resolved_episode_import(
             recycle_reason: super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE,
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
+            declared_extent: None,
         };
         let rejection = origin.held_rejection(rejection);
         return Ok(EpisodeImportOutcome::Rejected {
@@ -756,6 +764,7 @@ async fn execute_resolved_episode_import(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             episode_ids: target_episode_ids.clone(),
             already_present_destination: None,
+            declared_extent: None,
         });
     }
 
@@ -869,6 +878,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: covers_every_target
                         .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                    declared_extent: None,
                 });
             }
             tracing::info!(
@@ -895,6 +905,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: rejection.skip_reason,
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
+                    declared_extent: None,
                 });
             }
             return Ok(EpisodeImportOutcome::Rejected {
@@ -957,6 +968,7 @@ async fn execute_resolved_episode_import(
                 already_present_destination: covers_every_target
                     .contains(own.media_file.id.as_str())
                     .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                declared_extent: None,
             });
         }
         match crate::upgrade::superseded_source_identity(
@@ -999,6 +1011,7 @@ async fn execute_resolved_episode_import(
                         existing_file.file_path.clone(),
                         existing_file.id.clone(),
                     )),
+                    declared_extent: None,
                 });
             }
         }
@@ -1113,6 +1126,7 @@ async fn execute_resolved_episode_import(
                     size_bytes: Some(outcome.new_size_bytes),
                     previous_path: outcome.previous_path.clone(),
                     blocklist_after_import,
+                    container_truncation: prepared.accepted.container_truncation,
                 });
             }
             Ok(crate::upgrade::UpgradeResult::Rejected(rejection)) => {
@@ -1290,6 +1304,7 @@ async fn execute_resolved_episode_import(
         size_bytes: Some(file_result.size_bytes as i64),
         previous_path: None,
         blocklist_after_import,
+        container_truncation: prepared.accepted.container_truncation,
     })
 }
 /// Mark an existing acquisition-state row completed for a title scope.

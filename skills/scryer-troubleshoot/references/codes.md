@@ -122,6 +122,13 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
+  declares, so the import is held for review. `attentionDeclaredExtent`
+  gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a
+  pack, the row keeps this code while the other files import. Usually an
+  incomplete download or a cut-off copy: operator replaces the file or
+  fetches the release again. A manual import of the file imports it as it
+  is; that file's result carries the same code and extent as a warning.
 
 Nothing was removed in any of these cases. Destination is the source's own file and
 that is recorded: import completes on that file, client entry later removed

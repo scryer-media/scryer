@@ -409,10 +409,15 @@ impl DownloadQueueSnapshotCache {
     pub async fn stage_import_record(
         &self,
         record: &scryer_domain::ImportRecord,
-        error_code: Option<scryer_domain::ImportErrorCode>,
-        error_message: Option<String>,
-        reason_code: Option<String>,
+        overlay: crate::integration::workflow::ImportRecordResultOverlay,
     ) {
+        let crate::integration::workflow::ImportRecordResultOverlay {
+            error_code,
+            error_message,
+            reason_code,
+            declared_extent,
+            ..
+        } = overlay;
         let mut pending = self.pending.lock().await;
         if pending.is_none() {
             let (items, positions) =
@@ -435,13 +440,13 @@ impl DownloadQueueSnapshotCache {
             return;
         };
 
-        if item
-            .attention_reason_code
-            .as_deref()
-            .is_some_and(|code| code.starts_with("IMPORT_"))
-        {
+        if item.attention_reason_code.as_deref().is_some_and(|code| {
+            code.starts_with("IMPORT_")
+                || code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+        }) {
             item.attention_reason = None;
             item.attention_reason_code = None;
+            item.attention_declared_extent = None;
         }
         item.import_status = Some(record.status);
         item.import_type = Some(record.import_type);
@@ -454,6 +459,7 @@ impl DownloadQueueSnapshotCache {
                     .map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
                     .unwrap_or_else(|| "IMPORT_FAILED".to_string())
             }));
+            item.attention_declared_extent = declared_extent;
         }
         item.import_transfer_phase = record.import_transfer_phase;
         item.import_transfer_bytes = record.import_transfer_bytes;
@@ -711,6 +717,7 @@ mod download_queue_snapshot_cache_tests {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -787,7 +794,7 @@ mod download_queue_snapshot_cache_tests {
             updated_at: "2026-08-27T01:48:38Z".to_string(),
         };
 
-        cache.stage_import_record(&record, None, None, None).await;
+        cache.stage_import_record(&record, Default::default()).await;
         cache.commit_pending().await;
 
         let snapshot = cache.snapshot().await;

@@ -241,6 +241,7 @@ impl RaceHarness {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         };
         let completed = CompletedDownload {
             client_job_protocol: None,

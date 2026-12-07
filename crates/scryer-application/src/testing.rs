@@ -125,6 +125,7 @@ pub async fn execute_upgrade_for_test_in_profile_slot(
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         }),
         rescore_changes: Vec::new(),
         source_snapshot: import_source_snapshot_for_test(source_path)?,

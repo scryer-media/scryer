@@ -802,6 +802,7 @@ pub(crate) fn admission_rejection_to_import(
         recycle_reason,
         skip_reason: Some(skip_reason),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -816,6 +817,7 @@ pub(crate) fn missing_incumbent_rejection(scope_label: &str) -> ImportedFileReje
         recycle_reason: "policy_mismatch",
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -832,6 +834,7 @@ pub(crate) fn identical_incumbent_rejection(
         recycle_reason: "already_imported",
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -849,6 +852,7 @@ pub(crate) fn placed_by_this_download_rejection(
         recycle_reason: crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -889,6 +893,7 @@ mod tests {
             recycle_reason: "language_mismatch",
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
+            declared_extent: None,
         }
     }
 

@@ -200,6 +200,7 @@ mod tests {
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -1566,6 +1567,53 @@ mod tests {
             Some("/downloads/Harbor.Pals.S01E02.mkv")
         );
         assert_eq!(overlay.title_id.as_deref(), Some("title-1"));
+    }
+
+    /// A download held because a file is shorter than its container declares
+    /// shows that hold's code and the declared extent on its queue row, from
+    /// an automatic or a manual import record alike.
+    #[test]
+    fn a_truncated_container_hold_reaches_the_queue_row_with_its_extent() {
+        let code = crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED;
+        let extent = r#"{"structure":"matroska_segment","declared_end":5000,"file_length":4992}"#;
+        let mut automatic = manual_import_record(
+            "job-truncated-auto",
+            ImportStatus::Skipped,
+            &format!(
+                r#"{{"import_id":"import-auto","decision":"skipped","source_path":"/downloads/Short.Container.2024.mkv","episode_ids":[],"error_message":"held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        automatic.import_type = ImportType::MovieDownload;
+        // A pack whose other members imported still names the held one.
+        let mut mixed_pack = manual_import_record(
+            "job-truncated-pack",
+            ImportStatus::Completed,
+            &format!(
+                r#"{{"import_id":"import-pack","decision":"imported","source_path":"/downloads/Harbor.Pals.S01","episode_ids":["episode-1","episode-2"],"error_message":"1 imported, 1 skipped: held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        mixed_pack.import_type = ImportType::SeriesDownload;
+        let manual = manual_import_record(
+            "job-truncated-manual",
+            ImportStatus::Failed,
+            &format!(
+                r#"{{"import_id":"import-2","client_type":"weaver","download_client_item_id":"job-truncated-manual","title_id":"title-1","status":"failed","error_code":null,"error_message":null,"file_results":[{{"file_path":"/downloads/Short.Container.2024.mkv","success":false,"skipped":false,"dest_path":null,"error_code":"policy_mismatch","error_message":"held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent}}}],"completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        let expected = scryer_media_types::DeclaredExtent {
+            structure: scryer_media_types::ExtentStructure::MatroskaSegment,
+            declared_end: 5000,
+            file_length: 4992,
+        };
+        for record in [automatic, mixed_pack, manual] {
+            let overlay = import_record_result_overlay(&record);
+            assert_eq!(overlay.reason_code.as_deref(), Some(code), "{}", record.id);
+            assert_eq!(overlay.declared_extent, Some(expected), "{}", record.id);
+            let mut queue_item = item(&record.source_ref, DownloadQueueState::Completed);
+            apply_import_record_to_queue_item(&mut queue_item, &record);
+            assert_eq!(queue_item.attention_reason_code.as_deref(), Some(code));
+            assert_eq!(queue_item.attention_declared_extent, Some(expected));
+        }
     }
 
     #[test]

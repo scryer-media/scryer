@@ -377,12 +377,11 @@ impl AppUseCase {
                 return;
             }
         };
-        let (error_code, error_message, reason_code) =
-            crate::integration::workflow::import_record_error_overlay(&record);
+        let overlay = crate::integration::workflow::import_record_result_overlay(&record);
         self.runtime
             .acquisition
             .download_queue_snapshot
-            .stage_import_record(&record, error_code, error_message, reason_code)
+            .stage_import_record(&record, overlay)
             .await;
     }
 

@@ -102,6 +102,40 @@ test("media queue refusals translate the code and suppress duplicated server pro
   );
 });
 
+test("a truncated-container hold names its structure and sizes", () => {
+  const item = queueItem({
+    attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+    attentionDeclaredExtent: {
+      structure: "MATROSKA_SEGMENT",
+      declaredEnd: 5000,
+      fileLength: 4992,
+      missingBytes: 8,
+    },
+  });
+  const t = (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}${JSON.stringify(values)}` : key;
+  const detail = downloadQueue.buildQueueStatusDetail(item, t);
+  assert.ok(
+    detail.startsWith("error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL"),
+    detail,
+  );
+  assert.ok(detail.includes("media.extentStructure.matroskaSegment"), detail);
+  assert.ok(!detail.includes("changed server wording"), detail);
+
+  // Without the extent, the code's own sentence still replaces the prose.
+  const bare = queueItem({
+    attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",
+    attentionReason: "changed server wording",
+  });
+  assert.ok(
+    downloadQueue
+      .buildQueueStatusDetail(bare, t)
+      .startsWith("error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED"),
+  );
+});
+
 test("TorBox queue reasons translate the code instead of the client's status lines", () => {
   const item = queueItem({
     clientType: "torbox",

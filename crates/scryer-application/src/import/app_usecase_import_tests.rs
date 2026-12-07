@@ -1349,6 +1349,7 @@ fn rescore_from_mediainfo_updates_quality_when_parsed_quality_is_missing() {
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let (rescored, changes) =
@@ -1392,6 +1393,7 @@ async fn post_download_score_uses_rescored_quality_and_records_downgrade_audit()
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let (result, announced_score) = {
@@ -1491,6 +1493,7 @@ async fn post_download_score_preserves_prepared_rescore_changes_when_parsed_alre
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
     let (prepared_parsed, first_pass_changes) =
         crate::post_download_gate::rescore_from_mediainfo(&parsed, &acceptance);
@@ -1569,6 +1572,7 @@ score_entry["dv_profile_bonus"] := 123 if {
         scan_error: None,
         rule_file_doc: Some(test_rule_file_doc(Some(8), Some(1))),
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let result = {
@@ -1615,6 +1619,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
     let (rescored, _) = crate::post_download_gate::rescore_from_mediainfo(&parsed, &acceptance);
 
@@ -3042,6 +3047,8 @@ fn completed_manual_import_record_for(
             dest_path: Some("/library/movie.mkv".to_string()),
             error_code: None,
             error_message: None,
+            declared_extent: None,
+            reason_code: None,
         }],
         completed_at: chrono::Utc::now(),
     };

@@ -176,6 +176,8 @@ export type DownloadQueueItem = {
   lastUpdatedAt: string | null;
   attentionRequired: boolean;
   attentionReasonCode?: string | null;
+  /** The structure behind a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold. */
+  attentionDeclaredExtent?: MediaDeclaredExtent | null;
   attentionReason: string | null;
   passwordFailureCode?:
     "ARCHIVE_PASSWORD_REQUIRED" | "ARCHIVE_PASSWORD_OR_CORRUPTION" | null;
@@ -265,4 +267,23 @@ export type DownloadClientFilterOption = {
   clientId: string;
   clientName: string;
   clientType: string;
+};
+
+/** The container structure behind a declared extent. */
+export type MediaExtentStructure =
+  | "MATROSKA_SEGMENT"
+  | "MATROSKA_SEEK_ENTRY"
+  | "MP4_TOP_LEVEL_BOX"
+  | "MP4_SAMPLE_TABLE"
+  | "RIFF_SIZE"
+  | "AVI_MOVI"
+  | "AVI_INDEX"
+  | "UNKNOWN";
+
+/** A container structure that declares the file reaches further than it does. */
+export type MediaDeclaredExtent = {
+  structure: MediaExtentStructure;
+  declaredEnd: number;
+  fileLength: number;
+  missingBytes: number;
 };
