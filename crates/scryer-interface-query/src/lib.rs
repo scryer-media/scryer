@@ -4018,10 +4018,13 @@ struct DashboardIndexerStatsPayload {
     /// Indexer display name.
     indexer_name: String,
     /// Number of queries in the last 24 hours.
+    #[graphql(name = "queriesLast24H")]
     queries_last_24h: i32,
     /// Number of failed queries in the last 24 hours.
+    #[graphql(name = "failedLast24H")]
     failed_last_24h: i32,
     /// Number of grabs in the last 24 hours.
+    #[graphql(name = "grabsLast24H")]
     grabs_last_24h: i32,
     /// Current API usage reported by the indexer, when available.
     api_current: Option<i32>,

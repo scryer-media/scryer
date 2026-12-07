@@ -366,6 +366,7 @@ pub struct DeleteMyPasskeyPayload {
 
 /// Non-secret summary of an OAuth grant.
 #[derive(SimpleObject, Clone)]
+#[graphql(name = "OauthConnectedAppPayload")]
 pub struct OAuthConnectedAppPayload {
     /// Grant ID used to revoke this authorization.
     pub grant_id: ID,
@@ -384,10 +385,13 @@ pub struct OAuthConnectedAppPayload {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum ApiKeyExpiryPresetValue {
     /// Expires in 30 days.
+    #[graphql(name = "DAYS_30")]
     Days30,
     /// Expires in 90 days.
+    #[graphql(name = "DAYS_90")]
     Days90,
     /// Expires in one year.
+    #[graphql(name = "DAYS_365")]
     Days365,
     /// Does not expire automatically.
     Never,

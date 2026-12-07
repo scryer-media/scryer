@@ -7,8 +7,8 @@ use scryer_interface_media::types::{Long, ScheduleWeekdayValue};
 /// A GraphQL enum mirroring a domain enum, converted both ways.
 macro_rules! mirrored_enum {
     ($(#[$meta:meta])* $name:ident => $domain:ident { $($(#[$vmeta:meta])* $variant:ident),+ $(,)? }) => {
-        $(#[$meta])*
         #[derive(Enum, Copy, Clone, Eq, PartialEq)]
+        $(#[$meta])*
         #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
         pub enum $name {
             $($(#[$vmeta])* $variant),+
@@ -66,6 +66,7 @@ mirrored_enum!(
     /// The video format an encode produces.
     TranscodeVideoFormatValue => TranscodeVideoFormat {
         /// AV1.
+        #[graphql(name = "AV_1")]
         Av1,
         /// HEVC (H.265). Remote workers only.
         Hevc,
@@ -169,6 +170,7 @@ mirrored_enum!(
         /// The source's channels.
         SameAsSource,
         /// At most 5.1.
+        #[graphql(name = "SURROUND_51")]
         Surround51,
     }
 );
@@ -192,6 +194,7 @@ mirrored_enum!(
 );
 mirrored_enum!(
     /// What rav1e tunes for.
+    #[graphql(name = "Rav1ETuneValue")]
     Rav1eTuneValue => Rav1eTune {
         /// Measured fidelity.
         Psnr,
@@ -281,7 +284,7 @@ impl From<domain::FfmpegVideoSettings> for FfmpegVideoSettings {
 
 /// rav1e's settings for an Expert in-Scryer profile.
 #[derive(InputObject, SimpleObject, Clone, Default)]
-#[graphql(input_name = "Rav1eSettingsInput")]
+#[graphql(name = "Rav1ESettings", input_name = "Rav1eSettingsInput")]
 pub struct Rav1eSettings {
     /// rav1e speed, 0 to 10.
     pub speed: Option<u8>,
@@ -412,6 +415,7 @@ pub struct TranscodeVideoInput {
     /// Expert, remote worker only.
     ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert, in Scryer only.
+    #[graphql(name = "rav1E")]
     rav1e: Option<Rav1eSettings>,
 }
 
@@ -552,6 +556,7 @@ pub struct TranscodeVideoPayload {
     /// Expert ffmpeg settings.
     ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert rav1e settings.
+    #[graphql(name = "rav1E")]
     rav1e: Option<Rav1eSettings>,
 }
 
