@@ -12584,6 +12584,29 @@ const ko: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "루트 폴더 선택",
   "settings.ruleBuilderTagsPlaceholder": "태그 선택",
   "settings.ruleBuilderNoTags": "아직 만든 태그가 없습니다.",
+  "settings.ruleBuilderActionChoice": "옵션",
+  "settings.ruleBuilderActionChoicePlaceholder": "옵션 선택",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "이 작업의 옵션을 선택하세요.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "트랜스코딩 프로필 선택",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "아직 만든 트랜스코딩 프로필이 없습니다.",
+  "settings.lifecycleSequenceStepTranscodeKeep": "트랜스코딩하고 원본 유지",
+  "settings.lifecycleSequenceStepTranscodeReplace": "트랜스코딩하고 원본 교체",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "보류: 이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
+  "settings.refLifecycleFileTranscoded":
+    "Scryer의 트랜스코딩으로 이 파일을 만들었으면 참",
+  "settings.refLifecycleFileTranscodeProfile":
+    "이 파일을 만든 트랜스코딩 프로필 이름. 트랜스코딩되지 않은 파일에는 없음",
+  "settings.refLifecycleFileSource":
+    "이 파일을 만든 원본 파일의 정보. 트랜스코딩되지 않은 파일은 파일 자체",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files의 각 파일의 원본",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value의 각 파일의 원본",
   "settings.ruleBuilderOpIsTrue": "참임",
   "settings.ruleBuilderOpIsFalse": "거짓임",
   "settings.ruleBuilderOpEquals": "같음",
@@ -13889,6 +13912,19 @@ const ko: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "에피소드 모니터링 해제",
   "ruleOutput.lifecycle.delete_episode_files": "에피소드 파일 삭제",
   "ruleOutput.lifecycle.notify_episode": "에피소드 알림",
+  "ruleOutput.lifecycle.transcode": "트랜스코딩",
+  "ruleOutput.lifecycle.transcode.keep": "원본 유지",
+  "ruleOutput.lifecycle.transcode.replace": "원본 교체",
+  "ruleOutput.lifecycle.transcode_keep": "트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_replace": "트랜스코딩하고 원본 교체",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "시즌을 트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "시즌을 트랜스코딩하고 원본 교체",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "에피소드를 트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "에피소드를 트랜스코딩하고 원본 교체",
   "ruleSubject.lifecycle.title": "타이틀",
   "ruleSubject.lifecycle.season": "시즌",
   "ruleSubject.lifecycle.episode": "에피소드",

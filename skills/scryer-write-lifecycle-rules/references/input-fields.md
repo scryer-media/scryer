@@ -69,7 +69,13 @@ describe that quality profile's files only.
   `video_height`, `video_bit_depth`, `video_hdr_format`,
   `video_bitrate_kbps`, `audio_codec`, `audio_channels`,
   `audio_bitrate_kbps`, `audio_languages`, `subtitle_languages`,
-  `added_at`), `active_downloads`.
+  `added_at`, `transcoded`, `transcode_profile`, `source`),
+  `active_downloads`. `transcoded` is true for a file Scryer's transcoding
+  made, and `transcode_profile` names the profile that made it. `source`
+  (`quality`, `video_codec`, `video_height`, `video_bit_depth`,
+  `video_hdr_format`, `audio_codec`, `audio_channels`, `size_bytes`)
+  describes the file it was made from; for a file not transcoded it is the
+  file itself.
 - **Episodes and seasons:** `episode_count`, `episode_file_count`,
   `monitored_episode_count`, `policy_skipped_episode_count`,
   `episode_position_by_air_date`, `season_position_by_air_date`,

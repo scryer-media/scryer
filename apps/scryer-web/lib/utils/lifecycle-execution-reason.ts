@@ -64,6 +64,8 @@ export const LIFECYCLE_EXECUTION_REASON_KEYS: Readonly<Record<string, string>> =
     move_refused: "settings.lifecycleExecutionReason.moveRefused",
     quality_profile_gone:
       "settings.lifecycleExecutionReason.qualityProfileGone",
+    transcode_profile_unresolved:
+      "settings.lifecycleExecutionReason.transcodeProfileUnresolved",
   };
 
 /** A hold or state reason for display: translated when known, else as given. */

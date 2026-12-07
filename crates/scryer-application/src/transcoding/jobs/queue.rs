@@ -58,6 +58,69 @@ const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
 /// Bound on one read of the scratch volume's free space.
 const SCRATCH_SPACE_READ_TIMEOUT: StdDuration = StdDuration::from_secs(10);
 
+/// What queueing a rule's transcodes did, by media file id.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RuleTranscodeQueueing {
+    pub(crate) queued: Vec<String>,
+    /// Files that already had a job that has not ended.
+    pub(crate) already_open: Vec<String>,
+    /// Files the profile cannot plan for, with the refusal code.
+    pub(crate) refused: Vec<(String, &'static str)>,
+}
+
+fn new_transcode_job(
+    file: &crate::TitleMediaFile,
+    profile: &crate::transcode_profiles::TranscodeProfile,
+    plan: plan::TranscodePlan,
+    origin: &TranscodeJobOrigin,
+    now: DateTime<Utc>,
+) -> TranscodeJob {
+    TranscodeJob {
+        id: scryer_domain::Id::new().0,
+        media_file_id: file.id.clone(),
+        title_id: file.title_id.clone(),
+        episode_id: file.episode_id.clone(),
+        profile_id: profile.id.clone(),
+        profile_revision: profile.revision,
+        executor: TranscodeExecutorKind::RemoteWorker,
+        state: TranscodeJobState::Queued,
+        worker_id: None,
+        run: 0,
+        failed_runs: 0,
+        confirmed_segments: 0,
+        plan,
+        ledger: TranscodeLedger::default(),
+        source_path: file.file_path.clone(),
+        source_size: u64::try_from(file.size_bytes).unwrap_or(0),
+        output_path: None,
+        output_size: None,
+        output_blake3: None,
+        reason: None,
+        reason_facts: Vec::new(),
+        detail: None,
+        failure: None,
+        job_run_id: Some(scryer_domain::Id::new().0),
+        queued_by: origin.queued_by.clone(),
+        queued_at: now,
+        started_at: None,
+        updated_at: now,
+        finished_at: None,
+        original: origin.original,
+        started_by: Some(origin.trigger),
+        started_by_ref_id: origin.trigger_ref_id.clone(),
+    }
+}
+
+/// Who or what queues a job, and the original-file choice it carries.
+#[derive(Clone, Debug)]
+pub(crate) struct TranscodeJobOrigin {
+    pub(crate) queued_by: Option<String>,
+    pub(crate) original: Option<crate::transcode_profiles::TranscodeOriginal>,
+    pub(crate) trigger: JobTriggerSource,
+    /// The rule or quality profile that queued it.
+    pub(crate) trigger_ref_id: Option<String>,
+}
+
 /// The queue's shared state. Held by the services; see the module docs.
 #[derive(Default)]
 pub struct TranscodeQueue {
@@ -948,6 +1011,27 @@ impl AppUseCase {
         profile_id: &str,
     ) -> AppResult<TranscodeJob> {
         self.require_transcode_job_admin(actor).await?;
+        self.queue_transcode_job_from(
+            media_file_id,
+            profile_id,
+            TranscodeJobOrigin {
+                queued_by: Some(actor.id.clone()),
+                original: None,
+                trigger: JobTriggerSource::Manual,
+                trigger_ref_id: None,
+            },
+        )
+        .await
+    }
+
+    /// Queue a transcode for whatever `origin` names: a person, or a rule
+    /// with the original-file choice it decided. Callers check permission.
+    pub(crate) async fn queue_transcode_job_from(
+        &self,
+        media_file_id: &str,
+        profile_id: &str,
+        origin: TranscodeJobOrigin,
+    ) -> AppResult<TranscodeJob> {
         let file = self
             .services
             .library
@@ -991,38 +1075,7 @@ impl AppUseCase {
             produced_from,
             &keep_languages,
         )?;
-        let now = Utc::now();
-        let job = TranscodeJob {
-            id: scryer_domain::Id::new().0,
-            media_file_id: file.id.clone(),
-            title_id: file.title_id.clone(),
-            episode_id: file.episode_id.clone(),
-            profile_id: profile.id.clone(),
-            profile_revision: profile.revision,
-            executor: TranscodeExecutorKind::RemoteWorker,
-            state: TranscodeJobState::Queued,
-            worker_id: None,
-            run: 0,
-            failed_runs: 0,
-            confirmed_segments: 0,
-            plan,
-            ledger: TranscodeLedger::default(),
-            source_path: file.file_path.clone(),
-            source_size: u64::try_from(file.size_bytes).unwrap_or(0),
-            output_path: None,
-            output_size: None,
-            output_blake3: None,
-            reason: None,
-            reason_facts: Vec::new(),
-            detail: None,
-            failure: None,
-            job_run_id: Some(scryer_domain::Id::new().0),
-            queued_by: Some(actor.id.clone()),
-            queued_at: now,
-            started_at: None,
-            updated_at: now,
-            finished_at: None,
-        };
+        let job = new_transcode_job(&file, &profile, plan, &origin, Utc::now());
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -1052,8 +1105,8 @@ impl AppUseCase {
         match self
             .register_job_runs(vec![self.transcode_run_registration(
                 &job,
-                DomainEventActor::from(Some(actor.id.clone())),
-                JobTriggerSource::Manual,
+                DomainEventActor::from(origin.queued_by.clone()),
+                origin.trigger,
             )])
             .await
         {
@@ -1147,6 +1200,116 @@ impl AppUseCase {
         let has_more = jobs.len() > limit;
         jobs.truncate(limit);
         Ok(TranscodeJobList { jobs, has_more })
+    }
+
+    /// Queue one transcode per file with `profile` for a rule, under one
+    /// hold of the queue and one write transaction. A file that already has a
+    /// job that has not ended is left out, and so is one the profile cannot
+    /// plan for, with its refusal code; neither stops the others. Refused as
+    /// a whole with [`refusal::QUEUE_FULL`] when the new jobs do not fit.
+    pub(crate) async fn queue_rule_transcode_jobs(
+        &self,
+        files: &[crate::TitleMediaFile],
+        profile: &crate::transcode_profiles::TranscodeProfile,
+        origin: TranscodeJobOrigin,
+    ) -> AppResult<RuleTranscodeQueueing> {
+        let mut outcome = RuleTranscodeQueueing::default();
+        if files.is_empty() {
+            return Ok(outcome);
+        }
+        let keeps_user_languages = matches!(
+            profile.audio.as_ref().map(|audio| audio.languages),
+            Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser)
+        );
+        let mut keep_languages: HashMap<String, Vec<String>> = HashMap::new();
+        let now = Utc::now();
+        let mut jobs = Vec::with_capacity(files.len());
+        for file in files {
+            let languages = if keeps_user_languages {
+                if !keep_languages.contains_key(&file.title_id) {
+                    let languages = self.transcode_keep_languages(&file.title_id).await?;
+                    keep_languages.insert(file.title_id.clone(), languages);
+                }
+                keep_languages[&file.title_id].as_slice()
+            } else {
+                &[]
+            };
+            match plan::compose(profile, &file.analysis_details, languages) {
+                Ok(plan) => jobs.push(new_transcode_job(file, profile, plan, &origin, now)),
+                Err(error) => match error.validation_reason() {
+                    Some(reason) => outcome.refused.push((file.id.clone(), reason)),
+                    None => return Err(error),
+                },
+            }
+        }
+        if jobs.is_empty() {
+            return Ok(outcome);
+        }
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state.jobs.len() + jobs.len() > MAX_OPEN_JOBS {
+            return Err(AppError::validation_refused_with_facts(
+                refusal::QUEUE_FULL,
+                format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
+                vec![RefusalFact::new(
+                    refusal::MAX_OPEN_JOBS_FACT,
+                    MAX_OPEN_JOBS.to_string(),
+                )],
+            ));
+        }
+        let stored = self
+            .services
+            .config
+            .transcode_jobs
+            .insert_many_if_none_open(&jobs)
+            .await?;
+        let queued: Vec<TranscodeJob> = jobs
+            .into_iter()
+            .zip(stored)
+            .filter_map(|(job, stored)| {
+                if stored {
+                    Some(job)
+                } else {
+                    outcome.already_open.push(job.media_file_id);
+                    None
+                }
+            })
+            .collect();
+        if queued.is_empty() {
+            return Ok(outcome);
+        }
+        let registrations = queued
+            .iter()
+            .map(|job| {
+                self.transcode_run_registration(job, DomainEventActor::system(), origin.trigger)
+            })
+            .collect();
+        match self.register_job_runs(registrations).await {
+            Ok(handles) => {
+                let job_of_run: HashMap<&str, &str> = queued
+                    .iter()
+                    .filter_map(|job| Some((job.job_run_id.as_deref()?, job.id.as_str())))
+                    .collect();
+                for handle in handles {
+                    if let Some(job_id) = job_of_run.get(handle.id()) {
+                        state.runs.insert((*job_id).to_string(), handle);
+                    }
+                }
+            }
+            Err(error) => {
+                // The jobs are kept and run; only their activity is missing.
+                warn!(error = %error, "could not register rule transcode jobs' runs");
+            }
+        }
+        for job in queued {
+            info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job for a rule");
+            outcome.queued.push(job.media_file_id.clone());
+            state.insert(job);
+        }
+        drop(state);
+        queue.ring();
+        Ok(outcome)
     }
 
     fn transcode_run_registration(

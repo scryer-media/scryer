@@ -103,16 +103,22 @@ fn every_action_head_decodes_to_its_declared_type() {
             move_to_library: Some("Fixture Archive".to_string()),
             move_to_root: Some("/fixture/archive".to_string()),
             notify: Some("Fixture archived".to_string()),
+            transcode_keep: None,
+            transcode_replace: None,
         }
     );
     assert!(!actions.is_empty());
     assert!(actions.defines_destructive_action());
-    // A title decides through its bare heads only.
+    // A title decides through its bare heads only. A transcode is left out:
+    // one rule cannot keep and replace, and a delete or move supersedes it.
     assert_eq!(
         actions.heads(),
         LifecycleActionHead::ALL
             .into_iter()
-            .filter(|head| head.level() == crate::lifecycle::LifecycleSubjectKind::Title)
+            .filter(|head| {
+                head.level() == crate::lifecycle::LifecycleSubjectKind::Title
+                    && !head.is_transcode()
+            })
             .collect::<Vec<_>>()
     );
 }
@@ -316,6 +322,20 @@ fn conflicts_reach_across_levels_in_both_orders_and_deletes_combine_freely() {
     for mover in [H::MoveToLibrary, H::MoveToRoot] {
         for delete in deletes {
             refused.push((mover, delete));
+        }
+    }
+    // Keeping an original at one level and replacing it at another.
+    for keep in [
+        H::TranscodeKeep,
+        H::TranscodeSeasonKeep,
+        H::TranscodeEpisodeKeep,
+    ] {
+        for replace in [
+            H::TranscodeReplace,
+            H::TranscodeSeasonReplace,
+            H::TranscodeEpisodeReplace,
+        ] {
+            refused.push((keep, replace));
         }
     }
     for (a, b) in &refused {
@@ -1420,7 +1440,7 @@ fn each_season_and_episode_head_decides_only_at_its_own_level() {
         .into_iter()
         .filter(|head| head.level() != Level::Title)
         .collect();
-    assert_eq!(narrow.len(), 10);
+    assert_eq!(narrow.len(), 14);
     for head in narrow {
         let section = match head.level() {
             Level::Season => "season",
@@ -1659,6 +1679,8 @@ fn quality_profile_and_whole_title_actions_split_every_head_once() {
         move_to_library: Some("library-two".to_string()),
         move_to_root: Some("/media/root-two".to_string()),
         notify: Some("moved".to_string()),
+        transcode_keep: Some("Fixture Archive Encode".to_string()),
+        transcode_replace: None,
     };
     let mut per_profile = all.clone();
     per_profile.retain_per_quality_profile();
@@ -1687,6 +1709,7 @@ fn quality_profile_and_whole_title_actions_split_every_head_once() {
             LifecycleActionHead::Search,
             LifecycleActionHead::SetQualityProfile,
             LifecycleActionHead::FetchSubtitles,
+            LifecycleActionHead::TranscodeKeep,
         ]
     );
 }
@@ -1707,4 +1730,130 @@ fn quality_profile_document_serializes_after_the_library() {
     let body = "notify := \"kept\" if {\n  input.quality_profile.main\n  input.quality_profile.evaluation == \"title\"\n}\n";
     let validated = validate(&source(body));
     assert!(validated.valid, "{:?}", validated.errors);
+}
+
+// ── Transcode heads ─────────────────────────────────────────────────────────
+
+#[test]
+fn each_transcode_head_decides_its_profile_at_its_own_level() {
+    use crate::lifecycle::LifecycleSubjectKind as Level;
+    for head in LifecycleActionHead::ALL
+        .into_iter()
+        .filter(|head| head.is_transcode())
+    {
+        let read = match head.level() {
+            Level::Title => "input.facts.has_file",
+            Level::Season => "input.season.facts.has_file",
+            Level::Episode => "input.episode.facts.has_file",
+        };
+        let body = format!(
+            "{} := \"Fixture Archive Encode\" if {read}\n",
+            head.rule_name()
+        );
+        let validation = validate(&body);
+        assert!(validation.valid, "{body}: {:?}", validation.errors);
+        let scan = scan_lifecycle_action_heads(&source(&body), "fixture_rule").unwrap();
+        assert_eq!(scan.transcode_profiles.len(), 1, "{head:?}");
+        assert_eq!(scan.transcode_profiles[0].value, "Fixture Archive Encode");
+        assert_eq!(
+            scan.defines_destructive_action(),
+            head.base() == LifecycleActionHead::TranscodeReplace
+        );
+        let result = evaluate_against(&body, input_at(head.level()));
+        let actions = actions_of(&result);
+        assert_eq!(actions.heads(), vec![head.base()], "{head:?}");
+        let replace = head.base() == LifecycleActionHead::TranscodeReplace;
+        assert_eq!(
+            actions.transcode(),
+            Some(("Fixture Archive Encode", replace))
+        );
+        assert_eq!(actions.defines_destructive_action(), replace);
+        assert!(head.acts_per_quality_profile());
+    }
+}
+
+#[test]
+fn a_transcode_head_without_its_choice_is_refused_with_its_position() {
+    for name in ["transcode", "transcode_season", "transcode_episode"] {
+        let body = format!("{name} := \"Fixture Archive Encode\" if input.facts.has_file\n");
+        let scan = scan_lifecycle_action_heads(&source(&body), "fixture_rule").unwrap();
+        let error = scan
+            .errors
+            .iter()
+            .find(|error| error.code == diagnostic_codes::RULE_TRANSCODE_CHOICE_REQUIRED)
+            .unwrap_or_else(|| panic!("{name}: {:?}", scan.errors));
+        assert_eq!(error.rule, name);
+        assert_eq!((error.line, error.column), (3, 1));
+        // Refused, not also reported as an unused helper.
+        assert!(scan.warnings.is_empty(), "{:?}", scan.warnings);
+        assert!(!validate(&body).valid);
+    }
+}
+
+#[test]
+fn keep_and_replace_at_one_level_are_refused_at_the_later_head() {
+    let body = "transcode_season_keep := \"Fixture Archive Encode\" if input.season.facts.has_file\n\
+                transcode_season_replace := \"Fixture Archive Encode\" if input.season.facts.has_file\n";
+    let scan = scan_lifecycle_action_heads(&source(body), "fixture_rule").unwrap();
+    let errors: Vec<_> = scan
+        .errors
+        .iter()
+        .filter(|error| error.code == diagnostic_codes::RULE_TRANSCODE_KEEP_AND_REPLACE)
+        .collect();
+    assert_eq!(errors.len(), 1, "{:?}", scan.errors);
+    assert_eq!(errors[0].rule, "transcode_season_replace");
+    assert_eq!((errors[0].line, errors[0].column), (4, 1));
+    assert!(!validate(body).valid);
+
+    // Different levels are each a choice of their own; the conflict between
+    // them is decided per subject, not refused at save.
+    let body = "transcode_keep := \"Fixture Archive Encode\" if input.facts.has_file\n\
+                transcode_episode_replace := \"Fixture Archive Encode\" if input.episode.facts.has_file\n";
+    let scan = scan_lifecycle_action_heads(&source(body), "fixture_rule").unwrap();
+    assert!(scan.errors.is_empty(), "{:?}", scan.errors);
+    assert!(
+        LifecycleActionHead::TranscodeKeep.conflicts(LifecycleActionHead::TranscodeEpisodeReplace)
+    );
+}
+
+#[test]
+fn a_delete_or_move_decided_for_the_subject_supersedes_its_transcode() {
+    for other in [
+        "delete_files if input.facts.has_file",
+        "move_to_root := \"/fixture/archive\" if input.facts.has_file",
+    ] {
+        let body = format!(
+            "transcode_replace := \"Fixture Archive Encode\" if input.facts.has_file\n{other}\n"
+        );
+        let result = evaluate(&body);
+        let actions = actions_of(&result);
+        assert_eq!(actions.transcode(), None, "{other}");
+        assert!(
+            !actions
+                .heads()
+                .contains(&LifecycleActionHead::TranscodeReplace)
+        );
+    }
+}
+
+#[test]
+fn a_transcode_profile_must_be_a_non_empty_literal() {
+    let scan = scan_lifecycle_action_heads(
+        &source("transcode_keep := lower(\"X\") if input.facts.has_file\n"),
+        "fixture_rule",
+    )
+    .unwrap();
+    assert_eq!(
+        scan.errors[0].code,
+        diagnostic_codes::RULE_ACTION_VALUE_NOT_LITERAL
+    );
+    let scan = scan_lifecycle_action_heads(
+        &source("transcode_keep := \"  \" if input.facts.has_file\n"),
+        "fixture_rule",
+    )
+    .unwrap();
+    assert_eq!(
+        scan.errors[0].code,
+        diagnostic_codes::RULE_ACTION_VALUE_INVALID
+    );
 }

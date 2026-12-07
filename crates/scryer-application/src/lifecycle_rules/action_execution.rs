@@ -340,6 +340,9 @@ pub mod execution_reason {
     /// The quality profile the candidate was decided for is no longer one of
     /// the title's: it was removed or switched off since.
     pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
+    /// The transcode profile the rule names is not a configured profile now:
+    /// it was renamed or removed after the rule was saved.
+    pub const TRANSCODE_PROFILE_UNRESOLVED: &str = "transcode_profile_unresolved";
 
     /// Every code above.
     pub const ALL: &[&str] = &[
@@ -380,6 +383,7 @@ pub mod execution_reason {
         ACTION_NOT_DECLARED,
         MONITORING_CONFLICT,
         QUALITY_PROFILE_GONE,
+        TRANSCODE_PROFILE_UNRESOLVED,
     ];
 
     #[cfg(test)]
@@ -404,7 +408,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 37);
+            assert_eq!(ALL.len(), 38);
         }
     }
 }

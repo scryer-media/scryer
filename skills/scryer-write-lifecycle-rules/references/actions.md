@@ -23,11 +23,19 @@ included), `_episode` heads once per episode.
 | `add_tags`, `remove_tags` | | | tag list | Add or remove tags; a tag must be defined. |
 | `move_to_library` | | | library name | Move the title into another library of the same facet. |
 | `move_to_root` | | | root folder path | Move the title to another root folder of its library. |
+| `transcode_keep` | `transcode_season_keep` | `transcode_episode_keep` | transcode profile name | Queue a transcode of the subject's files; the original stays. |
+| `transcode_replace` | `transcode_season_replace` | `transcode_episode_replace` | transcode profile name | Queue a transcode of the subject's files; the original goes to the recycle bin once the transcode is placed. **Deletes.** |
 
-Names in `set_quality_profile`, `move_to_library` and `move_to_root` are
-checked when saving: `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`,
+A transcode head always names its choice: a bare `transcode` head is refused
+(`RULE_TRANSCODE_CHOICE_REQUIRED`). A file the profile already made at its
+current revision, or one with an open transcode job of that profile, is not
+queued again.
+
+Names in `set_quality_profile`, `move_to_library`, `move_to_root` and the
+transcode heads are checked when saving: `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`,
 `LIFECYCLE_MOVE_LIBRARY_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH`,
-`LIFECYCLE_MOVE_ROOT_NOT_FOUND`.
+`LIFECYCLE_MOVE_ROOT_NOT_FOUND`, `LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND`. A
+transcode profile name must match exactly.
 
 `reasons contains "code" if {…}` adds stable reason codes to a match; they
 show on previews and candidates.
@@ -38,21 +46,28 @@ One rule cannot apply these together to a title and any part of it:
 
 - a `monitor*` head with an `unmonitor*`, `delete*` or `delete_title` head;
 - `move_to_library` with `move_to_root` or any delete;
-- `move_to_root` with any delete.
+- `move_to_root` with any delete;
+- a `transcode*_keep` head with a `transcode*_replace` head
+  (`RULE_TRANSCODE_KEEP_AND_REPLACE` when both sit at one level).
 
 A candidate caught in such a pair is held (`actions_conflict`, and
 `actionsConflict` on the candidate names the other side) and runs nothing.
+A transcode is also held with `actions_conflict` when the file's quality
+profile, or another rule's open job, already transcodes it with the same
+profile and the other keep or replace choice. A delete or move decided for
+the same subject replaces its transcode: the transcode is dropped.
 
 ## Order and sequences
 
 Decided heads run in this order: add tags, remove tags, set quality profile,
-monitor, search, fetch subtitles, move to library, move to root, unmonitor,
-delete files, delete title, notify.
+monitor, search, fetch subtitles, move to library, move to root, transcode,
+unmonitor, delete files, delete title, notify.
 
 When a candidate opens, its decided heads are fixed as an ordered step
 sequence (`UNMONITOR`, `DELETE_FILES`, `CHANGE_QUALITY_PROFILE`, `SEARCH`,
 `ADD_TAGS`, `REMOVE_TAGS`, `DELETE_TITLE_AND_FILES`, `MONITOR`,
-`FETCH_SUBTITLES`, `MOVE_TO_LIBRARY`, `MOVE_TO_ROOT`). A `DELETE_FILES` step
+`FETCH_SUBTITLES`, `MOVE_TO_LIBRARY`, `MOVE_TO_ROOT`, `TRANSCODE_KEEP`,
+`TRANSCODE_REPLACE`). A `DELETE_FILES` step
 always follows an `UNMONITOR` step for the same subject. At execution the
 rule is evaluated again; a subject that no longer matches, or now decides
 different actions, is held rather than acted on with stale steps.

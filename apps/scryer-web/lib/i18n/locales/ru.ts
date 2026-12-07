@@ -5171,6 +5171,32 @@ const ru: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Выберите корневую папку",
   "settings.ruleBuilderTagsPlaceholder": "Выберите теги",
   "settings.ruleBuilderNoTags": "Теги ещё не созданы.",
+  "settings.ruleBuilderActionChoice": "Вариант",
+  "settings.ruleBuilderActionChoicePlaceholder": "Выберите вариант",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Выберите вариант для этого действия.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Выберите профиль перекодирования",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Профили перекодирования ещё не созданы.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Перекодировать с сохранением исходного",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Перекодировать с заменой исходного",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "Отложено: нет профиля перекодирования с именем, указанным в этом правиле.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Нет профиля перекодирования с именем, указанным в этом правиле.",
+  "settings.refLifecycleFileTranscoded":
+    "Истинно, если этот файл создан перекодированием в Scryer",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Имя профиля перекодирования, создавшего этот файл; отсутствует, если файл не перекодировался",
+  "settings.refLifecycleFileSource":
+    "Сведения о файле, из которого создан этот; для неперекодированного файла — сам файл",
+  "settings.refLifecycleSectionFileSource":
+    "— Источник каждого файла в input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— Источник каждого файла в input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "истинно",
   "settings.ruleBuilderOpIsFalse": "ложно",
   "settings.ruleBuilderOpEquals": "равно",
@@ -14367,6 +14393,21 @@ const ru: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "Отключить отслеживание эпизода",
   "ruleOutput.lifecycle.delete_episode_files": "Удалить файлы эпизода",
   "ruleOutput.lifecycle.notify_episode": "Уведомить об эпизоде",
+  "ruleOutput.lifecycle.transcode": "Перекодировать",
+  "ruleOutput.lifecycle.transcode.keep": "Сохранить исходный",
+  "ruleOutput.lifecycle.transcode.replace": "Заменить исходный",
+  "ruleOutput.lifecycle.transcode_keep":
+    "Перекодировать с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_replace":
+    "Перекодировать с заменой исходного",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Перекодировать сезон с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Перекодировать сезон с заменой исходного",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Перекодировать эпизод с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Перекодировать эпизод с заменой исходного",
   "ruleSubject.lifecycle.title": "Тайтл",
   "ruleSubject.lifecycle.season": "Сезон",
   "ruleSubject.lifecycle.episode": "Эпизод",

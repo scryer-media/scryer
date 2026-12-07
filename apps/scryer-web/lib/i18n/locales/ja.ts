@@ -12912,6 +12912,32 @@ const ja: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "ルートフォルダーを選択",
   "settings.ruleBuilderTagsPlaceholder": "タグを選択",
   "settings.ruleBuilderNoTags": "タグはまだ作成されていません。",
+  "settings.ruleBuilderActionChoice": "オプション",
+  "settings.ruleBuilderActionChoicePlaceholder": "オプションを選択",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "このアクションのオプションを選択してください。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "トランスコードプロファイルを選択",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "トランスコードプロファイルはまだ作成されていません。",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "トランスコードして元のファイルを残す",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "トランスコードして元のファイルを置き換える",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "保留: このルールが指定した名前のトランスコードプロファイルがありません。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "このルールが指定した名前のトランスコードプロファイルがありません。",
+  "settings.refLifecycleFileTranscoded":
+    "Scryer のトランスコードでこのファイルが作成された場合に true",
+  "settings.refLifecycleFileTranscodeProfile":
+    "このファイルを作成したトランスコードプロファイルの名前。トランスコードされていないファイルにはありません",
+  "settings.refLifecycleFileSource":
+    "このファイルの作成元ファイルの情報。トランスコードされていないファイルではそのファイル自体",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files の各ファイルの作成元",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value の各ファイルの作成元",
   "settings.ruleBuilderOpIsTrue": "true である",
   "settings.ruleBuilderOpIsFalse": "false である",
   "settings.ruleBuilderOpEquals": "等しい",
@@ -14247,6 +14273,20 @@ const ja: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "エピソードのモニタリングを解除",
   "ruleOutput.lifecycle.delete_episode_files": "エピソードのファイルを削除",
   "ruleOutput.lifecycle.notify_episode": "エピソードについて通知",
+  "ruleOutput.lifecycle.transcode": "トランスコード",
+  "ruleOutput.lifecycle.transcode.keep": "元のファイルを残す",
+  "ruleOutput.lifecycle.transcode.replace": "元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_keep": "トランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_replace":
+    "トランスコードして元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "シーズンをトランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "シーズンをトランスコードして元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "エピソードをトランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "エピソードをトランスコードして元のファイルを置き換える",
   "ruleSubject.lifecycle.title": "タイトル",
   "ruleSubject.lifecycle.season": "シーズン",
   "ruleSubject.lifecycle.episode": "エピソード",

@@ -8481,6 +8481,32 @@ const cs: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Vyberte kořenovou složku",
   "settings.ruleBuilderTagsPlaceholder": "Vyberte štítky",
   "settings.ruleBuilderNoTags": "Zatím nejsou vytvořeny žádné štítky.",
+  "settings.ruleBuilderActionChoice": "Možnost",
+  "settings.ruleBuilderActionChoicePlaceholder": "Vyberte možnost",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Vyberte možnost pro tuto akci.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Vyberte profil překódování",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Zatím nejsou vytvořeny žádné profily překódování.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Překódovat a ponechat původní",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Překódovat a nahradit původní",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "Pozdrženo: žádný profil překódování nemá název, který toto pravidlo uvádí.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Žádný profil překódování nemá název, který toto pravidlo uvádí.",
+  "settings.refLifecycleFileTranscoded":
+    "Pravda, pokud tento soubor vytvořilo překódování ve Scryeru",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Název profilu překódování, který tento soubor vytvořil; chybí, pokud soubor nebyl překódován",
+  "settings.refLifecycleFileSource":
+    "Údaje o souboru, ze kterého byl tento vytvořen; u souboru, který nebyl překódován, jde o soubor samotný",
+  "settings.refLifecycleSectionFileSource":
+    "— Zdroj každého souboru v input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— Zdroj každého souboru v input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "je pravda",
   "settings.ruleBuilderOpIsFalse": "není pravda",
   "settings.ruleBuilderOpEquals": "se rovná",
@@ -14015,6 +14041,19 @@ const cs: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "Zrušit sledování epizody",
   "ruleOutput.lifecycle.delete_episode_files": "Smazat soubory epizody",
   "ruleOutput.lifecycle.notify_episode": "Upozornit na epizodu",
+  "ruleOutput.lifecycle.transcode": "Překódovat",
+  "ruleOutput.lifecycle.transcode.keep": "Ponechat původní",
+  "ruleOutput.lifecycle.transcode.replace": "Nahradit původní",
+  "ruleOutput.lifecycle.transcode_keep": "Překódovat a ponechat původní",
+  "ruleOutput.lifecycle.transcode_replace": "Překódovat a nahradit původní",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Překódovat řadu a ponechat původní",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Překódovat řadu a nahradit původní",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Překódovat epizodu a ponechat původní",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Překódovat epizodu a nahradit původní",
   "ruleSubject.lifecycle.title": "Titul",
   "ruleSubject.lifecycle.season": "Řada",
   "ruleSubject.lifecycle.episode": "Epizoda",

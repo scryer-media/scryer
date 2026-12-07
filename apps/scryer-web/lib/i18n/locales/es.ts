@@ -13144,6 +13144,32 @@ const es: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Elige una carpeta raíz",
   "settings.ruleBuilderTagsPlaceholder": "Elige etiquetas",
   "settings.ruleBuilderNoTags": "Aún no se ha creado ninguna etiqueta.",
+  "settings.ruleBuilderActionChoice": "Opción",
+  "settings.ruleBuilderActionChoicePlaceholder": "Elige una opción",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Elige una opción para esta acción.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Elige un perfil de transcodificación",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Aún no se ha creado ningún perfil de transcodificación.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Transcodificar conservando el original",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Transcodificar reemplazando el original",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "En espera: ningún perfil de transcodificación tiene el nombre que indica esta regla.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Ningún perfil de transcodificación tiene el nombre que indica esta regla.",
+  "settings.refLifecycleFileTranscoded":
+    "Verdadero cuando la transcodificación de Scryer creó este archivo",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Nombre del perfil de transcodificación que creó este archivo; ausente si el archivo no se transcodificó",
+  "settings.refLifecycleFileSource":
+    "Datos del archivo a partir del cual se creó este; para un archivo no transcodificado, el propio archivo",
+  "settings.refLifecycleSectionFileSource":
+    "— El origen de cada archivo en input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— El origen de cada archivo en input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "es verdadero",
   "settings.ruleBuilderOpIsFalse": "es falso",
   "settings.ruleBuilderOpEquals": "es igual a",
@@ -14503,6 +14529,21 @@ const es: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "Dejar de monitorizar el episodio",
   "ruleOutput.lifecycle.delete_episode_files": "Eliminar archivos del episodio",
   "ruleOutput.lifecycle.notify_episode": "Notificar sobre el episodio",
+  "ruleOutput.lifecycle.transcode": "Transcodificar",
+  "ruleOutput.lifecycle.transcode.keep": "Conservar el original",
+  "ruleOutput.lifecycle.transcode.replace": "Reemplazar el original",
+  "ruleOutput.lifecycle.transcode_keep":
+    "Transcodificar conservando el original",
+  "ruleOutput.lifecycle.transcode_replace":
+    "Transcodificar reemplazando el original",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Transcodificar la temporada conservando el original",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Transcodificar la temporada reemplazando el original",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Transcodificar el episodio conservando el original",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Transcodificar el episodio reemplazando el original",
   "ruleSubject.lifecycle.title": "Título",
   "ruleSubject.lifecycle.season": "Temporada",
   "ruleSubject.lifecycle.episode": "Episodio",

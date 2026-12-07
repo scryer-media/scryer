@@ -57,6 +57,10 @@ pub struct LifecycleDeclaredActions {
     /// Every message written for `notify`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notifications: Vec<String>,
+    /// Every transcode profile name written for a transcode head, keep or
+    /// replace, at any level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transcode_profiles: Vec<String>,
 }
 
 impl LifecycleDeclaredActions {
@@ -89,6 +93,7 @@ impl LifecycleDeclaredActions {
             libraries: distinct(&scan.libraries),
             roots: distinct(&scan.roots),
             notifications: distinct(&scan.notifications),
+            transcode_profiles: distinct(&scan.transcode_profiles),
         }
     }
 
@@ -104,6 +109,7 @@ impl LifecycleDeclaredActions {
             libraries: Vec::new(),
             roots: Vec::new(),
             notifications: Vec::new(),
+            transcode_profiles: Vec::new(),
         }
     }
 
@@ -208,7 +214,10 @@ pub const fn playback_hold_class(head: LifecycleActionHead) -> LifecyclePlayback
         | Head::MoveToLibrary
         | Head::MoveToRoot
         | Head::SetQualityProfile
-        | Head::Search => Class::Held,
+        | Head::Search
+        | Head::TranscodeReplace
+        | Head::TranscodeSeasonReplace
+        | Head::TranscodeEpisodeReplace => Class::Held,
         Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
             Class::HeldWhenItMonitorsThePlayingEpisode
         }
@@ -222,7 +231,10 @@ pub const fn playback_hold_class(head: LifecycleActionHead) -> LifecyclePlayback
         | Head::FetchEpisodeSubtitles
         | Head::Notify
         | Head::NotifySeason
-        | Head::NotifyEpisode => Class::NotHeld,
+        | Head::NotifyEpisode
+        | Head::TranscodeKeep
+        | Head::TranscodeSeasonKeep
+        | Head::TranscodeEpisodeKeep => Class::NotHeld,
     }
 }
 
@@ -242,6 +254,8 @@ pub const fn step_head(kind: LifecycleActionStepKind) -> LifecycleActionHead {
         Step::FetchSubtitles => Head::FetchSubtitles,
         Step::MoveToLibrary => Head::MoveToLibrary,
         Step::MoveToRoot => Head::MoveToRoot,
+        Step::TranscodeKeep => Head::TranscodeKeep,
+        Step::TranscodeReplace => Head::TranscodeReplace,
     }
 }
 
@@ -277,8 +291,8 @@ struct OrderedAction {
 /// that order is written.
 ///
 /// Steps run in a fixed order: add tags, remove tags, set quality profile,
-/// monitor, search, fetch subtitles, move, unmonitor, delete files, delete
-/// title, and the notification last. Deleting files unmonitors the subject
+/// monitor, search, fetch subtitles, move, transcode, unmonitor, delete
+/// files, delete title, and the notification last. Deleting files unmonitors the subject
 /// first. Deleting the title removes its files with it, so a subject that is
 /// also told to delete files gets the title deletion alone.
 fn actions_in_execution_order(actions: &LifecycleActions) -> Vec<OrderedAction> {
@@ -317,6 +331,16 @@ fn actions_in_execution_order(actions: &LifecycleActions) -> Vec<OrderedAction> 
             actions.move_to_root.is_some(),
             Head::MoveToRoot,
             Some(Step::MoveToRoot),
+        ),
+        (
+            actions.transcode_keep.is_some(),
+            Head::TranscodeKeep,
+            Some(Step::TranscodeKeep),
+        ),
+        (
+            actions.transcode_replace.is_some(),
+            Head::TranscodeReplace,
+            Some(Step::TranscodeReplace),
         ),
         (
             actions.unmonitor || delete_files,
@@ -455,6 +479,12 @@ pub fn build_declared_action_sequence(
             LifecycleActionStepKind::MoveToRoot => LifecycleActionStepParameters::Root {
                 root: actions.move_to_root.clone().unwrap_or_default(),
             },
+            LifecycleActionStepKind::TranscodeKeep => LifecycleActionStepParameters::Transcode {
+                profile: actions.transcode_keep.clone().unwrap_or_default(),
+            },
+            LifecycleActionStepKind::TranscodeReplace => LifecycleActionStepParameters::Transcode {
+                profile: actions.transcode_replace.clone().unwrap_or_default(),
+            },
             LifecycleActionStepKind::Unmonitor => LifecycleActionStepParameters::Unmonitor {
                 include_descendants: true,
             },
@@ -490,7 +520,10 @@ mod tests {
                 | Head::MoveToLibrary
                 | Head::MoveToRoot
                 | Head::SetQualityProfile
-                | Head::Search => Class::Held,
+                | Head::Search
+                | Head::TranscodeReplace
+                | Head::TranscodeSeasonReplace
+                | Head::TranscodeEpisodeReplace => Class::Held,
                 Head::Monitor | Head::MonitorSeason | Head::MonitorEpisode => {
                     Class::HeldWhenItMonitorsThePlayingEpisode
                 }
@@ -662,6 +695,8 @@ mod tests {
                 move_to_library: (bits & 512 != 0).then(|| "Fixture Archive".to_string()),
                 move_to_root: (bits & 1024 != 0).then(|| "/fixture/archive".to_string()),
                 notify: (bits & 2048 != 0).then(|| "Fixture".to_string()),
+                transcode_keep: None,
+                transcode_replace: None,
             };
             let Ok(sequence) =
                 build_declared_action_sequence(&actions, LifecycleSubjectKind::Show, Some("7"))
@@ -702,6 +737,8 @@ mod tests {
                 move_to_library: (bits & 512 != 0).then(|| "Fixture Archive".to_string()),
                 move_to_root: (bits & 1024 != 0).then(|| "/fixture/archive".to_string()),
                 notify: (bits & 2048 != 0).then(|| "Fixture".to_string()),
+                transcode_keep: None,
+                transcode_replace: None,
             };
             hasher.update(
                 format!(

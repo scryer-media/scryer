@@ -1342,5 +1342,351 @@
         "expected": false
       }
     ]
+  },
+  {
+    "id": "transcode-keep-at-every-level",
+    "model": {
+      "version": 2,
+      "family": "lifecycle",
+      "join": "ALL",
+      "conditions": [
+        {
+          "field": "input.facts.monitored",
+          "operator": "IS_FALSE",
+          "value": ""
+        }
+      ],
+      "outputs": {
+        "TRANSCODE_KEEP": "Sample compact",
+        "TRANSCODE_SEASON_KEEP": "Sample compact",
+        "TRANSCODE_EPISODE_KEEP": "Sample archive"
+      },
+      "actions": [
+        {
+          "subject": "TITLE",
+          "output": "TRANSCODE_KEEP",
+          "join": "ALL",
+          "conditions": []
+        },
+        {
+          "subject": "SEASON",
+          "output": "TRANSCODE_SEASON_KEEP",
+          "join": "ALL",
+          "conditions": [
+            {
+              "field": "input.season.facts.monitored",
+              "operator": "IS_FALSE",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "subject": "EPISODE",
+          "output": "TRANSCODE_EPISODE_KEEP",
+          "join": "ALL",
+          "conditions": [
+            {
+              "field": "input.episode.facts.monitored",
+              "operator": "IS_FALSE",
+              "value": ""
+            }
+          ]
+        }
+      ]
+    },
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.monitored == false\n}\n\nrule_applies_2 if {\n\trule_applies\n\tinput.season.facts.monitored == false\n}\n\nrule_applies_3 if {\n\trule_applies\n\tinput.episode.facts.monitored == false\n}\n\ntranscode_keep := \"Sample compact\" if rule_applies\n\ntranscode_season_keep := \"Sample compact\" if rule_applies_2\n\ntranscode_episode_keep := \"Sample archive\" if rule_applies_3\n",
+    "cases": [
+      {
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": true
+          },
+          "season": {
+            "facts": {
+              "monitored": false
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      },
+      {
+        "rule": "rule_applies_2",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": false
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "rule": "rule_applies_2",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      },
+      {
+        "rule": "rule_applies_3",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": false
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "rule": "rule_applies_3",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "transcode-replace-at-every-level",
+    "model": {
+      "version": 2,
+      "family": "lifecycle",
+      "join": "ALL",
+      "conditions": [
+        {
+          "field": "input.facts.monitored",
+          "operator": "IS_FALSE",
+          "value": ""
+        }
+      ],
+      "outputs": {
+        "TRANSCODE_REPLACE": "Sample compact",
+        "TRANSCODE_SEASON_REPLACE": "Sample compact",
+        "TRANSCODE_EPISODE_REPLACE": "Sample archive"
+      },
+      "actions": [
+        {
+          "subject": "TITLE",
+          "output": "TRANSCODE_REPLACE",
+          "join": "ALL",
+          "conditions": []
+        },
+        {
+          "subject": "SEASON",
+          "output": "TRANSCODE_SEASON_REPLACE",
+          "join": "ALL",
+          "conditions": [
+            {
+              "field": "input.season.facts.monitored",
+              "operator": "IS_FALSE",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "subject": "EPISODE",
+          "output": "TRANSCODE_EPISODE_REPLACE",
+          "join": "ALL",
+          "conditions": [
+            {
+              "field": "input.episode.facts.monitored",
+              "operator": "IS_FALSE",
+              "value": ""
+            }
+          ]
+        }
+      ]
+    },
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.facts.monitored == false\n}\n\nrule_applies_2 if {\n\trule_applies\n\tinput.season.facts.monitored == false\n}\n\nrule_applies_3 if {\n\trule_applies\n\tinput.episode.facts.monitored == false\n}\n\ntranscode_replace := \"Sample compact\" if rule_applies\n\ntranscode_season_replace := \"Sample compact\" if rule_applies_2\n\ntranscode_episode_replace := \"Sample archive\" if rule_applies_3\n",
+    "cases": [
+      {
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": true
+          },
+          "season": {
+            "facts": {
+              "monitored": false
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      },
+      {
+        "rule": "rule_applies_2",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": false
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "rule": "rule_applies_2",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      },
+      {
+        "rule": "rule_applies_3",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": false
+            }
+          }
+        },
+        "expected": true
+      },
+      {
+        "rule": "rule_applies_3",
+        "input": {
+          "evaluation_time": "2026-01-31T00:00:00Z",
+          "facts": {
+            "monitored": false
+          },
+          "season": {
+            "facts": {
+              "monitored": true
+            }
+          },
+          "episode": {
+            "facts": {
+              "monitored": true
+            }
+          }
+        },
+        "expected": false
+      }
+    ]
   }
 ]

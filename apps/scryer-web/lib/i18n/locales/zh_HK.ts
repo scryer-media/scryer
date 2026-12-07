@@ -7865,6 +7865,26 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "選擇根資料夾",
   "settings.ruleBuilderTagsPlaceholder": "選擇標籤",
   "settings.ruleBuilderNoTags": "仲未建立任何標籤。",
+  "settings.ruleBuilderActionChoice": "選項",
+  "settings.ruleBuilderActionChoicePlaceholder": "選擇選項",
+  "settings.ruleBuilderProblemActionChoiceRequired": "請為此動作選擇一個選項。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "選擇轉碼配置",
+  "settings.ruleBuilderNoTranscodeProfiles": "仲未建立任何轉碼配置。",
+  "settings.lifecycleSequenceStepTranscodeKeep": "轉碼並保留原始檔案",
+  "settings.lifecycleSequenceStepTranscodeReplace": "轉碼並取代原始檔案",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "已暫緩：冇名稱同此規則所指定名稱相同嘅轉碼配置。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "冇名稱同此規則所指定名稱相同嘅轉碼配置。",
+  "settings.refLifecycleFileTranscoded": "當此檔案由 Scryer 轉碼產生時為真",
+  "settings.refLifecycleFileTranscodeProfile":
+    "產生此檔案嘅轉碼配置名稱；檔案未經轉碼時不存在",
+  "settings.refLifecycleFileSource":
+    "產生此檔案嘅來源檔案資料；未經轉碼嘅檔案即係檔案本身",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files 中每個檔案嘅來源",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value 中每個檔案嘅來源",
   "settings.ruleBuilderOpIsTrue": "為真",
   "settings.ruleBuilderOpIsFalse": "為假",
   "settings.ruleBuilderOpEquals": "等於",
@@ -12750,6 +12770,15 @@ const zh_HK: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "取消監控集數",
   "ruleOutput.lifecycle.delete_episode_files": "刪除集數文件",
   "ruleOutput.lifecycle.notify_episode": "通知集數",
+  "ruleOutput.lifecycle.transcode": "轉碼",
+  "ruleOutput.lifecycle.transcode.keep": "保留原始檔案",
+  "ruleOutput.lifecycle.transcode.replace": "取代原始檔案",
+  "ruleOutput.lifecycle.transcode_keep": "轉碼並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_replace": "轉碼並取代原始檔案",
+  "ruleOutput.lifecycle.transcode_season_keep": "轉碼整季並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_season_replace": "轉碼整季並取代原始檔案",
+  "ruleOutput.lifecycle.transcode_episode_keep": "轉碼單集並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_episode_replace": "轉碼單集並取代原始檔案",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",
   "ruleSubject.lifecycle.episode": "集數",

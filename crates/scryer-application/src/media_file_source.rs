@@ -75,6 +75,13 @@ pub struct MediaFileSourceFacts {
     pub release_listing_json: Option<String>,
     pub arr_file_evidence: Option<Box<ArrFileEvidence>>,
     pub acquisition_score: Option<i32>,
+    /// The transcode profile that produced the file from this source, and
+    /// the profile's revision then; `None` for an external encode. Facts
+    /// built for a new source leave them unset: the encode records its own.
+    pub transcode_profile_id: Option<String>,
+    pub transcode_profile_revision: Option<i64>,
+    /// That profile's name now; `None` once the profile is removed.
+    pub transcode_profile_name: Option<String>,
 }
 
 impl MediaFileSourceFacts {
@@ -85,6 +92,9 @@ impl MediaFileSourceFacts {
         if let Some(source) = file.source.as_deref() {
             return Self {
                 kind,
+                transcode_profile_id: None,
+                transcode_profile_revision: None,
+                transcode_profile_name: None,
                 ..source.clone()
             };
         }
@@ -112,6 +122,9 @@ impl MediaFileSourceFacts {
             release_listing_json: file.release_listing_json.clone(),
             arr_file_evidence: file.arr_file_evidence.clone(),
             acquisition_score: file.acquisition_score,
+            transcode_profile_id: None,
+            transcode_profile_revision: None,
+            transcode_profile_name: None,
         }
     }
 

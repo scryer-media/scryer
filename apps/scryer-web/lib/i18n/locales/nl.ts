@@ -11810,6 +11810,32 @@ const nl: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Kies een hoofdmap",
   "settings.ruleBuilderTagsPlaceholder": "Kies tags",
   "settings.ruleBuilderNoTags": "Er zijn nog geen tags gemaakt.",
+  "settings.ruleBuilderActionChoice": "Optie",
+  "settings.ruleBuilderActionChoicePlaceholder": "Kies een optie",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Kies een optie voor deze actie.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Kies een transcodeerprofiel",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Er zijn nog geen transcodeerprofielen gemaakt.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Transcoderen, origineel behouden",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Transcoderen, origineel vervangen",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "Aangehouden: geen transcodeerprofiel heeft de naam die deze regel opgeeft.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Geen transcodeerprofiel heeft de naam die deze regel opgeeft.",
+  "settings.refLifecycleFileTranscoded":
+    "Waar als transcoderen door Scryer dit bestand heeft gemaakt",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Naam van het transcodeerprofiel dat dit bestand heeft gemaakt; ontbreekt als het bestand niet is getranscodeerd",
+  "settings.refLifecycleFileSource":
+    "Gegevens van het bestand waaruit dit bestand is gemaakt; bij een niet-getranscodeerd bestand het bestand zelf",
+  "settings.refLifecycleSectionFileSource":
+    "— De bron van elk bestand in input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— De bron van elk bestand in input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "is waar",
   "settings.ruleBuilderOpIsFalse": "is onwaar",
   "settings.ruleBuilderOpEquals": "is gelijk aan",
@@ -14240,6 +14266,19 @@ const nl: LocaleDictionary = {
   "ruleOutput.lifecycle.delete_episode_files":
     "Afleveringsbestanden verwijderen",
   "ruleOutput.lifecycle.notify_episode": "Melden over aflevering",
+  "ruleOutput.lifecycle.transcode": "Transcoderen",
+  "ruleOutput.lifecycle.transcode.keep": "Origineel behouden",
+  "ruleOutput.lifecycle.transcode.replace": "Origineel vervangen",
+  "ruleOutput.lifecycle.transcode_keep": "Transcoderen, origineel behouden",
+  "ruleOutput.lifecycle.transcode_replace": "Transcoderen, origineel vervangen",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Seizoen transcoderen, origineel behouden",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Seizoen transcoderen, origineel vervangen",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Aflevering transcoderen, origineel behouden",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Aflevering transcoderen, origineel vervangen",
   "ruleSubject.lifecycle.title": "Titel",
   "ruleSubject.lifecycle.season": "Seizoen",
   "ruleSubject.lifecycle.episode": "Aflevering",

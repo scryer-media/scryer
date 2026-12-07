@@ -2089,6 +2089,8 @@ pub mod lifecycle {
     pub const MOVE_LIBRARY_FACET_MISMATCH: &str = "LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH";
     /// A `move_to_root` literal names no configured library root.
     pub const MOVE_ROOT_NOT_FOUND: &str = "LIFECYCLE_MOVE_ROOT_NOT_FOUND";
+    /// A transcode head's literal names no transcode profile.
+    pub const TRANSCODE_PROFILE_NOT_FOUND: &str = "LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND";
     /// A rule that can delete was saved or armed without the most titles it
     /// may act on in one run. The `destructiveActions` extension names the
     /// delete actions that require it.
@@ -2151,6 +2153,7 @@ pub mod lifecycle {
         MOVE_LIBRARY_NOT_FOUND,
         MOVE_LIBRARY_FACET_MISMATCH,
         MOVE_ROOT_NOT_FOUND,
+        TRANSCODE_PROFILE_NOT_FOUND,
         RULE_MAX_TITLES_PER_RUN_REQUIRED,
         RULE_MAX_TITLES_PER_RUN_INVALID,
         ACTION_RUN_RULE_REQUIRED,

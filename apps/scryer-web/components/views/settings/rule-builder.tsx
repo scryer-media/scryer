@@ -22,8 +22,11 @@ import {
   ruleBuilderOutputHelp,
   ruleBuilderOutputLabel,
   ruleBuilderOutputPlaceholder,
+  ruleBuilderActionEntries,
   ruleBuilderActionLabel,
   ruleBuilderActionRows,
+  ruleBuilderRowActionValue,
+  ruleBuilderRowChoices,
   ruleBuilderFields,
   ruleBuilderOperators,
   ruleBuilderSetItems,
@@ -32,6 +35,7 @@ import {
   ruleBuilderRowSubject,
   ruleBuilderSubjectFields,
   removeRuleBuilderAction,
+  setRuleBuilderActionChoice,
   setRuleBuilderActionConditions,
   setRuleBuilderActionOutput,
   setRuleBuilderActionSubject,
@@ -1052,15 +1056,8 @@ function ActionRow({
   const t = useTranslate();
   const prefix = schema.idPrefix;
   const subject = ruleBuilderRowSubject(schema, row);
-  const rows = ruleBuilderActionRows(model);
-  const taken = new Set(
-    rows.filter((_, at) => at !== index).map((other) => other.output),
-  );
-  const offered = schema.outputs.filter(
-    (output) =>
-      subject?.outputs.includes(output.id) &&
-      (!taken.has(output.id) || output.id === row.output),
-  );
+  const offered = ruleBuilderActionEntries(schema, model, index);
+  const choices = ruleBuilderRowChoices(schema, model, index);
   const output = schema.outputs.find((entry) => entry.id === row.output);
   const help = output ? ruleBuilderOutputHelp(t, output) : null;
   const rowProblems = problems.filter(
@@ -1096,16 +1093,43 @@ function ActionRow({
             label={t("settings.ruleBuilderAction")}
             labelClassName="sr-only"
             placeholder={t("settings.ruleBuilderActionPlaceholder")}
-            value={row.output}
+            value={ruleBuilderRowActionValue(schema, row)}
             disabled={readOnly || !subject}
             onValueChange={(next) =>
               onChange(setRuleBuilderActionOutput(schema, model, index, next))
             }
             options={offered.map((entry) => ({
-              value: entry.id,
-              label: ruleBuilderActionLabel(t, entry),
+              value: entry.value,
+              label: entry.action
+                ? translatedOr(t, entry.action, entry.output.head)
+                : ruleBuilderActionLabel(t, entry.output),
             }))}
           />
+          {choices.length > 0 ? (
+            <div className="mt-2">
+              {/* Required, with nothing picked until the operator picks. */}
+              <SingleSelectField
+                id={selectorId(`${prefix}-action-choice`, index)}
+                size="compact"
+                label={t("settings.ruleBuilderActionChoice")}
+                labelClassName="sr-only"
+                placeholder={t("settings.ruleBuilderActionChoicePlaceholder")}
+                value={row.output}
+                disabled={readOnly}
+                onValueChange={(next) =>
+                  onChange(
+                    setRuleBuilderActionChoice(schema, model, index, next),
+                  )
+                }
+                options={choices.map((entry) => ({
+                  value: entry.id,
+                  label: entry.choice
+                    ? translatedOr(t, entry.choice.labelKey, entry.head)
+                    : ruleBuilderOutputLabel(t, entry),
+                }))}
+              />
+            </div>
+          ) : null}
           {help ? (
             <p className="mt-1 text-xs text-muted-foreground">{help}</p>
           ) : null}

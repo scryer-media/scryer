@@ -148,6 +148,13 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.list_open(limit).await
     }
 
+    async fn list_open_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeJob>> {
+        self.inner.list_open_for_media_files(media_file_ids).await
+    }
+
     async fn list(
         &self,
         filter: &TranscodeJobFilter,

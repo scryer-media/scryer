@@ -4754,7 +4754,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
 /// file produced from it, as one JSON object. The analysis travels in its own
 /// column, compressed as it is stored.
 fn media_file_source_facts_json(dialect: SqlDialect) -> String {
-    const COLUMNS: [&str; 20] = [
+    const COLUMNS: [&str; 22] = [
         "kind",
         "file_path",
         "size_bytes",
@@ -4775,12 +4775,20 @@ fn media_file_source_facts_json(dialect: SqlDialect) -> String {
         "release_listing_json",
         "arr_file_evidence",
         "acquisition_score",
+        "transcode_profile_id",
+        "transcode_profile_revision",
     ];
-    let pairs = COLUMNS
+    let mut pairs = COLUMNS
         .iter()
         .map(|column| format!("'{column}', mfs.{column}"))
         .collect::<Vec<_>>()
         .join(", ");
+    // The producing profile's current name, by its primary key; only a file
+    // Scryer encoded from a profile has one to look up.
+    pairs.push_str(
+        ", 'transcode_profile_name', (SELECT tp.name FROM transcode_profiles tp \
+         WHERE tp.id = mfs.transcode_profile_id)",
+    );
     match dialect {
         SqlDialect::Sqlite => format!("json_object({pairs})"),
         SqlDialect::Postgres => format!("json_build_object({pairs})::text"),
@@ -4810,6 +4818,12 @@ struct StoredMediaFileSourceFacts {
     release_listing_json: Option<String>,
     arr_file_evidence: Option<String>,
     acquisition_score: Option<i64>,
+    #[serde(default)]
+    transcode_profile_id: Option<String>,
+    #[serde(default)]
+    transcode_profile_revision: Option<i64>,
+    #[serde(default)]
+    transcode_profile_name: Option<String>,
 }
 
 /// Reads the source facts a media file read selected, `None` when the file
@@ -4869,6 +4883,9 @@ fn media_file_source_facts_from_row(
             .map(i32::try_from)
             .transpose()
             .map_err(repo_err)?,
+        transcode_profile_id: stored.transcode_profile_id,
+        transcode_profile_revision: stored.transcode_profile_revision,
+        transcode_profile_name: stored.transcode_profile_name,
     }))
 }
 

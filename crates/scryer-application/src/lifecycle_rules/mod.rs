@@ -39,6 +39,7 @@ pub mod service;
 pub(crate) mod storage;
 pub(crate) mod subjects;
 pub(crate) mod title_actions;
+pub(crate) mod transcode_step;
 pub(crate) mod watch_recheck;
 
 pub use action_catalog::{LifecycleRiskClass, LifecycleSubjectKind};

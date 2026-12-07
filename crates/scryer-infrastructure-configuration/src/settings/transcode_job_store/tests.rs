@@ -18,6 +18,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
     for statement in [
         include_str!("../../../../scryer/src/db/migrations/0401_transcode_jobs.sql"),
         include_str!("../../../../scryer/src/db/migrations/0417_transcode_job_failure.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0420_transcode_job_rule_choice.sql"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -78,7 +79,55 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         started_at: None,
         updated_at: at,
         finished_at: None,
+        original: None,
+        started_by: None,
+        started_by_ref_id: None,
     }
+}
+
+#[tokio::test]
+async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
+    let (store, _pool) = store().await;
+    let mut rule_job = job("job-rule", "file-rule", 0);
+    rule_job.original = Some(TranscodeOriginal::Delete);
+    rule_job.started_by = Some(JobTriggerSource::Rule);
+    rule_job.started_by_ref_id = Some("rule-synthetic".to_string());
+    assert!(store.insert_if_none_open(&rule_job).await.unwrap());
+    assert!(
+        store
+            .insert_if_none_open(&job("job-plain", "file-plain", 1))
+            .await
+            .unwrap()
+    );
+
+    let read = store.get("job-rule").await.unwrap().expect("stored job");
+    assert_eq!(
+        scryer_application::transcoding::jobs::original_choice_for(&read),
+        Some(TranscodeOriginal::Delete)
+    );
+    assert_eq!(read.started_by, Some(JobTriggerSource::Rule));
+    assert_eq!(read.started_by_ref_id.as_deref(), Some("rule-synthetic"));
+    // A later write of the job's progress keeps what it was queued with.
+    let mut running = read.clone();
+    running.state = TranscodeJobState::Running;
+    running.original = None;
+    store.update(&running).await.unwrap();
+    let after = store.get("job-rule").await.unwrap().expect("stored job");
+    assert_eq!(after.original, Some(TranscodeOriginal::Delete));
+
+    let open = store
+        .list_open_for_media_files(&[
+            "file-rule".to_string(),
+            "file-plain".to_string(),
+            "file-none".to_string(),
+        ])
+        .await
+        .unwrap();
+    let mut ids: Vec<&str> = open.iter().map(|job| job.id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["job-plain", "job-rule"]);
+    let plain = open.iter().find(|job| job.id == "job-plain").unwrap();
+    assert_eq!(plain.original, None);
 }
 
 #[tokio::test]

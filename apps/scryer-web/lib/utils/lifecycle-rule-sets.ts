@@ -74,7 +74,8 @@ type LifecycleActionValueKind =
   | "removeTags"
   | "library"
   | "root"
-  | "notification";
+  | "notification"
+  | "transcodeProfile";
 
 const ACTION_VALUE_KIND: Record<string, LifecycleActionValueKind> = {
   SET_QUALITY_PROFILE: "qualityProfile",
@@ -85,6 +86,12 @@ const ACTION_VALUE_KIND: Record<string, LifecycleActionValueKind> = {
   NOTIFY: "notification",
   NOTIFY_SEASON: "notification",
   NOTIFY_EPISODE: "notification",
+  TRANSCODE_KEEP: "transcodeProfile",
+  TRANSCODE_REPLACE: "transcodeProfile",
+  TRANSCODE_SEASON_KEEP: "transcodeProfile",
+  TRANSCODE_SEASON_REPLACE: "transcodeProfile",
+  TRANSCODE_EPISODE_KEEP: "transcodeProfile",
+  TRANSCODE_EPISODE_REPLACE: "transcodeProfile",
 };
 
 function actionEntries(
@@ -111,6 +118,7 @@ export function declaredActionEntries(
     library: declared.libraries,
     root: declared.roots,
     notification: declared.notifications,
+    transcodeProfile: declared.transcodeProfiles,
   });
 }
 
@@ -128,6 +136,7 @@ export function decidedActionEntries(
     library: single(decided.library),
     root: single(decided.root),
     notification: single(decided.notification),
+    transcodeProfile: single(decided.transcodeProfile),
   });
 }
 
@@ -416,6 +425,8 @@ const ACTION_STEP_KIND_LABEL_KEYS: Record<LifecycleActionStepKind, string> = {
   FETCH_SUBTITLES: "settings.lifecycleSequenceStepFetchSubtitles",
   MOVE_TO_LIBRARY: "settings.lifecycleSequenceStepMoveToLibrary",
   MOVE_TO_ROOT: "settings.lifecycleSequenceStepMoveToRoot",
+  TRANSCODE_KEEP: "settings.lifecycleSequenceStepTranscodeKeep",
+  TRANSCODE_REPLACE: "settings.lifecycleSequenceStepTranscodeReplace",
 };
 
 export function actionStepKindLabelKey(kind: string): string | null {

@@ -94,6 +94,7 @@ async fn scenario_with(
         output_blake3: Some(digest(&output).to_hex().to_string()),
         shrinks: true,
         started_at: None,
+        original: None,
     };
     let original_digest = digest(&original_path);
     Placement {
@@ -163,6 +164,45 @@ async fn assert_nothing_placed(placement: &Placement) {
             std::ffi::OsString::from("unrelated.neighbour.txt"),
         ]
     );
+}
+
+/// A job queued by a lifecycle rule carries the rule's own choice. With
+/// no choice on the quality profile, the rule's replace removes the original.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_job_that_carries_replace_removes_its_original_without_a_profile_choice() {
+    let mut placement = scenario("Synthetic Rule Replace Film", None).await;
+    placement.request.original = Some(TranscodeOriginal::Delete);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let placed = place(&placement).await.expect("placed");
+
+    assert!(placed.original_removed);
+    assert!(!placement.original.exists(), "the original left its place");
+    let primaries = primary_movie_files(&placement.fixture).await;
+    assert_eq!(
+        primaries.iter().map(|file| &file.id).collect::<Vec<_>>(),
+        vec![&placed.media_file_id],
+        "{primaries:?}"
+    );
+    assert_eq!(
+        std::fs::read(&placement.neighbour).expect("neighbour kept"),
+        b"unrelated neighbour"
+    );
+}
+
+/// The job's own keep holds even where the quality profile says delete.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_job_that_carries_keep_keeps_its_original_whatever_the_profile_says() {
+    let mut placement = scenario("Synthetic Rule Keep Film", Some(TranscodeOriginal::Delete)).await;
+    placement.request.original = Some(TranscodeOriginal::Keep);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let placed = place(&placement).await.expect("placed");
+
+    assert!(!placed.original_removed);
+    assert_original_kept(&placement).await;
 }
 
 #[cfg(unix)]
@@ -446,6 +486,7 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
     let failure = place(&placement).await.expect_err("kept out");

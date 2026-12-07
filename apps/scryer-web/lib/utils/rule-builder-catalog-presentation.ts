@@ -35,6 +35,10 @@ export const RULE_BUILDER_CATALOGS: Readonly<
     placeholderKey: "settings.ruleBuilderTagsPlaceholder",
     emptyKey: "settings.ruleBuilderNoTags",
   },
+  transcodeProfiles: {
+    placeholderKey: "settings.ruleBuilderTranscodeProfilePlaceholder",
+    emptyKey: "settings.ruleBuilderNoTranscodeProfiles",
+  },
   monitorTypes: { placeholderKey: "settings.requestBuilderMonitorPlaceholder" },
   audioLanguages: {
     placeholderKey: "settings.requestBuilderLanguagesPlaceholder",

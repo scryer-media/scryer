@@ -14,6 +14,8 @@ rules (`RULE_UNKNOWN_INPUT_PATH`, `RULE_ACTION_VALUE_NOT_LITERAL`,
 | `RULE_ACTION_REQUIRED` | Define at least one head (`references/actions.md`). |
 | `RULE_ACTION_READS_OTHER_LEVEL` | A title head reads `input.season` or `input.episode`, or a season head reads `input.episode`, or the reverse. Read only the head's own level and `input.facts`. |
 | `RULE_PACKAGE_REQUIRED` | Start the source with `package rules`. |
+| `RULE_TRANSCODE_CHOICE_REQUIRED` | A bare `transcode` head; write `transcode_keep` or `transcode_replace`. |
+| `RULE_TRANSCODE_KEEP_AND_REPLACE` | Keep and replace at one level; pick one. |
 
 ## Refusal reasons (`extensions.reason`)
 
@@ -28,7 +30,7 @@ Saving and validating:
 | `LIFECYCLE_GRACE_PERIOD_INVALID`, `LIFECYCLE_GRACE_PERIOD_OUT_OF_RANGE` | `graceDays` must be 0 to 3650. |
 | `LIFECYCLE_RULE_MAX_TITLES_PER_RUN_REQUIRED` | The rule deletes; send `maxTitlesPerRun` (extension `destructiveActions` lists the heads). |
 | `LIFECYCLE_RULE_MAX_TITLES_PER_RUN_INVALID` | At least 1. |
-| `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH`, `LIFECYCLE_MOVE_ROOT_NOT_FOUND` | A name in a valued head matches nothing usable. |
+| `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH`, `LIFECYCLE_MOVE_ROOT_NOT_FOUND`, `LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND` | A name in a valued head matches nothing usable. |
 | `LIFECYCLE_RULE_REVISION_CONFLICT` | Someone saved in between; read the rule again. |
 | `LIFECYCLE_RULE_SET_NOT_FOUND` | Wrong rule id. |
 | `LIFECYCLE_SYSTEM_RULE_READ_ONLY`, `LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED`, `LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED` | The built-in rule's name and source are fixed. |
@@ -82,6 +84,7 @@ it evaluates but does not act until a cap is set).
 | `title_missing`, `quality_profile_gone`, `quality_profile_unresolved` | The title or its quality profile is gone or cannot be resolved. |
 | `tag_not_defined`, `tag_patch_conflict`, `monitoring_conflict`, `ambiguous_episode_file_coverage` | The change cannot be applied safely. |
 | `move_library_unresolved`, `move_library_facet_mismatch`, `move_root_not_in_library`, `move_refused` | A move cannot go ahead. |
+| `transcode_profile_unresolved` | No transcode profile has the name the rule gives any more. |
 | `lease_reclaimed` | A worker stopped mid-attempt; the attempt was closed out and the candidate picked up again. |
 | `action_succeeded`, `already_satisfied` | Done, or nothing to do. |
 

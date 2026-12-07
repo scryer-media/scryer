@@ -41,13 +41,15 @@ pub(crate) use place::{
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
+pub(crate) use queue::TranscodeJobOrigin;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
     TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT,
 };
 
-use crate::{AppError, AppResult, RefusalFact};
+use crate::transcode_profiles::TranscodeOriginal;
+use crate::{AppError, AppResult, JobTriggerSource, RefusalFact};
 
 /// How many runs a job may start before a pass that keeps failing fails it.
 pub const MAX_RUNS: u32 = 3;
@@ -352,6 +354,22 @@ pub struct TranscodeJob {
     pub started_at: Option<DateTime<Utc>>,
     pub updated_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
+    /// What placement does with the source once the output is placed, as
+    /// the job was queued with it. `None` for a job queued before the choice
+    /// was stored, or by hand; [`original_choice_for`] reads it.
+    pub original: Option<TranscodeOriginal>,
+    /// What queued the job: a person, a rule or a quality profile. `None`
+    /// for a job queued before this was stored.
+    pub started_by: Option<JobTriggerSource>,
+    /// The rule or quality profile that queued the job.
+    pub started_by_ref_id: Option<String>,
+}
+
+/// The original-file choice a job was queued with: keep the source, or
+/// remove it once the output is verified and placed. `None` when the job
+/// carries no choice; placement then follows the quality profile.
+pub fn original_choice_for(job: &TranscodeJob) -> Option<TranscodeOriginal> {
+    job.original
 }
 
 /// How the pass that failed a job ended, kept with the job so why it failed
@@ -396,7 +414,17 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Store a new job unless its media file has a job that has not ended.
     /// Returns whether it was stored.
     async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool>;
-    /// Write every column of the job but its id, media file and queue time.
+    /// [`Self::insert_if_none_open`] for each job, in one write; whether
+    /// each was stored, in the order given.
+    async fn insert_many_if_none_open(&self, jobs: &[TranscodeJob]) -> AppResult<Vec<bool>> {
+        let mut stored = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            stored.push(self.insert_if_none_open(job).await?);
+        }
+        Ok(stored)
+    }
+    /// Write every column of the job but its id, media file, queue time,
+    /// original-file choice and what queued it.
     async fn update(&self, job: &TranscodeJob) -> AppResult<()>;
     /// Point each job at the activity run that shows it now, `(job id, run
     /// id)`, in one write. Jobs that no longer exist are skipped.
@@ -408,6 +436,12 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Jobs that have not ended, oldest queued first and then by id; at
     /// most `limit`.
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>>;
+    /// The jobs that have not ended for any of the listed media files, in no
+    /// particular order. At most one per file.
+    async fn list_open_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeJob>>;
     /// A page of jobs, newest queued first and then by id descending.
     async fn list(
         &self,
@@ -609,6 +643,9 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             id: held.id.clone(),
             media_file_id: held.media_file_id.clone(),
             queued_at: held.queued_at,
+            original: held.original,
+            started_by: held.started_by,
+            started_by_ref_id: held.started_by_ref_id.clone(),
             ..job.clone()
         };
         Ok(())
@@ -653,6 +690,22 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         open.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
         open.truncate(limit);
         Ok(open)
+    }
+
+    async fn list_open_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeJob>> {
+        let wanted: std::collections::HashSet<&str> =
+            media_file_ids.iter().map(String::as_str).collect();
+        Ok(self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| job.state.is_open() && wanted.contains(job.media_file_id.as_str()))
+            .cloned()
+            .collect())
     }
 
     async fn list(

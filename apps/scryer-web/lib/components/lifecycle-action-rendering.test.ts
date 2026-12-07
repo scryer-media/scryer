@@ -120,6 +120,7 @@ function declared(
     libraries: [],
     roots: [],
     notifications: [],
+    transcodeProfiles: [],
     ...overrides,
   };
 }
@@ -187,6 +188,7 @@ test("a candidate shows the actions its rule decided", async () => {
               library: null,
               root: null,
               notification: "Moved to a smaller profile",
+              transcodeProfile: null,
             },
           }),
         ]),

@@ -41,6 +41,10 @@ pub(crate) struct PlacementRequest {
     /// larger by design and is never refused for its size.
     pub shrinks: bool,
     pub started_at: Option<chrono::DateTime<Utc>>,
+    /// The keep or delete choice the job itself carries for its original:
+    /// a lifecycle rule's, written when the job was queued. `None` leaves
+    /// the choice to the quality profile the original is kept for.
+    pub original: Option<TranscodeOriginal>,
 }
 
 impl PlacementRequest {
@@ -60,6 +64,7 @@ impl PlacementRequest {
             output_blake3: job.output_blake3.clone(),
             shrinks: job.plan.video.is_some(),
             started_at: job.started_at,
+            original: super::original_choice_for(job),
         }
     }
 }
@@ -280,8 +285,13 @@ pub(crate) async fn place_transcode_output(
         .resolve_quality_profile_for_kept_file(&title, &original.profile_slot)
         .await
         .map_err(PlacementFailure::placement)?;
-    let remove =
-        removes_original(quality_profile_original_choice(app, &quality_profile.id, job).await?);
+    // The job's own choice wins: a rule that queued it chose keep or
+    // replace explicitly. Otherwise the quality profile's choice applies.
+    let choice = match job.original {
+        Some(choice) => Some(choice),
+        None => quality_profile_original_choice(app, &quality_profile.id, job).await?,
+    };
+    let remove = removes_original(choice);
     // A run that placed this file beside its original and stopped before the
     // job was stored as placed: finish it without probing or copying again.
     if !remove && let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
