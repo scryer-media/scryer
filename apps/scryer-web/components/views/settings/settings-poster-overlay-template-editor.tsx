@@ -30,23 +30,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import type {
-  PosterOverlayOverview,
-  PosterOverlayPreviewFacet,
-  PosterOverlayPreviewState,
-  PosterOverlaySample,
-  PosterOverlaySampleOptions,
-  PosterOverlayTemplateDraft,
-  PosterOverlayTemplateValidation,
+  OverlayOverview,
+  OverlayPreviewFacet,
+  OverlayPreviewState,
+  OverlaySample,
+  OverlaySampleOptions,
+  OverlayTemplateDraft,
+  OverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
-  BADGE_KINDS,
-  CONDITION_FIELDS,
-  OVERLAY_CANVAS_HEIGHT,
-  OVERLAY_CANVAS_WIDTH,
   RATING_SOURCES,
   badgeKind,
+  badgeKindsFor,
+  canvasSize,
   clampElement,
+  conditionFieldsFor,
   editionToken,
   elementBounds,
   formatBadgeCondition,
@@ -57,6 +56,7 @@ import {
   type BadgeCondition,
   type ConditionField,
   type OverlayBadgeKind,
+  type OverlayCanvasShape,
   type OverlayElement,
   type OverlayRatingLayout,
   type OverlayRatings,
@@ -80,21 +80,21 @@ function indexKeys(): () => string {
 }
 
 type SettingsPosterOverlayTemplateEditorProps = {
-  overview: PosterOverlayOverview;
-  draft: PosterOverlayTemplateDraft;
+  overview: OverlayOverview;
+  draft: OverlayTemplateDraft;
   setDraft: React.Dispatch<
-    React.SetStateAction<PosterOverlayTemplateDraft | null>
+    React.SetStateAction<OverlayTemplateDraft | null>
   >;
   busy: boolean;
   onSave: (event: React.FormEvent<HTMLFormElement>) => void;
   onValidate: () => void;
-  validation: PosterOverlayTemplateValidation | null;
-  preview: PosterOverlayPreviewState;
-  previewFacet: PosterOverlayPreviewFacet;
-  onPreviewFacetChange: (facet: PosterOverlayPreviewFacet) => void;
+  validation: OverlayTemplateValidation | null;
+  preview: OverlayPreviewState;
+  previewFacet: OverlayPreviewFacet;
+  onPreviewFacetChange: (facet: OverlayPreviewFacet) => void;
   onShufflePreview: () => void;
-  sample: PosterOverlaySample;
-  setSample: React.Dispatch<React.SetStateAction<PosterOverlaySample>>;
+  sample: OverlaySample;
+  setSample: React.Dispatch<React.SetStateAction<OverlaySample>>;
 };
 
 export function SettingsPosterOverlayTemplateEditor({
@@ -113,9 +113,11 @@ export function SettingsPosterOverlayTemplateEditor({
   setSample,
 }: SettingsPosterOverlayTemplateEditorProps) {
   const t = useTranslate();
+  const shape: OverlayCanvasShape = draft.shape ?? "POSTER";
+  const canvas = canvasSize(shape);
   const elements = React.useMemo(
-    () => parseOverlay(draft.svg, indexKeys()),
-    [draft.svg],
+    () => parseOverlay(draft.svg, indexKeys(), shape),
+    [draft.svg, shape],
   );
   const [selected, setSelected] = React.useState(0);
   const [svgOpen, setSvgOpen] = React.useState(false);
@@ -130,10 +132,10 @@ export function SettingsPosterOverlayTemplateEditor({
   const writeElements = React.useCallback(
     (next: OverlayElement[]) => {
       setDraft((current) =>
-        current ? { ...current, svg: serializeOverlay(next) } : current,
+        current ? { ...current, svg: serializeOverlay(next, shape) } : current,
       );
     },
-    [setDraft],
+    [setDraft, shape],
   );
 
   const updateElement = React.useCallback(
@@ -147,17 +149,17 @@ export function SettingsPosterOverlayTemplateEditor({
             return element;
           }
           const next = { ...element, ...patch };
-          return clamp ? clampElement(next) : next;
+          return clamp ? clampElement(next, shape) : next;
         }),
       );
     },
-    [elements, writeElements],
+    [elements, shape, writeElements],
   );
 
   const addElement = (kind: OverlayBadgeKind) => {
     const next = [
       ...(elements ?? []),
-      newElement(kind, String(elements?.length ?? 0)),
+      newElement(kind, String(elements?.length ?? 0), shape),
     ];
     writeElements(next);
     setSelected(next.length - 1);
@@ -174,23 +176,23 @@ export function SettingsPosterOverlayTemplateEditor({
   const kindLabel = (kind: OverlayBadgeKind): string => {
     switch (kind) {
       case "resolution":
-        return t("settings.posterOverlays.badgeKindResolution");
+        return t("settings.overlays.badgeKindResolution");
       case "hdr":
-        return t("settings.posterOverlays.badgeKindHdr");
+        return t("settings.overlays.badgeKindHdr");
       case "audio":
-        return t("settings.posterOverlays.badgeKindAudio");
+        return t("settings.overlays.badgeKindAudio");
       case "edition":
-        return t("settings.posterOverlays.badgeKindEdition");
+        return t("settings.overlays.badgeKindEdition");
       case "status":
-        return t("settings.posterOverlays.badgeKindStatus");
+        return t("settings.overlays.badgeKindStatus");
       case "codec":
-        return t("settings.posterOverlays.badgeKindCodec");
+        return t("settings.overlays.badgeKindCodec");
       case "source":
-        return t("settings.posterOverlays.badgeKindSource");
+        return t("settings.overlays.badgeKindSource");
       case "ratings":
-        return t("settings.posterOverlays.badgeKindRatings");
+        return t("settings.overlays.badgeKindRatings");
       default:
-        return t("settings.posterOverlays.badgeKindCustom");
+        return t("settings.overlays.badgeKindCustom");
     }
   };
 
@@ -202,7 +204,7 @@ export function SettingsPosterOverlayTemplateEditor({
     >
       <div className="space-y-1.5">
         <Label htmlFor="settings-poster-overlays-template-name">
-          {t("settings.posterOverlays.templateName")}
+          {t("settings.overlays.templateName")}
         </Label>
         <Input
           id="settings-poster-overlays-template-name"
@@ -223,9 +225,9 @@ export function SettingsPosterOverlayTemplateEditor({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-[var(--scry-ink2)]">
-                    {t("settings.posterOverlays.addBadge")}
+                    {t("settings.overlays.addBadge")}
                   </span>
-                  {BADGE_KINDS.map((kind) => (
+                  {badgeKindsFor(shape).map((kind) => (
                     <Button
                       key={kind}
                       id={selectorId(
@@ -245,13 +247,13 @@ export function SettingsPosterOverlayTemplateEditor({
                 </div>
                 {elements.length === 0 ? (
                   <p className={MUTED_TEXT_CLASS}>
-                    {t("settings.posterOverlays.noBadges")}
+                    {t("settings.overlays.noBadges")}
                   </p>
                 ) : (
                   <ul
                     id="settings-poster-overlays-badges"
                     className="flex flex-wrap gap-2"
-                    aria-label={t("settings.posterOverlays.badges")}
+                    aria-label={t("settings.overlays.badges")}
                   >
                     {elements.map((element, index) => (
                       <li key={element.key}>
@@ -288,6 +290,7 @@ export function SettingsPosterOverlayTemplateEditor({
                   busy={busy}
                   title={kindLabel(badgeKind(selectedElement))}
                   sampleOptions={overview.sampleOptions}
+                  conditionFields={conditionFieldsFor(shape)}
                   onChange={(patch, clamp) =>
                     updateElement(selectedIndex, patch, clamp)
                   }
@@ -296,10 +299,12 @@ export function SettingsPosterOverlayTemplateEditor({
               ) : null}
 
               <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.coordinatesHelp", {
-                  width: OVERLAY_CANVAS_WIDTH,
-                  height: OVERLAY_CANVAS_HEIGHT,
-                })}
+                {t(
+                  shape === "EPISODE"
+                    ? "settings.overlays.episodeCoordinatesHelp"
+                    : "settings.overlays.coordinatesHelp",
+                  { width: canvas.width, height: canvas.height },
+                )}
               </p>
             </>
           ) : (
@@ -307,7 +312,7 @@ export function SettingsPosterOverlayTemplateEditor({
               id="settings-poster-overlays-unsupported"
               className={`${SUBPANEL_CLASS} space-y-2`}
             >
-              <p>{t("settings.posterOverlays.unsupportedTemplate")}</p>
+              <p>{t("settings.overlays.unsupportedTemplate")}</p>
               <Button
                 id="settings-poster-overlays-reset-builtin"
                 type="button"
@@ -319,13 +324,17 @@ export function SettingsPosterOverlayTemplateEditor({
                     current
                       ? {
                           ...current,
-                          svg: current.startSvg ?? overview.builtinTemplate,
+                          svg:
+                            current.startSvg ??
+                            (shape === "EPISODE"
+                              ? overview.builtinEpisodeTemplate
+                              : overview.builtinTemplate),
                         }
                       : current,
                   )
                 }
               >
-                {t("settings.posterOverlays.resetToBuiltin")}
+                {t("settings.overlays.resetToBuiltin")}
               </Button>
             </div>
           )}
@@ -341,13 +350,13 @@ export function SettingsPosterOverlayTemplateEditor({
                   <ChevronDown
                     className={`size-3.5 transition-transform ${svgOpen ? "" : "-rotate-90"}`}
                   />
-                  {t("settings.posterOverlays.editAsSvg")}
+                  {t("settings.overlays.editAsSvg")}
                 </button>
               </CollapsibleTrigger>
             ) : null}
             <CollapsibleContent className="mt-2 space-y-1.5">
               <Label htmlFor="settings-poster-overlays-template-svg">
-                {t("settings.posterOverlays.templateSvg")}
+                {t("settings.overlays.templateSvg")}
               </Label>
               <Textarea
                 id="settings-poster-overlays-template-svg"
@@ -363,7 +372,7 @@ export function SettingsPosterOverlayTemplateEditor({
               />
               <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
                 <Layers className="mr-1 inline size-3.5 align-[-2px]" />
-                {t("settings.posterOverlays.templateHelp", {
+                {t("settings.overlays.templateHelp", {
                   version: overview.templateSpecVersion,
                   fields: overview.templateFields.join(", "),
                 })}
@@ -384,6 +393,7 @@ export function SettingsPosterOverlayTemplateEditor({
           sample={sample}
           setSample={setSample}
           overview={overview}
+          shape={shape}
           busy={busy}
         />
       </div>
@@ -394,7 +404,7 @@ export function SettingsPosterOverlayTemplateEditor({
           className={validation.valid ? "text-emerald-500" : "text-destructive"}
         >
           {validation.valid
-            ? t("settings.posterOverlays.templateValid")
+            ? t("settings.overlays.templateValid")
             : validation.error}
         </p>
       ) : null}
@@ -413,7 +423,7 @@ export function SettingsPosterOverlayTemplateEditor({
           disabled={busy}
           onClick={onValidate}
         >
-          {t("settings.posterOverlays.validate")}
+          {t("settings.overlays.validate")}
         </Button>
         <Button
           id="settings-poster-overlays-template-cancel"
@@ -445,7 +455,9 @@ type BadgeFieldsProps = {
   index: number;
   busy: boolean;
   title: string;
-  sampleOptions: PosterOverlaySampleOptions;
+  sampleOptions: OverlaySampleOptions;
+  /** The fields a condition can test in this template's shape. */
+  conditionFields: readonly ConditionField[];
   onChange: (patch: Partial<OverlayElement>, clamp?: boolean) => void;
   onRemove: () => void;
 };
@@ -456,6 +468,7 @@ function BadgeFields({
   busy,
   title,
   sampleOptions,
+  conditionFields,
   onChange,
   onRemove,
 }: BadgeFieldsProps) {
@@ -472,7 +485,7 @@ function BadgeFields({
         <h4 className="font-semibold text-[var(--scry-ink2)]">{title}</h4>
         <IconButton
           id="settings-poster-overlays-badge-remove"
-          label={t("settings.posterOverlays.removeBadge")}
+          label={t("settings.overlays.removeBadge")}
           disabled={busy}
           onClick={onRemove}
         >
@@ -491,7 +504,7 @@ function BadgeFields({
         <>
           <div className="space-y-1.5">
             <Label htmlFor={id("text")}>
-              {t("settings.posterOverlays.badgeText")}
+              {t("settings.overlays.badgeText")}
             </Label>
             <Input
               id={id("text")}
@@ -500,7 +513,7 @@ function BadgeFields({
               onChange={(event) => onChange({ text: event.target.value })}
             />
             <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.badgeTextHelp", {
+              {t("settings.overlays.badgeTextHelp", {
                 example: "{{audio_label}}",
               })}
             </p>
@@ -509,6 +522,7 @@ function BadgeFields({
           <BadgeConditionFields
             element={element}
             sampleOptions={sampleOptions}
+            fields={conditionFields}
             busy={busy}
             id={id}
             onChange={onChange}
@@ -519,56 +533,56 @@ function BadgeFields({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <NumberField
           id={id("x")}
-          label={t("settings.posterOverlays.positionX")}
+          label={t("settings.overlays.positionX")}
           value={element.x}
           busy={busy}
           onChange={(x, done) => onChange({ x }, done)}
         />
         <NumberField
           id={id("y")}
-          label={t("settings.posterOverlays.positionY")}
+          label={t("settings.overlays.positionY")}
           value={element.y}
           busy={busy}
           onChange={(y, done) => onChange({ y }, done)}
         />
         <NumberField
           id={id("width")}
-          label={t("settings.posterOverlays.width")}
+          label={t("settings.overlays.width")}
           value={element.width}
           busy={busy}
           onChange={(width, done) => onChange({ width }, done)}
         />
         <NumberField
           id={id("height")}
-          label={t("settings.posterOverlays.height")}
+          label={t("settings.overlays.height")}
           value={element.height}
           busy={busy}
           onChange={(height, done) => onChange({ height }, done)}
         />
         <NumberField
           id={id("font-size")}
-          label={t("settings.posterOverlays.fontSize")}
+          label={t("settings.overlays.fontSize")}
           value={element.fontSize}
           busy={busy}
           onChange={(fontSize, done) => onChange({ fontSize }, done)}
         />
         <NumberField
           id={id("letter-spacing")}
-          label={t("settings.posterOverlays.letterSpacing")}
+          label={t("settings.overlays.letterSpacing")}
           value={element.letterSpacing}
           busy={busy}
           onChange={(letterSpacing, done) => onChange({ letterSpacing }, done)}
         />
         <NumberField
           id={id("radius")}
-          label={t("settings.posterOverlays.cornerRadius")}
+          label={t("settings.overlays.cornerRadius")}
           value={element.radius}
           busy={busy}
           onChange={(radius, done) => onChange({ radius }, done)}
         />
         <NumberField
           id={id("opacity")}
-          label={t("settings.posterOverlays.backgroundOpacity")}
+          label={t("settings.overlays.backgroundOpacity")}
           value={Math.round(element.backgroundOpacity * 100)}
           busy={busy}
           onChange={(percent, done) =>
@@ -580,7 +594,7 @@ function BadgeFields({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor={id("text-color")}>
-            {t("settings.posterOverlays.textColor")}
+            {t("settings.overlays.textColor")}
           </Label>
           <Input
             id={id("text-color")}
@@ -593,7 +607,7 @@ function BadgeFields({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("background")}>
-            {t("settings.posterOverlays.backgroundColor")}
+            {t("settings.overlays.backgroundColor")}
           </Label>
           <Input
             id={id("background")}
@@ -606,7 +620,7 @@ function BadgeFields({
         </div>
         <div className={`space-y-1.5 ${element.ratings ? "hidden" : ""}`}>
           <Label htmlFor={id("fit")}>
-            {t("settings.posterOverlays.textFit")}
+            {t("settings.overlays.textFit")}
           </Label>
           <Select
             value={String(element.fitLines)}
@@ -618,16 +632,16 @@ function BadgeFields({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="0">
-                {t("settings.posterOverlays.textFitOff")}
+                {t("settings.overlays.textFitOff")}
               </SelectItem>
               <SelectItem value="1">
-                {t("settings.posterOverlays.textFitShrink")}
+                {t("settings.overlays.textFitShrink")}
               </SelectItem>
               <SelectItem value="2">
-                {t("settings.posterOverlays.textFitWrap", { lines: 2 })}
+                {t("settings.overlays.textFitWrap", { lines: 2 })}
               </SelectItem>
               <SelectItem value="3">
-                {t("settings.posterOverlays.textFitWrap", { lines: 3 })}
+                {t("settings.overlays.textFitWrap", { lines: 3 })}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -636,7 +650,7 @@ function BadgeFields({
           className={`col-span-2 space-y-1.5 sm:col-span-1 ${element.ratings ? "hidden" : ""}`}
         >
           <Label htmlFor={id("align")}>
-            {t("settings.posterOverlays.textAlign")}
+            {t("settings.overlays.textAlign")}
           </Label>
           <Select
             value={element.align}
@@ -650,13 +664,13 @@ function BadgeFields({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="start">
-                {t("settings.posterOverlays.alignLeft")}
+                {t("settings.overlays.alignLeft")}
               </SelectItem>
               <SelectItem value="middle">
-                {t("settings.posterOverlays.alignCenter")}
+                {t("settings.overlays.alignCenter")}
               </SelectItem>
               <SelectItem value="end">
-                {t("settings.posterOverlays.alignRight")}
+                {t("settings.overlays.alignRight")}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -674,10 +688,10 @@ function BadgeFields({
                 onChange({ logos: checked === true })
               }
             />
-            {t("settings.posterOverlays.formatLogos")}
+            {t("settings.overlays.formatLogos")}
           </label>
           <p className="text-[12px] text-[var(--scry-muted3)]">
-            {t("settings.posterOverlays.formatLogosHelp")}
+            {t("settings.overlays.formatLogosHelp")}
           </p>
         </div>
       )}
@@ -720,7 +734,7 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
     );
   const summary =
     ratings.sources.length === 0
-      ? t("settings.posterOverlays.ratingSourcesNone")
+      ? t("settings.overlays.ratingSourcesNone")
       : ratings.sources
           .map(
             (token) =>
@@ -733,7 +747,7 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
     <div className="space-y-3">
       <div className="space-y-1.5">
         <Label htmlFor={id("rating-sources")}>
-          {t("settings.posterOverlays.ratingSources")}
+          {t("settings.overlays.ratingSources")}
         </Label>
         <MultiSelectDropdown
           id={id("rating-sources")}
@@ -747,13 +761,13 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
           optionIdPrefix={`${id("rating-sources")}-option`}
         />
         <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-          {t("settings.posterOverlays.ratingsHelp")}
+          {t("settings.overlays.ratingsHelp")}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor={id("rating-layout")}>
-            {t("settings.posterOverlays.ratingLayout")}
+            {t("settings.overlays.ratingLayout")}
           </Label>
           <Select
             value={ratings.layout}
@@ -767,17 +781,17 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="above">
-                {t("settings.posterOverlays.ratingLayoutAbove")}
+                {t("settings.overlays.ratingLayoutAbove")}
               </SelectItem>
               <SelectItem value="beside">
-                {t("settings.posterOverlays.ratingLayoutBeside")}
+                {t("settings.overlays.ratingLayoutBeside")}
               </SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("rating-direction")}>
-            {t("settings.posterOverlays.stackDirection")}
+            {t("settings.overlays.stackDirection")}
           </Label>
           <Select
             value={ratings.direction}
@@ -794,23 +808,23 @@ function RatingsFields({ ratings, busy, id, onChange }: RatingsFieldsProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="down">
-                {t("settings.posterOverlays.stackDown")}
+                {t("settings.overlays.stackDown")}
               </SelectItem>
               <SelectItem value="up">
-                {t("settings.posterOverlays.stackUp")}
+                {t("settings.overlays.stackUp")}
               </SelectItem>
               <SelectItem value="right">
-                {t("settings.posterOverlays.stackRight")}
+                {t("settings.overlays.stackRight")}
               </SelectItem>
               <SelectItem value="left">
-                {t("settings.posterOverlays.stackLeft")}
+                {t("settings.overlays.stackLeft")}
               </SelectItem>
             </SelectContent>
           </Select>
         </div>
         <NumberField
           id={id("rating-gap")}
-          label={t("settings.posterOverlays.stackGap")}
+          label={t("settings.overlays.stackGap")}
           value={ratings.gap}
           busy={busy}
           onChange={(gap) => onChange({ ...ratings, gap: Math.max(0, gap) })}
@@ -831,7 +845,7 @@ type ConditionOption = { value: string; label: string };
 /** Values each field can take, labelled as the badge prints them. */
 function conditionOptions(
   field: ConditionField,
-  sampleOptions: PosterOverlaySampleOptions,
+  sampleOptions: OverlaySampleOptions,
   countdownOptions: ConditionOption[],
 ): ConditionOption[] | null {
   const labelled = (options: { token: string; label: string }[]) =>
@@ -869,7 +883,9 @@ function conditionOptions(
 
 type BadgeConditionFieldsProps = {
   element: OverlayElement;
-  sampleOptions: PosterOverlaySampleOptions;
+  sampleOptions: OverlaySampleOptions;
+  /** Fields offered; a field the badge already tests stays listed. */
+  fields: readonly ConditionField[];
   busy: boolean;
   id: (field: string) => string;
   onChange: (patch: Partial<OverlayElement>) => void;
@@ -883,6 +899,7 @@ type BadgeConditionFieldsProps = {
 function BadgeConditionFields({
   element,
   sampleOptions,
+  fields,
   busy,
   id,
   onChange,
@@ -896,7 +913,7 @@ function BadgeConditionFields({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
-              {t("settings.posterOverlays.showWhen")}
+              {t("settings.overlays.showWhen")}
             </Label>
             <Input
               id={id("show")}
@@ -909,7 +926,7 @@ function BadgeConditionFields({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={id("hide")}>
-              {t("settings.posterOverlays.hideWhen")}
+              {t("settings.overlays.hideWhen")}
             </Label>
             <Input
               id={id("hide")}
@@ -922,7 +939,7 @@ function BadgeConditionFields({
           </div>
         </div>
         <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-          {t("settings.posterOverlays.conditionTextOnly")}
+          {t("settings.overlays.conditionTextOnly")}
         </p>
       </div>
     );
@@ -932,29 +949,29 @@ function BadgeConditionFields({
   const fieldLabel = (field: ConditionField): string => {
     switch (field) {
       case "resolution":
-        return t("settings.posterOverlays.badgeKindResolution");
+        return t("settings.overlays.badgeKindResolution");
       case "hdr":
-        return t("settings.posterOverlays.badgeKindHdr");
+        return t("settings.overlays.badgeKindHdr");
       case "audio_codec":
-        return t("settings.posterOverlays.badgeKindAudio");
+        return t("settings.overlays.badgeKindAudio");
       case "audio_channels":
-        return t("settings.posterOverlays.sampleChannels");
+        return t("settings.overlays.sampleChannels");
       case "series_status":
-        return t("settings.posterOverlays.badgeKindStatus");
+        return t("settings.overlays.badgeKindStatus");
       case "video_codec":
-        return t("settings.posterOverlays.badgeKindCodec");
+        return t("settings.overlays.badgeKindCodec");
       case "source":
-        return t("settings.posterOverlays.badgeKindSource");
+        return t("settings.overlays.badgeKindSource");
       case "lifecycle_days_left":
-        return t("settings.posterOverlays.badgeKindCountdown");
+        return t("settings.overlays.badgeKindCountdown");
       default:
-        return t("settings.posterOverlays.badgeKindEdition");
+        return t("settings.overlays.badgeKindEdition");
     }
   };
   const options = condition.field
     ? conditionOptions(condition.field, sampleOptions, [
-        { value: "0", label: t("settings.posterOverlays.countdownToday") },
-        { value: "1", label: t("settings.posterOverlays.countdownTomorrow") },
+        { value: "0", label: t("settings.overlays.countdownToday") },
+        { value: "1", label: t("settings.overlays.countdownTomorrow") },
       ])
     : null;
   const summarise = (values: string[], empty: string) =>
@@ -971,7 +988,7 @@ function BadgeConditionFields({
     <div className="space-y-3">
       <div className="space-y-1.5">
         <Label htmlFor={id("condition-field")}>
-          {t("settings.posterOverlays.conditionField")}
+          {t("settings.overlays.conditionField")}
         </Label>
         <Select
           value={condition.field ?? NO_FIELD_VALUE}
@@ -990,9 +1007,12 @@ function BadgeConditionFields({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NO_FIELD_VALUE}>
-              {t("settings.posterOverlays.conditionFieldNone")}
+              {t("settings.overlays.conditionFieldNone")}
             </SelectItem>
-            {CONDITION_FIELDS.map((field) => (
+            {(condition.field && !fields.includes(condition.field)
+              ? [...fields, condition.field]
+              : fields
+            ).map((field) => (
               <SelectItem key={field} value={field}>
                 {fieldLabel(field)}
               </SelectItem>
@@ -1005,7 +1025,7 @@ function BadgeConditionFields({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
-              {t("settings.posterOverlays.showWhen")}
+              {t("settings.overlays.showWhen")}
             </Label>
             <MultiSelectDropdown
               id={id("show")}
@@ -1018,17 +1038,17 @@ function BadgeConditionFields({
                 })
               }
               allOption={{
-                label: t("settings.posterOverlays.conditionAll"),
+                label: t("settings.overlays.conditionAll"),
                 selected: condition.show === "all",
                 onSelect: () => write({ ...condition, show: "all" }),
                 id: `${id("show")}-all`,
               }}
               triggerLabel={
                 condition.show === "all"
-                  ? t("settings.posterOverlays.conditionAll")
+                  ? t("settings.overlays.conditionAll")
                   : summarise(
                       condition.show,
-                      t("settings.posterOverlays.conditionAll"),
+                      t("settings.overlays.conditionAll"),
                     )
               }
               disabled={busy}
@@ -1037,7 +1057,7 @@ function BadgeConditionFields({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={id("hide")}>
-              {t("settings.posterOverlays.hideWhen")}
+              {t("settings.overlays.hideWhen")}
             </Label>
             <MultiSelectDropdown
               id={id("hide")}
@@ -1048,7 +1068,7 @@ function BadgeConditionFields({
               }
               triggerLabel={summarise(
                 condition.hide,
-                t("settings.posterOverlays.conditionNever"),
+                t("settings.overlays.conditionNever"),
               )}
               disabled={busy}
               optionIdPrefix={`${id("hide")}-option`}
@@ -1061,8 +1081,8 @@ function BadgeConditionFields({
         <div className="grid gap-3 sm:grid-cols-2">
           <EditionValuesField
             id={id("show")}
-            label={t("settings.posterOverlays.showWhen")}
-            placeholder={t("settings.posterOverlays.conditionAll")}
+            label={t("settings.overlays.showWhen")}
+            placeholder={t("settings.overlays.conditionAll")}
             values={condition.show === "all" ? [] : condition.show}
             busy={busy}
             onChange={(values) =>
@@ -1071,8 +1091,8 @@ function BadgeConditionFields({
           />
           <EditionValuesField
             id={id("hide")}
-            label={t("settings.posterOverlays.hideWhen")}
-            placeholder={t("settings.posterOverlays.conditionNever")}
+            label={t("settings.overlays.hideWhen")}
+            placeholder={t("settings.overlays.conditionNever")}
             values={condition.hide}
             busy={busy}
             onChange={(values) => write({ ...condition, hide: values })}
@@ -1082,8 +1102,8 @@ function BadgeConditionFields({
 
       <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
         {condition.field === "edition"
-          ? t("settings.posterOverlays.editionValuesHelp")
-          : t("settings.posterOverlays.conditionHelp")}
+          ? t("settings.overlays.editionValuesHelp")
+          : t("settings.overlays.conditionHelp")}
       </p>
     </div>
   );
@@ -1200,13 +1220,14 @@ type PreviewPanelProps = {
   selectedIndex: number;
   onSelect: (index: number) => void;
   onMove: (index: number, x: number, y: number) => void;
-  preview: PosterOverlayPreviewState;
-  previewFacet: PosterOverlayPreviewFacet;
-  onPreviewFacetChange: (facet: PosterOverlayPreviewFacet) => void;
+  preview: OverlayPreviewState;
+  previewFacet: OverlayPreviewFacet;
+  onPreviewFacetChange: (facet: OverlayPreviewFacet) => void;
   onShufflePreview: () => void;
-  sample: PosterOverlaySample;
-  setSample: React.Dispatch<React.SetStateAction<PosterOverlaySample>>;
-  overview: PosterOverlayOverview;
+  sample: OverlaySample;
+  setSample: React.Dispatch<React.SetStateAction<OverlaySample>>;
+  overview: OverlayOverview;
+  shape: OverlayCanvasShape;
   busy: boolean;
 };
 
@@ -1222,15 +1243,14 @@ type DragState = {
 /** The poster kinds a template can be previewed on. Offered through
  *  `useFacets()`, so a hidden facet is left out unless it is selected. */
 // eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
-const PREVIEW_FACETS: readonly PosterOverlayPreviewFacet[] = [
-  "movie",
-  "series",
-  "anime",
-];
-const PREVIEW_FACET_LABELS: Record<PosterOverlayPreviewFacet, string> = {
-  movie: "settings.posterOverlays.previewOnMovies",
-  series: "settings.posterOverlays.previewOnSeries",
-  anime: "settings.posterOverlays.previewOnAnime",
+const PREVIEW_FACETS = ["movie", "series", "anime"] as const;
+/** The kinds an episode template can be previewed on: those with episodes. */
+// eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
+const EPISODE_PREVIEW_FACETS = ["series", "anime"] as const;
+const PREVIEW_FACET_LABELS: Record<OverlayPreviewFacet, string> = {
+  movie: "settings.overlays.previewOnMovies",
+  series: "settings.overlays.previewOnSeries",
+  anime: "settings.overlays.previewOnAnime",
 };
 
 function PreviewPanel({
@@ -1245,11 +1265,16 @@ function PreviewPanel({
   sample,
   setSample,
   overview,
+  shape,
   busy,
 }: PreviewPanelProps) {
   const t = useTranslate();
   const { values: visibleFacetValues } = useFacets();
-  const previewFacets = visibleFacetValues(PREVIEW_FACETS, [previewFacet]);
+  const episode = shape === "EPISODE";
+  const canvas = canvasSize(shape);
+  const previewFacets: readonly OverlayPreviewFacet[] = episode
+    ? visibleFacetValues(EPISODE_PREVIEW_FACETS, [previewFacet])
+    : visibleFacetValues(PREVIEW_FACETS, [previewFacet]);
   const surface = React.useRef<SVGSVGElement>(null);
   const drag = React.useRef<DragState | null>(null);
   const options = overview.sampleOptions;
@@ -1263,13 +1288,13 @@ function PreviewPanel({
       return null;
     }
     return {
-      x: ((event.clientX - bounds.left) / bounds.width) * OVERLAY_CANVAS_WIDTH,
-      y: ((event.clientY - bounds.top) / bounds.height) * OVERLAY_CANVAS_HEIGHT,
+      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width,
+      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height,
     };
   };
 
   const setSampleField =
-    (field: keyof PosterOverlaySample) => (value: string) =>
+    (field: keyof OverlaySample) => (value: string) =>
       setSample((current) => ({
         ...current,
         [field]: value === NONE_VALUE ? "" : value,
@@ -1279,12 +1304,12 @@ function PreviewPanel({
     <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-[var(--scry-ink2)]">
-          {t("settings.posterOverlays.preview")}
+          {t("settings.overlays.preview")}
         </span>
         {preview.loading ? (
           <Loader2
             className="size-4 animate-spin text-[var(--scry-muted3)]"
-            aria-label={t("settings.posterOverlays.previewRendering")}
+            aria-label={t("settings.overlays.previewRendering")}
           />
         ) : null}
       </div>
@@ -1292,13 +1317,17 @@ function PreviewPanel({
         <Select
           value={previewFacet}
           onValueChange={(value) =>
-            onPreviewFacetChange(value as PosterOverlayPreviewFacet)
+            onPreviewFacetChange(value as OverlayPreviewFacet)
           }
         >
           <SelectTrigger
             id="settings-poster-overlays-preview-facet"
             className="h-8 flex-1 text-xs"
-            aria-label={t("settings.posterOverlays.previewOn")}
+            aria-label={t(
+              episode
+                ? "settings.overlays.previewOnEpisodes"
+                : "settings.overlays.previewOn",
+            )}
           >
             <SelectValue />
           </SelectTrigger>
@@ -1318,10 +1347,13 @@ function PreviewPanel({
           onClick={onShufflePreview}
         >
           <Shuffle className="size-3.5" />
-          {t("settings.posterOverlays.previewShuffle")}
+          {t("settings.overlays.previewShuffle")}
         </Button>
       </div>
-      <div className="relative mx-auto aspect-[2/3] w-full max-w-[340px] overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[#141823]">
+      <div
+        id="settings-poster-overlays-preview-frame"
+        className={`relative mx-auto w-full overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[#141823] ${episode ? "aspect-video max-w-[480px]" : "aspect-[2/3] max-w-[340px]"}`}
+      >
         {preview.image && preview.backgroundUrl ? (
           <img
             id="settings-poster-overlays-preview-background"
@@ -1335,7 +1367,7 @@ function PreviewPanel({
           <img
             id="settings-poster-overlays-preview-image"
             src={preview.image}
-            alt={t("settings.posterOverlays.preview")}
+            alt={t("settings.overlays.preview")}
             className="absolute inset-0 size-full select-none object-cover"
             draggable={false}
           />
@@ -1343,7 +1375,7 @@ function PreviewPanel({
         {elements ? (
           <svg
             ref={surface}
-            viewBox={`0 0 ${OVERLAY_CANVAS_WIDTH} ${OVERLAY_CANVAS_HEIGHT}`}
+            viewBox={`0 0 ${canvas.width} ${canvas.height}`}
             className="absolute inset-0 size-full touch-none"
             aria-hidden="true"
           >
@@ -1414,28 +1446,34 @@ function PreviewPanel({
         </p>
       ) : (
         <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-          {preview.backgroundUrl && preview.posterTitleName
-            ? t("settings.posterOverlays.previewCatalogPosterTitle", {
+          {episode
+            ? preview.libraryPoster && preview.posterTitleName
+              ? t("settings.overlays.previewLibraryPosterTitle", {
+                  title: preview.posterTitleName,
+                })
+              : t("settings.overlays.previewEpisodePlaceholder")
+            : preview.backgroundUrl && preview.posterTitleName
+            ? t("settings.overlays.previewCatalogPosterTitle", {
                 title: preview.posterTitleName,
               })
             : preview.libraryPoster && preview.posterTitleName
-              ? t("settings.posterOverlays.previewLibraryPosterTitle", {
+              ? t("settings.overlays.previewLibraryPosterTitle", {
                   title: preview.posterTitleName,
                 })
               : preview.libraryPoster
-                ? t("settings.posterOverlays.previewLibraryPoster")
-                : t("settings.posterOverlays.previewPlaceholder")}
+                ? t("settings.overlays.previewLibraryPoster")
+                : t("settings.overlays.previewPlaceholder")}
         </p>
       )}
 
       <div className={`${SUBPANEL_CLASS} space-y-2.5`}>
         <span className="text-xs font-semibold uppercase tracking-wide text-[var(--scry-muted3)]">
-          {t("settings.posterOverlays.sampleTitle")}
+          {t("settings.overlays.sampleTitle")}
         </span>
         <div className="grid grid-cols-2 gap-2.5">
           <SampleSelect
             id="settings-poster-overlays-sample-resolution"
-            label={t("settings.posterOverlays.badgeKindResolution")}
+            label={t("settings.overlays.badgeKindResolution")}
             value={sample.resolution}
             options={options.resolutions.map((option) => ({
               value: option.token,
@@ -1445,7 +1483,7 @@ function PreviewPanel({
           />
           <SampleSelect
             id="settings-poster-overlays-sample-hdr"
-            label={t("settings.posterOverlays.badgeKindHdr")}
+            label={t("settings.overlays.badgeKindHdr")}
             value={sample.hdr}
             options={options.hdr.map((option) => ({
               value: option.token,
@@ -1455,7 +1493,7 @@ function PreviewPanel({
           />
           <SampleSelect
             id="settings-poster-overlays-sample-audio"
-            label={t("settings.posterOverlays.badgeKindAudio")}
+            label={t("settings.overlays.badgeKindAudio")}
             value={sample.audio}
             options={options.audio.map((option) => ({
               value: option.token,
@@ -1465,7 +1503,7 @@ function PreviewPanel({
           />
           <SampleSelect
             id="settings-poster-overlays-sample-channels"
-            label={t("settings.posterOverlays.sampleChannels")}
+            label={t("settings.overlays.sampleChannels")}
             value={sample.audioChannels}
             options={options.audioChannels.map((layout) => ({
               value: layout,
@@ -1473,9 +1511,10 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("audioChannels")}
           />
+          {episode ? null : (
           <SampleSelect
             id="settings-poster-overlays-sample-status"
-            label={t("settings.posterOverlays.badgeKindStatus")}
+            label={t("settings.overlays.badgeKindStatus")}
             value={sample.seriesStatus}
             options={options.seriesStatus.map((option) => ({
               value: option.token,
@@ -1483,9 +1522,10 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("seriesStatus")}
           />
+          )}
           <SampleSelect
             id="settings-poster-overlays-sample-codec"
-            label={t("settings.posterOverlays.badgeKindCodec")}
+            label={t("settings.overlays.badgeKindCodec")}
             value={sample.videoCodec}
             options={options.videoCodec.map((option) => ({
               value: option.token,
@@ -1495,7 +1535,7 @@ function PreviewPanel({
           />
           <SampleSelect
             id="settings-poster-overlays-sample-source"
-            label={t("settings.posterOverlays.badgeKindSource")}
+            label={t("settings.overlays.badgeKindSource")}
             value={sample.source}
             options={options.source.map((option) => ({
               value: option.token,
@@ -1503,36 +1543,38 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("source")}
           />
+          {episode ? null : (
           <SampleSelect
             id="settings-poster-overlays-sample-countdown"
-            label={t("settings.posterOverlays.badgeKindCountdown")}
+            label={t("settings.overlays.badgeKindCountdown")}
             value={sample.lifecycleDaysLeft}
             options={SAMPLE_COUNTDOWN_DAYS.map((days) => ({
               value: String(days),
               label:
                 days === 0
-                  ? t("settings.posterOverlays.countdownToday")
+                  ? t("settings.overlays.countdownToday")
                   : days === 1
-                    ? t("settings.posterOverlays.countdownTomorrow")
-                    : t("settings.posterOverlays.countdownInDays", {
+                    ? t("settings.overlays.countdownTomorrow")
+                    : t("settings.overlays.countdownInDays", {
                         count: days,
                       }),
             }))}
             onChange={setSampleField("lifecycleDaysLeft")}
           />
+          )}
         </div>
         <div className="space-y-1.5">
           <Label
             htmlFor="settings-poster-overlays-sample-edition"
             className="text-xs"
           >
-            {t("settings.posterOverlays.badgeKindEdition")}
+            {t("settings.overlays.badgeKindEdition")}
           </Label>
           <Input
             id="settings-poster-overlays-sample-edition"
             value={sample.edition}
             maxLength={80}
-            placeholder={t("settings.posterOverlays.sampleNone")}
+            placeholder={t("settings.overlays.sampleNone")}
             onChange={(event) => setSampleField("edition")(event.target.value)}
           />
         </div>
@@ -1568,7 +1610,7 @@ function SampleSelect({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE_VALUE}>
-            {t("settings.posterOverlays.sampleNone")}
+            {t("settings.overlays.sampleNone")}
           </SelectItem>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>

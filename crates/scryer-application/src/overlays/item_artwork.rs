@@ -1,9 +1,11 @@
 //! Season posters and episode title cards on media servers.
 //!
-//! Scryer stores no artwork for seasons, and the episode stills metadata
-//! supplies are small, so the image a countdown badge is drawn on is the one
-//! the media server shows. It is read once, before the first badge, kept on
-//! disk, and uploaded back unchanged to restore the item.
+//! Scryer stores no artwork for seasons, so the image a season's countdown
+//! badge is drawn on is the one the media server shows. It is read once,
+//! before the first badge, kept on disk, and uploaded back unchanged to
+//! restore the item. An episode in a library with episode overlays on is
+//! drawn on Scryer's own episode master instead, and restored with the plain
+//! master; nothing is read from the server for it.
 
 use chrono::{DateTime, Utc};
 use scryer_domain::MediaServerPlaybackEntityKind;
@@ -182,6 +184,10 @@ pub struct ItemArtworkState {
     pub captured_at: Option<DateTime<Utc>>,
     /// When the server confirmed the last upload.
     pub pushed_at: Option<DateTime<Utc>>,
+    /// The badge is drawn on Scryer's own episode master, not on an image
+    /// captured from the server: nothing is captured, and restoring the item
+    /// uploads the plain master.
+    pub master_base: bool,
 }
 
 impl ItemArtworkState {
@@ -212,6 +218,13 @@ impl ItemArtworkState {
         )
     }
 
+    /// An image Scryer uploaded may still be on the server, so the item is
+    /// restored before the row goes: a captured original is kept, or bytes
+    /// drawn on the episode master were sent.
+    pub fn needs_restore(&self) -> bool {
+        self.has_original() || (self.master_base && self.pushed_bytes_digest.is_some())
+    }
+
     /// `(connection id, kind, entity id)`, the row's key.
     pub fn key(&self) -> (String, ItemArtworkKind, String) {
         (
@@ -227,7 +240,8 @@ impl ItemArtworkState {
 pub struct ItemBadgeCounts {
     pub connection_id: String,
     pub kind: ItemArtworkKind,
-    /// Items showing a badge Scryer uploaded.
+    /// Items showing artwork Scryer uploaded: a countdown badge, an episode
+    /// overlay, or both.
     pub badged: i64,
     /// Items whose server cannot take an image for them.
     pub unsupported: i64,

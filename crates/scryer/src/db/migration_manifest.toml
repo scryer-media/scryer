@@ -4920,17 +4920,153 @@ scope = "all"
 
 [[migration]]
 version = 393
-description = "rule pack dismissals"
+description = "poster overlay purge mark"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0393_rule_pack_dismissals.sql"
+file = "migrations/0393_poster_overlay_purge_mark.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0393_rule_pack_dismissals.sql"
+file = "postgres/migrations/0393_poster_overlay_purge_mark.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 394
+description = "poster overlay episode switch"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0394_poster_overlay_episode_switch.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0394_poster_overlay_episode_switch.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 395
+description = "poster overlay episode masters"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0395_poster_overlay_episode_masters.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0395_poster_overlay_episode_masters.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 396
+description = "poster overlay episode master id case"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0396_poster_overlay_episode_master_id_case.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0396_poster_overlay_episode_master_id_case.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 397
+description = "poster overlay episode master purge mark"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_poster_overlay_episode_master_purge_mark.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_poster_overlay_episode_master_purge_mark.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 398
+description = "poster overlay item state master base"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_poster_overlay_item_state_master_base.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_poster_overlay_item_state_master_base.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 399
+description = "poster overlay episode templates"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_poster_overlay_episode_templates.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_poster_overlay_episode_templates.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "poster overlay push facts"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_poster_overlay_push_facts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_poster_overlay_push_facts.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 401
+description = "rule pack dismissals"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_rule_pack_dismissals.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_rule_pack_dismissals.sql"
 engine = "postgres"
 scope = "all"

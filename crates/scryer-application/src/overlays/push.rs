@@ -39,18 +39,8 @@
 //! turned off, a title's library no longer has overlays, the title is gone
 //! or the connection is deleted, an item that still shows Scryer's poster
 //! gets Scryer's stored source poster back, not the poster it showed before
-//! the first upload, and on Plex the poster field is unlocked.
-//!
-//! Deletion: a record written by an earlier build may name a poster kept
-//! from the server under `overlays/server-posters`. That poster is put back
-//! instead of the source poster, once, and its file is removed, one at a
-//! time, after it is back on the server, or once the server shows a poster
-//! that is not Scryer's, and only once the record change is written, with
-//! the directories it leaves empty. A record whose item left the server is
-//! dropped and its file stays until the connection is deleted. Deleting a
-//! connection removes its whole `server-posters` and `item-originals`
-//! directories after its posters and images were restored where they could
-//! be.
+//! the first upload, and on Plex the poster field is unlocked. Title poster
+//! pushes keep no file: a push record is all they leave.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -64,7 +54,6 @@ use super::fields::{
     push_change_key, pushed_bytes_digest, source_digest, template_version,
 };
 use super::item_artwork::{ItemArtwork, ItemArtworkRead, PlexPosterUpload, SeenImage};
-use super::item_badges::original_uncertain;
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
     PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterPushState,
@@ -72,6 +61,7 @@ use super::ports::{
 };
 use super::push_format::{PushImageFormat, PushServer};
 use super::reasons;
+use super::record_writes::{PushRecord, RecordWrites};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use super::silo::silo_content_ids;
 use crate::{AppError, AppResult, MediaServerConnectionRepository};
@@ -205,6 +195,8 @@ pub(super) struct PushTitle<'a> {
     pub rerendered: bool,
     /// The template the title's library draws with.
     pub template_svg: &'a str,
+    /// The countdown template the pass draws a dated poster with.
+    pub countdown_svg: &'a str,
     /// The overlay drawn for Scryer in this pass, fitted for a push, when
     /// it was kept.
     pub base: Option<&'a PushPixels>,
@@ -225,7 +217,10 @@ struct Target<'a> {
     /// Identity of the poster, compared with what was last uploaded: the
     /// input hash of what it shows, with its countdown's day.
     change_key: String,
+    /// The poster shows a lifecycle countdown.
+    countdown: bool,
     template_svg: &'a str,
+    countdown_svg: &'a str,
     values: PosterValues<'a>,
     /// The title's overlay already drawn in this pass, for a
     /// [`PosterValues::Title`] target.
@@ -247,9 +242,6 @@ enum Shows {
     /// a copy carrying Scryer's marker. `exact` when it is the tag recorded
     /// or the bytes last sent.
     Ours { exact: bool },
-    /// The poster an earlier build kept from the server before its first
-    /// upload.
-    Original,
     /// Another poster.
     Other,
     /// No poster.
@@ -267,80 +259,42 @@ enum Pushed {
     Current,
 }
 
-/// Push record changes, written in one transaction per page, and the kept
-/// posters to remove once they are.
-#[derive(Default)]
-struct Writes {
-    saved: Vec<PosterPushState>,
-    deleted: Vec<(String, String, String)>,
-    files: Vec<(String, String, String)>,
-}
+/// Push record changes, written in one transaction per page.
+type Writes = RecordWrites<PosterPushState>;
 
-fn record_key(state: &PosterPushState) -> (String, String, String) {
-    (
-        state.connection_id.clone(),
-        state.title_id.clone(),
-        state.provider_item_id.clone(),
-    )
-}
+impl PushRecord for PosterPushState {
+    type Key = (String, String, String);
 
-impl Writes {
-    /// Drop a record whose item left the server. Its kept poster, if any,
-    /// stays on disk.
-    fn forget(&mut self, state: &PosterPushState) {
-        self.deleted.push(record_key(state));
+    fn record_key(&self) -> Self::Key {
+        (
+            self.connection_id.clone(),
+            self.title_id.clone(),
+            self.provider_item_id.clone(),
+        )
     }
 
+    fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    fn set_last_error(&mut self, error: Option<String>) {
+        self.last_error = error;
+    }
+}
+
+impl RecordWrites<PosterPushState> {
     /// Drop a record whose poster is back on the server, or whose item
-    /// shows a poster that is not Scryer's, with its kept poster.
-    fn done(&mut self, mut state: PosterPushState) {
-        self.release(&mut state);
-        self.deleted.push(record_key(&state));
+    /// shows a poster that is not Scryer's.
+    fn done(&mut self, state: PosterPushState) {
+        self.forget(&state);
     }
 
     /// The server shows a poster Scryer did not put there after a confirmed
-    /// upload: the record stays so it is left alone, and the poster kept
-    /// from before is no longer needed.
+    /// upload: the record stays so it is left alone.
     fn changed(&mut self, mut state: PosterPushState) {
         state.changed_on_server = true;
         state.last_error = None;
-        self.release(&mut state);
-        self.saved.push(state);
-    }
-
-    fn release(&mut self, state: &mut PosterPushState) {
-        if state.original_digest.take().is_some() {
-            state.original_tag = None;
-            state.captured_at = None;
-            self.files.push(record_key(state));
-        }
-    }
-
-    /// A record failed as it is stored. It is written only when it does not
-    /// already record this failure, so a title failing the same way each
-    /// pass writes once.
-    fn fail(&mut self, state: PosterPushState, error: &AppError) {
-        let message = error.to_string();
-        if state.last_error.as_deref() != Some(message.as_str()) {
-            self.saved.push(PosterPushState {
-                last_error: Some(message),
-                ..state
-            });
-        }
-    }
-
-    /// A record failed after work on it began: written unless it ends up
-    /// exactly as `stored`.
-    fn fail_after(
-        &mut self,
-        mut state: PosterPushState,
-        stored: Option<&PosterPushState>,
-        error: &AppError,
-    ) {
-        state.last_error = Some(error.to_string());
-        if stored != Some(&state) {
-            self.saved.push(state);
-        }
+        self.save(state);
     }
 }
 
@@ -623,7 +577,7 @@ impl AppPosterOverlayServices {
     }
 
     async fn flush(&self, writes: Writes, counts: &mut PosterPushCounts) {
-        if writes.saved.is_empty() && writes.deleted.is_empty() {
+        if writes.is_empty() {
             return;
         }
         if let Err(error) = self
@@ -631,23 +585,8 @@ impl AppPosterOverlayServices {
             .write_push_states(&writes.saved, &writes.deleted)
             .await
         {
-            // The records stay, so the kept posters stay with them.
             tracing::warn!(%error, "could not record poster pushes");
             counts.failed += 1;
-            return;
-        }
-        // Deletion: only posters this feature kept from a server, each for a
-        // record this write just removed or cleared after the poster was put
-        // back, or after the server was seen showing a poster that is not
-        // Scryer's. Nothing else is removed.
-        for (connection_id, title_id, item_id) in writes.files {
-            if let Err(error) = self
-                .engine
-                .remove_server_poster(&connection_id, &title_id, &item_id)
-                .await
-            {
-                tracing::warn!(%connection_id, %title_id, %item_id, %error, "could not remove a poster kept from a media server");
-            }
         }
     }
 
@@ -749,6 +688,7 @@ impl AppPosterOverlayServices {
             .compose_push(PushComposeRequest {
                 source,
                 template_svg: target.template_svg.to_string(),
+                countdown_svg: Arc::from(target.countdown_svg),
                 values,
             })
             .await
@@ -799,6 +739,7 @@ impl AppPosterOverlayServices {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
                     state.pushed_input_hash = Some(target.change_key.clone());
+                    state.pushed_countdown = target.countdown;
                     state.pushed_format = Some(format);
                     state.pushed_thumb = thumb;
                     state.pushed_at = Some(Utc::now());
@@ -899,8 +840,7 @@ impl AppPosterOverlayServices {
                         exact: state.pushed_bytes_hash.as_deref()
                             == Some(pushed_bytes_digest(&artwork.bytes).as_str()),
                     },
-                    SeenImage::Original => Shows::Original,
-                    SeenImage::Other => Shows::Other,
+                    SeenImage::Original | SeenImage::Other => Shows::Other,
                 },
             ),
             ItemArtworkRead::Missing => Ok(Shows::Nothing),
@@ -947,7 +887,7 @@ impl AppPosterOverlayServices {
                 Shows::Ours { .. } => {}
                 // After a confirmed upload, anything but Scryer's poster was
                 // put there by someone else.
-                Shows::Original | Shows::Other | Shows::Nothing => {
+                Shows::Other | Shows::Nothing => {
                     return Ok(Pushed::Changed);
                 }
             }
@@ -968,75 +908,93 @@ impl AppPosterOverlayServices {
         tag: Option<&str>,
         state: &PosterPushState,
     ) -> AppResult<bool> {
-        match self.shows(connection, server, state, tag).await? {
-            Shows::Ours { .. } => {}
-            // Bytes went out with no answer and the server shows something
-            // else: it may be them, so the record and the poster kept stay.
-            Shows::Other
-                if state.pushed_input_hash.is_none()
-                    && state.pushed_bytes_hash.is_some()
-                    && state.has_original() =>
-            {
-                return Err(original_uncertain());
-            }
-            _ => return Ok(false),
+        if !matches!(
+            self.shows(connection, server, state, tag).await?,
+            Shows::Ours { .. }
+        ) {
+            return Ok(false);
         }
-        // A poster an earlier build kept from the server is put back once;
-        // the record's removal then takes the file. Otherwise, and when that
-        // file is gone, Scryer's stored source poster goes back.
-        let kept = if state.has_original() {
-            match self
-                .engine
-                .read_server_poster(&connection.id, &state.title_id, &state.provider_item_id)
-                .await
-            {
-                Ok(kept) => kept,
-                Err(error) => {
-                    tracing::warn!(connection_id = %connection.id, title_id = %state.title_id, %error, "could not read a poster kept from a media server");
-                    None
-                }
+        let put_back = match self
+            .engine
+            .read_original(&state.title_id)
+            .await?
+            .filter(|bytes| !self.engine.has_marker(bytes))
+        {
+            Some(master) => {
+                self.upload_master(connection, server, state, master)
+                    .await?;
+                true
             }
-        } else {
-            None
+            None => false,
         };
-        let poster = match kept.filter(|bytes| !self.engine.has_marker(bytes)) {
-            Some(kept) => Some(kept),
-            None => self
-                .engine
-                .read_original(&state.title_id)
-                .await?
-                .filter(|bytes| !self.engine.has_marker(bytes)),
-        };
-        let put_back = poster.is_some();
         match server {
             Server::Plex(plex, item) => {
-                if let Some(poster) = poster {
-                    plex_upload_thumb(plex.client.upload_poster(connection, item, poster).await?)?;
-                }
                 plex.client
                     .set_poster_locked(connection, item, false)
                     .await?;
                 Ok(true)
             }
+            Server::Jellyfin(_) | Server::Silo(_) => Ok(put_back),
+        }
+    }
+
+    /// Upload a poster that carries no marker as the item's poster.
+    async fn upload_plain(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()> {
+        match server {
+            Server::Plex(plex, item) => {
+                plex_upload_thumb(plex.client.upload_poster(connection, item, image).await?)?;
+            }
             Server::Jellyfin(jellyfin) => {
-                if let Some(poster) = poster {
-                    jellyfin
-                        .client
-                        .upload_primary(connection, &state.provider_item_id, poster)
-                        .await?;
-                }
-                Ok(put_back)
+                jellyfin
+                    .client
+                    .upload_primary(connection, item_id, image)
+                    .await?;
             }
             Server::Silo(jellyfin) => {
-                if let Some(poster) = poster {
-                    jellyfin
-                        .client
-                        .silo_upload_poster(connection, &state.provider_item_id, poster)
-                        .await?;
-                }
-                Ok(put_back)
+                jellyfin
+                    .client
+                    .silo_upload_poster(connection, item_id, image)
+                    .await?;
             }
         }
+        Ok(())
+    }
+
+    /// Put the title's master back on the item as a plain poster, encoded
+    /// in the first format the server takes, starting from the one it last
+    /// took for this item. A format the server refuses as unsupported moves
+    /// on to the next in its row, each at most once.
+    async fn upload_master(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        state: &PosterPushState,
+        master: Vec<u8>,
+    ) -> AppResult<()> {
+        let mut refusal = None;
+        for &format in PushServer::of(connection).formats_from(state.pushed_format) {
+            let image = self.engine.encode_original(master.clone(), format).await?;
+            match self
+                .upload_plain(connection, server, &state.provider_item_id, image)
+                .await
+            {
+                Ok(()) => return Ok(()),
+                Err(error) if is_format_refusal(&error) => refusal = Some(error),
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refusal.unwrap_or_else(|| {
+            AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "the server takes none of the formats posters are pushed in",
+            )
+        }))
     }
 
     // ── Plex ───────────────────────────────────────────────────────────────
@@ -1123,7 +1081,9 @@ impl AppPosterOverlayServices {
                     title_id: title_id.to_string(),
                     item_id,
                     change_key,
+                    countdown: title.inputs.countdown.is_some(),
                     template_svg: title.template_svg,
+                    countdown_svg: title.countdown_svg,
                     base: title
                         .base
                         .filter(|_| matches!(values, PosterValues::Title(_))),
@@ -1256,7 +1216,7 @@ impl AppPosterOverlayServices {
         };
         let original_hash = source_digest(&original);
         let version_tag = template_version(title.template_svg);
-        let countdown_key = countdown_version(&self.engine.countdown_template());
+        let countdown_key = countdown_version(title.countdown_svg);
         let mut items = Vec::new();
         for version in versions {
             let names = version
@@ -1299,9 +1259,6 @@ impl AppPosterOverlayServices {
             if files.is_empty() {
                 continue;
             }
-            for facts in &mut files {
-                facts.additional = false;
-            }
             let fields = inputs.fields_for(&files);
             let input = push_change_key(
                 &input_hash(&original_hash, &version_tag, &fields.without_countdown()),
@@ -1329,7 +1286,7 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         for state in states {
-            if !state.may_show_ours() && !state.has_original() {
+            if !state.may_show_ours() {
                 writes.done(state);
                 continue;
             }
@@ -1406,7 +1363,9 @@ impl AppPosterOverlayServices {
                     title_id: title_id.to_string(),
                     item_id,
                     change_key: title.change_key.to_string(),
+                    countdown: title.inputs.countdown.is_some(),
                     template_svg: title.template_svg,
+                    countdown_svg: title.countdown_svg,
                     values: PosterValues::Title(title.inputs),
                     base: title.base,
                 });
@@ -1537,9 +1496,9 @@ impl AppPosterOverlayServices {
         let mut counts = PosterPushCounts::default();
         // A poster changed on the server is left alone, and a record that
         // never sent anything changed nothing.
-        let (live, done): (Vec<_>, Vec<_>) = states.into_iter().partition(|state| {
-            !state.changed_on_server && (state.may_show_ours() || state.has_original())
-        });
+        let (live, done): (Vec<_>, Vec<_>) = states
+            .into_iter()
+            .partition(|state| !state.changed_on_server && state.may_show_ours());
         for state in done {
             writes.done(state);
         }
@@ -1669,7 +1628,9 @@ impl AppPosterOverlayServices {
                 title_id: title_id.to_string(),
                 item_id,
                 change_key: title.change_key.to_string(),
+                countdown: title.inputs.countdown.is_some(),
                 template_svg: title.template_svg,
+                countdown_svg: title.countdown_svg,
                 values: PosterValues::Title(title.inputs),
                 base: title.base,
                 state,
@@ -1772,7 +1733,7 @@ impl AppPosterOverlayServices {
         for state in states {
             // A poster changed on the server is left alone, and a record
             // that never sent anything changed nothing.
-            if state.changed_on_server || (!state.may_show_ours() && !state.has_original()) {
+            if state.changed_on_server || !state.may_show_ours() {
                 writes.done(state);
                 continue;
             }
@@ -1928,8 +1889,7 @@ impl AppPosterOverlayServices {
 
     /// Before `connection` is deleted, put back every title poster Scryer
     /// pushed to it, where Scryer can reach it. Returns how many records
-    /// could not be restored; their kept posters stay on disk and their
-    /// records go with the connection.
+    /// could not be restored; their records go with the connection.
     pub async fn restore_posters_before_delete(&self, connection: &MediaServerConnection) -> usize {
         let reachable = self.can_push_to(connection);
         let mut counts = PosterPushCounts::default();

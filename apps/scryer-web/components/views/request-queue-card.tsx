@@ -26,9 +26,7 @@ export function RequestQueueCard({
   const t = useTranslate();
   const posterUrl = selectPosterVariantUrl(poster, "w250");
   const backgroundArtUrl =
-    selectBackdropVariantUrl(background, "w1280") ??
-    selectPosterVariantUrl(poster, "original") ??
-    posterUrl;
+    selectBackdropVariantUrl(background, "w1280") ?? posterUrl;
 
   return (
     <article

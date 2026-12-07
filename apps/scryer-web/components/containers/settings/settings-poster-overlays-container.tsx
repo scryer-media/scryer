@@ -13,15 +13,20 @@ import {
   usePosterPushTargets,
 } from "@/lib/hooks/use-poster-overlays";
 import type {
-  PosterOverlayPreviewFacet,
-  PosterOverlaySample,
-  PosterOverlayTemplateDraft,
-  PosterOverlayTemplateValidation,
+  OverlayDiskUsage,
+  OverlayLibrary,
+  OverlayPreviewFacet,
+  OverlaySample,
+  OverlaySwitch,
+  OverlayTemplateDraft,
+  OverlayTemplateShape,
+  OverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
+import { formatBytes } from "@/lib/utils/activity-utils";
 
 const SECONDS_PER_HOUR = 3600;
 
-const EMPTY_SAMPLE: PosterOverlaySample = {
+const EMPTY_SAMPLE: OverlaySample = {
   resolution: "",
   hdr: "",
   audio: "",
@@ -31,6 +36,14 @@ const EMPTY_SAMPLE: PosterOverlaySample = {
   videoCodec: "",
   source: "",
   lifecycleDaysLeft: "",
+};
+
+/** A switch waiting for its disk warning to be confirmed. */
+type PendingEnable = {
+  library: OverlayLibrary;
+  which: OverlaySwitch;
+  /** Undefined while it is read; null when it could not be. */
+  estimate: OverlayDiskUsage | null | undefined;
 };
 
 type SettingsPosterOverlaysContainerProps = {
@@ -54,14 +67,39 @@ export function SettingsPosterOverlaysContainer({
     reconcileHours: "",
   });
   const [templateDraft, setTemplateDraft] =
-    React.useState<PosterOverlayTemplateDraft | null>(null);
+    React.useState<OverlayTemplateDraft | null>(null);
   const [validation, setValidation] =
-    React.useState<PosterOverlayTemplateValidation | null>(null);
-  const [sample, setSample] = React.useState<PosterOverlaySample | null>(null);
+    React.useState<OverlayTemplateValidation | null>(null);
+  const [sample, setSample] = React.useState<OverlaySample | null>(null);
   const [confirmRevert, setConfirmRevert] = React.useState(false);
   const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
     null,
   );
+  const [pendingEnable, setPendingEnable] =
+    React.useState<PendingEnable | null>(null);
+
+  // Turning a switch on shows the disk it is estimated to take first. A
+  // reply for a request the viewer has since closed or replaced is dropped.
+  const { estimateDisk } = overlays;
+  const latestEstimate = React.useRef(0);
+  const requestEnable = React.useCallback(
+    (library: OverlayLibrary, which: OverlaySwitch) => {
+      const request = ++latestEstimate.current;
+      setPendingEnable({ library, which, estimate: undefined });
+      void estimateDisk(library.libraryId, which).then((estimate) => {
+        if (request === latestEstimate.current) {
+          setPendingEnable((current) =>
+            current ? { ...current, estimate } : current,
+          );
+        }
+      });
+    },
+    [estimateDisk],
+  );
+  const closePendingEnable = React.useCallback(() => {
+    latestEstimate.current += 1;
+    setPendingEnable(null);
+  }, []);
 
   // Mirror stored settings into the form whenever the server copy changes.
   const storedInterval = overview?.settings.reconcileIntervalSeconds;
@@ -76,7 +114,7 @@ export function SettingsPosterOverlaysContainer({
 
   // Preview with the best value of every field, so every badge shows.
   const sampleOptions = overview?.sampleOptions;
-  const defaultEdition = t("settings.posterOverlays.sampleEditionDefault");
+  const defaultEdition = t("settings.overlays.sampleEditionDefault");
   React.useEffect(() => {
     if (!sampleOptions) {
       return;
@@ -113,16 +151,32 @@ export function SettingsPosterOverlaysContainer({
     (library) => library.enabled,
   )?.facet;
   const [previewFacet, setPreviewFacet] =
-    React.useState<PosterOverlayPreviewFacet | null>(null);
-  const activePreviewFacet: PosterOverlayPreviewFacet =
+    React.useState<OverlayPreviewFacet | null>(null);
+  const draftShape: OverlayTemplateShape =
+    templateDraft?.shape ?? "POSTER";
+  // An episode template is previewed on an episode, so on a kind of library
+  // with episodes: the first one with episode overlays on, else series.
+  const firstEpisodeFacet = overview?.libraries.find(
+    (library) => library.episodesEnabled,
+  )?.facet;
+  const posterPreviewFacet: OverlayPreviewFacet =
     previewFacet ??
     (firstEnabledFacet === "series" || firstEnabledFacet === "anime"
       ? firstEnabledFacet
       : "movie");
+  const activePreviewFacet: OverlayPreviewFacet =
+    draftShape === "EPISODE"
+      ? previewFacet === "series" || previewFacet === "anime"
+        ? previewFacet
+        : firstEpisodeFacet === "anime"
+          ? "anime"
+          : "series"
+      : posterPreviewFacet;
   const { preview, shuffle: shufflePreview } = usePosterOverlayPreview(
     templateDraft && sample ? templateDraft.svg : null,
     activeSample,
     activePreviewFacet,
+    draftShape,
   );
 
   // A template edit invalidates the last validation result.
@@ -136,7 +190,7 @@ export function SettingsPosterOverlaysContainer({
       event.preventDefault();
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
       if (!Number.isFinite(hours)) {
-        showStatus(t("settings.posterOverlays.settingsInvalid"));
+        showStatus(t("settings.overlays.settingsInvalid"));
         return;
       }
       void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));
@@ -144,13 +198,21 @@ export function SettingsPosterOverlaysContainer({
     [overlays, settingsDraft, showStatus, t],
   );
 
-  const startTemplate = React.useCallback(() => {
-    setTemplateDraft({
-      id: "",
-      name: "",
-      svg: overview?.builtinTemplate ?? "",
-    });
-  }, [overview?.builtinTemplate]);
+  const builtinTemplate = overview?.builtinTemplate;
+  const builtinEpisodeTemplate = overview?.builtinEpisodeTemplate;
+  const startTemplate = React.useCallback(
+    (shape: OverlayTemplateShape) => {
+      setTemplateDraft({
+        id: "",
+        name: "",
+        svg:
+          (shape === "EPISODE" ? builtinEpisodeTemplate : builtinTemplate) ??
+          "",
+        shape,
+      });
+    },
+    [builtinEpisodeTemplate, builtinTemplate],
+  );
 
   // A new countdown template starts from the style chosen now, and starting
   // again goes back to it.
@@ -177,6 +239,26 @@ export function SettingsPosterOverlaysContainer({
     [loadTemplate],
   );
 
+  // A copy opens as a new template of the same shape; nothing is saved
+  // until the operator saves it.
+  const duplicateTemplate = React.useCallback(
+    (templateId: string) => {
+      void loadTemplate(templateId).then((template) => {
+        if (template) {
+          setTemplateDraft({
+            ...template,
+            id: "",
+            name: t("settings.overlays.templateCopyName", {
+              name: template.name,
+            }),
+            startSvg: template.svg,
+          });
+        }
+      });
+    },
+    [loadTemplate, t],
+  );
+
   const saveTemplate = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -184,7 +266,7 @@ export function SettingsPosterOverlaysContainer({
         return;
       }
       if (!templateDraft.name.trim()) {
-        showStatus(t("settings.posterOverlays.templateNameRequired"));
+        showStatus(t("settings.overlays.templateNameRequired"));
         return;
       }
       if (await overlays.saveTemplate(templateDraft)) {
@@ -219,9 +301,22 @@ export function SettingsPosterOverlaysContainer({
         loadError={overlays.loadError}
         busy={overlays.busy}
         canManage={canManageCatalogSettings}
-        onSetLibrary={(libraryId, enabled, templateId) =>
-          void overlays.setLibrary(libraryId, enabled, templateId)
+        onSetLibrary={(
+          libraryId,
+          enabled,
+          templateId,
+          episodesEnabled,
+          episodeTemplateId,
+        ) =>
+          void overlays.setLibrary(
+            libraryId,
+            enabled,
+            templateId,
+            episodesEnabled,
+            episodeTemplateId,
+          )
         }
+        onRequestEnable={requestEnable}
         settingsDraft={settingsDraft}
         setSettingsDraft={setSettingsDraft}
         onSaveSettings={saveSettings}
@@ -240,6 +335,7 @@ export function SettingsPosterOverlaysContainer({
         onStartCountdownTemplate={startCountdownTemplate}
         onSetCountdown={(choice) => void overlays.setCountdown(choice)}
         onEditTemplate={editTemplate}
+        onDuplicateTemplate={duplicateTemplate}
         onRequestDeleteTemplate={setPendingDeleteId}
         onSaveTemplate={(event) => void saveTemplate(event)}
         onValidateTemplate={() => void validateTemplate()}
@@ -258,9 +354,9 @@ export function SettingsPosterOverlaysContainer({
       />
       <ConfirmDialog
         open={confirmRevert}
-        title={t("settings.posterOverlays.revertConfirmTitle")}
-        description={t("settings.posterOverlays.revertConfirm")}
-        confirmLabel={t("settings.posterOverlays.revertAll")}
+        title={t("settings.overlays.revertConfirmTitle")}
+        description={t("settings.overlays.revertConfirm")}
+        confirmLabel={t("settings.overlays.revertAll")}
         cancelLabel={t("label.cancel")}
         confirmButtonId="settings-poster-overlays-revert-confirm"
         isBusy={overlays.busy}
@@ -272,11 +368,77 @@ export function SettingsPosterOverlaysContainer({
         onCancel={() => setConfirmRevert(false)}
       />
       <ConfirmDialog
+        open={pendingEnable !== null}
+        title={t(
+          pendingEnable?.which === "episodes"
+            ? "settings.overlays.enableEpisodesTitle"
+            : "settings.overlays.enablePostersTitle",
+        )}
+        description={t(
+          pendingEnable?.which === "episodes"
+            ? "settings.overlays.enableEpisodesConfirm"
+            : "settings.overlays.enablePostersConfirm",
+          { library: pendingEnable?.library.libraryName ?? "" },
+        )}
+        confirmLabel={t("settings.overlays.turnOn")}
+        cancelLabel={t("label.cancel")}
+        confirmButtonId="settings-poster-overlays-enable-confirm"
+        confirmButtonVariant="default"
+        isBusy={overlays.busy}
+        // The estimate is read before the switch can be turned on.
+        confirmDisabled={pendingEnable?.estimate === undefined}
+        onConfirm={async () => {
+          if (!pendingEnable) {
+            return;
+          }
+          const { library, which } = pendingEnable;
+          const saved =
+            which === "episodes"
+              ? await overlays.setLibrary(
+                  library.libraryId,
+                  library.enabled,
+                  library.templateId,
+                  true,
+                )
+              : await overlays.setLibrary(
+                  library.libraryId,
+                  true,
+                  library.templateId,
+                );
+          if (saved) {
+            closePendingEnable();
+          }
+        }}
+        onCancel={closePendingEnable}
+      >
+        <p
+          id="settings-poster-overlays-disk-estimate"
+          className="text-sm font-medium"
+        >
+          {pendingEnable?.estimate === undefined
+            ? t("settings.overlays.diskEstimateLoading")
+            : pendingEnable.estimate === null
+              ? t("settings.overlays.diskEstimateError")
+              : t(
+                  pendingEnable.which === "episodes"
+                    ? "settings.overlays.diskEstimateEpisodes"
+                    : "settings.overlays.diskEstimatePosters",
+                  {
+                    size: formatBytes(pendingEnable.estimate.bytes),
+                    count: pendingEnable.estimate.items,
+                  },
+                )}
+        </p>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={pendingDeleteTemplate !== null}
-        title={t("settings.posterOverlays.deleteTemplateTitle")}
-        description={t("settings.posterOverlays.deleteTemplateConfirm", {
-          name: pendingDeleteTemplate?.name ?? "",
-        })}
+        title={t("settings.overlays.deleteTemplateTitle")}
+        description={t(
+          pendingDeleteTemplate?.shape === "EPISODE"
+            ? "settings.overlays.deleteEpisodeTemplateConfirm"
+            : "settings.overlays.deleteTemplateConfirm",
+          { name: pendingDeleteTemplate?.name ?? "" },
+        )}
         confirmLabel={t("label.delete")}
         cancelLabel={t("label.cancel")}
         confirmButtonId="settings-poster-overlays-template-delete-confirm"

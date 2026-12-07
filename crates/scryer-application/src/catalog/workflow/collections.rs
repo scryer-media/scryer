@@ -749,12 +749,16 @@ impl AppUseCase {
                     ..Default::default()
                 };
                 if update.has_changes() {
+                    let still_arrived = crate::overlays::still_arrived(
+                        existing.image_url.as_deref(),
+                        new_image_url.as_deref(),
+                    );
                     pending_episode_writes.push((
                         EpisodeWrite::Update {
                             episode_id: existing.id.clone(),
                             update,
                         },
-                        HydrationEpisodeWrite::Refreshed,
+                        HydrationEpisodeWrite::Refreshed { still_arrived },
                     ));
                 }
                 if unmonitor_for_skip_policy {
@@ -912,7 +916,10 @@ enum HydrationEpisodeWrite {
         key: (String, String),
         episode_number: i32,
     },
-    Refreshed,
+    /// `still_arrived`: the write gives the episode its first still.
+    Refreshed {
+        still_arrived: bool,
+    },
     SkipPolicyUnmonitored,
     ContiguousCleared,
 }
@@ -948,6 +955,7 @@ impl AppUseCase {
             .shows
             .apply_episode_writes(writes)
             .await;
+        let mut stills_arrived = false;
         for ((episode_id, purpose), result) in purposes.into_iter().zip(results) {
             match (purpose, result) {
                 (HydrationEpisodeWrite::Created { key, .. }, Ok(created)) => {
@@ -961,7 +969,7 @@ impl AppUseCase {
                         "failed to create episode"
                     );
                 }
-                (HydrationEpisodeWrite::Refreshed, Err(err)) => {
+                (HydrationEpisodeWrite::Refreshed { .. }, Err(err)) => {
                     warn!(
                         title_id = %title.id,
                         episode_id = %episode_id,
@@ -989,11 +997,15 @@ impl AppUseCase {
                         "failed to clear the contiguous absolute number of an episode the metadata no longer names"
                     );
                 }
-                (
-                    HydrationEpisodeWrite::Refreshed | HydrationEpisodeWrite::ContiguousCleared,
-                    Ok(_),
-                ) => {}
+                (HydrationEpisodeWrite::Refreshed { still_arrived }, Ok(_)) => {
+                    stills_arrived |= still_arrived;
+                }
+                (HydrationEpisodeWrite::ContiguousCleared, Ok(_)) => {}
             }
+        }
+        if stills_arrived {
+            // An episode with a file may now have its still to keep.
+            self.request_episode_masters_for_titles(std::slice::from_ref(&title.id));
         }
     }
 }

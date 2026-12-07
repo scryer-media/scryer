@@ -36,6 +36,23 @@
 //! | Jellyfin | tags (batched), image, upload, tags (batched) | tags (batched), upload, tags (batched) | tags (batched), upload |
 //! | Silo     | lookup (batched), image, upload   | image, upload           | image, upload               |
 //!
+//! Episodes in a library with episode overlays on are drawn on Scryer's own
+//! episode master instead. Such an episode is pushed on every connection
+//! whose push switch is on and whose catalog scan mapped it, dated or not,
+//! once its overlay is drawn. An episode image goes through at most two
+//! lossy encodes, the master and the overlay, so nothing pushed is a third:
+//! an undated episode sent as WebP is the stored overlay file as it is, and
+//! the plain master put back is the stored master file as it is. A dated
+//! episode is drawn from the plain master in one pass, the episode template
+//! with its badge fields and then the countdown, and encoded once. A format
+//! other than WebP is lossless PNG, decoded from the stored file. Nothing is
+//! read from the server or kept before the first upload, and restoring the
+//! item uploads the plain master, never what the server showed before. The
+//! items of a page are mapped in one read, and the badge fields of its dated
+//! episodes are read in one more. A master is kept by housekeeping while an
+//! item on a connection with push on still shows an image drawn on it, so
+//! the restore always has the master to send.
+//!
 //! Plex's upload reads the item back to confirm it shows the upload, and adds
 //! a select of the upload and a second item read only when it does not. The
 //! lock is sent only when that read shows the image unlocked, so a daily
@@ -47,17 +64,29 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_domain::{MediaServerConnection, MediaServerProvider};
+use scryer_domain::{
+    MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
+    MediaServerProvider,
+};
 
-use super::fields::{OverlayCountdown, countdown_version, pushed_bytes_digest, source_digest};
+use super::episode_masters::{EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeTemplates};
+use super::fields::{
+    OverlayCountdown, OverlayFields, countdown_version, pushed_bytes_digest, source_digest,
+};
 use super::item_artwork::{
     ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, SeenImage,
 };
 use super::plex::PlexPush;
-use super::ports::{ItemBadgeRenderRequest, PlexPosterItem, PosterOverlayInputs};
+use super::ports::{
+    ItemBadgeCountdown, ItemBadgeRenderRequest, ItemBadgeTemplate, PlexPosterItem,
+    PosterOverlayInputs,
+};
 use super::push::{JellyfinPush, is_format_refusal};
-use super::push_format::{PushImageFormat, PushServer, PushShape, image_content_type};
+use super::push_format::{
+    MAX_PUSH_BYTES, PushImageFormat, PushServer, PushShape, image_content_type,
+};
 use super::reasons;
+use super::record_writes::{PushRecord, RecordWrites};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE, OverlayPass};
 use super::silo::{silo_content_ids, silo_season_content_id};
 use crate::{AppError, AppResult};
@@ -76,9 +105,38 @@ pub struct ItemBadgeTarget {
     /// The server's item. `None` where the server has no item Scryer can
     /// address, such as a Silo episode.
     pub provider_item_id: Option<String>,
-    pub countdown: OverlayCountdown,
+    /// `None` for an undated episode pushed for its overlay alone.
+    pub countdown: Option<OverlayCountdown>,
     /// Changes exactly when what the badge shows changes.
     pub state_key: String,
+    /// The stored episode image the badge is drawn on; `None` draws on the
+    /// image the server shows.
+    pub master: Option<EpisodeMasterBase>,
+}
+
+/// The stored image of an episode master an item is drawn on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMasterBase {
+    pub variant: EpisodeMasterVariant,
+    /// BLAKE3 digest of that image.
+    pub digest: String,
+    /// The episode template and its badge fields, drawn on the plain master
+    /// under the countdown of a dated episode, so the pushed image is
+    /// encoded once from the master rather than again from the overlay.
+    /// `None` where no badge applies or no countdown is drawn.
+    pub template: Option<ItemBadgeTemplate>,
+}
+
+/// What `with_episode_masters` draws a page's episode items from: the
+/// ready masters by episode id, the items mapped to those with an overlay,
+/// the episode templates with their versions, and the badge fields of the
+/// dated episodes drawn on a master, by episode id.
+#[derive(Default)]
+struct EpisodeBases {
+    masters: HashMap<String, EpisodeOverlayCandidate>,
+    items: Vec<MediaServerPlaybackItem>,
+    templates: EpisodeTemplates,
+    fields: HashMap<String, OverlayFields>,
 }
 
 /// One dated season or episode, whether or not a server has an item for it.
@@ -147,11 +205,8 @@ pub trait ItemBadgeSource: Send + Sync {
 }
 
 /// What a pass does with season and episode badges.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub enum ItemBadges {
-    /// Leave them as they are: the pass reads and changes nothing.
-    #[default]
-    Skip,
     /// Posters show no dates or lifecycle is off: every badge comes off.
     Off,
     /// Badges follow the dates `source` gives.
@@ -201,32 +256,53 @@ enum Work {
     Restore(ItemArtworkState),
 }
 
+impl PushRecord for ItemArtworkState {
+    type Key = ItemKey;
+
+    fn record_key(&self) -> Self::Key {
+        self.key()
+    }
+
+    fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    fn set_last_error(&mut self, error: Option<String>) {
+        self.last_error = error;
+    }
+}
+
 /// Record changes of one page, written in one transaction, and the captured
-/// files to remove once it commits.
+/// files to remove once it commits. A row removed with [`RecordWrites::forget`]
+/// keeps its file: the item is gone from the server, so there is nothing to
+/// compare the file with.
 #[derive(Default)]
 struct ItemWrites {
-    saved: Vec<ItemArtworkState>,
-    deleted: Vec<ItemKey>,
+    records: RecordWrites<ItemArtworkState>,
     /// Captured originals whose row is deleted in the same write, after a
     /// confirmed restore or once the server was seen showing an image that
     /// is not Scryer's.
     files: Vec<ItemKey>,
 }
 
+impl std::ops::Deref for ItemWrites {
+    type Target = RecordWrites<ItemArtworkState>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.records
+    }
+}
+
+impl std::ops::DerefMut for ItemWrites {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.records
+    }
+}
+
 impl ItemWrites {
-    fn save(&mut self, state: ItemArtworkState) {
-        self.saved.push(state);
-    }
-
-    /// Remove the row and keep its file: the item is gone from the server,
-    /// so there is nothing to compare the file with.
-    fn forget(&mut self, state: &ItemArtworkState) {
-        self.deleted.push(state.key());
-    }
-
     /// Remove the row and the original this feature captured for it.
     fn release(&mut self, state: &ItemArtworkState) {
-        self.deleted.push(state.key());
+        self.records.forget(state);
         if state.has_original() {
             self.files.push(state.key());
         }
@@ -238,7 +314,7 @@ impl ItemWrites {
         if state.has_original() {
             self.files.push(state.key());
         }
-        self.saved.push(ItemArtworkState {
+        self.records.save(ItemArtworkState {
             original_tag: None,
             original_digest: None,
             original_format: None,
@@ -252,37 +328,6 @@ impl ItemWrites {
             pushed_at: None,
             ..state.clone()
         });
-    }
-
-    /// A row failed as it is stored. It is written only when it does not
-    /// already record this failure, so an item failing the same way each
-    /// pass writes once.
-    fn fail(&mut self, state: ItemArtworkState, error: &AppError) {
-        let message = error.to_string();
-        if state.last_error.as_deref() != Some(message.as_str()) {
-            self.saved.push(ItemArtworkState {
-                last_error: Some(message),
-                ..state
-            });
-        }
-    }
-
-    /// A row failed after work on it began: written unless it ends up
-    /// exactly as `stored`.
-    fn fail_after(
-        &mut self,
-        mut state: ItemArtworkState,
-        stored: Option<&ItemArtworkState>,
-        error: &AppError,
-    ) {
-        state.last_error = Some(error.to_string());
-        if stored != Some(&state) {
-            self.saved.push(state);
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.saved.is_empty() && self.deleted.is_empty()
     }
 }
 
@@ -458,6 +503,24 @@ fn skip(state: &mut ItemArtworkState, target: &ItemBadgeTarget, reason: &str) {
     state.last_error = None;
 }
 
+/// The server shows the image recorded right after Scryer's confirmed
+/// upload, by its tag.
+fn shows_pushed_tag(state: &ItemArtworkState, located: &Located) -> bool {
+    state.is_badged()
+        && located.tag_known
+        && state.pushed_tag.is_some()
+        && located.tag == state.pushed_tag
+}
+
+/// The stored episode image an item is drawn on is missing; the item is
+/// tried again on a later pass.
+fn episode_master_unavailable() -> AppError {
+    AppError::validation_refused(
+        reasons::EPISODE_MASTER_UNAVAILABLE,
+        "the stored episode image to draw on is missing",
+    )
+}
+
 /// The server shows an image that is neither Scryer's nor the captured
 /// original after an upload whose outcome is unknown: the copy is kept and
 /// the image is left as it is.
@@ -487,9 +550,10 @@ fn plan_work(
             target.entity_id.clone(),
         );
         let state = by_key.remove(&key);
+        let on_master = target.master.is_some();
         if let Some(state) = state.as_ref() {
             if state.provider_item_id != target.provider_item_id {
-                if state.has_original() {
+                if state.needs_restore() {
                     // The scan matched another item: the old one gets its
                     // image back first, and the new one a badge next pass.
                     work.push(Work::Restore(state.clone()));
@@ -498,6 +562,13 @@ fn plan_work(
             } else if state.changed_on_server {
                 counts.changed += 1;
                 continue;
+            } else if state.master_base != on_master {
+                if state.needs_restore() {
+                    // Drawn on the other base: the item gets the image that
+                    // base restores first, and the new badge next pass.
+                    work.push(Work::Restore(state.clone()));
+                    continue;
+                }
             } else if state.last_error.is_none()
                 && state.state_key.as_deref() == Some(target.state_key.as_str())
             {
@@ -509,11 +580,116 @@ fn plan_work(
                 continue;
             }
         }
-        let state = state.filter(|state| state.provider_item_id == target.provider_item_id);
+        let state = state.filter(|state| {
+            state.provider_item_id == target.provider_item_id && state.master_base == on_master
+        });
         work.push(Work::Badge { target, state });
     }
     work.extend(by_key.into_values().map(Work::Restore));
     work
+}
+
+/// A stored episode image sent to a server as it is, with no decode or
+/// encode, held to the size a pushed image may have.
+fn stored_push_bytes(stored: &[u8]) -> AppResult<Vec<u8>> {
+    if stored.len() > MAX_PUSH_BYTES {
+        return Err(AppError::validation_refused(
+            reasons::PUSH_IMAGE_TOO_LARGE,
+            "the stored episode image is larger than a pushed image may be",
+        ));
+    }
+    Ok(stored.to_vec())
+}
+
+/// Draw the episode targets on their stored masters, where `bases.masters`
+/// (the page's ready masters in libraries with episode overlays on, by
+/// episode id) has one, and add a target for each item in `bases.items` (the
+/// items mapped to episodes with an overlay drawn) that no countdown already
+/// targets. A dated episode is drawn from its plain master with the episode
+/// template and its fields under the countdown, and its key follows the
+/// master, the template and the fields; an undated one sends the stored
+/// image it is keyed by.
+fn with_episode_masters(targets: &mut Vec<ItemBadgeTarget>, bases: EpisodeBases) {
+    let EpisodeBases {
+        masters,
+        items,
+        templates,
+        fields,
+    } = bases;
+    let mut targeted = BTreeSet::new();
+    for target in targets.iter_mut() {
+        if target.kind != ItemArtworkKind::Episode {
+            continue;
+        }
+        let Some(base) = masters.get(&target.entity_id) else {
+            continue;
+        };
+        target.master = Some(if target.countdown.is_some() {
+            let master_digest = base.master_digest.clone();
+            match templates.for_candidate(base) {
+                Some((svg, version)) => {
+                    let fields = fields.get(&target.entity_id).cloned().unwrap_or_default();
+                    let hash = super::input_hash(&master_digest, version, &fields);
+                    target.state_key = format!("{}.{hash}", target.state_key);
+                    EpisodeMasterBase {
+                        variant: EpisodeMasterVariant::Master,
+                        digest: master_digest,
+                        template: (!fields.is_empty()).then(|| ItemBadgeTemplate {
+                            svg: svg.clone(),
+                            fields,
+                        }),
+                    }
+                }
+                None => {
+                    target.state_key = format!("{}.{master_digest}", target.state_key);
+                    EpisodeMasterBase {
+                        variant: EpisodeMasterVariant::Master,
+                        digest: master_digest,
+                        template: None,
+                    }
+                }
+            }
+        } else {
+            let (variant, digest) = base.pushed_variant();
+            target.state_key = format!("{}.{digest}", target.state_key);
+            EpisodeMasterBase {
+                variant,
+                digest: digest.to_string(),
+                template: None,
+            }
+        });
+        targeted.insert((target.connection_id.clone(), target.entity_id.clone()));
+    }
+    for item in items {
+        if item.entity_kind != MediaServerPlaybackEntityKind::Episode
+            || item.provider_item_id.trim().is_empty()
+        {
+            continue;
+        }
+        let Some(base) = masters.get(&item.entity_id) else {
+            continue;
+        };
+        let Some(digest) = base.render_output_digest.clone() else {
+            continue;
+        };
+        if !targeted.insert((item.connection_id.clone(), item.entity_id.clone())) {
+            continue;
+        }
+        targets.push(ItemBadgeTarget {
+            connection_id: item.connection_id,
+            kind: ItemArtworkKind::Episode,
+            entity_id: item.entity_id,
+            title_id: base.title_id.clone(),
+            provider_item_id: Some(item.provider_item_id),
+            countdown: None,
+            state_key: format!("overlay.{digest}"),
+            master: Some(EpisodeMasterBase {
+                variant: EpisodeMasterVariant::Overlay,
+                digest,
+                template: None,
+            }),
+        });
+    }
 }
 
 impl AppPosterOverlayServices {
@@ -531,7 +707,6 @@ impl AppPosterOverlayServices {
     ) -> ItemBadgePassCounts {
         let mut counts = ItemBadgePassCounts::default();
         let source = match &pass.item_badges {
-            ItemBadges::Skip => return counts,
             ItemBadges::Off => None,
             ItemBadges::On(source) => Some(source.clone()),
         };
@@ -585,7 +760,20 @@ impl AppPosterOverlayServices {
             }
             _ => ItemBadgePlan::default(),
         }
-        .keyed_by_countdown(&countdown_version(&self.engine.countdown_template()));
+        .keyed_by_countdown(&countdown_version(&pass.countdown));
+        let mut plan = plan;
+        match self
+            .episode_master_bases(&eligible, &plan.targets, pass)
+            .await
+        {
+            Ok(bases) => with_episode_masters(&mut plan.targets, bases),
+            Err(error) => {
+                // Without them, items drawn on a master would be restored.
+                tracing::warn!(%error, "could not read the episode masters items are drawn on");
+                counts.failed += 1;
+                return counts;
+            }
+        }
         if states.is_empty() && plan.targets.is_empty() && plan.dated.is_empty() {
             return counts;
         }
@@ -619,13 +807,103 @@ impl AppPosterOverlayServices {
             let work = plan_work(wanted, records, &mut counts);
             if !work.is_empty() {
                 counts.merge(
-                    self.run_item_work(&connection, &mut target.format, work, &mut writes)
-                        .await,
+                    self.run_item_work(
+                        &connection,
+                        &mut target.format,
+                        Some(&pass.countdown),
+                        work,
+                        &mut writes,
+                    )
+                    .await,
                 );
             }
         }
         self.flush_items(writes, &mut counts).await;
         counts
+    }
+
+    /// The ready masters of the episodes of `title_ids` in libraries with
+    /// episode overlays on, by episode id, the items mapped to those with an
+    /// overlay drawn, and the badge fields of the episodes `targets` dates
+    /// that have a master: at most three reads, or none where episode
+    /// masters are not kept.
+    async fn episode_master_bases(
+        &self,
+        title_ids: &[String],
+        targets: &[ItemBadgeTarget],
+        pass: &OverlayPass,
+    ) -> AppResult<EpisodeBases> {
+        let Some(files) = self.episode_masters.as_ref() else {
+            return Ok(EpisodeBases::default());
+        };
+        if title_ids.is_empty() {
+            return Ok(EpisodeBases::default());
+        }
+        let bases = self
+            .repository
+            .list_episode_overlay_candidates(title_ids, &pass.excluded_facets)
+            .await?
+            .into_iter()
+            .map(|base| (base.episode_id.clone(), base))
+            .collect::<HashMap<_, _>>();
+        let entities = bases
+            .values()
+            .filter(|base| base.render_output_digest.is_some())
+            .map(|base| {
+                (
+                    MediaServerPlaybackEntityKind::Episode,
+                    base.episode_id.clone(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let items = match self.media_servers.as_ref() {
+            Some(media_servers) if !entities.is_empty() => {
+                media_servers
+                    .list_playback_items_for_entities(&entities)
+                    .await?
+            }
+            _ => Vec::new(),
+        };
+        // The dated episodes are drawn from the master with their library's
+        // template and their fields, each read in one statement for the
+        // page.
+        let dated = targets
+            .iter()
+            .filter(|target| target.kind == ItemArtworkKind::Episode && target.countdown.is_some())
+            .filter_map(|target| bases.get(&target.entity_id))
+            .collect::<Vec<_>>();
+        let dated_titles = dated
+            .iter()
+            .map(|base| base.title_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let templates = if dated.is_empty() {
+            EpisodeTemplates::default()
+        } else {
+            EpisodeTemplates::for_candidates(
+                self.repository.as_ref(),
+                files.as_ref(),
+                dated.iter().copied(),
+            )
+            .await?
+        };
+        let fields = if templates.builtin.is_some() && !dated_titles.is_empty() {
+            self.repository
+                .load_episode_media_facts_for_titles(&dated_titles)
+                .await?
+                .into_iter()
+                .map(|(episode_id, files)| (episode_id, OverlayFields::aggregate(&files)))
+                .collect()
+        } else {
+            HashMap::new()
+        };
+        Ok(EpisodeBases {
+            masters: bases,
+            items,
+            templates,
+            fields,
+        })
     }
 
     /// The Silo items of the plan's dated seasons and episodes. A season is
@@ -655,8 +933,9 @@ impl AppPosterOverlayServices {
             entity_id: date.entity_id.clone(),
             title_id: date.title_id.clone(),
             provider_item_id: item,
-            countdown: date.countdown,
+            countdown: Some(date.countdown),
             state_key: date.state_key.clone(),
+            master: None,
         };
         let mut wanted = Vec::new();
         let mut lookups = Vec::new();
@@ -719,10 +998,13 @@ impl AppPosterOverlayServices {
     }
 
     /// Badge and restore the items of one connection, one at a time.
+    /// `countdown` is the pass's poster countdown template; work that only
+    /// restores has none.
     async fn run_item_work(
         &self,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
         work: Vec<Work>,
         writes: &mut ItemWrites,
     ) -> ItemBadgePassCounts {
@@ -751,7 +1033,7 @@ impl AppPosterOverlayServices {
                         .filter_map(|work| match work {
                             Work::Badge { target, .. } => target.provider_item_id.clone(),
                             Work::Restore(state) => state
-                                .has_original()
+                                .needs_restore()
                                 .then(|| state.provider_item_id.clone())
                                 .flatten(),
                         })
@@ -794,7 +1076,9 @@ impl AppPosterOverlayServices {
                 } => {
                     let mut state = stored.clone().unwrap_or_else(|| new_state(&target));
                     match self
-                        .badge_item(&server, connection, remembered, &target, &mut state)
+                        .badge_item(
+                            &server, connection, remembered, countdown, &target, &mut state,
+                        )
                         .await
                     {
                         Ok(Badged::Uploaded) => {
@@ -833,7 +1117,10 @@ impl AppPosterOverlayServices {
                 }
                 Work::Restore(mut state) => {
                     let stored = state.clone();
-                    match self.restore_item(&server, connection, &mut state).await {
+                    match self
+                        .restore_item(&server, connection, remembered, &mut state)
+                        .await
+                    {
                         Ok(Restored::Restored) => {
                             counts.restored += 1;
                             writes.release(&state);
@@ -883,14 +1170,16 @@ impl AppPosterOverlayServices {
         counts
     }
 
-    /// Draw the target's badge over the item's original and upload it.
-    /// `state` is updated with what was captured and uploaded, so a failure
-    /// still records a captured original.
+    /// Draw the target's badge over the item's original, or over the stored
+    /// episode image the target names, and upload it. `state` is updated
+    /// with what was captured and uploaded, so a failure still records a
+    /// captured original.
     async fn badge_item(
         &self,
         server: &ItemServer<'_>,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
         target: &ItemBadgeTarget,
         state: &mut ItemArtworkState,
     ) -> AppResult<Badged> {
@@ -903,102 +1192,151 @@ impl AppPosterOverlayServices {
             skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
             return Ok(Badged::Unsupported);
         }
+        // Read before any remote call: a missing image makes none.
+        let master_bytes = match &target.master {
+            Some(master) => Some(
+                self.read_episode_image(&target.title_id, &target.entity_id, master.variant)
+                    .await?
+                    .ok_or_else(episode_master_unavailable)?,
+            ),
+            None => None,
+        };
         let Some(located) = server.locate(connection, item_id).await? else {
             return Ok(Badged::Gone);
         };
-        let shows_our_tag = state.is_badged()
-            && located.tag_known
-            && state.pushed_tag.is_some()
-            && located.tag == state.pushed_tag;
-        let original = if shows_our_tag {
-            None
-        } else {
-            match server
-                .read(connection, target.kind, item_id, &located)
+        let original = if let Some(bytes) = master_bytes {
+            if let Some(outcome) = self
+                .check_master_item(server, connection, target, item_id, &located, state)
                 .await?
             {
-                ItemArtworkRead::Found(artwork) => {
-                    match state.see(&artwork.bytes, engine.has_marker(&artwork.bytes)) {
-                        SeenImage::Ours => None,
-                        // After a confirmed upload, anything but Scryer's
-                        // image was put there by someone else.
-                        SeenImage::Original | SeenImage::Other if state.is_badged() => {
-                            return Ok(Badged::Changed);
-                        }
-                        // The upload never landed: the server still shows
-                        // the copy kept.
-                        SeenImage::Original => {
-                            state.original_tag = artwork.tag;
-                            Some(artwork.bytes)
-                        }
-                        // Bytes went out with no answer: what the server
-                        // shows may be them, so the copy kept is not
-                        // replaced.
-                        SeenImage::Other if state.sent_unconfirmed() && state.has_original() => {
-                            return Err(original_uncertain());
-                        }
-                        SeenImage::Other => {
-                            // Captured before anything is uploaded; a failed
-                            // write means no upload.
-                            engine
-                                .store_item_original(
-                                    &connection.id,
-                                    target.kind,
-                                    &target.entity_id,
-                                    artwork.bytes.clone(),
-                                )
-                                .await?;
-                            state.original_tag = artwork.tag;
-                            state.original_digest = Some(source_digest(&artwork.bytes));
-                            state.original_format =
-                                image_content_type(&artwork.bytes).map(str::to_string);
-                            state.captured_at = Some(Utc::now());
-                            Some(artwork.bytes)
+                return Ok(outcome);
+            }
+            state.master_base = true;
+            bytes
+        } else {
+            let shows_our_tag = state.is_badged()
+                && located.tag_known
+                && state.pushed_tag.is_some()
+                && located.tag == state.pushed_tag;
+            let original = if shows_our_tag {
+                None
+            } else {
+                match server
+                    .read(connection, target.kind, item_id, &located)
+                    .await?
+                {
+                    ItemArtworkRead::Found(artwork) => {
+                        match state.see(&artwork.bytes, engine.has_marker(&artwork.bytes)) {
+                            SeenImage::Ours => None,
+                            // After a confirmed upload, anything but Scryer's
+                            // image was put there by someone else.
+                            SeenImage::Original | SeenImage::Other if state.is_badged() => {
+                                return Ok(Badged::Changed);
+                            }
+                            // The upload never landed: the server still shows
+                            // the copy kept.
+                            SeenImage::Original => {
+                                state.original_tag = artwork.tag;
+                                Some(artwork.bytes)
+                            }
+                            // Bytes went out with no answer: what the server
+                            // shows may be them, so the copy kept is not
+                            // replaced.
+                            SeenImage::Other
+                                if state.sent_unconfirmed() && state.has_original() =>
+                            {
+                                return Err(original_uncertain());
+                            }
+                            SeenImage::Other => {
+                                // Captured before anything is uploaded; a failed
+                                // write means no upload.
+                                engine
+                                    .store_item_original(
+                                        &connection.id,
+                                        target.kind,
+                                        &target.entity_id,
+                                        artwork.bytes.clone(),
+                                    )
+                                    .await?;
+                                state.original_tag = artwork.tag;
+                                state.original_digest = Some(source_digest(&artwork.bytes));
+                                state.original_format =
+                                    image_content_type(&artwork.bytes).map(str::to_string);
+                                state.captured_at = Some(Utc::now());
+                                Some(artwork.bytes)
+                            }
                         }
                     }
+                    ItemArtworkRead::Missing => {
+                        skip(state, target, reasons::ITEM_ARTWORK_MISSING);
+                        return Ok(Badged::Skipped);
+                    }
+                    ItemArtworkRead::Unsupported => {
+                        skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                        return Ok(Badged::Unsupported);
+                    }
+                    ItemArtworkRead::TooLarge => {
+                        skip(state, target, reasons::ITEM_ARTWORK_TOO_LARGE);
+                        return Ok(Badged::Skipped);
+                    }
                 }
-                ItemArtworkRead::Missing => {
-                    skip(state, target, reasons::ITEM_ARTWORK_MISSING);
-                    return Ok(Badged::Skipped);
-                }
-                ItemArtworkRead::Unsupported => {
-                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
-                    return Ok(Badged::Unsupported);
-                }
-                ItemArtworkRead::TooLarge => {
-                    skip(state, target, reasons::ITEM_ARTWORK_TOO_LARGE);
-                    return Ok(Badged::Skipped);
-                }
+            };
+            match original {
+                Some(bytes) => bytes,
+                // The server shows Scryer's badge: draw on the copy kept.
+                None => match engine
+                    .read_item_original(&connection.id, target.kind, &target.entity_id)
+                    .await?
+                    .filter(|bytes| state.has_original() && !engine.has_marker(bytes))
+                {
+                    Some(bytes) => bytes,
+                    None => {
+                        skip(state, target, reasons::ITEM_ORIGINAL_UNAVAILABLE);
+                        return Ok(Badged::Skipped);
+                    }
+                },
             }
         };
-        let original = match original {
-            Some(bytes) => bytes,
-            // The server shows Scryer's badge: draw on the copy kept.
-            None => match engine
-                .read_item_original(&connection.id, target.kind, &target.entity_id)
-                .await?
-                .filter(|bytes| state.has_original() && !engine.has_marker(bytes))
-            {
-                Some(bytes) => bytes,
-                None => {
-                    skip(state, target, reasons::ITEM_ORIGINAL_UNAVAILABLE);
-                    return Ok(Badged::Skipped);
-                }
-            },
+        // An undated episode shows the stored overlay or plain master as it
+        // is; a dated one is drawn from the plain master, template first.
+        let verbatim = target.master.is_some() && target.countdown.is_none();
+        let template = target
+            .master
+            .as_ref()
+            .and_then(|master| master.template.clone());
+        let shape = target.kind.shape();
+        let countdown = match target.countdown {
+            Some(value) => Some(ItemBadgeCountdown {
+                countdown: value,
+                template: match shape {
+                    PushShape::Portrait => countdown.cloned().ok_or_else(|| {
+                        AppError::Repository(
+                            "a dated season badge has no countdown template".into(),
+                        )
+                    })?,
+                    PushShape::Landscape => Arc::from(engine.landscape_countdown_template()),
+                },
+            }),
+            None => None,
         };
         let mut refusal = None;
         for &format in PushServer::of(connection).formats_from(*remembered) {
-            let image = engine
-                .render_item_badge(
-                    ItemBadgeRenderRequest {
-                        original: original.clone(),
-                        countdown: target.countdown,
-                        shape: target.kind.shape(),
-                        input_hash: target.state_key.clone(),
-                    },
-                    format,
-                )
-                .await?;
+            let image = if verbatim && format == PushImageFormat::Webp {
+                stored_push_bytes(&original)?
+            } else {
+                engine
+                    .render_item_badge(
+                        ItemBadgeRenderRequest {
+                            original: original.clone(),
+                            countdown: countdown.clone(),
+                            template: template.clone(),
+                            shape,
+                            input_hash: Some(target.state_key.clone()),
+                        },
+                        format,
+                    )
+                    .await?
+            };
             // Recorded before the upload: if its answer is lost, the next
             // read still knows these bytes as Scryer's.
             let previous = state
@@ -1064,8 +1402,14 @@ impl AppPosterOverlayServices {
         &self,
         server: &ItemServer<'_>,
         connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
         state: &mut ItemArtworkState,
     ) -> AppResult<Restored> {
+        if state.master_base {
+            return self
+                .restore_master(server, connection, remembered, state)
+                .await;
+        }
         let engine = &self.engine;
         // A row with nothing captured never changed the server's image.
         let (true, Some(item_id)) = (state.has_original(), state.provider_item_id.clone()) else {
@@ -1138,6 +1482,165 @@ impl AppPosterOverlayServices {
         }
     }
 
+    /// The stored bytes of one image of an episode's master, if present.
+    async fn read_episode_image(
+        &self,
+        title_id: &str,
+        episode_id: &str,
+        variant: EpisodeMasterVariant,
+    ) -> AppResult<Option<Vec<u8>>> {
+        match self.episode_masters.as_ref() {
+            Some(files) => files.read_master(title_id, episode_id, variant).await,
+            None => Ok(None),
+        }
+    }
+
+    /// Before drawing on an episode master: nothing on the server is read
+    /// or kept before the first upload. After a confirmed upload, an image
+    /// that is not Scryer's was put there by someone else and is left alone.
+    /// `None` lets the upload go ahead.
+    async fn check_master_item(
+        &self,
+        server: &ItemServer<'_>,
+        connection: &MediaServerConnection,
+        target: &ItemBadgeTarget,
+        item_id: &str,
+        located: &Located,
+        state: &mut ItemArtworkState,
+    ) -> AppResult<Option<Badged>> {
+        if !state.is_badged() || shows_pushed_tag(state, located) {
+            return Ok(None);
+        }
+        Ok(
+            match server
+                .read(connection, target.kind, item_id, located)
+                .await?
+            {
+                ItemArtworkRead::Found(artwork) => {
+                    let marked = self.engine.has_marker(&artwork.bytes);
+                    (state.see(&artwork.bytes, marked) != SeenImage::Ours)
+                        .then_some(Badged::Changed)
+                }
+                ItemArtworkRead::Unsupported => {
+                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                    Some(Badged::Unsupported)
+                }
+                ItemArtworkRead::Missing | ItemArtworkRead::TooLarge => Some(Badged::Changed),
+            },
+        )
+    }
+
+    /// Put the plain episode master back on an item drawn on it: the stored
+    /// file as it is, or decoded once into lossless PNG for a server that
+    /// takes no WebP, and in both cases without Scryer's marker. Only an image Scryer
+    /// uploaded is replaced; what the server showed before the first upload
+    /// is never put back. When the master is gone with its episode or title,
+    /// nothing can be put back and the row is released.
+    async fn restore_master(
+        &self,
+        server: &ItemServer<'_>,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        state: &mut ItemArtworkState,
+    ) -> AppResult<Restored> {
+        // Nothing was sent, so nothing of Scryer's is shown.
+        let (true, Some(item_id)) = (
+            state.pushed_bytes_digest.is_some(),
+            state.provider_item_id.clone(),
+        ) else {
+            return Ok(Restored::Released);
+        };
+        let Some(master) = self
+            .read_episode_image(
+                &state.title_id,
+                &state.entity_id,
+                EpisodeMasterVariant::Master,
+            )
+            .await?
+        else {
+            tracing::warn!(
+                connection_id = %connection.id,
+                episode_id = %state.entity_id,
+                "the episode master is gone, so the episode image Scryer pushed stays on the server"
+            );
+            return Ok(Restored::Released);
+        };
+        let Some(located) = server.locate(connection, &item_id).await? else {
+            return Ok(Restored::Gone);
+        };
+        let ours = shows_pushed_tag(state, &located)
+            || match server
+                .read(connection, state.entity_kind, &item_id, &located)
+                .await?
+            {
+                ItemArtworkRead::Found(artwork) => {
+                    let marked = self.engine.has_marker(&artwork.bytes);
+                    state.see(&artwork.bytes, marked) == SeenImage::Ours
+                }
+                _ => false,
+            };
+        if !ours {
+            // A badge replaced by someone, or an upload that never landed.
+            return Ok(if state.is_badged() {
+                Restored::Changed
+            } else {
+                Restored::Released
+            });
+        }
+        let mut refusal = None;
+        for &format in PushServer::of(connection).formats_from(*remembered) {
+            // The stored master as it is, or decoded once into PNG.
+            let image = if format == PushImageFormat::Webp {
+                stored_push_bytes(&master)?
+            } else {
+                self.engine
+                    .render_item_badge(
+                        ItemBadgeRenderRequest {
+                            original: master.clone(),
+                            countdown: None,
+                            template: None,
+                            shape: state.entity_kind.shape(),
+                            input_hash: None,
+                        },
+                        format,
+                    )
+                    .await?
+            };
+            match server
+                .upload(connection, state.entity_kind, &item_id, &located, image)
+                .await
+            {
+                Ok(ItemArtworkUpload::Stored { .. }) => {
+                    self.remember_push_format(&connection.id, remembered, format)
+                        .await;
+                    server.set_locked(connection, &located, false).await?;
+                    return Ok(Restored::Restored);
+                }
+                Ok(ItemArtworkUpload::NotFound) => return Ok(Restored::Gone),
+                Ok(ItemArtworkUpload::Unsupported) => {
+                    return Err(AppError::validation_refused(
+                        reasons::ITEM_ARTWORK_UNSUPPORTED,
+                        "the server no longer takes an image for the item",
+                    ));
+                }
+                Ok(ItemArtworkUpload::TooLarge) => {
+                    return Err(AppError::validation_refused(
+                        reasons::PUSH_IMAGE_TOO_LARGE,
+                        "the server refused the episode master as too large",
+                    ));
+                }
+                Err(error) if is_format_refusal(&error) => refusal = Some(error),
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refusal.unwrap_or_else(|| {
+            AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "the server takes none of the formats images are pushed in",
+            )
+        }))
+    }
+
     async fn flush_items(&self, writes: ItemWrites, counts: &mut ItemBadgePassCounts) {
         if writes.is_empty() {
             return;
@@ -1182,12 +1685,10 @@ impl AppPosterOverlayServices {
         let mut counts = ItemBadgePassCounts::default();
         let inactive_pass = OverlayPass {
             excluded_facets: pass.excluded_facets.clone(),
-            item_badges: match &pass.item_badges {
-                ItemBadges::On(source) => ItemBadges::On(source.clone()),
-                ItemBadges::Skip | ItemBadges::Off => ItemBadges::Off,
-            },
+            item_badges: pass.item_badges.clone(),
             now: pass.now,
-            ..OverlayPass::default()
+            deletion_dates: None,
+            countdown: pass.countdown.clone(),
         };
         let mut after: Option<String> = None;
         loop {
@@ -1224,8 +1725,51 @@ impl AppPosterOverlayServices {
                 .filter(|id| !inputs.get(id).is_some_and(|inputs| inputs.overlay_enabled))
                 .collect::<Vec<_>>();
             if !inactive.is_empty() {
+                // Held like a pass page, so housekeeping never removes a
+                // master between its upload and the record of it.
+                let _file_work = self.purge_gate.file_work().await;
                 counts.merge(
                     self.item_badge_page(&inactive, &inputs, None, &inactive_pass)
+                        .await,
+                );
+            }
+        }
+        // Episode overlays of libraries with the poster switch off, which no
+        // poster pass reaches, are pushed here. A title already visited
+        // above finds its items current and makes no remote call.
+        if self.episode_masters.is_some() {
+            let mut after: Option<String> = None;
+            loop {
+                let page = match self
+                    .repository
+                    .list_episode_overlay_title_ids(library_id, after.as_deref(), OVERLAY_PASS_PAGE)
+                    .await
+                {
+                    Ok(page) => page,
+                    Err(error) => {
+                        tracing::warn!(%error, "could not list titles with episode overlays");
+                        counts.failed += 1;
+                        break;
+                    }
+                };
+                let Some(last) = page.last().cloned() else {
+                    break;
+                };
+                after = Some(last);
+                let inputs = match self.repository.load_badge_inputs_many(&page).await {
+                    Ok(inputs) => inputs
+                        .into_iter()
+                        .map(|inputs| (inputs.title_id.clone(), inputs))
+                        .collect::<HashMap<_, _>>(),
+                    Err(error) => {
+                        tracing::warn!(%error, "could not read titles with episode overlays");
+                        counts.failed += 1;
+                        break;
+                    }
+                };
+                let _file_work = self.purge_gate.file_work().await;
+                counts.merge(
+                    self.item_badge_page(&page, &inputs, None, &inactive_pass)
                         .await,
                 );
             }
@@ -1376,6 +1920,7 @@ impl AppPosterOverlayServices {
                 .run_item_work(
                     connection,
                     &mut remembered,
+                    None,
                     page.into_iter().map(Work::Restore).collect(),
                     &mut writes,
                 )
@@ -1407,12 +1952,262 @@ mod tests {
             entity_id: entity_id.into(),
             title_id: "title-1".into(),
             provider_item_id: Some(format!("item-{entity_id}")),
-            countdown: OverlayCountdown {
+            countdown: Some(OverlayCountdown {
                 date: NaiveDate::from_ymd_opt(2026, 3, 5).unwrap(),
                 days_left: 3,
-            },
+            }),
             state_key: key.into(),
+            master: None,
         }
+    }
+
+    fn episode_target(connection_id: &str, entity_id: &str, key: &str) -> ItemBadgeTarget {
+        ItemBadgeTarget {
+            connection_id: connection_id.into(),
+            kind: ItemArtworkKind::Episode,
+            provider_item_id: Some(format!("{connection_id}-{entity_id}")),
+            ..target(entity_id, key)
+        }
+    }
+
+    fn base(episode_id: &str, overlay: Option<&str>) -> (String, EpisodeOverlayCandidate) {
+        (
+            episode_id.to_string(),
+            EpisodeOverlayCandidate {
+                episode_id: episode_id.into(),
+                title_id: "title-1".into(),
+                master_digest: format!("master-{episode_id}"),
+                render_input_hash: overlay.map(|_| "inputs".to_string()),
+                render_output_digest: overlay.map(str::to_string),
+                template_id: None,
+            },
+        )
+    }
+
+    fn playback_item(connection_id: &str, episode_id: &str) -> MediaServerPlaybackItem {
+        MediaServerPlaybackItem {
+            connection_id: connection_id.into(),
+            entity_kind: MediaServerPlaybackEntityKind::Episode,
+            entity_id: episode_id.into(),
+            provider_item_id: format!("{connection_id}-{episode_id}"),
+            last_seen_at: chrono::Utc::now(),
+        }
+    }
+
+    fn uhd() -> OverlayFields {
+        OverlayFields {
+            resolution: Some(super::super::OverlayResolution::Uhd2160),
+            ..OverlayFields::default()
+        }
+    }
+
+    #[test]
+    fn episode_targets_draw_on_the_stored_master_and_overlays_add_their_items() {
+        let masters = HashMap::from([
+            base("episode-1", Some("overlay-1")),
+            base("episode-2", None),
+            base("episode-3", Some("overlay-3")),
+            base("episode-4", Some("overlay-4")),
+        ]);
+        let mut targets = vec![
+            episode_target("connection-1", "episode-1", "key-1"),
+            episode_target("connection-1", "episode-2", "key-2"),
+            episode_target("connection-1", "episode-9", "key-9"),
+            target("season-1", "key-s"),
+            ItemBadgeTarget {
+                countdown: None,
+                ..episode_target("connection-1", "episode-4", "undated")
+            },
+        ];
+        let svg = Arc::<str>::from("<svg/>");
+        with_episode_masters(
+            &mut targets,
+            EpisodeBases {
+                masters,
+                items: vec![
+                    // Already targeted by its countdown: not added twice.
+                    playback_item("connection-1", "episode-1"),
+                    // Overlay drawn, no countdown: added on both connections.
+                    playback_item("connection-1", "episode-3"),
+                    playback_item("connection-2", "episode-3"),
+                    // No overlay drawn: nothing to push.
+                    playback_item("connection-2", "episode-2"),
+                    // No ready master.
+                    playback_item("connection-2", "episode-8"),
+                ],
+                templates: EpisodeTemplates {
+                    builtin: Some((svg.clone(), "v1".into())),
+                    custom: HashMap::new(),
+                },
+                fields: HashMap::from([("episode-1".to_string(), uhd())]),
+            },
+        );
+        let shown = targets
+            .iter()
+            .map(|t| {
+                (
+                    t.connection_id.as_str(),
+                    t.entity_id.as_str(),
+                    t.state_key.clone(),
+                    t.countdown.is_some(),
+                    t.master.clone().map(|m| (m.variant, m.digest, m.template)),
+                )
+            })
+            .collect::<Vec<_>>();
+        let master = |episode: &str| {
+            Some((
+                EpisodeMasterVariant::Master,
+                format!("master-{episode}"),
+                None,
+            ))
+        };
+        let overlay =
+            |digest: &str| Some((EpisodeMasterVariant::Overlay, digest.to_string(), None));
+        assert_eq!(
+            shown,
+            [
+                // Dated: drawn from the plain master with its fields under
+                // the countdown, keyed by master, template and fields.
+                (
+                    "connection-1",
+                    "episode-1",
+                    format!(
+                        "key-1.{}",
+                        super::super::input_hash("master-episode-1", "v1", &uhd())
+                    ),
+                    true,
+                    Some((
+                        EpisodeMasterVariant::Master,
+                        "master-episode-1".to_string(),
+                        Some(ItemBadgeTemplate {
+                            svg: svg.clone(),
+                            fields: uhd(),
+                        })
+                    ))
+                ),
+                // Dated, no badge applies: the plain master and the countdown.
+                (
+                    "connection-1",
+                    "episode-2",
+                    format!(
+                        "key-2.{}",
+                        super::super::input_hash(
+                            "master-episode-2",
+                            "v1",
+                            &OverlayFields::default()
+                        )
+                    ),
+                    true,
+                    master("episode-2")
+                ),
+                ("connection-1", "episode-9", "key-9".into(), true, None),
+                ("connection-1", "season-1", "key-s".into(), true, None),
+                // Undated: the stored overlay as it is.
+                (
+                    "connection-1",
+                    "episode-4",
+                    "undated.overlay-4".into(),
+                    false,
+                    overlay("overlay-4")
+                ),
+                (
+                    "connection-1",
+                    "episode-3",
+                    "overlay.overlay-3".into(),
+                    false,
+                    overlay("overlay-3")
+                ),
+                (
+                    "connection-2",
+                    "episode-3",
+                    "overlay.overlay-3".into(),
+                    false,
+                    overlay("overlay-3")
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_dated_key_follows_the_master_the_template_and_the_fields() {
+        let key = |master: &str, version: Option<&str>, fields: Option<OverlayFields>| {
+            let mut targets = vec![episode_target("connection-1", "episode-1", "key")];
+            let mut masters = HashMap::from([base("episode-1", Some("overlay-1"))]);
+            masters.get_mut("episode-1").unwrap().master_digest = master.into();
+            with_episode_masters(
+                &mut targets,
+                EpisodeBases {
+                    masters,
+                    templates: EpisodeTemplates {
+                        builtin: version.map(|v| (Arc::<str>::from("<svg/>"), v.to_string())),
+                        custom: HashMap::new(),
+                    },
+                    fields: fields
+                        .map(|f| HashMap::from([("episode-1".to_string(), f)]))
+                        .unwrap_or_default(),
+                    ..EpisodeBases::default()
+                },
+            );
+            targets.remove(0).state_key
+        };
+        let current = key("m1", Some("v1"), Some(uhd()));
+        assert_ne!(current, key("m2", Some("v1"), Some(uhd())));
+        assert_ne!(current, key("m1", Some("v2"), Some(uhd())));
+        assert_ne!(current, key("m1", Some("v1"), None));
+        assert_eq!(current, key("m1", Some("v1"), Some(uhd())));
+        // Without a template no badge is drawn: the master alone keys it.
+        assert_eq!(key("m1", None, Some(uhd())), "key.m1");
+    }
+
+    #[test]
+    fn a_change_of_base_restores_first_and_a_lost_overlay_restores_the_master() {
+        let mut counts = ItemBadgePassCounts::default();
+        let mut on_master = episode_target("connection-1", "episode-1", "key-1");
+        on_master.master = Some(EpisodeMasterBase {
+            variant: EpisodeMasterVariant::Overlay,
+            digest: "overlay-1".into(),
+            template: None,
+        });
+        let captured = ItemArtworkState {
+            entity_kind: ItemArtworkKind::Episode,
+            provider_item_id: on_master.provider_item_id.clone(),
+            ..badged("episode-1", "key-1")
+        };
+        let master_pushed = ItemArtworkState {
+            entity_kind: ItemArtworkKind::Episode,
+            entity_id: "episode-2".into(),
+            provider_item_id: Some("connection-1-episode-2".into()),
+            original_digest: None,
+            master_base: true,
+            ..badged("episode-2", "overlay.old")
+        };
+        let work = plan_work(vec![on_master], vec![captured, master_pushed], &mut counts);
+        assert_eq!(shape(&work), ["restore episode-1", "restore episode-2"]);
+        let Work::Restore(state) = &work[1] else {
+            unreachable!()
+        };
+        assert!(state.master_base && state.needs_restore());
+    }
+
+    #[test]
+    fn a_record_with_nothing_on_the_server_takes_the_new_base_at_once() {
+        let mut counts = ItemBadgePassCounts::default();
+        let mut on_master = episode_target("connection-1", "episode-1", "key-1");
+        on_master.master = Some(EpisodeMasterBase {
+            variant: EpisodeMasterVariant::Master,
+            digest: "master-episode-1".into(),
+            template: None,
+        });
+        let skipped = ItemArtworkState {
+            entity_kind: ItemArtworkKind::Episode,
+            provider_item_id: on_master.provider_item_id.clone(),
+            original_digest: None,
+            pushed_bytes_digest: None,
+            skip_reason: Some(reasons::ITEM_ARTWORK_MISSING.into()),
+            ..badged("episode-1", "key-1")
+        };
+        let work = plan_work(vec![on_master], vec![skipped], &mut counts);
+        assert_eq!(shape(&work), ["badge episode-1 false"]);
     }
 
     fn badged(entity_id: &str, key: &str) -> ItemArtworkState {

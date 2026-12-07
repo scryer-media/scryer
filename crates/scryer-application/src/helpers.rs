@@ -418,6 +418,10 @@ pub enum HashDomain {
     PosterOverlayPushedBytes,
     /// What a lifecycle deletion badge on one poster or card shows.
     LifecyclePosterBadgeState,
+    /// Upstream URL an episode master was fetched from.
+    EpisodeMasterSource,
+    /// Bytes of a stored episode master or its small copy.
+    EpisodeMasterBytes,
 }
 
 impl HashDomain {
@@ -456,6 +460,8 @@ impl HashDomain {
             Self::PosterOverlayCollectionPoster => "scryer.poster-overlay.collection-poster.v1",
             Self::PosterOverlayPushedBytes => "scryer.poster-overlay.pushed-bytes.v1",
             Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
+            Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
+            Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
         }
     }
 }
@@ -520,8 +526,10 @@ pub fn blake3_identity_hex_of_parts(domain: HashDomain, parts: &[&[u8]]) -> Stri
         .to_string()
 }
 
+/// Through `blake3_scryer_media`: the same digest as the blake3 crate, with a
+/// wide NEON kernel on ARM64 for parts of 16 KiB or more.
 fn blake3_identity_hash_of_parts(domain: HashDomain, parts: &[&[u8]]) -> blake3::Hash {
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = blake3_scryer_media::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
     for part in parts {

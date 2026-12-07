@@ -964,6 +964,25 @@ impl ShowRepository for MockShowRepo {
         Ok(episode)
     }
 
+    async fn update_episode_image_urls(
+        &self,
+        updates: &[crate::ports::EpisodeImageUrlUpdate],
+    ) -> AppResult<u64> {
+        let mut episodes = self.episodes.lock().await;
+        let mut changed = 0;
+        for update in updates {
+            if let Some(episode) = episodes
+                .iter_mut()
+                .find(|episode| episode.id == update.episode_id)
+                && episode.image_url != update.image_url
+            {
+                episode.image_url = update.image_url.clone();
+                changed += 1;
+            }
+        }
+        Ok(changed)
+    }
+
     async fn update_episode(&self, episode_id: &str, update: EpisodeUpdate) -> AppResult<Episode> {
         self.episode_updates.lock().await.push(update.clone());
         if update.monitored.is_some() && *self.fail_monitoring.lock().await {

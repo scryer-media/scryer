@@ -1,5 +1,6 @@
 import type { Translate } from "@/components/root/types";
 import {
+  ERROR_REASON_KEYS,
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
@@ -12,40 +13,59 @@ import {
  * template or sample is left out, so its sentence is shown.
  */
 export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
-  OVERLAY_UNAVAILABLE: "settings.posterOverlays.refusal.unavailable",
+  OVERLAY_UNAVAILABLE: "settings.overlays.refusal.unavailable",
   OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
-    "settings.posterOverlays.refusal.reconcileIntervalTooShort",
+    "settings.overlays.refusal.reconcileIntervalTooShort",
   OVERLAY_TEMPLATE_NAME_EMPTY:
-    "settings.posterOverlays.refusal.templateNameEmpty",
+    "settings.overlays.refusal.templateNameEmpty",
   OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN:
-    "settings.posterOverlays.refusal.countdownTemplateUnknown",
+    "settings.overlays.refusal.countdownTemplateUnknown",
   OVERLAY_PREVIEW_FACET_UNKNOWN:
-    "settings.posterOverlays.refusal.previewFacetUnknown",
+    "settings.overlays.refusal.previewFacetUnknown",
   OVERLAY_PUSH_PROVIDER_UNSUPPORTED:
-    "settings.posterOverlays.refusal.pushProviderUnsupported",
+    "settings.overlays.refusal.pushProviderUnsupported",
   OVERLAY_PUSH_FORMAT_UNSUPPORTED:
-    "settings.posterOverlays.refusal.pushFormatUnsupported",
+    "settings.overlays.refusal.pushFormatUnsupported",
   OVERLAY_PUSH_IMAGE_TOO_LARGE:
-    "settings.posterOverlays.refusal.pushImageTooLarge",
+    "settings.overlays.refusal.pushImageTooLarge",
   OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE:
-    "settings.posterOverlays.refusal.plexCollectionsUnavailable",
+    "settings.overlays.refusal.plexCollectionsUnavailable",
   OVERLAY_COLLECTION_LIST_NOT_PUBLIC:
-    "settings.posterOverlays.refusal.collectionListNotPublic",
+    "settings.overlays.refusal.collectionListNotPublic",
   OVERLAY_COLLECTION_NOT_SHOWN:
-    "settings.posterOverlays.refusal.collectionNotShown",
+    "settings.overlays.refusal.collectionNotShown",
   OVERLAY_COLLECTION_PROVIDER_NOT_SHOWN:
-    "settings.posterOverlays.refusal.collectionProviderNotShown",
+    "settings.overlays.refusal.collectionProviderNotShown",
   OVERLAY_COLLECTION_COLOUR_INVALID:
-    "settings.posterOverlays.refusal.collectionColourInvalid",
+    "settings.overlays.refusal.collectionColourInvalid",
   OVERLAY_COLLECTION_TEXT_TOO_LONG:
-    "settings.posterOverlays.refusal.collectionTextTooLong",
+    "settings.overlays.refusal.collectionTextTooLong",
   OVERLAY_COLLECTION_LOGO_TOO_LARGE:
-    "settings.posterOverlays.refusal.collectionLogoTooLarge",
+    "settings.overlays.refusal.collectionLogoTooLarge",
   OVERLAY_COLLECTION_LOGO_UNSUPPORTED:
-    "settings.posterOverlays.refusal.collectionLogoUnsupported",
+    "settings.overlays.refusal.collectionLogoUnsupported",
   OVERLAY_COLLECTION_LOGO_SOURCE_UNKNOWN:
-    "settings.posterOverlays.refusal.collectionLogoSourceUnknown",
+    "settings.overlays.refusal.collectionLogoSourceUnknown",
+  OVERLAY_EPISODE_FACET_UNSUPPORTED:
+    "settings.overlays.refusal.episodeFacetUnsupported",
+  OVERLAY_EPISODE_STILL_FETCH_FAILED:
+    "settings.overlays.refusal.episodeStillFetchFailed",
+  OVERLAY_TEMPLATE_SHAPE_MISMATCH:
+    "settings.overlays.refusal.templateShapeMismatch",
 };
+
+/**
+ * The translation key for why episode stills failed to fetch. A failed
+ * fetch carries an overlay reason or the reason of the artwork fetch it
+ * went through; a code this client does not know reads as a failed fetch.
+ */
+export function episodeStillFailureKey(reason: string | null | undefined): string {
+  return (
+    overlayReasonKey(reason) ??
+    (reason && Object.hasOwn(ERROR_REASON_KEYS, reason) ? ERROR_REASON_KEYS[reason] : null) ??
+    OVERLAY_REFUSAL_KEYS.OVERLAY_EPISODE_STILL_FETCH_FAILED
+  );
+}
 
 /** The translation key for a reason code, if this client knows it. */
 export function overlayReasonKey(

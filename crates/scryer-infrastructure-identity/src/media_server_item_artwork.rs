@@ -16,9 +16,9 @@ pub use scryer_application::overlays::{
 };
 use scryer_application::{AppError, AppResult, overlays};
 
-/// Largest image read back from a media server, the same ceiling the
-/// title-image pipeline puts on a source poster.
-pub const MAX_SERVER_IMAGE_BYTES: usize = 20 * 1024 * 1024;
+/// Largest image read back from a media server: the ceiling the title-image
+/// pipeline puts on every source image, since an overlay is drawn on it.
+pub use scryer_application::MAX_SOURCE_IMAGE_BYTES as MAX_SERVER_IMAGE_BYTES;
 
 /// Largest image Silo takes as an item's poster (`MaxUploadedImageBytes`).
 /// A season poster past it could not be put back, so it is not read.

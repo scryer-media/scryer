@@ -24,7 +24,7 @@ use scryer_application::overlays::{
     PlexCollectionRef, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
     PosterOverlayPlexClient, image_content_type, reasons,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::MediaServerConnection;
 use scryer_outbound_http::generic_reqwest_client;
 use serde_json::Value;
@@ -757,7 +757,7 @@ impl HttpPlexPosterClient {
         image: Vec<u8>,
         action: &str,
     ) -> AppResult<PlexUpload> {
-        let content_type = image_content_type(&image).unwrap_or("image/jpeg");
+        let content_type = image_content_type(&image).unwrap_or(ImageFormat::Jpeg.content_type());
         // The id is taken before the bytes move into the request, off the
         // async runtime since an image may be several MB.
         let (image, upload_id) = tokio::task::spawn_blocking(move || {

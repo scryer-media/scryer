@@ -767,8 +767,8 @@ export function buildRouteCommands({
           } satisfies RouteCommand,
           {
             id: "settings-poster-overlays",
-            label: `${integrationsGroupLabel} / ${t("settings.posterOverlays.title")}`,
-            description: t("settings.posterOverlays.title"),
+            label: `${integrationsGroupLabel} / ${t("settings.overlays.title")}`,
+            description: t("settings.overlays.title"),
             groupLabel: integrationsGroupLabel,
             keywords: [
               "settings",

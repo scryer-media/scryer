@@ -14,6 +14,9 @@ use crate::{MediaServerCatalogItem, MediaServerCatalogItemKind};
 const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_hours(24);
 const PLAYBACK_EVENT_SUBSCRIBER: &str = "media-server-playback-refresh";
 const PLAYBACK_EVENT_BATCH_LIMIT: usize = 100;
+/// Titles matched per page of a full scan; the episodes of a page's matched
+/// series are read in one batched statement.
+const PLAYBACK_MAPPING_TITLE_PAGE: usize = 500;
 const PLAYBACK_INCREMENTAL_DELAYS: [Duration; 3] = [
     Duration::from_mins(2),
     Duration::from_mins(5),
@@ -433,15 +436,20 @@ impl AppUseCase {
             .external_identity_verifier
             .scan_media_server_catalog(connection)
             .await?;
+        let catalog = CatalogIndex::build(catalog).await?;
         let mappings = self
             .playback_mappings_for_catalog(connection, &catalog)
             .await?;
         let count = mappings.len();
+        let overlay_titles = self
+            .titles_with_new_episode_items(&connection.id, &mappings)
+            .await;
         self.services
             .integrations
             .media_server_connections
             .replace_playback_items_for_connection(&connection.id, mappings)
             .await?;
+        self.request_episode_item_pushes(&overlay_titles);
         Ok(count)
     }
 
@@ -459,6 +467,7 @@ impl AppUseCase {
         if catalog.is_empty() {
             return Ok(HashSet::new());
         }
+        let catalog = CatalogIndex::build(catalog).await?;
         let mappings = self
             .playback_mappings_for_catalog_entities(connection, &catalog, entities)
             .await?;
@@ -466,18 +475,98 @@ impl AppUseCase {
             .iter()
             .map(|item| (item.entity_kind, item.entity_id.clone()))
             .collect::<HashSet<_>>();
+        let overlay_titles = self
+            .titles_with_new_episode_items(&connection.id, &mappings)
+            .await;
         self.services
             .integrations
             .media_server_connections
             .upsert_playback_items_for_connection(&connection.id, mappings)
             .await?;
+        self.request_episode_item_pushes(&overlay_titles);
         Ok(refreshed)
+    }
+
+    /// The titles whose episode images a push is due for once `mappings`
+    /// are stored: an episode item new on the connection, or naming another
+    /// server item than before, whose episode has a ready master, overlay
+    /// drawn or not, in a library with episode overlays on. Read before the
+    /// mappings are written, in two batched reads at most: the masters of
+    /// the mapped episodes, then the stored items of those with one. Nothing
+    /// is read while no library keeps episode masters. A failed read asks
+    /// for nothing; the next library-wide pass pushes them.
+    async fn titles_with_new_episode_items(
+        &self,
+        connection_id: &str,
+        mappings: &[MediaServerPlaybackItem],
+    ) -> Vec<String> {
+        let Some(overlays) = self.poster_overlays() else {
+            return Vec::new();
+        };
+        let mapped = mappings
+            .iter()
+            .filter(|item| item.entity_kind == MediaServerPlaybackEntityKind::Episode)
+            .map(|item| (item.entity_id.as_str(), item.provider_item_id.as_str()))
+            .collect::<HashMap<_, _>>();
+        if mapped.is_empty() {
+            return Vec::new();
+        }
+        let episode_ids = mapped.keys().map(|id| id.to_string()).collect::<Vec<_>>();
+        let with_masters = match overlays.episodes_with_masters(&episode_ids).await {
+            Ok(with_masters) => with_masters,
+            Err(error) => {
+                tracing::warn!(connection_id, %error, "could not read the episode masters of mapped items");
+                return Vec::new();
+            }
+        };
+        if with_masters.is_empty() {
+            return Vec::new();
+        }
+        let entities = with_masters
+            .iter()
+            .map(|(episode_id, _)| (MediaServerPlaybackEntityKind::Episode, episode_id.clone()))
+            .collect::<Vec<_>>();
+        let stored = match self
+            .services
+            .integrations
+            .media_server_connections
+            .list_playback_items_for_entities_on_connection(Some(connection_id), &entities)
+            .await
+        {
+            Ok(stored) => stored
+                .into_iter()
+                .filter(|item| item.entity_kind == MediaServerPlaybackEntityKind::Episode)
+                .map(|item| (item.entity_id, item.provider_item_id))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                tracing::warn!(connection_id, %error, "could not read the stored episode items");
+                return Vec::new();
+            }
+        };
+        with_masters
+            .into_iter()
+            .filter(|(episode_id, _)| {
+                stored.get(episode_id).map(String::as_str)
+                    != mapped.get(episode_id.as_str()).copied()
+            })
+            .map(|(_, title_id)| title_id)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
+    /// One overlay pass over `title_ids`, whose episode items a scan just
+    /// mapped; nothing when there are none.
+    fn request_episode_item_pushes(&self, title_ids: &[String]) {
+        if let Some(overlays) = self.poster_overlays() {
+            overlays.request_pass_for_titles(title_ids);
+        }
     }
 
     async fn playback_mappings_for_catalog(
         &self,
         connection: &MediaServerConnection,
-        catalog: &[MediaServerCatalogItem],
+        catalog: &CatalogIndex,
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         // Playback mapping matches a title to a provider item by name, year and
         // facet, so this all-title read skips the canonical-tag hydration.
@@ -495,49 +584,75 @@ impl AppUseCase {
         let now = Utc::now();
         let mut mappings = Vec::new();
 
-        for title in titles {
-            let kind = catalog_kind_for_title(&title);
-            let matched_item = unique_title_match(&title, kind, catalog);
-            if let Some(item) = matched_item {
-                mappings.push(playback_item(
-                    connection,
-                    MediaServerPlaybackEntityKind::Title,
-                    title.id.clone(),
-                    item.provider_item_id.clone(),
-                    now,
-                ));
+        // Titles are matched a page at a time, and the episodes of a page's
+        // matched series are read in one batched statement.
+        for page in titles.chunks(PLAYBACK_MAPPING_TITLE_PAGE) {
+            let matched = page
+                .iter()
+                .map(|title| {
+                    let kind = catalog_kind_for_title(title);
+                    (title, kind, catalog.title_match(title, kind))
+                })
+                .collect::<Vec<_>>();
+            let series_ids = matched
+                .iter()
+                .filter(|(_, kind, item)| {
+                    *kind == MediaServerCatalogItemKind::Series && item.is_some()
+                })
+                .map(|(title, _, _)| title.id.clone())
+                .collect::<Vec<_>>();
+            let mut episodes_by_title = HashMap::<String, Vec<scryer_domain::Episode>>::new();
+            if !series_ids.is_empty() {
+                for episode in self
+                    .services
+                    .catalog
+                    .shows
+                    .list_episodes_for_titles(&series_ids)
+                    .await?
+                {
+                    episodes_by_title
+                        .entry(episode.title_id.clone())
+                        .or_default()
+                        .push(episode);
+                }
             }
-            if kind != MediaServerCatalogItemKind::Series {
-                continue;
-            }
-            let Some(series_provider_item_id) =
-                matched_item.map(|item| item.provider_item_id.as_str())
-            else {
-                continue;
-            };
-            let mut seasons = SeasonItems::default();
-            for episode in self
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(&title.id)
-                .await?
-            {
-                let Some(provider_episode) =
-                    unique_episode_match(&episode, series_provider_item_id, catalog)
+
+            for (title, kind, matched_item) in matched {
+                if let Some(item) = matched_item {
+                    mappings.push(playback_item(
+                        connection,
+                        MediaServerPlaybackEntityKind::Title,
+                        title.id.clone(),
+                        item.provider_item_id.clone(),
+                        now,
+                    ));
+                }
+                if kind != MediaServerCatalogItemKind::Series {
+                    continue;
+                }
+                let Some(series_provider_item_id) =
+                    matched_item.map(|item| item.provider_item_id.as_str())
                 else {
                     continue;
                 };
-                seasons.record(&episode, provider_episode);
-                mappings.push(playback_item(
-                    connection,
-                    MediaServerPlaybackEntityKind::Episode,
-                    episode.id,
-                    provider_episode.provider_item_id.clone(),
-                    now,
-                ));
+                let mut seasons = SeasonItems::default();
+                for episode in episodes_by_title.remove(&title.id).unwrap_or_default() {
+                    let Some(provider_episode) =
+                        catalog.episode_match(&episode, series_provider_item_id)
+                    else {
+                        continue;
+                    };
+                    seasons.record(&episode, provider_episode);
+                    mappings.push(playback_item(
+                        connection,
+                        MediaServerPlaybackEntityKind::Episode,
+                        episode.id,
+                        provider_episode.provider_item_id.clone(),
+                        now,
+                    ));
+                }
+                seasons.push_into(&mut mappings, connection, now);
             }
-            seasons.push_into(&mut mappings, connection, now);
         }
         Ok(mappings)
     }
@@ -545,7 +660,7 @@ impl AppUseCase {
     async fn playback_mappings_for_catalog_entities(
         &self,
         connection: &MediaServerConnection,
-        catalog: &[MediaServerCatalogItem],
+        catalog: &CatalogIndex,
         entities: &[PlaybackEntityKey],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         let requested_titles = entities
@@ -579,12 +694,51 @@ impl AppUseCase {
         let mut mappings = Vec::new();
         let now = Utc::now();
 
-        for title_id in title_ids {
-            let Some(title) = self.services.catalog.titles.get_by_id(&title_id).await? else {
-                continue;
-            };
-            let kind = catalog_kind_for_title(&title);
-            let matched_title = unique_title_match(&title, kind, catalog);
+        // One read for the titles, and one for the stored series items of the
+        // series the catalog no longer matches by itself.
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&title_ids.iter().cloned().collect::<Vec<_>>())
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>();
+        let matched = title_ids
+            .iter()
+            .filter_map(|title_id| titles.get(title_id))
+            .map(|title| {
+                let kind = catalog_kind_for_title(title);
+                (title, kind, catalog.title_match(title, kind))
+            })
+            .collect::<Vec<_>>();
+        let unmatched_series = matched
+            .iter()
+            .filter(|(_, kind, item)| *kind == MediaServerCatalogItemKind::Series && item.is_none())
+            .map(|(title, _, _)| (MediaServerPlaybackEntityKind::Title, title.id.clone()))
+            .collect::<Vec<_>>();
+        let stored_series_items = if unmatched_series.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .integrations
+                .media_server_connections
+                .list_playback_items_for_entities_on_connection(
+                    Some(&connection.id),
+                    &unmatched_series,
+                )
+                .await?
+                .into_iter()
+                .filter(|item| {
+                    item.connection_id == connection.id
+                        && item.entity_kind == MediaServerPlaybackEntityKind::Title
+                })
+                .map(|item| (item.entity_id, item.provider_item_id))
+                .collect::<HashMap<_, _>>()
+        };
+
+        for (title, kind, matched_title) in matched {
             if requested_titles.contains(&title.id)
                 && let Some(item) = matched_title
             {
@@ -601,15 +755,7 @@ impl AppUseCase {
             }
             let series_provider_item_id = match matched_title {
                 Some(item) => Some(item.provider_item_id.clone()),
-                None => self
-                    .services
-                    .integrations
-                    .media_server_connections
-                    .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, &title.id)
-                    .await?
-                    .into_iter()
-                    .find(|item| item.connection_id == connection.id)
-                    .map(|item| item.provider_item_id),
+                None => stored_series_items.get(&title.id).cloned(),
             };
             let Some(series_provider_item_id) = series_provider_item_id else {
                 continue;
@@ -617,7 +763,7 @@ impl AppUseCase {
             let mut seasons = SeasonItems::default();
             for episode in episode_by_title.remove(&title.id).unwrap_or_default() {
                 let Some(provider_episode) =
-                    unique_episode_match(&episode, &series_provider_item_id, catalog)
+                    catalog.episode_match(&episode, &series_provider_item_id)
                 else {
                     continue;
                 };
@@ -711,11 +857,198 @@ fn catalog_kind_for_title(title: &Title) -> MediaServerCatalogItemKind {
     }
 }
 
-fn unique_title_match<'a>(
-    title: &Title,
-    kind: MediaServerCatalogItemKind,
-    catalog: &'a [MediaServerCatalogItem],
-) -> Option<&'a MediaServerCatalogItem> {
+/// Catalog items above this count are indexed on a blocking thread.
+const CATALOG_INDEX_BLOCKING_ITEMS: usize = 2_000;
+
+/// One scan's catalog, indexed once so each title and episode is matched by
+/// map lookups instead of a walk over the whole catalog. It lives for one
+/// scan only.
+struct CatalogIndex {
+    items: Vec<MediaServerCatalogItem>,
+    /// Catalog positions, in catalog order, of the items of a kind that carry
+    /// a normalised `(source, value)` external id.
+    by_external_id: HashMap<(MediaServerCatalogItemKind, String, String), Vec<usize>>,
+    /// Episode items by their series provider item id.
+    episodes_by_series: HashMap<String, SeriesEpisodes>,
+    #[cfg(test)]
+    examined: std::sync::atomic::AtomicUsize,
+}
+
+#[derive(Default)]
+struct SeriesEpisodes {
+    /// Single episodes by `(season, episode)`, in catalog order.
+    single: HashMap<(i32, i32), Vec<usize>>,
+    /// Multi-episode items by season, in catalog order.
+    ranges: HashMap<i32, Vec<usize>>,
+}
+
+impl CatalogIndex {
+    /// Indexes `catalog`, off the async runtime when it is large.
+    async fn build(catalog: Vec<MediaServerCatalogItem>) -> AppResult<Self> {
+        if catalog.len() < CATALOG_INDEX_BLOCKING_ITEMS {
+            return Ok(Self::new(catalog));
+        }
+        tokio::task::spawn_blocking(move || Self::new(catalog))
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("media server catalog index task failed: {error}"))
+            })
+    }
+
+    fn new(items: Vec<MediaServerCatalogItem>) -> Self {
+        let mut by_external_id =
+            HashMap::<(MediaServerCatalogItemKind, String, String), Vec<usize>>::new();
+        let mut episodes_by_series = HashMap::<String, SeriesEpisodes>::new();
+        for (position, item) in items.iter().enumerate() {
+            let keys = item
+                .external_ids
+                .iter()
+                .map(|id| (normalize_source(&id.source), normalize_value(&id.value)))
+                .filter(|(_, value)| !value.is_empty())
+                .collect::<HashSet<_>>();
+            for (source, value) in keys {
+                by_external_id
+                    .entry((item.kind, source, value))
+                    .or_default()
+                    .push(position);
+            }
+            if item.kind != MediaServerCatalogItemKind::Episode {
+                continue;
+            }
+            let (Some(series_id), Some(season), Some(first)) = (
+                item.series_provider_item_id.as_deref(),
+                item.season_number,
+                item.episode_number,
+            ) else {
+                continue;
+            };
+            let last = item.episode_number_end.unwrap_or(first);
+            if last < first {
+                continue;
+            }
+            let series = episodes_by_series.entry(series_id.to_string()).or_default();
+            if last == first {
+                series
+                    .single
+                    .entry((season, first))
+                    .or_default()
+                    .push(position);
+            } else {
+                series.ranges.entry(season).or_default().push(position);
+            }
+        }
+        Self {
+            items,
+            by_external_id,
+            episodes_by_series,
+            #[cfg(test)]
+            examined: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    fn title_match(
+        &self,
+        title: &Title,
+        kind: MediaServerCatalogItemKind,
+    ) -> Option<&MediaServerCatalogItem> {
+        self.title_match_position(&title_external_ids(title), kind)
+            .map(|position| &self.items[position])
+    }
+
+    /// TMDB ids decide alone when any item carries one of them; otherwise
+    /// every id counts. Either way the match must name one provider item.
+    fn title_match_position(
+        &self,
+        ids: &[ExternalId],
+        kind: MediaServerCatalogItemKind,
+    ) -> Option<usize> {
+        let expected = ids
+            .iter()
+            .map(|id| (normalize_source(&id.source), normalize_value(&id.value)))
+            .filter(|(_, value)| !value.is_empty())
+            .collect::<HashSet<_>>();
+        let positions_for = |tmdb_only: bool| {
+            let mut positions = Vec::new();
+            for (source, value) in &expected {
+                if tmdb_only && source != "tmdb" {
+                    continue;
+                }
+                if let Some(found) = self
+                    .by_external_id
+                    .get(&(kind, source.clone(), value.clone()))
+                {
+                    positions.extend_from_slice(found);
+                }
+            }
+            positions.sort_unstable();
+            positions.dedup();
+            positions
+        };
+        let tmdb = positions_for(true);
+        if !tmdb.is_empty() {
+            return self.unique_position(tmdb);
+        }
+        self.unique_position(positions_for(false))
+    }
+
+    fn episode_match(
+        &self,
+        episode: &scryer_domain::Episode,
+        series_id: &str,
+    ) -> Option<&MediaServerCatalogItem> {
+        let (season, number) = episode_season_and_number(episode)?;
+        self.episode_number_match_position(season, number, series_id)
+            .map(|position| &self.items[position])
+    }
+
+    fn episode_number_match_position(
+        &self,
+        season: i32,
+        number: i32,
+        series_id: &str,
+    ) -> Option<usize> {
+        let series = self.episodes_by_series.get(series_id)?;
+        let mut positions = series
+            .single
+            .get(&(season, number))
+            .cloned()
+            .unwrap_or_default();
+        for &position in series.ranges.get(&season).into_iter().flatten() {
+            self.note_examined(1);
+            let item = &self.items[position];
+            if item.episode_number.is_some_and(|first| {
+                (first..=item.episode_number_end.unwrap_or(first)).contains(&number)
+            }) {
+                positions.push(position);
+            }
+        }
+        positions.sort_unstable();
+        self.unique_position(positions)
+    }
+
+    /// The first of `positions` when they all name one provider item.
+    fn unique_position(&self, positions: Vec<usize>) -> Option<usize> {
+        self.note_examined(positions.len());
+        let first = *positions.first()?;
+        let provider_item_id = self.items[first].provider_item_id.as_str();
+        positions
+            .iter()
+            .all(|&position| self.items[position].provider_item_id == provider_item_id)
+            .then_some(first)
+    }
+
+    #[cfg(test)]
+    fn note_examined(&self, count: usize) {
+        self.examined
+            .fetch_add(count, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[cfg(not(test))]
+    fn note_examined(&self, _count: usize) {}
+}
+
+/// The ids a title is matched by: its external ids and its IMDb id.
+fn title_external_ids(title: &Title) -> Vec<ExternalId> {
     let mut ids = title.external_ids.clone();
     if let Some(imdb_id) = title
         .imdb_id
@@ -724,22 +1057,10 @@ fn unique_title_match<'a>(
     {
         ids.push(ExternalId::new("imdb", imdb_id));
     }
-    let candidates = catalog
-        .iter()
-        .filter(|item| item.kind == kind)
-        .collect::<Vec<_>>();
-    let tmdb = matching_items(&ids, &candidates, true);
-    if !tmdb.is_empty() {
-        return unique_item(tmdb);
-    }
-    unique_item(matching_items(&ids, &candidates, false))
+    ids
 }
 
-fn unique_episode_match<'a>(
-    episode: &scryer_domain::Episode,
-    series_id: &str,
-    catalog: &'a [MediaServerCatalogItem],
-) -> Option<&'a MediaServerCatalogItem> {
+fn episode_season_and_number(episode: &scryer_domain::Episode) -> Option<(i32, i32)> {
     let season = episode
         .season_number
         .as_deref()?
@@ -752,63 +1073,7 @@ fn unique_episode_match<'a>(
         .trim()
         .parse::<i32>()
         .ok()?;
-    unique_episode_number_match(season, number, series_id, catalog)
-}
-
-fn unique_episode_number_match<'a>(
-    season: i32,
-    number: i32,
-    series_id: &str,
-    catalog: &'a [MediaServerCatalogItem],
-) -> Option<&'a MediaServerCatalogItem> {
-    unique_item(
-        catalog
-            .iter()
-            .filter(|item| {
-                item.kind == MediaServerCatalogItemKind::Episode
-                    && item.series_provider_item_id.as_deref() == Some(series_id)
-                    && item.season_number == Some(season)
-                    && item.episode_number.is_some_and(|first| {
-                        (first..=item.episode_number_end.unwrap_or(first)).contains(&number)
-                    })
-            })
-            .collect(),
-    )
-}
-
-fn matching_items<'a>(
-    expected: &[ExternalId],
-    candidates: &[&'a MediaServerCatalogItem],
-    tmdb_only: bool,
-) -> Vec<&'a MediaServerCatalogItem> {
-    let expected = expected
-        .iter()
-        .filter_map(|id| {
-            let source = normalize_source(&id.source);
-            (!tmdb_only || source == "tmdb")
-                .then(|| (source, normalize_value(&id.value)))
-                .filter(|(_, value)| !value.is_empty())
-        })
-        .collect::<HashSet<_>>();
-    candidates
-        .iter()
-        .copied()
-        .filter(|item| {
-            item.external_ids.iter().any(|id| {
-                let source = normalize_source(&id.source);
-                (!tmdb_only || source == "tmdb")
-                    && expected.contains(&(source, normalize_value(&id.value)))
-            })
-        })
-        .collect()
-}
-
-fn unique_item(items: Vec<&MediaServerCatalogItem>) -> Option<&MediaServerCatalogItem> {
-    let provider_ids = items
-        .iter()
-        .map(|item| item.provider_item_id.as_str())
-        .collect::<HashSet<_>>();
-    (provider_ids.len() == 1).then(|| items[0])
+    Some((season, number))
 }
 
 fn normalize_source(source: &str) -> String {
@@ -938,41 +1203,46 @@ mod tests {
             ExternalId::new("tmdb", "tmdb://123"),
             ExternalId::new("tvdb", "456"),
         ];
-        let tmdb = catalog_item(
-            MediaServerCatalogItemKind::Series,
-            "provider-tmdb",
-            &[("themoviedb", "123")],
-        );
-        let tvdb = catalog_item(
-            MediaServerCatalogItemKind::Series,
-            "provider-tvdb",
-            &[("thetvdb", "456")],
-        );
-        let candidates = vec![&tmdb, &tvdb];
+        let index = CatalogIndex::new(vec![
+            catalog_item(
+                MediaServerCatalogItemKind::Series,
+                "provider-tmdb",
+                &[("themoviedb", "123")],
+            ),
+            catalog_item(
+                MediaServerCatalogItemKind::Series,
+                "provider-tvdb",
+                &[("thetvdb", "456")],
+            ),
+        ]);
 
         assert_eq!(
-            unique_item(matching_items(&expected, &candidates, true))
-                .map(|item| item.provider_item_id.as_str()),
-            Some("provider-tmdb")
+            index.title_match_position(&expected, MediaServerCatalogItemKind::Series),
+            Some(0)
         );
     }
 
     #[test]
     fn ambiguous_exact_matches_are_skipped() {
         let expected = vec![ExternalId::new("tmdb", "123")];
-        let first = catalog_item(
-            MediaServerCatalogItemKind::Movie,
-            "provider-one",
-            &[("tmdb", "123")],
-        );
-        let second = catalog_item(
-            MediaServerCatalogItemKind::Movie,
-            "provider-two",
-            &[("tmdb", "123")],
-        );
-        let candidates = vec![&first, &second];
+        let index = CatalogIndex::new(vec![
+            catalog_item(
+                MediaServerCatalogItemKind::Movie,
+                "provider-one",
+                &[("tmdb", "123")],
+            ),
+            catalog_item(
+                MediaServerCatalogItemKind::Movie,
+                "provider-two",
+                &[("tmdb", "123")],
+            ),
+        ]);
 
-        assert!(unique_item(matching_items(&expected, &candidates, true)).is_none());
+        assert!(
+            index
+                .title_match_position(&expected, MediaServerCatalogItemKind::Movie)
+                .is_none()
+        );
     }
 
     #[test]
@@ -983,14 +1253,404 @@ mod tests {
         combined.season_number = Some(2);
         combined.episode_number = Some(4);
         combined.episode_number_end = Some(5);
-        let catalog = vec![combined];
+        let index = CatalogIndex::new(vec![combined]);
 
         assert_eq!(
-            unique_episode_number_match(2, 5, "series-1", &catalog)
-                .map(|item| item.provider_item_id.as_str()),
-            Some("combined-episode")
+            index.episode_number_match_position(2, 5, "series-1"),
+            Some(0)
         );
-        assert!(unique_episode_number_match(2, 6, "series-1", &catalog).is_none());
-        assert!(unique_episode_number_match(2, 5, "series-2", &catalog).is_none());
+        assert!(
+            index
+                .episode_number_match_position(2, 6, "series-1")
+                .is_none()
+        );
+        assert!(
+            index
+                .episode_number_match_position(2, 5, "series-2")
+                .is_none()
+        );
+    }
+
+    fn episode_item(
+        provider_item_id: &str,
+        series: Option<&str>,
+        season: Option<i32>,
+        first: Option<i32>,
+        last: Option<i32>,
+        season_item: Option<&str>,
+    ) -> MediaServerCatalogItem {
+        let mut item = catalog_item(MediaServerCatalogItemKind::Episode, provider_item_id, &[]);
+        item.series_provider_item_id = series.map(Into::into);
+        item.season_number = season;
+        item.episode_number = first;
+        item.episode_number_end = last;
+        item.season_provider_item_id = season_item.map(Into::into);
+        item
+    }
+
+    /// Covers every title key and episode shape the matchers compare.
+    fn seeded_catalog() -> Vec<MediaServerCatalogItem> {
+        use MediaServerCatalogItemKind::{Movie, Series};
+        vec![
+            catalog_item(
+                Series,
+                "series-lantern",
+                &[("themoviedb", "tmdb://501"), ("tvdb", "601")],
+            ),
+            catalog_item(
+                Series,
+                "series-quarry",
+                &[("TVDB", " 602 "), ("imdb", "imdb://TT0700")],
+            ),
+            // The same TMDB id on a movie only matches movies.
+            catalog_item(Movie, "movie-lantern", &[("tmdb", "501")]),
+            // Two items, two provider ids: ambiguous.
+            catalog_item(Movie, "movie-twin-a", &[("tmdb", "510")]),
+            catalog_item(Movie, "movie-twin-b", &[("tmdb", "510")]),
+            // Two entries of one provider item: unique, the first wins.
+            catalog_item(Movie, "movie-echo", &[("tmdb", "520"), ("anidb", "77")]),
+            catalog_item(Movie, "movie-echo", &[("tmdb", "520")]),
+            // A TMDB match beats a TVDB match on another item.
+            catalog_item(Series, "series-pier-tmdb", &[("tmdb", "530")]),
+            catalog_item(Series, "series-pier-tvdb", &[("tvdb", "630")]),
+            // An ambiguous TMDB match is not rescued by a unique TVDB match.
+            catalog_item(Series, "series-dune-a", &[("tmdb", "540")]),
+            catalog_item(Series, "series-dune-b", &[("tmdb", "540"), ("tvdb", "640")]),
+            // Ids that never match: empty values and no ids at all.
+            catalog_item(
+                Series,
+                "series-blank",
+                &[("tmdb", "  "), ("tvdb", "tvdb://")],
+            ),
+            catalog_item(Movie, "movie-bare", &[]),
+            // Two series sharing season and episode numbers.
+            episode_item(
+                "ep-lantern-1-1",
+                Some("series-lantern"),
+                Some(1),
+                Some(1),
+                None,
+                Some("season-lantern-1"),
+            ),
+            episode_item(
+                "ep-quarry-1-1",
+                Some("series-quarry"),
+                Some(1),
+                Some(1),
+                None,
+                Some("season-quarry-1"),
+            ),
+            // A double episode and an overlapping single: ambiguous at 3.
+            episode_item(
+                "ep-lantern-1-2to3",
+                Some("series-lantern"),
+                Some(1),
+                Some(2),
+                Some(3),
+                None,
+            ),
+            episode_item(
+                "ep-lantern-1-3",
+                Some("series-lantern"),
+                Some(1),
+                Some(3),
+                None,
+                None,
+            ),
+            // One provider episode listed twice with different seasons: the first wins.
+            episode_item(
+                "ep-lantern-2-1",
+                Some("series-lantern"),
+                Some(2),
+                Some(1),
+                None,
+                Some("season-lantern-2a"),
+            ),
+            episode_item(
+                "ep-lantern-2-1",
+                Some("series-lantern"),
+                Some(2),
+                Some(1),
+                None,
+                Some("season-lantern-2b"),
+            ),
+            // Two provider episodes at one number: ambiguous.
+            episode_item(
+                "ep-quarry-1-2a",
+                Some("series-quarry"),
+                Some(1),
+                Some(2),
+                None,
+                None,
+            ),
+            episode_item(
+                "ep-quarry-1-2b",
+                Some("series-quarry"),
+                Some(1),
+                Some(2),
+                Some(2),
+                None,
+            ),
+            // A reversed range covers nothing.
+            episode_item(
+                "ep-quarry-1-9to5",
+                Some("series-quarry"),
+                Some(1),
+                Some(9),
+                Some(5),
+                None,
+            ),
+            // Missing series, season or number.
+            episode_item("ep-orphan", None, Some(1), Some(4), None, None),
+            episode_item(
+                "ep-no-season",
+                Some("series-quarry"),
+                None,
+                Some(4),
+                None,
+                None,
+            ),
+            episode_item(
+                "ep-no-number",
+                Some("series-quarry"),
+                Some(1),
+                None,
+                Some(4),
+                None,
+            ),
+            // A wide range beside single episodes of the same season.
+            episode_item(
+                "ep-quarry-3-1to40",
+                Some("series-quarry"),
+                Some(3),
+                Some(1),
+                Some(40),
+                None,
+            ),
+            episode_item(
+                "ep-quarry-3-41",
+                Some("series-quarry"),
+                Some(3),
+                Some(41),
+                None,
+                None,
+            ),
+            // An episode-kind item never matches a title.
+            {
+                let mut item = episode_item(
+                    "ep-with-ids",
+                    Some("series-quarry"),
+                    Some(4),
+                    Some(1),
+                    None,
+                    None,
+                );
+                item.external_ids = vec![ExternalId::new("tmdb", "501")];
+                item
+            },
+        ]
+    }
+
+    /// The catalog position of `provider_item_id` in `seeded_catalog`, the
+    /// first one when it is listed twice.
+    fn seeded(provider_item_id: &str) -> Option<usize> {
+        Some(
+            seeded_catalog()
+                .iter()
+                .position(|item| item.provider_item_id == provider_item_id)
+                .expect("a seeded provider item"),
+        )
+    }
+
+    #[test]
+    fn titles_match_by_every_key_with_tmdb_first_and_only_when_unique() {
+        let id = |source: &str, value: &str| ExternalId::new(source, value);
+        // Each case: the title's ids and the match expected for a movie, a
+        // series and an episode.
+        let cases: Vec<(Vec<ExternalId>, [Option<usize>; 3])> = vec![
+            // One TMDB id on three kinds matches each kind's own item.
+            (
+                vec![id("tmdb", "501")],
+                [
+                    seeded("movie-lantern"),
+                    seeded("series-lantern"),
+                    seeded("ep-with-ids"),
+                ],
+            ),
+            // Sources and the scheme prefix normalise; case and spaces too.
+            (
+                vec![id("thetvdb", "601")],
+                [None, seeded("series-lantern"), None],
+            ),
+            (
+                vec![id("tvdb", "602")],
+                [None, seeded("series-quarry"), None],
+            ),
+            (
+                vec![id("imdb", "tt0700")],
+                [None, seeded("series-quarry"), None],
+            ),
+            (
+                vec![id("TMDB", " tmdb://501 ")],
+                [
+                    seeded("movie-lantern"),
+                    seeded("series-lantern"),
+                    seeded("ep-with-ids"),
+                ],
+            ),
+            // An upper-case scheme prefix is not stripped, so nothing matches.
+            (vec![id("tmdb", "TMDB://501")], [None, None, None]),
+            // Two provider items with one id: ambiguous.
+            (vec![id("tmdb", "510")], [None, None, None]),
+            // One provider item listed twice: the first entry.
+            (vec![id("tmdb", "520")], [seeded("movie-echo"), None, None]),
+            (vec![id("anidb", "77")], [seeded("movie-echo"), None, None]),
+            // A TMDB match wins over a TVDB match on another item.
+            (
+                vec![id("tmdb", "530"), id("tvdb", "630")],
+                [None, seeded("series-pier-tmdb"), None],
+            ),
+            (
+                vec![id("tvdb", "630")],
+                [None, seeded("series-pier-tvdb"), None],
+            ),
+            // An ambiguous TMDB match is not rescued by a unique TVDB one.
+            (
+                vec![id("tmdb", "540"), id("tvdb", "640")],
+                [None, None, None],
+            ),
+            (
+                vec![id("tvdb", "640")],
+                [None, seeded("series-dune-b"), None],
+            ),
+            // A TMDB id nothing carries leaves the other ids to decide.
+            (
+                vec![id("tmdb", "999"), id("tvdb", "601")],
+                [None, seeded("series-lantern"), None],
+            ),
+            // Two ids naming two items: ambiguous.
+            (
+                vec![id("tvdb", "601"), id("imdb", "tt0700")],
+                [None, None, None],
+            ),
+            // Blank ids and no ids match nothing.
+            (
+                vec![id("tmdb", " "), id("tvdb", "tvdb://")],
+                [None, None, None],
+            ),
+            (vec![], [None, None, None]),
+        ];
+        let index = CatalogIndex::new(seeded_catalog());
+        for (ids, expected) in cases {
+            for (kind, expected) in [
+                MediaServerCatalogItemKind::Movie,
+                MediaServerCatalogItemKind::Series,
+                MediaServerCatalogItemKind::Episode,
+            ]
+            .into_iter()
+            .zip(expected)
+            {
+                assert_eq!(
+                    index.title_match_position(&ids, kind),
+                    expected,
+                    "ids {ids:?} kind {kind:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn episodes_match_within_their_own_series_and_only_when_unique() {
+        let index = CatalogIndex::new(seeded_catalog());
+        let mut expected = std::collections::HashMap::new();
+        expected.insert(("series-lantern", 1, 1), seeded("ep-lantern-1-1"));
+        expected.insert(("series-lantern", 1, 2), seeded("ep-lantern-1-2to3"));
+        // Episode 3 is in the double episode and also listed alone.
+        expected.insert(("series-lantern", 1, 3), None);
+        // One provider episode listed twice: the first entry.
+        expected.insert(("series-lantern", 2, 1), seeded("ep-lantern-2-1"));
+        // The same numbers in another series map to that series' episode.
+        expected.insert(("series-quarry", 1, 1), seeded("ep-quarry-1-1"));
+        // Two provider episodes at one number: ambiguous.
+        expected.insert(("series-quarry", 1, 2), None);
+        for number in 1..=40 {
+            expected.insert(("series-quarry", 3, number), seeded("ep-quarry-3-1to40"));
+        }
+        expected.insert(("series-quarry", 3, 41), seeded("ep-quarry-3-41"));
+        expected.insert(("series-quarry", 4, 1), seeded("ep-with-ids"));
+
+        // Everything else matches nothing: the reversed range, items missing a
+        // series, season or number, unknown series and empty ids.
+        for series in ["series-lantern", "series-quarry", "series-unknown", ""] {
+            for season in 0..=4 {
+                for number in 0..=42 {
+                    assert_eq!(
+                        index.episode_number_match_position(season, number, series),
+                        expected.get(&(series, season, number)).copied().flatten(),
+                        "series {series} season {season} episode {number}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_match_looks_only_at_the_items_that_share_its_keys() {
+        use MediaServerCatalogItemKind::{Movie, Series};
+        let mut catalog = Vec::new();
+        for n in 0..5_000 {
+            catalog.push(catalog_item(
+                Movie,
+                &format!("movie-filler-{n}"),
+                &[("tmdb", &format!("9{n}"))],
+            ));
+            catalog.push(episode_item(
+                &format!("ep-filler-{n}"),
+                Some("series-filler"),
+                Some(1),
+                Some(n),
+                None,
+                None,
+            ));
+        }
+        catalog.push(catalog_item(Series, "series-lantern", &[("tmdb", "501")]));
+        catalog.push(episode_item(
+            "ep-lantern-1-1",
+            Some("series-lantern"),
+            Some(1),
+            Some(1),
+            None,
+            None,
+        ));
+        let index = CatalogIndex::new(catalog);
+
+        for _ in 0..100 {
+            assert!(
+                index
+                    .title_match_position(&[ExternalId::new("tmdb", "501")], Series)
+                    .is_some()
+            );
+            assert!(
+                index
+                    .title_match_position(&[ExternalId::new("tmdb", "404")], Movie)
+                    .is_none()
+            );
+            assert!(
+                index
+                    .episode_number_match_position(1, 1, "series-lantern")
+                    .is_some()
+            );
+            assert!(
+                index
+                    .episode_number_match_position(1, 7, "series-filler")
+                    .is_some()
+            );
+        }
+
+        // Each lookup examined only its own key's items, never the catalog.
+        assert_eq!(
+            index.examined.load(std::sync::atomic::Ordering::Relaxed),
+            300
+        );
     }
 }

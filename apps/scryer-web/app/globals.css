@@ -1407,13 +1407,16 @@ body {
   gap: 0.5rem;
 }
 .fc-scryer .fc-scryer-toolbar-section:first-child {
+  flex-wrap: wrap;
   justify-content: flex-start;
 }
 .fc-scryer .fc-scryer-toolbar-section:last-child {
   justify-content: flex-end;
 }
-.fc-scryer-calendar-filters {
-  min-width: 0;
+/* The filter groups wrap onto a second line rather than shrink under each
+   other when the toolbar column is narrow. */
+.fc-scryer .fc-scryer-toolbar-section:first-child > * {
+  flex-shrink: 0;
 }
 .fc-scryer .fc-scryer-button {
   border-radius: 0.625rem;

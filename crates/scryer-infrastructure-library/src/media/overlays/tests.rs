@@ -6,17 +6,56 @@ use async_trait::async_trait;
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
-    MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterCountdownStyle, PosterOverlayEngine,
-    PosterOverlayRenderRequest, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
-    PushImageFormat, PushShape, reasons,
+    MAX_COLLECTION_LOGO_BYTES, MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts,
+    PosterCountdownStyle, PosterOverlayEngine, PosterOverlayRenderRequest, PosterOverlayVariant,
+    PushComposeRequest, PushComposeSource, PushImageFormat, PushShape, reasons,
 };
 
 use super::render::{
-    COUNTDOWN_TEMPLATE, description_exif, encode_image, encode_push, normalize_collection_logo,
-    pixel_identity,
+    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, PushImage, description_exif, encode_image,
+    encode_master, encode_push, normalize_collection_logo, pixel_identity,
 };
 use super::*;
-use crate::media::images::processor::{HttpTitleImageProcessor, resize_rgba_linear_box};
+use scryer_image_processing::{Rgba8, artwork};
+
+/// `image`'s pixels as the image crate holds them.
+fn rgba8(image: &image::RgbaImage) -> Rgba8 {
+    Rgba8::from_vec(image.width(), image.height(), image.as_raw().clone()).unwrap()
+}
+
+/// `image`'s pixels as the `image` crate holds them.
+fn rgba_image(image: Rgba8) -> image::RgbaImage {
+    image::RgbaImage::from_raw(image.width(), image.height(), image.into_vec()).unwrap()
+}
+
+/// Pixel reads on a composite, as the `image` crate gives them.
+trait ComposedPixels {
+    fn get_pixel(&self, x: u32, y: u32) -> image::Rgba<u8>;
+    fn pixels(&self) -> impl Iterator<Item = image::Rgba<u8>>;
+}
+
+impl ComposedPixels for Rgba8 {
+    fn get_pixel(&self, x: u32, y: u32) -> image::Rgba<u8> {
+        let start = (y as usize * self.width() as usize + x as usize) * 4;
+        image::Rgba(self.as_bytes()[start..start + 4].try_into().unwrap())
+    }
+
+    fn pixels(&self) -> impl Iterator<Item = image::Rgba<u8>> {
+        self.as_bytes()
+            .chunks_exact(4)
+            .map(|pixel| image::Rgba(pixel.try_into().unwrap()))
+    }
+}
+
+/// `image` handed to the push encoder as owned pixels.
+fn owned(image: image::RgbaImage) -> PushImage<'static> {
+    PushImage::Owned(rgba8(&image))
+}
+
+/// `image` through the artwork resize every push copy is shrunk with.
+fn artwork_resized(image: &image::RgbaImage, width: u32, height: u32) -> image::RgbaImage {
+    rgba_image(artwork::resize(rgba8(image).view(), width, height).unwrap())
+}
 
 fn empty_values() -> BTreeMap<&'static str, String> {
     TEMPLATE_FIELDS
@@ -159,6 +198,26 @@ fn builtin_template_satisfies_the_contract() {
         .expect("built-in template must validate");
 }
 
+#[test]
+fn builtin_episode_template_satisfies_the_contract_and_draws_on_a_still() {
+    let renderer = OverlayRenderer::new();
+    renderer
+        .validate(EPISODE_BUILTIN_TEMPLATE)
+        .expect("built-in episode template must validate");
+    let original = poster(ImageFormat::Png, 1280, 720);
+    let composed = renderer
+        .compose(&original, EPISODE_BUILTIN_TEMPLATE, &sample_fields())
+        .expect("compose");
+    assert_eq!((composed.width(), composed.height()), (1280, 720));
+    let source = image::load_from_memory(&original).unwrap().to_rgba8();
+    // The resolution badge sits over the top-left corner.
+    assert_ne!(composed.get_pixel(60, 40), *source.get_pixel(60, 40));
+    // The bottom band is left to the countdown.
+    for x in (0..1280).step_by(64) {
+        assert_eq!(composed.get_pixel(x, 700), *source.get_pixel(x, 700));
+    }
+}
+
 // ── Marker detection ──────────────────────────────────────────────────────
 
 /// An opaque image of seeded noise: lossless copies of it grow with their
@@ -175,52 +234,77 @@ fn noisy(width: u32, height: u32) -> image::RgbaImage {
 }
 
 #[test]
-fn webp_png_and_jpeg_copies_carry_the_marker() {
+fn webp_and_png_copies_carry_the_marker() {
     let image = noisy(40, 60);
-    for format in [
-        PushImageFormat::WebpLossless,
-        PushImageFormat::Png,
-        PushImageFormat::Jpeg,
-    ] {
-        let plain = encode_image(&image, format, None).unwrap();
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
+        let plain = encode_image(rgba8(&image).view(), format, None).unwrap();
         assert!(!has_marker(&plain), "{format:?}");
-        let marked = encode_image(&image, format, Some("abc123")).unwrap();
+        let marked = encode_image(rgba8(&image).view(), format, Some("abc123")).unwrap();
         assert!(has_marker(&marked), "{format:?}");
         assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
     }
 }
 
 #[test]
-fn webp_copies_are_lossless() {
-    let image = noisy(64, 96);
-    let webp = encode_image(&image, PushImageFormat::WebpLossless, Some("h")).unwrap();
+fn webp_copies_are_lossy_and_close_to_the_source() {
+    let image = image::RgbaImage::from_fn(64, 96, |x, y| {
+        image::Rgba([(x * 4) as u8, (y * 2) as u8, 128, 255])
+    });
+    let webp = encode_image(rgba8(&image).view(), PushImageFormat::Webp, Some("h")).unwrap();
     assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
-    // A VP8L bitstream, never lossy VP8.
+    // A lossy VP8 bitstream, never VP8L.
     assert_eq!(&webp[12..16], b"VP8X");
-    assert!(webp.windows(4).any(|chunk| chunk == b"VP8L"));
-    assert!(!webp.windows(4).any(|chunk| chunk == b"VP8 "));
+    assert!(webp.windows(4).any(|chunk| chunk == b"VP8 "));
+    assert!(!webp.windows(4).any(|chunk| chunk == b"VP8L"));
     let decoded = image::load_from_memory(&webp).unwrap().to_rgba8();
-    assert_eq!(decoded, image, "every pixel survives");
+    assert_eq!(decoded.dimensions(), image.dimensions());
+    let error: u64 = decoded
+        .as_raw()
+        .iter()
+        .zip(image.as_raw())
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    let mean = error as f64 / image.as_raw().len() as f64;
+    assert!(mean < 3.0, "mean error {mean}");
 }
 
 #[test]
 fn png_copies_are_lossless_and_keep_alpha() {
     let mut image = noisy(64, 96);
     image.put_pixel(3, 5, image::Rgba([10, 20, 30, 40]));
-    let png = encode_image(&image, PushImageFormat::Png, Some("h")).unwrap();
+    let png = encode_image(rgba8(&image).view(), PushImageFormat::Png, Some("h")).unwrap();
     assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
     let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
     assert_eq!(decoded, image, "every pixel survives");
 }
 
+/// A JPEG carrying the overlay marker, as another tool's render might.
+fn marked_jpeg(width: u32, height: u32, input_hash: &str) -> Vec<u8> {
+    let image = RgbImage::from_pixel(width, height, Rgb([90, 120, 150]));
+    let mut out = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    image::ImageEncoder::set_exif_metadata(&mut encoder, super::render::marker_exif(input_hash))
+        .unwrap();
+    image::ImageEncoder::write_image(
+        encoder,
+        image.as_raw(),
+        width,
+        height,
+        image::ExtendedColorType::Rgb8,
+    )
+    .unwrap();
+    out
+}
+
 #[test]
 fn add_marker_keeps_the_format() {
     let jpeg = poster(ImageFormat::Jpeg, 40, 60);
-    let marked = add_marker(jpeg, "abc123").expect("add marker");
+    assert!(add_marker(jpeg, "abc123").is_err(), "Scryer writes no JPEG");
+    let marked = marked_jpeg(40, 60, "abc123");
     assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::Jpeg);
     assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
 
-    let webp = encode_image(&noisy(20, 30), PushImageFormat::WebpLossless, None).unwrap();
+    let webp = encode_image(rgba8(&noisy(20, 30)).view(), PushImageFormat::Webp, None).unwrap();
     let marked = add_marker(webp, "def456").expect("add marker");
     assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::WebP);
     assert_eq!(marker_input_hash(&marked).as_deref(), Some("def456"));
@@ -265,25 +349,36 @@ fn webp_pixels(bytes: &[u8]) -> image::RgbaImage {
 }
 
 #[test]
-fn push_copies_are_downscaled_with_the_linear_box_filter() {
+fn push_copies_are_downscaled_with_the_artwork_resize() {
     let source = noisy(2000, 3000);
     let webp = encode_push(
-        source.clone(),
+        owned(source.clone()),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         Some("h"),
         MAX_PUSH_BYTES,
     )
     .unwrap();
-    let pushed = webp_pixels(&webp);
-    assert_eq!(pushed.dimensions(), (1000, 1500));
-    assert_eq!(pushed, resize_rgba_linear_box(&source, 1000, 1500).unwrap());
+    assert_eq!(webp_pixels(&webp).dimensions(), (1000, 1500));
     assert!(has_marker(&webp));
+    // The lossless copy shows the exact pixels every format starts from.
+    let png = encode_push(
+        owned(source.clone()),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().to_rgba8(),
+        artwork_resized(&source, 1000, 1500)
+    );
 
     let card = encode_push(
-        noisy(3840, 2160),
+        owned(noisy(3840, 2160)),
         PushShape::Landscape,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         MAX_PUSH_BYTES,
     )
@@ -295,40 +390,49 @@ fn push_copies_are_downscaled_with_the_linear_box_filter() {
 fn push_copies_are_never_enlarged() {
     let source = noisy(600, 900);
     let webp = encode_push(
-        source.clone(),
+        owned(source.clone()),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         MAX_PUSH_BYTES,
     )
     .unwrap();
-    assert_eq!(webp_pixels(&webp), source, "same size, same pixels");
+    assert_eq!(webp_pixels(&webp).dimensions(), (600, 900));
+    let png = encode_push(
+        owned(source.clone()),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().to_rgba8(),
+        source,
+        "same size, same pixels"
+    );
 }
 
 #[test]
 fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     let source = noisy(400, 600);
-    let full = encode_image(&source, PushImageFormat::WebpLossless, None).unwrap();
+    let full = encode_image(rgba8(&source).view(), PushImageFormat::Webp, None).unwrap();
     // One byte under the full-size copy: one 75% step fits.
     let shrunk = encode_push(
-        source.clone(),
+        owned(source.clone()),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         full.len() - 1,
     )
     .unwrap();
     assert_eq!(webp_pixels(&shrunk).dimensions(), (300, 450));
-    assert_eq!(
-        webp_pixels(&shrunk),
-        resize_rgba_linear_box(&source, 300, 450).unwrap()
-    );
 
     // A ceiling nothing fits: two steps, then a coded refusal.
     let error = encode_push(
-        source.clone(),
+        owned(source.clone()),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         16,
     )
@@ -339,9 +443,9 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     );
 
     // PNG is held to the same ceiling and steps.
-    let full = encode_image(&source, PushImageFormat::Png, None).unwrap();
+    let full = encode_image(rgba8(&source).view(), PushImageFormat::Png, None).unwrap();
     let shrunk = encode_push(
-        source.clone(),
+        owned(source.clone()),
         PushShape::Portrait,
         PushImageFormat::Png,
         None,
@@ -351,10 +455,16 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     assert_eq!(image::guess_format(&shrunk).unwrap(), ImageFormat::Png);
     assert_eq!(
         image::load_from_memory(&shrunk).unwrap().to_rgba8(),
-        resize_rgba_linear_box(&source, 300, 450).unwrap()
+        artwork_resized(&source, 300, 450)
     );
-    let error =
-        encode_push(source, PushShape::Portrait, PushImageFormat::Png, None, 16).unwrap_err();
+    let error = encode_push(
+        owned(source),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        16,
+    )
+    .unwrap_err();
     assert_eq!(
         error.validation_reason(),
         Some(reasons::PUSH_IMAGE_TOO_LARGE)
@@ -382,6 +492,7 @@ fn compose_draws_badges_at_the_source_size() {
     let composed = OverlayRenderer::new()
         .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
         .expect("compose");
+    let composed = rgba_image(composed);
     assert_eq!(composed.dimensions(), (500, 750));
     // The resolution badge sits over the top-left corner.
     let source = image::load_from_memory(&original).unwrap().to_rgba8();
@@ -390,6 +501,96 @@ fn compose_draws_badges_at_the_source_size() {
         source.get_pixel(60, 40),
         "badge drawn"
     );
+}
+
+/// Peak heap held while one 1000x1500 poster is rendered with every served
+/// copy and the push base, beyond what was live before.
+fn render_peak(source: &[u8]) -> usize {
+    let renderer = OverlayRenderer::new();
+    let values = sample_fields();
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let before = crate::test_alloc::reset_peak();
+    let rendered = pool
+        .install(|| renderer.render(source, BUILTIN_TEMPLATE, &values, true))
+        .expect("render");
+    let peak = crate::test_alloc::peak() - before;
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    peak
+}
+
+/// The most heap one 1000x1500 render may add: about the AVIF encoder's own
+/// state on 16 tiles and a two-thread pool (50.1 MB measured alone), with
+/// slack. Measured at 50.6 MB.
+const RENDER_PEAK_BOUND: usize = 52_000_000;
+
+/// Allowance for small allocations around the encoder's peak.
+const PEAK_SLACK: usize = 1024 * 1024;
+
+#[test]
+fn rendering_a_poster_measures_its_peak_memory() {
+    let mut jpeg = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(noisy(1000, 1500))
+        .to_rgb8()
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .unwrap();
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let before = crate::test_alloc::reset_peak();
+    let master = pool
+        .install(|| encode_master(jpeg.get_ref()))
+        .expect("master");
+    let master_peak = crate::test_alloc::peak() - before;
+    eprintln!("master encode peak from a 1000x1500 JPEG: {master_peak} bytes");
+    let pixels = noisy(1000, 1500);
+    let before = crate::test_alloc::reset_peak();
+    pool.install(|| {
+        artwork::encode_avif(
+            rgba8(&pixels).view(),
+            crate::media::images::encode_policy::POSTER_AVIF_SPEED,
+            crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
+        )
+    })
+    .expect("encode");
+    let encoder_peak = crate::test_alloc::peak() - before;
+    drop((pool, pixels));
+    eprintln!("one 1000x1500 AVIF encode alone: {encoder_peak} bytes");
+    let peak = render_peak(&master);
+    eprintln!("render peak from a 1000x1500 master: {peak} bytes");
+    assert!(
+        peak <= RENDER_PEAK_BOUND,
+        "render peak {peak} bytes is over {RENDER_PEAK_BOUND}"
+    );
+    // Beyond the encoder's own state, at most the one full-size canvas is
+    // alive at the peak.
+    let full_size = 1000 * 1500 * 4;
+    assert!(
+        peak <= encoder_peak + full_size + PEAK_SLACK,
+        "render peak {peak} bytes holds more than one full-size buffer beyond the \
+         encoder's {encoder_peak}"
+    );
+}
+
+#[test]
+fn masters_are_avif_within_the_bounds_and_never_enlarged() {
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let encode_master = |bytes: &[u8]| pool.install(|| encode_master(bytes));
+    for ((width, height), expected) in [
+        ((2000, 3000), (1000, 1500)),
+        ((3000, 1000), (1000, 333)),
+        ((600, 900), (600, 900)),
+        ((1000, 1500), (1000, 1500)),
+    ] {
+        let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
+        assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
+        assert!(!has_marker(&master), "a master never carries a marker");
+        let picture = scryer_image_processing::codec::avif_decode::decode_avif(&master, u64::MAX)
+            .expect("decode master");
+        assert_eq!(
+            (picture.width(), picture.height()),
+            expected,
+            "{width}x{height}"
+        );
+    }
+    assert!(encode_master(b"not an image").is_err());
 }
 
 fn countdown_values(days: &str) -> BTreeMap<&'static str, String> {
@@ -425,7 +626,12 @@ fn the_default_countdown_draws_over_a_template_that_places_none() {
         .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
         .unwrap();
     let dated = renderer
-        .compose(&original, BUILTIN_TEMPLATE, &countdown_values("3"))
+        .compose_with_countdown(
+            &original,
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &countdown_values("3"),
+        )
         .unwrap();
     // The ribbon crosses the top-right corner.
     let (x, y) = (880 * 500 / 1000, 200 * 750 / 1500);
@@ -444,20 +650,22 @@ fn the_default_countdown_draws_over_a_template_that_places_none() {
         "<text data-scryer-if=\"lifecycle_days_left\" x=\"1\" y=\"10\" font-size=\"8\">{{lifecycle_days_text}}</text>",
     );
     let own_dated = renderer
-        .compose(&original, &own, &countdown_values("3"))
+        .compose_with_countdown(&original, &own, COUNTDOWN_TEMPLATE, &countdown_values("3"))
         .unwrap();
     let own_undated = renderer.compose(&original, &own, &sample_fields()).unwrap();
     assert_eq!(own_dated.get_pixel(x, y), own_undated.get_pixel(x, y));
 }
 
 #[test]
-fn render_without_avif_builds_nothing_and_hashes_the_pixels() {
+fn render_hashes_the_composed_pixels() {
     let original = poster(ImageFormat::Png, 500, 750);
     let renderer = OverlayRenderer::new();
-    let rendered = renderer
-        .render(&original, BUILTIN_TEMPLATE, &sample_fields(), false, false)
+    let pool = crate::media::images::processor::artwork_pool(1).unwrap();
+    let rendered = pool
+        .install(|| renderer.render(&original, BUILTIN_TEMPLATE, &sample_fields(), false))
         .expect("render");
-    assert!(rendered.variants.is_empty());
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    assert!(rendered.push_base.is_none());
     let composed = renderer
         .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
         .unwrap();
@@ -522,37 +730,6 @@ async fn served_copies_are_avif_at_the_poster_widths() {
 }
 
 #[tokio::test]
-async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
-    let dir = tempfile::tempdir().unwrap();
-    let engine = OverlayEngine::with_processor(
-        dir.path(),
-        Arc::new(FixedFetch(Vec::new())),
-        HttpTitleImageProcessor::new_for_tests(false),
-    );
-    let rendered = engine
-        .render(PosterOverlayRenderRequest {
-            original: poster(ImageFormat::Png, 300, 450),
-            template_svg: BUILTIN_TEMPLATE.to_string(),
-            values: sample_fields(),
-            keep_push_base: false,
-        })
-        .await
-        .expect("render");
-    assert!(rendered.variants.is_empty());
-    engine.write_outputs("title-a", &rendered).await.unwrap();
-    for variant in PosterOverlayVariant::ALL {
-        assert!(
-            engine
-                .read_output("title-a", variant)
-                .await
-                .unwrap()
-                .is_none()
-        );
-    }
-    assert!(!dir.path().join("overlays/output/title-a").exists());
-}
-
-#[tokio::test]
 async fn pushed_copies_carry_the_marker_in_every_format() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
@@ -560,16 +737,12 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: sample_fields(),
         })
         .await
         .expect("compose");
-    for format in [
-        PushImageFormat::WebpLossless,
-        PushImageFormat::Png,
-        PushImageFormat::Jpeg,
-        PushImageFormat::Avif,
-    ] {
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
         let bytes = engine
             .encode_push(pixels.clone(), format, "input-7")
             .await
@@ -583,10 +756,8 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
             Some("input-7"),
             "{format:?}"
         );
-        if format != PushImageFormat::Avif {
-            let decoded = image::load_from_memory(&bytes).unwrap();
-            assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
-        }
+        let decoded = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
     }
     assert!(
         !dir.path().join("overlays").exists(),
@@ -601,6 +772,7 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
         .compose_push(
             PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose");
@@ -609,22 +781,19 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
         .compose_push(
             PushComposeSource::Overlay(pixels.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose from the overlay");
     assert!(Arc::ptr_eq(&reused.rgba, &pixels.rgba));
     // Encoding from the borrowed pixels gives the bytes an owned copy gives.
-    let owned =
+    let copy =
         image::RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.to_vec()).unwrap();
-    for format in [
-        PushImageFormat::WebpLossless,
-        PushImageFormat::Png,
-        PushImageFormat::Jpeg,
-    ] {
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
         assert_eq!(
             renderer.encode_push(&pixels, format, "input-7").unwrap(),
             encode_push(
-                owned.clone(),
+                owned(copy.clone()),
                 PushShape::Portrait,
                 format,
                 Some("input-7"),
@@ -635,8 +804,8 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
         );
     }
     // JPEG drops alpha the way the decoder's own conversion does.
-    let rgb: image::RgbImage = image::buffer::ConvertBuffer::convert(&owned);
-    assert_eq!(rgb, image::DynamicImage::ImageRgba8(owned).to_rgb8());
+    let rgb: image::RgbImage = image::buffer::ConvertBuffer::convert(&copy);
+    assert_eq!(rgb, image::DynamicImage::ImageRgba8(copy).to_rgb8());
 }
 
 #[tokio::test]
@@ -659,6 +828,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Overlay(base),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: countdown_values("3"),
         })
         .await
@@ -667,6 +837,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(original.clone()),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: countdown_values("3"),
         })
         .await
@@ -683,6 +854,7 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
         .compose_push(PushComposeRequest {
             source: PushComposeSource::Original(original.clone()),
             template_svg: BUILTIN_TEMPLATE.to_string(),
+            countdown_svg: Arc::from(COUNTDOWN_TEMPLATE),
             values: sample_fields(),
         })
         .await
@@ -732,6 +904,7 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
         .compose_push(
             PushComposeSource::Original(original.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &dated,
         )
         .expect("compose dated");
@@ -739,24 +912,55 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
         .compose_push(
             PushComposeSource::Original(original.clone()),
             BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
             &sample_fields(),
         )
         .expect("compose undated");
     let (bytes, content_type) = renderer
-        .render_dated_poster(original.clone(), BUILTIN_TEMPLATE, &dated, None)
+        .render_dated_poster(
+            original.clone(),
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &dated,
+            None,
+        )
         .expect("dated poster");
-    assert_eq!(content_type, "image/jpeg");
+    assert_eq!(content_type, "image/webp");
+    assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::WebP);
+    assert!(!has_marker(&bytes), "a shown copy carries no marker");
     let shown = image::load_from_memory(&bytes).unwrap().to_rgb8();
-    // The same pixels as the push, give or take the JPEG encoding; far
-    // closer to it than to the poster without the countdown.
-    let to_pushed = mean_channel_difference(&shown, &rgb_of(&pushed));
-    let to_undated = mean_channel_difference(&shown, &rgb_of(&undated));
+    // The same pixels as the push, give or take the lossy encoding; where
+    // the countdown is drawn, far closer to it than to the poster without.
+    let (pushed, undated) = (rgb_of(&pushed), rgb_of(&undated));
+    let to_pushed = mean_channel_difference(&shown, &pushed);
     assert!(to_pushed < 2.0, "{to_pushed}");
-    assert!(to_pushed * 4.0 < to_undated, "{to_pushed} vs {to_undated}");
+    let mut near_pushed = 0u64;
+    let mut near_undated = 0u64;
+    for ((shown, pushed), undated) in shown.pixels().zip(pushed.pixels()).zip(undated.pixels()) {
+        let distance = |a: &image::Rgb<u8>, b: &image::Rgb<u8>| -> u64 {
+            (0..3).map(|c| u64::from(a[c].abs_diff(b[c]))).sum()
+        };
+        if distance(pushed, undated) < 96 {
+            continue;
+        }
+        near_pushed += distance(shown, pushed);
+        near_undated += distance(shown, undated);
+    }
+    assert!(near_undated > 0, "the countdown changes the poster");
+    assert!(
+        near_pushed * 8 < near_undated,
+        "{near_pushed} vs {near_undated} over the countdown"
+    );
 
     // A grid width is the same image made smaller.
     let (small, _) = renderer
-        .render_dated_poster(original, BUILTIN_TEMPLATE, &dated, Some(300))
+        .render_dated_poster(
+            original,
+            BUILTIN_TEMPLATE,
+            COUNTDOWN_TEMPLATE,
+            &dated,
+            Some(300),
+        )
         .expect("small dated poster");
     let small = image::load_from_memory(&small).unwrap();
     assert_eq!((small.width(), small.height()), (300, 450));
@@ -766,30 +970,27 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
 fn the_chosen_countdown_template_draws_the_pushed_countdown() {
     let renderer = OverlayRenderer::new();
     let original = poster(ImageFormat::Png, 600, 900);
-    let compose = |renderer: &OverlayRenderer| {
+    let compose = |countdown_svg: &str| {
         renderer
             .compose_push(
                 PushComposeSource::Original(original.clone()),
                 BUILTIN_TEMPLATE,
+                countdown_svg,
                 &countdown_values("3"),
             )
             .expect("compose")
     };
-    let builtin = compose(&renderer);
+    let builtin = compose(COUNTDOWN_TEMPLATE);
     let own = template(
         r##"<rect data-scryer-if="lifecycle_days_left" x="0" y="140" width="100" height="10" fill="#ff0000"/>"##,
     );
-    // Clones share the template, as the engine's renderers do.
-    renderer.clone().set_countdown_template(Some(&own));
-    assert_eq!(&*renderer.countdown_template(), own.as_str());
-    let custom = compose(&renderer);
+    let custom = compose(&own);
     assert!(custom.rgba != builtin.rgba);
     let bottom = (custom.height - 2) as usize * custom.width as usize * 4;
     assert_eq!(&custom.rgba[bottom..bottom + 4], &[255, 0, 0, 255]);
 
-    renderer.set_countdown_template(None);
-    assert_eq!(&*renderer.countdown_template(), COUNTDOWN_TEMPLATE);
-    assert!(compose(&renderer).rgba == builtin.rgba);
+    // Nothing is kept between draws: the built-in one draws as before.
+    assert!(compose(COUNTDOWN_TEMPLATE).rgba == builtin.rgba);
 }
 
 #[test]
@@ -797,7 +998,13 @@ fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
     let renderer = OverlayRenderer::new();
     let values = countdown_values("3");
     let layer = renderer
-        .render_countdown_layer(PushShape::Landscape, 1920, 1080, &values)
+        .render_countdown_layer(
+            PushShape::Landscape,
+            1920,
+            1080,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &values,
+        )
         .expect("layer");
     let layer = image::load_from_memory(&layer).unwrap().to_rgba8();
     let (width, height) = layer.dimensions();
@@ -815,8 +1022,10 @@ fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
     let pushed = renderer
         .render_badge_push(
             &still,
+            None,
+            Some(COUNTDOWN_LANDSCAPE_TEMPLATE),
             &values,
-            "input-7",
+            Some("input-7"),
             PushShape::Landscape,
             PushImageFormat::Png,
         )
@@ -870,7 +1079,7 @@ async fn render_and_write(engine: &OverlayEngine, title_id: &str) {
         .await
         .expect("render");
     engine
-        .write_outputs(title_id, &rendered)
+        .write_outputs(title_id, rendered.variants)
         .await
         .expect("write");
 }
@@ -916,7 +1125,7 @@ async fn remove_outputs_deletes_only_that_titles_rendered_files() {
     assert!(unrelated.exists());
     assert!(
         engine.read_original("title-a").await.unwrap().is_some(),
-        "originals are kept"
+        "masters are kept"
     );
 }
 
@@ -935,19 +1144,44 @@ async fn remove_outputs_removes_the_empty_directory_and_tolerates_absence() {
 async fn store_original_replaces_atomically() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
-    engine
-        .store_original("title-a", vec![1, 2, 3])
+    let first = engine
+        .store_original("title-a", poster(ImageFormat::Jpeg, 30, 45))
         .await
         .unwrap();
-    engine.store_original("title-a", vec![4, 5]).await.unwrap();
+    let second = engine
+        .store_original("title-a", poster(ImageFormat::Png, 40, 60))
+        .await
+        .unwrap();
+    assert_ne!(first.master, second.master);
     assert_eq!(
         engine.read_original("title-a").await.unwrap(),
-        Some(vec![4, 5])
+        Some(second.master.clone())
     );
-    let leftovers = std::fs::read_dir(dir.path().join("overlays/originals"))
-        .unwrap()
-        .count();
+    let masters = dir.path().join("overlays/masters");
+    assert_eq!(
+        std::path::Path::new(&second.path),
+        masters.join("title-a.avif")
+    );
+    assert_eq!(
+        std::fs::read(masters.join("title-a.avif")).unwrap(),
+        second.master
+    );
+    let leftovers = std::fs::read_dir(&masters).unwrap().count();
     assert_eq!(leftovers, 1, "no temp file left behind");
+}
+
+#[tokio::test]
+async fn an_unreadable_fetch_stores_no_master() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    assert!(
+        engine
+            .store_original("title-a", b"not an image".to_vec())
+            .await
+            .is_err()
+    );
+    assert!(engine.read_original("title-a").await.unwrap().is_none());
+    assert!(!dir.path().join("overlays/masters/title-a.avif").exists());
 }
 
 #[tokio::test]
@@ -985,6 +1219,7 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
         .render_preview(
             None,
             &preview_template(),
+            COUNTDOWN_TEMPLATE,
             &values(&[("resolution", "2160p")]),
         )
         .expect("preview");
@@ -993,6 +1228,7 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
         !has_marker(&jpeg),
         "previews are never stored, so carry no marker"
     );
+    assert_eq!(image::guess_format(&jpeg).unwrap(), ImageFormat::WebP);
     let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
     assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
     // viewBox (500, 750) is preview pixel (250, 375): the block covers the
@@ -1014,19 +1250,30 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
 }
 
 #[test]
-fn a_preview_layer_is_a_transparent_png_of_the_template_alone() {
-    let png = OverlayRenderer::new()
-        .render_preview_layer(&preview_template(), &values(&[("resolution", "2160p")]))
+fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
+    let webp = OverlayRenderer::new()
+        .render_preview_layer(
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &values(&[("resolution", "2160p")]),
+        )
         .expect("layer");
 
-    assert_eq!(
-        image::guess_format(&png).unwrap(),
-        ImageFormat::Png,
+    assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
+    assert!(!has_marker(&webp), "previews are never stored");
+    let image = image::load_from_memory(&webp).unwrap();
+    assert!(
+        image.color().has_alpha(),
         "the editor stacks the layer over a poster, so it keeps its alpha"
     );
-    let image = image::load_from_memory(&png).unwrap().to_rgba8();
+    let image = image.to_rgba8();
     assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
-    assert_eq!(image.get_pixel(100, 100).0, [255, 255, 255, 255]);
+    let [r, g, b, a] = image.get_pixel(100, 100).0;
+    assert_eq!(a, 255);
+    assert!(
+        [r, g, b].iter().all(|channel| *channel > 240),
+        "{r} {g} {b}"
+    );
     assert_eq!(
         image.get_pixel(400, 600).0[3],
         0,
@@ -1034,7 +1281,7 @@ fn a_preview_layer_is_a_transparent_png_of_the_template_alone() {
     );
 
     let empty = OverlayRenderer::new()
-        .render_preview_layer(&preview_template(), &empty_values())
+        .render_preview_layer(&preview_template(), COUNTDOWN_TEMPLATE, &empty_values())
         .expect("layer");
     let empty = image::load_from_memory(&empty).unwrap().to_rgba8();
     assert!(empty.pixels().all(|pixel| pixel.0[3] == 0));
@@ -1043,7 +1290,12 @@ fn a_preview_layer_is_a_transparent_png_of_the_template_alone() {
 #[test]
 fn preview_skips_elements_whose_sample_value_is_unset() {
     let jpeg = OverlayRenderer::new()
-        .render_preview(None, &preview_template(), &empty_values())
+        .render_preview(
+            None,
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("preview");
     let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
     assert!(
@@ -1059,7 +1311,12 @@ fn preview_skips_elements_whose_sample_value_is_unset() {
 fn preview_crops_a_library_poster_to_the_template_shape() {
     let square = poster(ImageFormat::Png, 900, 900);
     let jpeg = OverlayRenderer::new()
-        .render_preview(Some(&square), &preview_template(), &empty_values())
+        .render_preview(
+            Some(&square),
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("preview");
     let image = image::load_from_memory(&jpeg).unwrap();
     assert_eq!(
@@ -1071,7 +1328,12 @@ fn preview_crops_a_library_poster_to_the_template_shape() {
 #[test]
 fn preview_falls_back_to_the_placeholder_for_an_unreadable_poster() {
     let jpeg = OverlayRenderer::new()
-        .render_preview(Some(b"not an image"), &preview_template(), &empty_values())
+        .render_preview(
+            Some(b"not an image"),
+            &preview_template(),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect("an unreadable background must not fail the preview");
     let image = image::load_from_memory(&jpeg).unwrap();
     assert_eq!(
@@ -1083,7 +1345,12 @@ fn preview_falls_back_to_the_placeholder_for_an_unreadable_poster() {
 #[test]
 fn preview_rejects_templates_that_break_the_contract() {
     let error = OverlayRenderer::new()
-        .render_preview(None, &template("<text>{{rating}}</text>"), &empty_values())
+        .render_preview(
+            None,
+            &template("<text>{{rating}}</text>"),
+            COUNTDOWN_TEMPLATE,
+            &empty_values(),
+        )
         .expect_err("unknown field");
     assert!(error.to_string().contains("unknown field"), "{error}");
 }
@@ -1319,6 +1586,7 @@ fn fitted_text_stays_inside_its_box_when_rendered() {
         .render_preview(
             None,
             svg,
+            COUNTDOWN_TEMPLATE,
             &values(&[("edition_label", "DIRECTOR'S CUT EXTENDED")]),
         )
         .expect("preview");
@@ -1343,16 +1611,10 @@ fn collection_poster(logo: Option<&str>, text: &str) -> image::RgbImage {
 }
 
 fn render_collection(logo: Option<&str>, custom: Option<&[u8]>, text: &str) -> image::RgbImage {
-    let jpeg = OverlayRenderer::new()
-        .render_collection_poster(
-            [0x7a, 0x62, 0x00],
-            logo,
-            custom,
-            text,
-            PushImageFormat::Jpeg,
-        )
+    let png = OverlayRenderer::new()
+        .render_collection_poster([0x7a, 0x62, 0x00], logo, custom, text, PushImageFormat::Png)
         .unwrap();
-    image::load_from_memory(&jpeg).unwrap().to_rgb8()
+    image::load_from_memory(&png).unwrap().to_rgb8()
 }
 
 /// A wide red logo on a transparent background, as a PNG.
@@ -1463,6 +1725,21 @@ fn collection_logos_are_normalised_to_bounded_pngs() {
     let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#;
     assert!(normalize_collection_logo(svg).is_err(), "SVG is refused");
     assert!(normalize_collection_logo(b"not an image").is_err());
+}
+
+/// A source JPEG cut short is refused with its own code by the overlay
+/// master and the collection logo, never drawn with its missing part filled.
+#[test]
+fn jpegs_cut_short_are_refused_as_truncated_by_masters_and_logos() {
+    let whole = poster(ImageFormat::Jpeg, 400, 600);
+    let cut = &whole[..whole.len() * 2 / 3];
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let truncated = Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED);
+    let error = pool.install(|| encode_master(cut)).unwrap_err();
+    assert_eq!(error.validation_reason(), truncated);
+    let error = normalize_collection_logo(cut).unwrap_err();
+    assert_eq!(error.validation_reason(), truncated);
+    assert!(pool.install(|| encode_master(&whole)).is_ok());
 }
 
 #[tokio::test]
@@ -1694,6 +1971,7 @@ fn a_format_logo_is_drawn_where_its_label_was() {
         .render_preview(
             None,
             svg,
+            COUNTDOWN_TEMPLATE,
             &values(&[("audio_codec", "dtshd_ma"), ("audio_label", "DTS-HD MA")]),
         )
         .expect("preview");
@@ -1739,11 +2017,10 @@ fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() 
         assert!(drawn.insert(svg), "{style:?} has a template of its own");
         template::validate(svg).unwrap_or_else(|error| panic!("{style:?}: {error}"));
         assert!(template::uses_lifecycle_fields(svg), "{style:?}");
-        renderer.set_countdown_template(Some(svg));
         let mut days_drawn = Vec::new();
         for days in ["0", "1", "3", "30", "365"] {
             let dated = renderer
-                .compose(&original, BUILTIN_TEMPLATE, &countdown_values(days))
+                .compose_with_countdown(&original, BUILTIN_TEMPLATE, svg, &countdown_values(days))
                 .unwrap();
             assert!(dated != undated, "{style:?} draws {days} days");
             // The lower half, where the built-in template's edition and
@@ -1775,4 +2052,195 @@ fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() 
             "{style:?} shows each day differently"
         );
     }
+}
+
+/// Peak heap of the first run of `work` on `pool`, and the median time of
+/// `runs` runs, in milliseconds.
+fn peak_and_median_ms<T: Send>(
+    pool: &rayon::ThreadPool,
+    runs: usize,
+    work: impl Fn() -> T + Sync,
+) -> (usize, f64) {
+    let before = crate::test_alloc::reset_peak();
+    let first = pool.install(&work);
+    let peak = crate::test_alloc::peak() - before;
+    drop(first);
+    let mut samples = (0..runs)
+        .map(|_| {
+            let clock = std::time::Instant::now();
+            std::hint::black_box(pool.install(&work));
+            clock.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect::<Vec<_>>();
+    samples.sort_by(f64::total_cmp);
+    (peak, samples[samples.len() / 2])
+}
+
+/// A 1000x1500 poster as a PNG, opaque or with alpha falling from top to
+/// bottom.
+fn measured_source(translucent: bool) -> Vec<u8> {
+    let mut image = noisy(1000, 1500);
+    if translucent {
+        for (_, y, pixel) in image.enumerate_pixels_mut() {
+            pixel[3] = (255 - y * 200 / 1500) as u8;
+        }
+    }
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+/// Peak heap and time of one full 1000x1500 poster render, end to end and
+/// stage by stage, opaque and translucent, on a two-thread artwork pool
+/// (colour and alpha AVIF encodes may run at once) and a one-thread pool
+/// (they run one after the other). Run with
+/// `--cargo-profile release-thin --run-ignored only --no-capture`.
+#[test]
+#[ignore = "measurement"]
+fn measure_a_full_poster_render() {
+    use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
+    use crate::media::images::processor::artwork_pool;
+    let encode =
+        |image: &Rgba8| artwork::encode_avif(image.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY);
+    const RUNS: usize = 5;
+    let renderer = OverlayRenderer::new();
+    let values = sample_fields();
+    for translucent in [false, true] {
+        for threads in [2, 1] {
+            let pool = artwork_pool(threads).unwrap();
+            let label = format!(
+                "{} on {threads} thread{}",
+                if translucent { "translucent" } else { "opaque" },
+                if threads == 1 { "" } else { "s" }
+            );
+            let source = measured_source(translucent);
+            let (master_peak, master_ms) =
+                peak_and_median_ms(&pool, RUNS, || encode_master(&source).unwrap());
+            let master = pool.install(|| encode_master(&source).unwrap());
+            let (decode_peak, decode_ms) = peak_and_median_ms(&pool, RUNS, || {
+                crate::media::images::pixels::load(&master).unwrap()
+            });
+            let (compose_peak, compose_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .compose(&master, BUILTIN_TEMPLATE, &values)
+                    .unwrap()
+            });
+            let composed = renderer
+                .compose(&master, BUILTIN_TEMPLATE, &values)
+                .unwrap();
+            let has_alpha = !composed.is_opaque();
+            let (full_peak, full_ms) =
+                peak_and_median_ms(&pool, RUNS, || encode(&composed).unwrap());
+            let (w250_peak, w250_ms) = peak_and_median_ms(&pool, RUNS, || {
+                encode(&artwork::resize(composed.view(), 250, 375).unwrap()).unwrap()
+            });
+            let (w70_peak, w70_ms) = peak_and_median_ms(&pool, RUNS, || {
+                encode(&artwork::resize(composed.view(), 70, 105).unwrap()).unwrap()
+            });
+            let rendered = pool
+                .install(|| renderer.render(&master, BUILTIN_TEMPLATE, &values, true))
+                .unwrap();
+            let push_base = rendered.push_base.clone().expect("push base kept");
+            drop(rendered);
+            let (webp_peak, webp_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .encode_push(&push_base, PushImageFormat::Webp, "change-key")
+                    .unwrap()
+            });
+            drop(push_base);
+            let (total_peak, total_ms) = peak_and_median_ms(&pool, RUNS, || {
+                let rendered = renderer
+                    .render(&master, BUILTIN_TEMPLATE, &values, true)
+                    .unwrap();
+                let pushed = renderer
+                    .encode_push(
+                        rendered.push_base.as_ref().unwrap(),
+                        PushImageFormat::Webp,
+                        "change-key",
+                    )
+                    .unwrap();
+                (rendered.variants, pushed)
+            });
+            let (dated_peak, dated_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .render_dated_poster(
+                        master.clone(),
+                        COUNTDOWN_TEMPLATE,
+                        COUNTDOWN_TEMPLATE,
+                        &values,
+                        None,
+                    )
+                    .unwrap()
+            });
+            eprintln!(
+                "{label} (composed has alpha: {has_alpha}):\n  \
+                 master encode {master_peak} B {master_ms:.1} ms\n  \
+                 master decode {decode_peak} B {decode_ms:.1} ms\n  \
+                 compose (decode, canvas, SVG) {compose_peak} B {compose_ms:.1} ms\n  \
+                 full AVIF {full_peak} B {full_ms:.1} ms\n  \
+                 w250 shrink + AVIF {w250_peak} B {w250_ms:.1} ms\n  \
+                 w70 shrink + AVIF {w70_peak} B {w70_ms:.1} ms\n  \
+                 WebP push copy {webp_peak} B {webp_ms:.1} ms\n  \
+                 end to end (render + WebP push) {total_peak} B {total_ms:.1} ms\n  \
+                 dated request render {dated_peak} B {dated_ms:.1} ms"
+            );
+        }
+    }
+}
+
+// ── Episode template previews ─────────────────────────────────────────────
+
+/// True for a lossy WebP: a `VP8 ` image chunk, never the lossless `VP8L`.
+fn is_lossy_webp(bytes: &[u8]) -> bool {
+    assert_eq!(image::guess_format(bytes).unwrap(), ImageFormat::WebP);
+    bytes.windows(4).any(|chunk| chunk == b"VP8 ") && !bytes.windows(4).any(|c| c == b"VP8L")
+}
+
+#[test]
+fn episode_previews_are_landscape_lossy_webp() {
+    let renderer = OverlayRenderer::new();
+    let sample = values(&[("resolution", "2160p")]);
+
+    let placeholder = renderer
+        .render_episode_preview(
+            EPISODE_BUILTIN_TEMPLATE,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &sample,
+        )
+        .expect("placeholder preview");
+    assert!(is_lossy_webp(&placeholder));
+    let image = image::load_from_memory(&placeholder).unwrap();
+    assert_eq!(
+        (image.width(), image.height()),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+
+    // A still of another aspect is cropped to fill the landscape frame.
+    let still = poster(ImageFormat::Png, 1920, 1200);
+    let fitted = renderer
+        .render_episode_preview_still(&still)
+        .expect("fitted still");
+    assert!(is_lossy_webp(&fitted));
+    let image = image::load_from_memory(&fitted).unwrap();
+    assert_eq!(
+        (image.width(), image.height()),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+
+    // The layer drawn over a still is the same size, transparent where the
+    // template draws nothing.
+    let layer = renderer
+        .render_episode_preview_layer(
+            EPISODE_BUILTIN_TEMPLATE,
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            &sample,
+        )
+        .expect("layer");
+    let layer = webp_pixels(&layer);
+    assert_eq!(
+        layer.dimensions(),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+    assert!(layer.pixels().any(|pixel| pixel.0[3] == 0));
+    assert!(layer.pixels().any(|pixel| pixel.0[3] > 0));
 }

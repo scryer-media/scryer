@@ -24601,26 +24601,27 @@ type MutationRoot {
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
 	"""
-	Turn overlays on or off for a library and choose its template.
-	Enabling starts a render pass; disabling serves originals at once.
+	Turn poster and episode overlays on or off for a library and choose
+	its template. Enabling starts a render pass; disabling serves
+	originals at once.
 	"""
-	setPosterOverlayLibrary(
+	setOverlayLibrary(
 		"""
 		The library, whether overlays are on, and its template.
 		"""
-		input: SetPosterOverlayLibraryInput!
+		input: SetOverlayLibraryInput!
 	): Boolean!
 	"""
 	Change the safety-net reconcile interval, whether lifecycle deletion
 	dates show on posters, and the template or built-in style drawn as
 	the countdown.
 	"""
-	updatePosterOverlaySettings(
+	updateOverlaySettings(
 		"""
 		The complete new settings.
 		"""
-		input: UpdatePosterOverlaySettingsInput!
-	): PosterOverlaySettings!
+		input: UpdateOverlaySettingsInput!
+	): OverlaySettings!
 	"""
 	Turn poster push on or off for one Plex, Jellyfin or Emby connection.
 	Turning it on starts a pass; turning it off puts back the server's
@@ -24637,19 +24638,20 @@ type MutationRoot {
 		enabled: Boolean!
 	): Boolean!
 	"""
-	Create a template, or replace one when `id` is given. Posters using
-	it are rebuilt.
+	Create a poster or episode template, or replace one when `id` is
+	given. Posters or episode images drawn with it are drawn again.
 	"""
-	savePosterOverlayTemplate(
+	saveOverlayTemplate(
 		"""
 		The template to create or replace.
 		"""
-		input: SavePosterOverlayTemplateInput!
-	): PosterOverlayTemplate!
+		input: SaveOverlayTemplateInput!
+	): OverlayTemplate!
 	"""
-	Delete a template. Libraries using it fall back to the built-in one.
+	Delete a template. Libraries using it fall back to the built-in
+	poster or episode template.
 	"""
-	deletePosterOverlayTemplate(
+	deleteOverlayTemplate(
 		"""
 		The template to delete.
 		"""
@@ -24659,12 +24661,12 @@ type MutationRoot {
 	Start a pass over every enabled library. Posters whose inputs are
 	unchanged are skipped.
 	"""
-	rebuildPosterOverlays: Boolean!
+	rebuildOverlays: Boolean!
 	"""
 	Disable overlays in every library and serve every original poster
 	again. Returns how many posters were reverted.
 	"""
-	revertAllPosterOverlays: Int!
+	revertAllOverlays: Int!
 	"""
 	Mirror a public list into Plex as a collection named after it, or
 	stop. Stopping takes the list's items back out of the collection.
@@ -24720,7 +24722,8 @@ type MutationRoot {
 		input: PlexCollectionPosterInput!
 	): Boolean!
 	"""
-	Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+	Upload a PNG, JPEG or WebP image (at most
+	`overlayLimits.collectionLogoMaxBytes`) as a mirrored list's
 	collection poster logo, replacing any earlier one, then sync. Choose
 	it with `logoSource: "custom"`. Requires list management permission.
 	"""
@@ -25130,6 +25133,422 @@ type OrphanScopePayload {
 	Always true when this marker is emitted.
 	"""
 	orphaned: Boolean!
+}
+
+"""
+Progress across overlay-enabled libraries.
+"""
+type OverlayCounts {
+	"""
+	Titles in libraries with overlays enabled.
+	"""
+	enabledTitles: Int!
+	"""
+	Of those, titles with a rendered poster.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose last render failed.
+	"""
+	failed: Int!
+	"""
+	Of those, titles with no poster artwork to draw on yet.
+	"""
+	noArtwork: Int!
+}
+
+"""
+The disk space overlays are estimated to take in one library, shown
+before poster or episode overlays are switched on.
+"""
+type OverlayDiskEstimate {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Poster overlays, one per title.
+	"""
+	posters: OverlayDiskUsage!
+	"""
+	Episode overlays, one per episode with a file. Null for a library
+	that does not take episode overlays.
+	"""
+	episodes: OverlayDiskUsage
+}
+
+"""
+Items overlays are kept for in one library and the disk space they are
+estimated to take.
+"""
+type OverlayDiskUsage {
+	"""
+	Titles for posters; episodes with a file for episode overlays.
+	"""
+	items: Long!
+	"""
+	The estimated disk space in bytes: a fixed average per item built
+	into Scryer, times `items`. Nothing on the instance is measured.
+	"""
+	bytes: Long!
+}
+
+"""
+Episode master progress in one library with episode overlays on: the
+copies of upstream episode stills Scryer keeps to draw episode overlays
+from.
+"""
+type OverlayEpisodeMasters {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Episodes with a file.
+	"""
+	withFile: Long!
+	"""
+	Of those, episodes whose still is kept.
+	"""
+	ready: Long!
+	"""
+	Of those, episodes whose last still fetch failed.
+	"""
+	failed: Long!
+	"""
+	Of those, episodes with an upstream still not fetched yet.
+	"""
+	pending: Long!
+	"""
+	The reason code most failed fetches carry, or null when none failed.
+	"""
+	topFailureReason: String
+}
+
+"""
+Whether a library's posters carry overlays, and with which template.
+"""
+type OverlayLibrary {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	The library's display name.
+	"""
+	libraryName: String!
+	"""
+	The library's media facet: `movie`, `series` or `anime`.
+	"""
+	facet: String!
+	"""
+	Whether posters in this library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Whether every episode with a file carries an overlay of its own.
+	"""
+	episodesEnabled: Boolean!
+	"""
+	Whether the library can switch episode overlays on: true for series
+	and anime libraries.
+	"""
+	episodesOffered: Boolean!
+	"""
+	Null when the library uses the built-in template.
+	"""
+	templateId: ID
+	"""
+	The episode template drawn on the library's episode images; null
+	when it uses the built-in one.
+	"""
+	episodeTemplateId: ID
+}
+
+"""
+Limits the server enforces on overlay input, so a client can bound its
+fields to the same values. Constants: reading them reads nothing else.
+"""
+type OverlayLimits {
+	"""
+	The most characters a collection poster label may have.
+	"""
+	collectionPosterTextMaxChars: Int!
+	"""
+	The most bytes an uploaded collection poster logo may have.
+	"""
+	collectionLogoMaxBytes: Int!
+}
+
+"""
+Everything the overlay settings page shows.
+"""
+type OverlayOverview {
+	"""
+	Render settings shared by every library.
+	"""
+	settings: OverlaySettings!
+	"""
+	Overlay enablement and template for every library.
+	"""
+	libraries: [OverlayLibrary!]!
+	"""
+	Custom templates, by name.
+	"""
+	templates: [OverlayTemplate!]!
+	"""
+	Render progress across enabled libraries.
+	"""
+	counts: OverlayCounts!
+	"""
+	The built-in template, a working example of the format.
+	"""
+	builtinTemplate: String!
+	"""
+	The built-in episode template, drawn on the episode images of a
+	library that chooses none.
+	"""
+	builtinEpisodeTemplate: String!
+	"""
+	Every built-in "leaving in N days" countdown style, the default
+	first.
+	"""
+	countdownStyles: [PosterCountdownStyleOption!]!
+	"""
+	Highest `data-scryer-version` this server accepts.
+	"""
+	templateSpecVersion: Int!
+	"""
+	Every field a template may reference.
+	"""
+	templateFields: [String!]!
+	"""
+	Values the template preview can be set to.
+	"""
+	sampleOptions: OverlaySampleOptions!
+	"""
+	The library-wide pass in progress or queued.
+	"""
+	pass: OverlayPass!
+}
+
+"""
+A library-wide overlay pass, such as a requested rebuild.
+"""
+type OverlayPass {
+	"""
+	A pass was requested and has not started yet.
+	"""
+	queued: Boolean!
+	"""
+	A pass is running now.
+	"""
+	running: Boolean!
+	"""
+	Titles the running pass covers.
+	"""
+	total: Int!
+	"""
+	Of those, titles checked so far.
+	"""
+	processed: Int!
+	"""
+	Of those, titles re-rendered so far; unchanged titles are skipped.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose render failed.
+	"""
+	failed: Int!
+}
+
+"""
+One value of a badge field: the token conditions match and the label
+placeholders show.
+"""
+type OverlaySampleOption {
+	"""
+	The value conditions such as `data-scryer-if="hdr=dv"` match.
+	"""
+	token: String!
+	"""
+	The text the matching `_label` placeholder shows.
+	"""
+	label: String!
+}
+
+"""
+Every value each badge field can take, best first.
+"""
+type OverlaySampleOptions {
+	"""
+	Values of `resolution` and `resolution_label`.
+	"""
+	resolutions: [OverlaySampleOption!]!
+	"""
+	Values of `hdr` and `hdr_label`.
+	"""
+	hdr: [OverlaySampleOption!]!
+	"""
+	Values of `audio_codec` and `audio_label`.
+	"""
+	audio: [OverlaySampleOption!]!
+	"""
+	Common values of `audio_channels`.
+	"""
+	audioChannels: [String!]!
+	"""
+	Values of `series_status` and `series_status_label`.
+	"""
+	seriesStatus: [OverlaySampleOption!]!
+	"""
+	Values of `video_codec` and `video_codec_label`.
+	"""
+	videoCodec: [OverlaySampleOption!]!
+	"""
+	Values of `source` and `source_label`.
+	"""
+	source: [OverlaySampleOption!]!
+}
+
+"""
+Render settings shared by every library.
+"""
+type OverlaySettings {
+	"""
+	Seconds between safety-net passes that pick up missed changes and new
+	upstream artwork.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Titles, seasons and episodes a lifecycle rule is about to delete show
+	a "leaving in N days" badge, in Scryer and on media servers with
+	poster push on, whether or not a library has overlays turned on.
+	"""
+	showDeletionDates: Boolean!
+	"""
+	The custom template drawn as the "leaving in N days" countdown, on
+	posters in Scryer and on the ones pushed to media servers. Null draws
+	`countdownStyle`.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	"""
+	countdownStyle: PosterCountdownStyle!
+}
+
+"""
+A custom overlay template: an SVG document with `{{field}}` placeholders
+and `data-scryer-*` conditions, checked by `validateOverlayTemplate`.
+"""
+type OverlayTemplate {
+	"""
+	The template's identifier.
+	"""
+	id: ID!
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG.
+	"""
+	svg: String!
+	"""
+	blake3 of the SVG; posters rebuild when it changes.
+	"""
+	contentHash: String!
+	"""
+	What the template is drawn on; fixed when it is created.
+	"""
+	shape: OverlayTemplateShape!
+	"""
+	When the template was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the template was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A rendered template preview, or why it could not be rendered.
+"""
+type OverlayTemplatePreview {
+	"""
+	`data:image/webp;base64,...`, the template drawn on a poster; or,
+	when `backgroundUrl` is set, the template alone on a transparent
+	background. Null when the template or sample
+	was rejected.
+	"""
+	image: String
+	"""
+	The title poster to show under `image`, at the same size, when the
+	library has no stored original to draw on. Null when `image` is the
+	whole preview. For an episode template drawn as a layer, a
+	`data:image/webp;base64,...` of the episode's still, null when the
+	request said the browser already shows it.
+	"""
+	backgroundUrl: String
+	"""
+	True when drawn on a poster from the library rather than a neutral
+	placeholder. For an episode template, true when `image` is the
+	template alone over an episode still.
+	"""
+	libraryPoster: Boolean!
+	"""
+	The title whose poster the preview is drawn on; pass it back as
+	`posterTitleId` to keep the same poster while editing.
+	"""
+	posterTitleId: ID
+	"""
+	That title's name.
+	"""
+	posterTitleName: String
+	"""
+	Why the template or sample was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+	null on success.
+	"""
+	errorReason: String
+}
+
+"""
+What a template is drawn on.
+"""
+enum OverlayTemplateShape {
+	"""
+	A portrait title poster, on a 1000x1500 canvas.
+	"""
+	POSTER
+	"""
+	A landscape episode image, on a 1280x720 canvas.
+	"""
+	EPISODE
+}
+
+"""
+Result of checking a template without saving it.
+"""
+type OverlayTemplateValidation {
+	"""
+	Whether the template can be saved.
+	"""
+	valid: Boolean!
+	"""
+	Why the template was rejected; null when valid.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+	null when valid.
+	"""
+	errorReason: String
 }
 
 """
@@ -26048,10 +26467,6 @@ type PlexCollectionList {
 	"""
 	posterText: String
 	"""
-	Whether the provider's logo is drawn.
-	"""
-	posterLogo: Boolean!
-	"""
 	Whether Scryer has a logo for the provider.
 	"""
 	posterLogoAvailable: Boolean!
@@ -26087,14 +26502,10 @@ input PlexCollectionPosterInput {
 	"""
 	text: String
 	"""
-	Whether the provider's logo is drawn; ignored when `logoSource` is
-	given.
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
 	"""
-	showLogo: Boolean!
-	"""
-	`provider`, `custom` (the uploaded image) or `none`.
-	"""
-	logoSource: String
+	logoSource: String!
 }
 
 """
@@ -26102,7 +26513,7 @@ A collection poster drawn for the editor.
 """
 type PlexCollectionPosterPreview {
 	"""
-	`data:image/jpeg;base64,...`; null when the design was rejected.
+	`data:image/webp;base64,...`; null when the design was rejected.
 	"""
 	image: String
 	"""
@@ -26808,7 +27219,7 @@ type PosterItemBadgeCounts {
 	"""
 	kind: PosterItemKind!
 	"""
-	Items showing a countdown badge Scryer uploaded.
+	Items showing artwork Scryer uploaded: a countdown badge, an episode overlay, or both.
 	"""
 	badged: Int!
 	"""
@@ -26841,299 +27252,6 @@ enum PosterItemKind {
 	An episode title card.
 	"""
 	EPISODE
-}
-
-"""
-Progress across overlay-enabled libraries.
-"""
-type PosterOverlayCounts {
-	"""
-	Titles in libraries with overlays enabled.
-	"""
-	enabledTitles: Int!
-	"""
-	Of those, titles with a rendered poster.
-	"""
-	rendered: Int!
-	"""
-	Of those, titles whose last render failed.
-	"""
-	failed: Int!
-	"""
-	Of those, titles with no poster artwork to draw on yet.
-	"""
-	noArtwork: Int!
-}
-
-"""
-Whether a library's posters carry overlays, and with which template.
-"""
-type PosterOverlayLibrary {
-	"""
-	The library's identifier.
-	"""
-	libraryId: ID!
-	"""
-	The library's display name.
-	"""
-	libraryName: String!
-	"""
-	The library's media facet: `movie`, `series` or `anime`.
-	"""
-	facet: String!
-	"""
-	Whether posters in this library carry overlays.
-	"""
-	enabled: Boolean!
-	"""
-	Null when the library uses the built-in template.
-	"""
-	templateId: ID
-}
-
-"""
-Everything the poster overlay settings page shows.
-"""
-type PosterOverlayOverview {
-	"""
-	Render settings shared by every library.
-	"""
-	settings: PosterOverlaySettings!
-	"""
-	Overlay enablement and template for every library.
-	"""
-	libraries: [PosterOverlayLibrary!]!
-	"""
-	Custom templates, by name.
-	"""
-	templates: [PosterOverlayTemplate!]!
-	"""
-	Render progress across enabled libraries.
-	"""
-	counts: PosterOverlayCounts!
-	"""
-	The built-in template, a working example of the format.
-	"""
-	builtinTemplate: String!
-	"""
-	Every built-in "leaving in N days" countdown style, the default
-	first.
-	"""
-	countdownStyles: [PosterCountdownStyleOption!]!
-	"""
-	Highest `data-scryer-version` this server accepts.
-	"""
-	templateSpecVersion: Int!
-	"""
-	Every field a template may reference.
-	"""
-	templateFields: [String!]!
-	"""
-	Values the template preview can be set to.
-	"""
-	sampleOptions: PosterOverlaySampleOptions!
-	"""
-	The library-wide pass in progress or queued.
-	"""
-	pass: PosterOverlayPass!
-}
-
-"""
-A library-wide overlay pass, such as a requested rebuild.
-"""
-type PosterOverlayPass {
-	"""
-	A pass was requested and has not started yet.
-	"""
-	queued: Boolean!
-	"""
-	A pass is running now.
-	"""
-	running: Boolean!
-	"""
-	Titles the running pass covers.
-	"""
-	total: Int!
-	"""
-	Of those, titles checked so far.
-	"""
-	processed: Int!
-	"""
-	Of those, titles re-rendered so far; unchanged titles are skipped.
-	"""
-	rendered: Int!
-	"""
-	Of those, titles whose render failed.
-	"""
-	failed: Int!
-}
-
-"""
-One value of a badge field: the token conditions match and the label
-placeholders show.
-"""
-type PosterOverlaySampleOption {
-	"""
-	The value conditions such as `data-scryer-if="hdr=dv"` match.
-	"""
-	token: String!
-	"""
-	The text the matching `_label` placeholder shows.
-	"""
-	label: String!
-}
-
-"""
-Every value each badge field can take, best first.
-"""
-type PosterOverlaySampleOptions {
-	"""
-	Values of `resolution` and `resolution_label`.
-	"""
-	resolutions: [PosterOverlaySampleOption!]!
-	"""
-	Values of `hdr` and `hdr_label`.
-	"""
-	hdr: [PosterOverlaySampleOption!]!
-	"""
-	Values of `audio_codec` and `audio_label`.
-	"""
-	audio: [PosterOverlaySampleOption!]!
-	"""
-	Common values of `audio_channels`.
-	"""
-	audioChannels: [String!]!
-	"""
-	Values of `series_status` and `series_status_label`.
-	"""
-	seriesStatus: [PosterOverlaySampleOption!]!
-	"""
-	Values of `video_codec` and `video_codec_label`.
-	"""
-	videoCodec: [PosterOverlaySampleOption!]!
-	"""
-	Values of `source` and `source_label`.
-	"""
-	source: [PosterOverlaySampleOption!]!
-}
-
-"""
-Render settings shared by every library.
-"""
-type PosterOverlaySettings {
-	"""
-	Seconds between safety-net passes that pick up missed changes and new
-	upstream artwork.
-	"""
-	reconcileIntervalSeconds: Int!
-	"""
-	Titles, seasons and episodes a lifecycle rule is about to delete show
-	a "leaving in N days" badge, in Scryer and on media servers with
-	poster push on, whether or not a library has overlays turned on.
-	"""
-	showDeletionDates: Boolean!
-	"""
-	The custom template drawn as the "leaving in N days" countdown, on
-	posters in Scryer and on the ones pushed to media servers. Null draws
-	`countdownStyle`.
-	"""
-	countdownTemplateId: ID
-	"""
-	The built-in countdown drawn when no custom template is chosen.
-	"""
-	countdownStyle: PosterCountdownStyle!
-}
-
-"""
-A custom overlay template: an SVG document with `{{field}}` placeholders
-and `data-scryer-*` conditions, checked by `validatePosterOverlayTemplate`.
-"""
-type PosterOverlayTemplate {
-	"""
-	The template's identifier.
-	"""
-	id: ID!
-	"""
-	The template's display name.
-	"""
-	name: String!
-	"""
-	The template SVG.
-	"""
-	svg: String!
-	"""
-	blake3 of the SVG; posters rebuild when it changes.
-	"""
-	contentHash: String!
-	"""
-	When the template was created.
-	"""
-	createdAt: DateTime!
-	"""
-	When the template was last changed.
-	"""
-	updatedAt: DateTime!
-}
-
-"""
-A rendered template preview, or why it could not be rendered.
-"""
-type PosterOverlayTemplatePreview {
-	"""
-	`data:image/jpeg;base64,...`, the template drawn on a poster; or,
-	when `backgroundUrl` is set, `data:image/png;base64,...`, the template
-	alone on a transparent background. Null when the template or sample
-	was rejected.
-	"""
-	image: String
-	"""
-	The title poster to show under `image`, at the same size, when the
-	library has no stored original to draw on. Null when `image` is the
-	whole preview.
-	"""
-	backgroundUrl: String
-	"""
-	True when drawn on a poster from the library rather than a neutral
-	placeholder.
-	"""
-	libraryPoster: Boolean!
-	"""
-	The title whose poster the preview is drawn on; pass it back as
-	`posterTitleId` to keep the same poster while editing.
-	"""
-	posterTitleId: ID
-	"""
-	That title's name.
-	"""
-	posterTitleName: String
-	"""
-	Why the template or sample was rejected; null on success.
-	"""
-	error: String
-	"""
-	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
-	null on success.
-	"""
-	errorReason: String
-}
-
-"""
-Result of checking a template without saving it.
-"""
-type PosterOverlayTemplateValidation {
-	"""
-	Whether the template can be saved.
-	"""
-	valid: Boolean!
-	"""
-	Why the template was rejected; null when valid.
-	"""
-	error: String
-	"""
-	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
-	null when valid.
-	"""
-	errorReason: String
 }
 
 """
@@ -27262,7 +27380,7 @@ input PreviewLifecycleRuleInput {
 A draft template and the sample values to preview it with. Empty or
 absent values leave that field unset, as for a title without the data.
 """
-input PreviewPosterOverlayTemplateInput {
+input PreviewOverlayTemplateInput {
 	"""
 	The draft template SVG.
 	"""
@@ -27311,9 +27429,21 @@ input PreviewPosterOverlayTemplateInput {
 	posterFacet: String
 	"""
 	Keep drawing on this title's poster (from a previous preview's
-	`posterTitleId`); a random one is picked when null.
+	`posterTitleId`); a random one is picked when null. For an episode
+	template, the episode.
 	"""
 	posterTitleId: ID
+	"""
+	The template's shape; `POSTER` when omitted. An episode template is
+	drawn on an episode still from a series or anime library.
+	"""
+	shape: OverlayTemplateShape
+	"""
+	True when the browser already shows the still of the episode in
+	`posterTitleId` from an earlier preview, so only the template layer
+	is sent back.
+	"""
+	stillShown: Boolean
 }
 
 """
@@ -30440,23 +30570,48 @@ type QueryRoot {
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
 	"""
-	posterOverlays: PosterOverlayOverview!
+	overlays: OverlayOverview!
+	"""
+	The disk space poster and episode overlays are estimated to take in
+	one library: a fixed average per item built into Scryer times the
+	library's titles, or its episodes with a file. Only the parts
+	selected are counted. Requires catalog or library settings access.
+	"""
+	overlayDiskEstimate(
+		"""
+		The library.
+		"""
+		libraryId: ID!
+	): OverlayDiskEstimate!
+	"""
+	Episode master progress in every library with episode overlays on.
+	Selecting `failed` or `topFailureReason` reads the failed masters
+	only. Selecting `withFile`, `ready` or `pending` counts every episode
+	of those libraries, so ask for them only on an operator's request.
+	Requires catalog or library settings access.
+	"""
+	overlayEpisodeMasters: [OverlayEpisodeMasters!]!
 	"""
 	One custom template with its SVG, for editing; null when there is no
 	such template. Requires catalog or library settings access.
 	"""
-	posterOverlayTemplate(
+	overlayTemplate(
 		"""
 		The template.
 		"""
 		id: ID!
-	): PosterOverlayTemplate
+	): OverlayTemplate
 	"""
 	The library-wide overlay pass in progress or queued. Cheap enough to
 	poll while a rebuild runs. Requires catalog or library settings
 	access.
 	"""
-	posterOverlayPass: PosterOverlayPass!
+	overlayPass: OverlayPass!
+	"""
+	Limits the server enforces on overlay and collection poster input.
+	Constants; reads nothing. Requires a signed-in user.
+	"""
+	overlayLimits: OverlayLimits!
 	"""
 	Media-server connections rendered posters can be pushed to, each with
 	its push switch and counts. Requires catalog or library settings
@@ -30481,22 +30636,22 @@ type QueryRoot {
 	"""
 	Check a template against the format without saving it.
 	"""
-	validatePosterOverlayTemplate(
+	validateOverlayTemplate(
 		"""
 		The template SVG to check.
 		"""
 		svg: String!
-	): PosterOverlayTemplateValidation!
+	): OverlayTemplateValidation!
 	"""
 	Render a draft template with sample values for the editor. Nothing
 	is saved. Requires catalog settings management.
 	"""
-	previewPosterOverlayTemplate(
+	previewOverlayTemplate(
 		"""
 		The draft template and the sample values to show.
 		"""
-		input: PreviewPosterOverlayTemplateInput!
-	): PosterOverlayTemplatePreview!
+		input: PreviewOverlayTemplateInput!
+	): OverlayTemplatePreview!
 }
 
 """
@@ -30814,7 +30969,8 @@ type ReassignEpisodeFilePayload {
 	"""
 	demotedFileIds: [ID!]!
 	"""
-	Files that became primary on an episode this file left.
+	Always empty: a reassignment promotes no other file. Kept for clients of
+	earlier releases.
 	"""
 	promotedFileIds: [ID!]!
 }
@@ -33415,7 +33571,7 @@ type SaveExternalImportSetupSecretDraftPayload {
 """
 A custom template to create or replace.
 """
-input SavePosterOverlayTemplateInput {
+input SaveOverlayTemplateInput {
 	"""
 	Null creates a new template.
 	"""
@@ -33428,6 +33584,12 @@ input SavePosterOverlayTemplateInput {
 	The template SVG; it must pass validation.
 	"""
 	svg: String!
+	"""
+	What a new template is drawn on; `POSTER` when omitted. A saved
+	template keeps its shape: naming another is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	shape: OverlayTemplateShape
 }
 
 """
@@ -34661,7 +34823,7 @@ input SetMyUiSettingsInput {
 """
 Overlay enablement and template for one library.
 """
-input SetPosterOverlayLibraryInput {
+input SetOverlayLibraryInput {
 	"""
 	The library to change.
 	"""
@@ -34671,9 +34833,23 @@ input SetPosterOverlayLibraryInput {
 	"""
 	enabled: Boolean!
 	"""
+	Whether every episode with a file carries an overlay of its own.
+	Omitted keeps the current value. Only series and anime libraries can
+	switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
+	"""
+	episodesEnabled: Boolean
+	"""
 	Null selects the built-in template.
 	"""
 	templateId: ID
+	"""
+	The episode template, a template of shape `EPISODE`; null selects
+	the built-in one and omitted keeps the current choice. Only series
+	and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
+	otherwise); a poster template is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	episodeTemplateId: ID
 }
 
 """
@@ -40515,6 +40691,32 @@ input UpdateOAuthClientRegistrationInput {
 }
 
 """
+New render settings, shared by every library.
+"""
+input UpdateOverlaySettingsInput {
+	"""
+	Seconds between safety-net passes.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Whether titles, seasons and episodes a lifecycle rule is about to
+	delete show a "leaving in N days" badge. Omitted keeps the current
+	value.
+	"""
+	showDeletionDates: Boolean
+	"""
+	The custom template drawn as the countdown. Null draws
+	`countdownStyle`; omitted keeps the current choice.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	Omitted keeps the current style.
+	"""
+	countdownStyle: PosterCountdownStyle
+}
+
+"""
 Automatic official-plugin patch update setting.
 """
 input UpdatePluginAutoUpdateSettingsInput {
@@ -40594,32 +40796,6 @@ input UpdatePostProcessingScriptInput {
 	Replacement startup-run setting, or null to leave unchanged.
 	"""
 	runOnStartup: Boolean
-}
-
-"""
-New render settings, shared by every library.
-"""
-input UpdatePosterOverlaySettingsInput {
-	"""
-	Seconds between safety-net passes.
-	"""
-	reconcileIntervalSeconds: Int!
-	"""
-	Whether titles, seasons and episodes a lifecycle rule is about to
-	delete show a "leaving in N days" badge. Omitted keeps the current
-	value.
-	"""
-	showDeletionDates: Boolean
-	"""
-	The custom template drawn as the countdown. Null draws
-	`countdownStyle`; omitted keeps the current choice.
-	"""
-	countdownTemplateId: ID
-	"""
-	The built-in countdown drawn when no custom template is chosen.
-	Omitted keeps the current style.
-	"""
-	countdownStyle: PosterCountdownStyle
 }
 
 """

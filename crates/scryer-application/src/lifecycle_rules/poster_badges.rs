@@ -346,8 +346,9 @@ pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
             entity_id,
             title_id: target.title_id,
             provider_item_id: Some(target.provider_item_id),
-            countdown: OverlayCountdown::until_in(tz, target.due_at, now),
+            countdown: Some(OverlayCountdown::until_in(tz, target.due_at, now)),
             state_key: target.state_key,
+            master: None,
         });
     }
     Ok(plan)

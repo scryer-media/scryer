@@ -299,7 +299,20 @@ impl AppUseCase {
     /// nothing. Read once per pass or request; when it is false no date is
     /// read.
     pub(crate) async fn posters_show_lifecycle_deletion_dates(&self) -> AppResult<bool> {
-        if !self.poster_settings_show_deletion_dates().await? {
+        let Some(overlays) = self.poster_overlays() else {
+            return Ok(false);
+        };
+        let settings = overlays.repository.get_settings().await?;
+        self.settings_show_lifecycle_deletion_dates(&settings).await
+    }
+
+    /// [`Self::posters_show_lifecycle_deletion_dates`] for overlay settings
+    /// the caller has already read.
+    pub(crate) async fn settings_show_lifecycle_deletion_dates(
+        &self,
+        settings: &crate::overlays::PosterOverlaySettings,
+    ) -> AppResult<bool> {
+        if !settings.show_deletion_dates {
             return Ok(false);
         }
         Ok(self.load_lifecycle_gates().await?.enabled())

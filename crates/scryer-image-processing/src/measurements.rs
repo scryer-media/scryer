@@ -1,0 +1,377 @@
+//! Peak heap and time of the real image paths on this host: orientation,
+//! whole JPEG decodes, proxy downscales and the AVIF encoder on artwork
+//! pools. Ignored; run one test at a time with
+//! `--run-ignored only --no-capture` under the release profile. Nothing
+//! here is used by production code.
+
+use std::time::{Duration, Instant};
+
+use image::RgbaImage;
+
+use super::Rgba8;
+
+const WARMUP: usize = 3;
+const ITERATIONS: usize = 21;
+
+/// Median and minimum of `ITERATIONS` timed runs after `WARMUP` untimed ones.
+fn time<T>(mut run: impl FnMut() -> T) -> (f64, f64) {
+    for _ in 0..WARMUP {
+        std::hint::black_box(run());
+    }
+    let mut samples: Vec<Duration> = (0..ITERATIONS)
+        .map(|_| {
+            let start = Instant::now();
+            std::hint::black_box(run());
+            start.elapsed()
+        })
+        .collect();
+    samples.sort();
+    let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+    (ms(samples[ITERATIONS / 2]), ms(samples[0]))
+}
+
+fn pool(threads: usize) -> rayon::ThreadPool {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .thread_name(|index| format!("scry-aw-{index}"))
+        .build()
+        .unwrap()
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Source {
+    Noise,
+    /// Smooth shading, hard-edged shapes and fine grain, opaque.
+    PhotoLike,
+    /// A synthetic poster: photo-like shading and grain, sharp title
+    /// lettering, and a thin-line logo with soft translucent edges on a
+    /// transparent band.
+    Poster,
+}
+
+fn source(width: u32, height: u32, kind: Source) -> RgbaImage {
+    let mut state = 0x9E37_79B9u32;
+    RgbaImage::from_fn(width, height, |x, y| {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        match kind {
+            Source::Noise => {
+                let [a, b, c, _] = state.to_le_bytes();
+                image::Rgba([a, b, c, 255])
+            }
+            Source::Poster => poster_pixel(x, y, width, height, state),
+            Source::PhotoLike => {
+                let (u, v) = (x as f32 / width as f32, y as f32 / height as f32);
+                let shade = 0.5 + 0.25 * (u * 7.0).sin() * (v * 5.0).cos() + 0.2 * (1.0 - v);
+                let grain = ((state & 0x1f) as f32 - 15.5) / 255.0;
+                let mut rgb = [shade * 0.9, shade * 0.75, shade * 0.6];
+                // A bright disc and a dark bar, both hard-edged.
+                if (u - 0.3).hypot(v - 0.35) < 0.12 {
+                    rgb = [0.95, 0.9, 0.7];
+                }
+                if (0.55..0.62).contains(&u) && v > 0.2 {
+                    rgb = [0.08, 0.1, 0.15];
+                }
+                let level = |c: f32| ((c + grain).clamp(0.0, 1.0) * 255.0).round() as u8;
+                image::Rgba([level(rgb[0]), level(rgb[1]), level(rgb[2]), 255])
+            }
+        }
+    })
+}
+
+/// Five-by-seven glyphs for the poster's title, one row per byte, high
+/// bit on the left.
+fn glyph(letter: u8) -> [u8; 7] {
+    match letter {
+        b'S' => [0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e],
+        b'A' => [0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
+        b'M' => [0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11],
+        b'P' => [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
+        b'L' => [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f],
+        b'E' => [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f],
+        b'T' => [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+        b'I' => [0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e],
+        _ => [0; 7],
+    }
+}
+
+fn poster_pixel(x: u32, y: u32, width: u32, height: u32, state: u32) -> image::Rgba<u8> {
+    let (u, v) = (x as f32 / width as f32, y as f32 / height as f32);
+    let level = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+    // Transparent band across the top with a thin ring and cross-bar logo.
+    if v < 0.2 {
+        let (cx, cy, r) = (
+            0.5 * width as f32,
+            0.1 * height as f32,
+            0.07 * height as f32,
+        );
+        let d = (x as f32 - cx).hypot(y as f32 - cy);
+        let line = 0.0025 * height as f32;
+        let ring = (d - r).abs();
+        let bar = if (x as f32 - cx).abs() < r * 1.6 {
+            (y as f32 - cy).abs()
+        } else {
+            f32::INFINITY
+        };
+        let edge = ring.min(bar);
+        // Solid core, then a soft falloff as wide again.
+        let alpha = (1.0 - (edge - line).max(0.0) / line).clamp(0.0, 1.0);
+        return image::Rgba([235, 200, 90, level(alpha)]);
+    }
+    let grain = ((state & 0x1f) as f32 - 15.5) / 255.0;
+    let shade = 0.45 + 0.25 * (u * 6.0).sin() * (v * 4.0).cos() + 0.2 * (1.0 - v);
+    let mut rgb = [shade * 0.7 + grain, shade * 0.8 + grain, shade + grain];
+    // Title lettering, hard-edged.
+    let title = b"SAMPLE TITLE";
+    let cell = (width as f32 * 0.8 / (title.len() as f32 * 6.0)).max(1.0);
+    let (left, top) = (width as f32 * 0.1, height as f32 * 0.78);
+    let (gx, gy) = ((x as f32 - left) / cell, (y as f32 - top) / cell);
+    if gx >= 0.0 && gy >= 0.0 && gy < 7.0 {
+        let (index, column) = ((gx / 6.0) as usize, gx as usize % 6);
+        if index < title.len()
+            && column < 5
+            && glyph(title[index])[gy as usize] >> (4 - column) & 1 == 1
+        {
+            rgb = [0.98, 0.96, 0.9];
+        }
+    }
+    image::Rgba([level(rgb[0]), level(rgb[1]), level(rgb[2]), 255])
+}
+
+#[path = "bin/resize_harness/counting.rs"]
+mod counting;
+
+#[global_allocator]
+static ALLOCATOR: counting::Counting = counting::Counting;
+
+fn mib(bytes: usize) -> String {
+    format!("{:.2} MiB", bytes as f64 / (1024.0 * 1024.0))
+}
+
+/// Time and peak heap of `run`, the peak taken from one extra run.
+fn measured<T>(mut run: impl FnMut() -> T) -> (f64, usize) {
+    let (median, _) = time(&mut run);
+    let (out, peak) = counting::peak(&mut run);
+    std::hint::black_box(out);
+    (median, peak)
+}
+
+/// Orientation time and peak heap beyond the input, on 2000x3000.
+#[test]
+#[ignore = "timing run, not a check"]
+fn orient_memory() {
+    use super::orient::orient;
+    let src = source(2000, 3000, Source::Noise);
+    let picture = Rgba8::from_vec(2000, 3000, src.as_raw().clone()).unwrap();
+    println!("| orientation | median ms (clone subtracted) | peak heap beyond the input |");
+    println!("|---|---|---|");
+    pool(1).install(|| {
+        let clone = time(|| picture.clone()).0;
+        for orientation in 2..=8u16 {
+            let ms = time(|| orient(picture.clone(), orientation)).0 - clone;
+            let input = picture.clone();
+            let (_, peak) = counting::peak(move || orient(input, orientation));
+            println!("| {orientation} | {ms:.2} | {} |", mib(peak));
+        }
+    });
+}
+
+fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
+    let rgb = image::DynamicImage::ImageRgba8(source(width, height, Source::PhotoLike)).to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+        .encode_image(&rgb)
+        .unwrap();
+    out
+}
+
+/// `jpeg` rewritten as a progressive JPEG by the local `jpegtran`, in
+/// memory, without changing its coefficients.
+fn progressive(jpeg: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("jpegtran")
+        .args(["-progressive", "-copy", "none"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let input = jpeg.to_vec();
+    let writer = std::thread::spawn(move || stdin.write_all(&input));
+    let out = child.wait_with_output().ok()?;
+    writer.join().ok()?.ok()?;
+    (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
+}
+
+/// Whole-image JPEG decodes, RGBA and RGB: peak heap of one decode,
+/// baseline and progressive.
+#[test]
+#[ignore = "timing run, not a check"]
+fn jpeg_whole_decode_memory() {
+    println!("| input | path | peak heap | beyond output |");
+    println!("|---|---|---|---|");
+    pool(1).install(|| {
+        for (sw, sh) in [(2000, 3000), (3840, 2160)] {
+            let baseline = photo_jpeg(sw, sh);
+            let progressive = progressive(&baseline);
+            if progressive.is_none() {
+                println!("jpegtran unavailable: progressive rows skipped");
+            }
+            for (kind, bytes) in [("baseline", Some(baseline)), ("progressive", progressive)] {
+                let Some(bytes) = bytes else { continue };
+                let rgba = (sw * sh * 4) as usize;
+                let (_, peak) =
+                    counting::peak(|| super::jpeg::decode_jpeg(&bytes, u64::MAX).unwrap());
+                println!(
+                    "| {sw}x{sh} {kind} | decode_jpeg | {} | {} |",
+                    mib(peak),
+                    mib(peak.saturating_sub(rgba))
+                );
+                let rgb = (sw * sh * 3) as usize;
+                let (_, peak) =
+                    counting::peak(|| super::jpeg::decode_jpeg_rgb(&bytes, u64::MAX).unwrap());
+                println!(
+                    "| {sw}x{sh} {kind} | decode_jpeg_rgb | {} | {} |",
+                    mib(peak),
+                    mib(peak.saturating_sub(rgb))
+                );
+            }
+        }
+    });
+}
+
+/// Proxy downscales of cached JPEGs: time and peak heap of `upright_jpeg`,
+/// baseline and progressive, upright and mirrored (EXIF 2) and turned
+/// (EXIF 6).
+#[test]
+#[ignore = "timing run, not a check"]
+fn proxy_downscale_memory() {
+    println!("| input | orientation | width | median ms | peak heap |");
+    println!("|---|---|---|---|---|");
+    pool(1).install(|| {
+        for ((sw, sh), width) in [((2000, 3000), 300), ((3840, 2160), 1280)] {
+            let baseline = photo_jpeg(sw, sh);
+            let progressive = progressive(&baseline);
+            if progressive.is_none() {
+                println!("jpegtran unavailable: progressive rows skipped");
+            }
+            for (kind, bytes) in [("baseline", Some(baseline)), ("progressive", progressive)] {
+                let Some(bytes) = bytes else { continue };
+                for orientation in [1u16, 2, 6] {
+                    let bytes = with_exif_orientation(&bytes, orientation);
+                    let (ms, peak) = measured(|| {
+                        super::proxy::upright_jpeg(
+                            &bytes,
+                            width,
+                            crate::jpeg::ProgressiveRows::Banded,
+                        )
+                        .unwrap()
+                    });
+                    println!(
+                        "| {sw}x{sh} {kind} | {orientation} | {width} | {ms:.2} | {} |",
+                        mib(peak)
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// `jpeg` with an Exif APP1 segment stating `orientation` after its SOI.
+fn with_exif_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&orientation.to_le_bytes());
+    tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
+    let mut app1 = b"Exif\0\0".to_vec();
+    app1.extend_from_slice(&tiff);
+    let mut out = jpeg[..2].to_vec();
+    out.extend_from_slice(&[0xFF, 0xE1]);
+    out.extend_from_slice(&(app1.len() as u16 + 2).to_be_bytes());
+    out.extend_from_slice(&app1);
+    out.extend_from_slice(&jpeg[2..]);
+    out
+}
+
+/// The canonical AVIF encoder at Scryer's real artwork sizes and settings,
+/// on a pool of one, two and four threads (the encode takes one tile per
+/// pool thread, so one thread is the single-threaded encode), and four
+/// encodes at once either sharing a four-thread pool or each on its own
+/// one-thread pool. Peak is every thread's heap together. Times are the
+/// median of five runs after one untimed run; per-200,000 figures are
+/// hours of that one encode, serial, at the median.
+#[test]
+#[ignore = "measurement"]
+fn avif_encode_threads() {
+    use crate::codec::avif::encode_rgba8;
+    const RUNS: usize = 5;
+    let median = |mut run: Box<dyn FnMut() + '_>| {
+        run();
+        let mut samples: Vec<f64> = (0..RUNS)
+            .map(|_| {
+                let start = Instant::now();
+                run();
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        samples.sort_by(f64::total_cmp);
+        samples[RUNS / 2]
+    };
+    let hours = |ms: f64| ms * 200_000.0 / 3_600_000.0;
+    let cases: [(&str, (u32, u32), u8, u8); 8] = [
+        ("poster original", (2000, 3000), 4, 85),
+        ("poster w500", (500, 750), 4, 85),
+        ("poster w250", (250, 375), 4, 85),
+        ("poster w70", (70, 105), 4, 85),
+        ("overlay master", (1000, 1500), 6, 85),
+        ("background original", (3840, 2160), 7, 80),
+        ("background w1280", (1280, 720), 7, 80),
+        ("proxy 1280", (1280, 720), 10, 60),
+    ];
+    let pools = [pool(1), pool(2), pool(4)];
+    let singles: Vec<_> = (0..4).map(|_| pool(1)).collect();
+    println!(
+        "| case | size | speed q | layout | median ms | peak bytes | bytes out | h per 200,000 |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    for (name, (w, h), speed, quality) in cases {
+        let picture = source(w, h, Source::Poster);
+        let opaque: Vec<u8> = picture
+            .as_raw()
+            .chunks_exact(4)
+            .flat_map(|px| [px[0], px[1], px[2], 255])
+            .collect();
+        let encode = || encode_rgba8(&opaque, w, h, speed, quality, None).unwrap();
+        for pool in &pools {
+            let threads = pool.current_num_threads();
+            let ms = median(Box::new(|| {
+                std::hint::black_box(pool.install(encode));
+            }));
+            let (out, peak) = counting::peak_every_thread(|| pool.install(encode));
+            println!(
+                "| {name} | {w}x{h} | {speed} q{quality} | one encode, {threads}-thread pool | {ms:.1} | {peak} | {} | {:.2} |",
+                out.len(),
+                hours(ms)
+            );
+        }
+        let together = |shared: bool| {
+            std::thread::scope(|scope| {
+                for index in 0..4 {
+                    let pool = if shared { &pools[2] } else { &singles[index] };
+                    scope.spawn(move || std::hint::black_box(pool.install(encode)));
+                }
+            });
+        };
+        for (shared, label) in [
+            (true, "four encodes, one 4-thread pool"),
+            (false, "four encodes, four 1-thread pools"),
+        ] {
+            let ms = median(Box::new(|| together(shared)));
+            let ((), peak) = counting::peak_every_thread(|| together(shared));
+            println!(
+                "| {name} | {w}x{h} | {speed} q{quality} | {label} | {ms:.1} for 4 | {peak} | | {:.2} |",
+                hours(ms / 4.0)
+            );
+        }
+    }
+}
