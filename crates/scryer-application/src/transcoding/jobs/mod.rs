@@ -21,6 +21,7 @@ pub mod notice;
 pub mod pass_spec;
 pub mod plan;
 mod queue;
+pub mod read_progress;
 pub mod refusal;
 
 use std::collections::HashMap;

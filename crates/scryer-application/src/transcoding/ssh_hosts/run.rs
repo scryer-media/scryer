@@ -88,7 +88,8 @@ pub const DEFAULT_POLL: Duration = Duration::from_secs(5);
 pub const DEFAULT_SPACE_EVERY: Duration = Duration::from_secs(60);
 /// How often Scryer's own scratch is looked at again while it has no room.
 pub const ROOM_RETRY: Duration = Duration::from_secs(30);
-/// How often the source bytes served are reported as the job's progress.
+/// How often the source server's due progress
+/// ([`crate::transcoding::jobs::read_progress`]) is looked at and reported.
 const PROGRESS_EVERY: Duration = Duration::from_secs(5);
 /// The watch's tick: stall checks and cancels are seen this often.
 const TICK: Duration = Duration::from_secs(1);
@@ -588,7 +589,7 @@ pub async fn run_ssh_pass(
                     }
                     if reads_link && Instant::now() >= next_progress {
                         next_progress = Instant::now() + PROGRESS_EVERY;
-                        let done = served();
+                        let done = counters.progress_due.load(Ordering::Relaxed);
                         if done != reported {
                             reported = done;
                             sink.read_progress(done).await;

@@ -8,7 +8,8 @@
 //! connection. The file is read in pieces and written as the connection
 //! takes them; it is never held whole.
 //!
-//! The bytes served are counted for the stall watch, and a read of the source
+//! The bytes served are counted for the stall watch, how far ffmpeg has read
+//! the source is kept as the run's progress, and a read of the source
 //! that fails is recorded so the pass ends as a source failure rather than as
 //! ffmpeg's own.
 
@@ -19,6 +20,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
+
+use crate::transcoding::jobs::read_progress::SourceReadProgress;
 
 /// The path ffmpeg asks for.
 pub const SOURCE_PATH: &str = "/source.mkv";
@@ -31,10 +34,31 @@ const CHUNK: usize = 64 * 1024;
 /// What the source server has done, shared with the pass's watch.
 #[derive(Debug, Default)]
 pub struct SourceCounters {
-    /// Source bytes written to ffmpeg.
+    /// Source bytes written to ffmpeg, bytes written again counted again:
+    /// what the stall watch sees move.
     pub served: AtomicU64,
+    /// How far ffmpeg has read the source, as every executor measures a
+    /// run's progress.
+    progress: std::sync::Mutex<SourceReadProgress>,
+    /// The progress last due to be reported; 0 until one is.
+    pub progress_due: AtomicU64,
     /// A read of the source file failed, or its size changed under a read.
     pub read_failed: AtomicBool,
+}
+
+impl SourceCounters {
+    /// Note `length` source bytes written to ffmpeg from `offset`.
+    fn note_written(&self, offset: u64, length: u64, size: u64) {
+        self.served.fetch_add(length, Ordering::Relaxed);
+        let due = self
+            .progress
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .note(offset, length, size);
+        if let Some(done) = due {
+            self.progress_due.store(done, Ordering::Relaxed);
+        }
+    }
 }
 
 /// The source file one pass reads.
@@ -182,6 +206,7 @@ impl SourceServer {
             return Err(());
         }
         let mut left = length;
+        let mut at = start;
         let mut buffer = vec![0u8; CHUNK];
         while left > 0 {
             let want = left.min(CHUNK as u64) as usize;
@@ -193,9 +218,8 @@ impl SourceServer {
                 Ok(read) => read,
             };
             stream.write_all(&buffer[..read]).await.map_err(|_| ())?;
-            self.counters
-                .served
-                .fetch_add(read as u64, Ordering::Relaxed);
+            self.counters.note_written(at, read as u64, self.size);
+            at += read as u64;
             left -= read as u64;
         }
         stream.flush().await.map_err(|_| ())
@@ -377,6 +401,68 @@ mod tests {
             (bytes.len() + (bytes.len() - 100_000) + 10) as u64
         );
         assert!(!counters.read_failed.load(Ordering::Relaxed));
+    }
+
+    /// Progress is the furthest byte read, as the worker route measures it:
+    /// bytes read again move the stall watch, not the progress.
+    #[tokio::test]
+    async fn progress_is_the_furthest_byte_read_not_the_bytes_written() {
+        let (_dir, server, bytes) = bench();
+        let counters = server.counters();
+        // The tail first, as ffmpeg reads an index at the end: the source's
+        // end is reached, so progress is due at its size.
+        let tail = format!(
+            "GET /source.mkv HTTP/1.1\r\nRange: bytes={}-\r\n\r\n",
+            bytes.len() - 10
+        );
+        split(&ask(&server, &tail).await);
+        assert_eq!(
+            counters.progress_due.load(Ordering::Relaxed),
+            bytes.len() as u64
+        );
+        let mut expected = SourceReadProgress::default();
+        expected.note((bytes.len() - 10) as u64, 10, bytes.len() as u64);
+        assert_eq!(
+            *counters.progress.lock().expect("progress"),
+            expected,
+            "the one measure every executor uses"
+        );
+        split(&ask(&server, "GET /source.mkv HTTP/1.1\r\n\r\n").await);
+        assert_eq!(
+            counters.progress_due.load(Ordering::Relaxed),
+            bytes.len() as u64,
+            "a read again does not move it"
+        );
+        assert_eq!(
+            counters.served.load(Ordering::Relaxed),
+            (bytes.len() + 10) as u64
+        );
+    }
+
+    #[tokio::test]
+    async fn a_source_read_from_the_start_reports_its_end_once_reached() {
+        let (_dir, server, bytes) = bench();
+        let counters = server.counters();
+        split(
+            &ask(
+                &server,
+                "GET /source.mkv HTTP/1.1\r\nRange: bytes=0-99999\r\n\r\n",
+            )
+            .await,
+        );
+        // Short of a step and of the end: nothing is due yet.
+        assert_eq!(counters.progress_due.load(Ordering::Relaxed), 0);
+        split(
+            &ask(
+                &server,
+                "GET /source.mkv HTTP/1.1\r\nRange: bytes=100000-\r\n\r\n",
+            )
+            .await,
+        );
+        assert_eq!(
+            counters.progress_due.load(Ordering::Relaxed),
+            bytes.len() as u64
+        );
     }
 
     #[tokio::test]
