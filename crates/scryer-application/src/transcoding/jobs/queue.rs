@@ -2257,7 +2257,7 @@ impl AppUseCase {
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
             let Some((pass, check_in)) = queue.local.check_in().and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| worker_pass(&job.plan, encoder))
+                    .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
                     .filter(|pass| pass.read_by(&check_in))
                     .map(|pass| (pass, check_in))
             }) else {

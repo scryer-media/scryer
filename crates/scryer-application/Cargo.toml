@@ -40,9 +40,9 @@ scryer-disk = { path = "../scryer-disk" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "d1636e537503c4476f0df6437233325acdb5d03d" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "8f45c7e186ec4940bb7f6ff301d1b175f7a987ad" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "8f45c7e186ec4940bb7f6ff301d1b175f7a987ad" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "8f45c7e186ec4940bb7f6ff301d1b175f7a987ad" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }

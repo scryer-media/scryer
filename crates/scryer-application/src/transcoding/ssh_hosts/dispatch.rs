@@ -256,9 +256,7 @@ pub(crate) fn probed_check_in(
             release,
             source,
             encoders,
-            fork_level: probe
-                .version
-                .as_deref()
+            fork_level: version
                 .and_then(scryer_transcode_command::ForkLevel::from_version_line)
                 .map(|level| level.0),
         },

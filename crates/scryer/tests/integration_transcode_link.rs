@@ -212,6 +212,7 @@ fn check_in() -> CheckIn {
             source: FfmpegSource::Operator,
             encoders: vec!["libsvtav1".into(), "libopus".into()],
             capabilities: capabilities(),
+            fork: None,
         },
         hardware: Hardware {
             devices: vec![GpuDevice {

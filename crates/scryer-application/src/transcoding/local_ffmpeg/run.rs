@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use scryer_transcode_command::segments::segment_index;
 use scryer_transcode_command::translate::SEGMENT_LIST;
-use scryer_transcode_command::{Dialect, FfmpegRelease, Input, Os, PassSpec};
+use scryer_transcode_command::{Dialect, FfmpegRelease, ForkLevel, Input, Os, PassSpec};
 use scryer_transcode_link::messages::PassEnd;
 use scryer_transcode_link::pass::{Around, Ended, PassWatch, end_of};
 use scryer_transcode_run::process::{self, StartError};
@@ -186,7 +186,13 @@ pub async fn run_local_pass<S: ScratchSpace>(
     let command = match scryer_transcode_command::translate(
         pass.spec,
         &dialect,
-        &pass_context(Input::File(source), pass.capabilities, &devices, &names),
+        &pass_context(
+            Input::File(source),
+            pass.capabilities,
+            &devices,
+            &names,
+            pass.ffmpeg_version.and_then(ForkLevel::from_version_line),
+        ),
     ) {
         Ok(command) => command,
         Err(refused) => return plain(refused_end(refused).end),
