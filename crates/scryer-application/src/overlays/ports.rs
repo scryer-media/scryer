@@ -4,6 +4,11 @@ use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::collections::LogoChoice;
+use super::episode_masters::{
+    EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
+    EpisodeMasterServed, EpisodeOverlayCandidate, EpisodeOverlayRender,
+};
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
 use super::item_artwork::{
     ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts,
@@ -99,8 +104,57 @@ pub struct PosterOverlayLibraryConfig {
     pub library_name: String,
     pub facet: String,
     pub enabled: bool,
+    /// Every episode with a file carries an overlay of its own. Only series
+    /// and anime libraries take it.
+    pub episodes_enabled: bool,
     /// `None` selects the built-in template.
     pub template_id: Option<String>,
+    /// The episode template drawn on the library's episode images; `None`
+    /// selects the built-in one.
+    pub episode_template_id: Option<String>,
+}
+
+/// What a library's overlay settings become, written at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PosterOverlayLibraryUpdate<'a> {
+    pub library_id: &'a str,
+    pub enabled: bool,
+    pub episodes_enabled: bool,
+    /// `None` selects the built-in template.
+    pub template_id: Option<&'a str>,
+    /// `None` keeps the library's episode template; `Some(None)` selects
+    /// the built-in one.
+    pub episode_template_id: Option<Option<&'a str>>,
+}
+
+/// What a template is drawn on: a portrait title poster, or a landscape
+/// episode image. A template keeps its shape once created.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OverlayTemplateShape {
+    #[default]
+    Poster,
+    Episode,
+}
+
+impl OverlayTemplateShape {
+    /// The stored value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Poster => "poster",
+            Self::Episode => "episode",
+        }
+    }
+
+    /// The shape of a stored value, or `None` for a value no release writes.
+    /// Templates from before episode templates were given `poster` by the
+    /// column default.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "poster" => Some(Self::Poster),
+            "episode" => Some(Self::Episode),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,6 +163,7 @@ pub struct PosterOverlayTemplate {
     pub name: String,
     pub svg: String,
     pub content_hash: String,
+    pub shape: OverlayTemplateShape,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -131,6 +186,10 @@ pub struct PosterOverlayState {
     /// keeps the original's identity the pushed copy is drawn from.
     pub countdown_only: bool,
 }
+
+/// The form of the poster master a source identity was stored for: AVIF,
+/// within the portrait push bounds.
+const MASTER_FORM: &str = "master-avif-1";
 
 /// Everything the pipeline reads about one title, in one round trip.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -181,12 +240,14 @@ impl PosterOverlayInputs {
             .with_countdown(self.countdown)
     }
 
-    /// Identity of the upstream artwork: a change here means new artwork.
+    /// Identity of the upstream artwork and of the master made from it: a
+    /// change here means a new master. It names the master's form, so a
+    /// title whose stored poster predates masters is fetched once more.
     pub fn source_identity(&self) -> Option<String> {
         let url = self.poster_source_url.as_deref()?;
         Some(match self.poster_source_etag.as_deref() {
-            Some(etag) if !etag.is_empty() => format!("{url}#{etag}"),
-            _ => url.to_string(),
+            Some(etag) if !etag.is_empty() => format!("{MASTER_FORM}:{url}#{etag}"),
+            _ => format!("{MASTER_FORM}:{url}"),
         })
     }
 }
@@ -223,6 +284,9 @@ pub struct PosterPushState {
     /// Identity of what was uploaded: the input hash of the title, or of one
     /// version of a movie. `None` until an upload succeeds.
     pub pushed_input_hash: Option<String>,
+    /// The copy last uploaded carries a lifecycle countdown, which the day's
+    /// rollover redraws. Set with `pushed_input_hash`.
+    pub pushed_countdown: bool,
     /// The format the uploaded copy was in.
     pub pushed_format: Option<PushImageFormat>,
     /// Digest of the bytes last sent, to recognise them if read back.
@@ -237,22 +301,9 @@ pub struct PosterPushState {
     /// The poster was changed on the server after the push and is left alone.
     pub changed_on_server: bool,
     pub last_error: Option<String>,
-    /// The server's tag for the poster captured before the first upload.
-    pub original_tag: Option<String>,
-    /// Digest of the captured poster ([`super::fields::source_digest`]).
-    /// Set when the server's own poster is kept on disk, to be uploaded
-    /// back on restore. A record pushed before captures existed has none,
-    /// and is restored with Scryer's source poster.
-    pub original_digest: Option<String>,
-    pub captured_at: Option<DateTime<Utc>>,
 }
 
 impl PosterPushState {
-    /// The server's own poster is kept on disk for this record.
-    pub fn has_original(&self) -> bool {
-        self.original_digest.is_some()
-    }
-
     /// Scryer may have changed the server's poster: an upload was confirmed,
     /// or bytes were sent whose answer never arrived.
     pub fn may_show_ours(&self) -> bool {
@@ -261,12 +312,7 @@ impl PosterPushState {
 
     /// What `bytes`, read from the server for this item, are.
     pub fn see(&self, bytes: &[u8], marked: bool) -> super::item_artwork::SeenImage {
-        super::item_artwork::SeenImage::of(
-            bytes,
-            marked,
-            self.pushed_bytes_hash.as_deref(),
-            self.original_digest.as_deref(),
-        )
+        super::item_artwork::SeenImage::of(bytes, marked, self.pushed_bytes_hash.as_deref(), None)
     }
 
     /// Nothing is pending: the upload is current and nothing failed.
@@ -291,11 +337,8 @@ pub struct PlexCollectionList {
     pub poster_background: Option<String>,
     /// The poster's label; `None` uses the list's name.
     pub poster_text: Option<String>,
-    /// Whether the provider's logo is drawn.
-    pub poster_logo: bool,
-    /// `custom` draws the uploaded logo instead; `None` follows
-    /// `poster_logo`.
-    pub poster_logo_source: Option<String>,
+    /// Which logo the poster draws.
+    pub poster_logo_source: LogoChoice,
 }
 
 /// What a collection poster shows.
@@ -392,6 +435,11 @@ pub struct PageDeletionDates {
 }
 
 /// The dates lifecycle rules will delete titles on, for countdown badges.
+///
+/// Every method is required: each answers a different question with its own
+/// narrow read, and none can be derived from another without reading more
+/// than it needs (dated titles from title dates alone would miss titles dated
+/// only by a season or an episode).
 #[async_trait]
 pub trait PosterOverlayDeletionDates: Send + Sync {
     /// The earliest date a rule will delete each of `title_ids` as a whole,
@@ -405,22 +453,11 @@ pub trait PosterOverlayDeletionDates: Send + Sync {
     /// [`Self::title_deletion_dates`] for one page, with the rows it was
     /// read from when the source has them, so the page's season and episode
     /// badges are planned without reading the dates again.
-    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates> {
-        Ok(PageDeletionDates {
-            titles: self.title_deletion_dates(title_ids).await?,
-            rows: None,
-        })
-    }
+    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates>;
 
     /// Of `title_ids`, those with any dated subject (the title, a season or
     /// an episode).
-    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
-        let read = self.page_deletion_dates(title_ids).await?;
-        Ok(match read.rows {
-            Some(rows) => rows.iter().map(|row| row.title_id.clone()).collect(),
-            None => read.titles.into_keys().collect(),
-        })
-    }
+    async fn dated_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>>;
 
     /// The titles with any dated subject (the title, a season or an
     /// episode), as `(rule set id, title id)` keyset-paged in that order. A
@@ -441,39 +478,19 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn save_settings(&self, settings: &PosterOverlaySettings) -> AppResult<()>;
 
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>>;
-    async fn set_library_config(
-        &self,
-        library_id: &str,
-        enabled: bool,
-        template_id: Option<&str>,
-    ) -> AppResult<()>;
+    /// Write a library's overlay settings in one transaction. Switching
+    /// posters or episodes off marks the library's rendered files for
+    /// housekeeping; switching them on clears the mark.
+    async fn set_library_config(&self, update: &PosterOverlayLibraryUpdate<'_>) -> AppResult<()>;
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>>;
     /// Every template as a list shows it, by name: its `svg` is left empty.
-    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
-        Ok(self
-            .list_templates()
-            .await?
-            .into_iter()
-            .map(|template| PosterOverlayTemplate {
-                svg: String::new(),
-                ..template
-            })
-            .collect())
-    }
+    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>>;
     /// The SVGs of the templates among `template_ids` that exist, by id.
     async fn get_template_svgs(
         &self,
         template_ids: &[String],
-    ) -> AppResult<HashMap<String, String>> {
-        Ok(self
-            .list_templates()
-            .await?
-            .into_iter()
-            .filter(|template| template_ids.contains(&template.id))
-            .map(|template| (template.id, template.svg))
-            .collect())
-    }
+    ) -> AppResult<HashMap<String, String>>;
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>>;
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()>;
     async fn delete_template(&self, template_id: &str) -> AppResult<bool>;
@@ -481,13 +498,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Everything the pipeline reads about each title, in a few statements
     /// for the whole list. A title that no longer exists is absent.
     async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>>;
-    async fn load_inputs(&self, title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
-        Ok(self
-            .load_inputs_many(&[title_id.to_string()])
-            .await?
-            .into_iter()
-            .next())
-    }
+    async fn load_inputs(&self, title_id: &str) -> AppResult<Option<PosterOverlayInputs>>;
     /// What putting season and episode badges back reads about each title:
     /// its library, whether overlays are on there, its facet and its TMDB,
     /// TVDB and IMDb ids. Every other field is left at its default. A title
@@ -495,9 +506,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn load_badge_inputs_many(
         &self,
         title_ids: &[String],
-    ) -> AppResult<Vec<PosterOverlayInputs>> {
-        self.load_inputs_many(title_ids).await
-    }
+    ) -> AppResult<Vec<PosterOverlayInputs>>;
     /// Titles in overlay-enabled libraries, keyset-paged by id, leaving out
     /// titles of `excluded_facets`.
     async fn list_enabled_title_ids(
@@ -524,22 +533,18 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// id, of `library_id` alone when given.
     async fn list_countdown_only_title_ids(
         &self,
-        _library_id: Option<&str>,
-        _after_title_id: Option<&str>,
-        _limit: usize,
-    ) -> AppResult<Vec<String>> {
-        Ok(Vec::new())
-    }
-    /// Titles of `library_id` with a pushed copy whose change key carries a
-    /// countdown stamp, keyset-paged by id.
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Titles of `library_id` with a pushed copy that shows a lifecycle
+    /// countdown, keyset-paged by id.
     async fn list_countdown_pushed_title_ids(
         &self,
-        _library_id: &str,
-        _after_title_id: Option<&str>,
-        _limit: usize,
-    ) -> AppResult<Vec<String>> {
-        Ok(Vec::new())
-    }
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
 
     /// Titles with a stored original that can stand behind a template
     /// preview: `title_id` alone when given and usable, otherwise up to
@@ -557,21 +562,22 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// `facet` when given. Each carries the URL its poster is served at.
     async fn preview_library_posters(
         &self,
-        _facet: Option<&str>,
-        _title_id: Option<&str>,
-        _limit: usize,
-    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
-        Ok(Vec::new())
-    }
+        facet: Option<&str>,
+        title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>>;
+
+    /// Ready episode masters that can stand behind an episode template
+    /// preview: `episode_id` alone when given and usable, otherwise up to
+    /// `limit` at random, limited to `facet` when given.
+    async fn preview_episode_masters(
+        &self,
+        facet: Option<&str>,
+        episode_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodePreviewMaster>>;
 
     async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>>;
-    async fn get_state(&self, title_id: &str) -> AppResult<Option<PosterOverlayState>> {
-        Ok(self
-            .get_states(&[title_id.to_string()])
-            .await?
-            .into_iter()
-            .next())
-    }
     /// Save every state, and point each title in `presented` at its overlay
     /// version, in one transaction. A state whose title was deleted in the
     /// meantime is skipped.
@@ -580,11 +586,163 @@ pub trait PosterOverlayRepository: Send + Sync {
         states: &[PosterOverlayState],
         presented: &[(String, String)],
     ) -> AppResult<()>;
-    async fn save_state(&self, state: &PosterOverlayState) -> AppResult<()> {
-        self.save_states(std::slice::from_ref(state), &[]).await
-    }
     async fn delete_states(&self, title_ids: &[String]) -> AppResult<()>;
+    /// Up to `limit` titles, after `after_title_id` in id order, whose
+    /// poster state carries the purge mark and whose master nothing needs
+    /// any more: their library has overlays off, no countdown is pushed from
+    /// the master, and no media server waits for it to be put back. A read
+    /// only.
+    async fn list_purgeable_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Delete the poster state of each of `title_ids` that is still
+    /// purgeable, in one transaction, and return the ids deleted. Their
+    /// files are removed only after this commits, and only for those ids.
+    async fn purge_marked_states(&self, title_ids: &[String]) -> AppResult<Vec<String>>;
+    /// Up to `limit` countdown titles, after `after_title_id` in id order,
+    /// carrying the purge mark in a library with overlays off and still
+    /// holding an overlay drawn before the library was turned off. A read
+    /// only.
+    async fn list_marked_countdown_overlays(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Clear the overlay fields of each of `title_ids` that still qualifies
+    /// for [`Self::list_marked_countdown_overlays`], in one transaction, and
+    /// return the ids cleared. The row stays; its copies are removed only
+    /// after this commits, and its master is kept.
+    async fn clear_marked_countdown_overlays(&self, title_ids: &[String])
+    -> AppResult<Vec<String>>;
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
+    /// Titles in one library, for the disk estimate: one `COUNT`.
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64>;
+    /// Episodes in one library that have at least one file linked, for the
+    /// disk estimate: one `COUNT`.
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64>;
+
+    /// Titles in libraries with episode overlays on, or in `library_id` only
+    /// when given, keyset-paged by id, leaving out titles of
+    /// `excluded_facets`.
+    async fn list_episode_master_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+        library_id: Option<&str>,
+    ) -> AppResult<Vec<String>>;
+    /// Up to `limit` failed masters whose retry is due by `now`, in the
+    /// order they fell due, keyset-paged after `after` (a retry time and
+    /// episode id). Each still qualifies as a candidate: its library has
+    /// episode overlays on, its facet is not in `excluded_facets`, and it
+    /// has at least one file and a stored still URL.
+    async fn list_due_episode_master_retries(
+        &self,
+        after: Option<&(DateTime<Utc>, String)>,
+        excluded_facets: &[String],
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterDueRetry>>;
+    /// Up to `limit` episodes of `title_ids` whose master is to be fetched:
+    /// each belongs to a library with episode overlays on and a facet not in
+    /// `excluded_facets`, has at least one file and a stored still URL, and has
+    /// either no master row or a failed one whose retry is due by `now`.
+    /// Ordered by title and episode id. A fetch recorded for a candidate
+    /// takes it out of the next read, so a caller reads again until a read
+    /// comes back short.
+    async fn list_episode_master_candidates(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterCandidate>>;
+    /// Record every fetch in one transaction. A fetch whose episode was
+    /// deleted in the meantime is skipped.
+    async fn save_episode_master_fetches(&self, fetches: &[EpisodeMasterFetch]) -> AppResult<()>;
+    /// The ready masters among `episode_ids` whose library has the episode
+    /// switch on, read by primary key. These are the masters to serve.
+    async fn ready_episode_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMasterServed>>;
+    /// Episode master counts of each library with the episode switch on
+    /// that has an episode with a file, counted in one statement. The
+    /// failure reason is left out.
+    async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>>;
+    /// How many failed masters carry each failure reason, per library with
+    /// the episode switch on: `(library id, reason, failures)`.
+    async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>>;
+    /// Remove the master rows of episodes of `title_ids` that have no file
+    /// linked, leaving out titles of `excluded_facets`. A file's role or
+    /// quality profile never matters. One read per chunk of titles; the
+    /// removal is one transaction, written only when the read found
+    /// something, and checks again that each episode still has no file.
+    /// Returns the rows the read found, as `(episode id, title id)`; one
+    /// whose episode gained a file before the removal keeps its row.
+    async fn remove_episode_masters_without_file(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// The master rows whose episode id equals one of `episode_ids` when
+    /// ASCII letter case is ignored, read in chunks through an index on the
+    /// lowered id, as `(episode id as stored, title id)`. An id without such
+    /// a row is left out; one id can match several rows.
+    async fn episode_master_titles_ignoring_case(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// The ready masters of episodes of `title_ids` whose overlay is
+    /// checked: each episode has at least one file, its library has the
+    /// episode switch on and its facet is not in `excluded_facets`.
+    async fn list_episode_overlay_candidates(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<EpisodeOverlayCandidate>>;
+    /// Up to `limit` title ids, after `after_title_id` in id order, of
+    /// `library_id` alone when given, with an episode overlay drawn in a
+    /// library whose episode switch is on and whose poster switch is off: a
+    /// pass over poster titles does not reach them.
+    async fn list_episode_overlay_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// The files linked to every episode of the series among `title_ids`,
+    /// by episode id, in one read and in file id order. Every
+    /// `file_episode_map` link counts, whatever its role or quality profile;
+    /// a file covering several episodes counts for each. Episodes without a
+    /// file are left out.
+    async fn load_episode_media_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>>;
+    /// Record every drawn overlay in one transaction, each only while its
+    /// master is still the ready one it was drawn from.
+    async fn save_episode_overlay_renders(&self, renders: &[EpisodeOverlayRender])
+    -> AppResult<()>;
+    /// Up to `limit` episode ids, after `after_episode_id` in id order, whose
+    /// master carries the purge mark while its library has the episode
+    /// switch off, and that no item on a connection with push on still shows
+    /// drawn on that master. A read only.
+    async fn list_purgeable_episode_masters(
+        &self,
+        after_episode_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Delete the master row of each of `episode_ids` that is still
+    /// purgeable, in one transaction, and return the rows deleted as
+    /// `(episode id, title id)`. Their files are removed only after this
+    /// commits, and only for those rows.
+    async fn purge_marked_episode_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
 
     /// Every connection with a stored push switch.
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>>;
@@ -619,16 +777,15 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// `(title_id, provider_item_id)`.
     async fn list_push_states_for_connection(
         &self,
-        _connection_id: &str,
-        _after: Option<(&str, &str)>,
-        _limit: usize,
-    ) -> AppResult<Vec<PosterPushState>> {
-        Ok(Vec::new())
-    }
+        connection_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>>;
 
     /// The output hash to serve for a title, only when a render exists and
-    /// its library has overlays enabled or the render is the countdown
-    /// alone.
+    /// its library has overlays enabled. A countdown drawn alone, for a
+    /// library with overlays off, is pushed to media servers but never
+    /// served: Scryer keeps serving its stored poster.
     async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>>;
 
     /// Point each title's presented poster URL, given as `(title id,
@@ -641,146 +798,84 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Every season and episode badge record of these titles.
     async fn list_item_states_for_titles(
         &self,
-        _title_ids: &[String],
-    ) -> AppResult<Vec<ItemArtworkState>> {
-        Ok(Vec::new())
-    }
+        title_ids: &[String],
+    ) -> AppResult<Vec<ItemArtworkState>>;
     /// Save these season and episode records and remove those keyed in
     /// `deleted`, as `(connection id, kind, entity id)`, in one transaction.
     async fn write_item_states(
         &self,
-        _saved: &[ItemArtworkState],
-        _deleted: &[(String, ItemArtworkKind, String)],
-    ) -> AppResult<()> {
-        Err(item_badges_unsupported())
-    }
+        saved: &[ItemArtworkState],
+        deleted: &[(String, ItemArtworkKind, String)],
+    ) -> AppResult<()>;
     /// Titles with season or episode badge records, keyset-paged by id, of
     /// `library_id` alone when given.
     async fn list_item_state_title_ids(
         &self,
-        _library_id: Option<&str>,
-        _after_title_id: Option<&str>,
-        _limit: usize,
-    ) -> AppResult<Vec<String>> {
-        Ok(Vec::new())
-    }
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
     /// Season and episode badge records on one connection, keyset-paged by
     /// `(kind, entity id)`.
     async fn list_item_states_for_connection(
         &self,
-        _connection_id: &str,
-        _after: Option<(ItemArtworkKind, &str)>,
-        _limit: usize,
-    ) -> AppResult<Vec<ItemArtworkState>> {
-        Ok(Vec::new())
-    }
+        connection_id: &str,
+        after: Option<(ItemArtworkKind, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<ItemArtworkState>>;
     /// Season and episode badge totals, one row per connection and kind that
     /// has records.
-    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
-        Ok(Vec::new())
-    }
+    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>>;
 
     /// Lists with a Plex collection setting, switched on or off.
-    async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
-        Ok(Vec::new())
-    }
-    async fn set_plex_collection_list(
-        &self,
-        _subscription_id: &str,
-        _enabled: bool,
-    ) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
-    /// Every item Scryer put in a list's collection, on every server.
-    async fn list_plex_collection_members(&self) -> AppResult<Vec<PlexCollectionMember>> {
-        Ok(Vec::new())
-    }
-    /// [`Self::list_plex_collection_members`] narrowed to these servers, in
-    /// the same order.
+    async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>>;
+    async fn set_plex_collection_list(&self, subscription_id: &str, enabled: bool)
+    -> AppResult<()>;
+    /// Every item Scryer put in a list's collection on these servers, by
+    /// server, list and item.
     async fn list_plex_collection_members_for_connections(
         &self,
         connection_ids: &[String],
-    ) -> AppResult<Vec<PlexCollectionMember>> {
-        let wanted = connection_ids
-            .iter()
-            .collect::<std::collections::HashSet<_>>();
-        let mut members = self.list_plex_collection_members().await?;
-        members.retain(|member| wanted.contains(&member.connection_id));
-        Ok(members)
-    }
+    ) -> AppResult<Vec<PlexCollectionMember>>;
     /// Counts and first error of each of these lists' collection items. A
     /// list with no items is absent.
     async fn plex_collection_member_summaries(
         &self,
         subscription_ids: &[String],
-    ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>> {
-        let wanted = subscription_ids
-            .iter()
-            .collect::<std::collections::HashSet<_>>();
-        let members = self.list_plex_collection_members().await?;
-        Ok(PlexCollectionMemberSummary::of_members(
-            members
-                .iter()
-                .filter(|member| wanted.contains(&member.subscription_id)),
-        ))
-    }
+    ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>>;
     /// Save these members and remove those keyed in `deleted`, as
     /// `(connection id, subscription id, provider item id)`, in one
     /// transaction.
     async fn write_plex_collection_members(
         &self,
-        _saved: &[PlexCollectionMember],
-        _deleted: &[(String, String, String)],
-    ) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
+        saved: &[PlexCollectionMember],
+        deleted: &[(String, String, String)],
+    ) -> AppResult<()>;
     async fn set_plex_collection_poster(
         &self,
-        _subscription_id: &str,
-        _enabled: bool,
-        _background: Option<&str>,
-        _text: Option<&str>,
-        _logo: bool,
-        _logo_source: Option<&str>,
-    ) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
+        subscription_id: &str,
+        enabled: bool,
+        background: Option<&str>,
+        text: Option<&str>,
+        logo: LogoChoice,
+    ) -> AppResult<()>;
     async fn set_plex_collection_list_position(
         &self,
-        _subscription_id: &str,
-        _position: Option<i64>,
-    ) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
+        subscription_id: &str,
+        position: Option<i64>,
+    ) -> AppResult<()>;
     /// Each provider's block of sort numbers, as `(provider, slot)`.
-    async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
-        Ok(Vec::new())
-    }
+    async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>>;
     /// Replace every provider's block at once, so two can trade places.
-    async fn replace_plex_collection_slots(&self, _slots: &[(String, i64)]) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
-    async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
-        Ok(Vec::new())
-    }
-    async fn save_plex_collection_title(&self, _title: &PlexCollectionTitle) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
+    async fn replace_plex_collection_slots(&self, slots: &[(String, i64)]) -> AppResult<()>;
+    async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>>;
+    async fn save_plex_collection_title(&self, title: &PlexCollectionTitle) -> AppResult<()>;
     async fn delete_plex_collection_title(
         &self,
-        _connection_id: &str,
-        _subscription_id: &str,
-        _section_id: &str,
-    ) -> AppResult<()> {
-        Err(plex_collections_unsupported())
-    }
-}
-
-fn item_badges_unsupported() -> crate::AppError {
-    crate::AppError::validation_refused(
-        super::reasons::UNAVAILABLE,
-        "season and episode badges are not available here",
-    )
+        connection_id: &str,
+        subscription_id: &str,
+        section_id: &str,
+    ) -> AppResult<()>;
 }
 
 fn plex_collections_unsupported() -> crate::AppError {
@@ -841,8 +936,7 @@ pub struct PosterOverlayRenderRequest {
 
 #[derive(Clone, Debug)]
 pub struct PosterOverlayRendered {
-    /// AVIF bytes for every variant the UI serves; empty when AVIF is off,
-    /// and the plain poster is served instead.
+    /// AVIF bytes for every variant the UI serves.
     pub variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     /// Identity of the composed poster's pixels.
     pub output_hash: String,
@@ -878,12 +972,15 @@ pub enum PushComposeSource {
 }
 
 /// A pushed title poster: `template_svg` drawn with `values`, which carry
-/// the countdown when the title has one. The built-in countdown is added
-/// when the template does not draw the lifecycle fields itself.
+/// the countdown when the title has one. `countdown_svg` is added when the
+/// template does not draw the lifecycle fields itself.
 #[derive(Clone, Debug)]
 pub struct PushComposeRequest {
     pub source: PushComposeSource,
     pub template_svg: String,
+    /// The countdown template the overlay settings choose, as the pass
+    /// resolved it.
+    pub countdown_svg: Arc<str>,
     pub values: std::collections::BTreeMap<&'static str, String>,
 }
 
@@ -898,16 +995,32 @@ pub struct PosterOverlayPreviewPoster {
     pub poster_url: Option<String>,
 }
 
+/// An episode whose stored master an episode template preview is drawn on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodePreviewMaster {
+    pub episode_id: String,
+    pub title_id: String,
+    /// The series' name, then the episode's number and title where known.
+    pub name: String,
+}
+
 /// A template rendered on a sample poster for the editor. Nothing is
 /// written: the result goes straight back to the caller.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayPreviewRequest {
-    /// Poster to draw on; a neutral placeholder when absent.
+    /// Poster or episode image to draw on; a neutral placeholder when
+    /// absent.
     pub background: Option<Vec<u8>>,
-    /// Draw the template alone on a transparent PNG, ignoring `background`.
+    /// Draw the template alone on a transparent WebP, ignoring `background`.
     pub layer_only: bool,
     pub template_svg: String,
+    /// The countdown drawn over a dated template that shows no lifecycle
+    /// field itself: the one the overlay settings choose for a poster
+    /// template, the built-in landscape one for an episode template.
+    pub countdown_svg: Arc<str>,
     pub values: std::collections::BTreeMap<&'static str, String>,
+    /// Portrait for a poster template, landscape for an episode template.
+    pub shape: OverlayTemplateShape,
 }
 
 /// A Plex item's poster, as the push reads it.
@@ -1067,7 +1180,7 @@ pub trait PosterOverlayPlexClient: Send + Sync {
         connection: &scryer_domain::MediaServerConnection,
         item: &PlexPosterItem,
     ) -> AppResult<Option<Vec<u8>>>;
-    /// Upload `image` (JPEG, PNG, WebP or AVIF) as the item's poster and
+    /// Upload `image` (WebP or PNG) as the item's poster and
     /// make sure Plex shows it, returning the item as read back. A refusal
     /// of the image type is `OVERLAY_PUSH_FORMAT_UNSUPPORTED`.
     async fn upload_poster(
@@ -1156,9 +1269,19 @@ pub trait PosterOverlayPlexClient: Send + Sync {
 pub trait PosterOverlayEngine: Send + Sync {
     /// Download the poster to use as a pristine original.
     async fn fetch_source(&self, source_url: &str) -> AppResult<Vec<u8>>;
+    /// The title's poster master: the original as AVIF, no larger than the
+    /// portrait push bounds. Everything Scryer draws for the title starts
+    /// from it.
     async fn read_original(&self, title_id: &str) -> AppResult<Option<Vec<u8>>>;
-    /// Atomically replaces any previous original. Returns its path.
-    async fn store_original(&self, title_id: &str, bytes: Vec<u8>) -> AppResult<String>;
+    /// CPU work on the artwork pool: make the master from a fetched poster
+    /// and atomically replace any previous one. The fetched bytes are not
+    /// kept.
+    async fn store_original(&self, title_id: &str, fetched: Vec<u8>) -> AppResult<StoredOriginal>;
+    /// CPU work on the artwork pool: a master as the plain poster a server
+    /// gets back, fitted within the portrait push bounds and encoded as
+    /// `format` without the marker. Never written to disk.
+    async fn encode_original(&self, master: Vec<u8>, format: PushImageFormat)
+    -> AppResult<Vec<u8>>;
     /// CPU work on the artwork pool: the composed poster and the AVIF
     /// copies the UI serves.
     async fn render(&self, request: PosterOverlayRenderRequest)
@@ -1174,10 +1297,11 @@ pub trait PosterOverlayEngine: Send + Sync {
         format: PushImageFormat,
         change_key: &str,
     ) -> AppResult<Vec<u8>>;
+    /// Write the rendered variants, taking them so no copy is made.
     async fn write_outputs(
         &self,
         title_id: &str,
-        rendered: &PosterOverlayRendered,
+        variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()>;
     async fn read_output(
         &self,
@@ -1186,152 +1310,109 @@ pub trait PosterOverlayEngine: Send + Sync {
     ) -> AppResult<Option<Vec<u8>>>;
     /// Removes the title's rendered outputs. Originals are kept.
     async fn remove_outputs(&self, title_id: &str) -> AppResult<()>;
+    /// Removes the title's poster master and any half-written copy of it.
+    /// A master already gone is not an error.
+    async fn remove_master(&self, title_id: &str) -> AppResult<()>;
     /// True when the bytes are a poster this engine produced.
     fn has_marker(&self, bytes: &[u8]) -> bool;
-    /// CPU work on the artwork pool. Returns a JPEG without the overlay
-    /// marker, sized for the editor; it is never stored.
+    /// CPU work off the artwork pool, for a request. Returns a lossy WebP
+    /// without the overlay marker, sized for the editor, or with
+    /// `layer_only` a transparent lossy WebP of the template alone; it is
+    /// never stored.
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>>;
+    /// CPU work off the artwork pool, for a request: a stored episode image
+    /// fitted to the landscape editor preview as a lossy WebP, for the
+    /// browser to show under the template layer. Never stored.
+    async fn render_preview_still(&self, still: Vec<u8>) -> AppResult<Vec<u8>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.
-    async fn store_collection_logo(
-        &self,
-        _subscription_id: &str,
-        _bytes: Vec<u8>,
-    ) -> AppResult<()> {
-        Err(crate::AppError::validation_refused(
-            super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
-            "collection logos are not available here",
-        ))
-    }
+    async fn store_collection_logo(&self, subscription_id: &str, bytes: Vec<u8>) -> AppResult<()>;
     /// The list's uploaded logo as PNG, if it has one.
-    async fn read_collection_logo(&self, _subscription_id: &str) -> AppResult<Option<Vec<u8>>> {
-        Ok(None)
-    }
+    async fn read_collection_logo(&self, subscription_id: &str) -> AppResult<Option<Vec<u8>>>;
     /// The lists that have an uploaded logo, from one listing of the logo
     /// folder; no logo is read.
-    async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>> {
-        Ok(std::collections::HashSet::new())
-    }
+    async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>>;
     /// CPU work on the artwork pool: a collection poster encoded as
     /// `format`.
     async fn render_collection_poster(
         &self,
-        _request: CollectionPosterRequest,
-        _format: PushImageFormat,
-    ) -> AppResult<Vec<u8>> {
-        Err(crate::AppError::validation_refused(
-            super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
-            "collection posters are not available here",
-        ))
-    }
+        request: CollectionPosterRequest,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>>;
     /// The captured original of a season or episode image, if kept.
     async fn read_item_original(
         &self,
-        _connection_id: &str,
-        _kind: ItemArtworkKind,
-        _entity_id: &str,
-    ) -> AppResult<Option<Vec<u8>>> {
-        Ok(None)
-    }
-    /// The poster an earlier build kept from a server for a title's item
-    /// before Scryer's first upload there, if its file is still on disk.
-    /// Nothing writes these any more.
-    async fn read_server_poster(
-        &self,
-        _connection_id: &str,
-        _title_id: &str,
-        _item_id: &str,
-    ) -> AppResult<Option<Vec<u8>>> {
-        Ok(None)
-    }
-    /// Remove a poster an earlier build kept from a server, and the
-    /// directories that leaves empty. Nothing else is touched.
-    async fn remove_server_poster(
-        &self,
-        _connection_id: &str,
-        _title_id: &str,
-        _item_id: &str,
-    ) -> AppResult<()> {
-        Err(item_badges_unsupported())
-    }
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+    ) -> AppResult<Option<Vec<u8>>>;
     /// Atomically write the captured original of a season or episode image,
     /// replacing any earlier one. Bytes that carry Scryer's marker are
     /// refused.
     async fn store_item_original(
         &self,
-        _connection_id: &str,
-        _kind: ItemArtworkKind,
-        _entity_id: &str,
-        _bytes: Vec<u8>,
-    ) -> AppResult<()> {
-        Err(item_badges_unsupported())
-    }
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+        bytes: Vec<u8>,
+    ) -> AppResult<()>;
     /// Remove the captured original of a season or episode image, a file
     /// [`Self::store_item_original`] wrote, and the directories that leaves
     /// empty. Nothing else is touched.
     async fn remove_item_original(
         &self,
-        _connection_id: &str,
-        _kind: ItemArtworkKind,
-        _entity_id: &str,
-    ) -> AppResult<()> {
-        Err(item_badges_unsupported())
-    }
+        connection_id: &str,
+        kind: ItemArtworkKind,
+        entity_id: &str,
+    ) -> AppResult<()>;
     /// Once a connection is deleted, remove every image captured from its
-    /// server: its directories under `overlays/server-posters` and
-    /// `overlays/item-originals`. A symlink in their place is removed, never
-    /// followed. Nothing else is touched.
-    async fn remove_connection_captures(&self, _connection_id: &str) -> AppResult<()> {
-        Ok(())
-    }
+    /// server: its directory under `overlays/item-originals`. A symlink in
+    /// its place is removed, never followed. Nothing else is touched.
+    async fn remove_connection_captures(&self, connection_id: &str) -> AppResult<()>;
     /// CPU work on the artwork pool: the countdown badge alone drawn over a
     /// captured season or episode image, fitted within `shape` and encoded
     /// as `format` with the marker. Never written to disk.
     async fn render_item_badge(
         &self,
-        _request: ItemBadgeRenderRequest,
-        _format: PushImageFormat,
-    ) -> AppResult<Vec<u8>> {
-        Err(item_badges_unsupported())
-    }
+        request: ItemBadgeRenderRequest,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>>;
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
     /// A built-in deletion countdown on its own.
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str;
-    /// The deletion countdown drawn on its own over the pushed poster of a
-    /// title whose library has overlays off, over a template that draws no
-    /// lifecycle field, and on season badges: the template the overlay
-    /// settings choose, or the built-in one.
-    fn countdown_template(&self) -> Arc<str>;
-    /// Draw `svg` as the countdown from now on; `None` restores the built-in
-    /// one.
-    fn set_countdown_template(&self, svg: Option<&str>);
+    /// The deletion countdown episode title cards get, one line that reads
+    /// on a small card. Portrait images get the countdown the overlay
+    /// settings choose.
+    fn landscape_countdown_template(&self) -> &'static str;
     /// CPU work off the artwork pool, for a request: a dated title poster as
     /// Scryer shows it, which is the pushed copy made `variant`'s width.
     /// Never written to disk.
     async fn render_dated_poster(
         &self,
-        _request: PushComposeRequest,
-        _variant: PosterOverlayVariant,
-    ) -> AppResult<PosterOverlayLayerImage> {
-        Err(crate::AppError::Repository(
-            "dated posters are not supported".into(),
-        ))
-    }
-    /// CPU work off the artwork pool, for a request: the countdown a badge
-    /// of `shape` gets, alone on a transparent PNG for an image of `width`
-    /// x `height`. Never written to disk.
+        request: PushComposeRequest,
+        variant: PosterOverlayVariant,
+    ) -> AppResult<PosterOverlayLayerImage>;
+    /// CPU work off the artwork pool, for a request: `countdown_svg`, the
+    /// countdown a badge of `shape` gets, alone on a transparent PNG for an
+    /// image of `width` x `height`. Never written to disk.
     async fn render_countdown_layer(
         &self,
-        _countdown: OverlayCountdown,
-        _shape: PushShape,
-        _width: u32,
-        _height: u32,
-    ) -> AppResult<PosterOverlayLayerImage> {
-        Err(crate::AppError::Repository(
-            "countdown layers are not supported".into(),
-        ))
-    }
+        countdown: OverlayCountdown,
+        shape: PushShape,
+        width: u32,
+        height: u32,
+        countdown_svg: Arc<str>,
+    ) -> AppResult<PosterOverlayLayerImage>;
+}
+
+/// A title's poster master as stored.
+#[derive(Clone, Debug)]
+pub struct StoredOriginal {
+    /// Where the master is kept.
+    pub path: String,
+    /// The master's bytes.
+    pub master: Vec<u8>,
 }
 
 /// An image drawn for one request.
@@ -1341,12 +1422,36 @@ pub struct PosterOverlayLayerImage {
     pub content_type: &'static str,
 }
 
-/// A countdown badge to draw over a season or episode image.
+/// A countdown badge to draw over a season or episode image. With no
+/// countdown the image is only fitted and encoded for the push, as an episode
+/// overlay or plain master is.
 #[derive(Clone, Debug)]
 pub struct ItemBadgeRenderRequest {
     pub original: Vec<u8>,
-    pub countdown: OverlayCountdown,
+    /// Drawn over `original` before the countdown: the episode template
+    /// with the episode's badge fields, for a dated episode drawn from its
+    /// plain master in one pass.
+    pub template: Option<ItemBadgeTemplate>,
+    pub countdown: Option<ItemBadgeCountdown>,
     pub shape: PushShape,
-    /// Written into the copy's metadata marker.
-    pub input_hash: String,
+    /// Written into the copy's metadata marker; `None` leaves the marker
+    /// out, as for a plain episode master put back on a server.
+    pub input_hash: Option<String>,
+}
+
+/// A badge's countdown and the template it is drawn with: the one the
+/// overlay settings choose on a portrait image, the built-in landscape one
+/// on an episode title card. Drawn only where the episode template shows no
+/// lifecycle field itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemBadgeCountdown {
+    pub countdown: OverlayCountdown,
+    pub template: Arc<str>,
+}
+
+/// The episode template and the badge fields it is drawn with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemBadgeTemplate {
+    pub svg: Arc<str>,
+    pub fields: OverlayFields,
 }

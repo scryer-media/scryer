@@ -1163,6 +1163,12 @@ impl AppUseCase {
             self.refresh_navigation_badge_library_facts().await;
             self.refresh_download_client_category_admission_best_effort()
                 .await;
+            // The library's overlay switches went with it.
+            if let Some(overlays) = self.poster_overlays()
+                && let Err(error) = overlays.refresh_enabled_flag().await
+            {
+                tracing::warn!(%error, "failed to re-read overlay switches after a library delete");
+            }
             // The delete drops this library from every delay profile scope and
             // disables a profile left with none, so the settings page reloads.
             let _ = self.runtime.events.settings_changed_broadcast.send(vec![

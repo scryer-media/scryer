@@ -832,19 +832,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
     // Poster overlays add the settings overview, template validation, the
-    // editor's live template preview and `posterOverlayPass`, Plex collections
+    // editor's live template preview and `overlayPass`, Plex collections
     // from lists add `plexCollectionLists`, and their posters
     // `previewPlexCollectionPoster`: 211->217.
-    assert!(query_field_names.contains(&"previewPosterOverlayTemplate"));
-    assert!(query_field_names.contains(&"posterOverlayPass"));
+    assert!(query_field_names.contains(&"previewOverlayTemplate"));
+    assert!(query_field_names.contains(&"overlayPass"));
     assert!(query_field_names.contains(&"plexCollectionLists"));
     assert!(query_field_names.contains(&"previewPlexCollectionPoster"));
     // Each media-server connection has its own push switch, listed through
     // `posterPushTargets`: 217->218.
     assert!(query_field_names.contains(&"posterPushTargets"));
     // The template list carries names only; one template is read whole
-    // through `posterOverlayTemplate`: 218->219.
-    assert!(query_field_names.contains(&"posterOverlayTemplate"));
+    // through `overlayTemplate`: 218->219.
+    assert!(query_field_names.contains(&"overlayTemplate"));
     // Catalog filter pickers list stored values through
     // `titleCatalogValueOptions`, and saved filters are read through
     // `mySavedFilters`, and the quality profile filter lists its choices
@@ -889,8 +889,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
+    // Poster overlay settings read their disk estimate through
+    // `overlayDiskEstimate` and episode still progress through
+    // `overlayEpisodeMasters`: 226->228.
+    assert!(query_field_names.contains(&"overlayDiskEstimate"));
+    assert!(query_field_names.contains(&"overlayEpisodeMasters"));
+    // The overlay settings and collection posters read the server's input
+    // limits through `overlayLimits`: 228->229.
+    assert!(query_field_names.contains(&"overlayLimits"));
+    // Merged with release 0.23.4: its three overlay queries on top of the
+    // transcode queries, 238 + 3 = 241.
     assert_eq!(
-        query_field_count, 238,
+        query_field_count, 241,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1116,6 +1126,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Transcode jobs and their executors add releasing a parked job,
     // queueing and cancelling a job, setting storage mappings, and creating,
     // updating, turning on or off, probing and removing an SSH host: 349->358.
+    // Setting an executor's CPU threads adds `setTranscodeExecutorThreads`:
+    // 358->359.
     for name in [
         "releaseTranscodeWorkerParkedJob",
         "queueTranscodeJob",
@@ -1126,6 +1138,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "setTranscodeSshHostEnabled",
         "probeTranscodeSshHost",
         "removeTranscodeSshHost",
+        "setTranscodeExecutorThreads",
     ] {
         assert!(
             mutation_field_names.contains(&name),
@@ -1133,7 +1146,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 358,
+        mutation_field_count, 359,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1834,9 +1847,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // template save, preview); Plex collections from lists add their list
     // payload; their posters add the design input and the preview payload:
     // public types 1098->1115, OBJECT 593->605, INPUT_OBJECT 263->268.
-    assert!(public_type_names.contains(&"PosterOverlayTemplatePreview"));
-    assert!(public_type_names.contains(&"PreviewPosterOverlayTemplateInput"));
-    assert!(public_type_names.contains(&"PosterOverlayPass"));
+    assert!(public_type_names.contains(&"OverlayTemplatePreview"));
+    assert!(public_type_names.contains(&"PreviewOverlayTemplateInput"));
+    assert!(public_type_names.contains(&"OverlayPass"));
     assert!(public_type_names.contains(&"PlexCollectionList"));
     assert!(public_type_names.contains(&"PlexCollectionPosterInput"));
     assert!(public_type_names.contains(&"PlexCollectionPosterPreview"));
@@ -1915,15 +1928,39 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Episode overlays add OverlayDiskEstimate, OverlayDiskUsage
+    // and OverlayEpisodeMasters: 1175->1178.
+    for name in [
+        "OverlayDiskEstimate",
+        "OverlayDiskUsage",
+        "OverlayEpisodeMasters",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Episode templates add OverlayTemplateShape: 1178->1179.
+    assert!(
+        public_type_names.contains(&"OverlayTemplateShape"),
+        "missing type OverlayTemplateShape"
+    );
+    // Overlay input limits add OverlayLimits: 1179->1180.
+    assert!(
+        public_type_names.contains(&"OverlayLimits"),
+        "missing type OverlayLimits"
+    );
     // Run controls, typed run progress, run history paging and background
     // services add four objects, two inputs and three enums: 1223->1232.
     // Transcode jobs and their executors add 21 objects, two inputs and 15
     // enums (listed with the OBJECT, INPUT_OBJECT and ENUM counts below):
     // 1232->1270. An SSH host's source forward condition replaces the
     // probe's forward check enum: one object in, one enum out, still 1270.
+    // Merged with release 0.23.4: its five overlay types (1175->1180) on
+    // top of the transcode branch's 1270: 1270 + 5 = 1275. Executor CPU
+    // threads add TranscodeExecutorThreads, TranscodeExecutorThreadsInput and
+    // TranscodeThreadsModeValue, and a rule's output choice adds
+    // RuleBuilderOutputChoice: 1275 + 4 = 1279.
     assert_eq!(
         public_types.len(),
-        1270,
+        1279,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2004,7 +2041,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 663);
+    // Episode overlays add three objects: 622->625 on release 0.23.4, and
+    // overlay input limits add one: 625->626. Merged: 663 + 4 = 667.
+    // TranscodeExecutorThreads and RuleBuilderOutputChoice: 667 + 2 = 669.
+    assert_eq!(kind_count("OBJECT"), 669);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2027,7 +2067,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("INPUT_OBJECT"), 302);
+    // TranscodeExecutorThreadsInput: 302->303.
+    assert!(public_type_names.contains(&"TranscodeExecutorThreadsInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 303);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2069,7 +2111,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("ENUM"), 293);
+    // OverlayTemplateShape: 251->252 on release 0.23.4. Merged: 293 + 1 =
+    // 294. TranscodeThreadsModeValue: 294->295.
+    assert!(public_type_names.contains(&"TranscodeThreadsModeValue"));
+    assert_eq!(kind_count("ENUM"), 295);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

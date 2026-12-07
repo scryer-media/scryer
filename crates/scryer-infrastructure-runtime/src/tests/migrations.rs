@@ -8346,17 +8346,17 @@ fn migration_0383_is_registered_for_sqlite_and_postgres() {
 }
 
 #[tokio::test]
-async fn migration_0390_media_file_sources_follow_their_media_file() {
+async fn migration_0402_media_file_sources_follow_their_media_file() {
     let directory = tempfile::tempdir().expect("synthetic schema fixture");
-    let db = directory.path().join("media-file-sources-0390.db");
+    let db = directory.path().join("media-file-sources-0402.db");
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
         .await
         .expect("migration test database should open");
-    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(389), true)
+    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(401), true)
         .await
-        .expect("0389 fixture schema should install");
+        .expect("0401 fixture schema should install");
     // The media file stands alone; only the source's own key is under test.
     sqlx::query("PRAGMA foreign_keys = OFF")
         .execute(&pool)
@@ -8371,11 +8371,11 @@ async fn migration_0390_media_file_sources_follow_their_media_file() {
     .await
     .expect("seed a media file");
     sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0390_media_file_sources.sql"
+        "../../../scryer/src/db/migrations/0402_media_file_sources.sql"
     ))
     .execute(&pool)
     .await
-    .expect("0390 should apply");
+    .expect("0402 should apply");
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&pool)
         .await
@@ -8419,7 +8419,7 @@ async fn migration_0390_media_file_sources_follow_their_media_file() {
 }
 
 #[test]
-fn migration_0390_is_registered_for_sqlite_and_postgres() {
+fn migration_0402_is_registered_for_sqlite_and_postgres() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo_root = manifest_dir
         .parent()
@@ -8429,8 +8429,8 @@ fn migration_0390_is_registered_for_sqlite_and_postgres() {
         std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
             .expect("migration manifest should load");
     for file in [
-        "migrations/0390_media_file_sources.sql",
-        "postgres/migrations/0390_media_file_sources.sql",
+        "migrations/0402_media_file_sources.sql",
+        "postgres/migrations/0402_media_file_sources.sql",
     ] {
         assert!(
             manifest.contains(&format!("file = \"{file}\"")),

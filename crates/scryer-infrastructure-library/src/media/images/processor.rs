@@ -1,36 +1,30 @@
-use std::io::Cursor;
+use std::cell::Cell;
 use std::sync::Arc;
 
-use super::{normalize_title_image_source_url, title_image_blob_digest};
+use super::normalize_title_image_source_url;
+use super::{MAX_SOURCE_BYTES, encode_policy, pixels};
 use async_trait::async_trait;
-use fast_image_resize as fir;
-use image::codecs::avif::AvifEncoder;
-use image::{DynamicImage, ImageBuffer, ImageEncoder, ImageFormat, Rgba, RgbaImage};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
+use scryer_application::host_tier::{HostTier, host_tier};
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
-    TitleImageVariantRecord, TitleImageVariantSpec,
+    TitleImageVariantSpec,
 };
+use scryer_image_processing::jpeg::ProgressiveRows;
+use scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
     no_redirect_reqwest_client,
 };
 
-const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
-/// Most pixels source artwork may have on any host. Provider artwork tops out
-/// around 3840x2160; this leaves an order of magnitude more.
-const MAX_SOURCE_PIXELS: u64 = 100_000_000;
 /// Fewest pixels the memory-scaled limit goes down to: about 64 MiB of RGBA,
 /// still twice the largest provider artwork.
 const MIN_SOURCE_PIXELS: u64 = 16_000_000;
-/// Bytes per source pixel one image holds at its peak: its RGBA copy (4) and
-/// the premultiplied linear-light copy the resize reads (16).
+/// Bytes per source pixel budgeted for one image at its peak.
 const PEAK_BYTES_PER_SOURCE_PIXEL: u64 = 20;
 /// One image may use this fraction of the memory available to Scryer, so the
 /// four artwork workers together stay within a quarter of it.
 const MEMORY_DIVISOR_PER_IMAGE: u64 = 16;
-/// The largest decoded sample an accepted format produces: 16-bit RGBA PNG.
-const MAX_DECODED_BYTES_PER_PIXEL: u64 = 8;
 
 /// Most pixels source artwork may have, scaled to the memory available to
 /// Scryer: never above [`MAX_SOURCE_PIXELS`], never below
@@ -43,7 +37,7 @@ fn source_pixel_limit_for_memory(memory_bytes: Option<u64>) -> u64 {
 }
 
 /// [`source_pixel_limit_for_memory`] for this host, read once per process.
-fn source_pixel_limit() -> u64 {
+pub(crate) fn source_pixel_limit() -> u64 {
     static LIMIT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *LIMIT.get_or_init(|| {
         let memory_bytes = scryer_application::host_memory::memory_available_to_process_bytes();
@@ -56,19 +50,52 @@ fn source_pixel_limit() -> u64 {
         limit
     })
 }
-const AVIF_SPEED: u8 = 4;
-const AVIF_QUALITY: u8 = 85;
-const PROXY_AVIF_SPEED: u8 = 10;
-const PROXY_AVIF_QUALITY: u8 = 60;
+
+/// How title artwork and cached JPEGs decode a progressive JPEG's rows on a
+/// host of `tier`: banded on a small host, for the least memory; with whole
+/// planes on a standard host, the faster decode.
+fn progressive_rows_for(tier: HostTier) -> ProgressiveRows {
+    match tier {
+        HostTier::Small => ProgressiveRows::Banded,
+        HostTier::Standard => ProgressiveRows::WholePlanes,
+    }
+}
+
+/// [`progressive_rows_for`] this host's tier.
+pub(crate) fn progressive_rows() -> ProgressiveRows {
+    progressive_rows_for(host_tier())
+}
+
 /// Thread name prefix of the artwork workers; short enough that the index
 /// survives the 15-byte thread name limit some platforms impose.
-const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
+pub(crate) const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
-fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
-    if !matches!(workers, 2 | 4) {
+thread_local! {
+    /// Set on each artwork worker as it starts, and on no other thread.
+    static ARTWORK_WORKER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Refuses work that must run on an artwork worker when the calling
+/// thread is not one. AVIF encodes go through this, so rav1e's nested work
+/// always lands on the artwork pool and peak memory stays within its
+/// workers.
+pub(crate) fn require_artwork_worker() -> AppResult<()> {
+    if ARTWORK_WORKER.with(Cell::get) {
+        Ok(())
+    } else {
+        Err(AppError::Repository(
+            "AVIF encoding requires an artwork worker".into(),
+        ))
+    }
+}
+
+/// A pool of `workers` artwork workers at background priority. Only these
+/// threads pass [`require_artwork_worker`].
+pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
+    if !(1..=4).contains(&workers) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_ARTWORK_WORKER_COUNT_INVALID,
-            "artwork worker count must be two or four",
+            "artwork worker count must be between one and four",
         ));
     }
     let (ready, results) = std::sync::mpsc::channel();
@@ -76,6 +103,7 @@ fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
         .num_threads(workers)
         .thread_name(|index| format!("{ARTWORK_THREAD_PREFIX}{index}"))
         .start_handler(move |index| {
+            ARTWORK_WORKER.with(|worker| worker.set(true));
             let result = scryer_application::background_worker_priority();
             match &result {
                 Ok(()) => tracing::debug!(index, "artwork worker priority initialized"),
@@ -103,34 +131,42 @@ fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
 pub struct HttpTitleImageProcessor {
     outbound_http: OutboundHttpClient,
     max_source_bytes: usize,
-    avif_enabled: bool,
-    encoding_pool: Arc<tokio::sync::RwLock<Option<Arc<rayon::ThreadPool>>>>,
+    /// How many artwork workers the pool has, fixed when the processor is
+    /// made.
+    workers: usize,
+    /// The one artwork pool, started with [`Self::workers`] on first use.
+    encoding_pool: Arc<tokio::sync::OnceCell<rayon::ThreadPool>>,
 }
 
 impl HttpTitleImageProcessor {
+    /// A processor whose pool has the host tier's artwork workers: one on
+    /// a small host, four on a standard one.
     pub fn new() -> Self {
+        Self::with_workers(host_tier().artwork_workers())
+    }
+
+    fn with_workers(workers: usize) -> Self {
         Self {
             outbound_http: OutboundHttpClient::new(
                 no_redirect_reqwest_client(),
                 RateLimitRegistry::new(),
             ),
             max_source_bytes: MAX_SOURCE_BYTES,
-            avif_enabled: true,
-            encoding_pool: Arc::new(tokio::sync::RwLock::new(None)),
+            workers,
+            encoding_pool: Arc::new(tokio::sync::OnceCell::new()),
         }
     }
 
+    /// A processor with a two-worker pool.
     #[cfg(test)]
-    pub fn new_for_tests(avif_enabled: bool) -> Self {
-        Self {
-            outbound_http: OutboundHttpClient::new(
-                no_redirect_reqwest_client(),
-                RateLimitRegistry::new(),
-            ),
-            max_source_bytes: MAX_SOURCE_BYTES,
-            avif_enabled,
-            encoding_pool: Arc::new(tokio::sync::RwLock::new(None)),
-        }
+    pub fn new_for_tests() -> Self {
+        Self::with_workers(2)
+    }
+
+    /// How many artwork workers the pool has.
+    #[cfg(test)]
+    pub(crate) fn workers(&self) -> usize {
+        self.workers
     }
 
     pub(crate) async fn fetch_source(
@@ -246,41 +282,30 @@ impl HttpTitleImageProcessor {
         SHARED.get_or_init(Self::new).clone()
     }
 
-    /// Whether AVIF variants are built. When off, no variants are stored
-    /// and the source is what gets served.
-    pub fn avif_enabled(&self) -> bool {
-        self.avif_enabled
+    /// The artwork pool, started with [`Self::workers`] the first time any
+    /// clone of this processor asks for it.
+    async fn pool(&self) -> AppResult<&rayon::ThreadPool> {
+        let workers = self.workers;
+        self.encoding_pool
+            .get_or_try_init(|| async move {
+                tokio::task::spawn_blocking(move || artwork_pool(workers))
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("artwork pool startup failed: {error}"))
+                    })?
+            })
+            .await
     }
 
-    /// Run CPU work on the artwork pool, starting it with two workers if
-    /// title artwork has not configured it yet. A panic fails only this job.
+    /// Run CPU work on the artwork pool, starting the pool on first use. A
+    /// panic fails only this job, and a job whose caller has gone is
+    /// skipped.
     pub async fn run_on_artwork_pool<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
     where
         T: Send + 'static,
         F: FnOnce() -> AppResult<T> + Send + 'static,
     {
-        let existing = self.encoding_pool.read().await.clone();
-        let pool = match existing {
-            Some(pool) => pool,
-            None => {
-                let mut slot = self.encoding_pool.write().await;
-                match slot.clone() {
-                    Some(pool) => pool,
-                    None => {
-                        let pool = tokio::task::spawn_blocking(|| artwork_pool(2))
-                            .await
-                            .map_err(|error| {
-                                AppError::Repository(format!(
-                                    "artwork pool startup failed: {error}"
-                                ))
-                            })??;
-                        let pool = Arc::new(pool);
-                        *slot = Some(pool.clone());
-                        pool
-                    }
-                }
-            }
-        };
+        let pool = self.pool().await?;
         let (send, receive) = tokio::sync::oneshot::channel();
         pool.spawn(move || {
             if send.is_closed() {
@@ -304,14 +329,9 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let (source_format, rgba) = decode_artwork_with_format(bytes)?;
-        let (source_width, source_height) = rgba.dimensions();
-
-        let variants = if self.avif_enabled {
-            build_requested_variants(&rgba, &variant_specs)?
-        } else {
-            Vec::new()
-        };
+        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (source_format, (source_width, source_height), variants) =
+            pixels::load_width_variants(bytes, progressive_rows(), &variant_specs, speed, quality)?;
 
         Ok(TitleImageSourceResult {
             kind,
@@ -339,42 +359,6 @@ impl HttpTitleImageProcessor {
     }
 }
 
-/// Decode artwork the way the poster pipeline does: detected format, the
-/// pixel limit checked before and during decoding, EXIF orientation
-/// applied, as RGBA.
-pub(crate) fn decode_artwork(bytes: &[u8]) -> AppResult<RgbaImage> {
-    decode_artwork_with_format(bytes).map(|(_, rgba)| rgba)
-}
-
-fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, RgbaImage)> {
-    let guessed_format = image::guess_format(bytes).map_err(|err| {
-        AppError::validation_refused(
-            crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
-            format!("failed to detect image format: {err}"),
-        )
-    })?;
-    let source_format =
-        SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
-            AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
-                "unsupported image format".to_string(),
-            )
-        })?;
-    let max_pixels = source_pixel_limit();
-    refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
-    let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
-    // Converting by value frees the decoded buffer as soon as the RGBA
-    // copy exists, and costs nothing when the decode is RGBA already.
-    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
-    if rgba.width() == 0 || rgba.height() == 0 {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
-            "image dimensions must be non-zero".to_string(),
-        ));
-    }
-    Ok((source_format, rgba))
-}
-
 /// Reads a title image body, refusing it once it passes `max_source_bytes`
 /// whether or not the server declared its length.
 async fn read_title_image_body(
@@ -396,78 +380,6 @@ async fn read_title_image_body(
         })
 }
 
-/// Refuses artwork whose header declares more than `max_pixels` before any
-/// pixel buffer is allocated. A header the reader cannot parse is left to
-/// [`decode_source_image`], whose decoder limit still bounds it.
-fn refuse_oversized_dimensions(
-    bytes: &[u8],
-    format: ImageFormat,
-    max_pixels: u64,
-) -> AppResult<()> {
-    let Ok((width, height)) =
-        image::ImageReader::with_format(Cursor::new(bytes), format).into_dimensions()
-    else {
-        return Ok(());
-    };
-    let pixels = u64::from(width) * u64::from(height);
-    if pixels > max_pixels {
-        return Err(oversized_image(
-            format!(
-                "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
-            ),
-            max_pixels,
-            Some(pixels),
-        ));
-    }
-    Ok(())
-}
-
-/// Decodes source artwork with the decoder's own allocation limit set to what
-/// `max_pixels` of the widest accepted sample needs, so a header the
-/// dimension check could not read is still refused before its pixels are
-/// allocated.
-fn decode_source_image(
-    bytes: &[u8],
-    format: ImageFormat,
-    max_pixels: u64,
-) -> AppResult<DynamicImage> {
-    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), format);
-    let mut limits = image::Limits::default();
-    limits.max_alloc = Some(max_pixels.saturating_mul(MAX_DECODED_BYTES_PER_PIXEL));
-    reader.limits(limits);
-    reader.decode().map_err(|err| match err {
-        image::ImageError::Limits(_) => oversized_image(
-            format!(
-                "image needs more memory to decode than {max_pixels} pixels of artwork may use"
-            ),
-            max_pixels,
-            None,
-        ),
-        err => AppError::validation_refused(
-            crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
-            format!("failed to decode image: {err}"),
-        ),
-    })
-}
-
-fn oversized_image(message: String, max_pixels: u64, pixels: Option<u64>) -> AppError {
-    let mut facts = vec![scryer_application::RefusalFact::new(
-        "maxPixels",
-        max_pixels.to_string(),
-    )];
-    if let Some(pixels) = pixels {
-        facts.push(scryer_application::RefusalFact::new(
-            "pixels",
-            pixels.to_string(),
-        ));
-    }
-    AppError::validation_refused_with_facts(
-        crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
-        message,
-        facts,
-    )
-}
-
 fn title_image_scope(source_url: &str) -> String {
     match reqwest::Url::parse(source_url)
         .ok()
@@ -486,34 +398,15 @@ impl Default for HttpTitleImageProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for HttpTitleImageProcessor {
-    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
-        let pool = self.encoding_pool.read().await.clone().ok_or_else(|| {
-            AppError::Repository("artwork workers have not been configured".into())
-        })?;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        pool.spawn(move || {
-            if send.is_closed() {
-                return;
-            }
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                encode_proxy_jpeg(&bytes, width)
-            }))
-            .unwrap_or_else(|_| Err(AppError::Repository("cached JPEG task panicked".into())));
-            let _ = send.send(result);
-        });
-        receive
-            .await
-            .map_err(|error| AppError::Repository(format!("cached JPEG task failed: {error}")))?
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        self.pool().await.map(|_| ())
     }
 
-    async fn configure_encoding_workers(&self, workers: usize) -> AppResult<()> {
-        let pool = tokio::task::spawn_blocking(move || artwork_pool(workers))
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("artwork pool startup failed: {error}"))
-            })??;
-        *self.encoding_pool.write().await = Some(Arc::new(pool));
-        Ok(())
+    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
+        self.run_on_artwork_pool("cached JPEG task", move || {
+            pixels::encode_proxy_webp(&bytes, width, progressive_rows())
+        })
+        .await
     }
 
     async fn fetch_and_process_image(
@@ -525,317 +418,43 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         let requested_source_url = source_url.to_string();
         let (source_url, bytes, etag, last_modified) = self.fetch_source(source_url).await?;
         let this = self.clone();
-        let pool = self.encoding_pool.read().await.clone().ok_or_else(|| {
-            AppError::Repository("artwork workers have not been configured".into())
-        })?;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        pool.spawn(move || {
-            // Keep a panic confined to this image instead of Rayon aborting the process.
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut result = self
+            .run_on_artwork_pool("image encode task", move || {
                 this.process_bytes(kind, &source_url, &bytes, etag, last_modified, variants)
-            }))
-            .unwrap_or_else(|_| Err(AppError::Repository("image encode task panicked".into())));
-            let _ = send.send(result);
-        });
-        let mut result = receive
-            .await
-            .map_err(|err| AppError::Repository(format!("image encode task failed: {err}")))??;
+            })
+            .await?;
         result.requested_source_url = requested_source_url;
         Ok(result)
-    }
-}
-
-fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
-    if bytes.len() > MAX_SOURCE_BYTES || width == 0 || width > 1280 {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,
-            "invalid cached JPEG size or target width",
-        ));
-    }
-    if image::guess_format(bytes).ok() != Some(ImageFormat::Jpeg) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_CACHED_IMAGE_NOT_JPEG,
-            "cached image is not a JPEG",
-        ));
-    }
-    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(16_384);
-    limits.max_image_height = Some(16_384);
-    limits.max_alloc = Some(128 * 1024 * 1024);
-    reader.limits(limits);
-    let decoded = reader.decode().map_err(|error| {
-        AppError::validation_refused(
-            crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
-            format!("failed to decode cached JPEG: {error}"),
-        )
-    })?;
-    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).to_rgba8();
-    let width = width.min(rgba.width());
-    let height = scaled_height(rgba.width(), rgba.height(), width);
-    let resized = if width == rgba.width() {
-        rgba
-    } else {
-        image::imageops::resize(&rgba, width, height, image::imageops::FilterType::Lanczos3)
-    };
-    encode_avif(&resized, PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY)
-}
-
-fn build_requested_variants(
-    rgba: &RgbaImage,
-    variant_specs: &[TitleImageVariantSpec],
-) -> AppResult<Vec<TitleImageVariantRecord>> {
-    let mut variants = Vec::with_capacity(variant_specs.len());
-    for spec in variant_specs {
-        variants.push(build_width_variant(rgba, &spec.variant_key, spec.width)?);
-    }
-    Ok(variants)
-}
-
-pub(crate) fn build_width_variant(
-    rgba: &RgbaImage,
-    variant_key: &str,
-    target_width: u32,
-) -> AppResult<TitleImageVariantRecord> {
-    let (source_width, source_height) = rgba.dimensions();
-    let actual_width = source_width.min(target_width);
-    let actual_height = scaled_height(source_width, source_height, actual_width);
-    let bytes = if actual_width == source_width {
-        // No resize is needed. `encode_avif` only borrows the pixels, so encode
-        // the shared source directly instead of deep-copying the whole RGBA
-        // buffer for each variant that happens to be >= the source width.
-        encode_avif(rgba, AVIF_SPEED, AVIF_QUALITY)?
-    } else {
-        let variant_image = resize_rgba_linear_box(rgba, actual_width, actual_height)?;
-        encode_avif(&variant_image, AVIF_SPEED, AVIF_QUALITY)?
-    };
-    Ok(TitleImageVariantRecord {
-        variant_key: variant_key.to_string(),
-        format: SupportedImageFormat::Avif.as_str().to_string(),
-        width: actual_width as i32,
-        height: actual_height as i32,
-        digest: title_image_blob_digest(&bytes),
-        bytes,
-    })
-}
-
-pub(crate) fn resize_rgba_linear_box(
-    image: &RgbaImage,
-    width: u32,
-    height: u32,
-) -> AppResult<RgbaImage> {
-    let linear = rgba_to_premultiplied_linear(image);
-    resize_linear_box(linear, image.dimensions(), width, height)
-}
-
-/// [`resize_rgba_linear_box`] for a source that is not needed afterwards:
-/// it is dropped once converted, so it is not held while resizing.
-pub(crate) fn resize_rgba_linear_box_owned<C: std::ops::Deref<Target = [u8]>>(
-    image: ImageBuffer<Rgba<u8>, C>,
-    width: u32,
-    height: u32,
-) -> AppResult<RgbaImage> {
-    let dimensions = image.dimensions();
-    let linear = rgba_to_premultiplied_linear(&image);
-    drop(image);
-    resize_linear_box(linear, dimensions, width, height)
-}
-
-/// Box-resizes premultiplied linear pixels. The colour arrives already
-/// multiplied by alpha once, from [`rgba_to_premultiplied_linear`], and is
-/// divided by alpha once, in [`linear_to_rgba`], so `fir`'s own alpha
-/// handling stays off: it would multiply and divide a second time.
-fn resize_linear_box(
-    linear: Vec<fir::pixels::F32x4>,
-    (source_width, source_height): (u32, u32),
-    width: u32,
-    height: u32,
-) -> AppResult<RgbaImage> {
-    let src = fir::images::TypedImageRef::new(source_width, source_height, &linear)
-        .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
-    let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
-    let mut resizer = fir::Resizer::new();
-
-    {
-        let mut dst = fir::images::TypedImage::from_pixels_slice(width, height, &mut dst_pixels)
-            .map_err(|err| {
-                AppError::Repository(format!("failed to prepare resize destination: {err}"))
-            })?;
-        resizer
-            .resize_typed(
-                &src,
-                &mut dst,
-                &fir::ResizeOptions::new()
-                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box))
-                    .use_alpha(false),
-            )
-            .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
-    }
-    drop(linear);
-
-    Ok(linear_to_rgba(width, height, &dst_pixels))
-}
-
-fn rgba_to_premultiplied_linear<C: std::ops::Deref<Target = [u8]>>(
-    image: &ImageBuffer<Rgba<u8>, C>,
-) -> Vec<fir::pixels::F32x4> {
-    let mut out = Vec::with_capacity(image.width() as usize * image.height() as usize);
-    for pixel in image.as_raw().as_chunks::<4>().0 {
-        let alpha = pixel[3] as f32 / 255.0;
-        out.push(fir::pixels::F32x4::new([
-            srgb_to_linear(pixel[0]) * alpha,
-            srgb_to_linear(pixel[1]) * alpha,
-            srgb_to_linear(pixel[2]) * alpha,
-            alpha,
-        ]));
-    }
-    out
-}
-
-fn linear_to_rgba(width: u32, height: u32, pixels: &[fir::pixels::F32x4]) -> RgbaImage {
-    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
-    for pixel in pixels {
-        let [r, g, b, a] = pixel.0;
-        let alpha = a.clamp(0.0, 1.0);
-        let scale = if alpha > 0.00001 { 1.0 / alpha } else { 0.0 };
-        out.push(linear_to_srgb_u8((r * scale).clamp(0.0, 1.0)));
-        out.push(linear_to_srgb_u8((g * scale).clamp(0.0, 1.0)));
-        out.push(linear_to_srgb_u8((b * scale).clamp(0.0, 1.0)));
-        out.push((alpha * 255.0).round() as u8);
-    }
-    RgbaImage::from_raw(width, height, out)
-        .expect("linear resize conversion should preserve dimensions")
-}
-
-fn srgb_to_linear(value: u8) -> f32 {
-    let channel = value as f32 / 255.0;
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn linear_to_srgb_u8(value: f32) -> u8 {
-    let channel = if value <= 0.0031308 {
-        value * 12.92
-    } else {
-        1.055 * value.powf(1.0 / 2.4) - 0.055
-    };
-    (channel.clamp(0.0, 1.0) * 255.0).round() as u8
-}
-
-/// AVIF at the poster pipeline's speed and quality, with `exif` attached
-/// when given. Runs on an artwork worker only.
-pub(crate) fn encode_artwork_avif<C: std::ops::Deref<Target = [u8]>>(
-    image: &ImageBuffer<Rgba<u8>, C>,
-    exif: Option<Vec<u8>>,
-) -> AppResult<Vec<u8>> {
-    encode_avif_inner(image, AVIF_SPEED, AVIF_QUALITY, exif)
-}
-
-fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
-    encode_avif_inner(image, speed, quality, None)
-}
-
-fn encode_avif_inner<C: std::ops::Deref<Target = [u8]>>(
-    image: &ImageBuffer<Rgba<u8>, C>,
-    speed: u8,
-    quality: u8,
-    exif: Option<Vec<u8>>,
-) -> AppResult<Vec<u8>> {
-    if !std::thread::current()
-        .name()
-        .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
-    {
-        return Err(AppError::Repository(
-            "AVIF encoding requires an artwork worker".into(),
-        ));
-    }
-    let mut bytes = Vec::new();
-    let mut encoder = AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
-        // None keeps ravif/rav1e's nested Rayon work in our current pool.
-        .with_num_threads(None);
-    if let Some(exif) = exif {
-        encoder
-            .set_exif_metadata(exif)
-            .map_err(|err| AppError::Repository(format!("failed to attach AVIF EXIF: {err}")))?;
-    }
-    encoder
-        .write_image(
-            image.as_raw(),
-            image.width(),
-            image.height(),
-            image::ColorType::Rgba8.into(),
-        )
-        .map_err(|err| AppError::Repository(format!("failed to encode AVIF image: {err}")))?;
-    Ok(bytes)
-}
-
-pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
-    if target_width >= source_width {
-        source_height
-    } else {
-        ((source_height as u64 * target_width as u64) / source_width as u64).max(1) as u32
-    }
-}
-
-fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
-    let mut cursor = Cursor::new(bytes);
-    let reader = exif::Reader::new().read_from_container(&mut cursor).ok()?;
-    reader
-        .get_field(exif::Tag::Orientation, exif::In::PRIMARY)
-        .and_then(|field| field.value.get_uint(0))
-        .map(|value| value as u16)
-}
-
-fn apply_orientation(image: DynamicImage, orientation: u16) -> DynamicImage {
-    match orientation {
-        2 => image.fliph(),
-        3 => image.rotate180(),
-        4 => image.flipv(),
-        5 => image.rotate90().fliph(),
-        6 => image.rotate90(),
-        7 => image.rotate270().fliph(),
-        8 => image.rotate270(),
-        _ => image,
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SupportedImageFormat {
-    Jpeg,
-    Png,
-    Webp,
-    Avif,
-}
-
-impl SupportedImageFormat {
-    fn from_image_format(format: ImageFormat) -> Option<Self> {
-        match format {
-            ImageFormat::Jpeg => Some(Self::Jpeg),
-            ImageFormat::Png => Some(Self::Png),
-            ImageFormat::WebP => Some(Self::Webp),
-            ImageFormat::Avif => Some(Self::Avif),
-            _ => None,
-        }
-    }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Jpeg => "jpeg",
-            Self::Png => "png",
-            Self::Webp => "webp",
-            Self::Avif => "avif",
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::images::encode_policy::{
+        BACKGROUND_AVIF_QUALITY, BACKGROUND_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
+    };
     use crate::media::images::synthesize_local_title_image_url;
+    use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
+    use scryer_image_processing::Rgba8;
+    use scryer_image_processing::artwork::encode_avif;
+    use std::borrow::Cow;
     use std::collections::HashMap;
+    use std::io::Cursor;
+
+    fn rgba8(image: &RgbaImage) -> Rgba8 {
+        Rgba8::from_vec(image.width(), image.height(), image.as_raw().clone()).unwrap()
+    }
+
+    fn specs(widths: &[(&str, u32)]) -> Vec<TitleImageVariantSpec> {
+        widths
+            .iter()
+            .map(|&(variant_key, width)| TitleImageVariantSpec {
+                variant_key: variant_key.to_string(),
+                width,
+            })
+            .collect()
+    }
 
     #[tokio::test]
     async fn avif_nested_work_stays_on_background_pool_when_global_pool_is_busy() {
@@ -872,7 +491,12 @@ mod tests {
                         for (x, y, pixel) in pixels.enumerate_pixels_mut() {
                             *pixel = image::Rgba([x as u8, y as u8, 180, alpha]);
                         }
-                        let bytes = encode_avif(&pixels, AVIF_SPEED, AVIF_QUALITY).unwrap();
+                        let bytes = encode_avif(
+                            rgba8(&pixels).view(),
+                            POSTER_AVIF_SPEED,
+                            POSTER_AVIF_QUALITY,
+                        )
+                        .unwrap();
                         assert!(!bytes.is_empty());
                         assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::Avif);
                         // ravif's color/alpha join and all nested parallel operations
@@ -892,9 +516,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cached_jpeg_uses_fast_avif_and_bounds_dimensions_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new();
-        processor.configure_encoding_workers(2).await.unwrap();
+    async fn cached_jpeg_becomes_webp_and_bounds_dimensions_without_upscaling() {
+        let processor = HttpTitleImageProcessor::new_for_tests();
         for (w, h, target, expected) in [
             (600, 900, 300, (300, 450)),
             (300, 450, 300, (300, 450)),
@@ -907,14 +530,9 @@ mod tests {
                 .write_image(rgb.as_raw(), w, h, image::ExtendedColorType::Rgb8)
                 .unwrap();
             let encoded = processor.encode_cached_jpeg(jpeg, target).await.unwrap();
-            assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::Avif);
-            let ispe = encoded
-                .array_windows::<4>()
-                .position(|v| v == b"ispe")
-                .unwrap();
-            let width = u32::from_be_bytes(*encoded[ispe + 8..ispe + 12].as_array().unwrap());
-            let height = u32::from_be_bytes(*encoded[ispe + 12..ispe + 16].as_array().unwrap());
-            assert_eq!((width, height), expected);
+            assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::WebP);
+            let decoded = image::load_from_memory(&encoded).unwrap();
+            assert_eq!((decoded.width(), decoded.height()), expected);
         }
         assert!(
             processor
@@ -922,8 +540,52 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
-        assert_eq!((PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY), (10, 60));
+    }
+
+    /// A production processor's pool has the host tier's workers, and every
+    /// clone shares the one pool, which starts once.
+    #[tokio::test]
+    async fn the_pool_has_the_tier_workers_and_starts_once_for_every_clone() {
+        let processor = HttpTitleImageProcessor::new();
+        assert_eq!(processor.workers(), host_tier().artwork_workers());
+        let clone = processor.clone();
+        processor.start_encoding_workers().await.unwrap();
+        processor.start_encoding_workers().await.unwrap();
+        let first = processor.pool().await.unwrap();
+        let second = clone.pool().await.unwrap();
+        assert!(std::ptr::eq(first, second));
+        assert_eq!(first.current_num_threads(), processor.workers());
+        let threads = clone
+            .run_on_artwork_pool("thread count", || Ok(rayon::current_num_threads()))
+            .await
+            .unwrap();
+        assert_eq!(threads, processor.workers());
+    }
+
+    /// Title artwork variants encode on the artwork pool and are refused
+    /// anywhere else.
+    #[tokio::test]
+    async fn title_artwork_variants_are_refused_off_the_artwork_pool() {
+        let processor = HttpTitleImageProcessor::new_for_tests();
+        let bytes = encode_test_image(ImageFormat::Png);
+        let specs = || {
+            vec![TitleImageVariantSpec {
+                variant_key: "w70".to_string(),
+                width: 70,
+            }]
+        };
+        let url = "https://example.com/poster.png";
+        let off_pool =
+            processor.process_bytes(TitleImageKind::Poster, url, &bytes, None, None, specs());
+        assert!(off_pool.is_err());
+        let this = processor.clone();
+        let on_pool = processor
+            .run_on_artwork_pool("variants", move || {
+                this.process_bytes(TitleImageKind::Poster, url, &bytes, None, None, specs())
+            })
+            .await
+            .unwrap();
+        assert_eq!(on_pool.variants.len(), 1);
     }
 
     fn test_image() -> RgbaImage {
@@ -948,232 +610,57 @@ mod tests {
     #[test]
     fn no_resize_variant_encodes_the_source_unchanged() {
         artwork_pool(2).expect("artwork pool").install(|| {
-            let source = RgbaImage::from_pixel(64, 96, image::Rgba([12, 34, 56, 255]));
-            let direct = encode_avif(&source, AVIF_SPEED, AVIF_QUALITY).expect("direct encode");
+            let source = rgba8(&RgbaImage::from_pixel(
+                64,
+                96,
+                image::Rgba([12, 34, 56, 255]),
+            ));
+            let direct = encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
+                .expect("direct encode");
 
             // Target wider than the source: no upscaling, and the encoded
             // bytes must be exactly what encoding the shared source gives.
-            let variant = build_width_variant(&source, "w128", 128).expect("variant encode");
-            assert_eq!((variant.width, variant.height), (64, 96));
-            assert_eq!(variant.bytes, direct);
-            assert_eq!(variant.digest, title_image_blob_digest(&direct));
-
             // Equal width takes the same no-resize path.
-            let exact = build_width_variant(&source, "w64", 64).expect("variant encode");
-            assert_eq!(exact.bytes, direct);
+            let variants = pixels::build_width_variants(
+                Cow::Borrowed(&source),
+                &specs(&[("w128", 128), ("w64", 64)]),
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
+            )
+            .expect("variant encode");
+            assert_eq!((variants[0].width, variants[0].height), (64, 96));
+            assert_eq!(variants[0].bytes, direct);
+            assert_eq!(
+                variants[0].digest,
+                super::super::title_image_blob_digest(&direct)
+            );
+            assert_eq!(variants[1].bytes, direct);
         });
     }
 
     #[test]
     fn resize_variant_still_downscales_to_the_target_width() {
         artwork_pool(2).expect("artwork pool").install(|| {
-            let source = RgbaImage::from_pixel(64, 96, image::Rgba([12, 34, 56, 255]));
-            let variant = build_width_variant(&source, "w32", 32).expect("variant encode");
+            let source = rgba8(&RgbaImage::from_pixel(
+                64,
+                96,
+                image::Rgba([12, 34, 56, 255]),
+            ));
+            let variant = pixels::build_width_variants(
+                Cow::Borrowed(&source),
+                &specs(&[("w32", 32)]),
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
+            )
+            .expect("variant encode")
+            .remove(0);
             assert_eq!((variant.width, variant.height), (32, 48));
             assert_ne!(
                 variant.bytes,
-                encode_avif(&source, AVIF_SPEED, AVIF_QUALITY).expect("direct encode")
+                encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
+                    .expect("direct encode")
             );
         });
-    }
-
-    /// The resize as it was before alpha was applied only once: the source
-    /// arrives premultiplied and `fir` multiplies a copy of it by alpha again
-    /// and divides the result, before `linear_to_rgba` divides once more.
-    fn resize_with_double_alpha(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
-        let linear = rgba_to_premultiplied_linear(image);
-        let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
-            .expect("source");
-        let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
-        {
-            let (_, dst_bytes, _) = unsafe { dst_pixels.align_to_mut::<u8>() };
-            let mut dst =
-                fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
-                    .expect("destination");
-            fir::Resizer::new()
-                .resize(
-                    &src,
-                    &mut dst,
-                    &fir::ResizeOptions::new()
-                        .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
-                )
-                .expect("resize");
-        }
-        linear_to_rgba(width, height, &dst_pixels)
-    }
-
-    /// Opaque, graded and fully transparent pixels, with colour behind the
-    /// transparent ones.
-    fn graded_alpha_image(width: u32, height: u32) -> RgbaImage {
-        RgbaImage::from_fn(width, height, |x, y| {
-            let alpha = match (x + y) % 7 {
-                0 => 0,
-                1 => 255,
-                n => (n * 37 + x) as u8,
-            };
-            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, alpha])
-        })
-    }
-
-    /// The premultiplied-alpha box resample for an integer downscale factor,
-    /// worked out in f64 independently of the code under test: sRGB to
-    /// linear, multiply by alpha once, average each block, divide by the
-    /// averaged alpha once, back to sRGB.
-    fn reference_box_downscale(image: &RgbaImage, factor: u32) -> Vec<[f64; 4]> {
-        fn to_linear(value: u8) -> f64 {
-            let channel = f64::from(value) / 255.0;
-            if channel <= 0.04045 {
-                channel / 12.92
-            } else {
-                ((channel + 0.055) / 1.055).powf(2.4)
-            }
-        }
-        fn to_srgb_levels(value: f64) -> f64 {
-            let channel = if value <= 0.0031308 {
-                value * 12.92
-            } else {
-                1.055 * value.powf(1.0 / 2.4) - 0.055
-            };
-            channel.clamp(0.0, 1.0) * 255.0
-        }
-        let (width, height) = (image.width() / factor, image.height() / factor);
-        let count = f64::from(factor * factor);
-        let mut out = Vec::new();
-        for y in 0..height {
-            for x in 0..width {
-                let mut sums = [0.0f64; 4];
-                for dy in 0..factor {
-                    for dx in 0..factor {
-                        let pixel = image.get_pixel(x * factor + dx, y * factor + dy).0;
-                        let alpha = f64::from(pixel[3]) / 255.0;
-                        for channel in 0..3 {
-                            sums[channel] += to_linear(pixel[channel]) * alpha;
-                        }
-                        sums[3] += alpha;
-                    }
-                }
-                let alpha = sums[3] / count;
-                let colour = |sum: f64| {
-                    if alpha > 0.0 {
-                        to_srgb_levels(sum / count / alpha)
-                    } else {
-                        0.0
-                    }
-                };
-                out.push([
-                    colour(sums[0]),
-                    colour(sums[1]),
-                    colour(sums[2]),
-                    alpha * 255.0,
-                ]);
-            }
-        }
-        out
-    }
-
-    /// The largest distance, in 8-bit levels, between `actual` and the
-    /// reference over every channel of every pixel.
-    fn worst_level_error(actual: &RgbaImage, reference: &[[f64; 4]]) -> f64 {
-        actual
-            .pixels()
-            .zip(reference)
-            .flat_map(|(pixel, expected)| {
-                (0..4).map(move |channel| (f64::from(pixel.0[channel]) - expected[channel]).abs())
-            })
-            .fold(0.0, f64::max)
-    }
-
-    #[test]
-    fn resize_applies_alpha_once_like_a_premultiplied_box_resample() {
-        let source = graded_alpha_image(48, 72);
-        for factor in [2, 3, 4] {
-            let (width, height) = (48 / factor, 72 / factor);
-            let reference = reference_box_downscale(&source, factor);
-            let resized = resize_rgba_linear_box(&source, width, height).expect("resize");
-            let owned =
-                resize_rgba_linear_box_owned(source.clone(), width, height).expect("resize");
-            assert_eq!(resized, owned, "factor {factor}");
-            let error = worst_level_error(&resized, &reference);
-            assert!(error <= 1.0, "factor {factor}: off by {error} levels");
-
-            // The double multiply this replaces blends edges with alpha
-            // squared and misses the reference by far more than a level.
-            let old_error = worst_level_error(
-                &resize_with_double_alpha(&source, width, height),
-                &reference,
-            );
-            assert!(
-                old_error > 8.0,
-                "factor {factor}: old path off by {old_error}"
-            );
-        }
-    }
-
-    #[test]
-    fn opaque_resize_is_unchanged_by_the_alpha_fix() {
-        let opaque = RgbaImage::from_fn(97, 143, |x, y| {
-            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, 255])
-        });
-        for (width, height) in [(48, 71), (31, 45), (96, 142), (97, 143), (13, 143), (1, 1)] {
-            let expected = resize_with_double_alpha(&opaque, width, height);
-            assert_eq!(
-                resize_rgba_linear_box(&opaque, width, height).expect("resize"),
-                expected,
-                "{width}x{height}"
-            );
-            assert_eq!(
-                resize_rgba_linear_box_owned(opaque.clone(), width, height).expect("resize"),
-                expected,
-                "owned {width}x{height}"
-            );
-        }
-    }
-
-    #[test]
-    fn same_size_resize_is_unchanged_by_the_alpha_fix() {
-        // A same-size resize never took the second alpha pass.
-        let source = graded_alpha_image(97, 143);
-        assert_eq!(
-            resize_rgba_linear_box(&source, 97, 143).expect("resize"),
-            resize_with_double_alpha(&source, 97, 143)
-        );
-    }
-
-    #[test]
-    fn transparent_pixels_contribute_no_colour() {
-        // Left column fully transparent with bright red behind it, right
-        // column opaque blue: the result is pure blue at half alpha.
-        let split = RgbaImage::from_fn(4, 4, |x, _| {
-            if x % 2 == 0 {
-                image::Rgba([255, 0, 0, 0])
-            } else {
-                image::Rgba([0, 0, 255, 255])
-            }
-        });
-        let resized = resize_rgba_linear_box(&split, 2, 2).expect("resize");
-        for pixel in resized.pixels() {
-            assert_eq!(pixel.0, [0, 0, 255, 128]);
-        }
-
-        // All transparent: zero colour and zero alpha, never NaN noise.
-        let clear = RgbaImage::from_pixel(9, 7, image::Rgba([200, 100, 50, 0]));
-        for (width, height) in [(3, 2), (4, 3), (9, 7)] {
-            let resized = resize_rgba_linear_box(&clear, width, height).expect("resize");
-            assert!(resized.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]));
-        }
-    }
-
-    #[test]
-    fn orientation_transform_rotates_image() {
-        let mut image = RgbaImage::new(2, 1);
-        image.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
-        image.put_pixel(1, 0, image::Rgba([0, 255, 0, 255]));
-
-        let rotated = apply_orientation(DynamicImage::ImageRgba8(image), 6).to_rgba8();
-
-        assert_eq!(rotated.dimensions(), (1, 2));
-        assert_eq!(rotated.get_pixel(0, 0).0, [255, 0, 0, 255]);
-        assert_eq!(rotated.get_pixel(0, 1).0, [0, 255, 0, 255]);
     }
 
     #[test]
@@ -1192,7 +679,7 @@ mod tests {
 
     #[test]
     fn avif_pipeline_generates_expected_variants() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Png);
         let processed = processor
             .process_bytes_for_tests(
@@ -1233,7 +720,7 @@ mod tests {
 
     #[test]
     fn fanart_avif_pipeline_generates_w1280_variant_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Png);
 
         let processed = processor
@@ -1259,18 +746,68 @@ mod tests {
     }
 
     #[test]
-    fn no_variants_are_stored_when_avif_disabled() {
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
+    fn backgrounds_encode_at_background_settings_and_posters_at_poster_settings() {
+        let processor = HttpTitleImageProcessor::new_for_tests();
+        let source = RgbaImage::from_fn(64, 96, |x, y| {
+            image::Rgba([(x * 4) as u8, (y * 2) as u8, 90, 255])
+        });
+        let mut png = Vec::new();
+        DynamicImage::ImageRgba8(source.clone())
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .expect("png");
+        let spec = || {
+            vec![TitleImageVariantSpec {
+                variant_key: "w128".to_string(),
+                width: 128,
+            }]
+        };
+        let (background, poster) = artwork_pool(2).expect("artwork pool").install(|| {
+            (
+                encode_avif(
+                    rgba8(&source).view(),
+                    BACKGROUND_AVIF_SPEED,
+                    BACKGROUND_AVIF_QUALITY,
+                )
+                .expect("background encode"),
+                encode_avif(
+                    rgba8(&source).view(),
+                    POSTER_AVIF_SPEED,
+                    POSTER_AVIF_QUALITY,
+                )
+                .expect("poster encode"),
+            )
+        });
+        assert_ne!(background, poster);
+        let fanart = processor
+            .process_bytes_for_tests(
+                TitleImageKind::Fanart,
+                "https://example.com/background.png",
+                &png,
+                spec(),
+            )
+            .expect("fanart");
+        assert_eq!(fanart.variants[0].bytes, background);
+        let poster_result = processor
+            .process_bytes_for_tests(
+                TitleImageKind::Poster,
+                "https://example.com/poster.png",
+                &png,
+                spec(),
+            )
+            .expect("poster");
+        assert_eq!(poster_result.variants[0].bytes, poster);
+    }
+
+    #[test]
+    fn no_variants_are_stored_when_none_are_asked_for() {
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let bytes = encode_test_image(ImageFormat::Jpeg);
         let processed = processor
             .process_bytes_for_tests(
                 TitleImageKind::Poster,
                 "https://example.com/poster.jpg",
                 &bytes,
-                vec![TitleImageVariantSpec {
-                    variant_key: "w250".to_string(),
-                    width: 250,
-                }],
+                Vec::new(),
             )
             .expect("processing should succeed");
 
@@ -1280,7 +817,7 @@ mod tests {
 
     #[test]
     fn poster_variants_do_not_upscale_small_images() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let mut image = RgbaImage::new(120, 180);
         for pixel in image.pixels_mut() {
             *pixel = image::Rgba([32, 96, 160, 255]);
@@ -1465,6 +1002,29 @@ mod tests {
         );
     }
 
+    #[test]
+    fn cached_progressive_jpeg_sampled_finer_across_than_its_first_component_is_refused() {
+        // The guard reads only up to the frame header: SOI, then a
+        // progressive 7x9 frame sampled 1x1, 3x1, 1x1. The image crate's
+        // tests cover the layouts themselves.
+        let refused = [
+            0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x11, 0x08, 0x00, 0x09, 0x00, 0x07, 0x03, 0x01, 0x11,
+            0x00, 0x02, 0x31, 0x00, 0x03, 0x11, 0x00,
+        ];
+        let error = pixels::proxy_picture(&refused, 7, ProgressiveRows::Banded)
+            .expect_err("finer chroma is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        );
+        let error =
+            pixels::load_within(&refused, MAX_SOURCE_PIXELS).expect_err("finer chroma is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        );
+    }
+
     /// A real JPEG whose frame header is rewritten to claim other dimensions.
     fn jpeg_claiming(width: u16, height: u16) -> Vec<u8> {
         let rgb = image::RgbImage::from_pixel(8, 8, image::Rgb([45, 89, 120]));
@@ -1490,7 +1050,7 @@ mod tests {
                 .expect("header parses"),
             (20_000, 20_000)
         );
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
+        let processor = HttpTitleImageProcessor::new_for_tests();
         let refused = processor
             .process_bytes_for_tests(
                 TitleImageKind::Fanart,
@@ -1511,16 +1071,20 @@ mod tests {
             ]
         );
 
-        // Exactly the limit passes the check; one more row does not.
+        // Exactly the limit passes the check; one more row is refused on its
+        // header.
         let check = |width, height, max_pixels| {
-            refuse_oversized_dimensions(
-                &jpeg_claiming(width, height),
-                ImageFormat::Jpeg,
-                max_pixels,
-            )
+            pixels::load_within(&jpeg_claiming(width, height), max_pixels).map(|_| ())
         };
-        assert!(check(10_000, 10_000, MAX_SOURCE_PIXELS).is_ok());
-        assert!(check(10_000, 10_001, MAX_SOURCE_PIXELS).is_err());
+        let too_large = |result: AppResult<()>| {
+            result.is_err_and(|error| {
+                error.validation_reason()
+                    == Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+            })
+        };
+        assert!(!too_large(check(100, 100, 10_000)));
+        assert!(too_large(check(100, 101, 10_000)));
+        assert!(too_large(check(10_000, 10_001, MAX_SOURCE_PIXELS)));
         // A lower, memory-scaled limit refuses what the ceiling allows.
         let refused = check(5_000, 5_000, MIN_SOURCE_PIXELS).expect_err("25 MP over a 16 MP limit");
         assert_eq!(
@@ -1534,12 +1098,36 @@ mod tests {
                 scryer_application::RefusalFact::new("pixels", "25000000".to_string()),
             ]
         );
-        assert!(check(4_000, 4_000, MIN_SOURCE_PIXELS).is_ok());
-        // A header the reader cannot parse is left to the decode, as before.
-        assert!(
-            refuse_oversized_dimensions(b"not an image", ImageFormat::Jpeg, MAX_SOURCE_PIXELS)
-                .is_ok()
+        // Under that limit the header passes the check.
+        assert!(!too_large(check(4_000, 4_000, MIN_SOURCE_PIXELS)));
+        // A JPEG whose data runs out before a frame header is cut short,
+        // never a size refusal; bytes that are no image at all are not
+        // detected.
+        let unparsable = pixels::load_within(b"\xFF\xD8\xFFnot a frame header", MAX_SOURCE_PIXELS)
+            .expect_err("no frame header");
+        assert_eq!(
+            unparsable.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
         );
+        let not_an_image =
+            pixels::load_within(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");
+        assert_eq!(
+            not_an_image.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
+        );
+    }
+
+    #[test]
+    fn small_hosts_decode_progressive_rows_in_bands() {
+        assert_eq!(
+            progressive_rows_for(HostTier::Small),
+            ProgressiveRows::Banded
+        );
+        assert_eq!(
+            progressive_rows_for(HostTier::Standard),
+            ProgressiveRows::WholePlanes
+        );
+        assert_eq!(progressive_rows(), progressive_rows_for(host_tier()));
     }
 
     #[test]
@@ -1571,7 +1159,7 @@ mod tests {
         let bytes = encode_test_image(ImageFormat::Png);
         // 800x1200 needs more than a 1,000-pixel allowance; the decoder
         // refuses it before reserving the output buffer.
-        let refused = match decode_source_image(&bytes, ImageFormat::Png, 1_000) {
+        let refused = match pixels::load_within(&bytes, 1_000) {
             Ok(_) => panic!("the decoder limit holds"),
             Err(refused) => refused,
         };
@@ -1581,24 +1169,31 @@ mod tests {
         );
         assert_eq!(
             refused.refusal_facts(),
-            [scryer_application::RefusalFact::new(
-                "maxPixels",
-                "1000".to_string()
-            )]
+            [
+                scryer_application::RefusalFact::new("maxPixels", "1000".to_string()),
+                scryer_application::RefusalFact::new("pixels", "960000".to_string()),
+            ]
         );
         for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
-            let decoded =
-                decode_source_image(&encode_test_image(format), format, MIN_SOURCE_PIXELS)
-                    .unwrap_or_else(|_| panic!("{format:?} under the floor decodes"));
+            let (_, decoded) = pixels::load_within(&encode_test_image(format), MIN_SOURCE_PIXELS)
+                .unwrap_or_else(|_| panic!("{format:?} under the floor decodes"));
             assert_eq!((decoded.width(), decoded.height()), (800, 1200));
         }
     }
 
     #[test]
     fn pipeline_decodes_supported_formats() {
-        let processor = HttpTitleImageProcessor::new_for_tests(false);
-        for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
-            let bytes = encode_test_image(format);
+        let processor = HttpTitleImageProcessor::new_for_tests();
+        let avif = artwork_pool(2)
+            .unwrap()
+            .install(|| encode_avif(rgba8(&test_image()).view(), 10, 60))
+            .unwrap();
+        for (format, bytes) in [
+            ("png", encode_test_image(ImageFormat::Png)),
+            ("jpeg", encode_test_image(ImageFormat::Jpeg)),
+            ("webp", encode_test_image(ImageFormat::WebP)),
+            ("avif", avif),
+        ] {
             let processed = processor
                 .process_bytes_for_tests(
                     TitleImageKind::Poster,
@@ -1607,6 +1202,7 @@ mod tests {
                     Vec::new(),
                 )
                 .expect("supported image should decode");
+            assert_eq!(processed.source_format, format);
             assert_eq!(processed.source_width, 800);
             assert_eq!(processed.source_height, 1200);
         }

@@ -551,6 +551,10 @@ impl RuleSetRepository for DatastoreCustomizationStore {
             .await
     }
 
+    async fn is_rule_pack_dismissed(&self, pack_id: &str) -> AppResult<bool> {
+        self.rule_sets.is_rule_pack_dismissed(pack_id).await
+    }
+
     async fn copy_rule_pack_rule_set_to_custom(
         &self,
         pack_id: &str,

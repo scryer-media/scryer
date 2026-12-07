@@ -1,4 +1,4 @@
-export type PosterOverlaySettings = {
+export type OverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
@@ -6,6 +6,12 @@ export type PosterOverlaySettings = {
   countdownTemplateId: string | null;
   /** The built-in countdown drawn when no custom template is chosen. */
   countdownStyle: PosterCountdownStyle;
+};
+
+/** Limits the server enforces on overlay and collection poster input. */
+export type OverlayLimits = {
+  collectionPosterTextMaxChars: number;
+  collectionLogoMaxBytes: number;
 };
 
 /** The built-in "leaving in N days" countdowns, as the server names them. */
@@ -49,22 +55,68 @@ export type PosterItemBadgeCounts = {
   failed: number;
 };
 
-export type PosterOverlayLibrary = {
+export type OverlayLibrary = {
   libraryId: string;
   libraryName: string;
   facet: string;
   enabled: boolean;
+  /** Whether episode images in this library get overlays. */
+  episodesEnabled: boolean;
+  /** Whether the library can take episode overlays (series and anime). */
+  episodesOffered: boolean;
   /** Null when the library uses the built-in template. */
   templateId: string | null;
+  /** The episode template; null when the library uses the built-in one. */
+  episodeTemplateId: string | null;
 };
+
+/** Items and the disk space they are estimated to take. */
+export type OverlayDiskUsage = {
+  items: number;
+  bytes: number;
+};
+
+/** Estimated disk space for one library's poster and episode overlays. */
+export type OverlayDiskEstimate = {
+  posters?: OverlayDiskUsage;
+  /** Null when the library takes no episode overlays. */
+  episodes?: OverlayDiskUsage | null;
+};
+
+/** Episode stills that failed to fetch in one library. */
+export type OverlayEpisodeMasterFailures = {
+  libraryId: string;
+  failed: number;
+  /** The reason code most failures carry; null when none failed. */
+  topFailureReason: string | null;
+};
+
+/** Episode still counts in one library, read on the operator's request. */
+export type OverlayEpisodeMasterCounts = {
+  libraryId: string;
+  /** Episodes with a file. */
+  withFile: number;
+  /** Of those, episodes whose still is kept. */
+  ready: number;
+  /** Of those, episodes with a still not fetched yet. */
+  pending: number;
+};
+
+/** Which of a library's overlay switches is being turned on. */
+export type OverlaySwitch = "posters" | "episodes";
+
+/** What a template is drawn on: a portrait poster or a landscape episode image. */
+export type OverlayTemplateShape = "POSTER" | "EPISODE";
 
 /** A custom template as the template list shows it; its SVG is read on edit. */
-export type PosterOverlayTemplate = {
+export type OverlayTemplate = {
   id: string;
   name: string;
+  /** Fixed when the template is created. */
+  shape: OverlayTemplateShape;
 };
 
-export type PosterOverlayCounts = {
+export type OverlayCounts = {
   enabledTitles: number;
   rendered: number;
   failed: number;
@@ -72,7 +124,7 @@ export type PosterOverlayCounts = {
 };
 
 /** A library-wide pass, such as a requested rebuild. */
-export type PosterOverlayPass = {
+export type OverlayPass = {
   queued: boolean;
   running: boolean;
   total: number;
@@ -81,38 +133,40 @@ export type PosterOverlayPass = {
   failed: number;
 };
 
-export type PosterOverlayOverview = {
-  settings: PosterOverlaySettings;
-  libraries: PosterOverlayLibrary[];
-  templates: PosterOverlayTemplate[];
-  counts: PosterOverlayCounts;
-  pass: PosterOverlayPass;
+export type OverlayOverview = {
+  settings: OverlaySettings;
+  libraries: OverlayLibrary[];
+  templates: OverlayTemplate[];
+  counts: OverlayCounts;
+  pass: OverlayPass;
   builtinTemplate: string;
+  /** The built-in episode template. */
+  builtinEpisodeTemplate: string;
   /** Every built-in countdown style, the default first, with its SVG. */
   countdownStyles: PosterCountdownStyleOption[];
   templateSpecVersion: number;
   templateFields: string[];
-  sampleOptions: PosterOverlaySampleOptions;
+  sampleOptions: OverlaySampleOptions;
 };
 
 /** One value of a badge field: the token conditions match, and its label. */
-export type PosterOverlaySampleOption = {
+export type OverlaySampleOption = {
   token: string;
   label: string;
 };
 
-export type PosterOverlaySampleOptions = {
-  resolutions: PosterOverlaySampleOption[];
-  hdr: PosterOverlaySampleOption[];
-  audio: PosterOverlaySampleOption[];
+export type OverlaySampleOptions = {
+  resolutions: OverlaySampleOption[];
+  hdr: OverlaySampleOption[];
+  audio: OverlaySampleOption[];
   audioChannels: string[];
-  seriesStatus: PosterOverlaySampleOption[];
-  videoCodec: PosterOverlaySampleOption[];
-  source: PosterOverlaySampleOption[];
+  seriesStatus: OverlaySampleOption[];
+  videoCodec: OverlaySampleOption[];
+  source: OverlaySampleOption[];
 };
 
 /** Values the template preview shows. Empty strings leave a field unset. */
-export type PosterOverlaySample = {
+export type OverlaySample = {
   resolution: string;
   hdr: string;
   audio: string;
@@ -126,9 +180,9 @@ export type PosterOverlaySample = {
 };
 
 /** The kind of library the preview poster comes from. */
-export type PosterOverlayPreviewFacet = "movie" | "series" | "anime";
+export type OverlayPreviewFacet = "movie" | "series" | "anime";
 
-export type PosterOverlayPreviewState = {
+export type OverlayPreviewState = {
   /** `data:` URL of the last rendered preview. */
   image: string | null;
   /** The title poster to show under `image`, which is then the template
@@ -142,16 +196,18 @@ export type PosterOverlayPreviewState = {
   loading: boolean;
 };
 
-export type PosterOverlayTemplateDraft = {
+export type OverlayTemplateDraft = {
   /** Empty for a new template. */
   id: string;
   name: string;
   svg: string;
+  /** `POSTER` when unset. */
+  shape?: OverlayTemplateShape;
   /** What "start again" restores; the built-in poster template when unset. */
   startSvg?: string;
 };
 
-export type PosterOverlayTemplateValidation = {
+export type OverlayTemplateValidation = {
   valid: boolean;
   error: string | null;
 };

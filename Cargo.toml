@@ -10,6 +10,7 @@ members = [
     "crates/scryer-webauthn",
     "crates/scryer-outbound-http",
     "crates/scryer-release-parser",
+    "crates/scryer-image-processing",
     "crates/scryer-infrastructure-sql",
     "crates/scryer-infrastructure-crypto",
     "crates/scryer-infrastructure-library",
@@ -45,6 +46,7 @@ members = [
     "crates/scryer-media-types",
     "crates/scryer-matroska-join",
     "crates/scryer-interface-transcode-link",
+    "crates/scryer-libwebp-sys",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -135,10 +137,19 @@ opt-level = 1
 
 # Poster images and overlays: AVIF encoding, decoding, resizing and SVG
 # rendering take minutes per poster unoptimized.
+[profile.dev.package.scryer-image-processing]
+opt-level = 3
+
 [profile.dev.package.rav1e]
 opt-level = 3
 
 [profile.dev.package.ravif]
+opt-level = 3
+
+[profile.dev.package.re_rav1d]
+opt-level = 3
+
+[profile.dev.package.scryer-libwebp-sys]
 opt-level = 3
 
 [profile.dev.package.image]
@@ -156,7 +167,7 @@ opt-level = 3
 [profile.dev.package.zune-jpeg]
 opt-level = 3
 
-[profile.dev.package.fast_image_resize]
+[profile.dev.package.zune-core]
 opt-level = 3
 
 [profile.dev.package.resvg]
@@ -280,22 +291,34 @@ opt-level = 3
 [profile.release-lean.package.crc-turbo]
 opt-level = 3
 
-[profile.release-lean.package.fast_image_resize]
-opt-level = 3
-
 [profile.release-lean.package.flate2]
-opt-level = 3
-
-[profile.release-lean.package.image]
 opt-level = 3
 
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
-[profile.release-lean.package.ravif]
+[profile.release-lean.package.rav1e]
 opt-level = 3
 
-[profile.release-lean.package.rav1e]
+[profile.release-lean.package.scryer-image-processing]
+opt-level = 3
+
+[profile.release-lean.package.re_rav1d]
+opt-level = 3
+
+[profile.release-lean.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.release-lean.package.zune-jpeg]
+opt-level = 3
+
+[profile.release-lean.package.zune-core]
+opt-level = 3
+
+[profile.release-lean.package.png]
+opt-level = 3
+
+[profile.release-lean.package.fdeflate]
 opt-level = 3
 
 [profile.release-lean.package.ring]
@@ -365,22 +388,34 @@ opt-level = 3
 [profile.rc.package.crc-turbo]
 opt-level = 3
 
-[profile.rc.package.fast_image_resize]
-opt-level = 3
-
 [profile.rc.package.flate2]
-opt-level = 3
-
-[profile.rc.package.image]
 opt-level = 3
 
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
-[profile.rc.package.ravif]
+[profile.rc.package.rav1e]
 opt-level = 3
 
-[profile.rc.package.rav1e]
+[profile.rc.package.scryer-image-processing]
+opt-level = 3
+
+[profile.rc.package.re_rav1d]
+opt-level = 3
+
+[profile.rc.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.rc.package.zune-jpeg]
+opt-level = 3
+
+[profile.rc.package.zune-core]
+opt-level = 3
+
+[profile.rc.package.png]
+opt-level = 3
+
+[profile.rc.package.fdeflate]
 opt-level = 3
 
 [profile.rc.package.ring]
@@ -446,3 +481,12 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
+
+# Scryer's forks of image crates, pinned to one revision of the forks
+# repository: the JPEG decoder can refuse a truncated image instead of
+# filling in what is missing, and decode row by row; the AV1 encoder holds
+# less memory while it encodes a still picture.
+[patch.crates-io]
+rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

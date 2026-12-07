@@ -16,9 +16,9 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .await
         .expect("in-memory sqlite should open");
     for statement in [
-        include_str!("../../../../scryer/src/db/migrations/0401_transcode_jobs.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0417_transcode_job_failure.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0420_transcode_job_rule_choice.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0410_transcode_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0414_transcode_job_failure.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0415_transcode_job_rule_choice.sql"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))

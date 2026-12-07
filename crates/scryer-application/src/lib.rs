@@ -7,6 +7,7 @@ pub mod application_upgrade;
 mod authorization;
 mod catalog;
 pub mod challenge_solver;
+pub mod child_process;
 mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
@@ -87,6 +88,8 @@ pub use grabbed_file_names::GrabbedFileName;
 mod health;
 mod helpers;
 pub mod host_memory;
+pub mod host_tier;
+pub mod image_format;
 mod image_proxy;
 mod import;
 mod indexer_category;
@@ -664,7 +667,11 @@ pub(crate) use helpers::{
     normalize_release_selection_signature, normalize_show_text_opt, normalize_tags,
     parsed_episode_lookup_season, sanitize_ids, to_hex,
 };
-pub use image_proxy::{image_proxy_source_token, image_upstream_variant_url};
+pub use image_format::{ImageFormat, MAX_SOURCE_IMAGE_BYTES};
+pub use image_proxy::{
+    ImageProxyVariant, image_proxy_source_token, image_proxy_variant, image_proxy_variants,
+    image_upstream_variant_url,
+};
 pub use indexer_errors::{
     CONNECTION_TEST_INDEXER_ID, ClassifiedIndexerError, IndexerErrorRecorder,
     IndexerErrorRepository, NullIndexerErrorRecorder, PREVIEW_MANAGED_SYNC_INDEXER_ID,

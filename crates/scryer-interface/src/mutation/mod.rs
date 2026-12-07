@@ -61,7 +61,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeJobMutations,
     scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
-    overlays::PosterOverlayMutations,
+    overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
 );

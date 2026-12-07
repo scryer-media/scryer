@@ -27,7 +27,7 @@ use base64::Engine as _;
 use reqwest::StatusCode;
 pub use scryer_application::overlays::silo_season_content_id;
 use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::generic_reqwest_client;
 use serde::Deserialize;
@@ -152,7 +152,7 @@ fn upload_url(base: &Url, item_id: &str) -> AppResult<Url> {
 
 /// The image's type read from its bytes, else `image/jpeg`.
 fn image_content_type(image: &[u8]) -> &'static str {
-    overlays::image_content_type(image).unwrap_or("image/jpeg")
+    overlays::image_content_type(image).unwrap_or(ImageFormat::Jpeg.content_type())
 }
 
 /// The primary image tag of each item in a Jellyfin or Emby `Items` answer.
@@ -313,12 +313,12 @@ struct Applied {
 fn poster_form(poster: &[u8]) -> (String, Vec<u8>) {
     let boundary = format!("scryer-{:032x}", boundary_suffix());
     let content_type = image_content_type(poster);
-    let filename = match content_type {
-        "image/png" => "poster.png",
-        "image/webp" => "poster.webp",
-        "image/avif" => "poster.avif",
-        _ => "poster.jpg",
+    // A JPEG keeps the usual `jpg` extension.
+    let extension = match ImageFormat::from_content_type(content_type) {
+        Some(ImageFormat::Jpeg) | None => "jpg",
+        Some(format) => format.as_str(),
     };
+    let filename = format!("poster.{extension}");
     let mut body = Vec::with_capacity(poster.len() + 512);
     body.extend_from_slice(
         format!(

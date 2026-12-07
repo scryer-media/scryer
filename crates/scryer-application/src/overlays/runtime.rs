@@ -19,7 +19,7 @@ const OVERLAY_EVENT_RETRY_DELAY: Duration = Duration::from_secs(30);
 /// data lands with `MediaFileAnalyzed`, not with the import itself. A
 /// lifecycle deletion date that moved, appeared or went away, and the local
 /// midnight that moves every countdown on, change the countdown badge.
-const OVERLAY_EVENT_TYPES: &[DomainEventType] = &[
+const POSTER_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileAnalyzed,
     DomainEventType::MediaFileImported,
     DomainEventType::MediaFileUpgraded,
@@ -28,6 +28,29 @@ const OVERLAY_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::TitleDeleted,
     DomainEventType::LifecycleDeletionDatesChanged,
 ];
+
+/// Events after which an episode of the named title may have gained a
+/// file, so may now want its master: an import, a file found by a
+/// scan, an upgrade, a restore from the recycle bin, and a file moved to
+/// other episodes.
+const MASTER_EVENT_TYPES: &[DomainEventType] = &[
+    DomainEventType::ImportCompleted,
+    DomainEventType::MediaFileAnalyzed,
+    DomainEventType::MediaFileUpgraded,
+    DomainEventType::MediaFileRestored,
+    DomainEventType::MediaFileReassigned,
+];
+
+/// Every event the worker reads: those of posters and of masters.
+fn overlay_event_types() -> Vec<DomainEventType> {
+    let mut types = POSTER_EVENT_TYPES.to_vec();
+    for event_type in MASTER_EVENT_TYPES {
+        if !types.contains(event_type) {
+            types.push(*event_type);
+        }
+    }
+    types
+}
 
 /// The posters a batch of events asks to be brought up to date.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,6 +62,14 @@ pub(crate) struct OverlayEventScope {
     pub(crate) libraries: BTreeSet<String>,
     /// Every title: a deletion-date change that named no library.
     pub(crate) everything: bool,
+    /// Titles whose episodes' masters are asked for. Kept apart from the
+    /// posters' titles: an event that changes no poster draws none.
+    pub(crate) master_titles: BTreeSet<String>,
+    /// Titles some of whose files were removed: masters of their episodes
+    /// left with no file go. The catalog decides, not the event.
+    pub(crate) cleanup_titles: BTreeSet<String>,
+    /// Titles deleted: their master files go.
+    pub(crate) deleted_titles: BTreeSet<String>,
 }
 
 impl OverlayEventScope {
@@ -47,6 +78,11 @@ impl OverlayEventScope {
     }
 
     fn add_payload(&mut self, title_id: Option<&str>, payload: &DomainEventPayload) {
+        let event_type = payload.event_type();
+        self.add_master_title(title_id, event_type);
+        if !POSTER_EVENT_TYPES.contains(&event_type) {
+            return;
+        }
         match payload {
             DomainEventPayload::LifecycleDeletionDatesChanged(data) => {
                 if !data.title_ids.is_empty() {
@@ -65,8 +101,26 @@ impl OverlayEventScope {
         }
     }
 
-    fn is_empty(&self) -> bool {
-        self.titles.is_empty() && self.libraries.is_empty() && !self.everything
+    fn add_master_title(&mut self, title_id: Option<&str>, event_type: DomainEventType) {
+        let Some(title_id) = title_id else {
+            return;
+        };
+        if MASTER_EVENT_TYPES.contains(&event_type) {
+            self.master_titles.insert(title_id.to_string());
+        }
+        match event_type {
+            DomainEventType::MediaFileDeleted => {
+                self.cleanup_titles.insert(title_id.to_string());
+            }
+            DomainEventType::TitleDeleted => {
+                self.deleted_titles.insert(title_id.to_string());
+            }
+            _ => {}
+        }
+    }
+
+    fn has_poster_work(&self) -> bool {
+        !self.titles.is_empty() || !self.libraries.is_empty() || self.everything
     }
 }
 
@@ -139,9 +193,6 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     if let Err(error) = overlays.refresh_enabled_flag().await {
         tracing::warn!(%error, "failed to read poster overlay libraries");
     }
-    if let Err(error) = overlays.sync_countdown_template().await {
-        tracing::warn!(%error, "failed to read the countdown template; drawing the built-in one");
-    }
 
     // A fresh install starts at the head of the log: the nightly reconcile
     // covers everything that happened before.
@@ -164,6 +215,12 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
             0
         }
     };
+
+    // Episode masters are fetched beside this loop, never inside it. The
+    // loop stops with the worker.
+    let masters_token = token.child_token();
+    let _stop_masters = masters_token.clone().drop_guard();
+    tokio::spawn(run_episode_masters(app.clone(), masters_token));
 
     let mut cursor = OverlayEventCursor::new(last_sequence, events.sequences_commit_in_order());
     let mut reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
@@ -222,9 +279,34 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 services.finished(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
             }
             _ = overlays.wake.notified() => {
-                let mut pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
-                let reconciled = reconcile(&app, &mut pass).await;
-                end_pass_run(&services, pass, reconciled, None, wall_clock_at(next_reconcile)).await;
+                // A library-wide pass is recorded as a run, as a scheduled
+                // one is. A pass over titles a scan asked for shows the
+                // worker working, in memory only. A wake with nothing asked
+                // runs neither and changes nothing.
+                let library_wide = async {
+                    let mut pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
+                    let reconciled = reconcile(&app, &mut pass).await;
+                    end_pass_run(&services, pass, reconciled, None, wall_clock_at(next_reconcile)).await;
+                };
+                let titles_ran = std::sync::atomic::AtomicBool::new(false);
+                let titles_pass = || {
+                    titles_ran.store(true, std::sync::atomic::Ordering::Relaxed);
+                    services.working(ServiceKey::PosterOverlays, None);
+                    app.overlay_pass()
+                };
+                if let Some(summary) = overlays
+                    .run_requested_pass(library_wide, titles_pass)
+                    .await
+                    && summary.items.badged > 0
+                {
+                    tracing::info!(
+                        badged = summary.items.badged,
+                        "pushed season and episode images of the titles asked for"
+                    );
+                }
+                if titles_ran.load(std::sync::atomic::Ordering::Relaxed) {
+                    services.finished(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
+                }
             }
             result = event_rx.recv() => match result {
                 Ok(high_water) => poll_events = cursor.observe(high_water) || poll_events,
@@ -314,6 +396,16 @@ async fn reconcile(
     }
 }
 
+/// The episode master loop, stopping with `token`.
+pub(crate) async fn run_episode_masters(app: AppUseCase, token: CancellationToken) {
+    let Some(overlays) = app.poster_overlays().cloned() else {
+        return;
+    };
+    overlays
+        .run_episode_master_loop(|| app.overlay_excluded_facets(), token.cancelled())
+        .await;
+}
+
 /// The run's progress for a pass's counts.
 fn pass_progress(pass: &super::PosterOverlayPassProgress) -> crate::JobRunProgress {
     crate::jobs::image_runs::progress(
@@ -375,7 +467,7 @@ async fn sync_collections(app: &AppUseCase) -> Option<String> {
 }
 
 /// Whether a library-wide pass may have anything to do: a library has
-/// overlays, posters show deletion dates, a title still shows an overlay its
+/// poster or episode overlays, posters show deletion dates, a title still shows an overlay its
 /// library no longer has or carries a countdown alone, or a list is mirrored
 /// into a Plex collection. Bounded reads only. It decides whether the pass
 /// is recorded as a run, never whether the pass runs.
@@ -386,6 +478,9 @@ async fn overlay_pass_may_have_work(app: &AppUseCase) -> bool {
     if overlays
         .any_library_enabled
         .load(std::sync::atomic::Ordering::Relaxed)
+        || overlays
+            .any_episodes_enabled
+            .load(std::sync::atomic::Ordering::Relaxed)
     {
         return true;
     }
@@ -496,7 +591,7 @@ pub async fn drain_overlay_events(
     loop {
         let batch = events
             .list(&DomainEventFilter {
-                event_types: Some(OVERLAY_EVENT_TYPES.to_vec()),
+                event_types: Some(overlay_event_types()),
                 after_sequence: Some(after_sequence),
                 limit: OVERLAY_EVENT_BATCH_LIMIT,
                 ..DomainEventFilter::default()
@@ -509,7 +604,32 @@ pub async fn drain_overlay_events(
         for event in &batch {
             scope.add(event);
         }
-        if !scope.is_empty()
+        if let Some(overlays) = app.poster_overlays()
+            && !scope.master_titles.is_empty()
+        {
+            // An episode of these titles may have gained a file:
+            // keep its still. The master loop fetches it, so poster work for
+            // this and later events never waits on the network.
+            let titles: Vec<String> = scope.master_titles.iter().cloned().collect();
+            overlays.request_episode_masters(super::EpisodeMasterScope::Titles(&titles));
+        }
+        if let Some(overlays) = app.poster_overlays() {
+            // Masters of episodes that lost their file, and the files of
+            // deleted titles, are cleared by the master loop.
+            if !scope.cleanup_titles.is_empty() {
+                let titles: Vec<String> = scope.cleanup_titles.iter().cloned().collect();
+                overlays.request_episode_master_cleanup(super::EpisodeMasterCleanup::FilesRemoved(
+                    &titles,
+                ));
+            }
+            if !scope.deleted_titles.is_empty() {
+                let titles: Vec<String> = scope.deleted_titles.iter().cloned().collect();
+                overlays.request_episode_master_cleanup(
+                    super::EpisodeMasterCleanup::TitlesDeleted(&titles),
+                );
+            }
+        }
+        if scope.has_poster_work()
             && let Some(overlays) = app.poster_overlays()
         {
             if pass.is_none() {
@@ -520,9 +640,8 @@ pub async fn drain_overlay_events(
                 // A library-wide pass covers every title named as well.
                 overlays.request_pass();
             } else {
-                let mut summary = overlays
-                    .process_titles_in(scope.titles.into_iter().collect(), pass)
-                    .await;
+                let titles: Vec<String> = scope.titles.into_iter().collect();
+                let mut summary = overlays.process_titles_in(titles, pass).await;
                 for library_id in &scope.libraries {
                     summary.merge(overlays.process_library_titles(library_id, pass).await?);
                 }
@@ -590,11 +709,43 @@ mod tests {
     #[test]
     fn no_library_rebuilds_everything() {
         let mut scope = OverlayEventScope::default();
-        assert!(scope.is_empty());
+        assert!(!scope.has_poster_work());
         scope.add_payload(None, &dates_changed(None, &[]));
         assert!(scope.everything);
         assert!(scope.titles.is_empty() && scope.libraries.is_empty());
-        assert!(!scope.is_empty());
+        assert!(scope.has_poster_work());
+        assert!(scope.master_titles.is_empty());
+    }
+
+    #[test]
+    fn file_events_ask_for_masters_apart_from_posters() {
+        let mut scope = OverlayEventScope::default();
+        for (title_id, event_type) in [
+            ("imported", DomainEventType::ImportCompleted),
+            ("analyzed", DomainEventType::MediaFileAnalyzed),
+            ("upgraded", DomainEventType::MediaFileUpgraded),
+            ("restored", DomainEventType::MediaFileRestored),
+            ("reassigned", DomainEventType::MediaFileReassigned),
+            ("deleted", DomainEventType::MediaFileDeleted),
+            ("gone", DomainEventType::TitleDeleted),
+        ] {
+            scope.add_master_title(Some(title_id), event_type);
+        }
+        scope.add_master_title(None, DomainEventType::ImportCompleted);
+        assert_eq!(
+            scope.master_titles,
+            set(&["analyzed", "imported", "reassigned", "restored", "upgraded"])
+        );
+        // A removed file and a deleted title ask for a cleanup instead.
+        assert_eq!(scope.cleanup_titles, set(&["deleted"]));
+        assert_eq!(scope.deleted_titles, set(&["gone"]));
+        // Asking for masters draws no poster.
+        assert!(!scope.has_poster_work());
+        // The worker reads every event either side acts on, once each.
+        let types = overlay_event_types();
+        for event_type in POSTER_EVENT_TYPES.iter().chain(MASTER_EVENT_TYPES) {
+            assert_eq!(types.iter().filter(|t| *t == event_type).count(), 1);
+        }
     }
 
     /// An event log whose commits the test controls. Sequences are drawn
@@ -781,6 +932,7 @@ mod tests {
                 titles: set(&["title-1", "title-3"]),
                 libraries: set(&["library-2"]),
                 everything: false,
+                ..OverlayEventScope::default()
             }
         );
     }

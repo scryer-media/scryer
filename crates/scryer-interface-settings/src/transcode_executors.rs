@@ -48,6 +48,7 @@ pub enum TranscodeThreadsModeValue {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeExecutorThreads")]
 pub struct TranscodeExecutorThreadsPayload {
+    /// Whether the count is chosen automatically or set.
     mode: TranscodeThreadsModeValue,
     /// The count, 1 to 1024; null when automatic.
     count: Option<i32>,
@@ -68,8 +69,10 @@ impl From<ExecutorThreads> for TranscodeExecutorThreadsPayload {
     }
 }
 
+/// The CPU threads to give an executor's software work.
 #[derive(InputObject)]
 pub struct TranscodeExecutorThreadsInput {
+    /// Choose the count automatically, or use `count`.
     mode: TranscodeThreadsModeValue,
     /// With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
     count: Option<i32>,
@@ -602,7 +605,7 @@ impl TranscodeExecutorMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "Which kind of executor.")] executor_kind: TranscodeExecutorKindValue,
         #[graphql(desc = "The worker's or SSH host's id.")] executor_id: ID,
-        threads: TranscodeExecutorThreadsInput,
+        #[graphql(desc = "The threads to give it.")] threads: TranscodeExecutorThreadsInput,
     ) -> GqlResult<TranscodeExecutorThreadsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;

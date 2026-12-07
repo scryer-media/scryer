@@ -2121,7 +2121,8 @@ pub struct ReassignEpisodeFileResult {
     pub episode_ids: Vec<String>,
     /// Files that were primary for a target episode and are now additional.
     pub demoted_file_ids: Vec<String>,
-    /// Files that became primary for an episode the reassigned file left.
+    /// Always empty: a reassignment promotes no other file. Kept for clients of
+    /// earlier releases.
     pub promoted_file_ids: Vec<String>,
 }
 

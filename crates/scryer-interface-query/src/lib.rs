@@ -1009,7 +1009,7 @@ pub struct QueryRoot(
     AccountQueries,
     IndexerErrorQueries,
     lists::ListQueries,
-    overlays::PosterOverlayQueries,
+    overlays::OverlayQueries,
 );
 
 fn indexer_error_operation_value(

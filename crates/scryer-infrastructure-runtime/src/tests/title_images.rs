@@ -123,6 +123,76 @@ async fn title_image_refresh_work_uses_global_variant_priorities() {
     let _ = std::fs::remove_file(db);
 }
 
+/// Backgrounds encoded before the background speed and quality changed keep
+/// their stored bytes: nothing records the encoder settings, and refresh work
+/// asks only for a missing variant or a changed source.
+#[tokio::test]
+async fn stored_backgrounds_are_not_re_encoded_after_encoder_settings_change() {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_title_image_background_kept_{}.db",
+        chrono::Utc::now().timestamp_micros()
+    ));
+    let services = SqliteServices::new(db.to_string_lossy())
+        .await
+        .expect("db should initialize");
+    let catalog = title_store(&services);
+    let title_images = title_image_store(&services);
+    let source = "https://image.tmdb.org/t/p/w1280/background-kept.jpg";
+    let title = make_test_title("title-background-kept", None);
+    TitleRepository::create(&catalog, title.clone())
+        .await
+        .expect("title should insert");
+    sqlx::query("UPDATE titles SET background_url = ? WHERE id = ?")
+        .bind(source)
+        .bind(&title.id)
+        .execute(&services.pool)
+        .await
+        .expect("background source should update");
+
+    let before = title_images
+        .list_title_image_refresh_work(10, &[])
+        .await
+        .expect("work should list");
+    assert_eq!(before.len(), 1);
+    assert_variant_target(&before[0], TitleImageKind::Fanart, "w1280");
+
+    // Bytes standing in for a background encoded at the old settings.
+    let old_encode = "background-encoded-at-earlier-settings";
+    title_images
+        .upsert_title_image_source_result(
+            &title.id,
+            test_title_image_source_result(
+                TitleImageKind::Fanart,
+                source,
+                "w1280",
+                1280,
+                720,
+                old_encode,
+            ),
+            None,
+        )
+        .await
+        .expect("background should upsert");
+
+    let after = title_images
+        .list_title_image_refresh_work(10, &[])
+        .await
+        .expect("work should list");
+    assert!(
+        after.is_empty(),
+        "a stored background must not be queued again: {after:?}"
+    );
+    let blob = title_images
+        .get_title_image_blob(&title.id, TitleImageKind::Fanart, "w1280")
+        .await
+        .expect("blob should load")
+        .expect("blob should exist");
+    assert_eq!(blob.bytes, old_encode.as_bytes());
+
+    drop(services);
+    let _ = std::fs::remove_file(db);
+}
+
 #[tokio::test]
 async fn normalized_title_image_urls_advance_to_the_next_variant_after_one_refresh() {
     let db = std::env::temp_dir().join(format!(

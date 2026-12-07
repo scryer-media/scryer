@@ -2045,6 +2045,8 @@ const nl: LocaleDictionary = {
     "Het aantal artwork-workers moet twee of vier zijn.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "De JPEG-encoder voor de cache gaf ongeldige AVIF terug.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "De JPEG-encoder voor de cache gaf ongeldige WebP terug.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "De gecachte afbeelding is geen JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
@@ -2105,6 +2107,8 @@ const nl: LocaleDictionary = {
     "Kon het afbeeldingsformaat niet bepalen.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Niet-ondersteund afbeeldingsformaat.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Deze progressieve JPEG gebruikt een kleursubsampling die Scryer niet kan decoderen.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "De image bevat geen herkende schijftitels.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2117,6 +2121,8 @@ const nl: LocaleDictionary = {
     "Niet-goedgekeurde bron voor de afbeeldingsproxy.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "De afbeeldingsbron heeft de validatie als openbare HTTP-URL niet doorstaan.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Het afbeeldingsbestand is onvolledig: de gegevens eindigen vóór de laatste pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND":
     "De bibliotheek kon niet worden gevonden.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
@@ -14467,15 +14473,15 @@ const nl: LocaleDictionary = {
     "Een gemeld bestand verwijderen wordt op dit platform niet ondersteund. Markeer het in plaats daarvan als slecht.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dit item is een bestand dat als slecht is gemarkeerd voor de titel. Bevestig om het te herstellen en de markering op te heffen.",
-  "settings.posterOverlays.pushItemSeasons": "Seizoensposters:",
-  "settings.posterOverlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
-  "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
-  "settings.posterOverlays.pushItemUnsupported":
+  "settings.overlays.pushItemSeasons": "Seizoensposters:",
+  "settings.overlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
+  "settings.overlays.pushItemBadged": "{{count}} met afbeelding van Scryer",
+  "settings.overlays.pushItemUnsupported":
     "{{count}} niet ondersteund door de server",
-  "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",
-  "settings.posterOverlays.showDeletionDates":
+  "settings.overlays.pushItemSkipped": "{{count}} overgeslagen",
+  "settings.overlays.showDeletionDates":
     "Verwijderdatums uit de levenscyclus tonen",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.showDeletionDatesHelp":
     "Titels, seizoenen en afleveringen die een levenscyclusregel binnenkort verwijdert, tonen een badge ‘vertrekt over N dagen’ op mediaservers waar het doorsturen van posters aan staat, en in Scryer. De overlays van de bibliotheek hoeven daarvoor niet aan te staan.",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Het Silo-API-adres moet een HTTP- of HTTPS-URL zijn zonder inloggegevens, query of fragment.",
@@ -14483,229 +14489,292 @@ const nl: LocaleDictionary = {
     "Het Silo-API-adres antwoordde niet als Silo.",
   "settings.mediaServerSiloApiUrl": "Silo-API-adres",
   "settings.mediaServerSiloApiUrlHelp":
-    "Voor een Jellyfin-verbinding die via Silo wordt geleverd: het eigen API-adres van Silo, dat Scryer gebruikt voor wat de API van Jellyfin niet kan, zoals het doorsturen van posteroverlays. Laat leeg voor Jellyfin.",
+    "Voor een Jellyfin-verbinding die via Silo wordt geleverd: het eigen API-adres van Silo, dat Scryer gebruikt voor wat de API van Jellyfin niet kan, zoals het doorsturen van overlays. Laat leeg voor Jellyfin.",
   "settings.mediaServerSiloDetected": "Silo gedetecteerd",
-  "settings.posterOverlays.title": "Posteroverlays",
-  "settings.posterOverlays.navTemplates": "Bibliotheektemplates",
-  "settings.posterOverlays.navCollections": "Lijsten en collecties",
-  "settings.posterOverlays.navSync": "Synchronisatie",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "Overlays",
+  "settings.overlays.navTemplates": "Bibliotheektemplates",
+  "settings.overlays.navCollections": "Lijsten en collecties",
+  "settings.overlays.navSync": "Synchronisatie",
+  "settings.overlays.collectionsDescription":
     "Posters voor de lijsten die in Plex als collecties worden getoond. Kies op de pagina Lijsten welke lijsten collecties worden, en in welke volgorde.",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "Kwaliteitsbadges (resolutie, HDR, audio, editie) die op posters worden getekend op basis van de eigen mediabestanden van elke titel. Originelen blijven bewaard, en posters worden na imports en upgrades automatisch opnieuw opgebouwd.",
-  "settings.posterOverlays.loadError":
-    "De instellingen voor posteroverlays konden niet worden geladen.",
-  "settings.posterOverlays.saveError":
+  "settings.overlays.loadError":
+    "De instellingen voor overlays konden niet worden geladen.",
+  "settings.overlays.saveError":
     "De wijziging kon niet worden opgeslagen.",
-  "settings.posterOverlays.revertError":
+  "settings.overlays.revertError":
     "De posters konden niet worden teruggezet.",
-  "settings.posterOverlays.validateError":
+  "settings.overlays.validateError":
     "De template kon niet worden gecontroleerd.",
-  "settings.posterOverlays.statusTitle": "Status",
-  "settings.posterOverlays.counts":
+  "settings.overlays.statusTitle": "Status",
+  "settings.overlays.counts":
     "{{rendered}} van {{total}} posters in ingeschakelde bibliotheken hebben overlays.",
-  "settings.posterOverlays.failedCount":
+  "settings.overlays.failedCount":
     "{{count}} konden niet worden getekend.",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.noArtworkCount":
     "{{count}} hebben nog geen posterafbeelding om op te tekenen; ze worden getekend zodra de metadata een poster levert.",
-  "settings.posterOverlays.rebuild": "Nu opnieuw opbouwen",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "Nu opnieuw opbouwen",
+  "settings.overlays.rebuildQueued":
     "Opnieuw opbouwen van overlays gestart. Ongewijzigde posters worden overgeslagen.",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "Opnieuw opbouwen: {{processed}} van {{total}} titels gecontroleerd, {{rendered}} opnieuw getekend.",
-  "settings.posterOverlays.passQueued":
+  "settings.overlays.passQueued":
     "Opnieuw opbouwen staat in de wachtrij.",
-  "settings.posterOverlays.pushTitle": "Mediaservers",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.pushTitle": "Mediaservers",
+  "settings.overlays.pushHelp":
     "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
-  "settings.posterOverlays.pushFor": "Posters doorsturen naar {{server}}",
-  "settings.posterOverlays.pushOn":
+  "settings.overlays.pushFor": "Posters doorsturen naar {{server}}",
+  "settings.overlays.pushOn":
     "Posters worden doorgestuurd naar {{server}}.",
-  "settings.posterOverlays.pushOff":
+  "settings.overlays.pushOff":
     "De posters zonder overlay worden teruggezet in {{server}}.",
-  "settings.posterOverlays.pushCounts": "{{count}} actueel",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushCounts": "{{count}} actueel",
+  "settings.overlays.pushChangedCount":
     "{{count}} daar gewijzigd en ongemoeid gelaten",
-  "settings.posterOverlays.pushFailedCount": "{{count}} mislukt",
-  "settings.posterOverlays.pushUnavailable":
+  "settings.overlays.pushFailedCount": "{{count}} mislukt",
+  "settings.overlays.pushUnavailable":
     "Niet bereikbaar: de verbinding staat uit of heeft geen inloggegevens.",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "Nog geen verbindingen met mediaservers. Voeg er een toe onder Mediaservers.",
-  "settings.posterOverlays.pushLoadError":
+  "settings.overlays.pushLoadError":
     "De mediaservers konden niet worden geladen.",
-  "settings.posterOverlays.refusal.unavailable":
-    "Posteroverlays zijn niet beschikbaar op deze server.",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.refusal.unavailable":
+    "Overlays zijn niet beschikbaar op deze server.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "Tussen twee volledige controles moet minstens 15 minuten zitten.",
-  "settings.posterOverlays.refusal.templateNameEmpty":
+  "settings.overlays.refusal.templateNameEmpty":
     "Geef de template een naam.",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.previewFacetUnknown":
     "Voorbeeldposters komen uit film-, serie- of animebibliotheken.",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "Naar dit soort server kunnen geen posters worden doorgestuurd.",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "De server accepteert geen posters in dit afbeeldingsformaat.",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "De poster bleef na verkleinen te groot om door te sturen.",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "Plex-collecties zijn niet beschikbaar op deze server.",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "Alleen openbare lijsten kunnen in Plex als collectie worden getoond.",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "Toon deze lijst eerst in Plex als collectie.",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "Geen enkele lijst van deze provider wordt in Plex getoond.",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "Gebruik een kleur in de vorm #rrggbb.",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "Het label mag hoogstens 60 tekens lang zijn.",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+  "settings.overlays.refusal.collectionLogoTooLarge":
     "Het logo mag hoogstens 2 MB groot zijn.",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "Logo’s kunnen PNG-, JPEG- of WebP-afbeeldingen zijn.",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "Het logo moet van de provider of uit een upload komen, of worden weggelaten.",
-  "settings.posterOverlays.revertAll": "Alles terugzetten naar originelen",
-  "settings.posterOverlays.revertConfirmTitle": "Alle posters terugzetten?",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "Afleveringsoverlays zijn alleen voor serie- en animebibliotheken.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "De afleveringsafbeelding kon niet worden opgehaald. Er wordt later opnieuw geprobeerd.",
+  "settings.overlays.revertAll": "Alles terugzetten naar originelen",
+  "settings.overlays.revertConfirmTitle": "Alle posters terugzetten?",
+  "settings.overlays.revertConfirm":
     "Overlays worden in elke bibliotheek uitgezet en elke poster wordt weer vanuit het origineel geleverd. Getekende overlays worden verwijderd; originelen blijven bewaard.",
-  "settings.posterOverlays.reverted":
+  "settings.overlays.reverted":
     "{{count}} posters teruggezet naar hun originelen.",
-  "settings.posterOverlays.librariesTitle": "Bibliotheken",
-  "settings.posterOverlays.library": "Bibliotheek",
-  "settings.posterOverlays.template": "Template",
-  "settings.posterOverlays.enabled": "Ingeschakeld",
-  "settings.posterOverlays.enableFor": "Posteroverlays voor {{library}}",
-  "settings.posterOverlays.builtinTemplate": "Ingebouwd",
-  "settings.posterOverlays.countdownTitle": "Verwijderaftelling",
-  "settings.posterOverlays.countdownTemplate": "Aftel-template",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.librariesTitle": "Bibliotheken",
+  "settings.overlays.library": "Bibliotheek",
+  "settings.overlays.template": "Template",
+  "settings.overlays.enabled": "Ingeschakeld",
+  "settings.overlays.enableFor": "Posteroverlays voor {{library}}",
+  "settings.overlays.episodes":
+    "Afleveringen",
+  "settings.overlays.episodesFor":
+    "Afleveringsoverlays voor {{library}}",
+  "settings.overlays.enablePostersTitle":
+    "Posteroverlays inschakelen?",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer bewaart voor elke titel in {{library}} een getekende poster in zijn datamap. Zorg dat daar ruimte voor is.",
+  "settings.overlays.enableEpisodesTitle":
+    "Afleveringsoverlays inschakelen?",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer bewaart voor elke aflevering met een bestand in {{library}} een eigen afbeelding in zijn datamap; dat kan veel schijfruimte kosten. Scryer vervangt de afleveringsafbeeldingen van de mediaserver door zijn eigen kopie van de oorspronkelijke still van de aflevering. Zet je dit later uit, dan komt de gewone still terug, niet een eigen titelkaart die er eerder stond.",
+  "settings.overlays.diskEstimatePosters":
+    "Geschatte schijfruimte: {{size}} voor {{count}} titels.",
+  "settings.overlays.diskEstimateEpisodes":
+    "Geschatte schijfruimte: {{size}} voor {{count}} afleveringen met een bestand.",
+  "settings.overlays.diskEstimateLoading":
+    "Schijfruimte schatten…",
+  "settings.overlays.diskEstimateError":
+    "De schijfruimte kon niet worden geschat.",
+  "settings.overlays.episodeStillsTitle":
+    "Afleveringsafbeeldingen",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer bewaart een kopie van de afbeelding van elke aflevering om daarop afleveringsoverlays te tekenen. Tellen leest elke aflevering in deze bibliotheken en gebeurt daarom alleen op verzoek.",
+  "settings.overlays.episodeStillsFailed":
+    "Ophalen mislukt: {{count}}. Meestal: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "Geen mislukte ophaalpogingen.",
+  "settings.overlays.episodeStillsCount":
+    "Afleveringen tellen",
+  "settings.overlays.episodeStillsCounting":
+    "Bezig met tellen…",
+  "settings.overlays.episodeStillsCounts":
+    "Afleveringen met een bestand: {{withFile}}. Bewaarde afbeeldingen: {{ready}}. Wachtend: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "De voortgang van de afleveringsafbeeldingen kon niet worden geladen.",
+  "settings.overlays.episodeStillsCountError":
+    "De afleveringen konden niet worden geteld.",
+  "settings.overlays.turnOn":
+    "Inschakelen",
+  "settings.overlays.builtinTemplate": "Ingebouwd",
+  "settings.overlays.countdownTitle": "Verwijderaftelling",
+  "settings.overlays.countdownTemplate": "Aftel-template",
+  "settings.overlays.countdownTemplateHelp":
     "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+  "settings.overlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Hoeklint linksboven",
-  "settings.posterOverlays.countdownStyle.flag": "Vlag",
-  "settings.posterOverlays.countdownStyle.bookmark": "Bladwijzer",
-  "settings.posterOverlays.countdownStyle.badge": "Badge",
-  "settings.posterOverlays.newCountdownTemplate": "Nieuwe aftel-template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.countdownStyle.flag": "Vlag",
+  "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
+  "settings.overlays.countdownStyle.badge": "Badge",
+  "settings.overlays.newCountdownTemplate": "Nieuwe aftel-template",
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "Die aftel-template bestaat niet meer. Kies een andere.",
-  "settings.posterOverlays.renderingTitle": "Weergave",
-  "settings.posterOverlays.reconcileHours": "Vangnetcontrole (uren)",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "Weergave",
+  "settings.overlays.reconcileHours": "Vangnetcontrole (uren)",
+  "settings.overlays.reconcileHelp":
     "Hoe vaak elke poster opnieuw wordt gecontroleerd op gemiste wijzigingen en nieuwe afbeeldingen. Controles draaien alleen 's nachts, tussen 3 en 9 uur.",
-  "settings.posterOverlays.settingsSaved": "Overlay-instellingen opgeslagen.",
-  "settings.posterOverlays.settingsInvalid":
+  "settings.overlays.settingsSaved": "Overlay-instellingen opgeslagen.",
+  "settings.overlays.settingsInvalid":
     "Vul voor beide instellingen een getal in.",
-  "settings.posterOverlays.templatesTitle": "Templates",
-  "settings.posterOverlays.newTemplate": "Nieuwe template",
-  "settings.posterOverlays.noTemplates":
+  "settings.overlays.templatesTitle": "Templates",
+  "settings.overlays.newTemplate": "Nieuwe template",
+  "settings.overlays.noTemplates":
     "Geen eigen templates. Bibliotheken gebruiken de ingebouwde template.",
-  "settings.posterOverlays.templateName": "Naam",
-  "settings.posterOverlays.templateNameRequired": "Geef de template een naam.",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.templateName": "Naam",
+  "settings.overlays.templateNameRequired": "Geef de template een naam.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "Templateformaat versie {{version}}. Velden: {{fields}}.",
-  "settings.posterOverlays.validate": "Template controleren",
-  "settings.posterOverlays.addBadge": "Badge toevoegen",
-  "settings.posterOverlays.badges": "Badges",
-  "settings.posterOverlays.noBadges":
+  "settings.overlays.validate": "Template controleren",
+  "settings.overlays.addBadge": "Badge toevoegen",
+  "settings.overlays.badges": "Badges",
+  "settings.overlays.noBadges":
     "Nog geen badges. Voeg er hierboven een toe.",
-  "settings.posterOverlays.removeBadge": "Badge verwijderen",
-  "settings.posterOverlays.badgeKindResolution": "Resolutie",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "Geluid",
-  "settings.posterOverlays.badgeKindEdition": "Editie",
-  "settings.posterOverlays.badgeKindStatus": "Seriestatus",
-  "settings.posterOverlays.badgeKindRatings": "Beoordelingen",
-  "settings.posterOverlays.ratingSources": "Bronnen",
-  "settings.posterOverlays.ratingSourcesNone": "Bronnen kiezen",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.removeBadge": "Badge verwijderen",
+  "settings.overlays.badgeKindResolution": "Resolutie",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "Geluid",
+  "settings.overlays.badgeKindEdition": "Editie",
+  "settings.overlays.badgeKindStatus": "Seriestatus",
+  "settings.overlays.badgeKindRatings": "Beoordelingen",
+  "settings.overlays.ratingSources": "Bronnen",
+  "settings.overlays.ratingSourcesNone": "Bronnen kiezen",
+  "settings.overlays.ratingsHelp":
     "Elke bron krijgt een tegel met zijn logo en score. Tegels voor bronnen waarvan een titel geen score heeft, vallen weg en de rest schuift aan. Het voorbeeld toont de scores van de voorbeeldtitel.",
-  "settings.posterOverlays.ratingLayout": "Logo",
-  "settings.posterOverlays.ratingLayoutAbove": "Boven de score",
-  "settings.posterOverlays.ratingLayoutBeside": "Naast de score",
-  "settings.posterOverlays.stackDirection": "Stapelen",
-  "settings.posterOverlays.stackDown": "Naar beneden",
-  "settings.posterOverlays.stackUp": "Naar boven",
-  "settings.posterOverlays.stackRight": "Naar rechts",
-  "settings.posterOverlays.stackLeft": "Naar links",
-  "settings.posterOverlays.stackGap": "Tussenruimte",
-  "settings.posterOverlays.textFit": "Tekstpassing",
-  "settings.posterOverlays.textFitOff": "Vaste grootte",
-  "settings.posterOverlays.textFitShrink": "Verkleinen tot het past",
-  "settings.posterOverlays.textFitWrap": "Afbreken, tot {{lines}} regels",
-  "settings.posterOverlays.formatLogos": "Formaatlogo’s tonen",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "Logo",
+  "settings.overlays.ratingLayoutAbove": "Boven de score",
+  "settings.overlays.ratingLayoutBeside": "Naast de score",
+  "settings.overlays.stackDirection": "Stapelen",
+  "settings.overlays.stackDown": "Naar beneden",
+  "settings.overlays.stackUp": "Naar boven",
+  "settings.overlays.stackRight": "Naar rechts",
+  "settings.overlays.stackLeft": "Naar links",
+  "settings.overlays.stackGap": "Tussenruimte",
+  "settings.overlays.textFit": "Tekstpassing",
+  "settings.overlays.textFitOff": "Vaste grootte",
+  "settings.overlays.textFitShrink": "Verkleinen tot het past",
+  "settings.overlays.textFitWrap": "Afbreken, tot {{lines}} regels",
+  "settings.overlays.formatLogos": "Formaatlogo’s tonen",
+  "settings.overlays.formatLogosHelp":
     "Tekent Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD en IMAX als hun logo’s, op tekstgrootte. Andere waarden blijven tekst.",
-  "settings.posterOverlays.badgeKindCodec": "Videocodec",
-  "settings.posterOverlays.badgeKindSource": "Bron",
-  "settings.posterOverlays.badgeKindCountdown": "Aftelling tot verwijdering",
-  "settings.posterOverlays.countdownToday": "Vertrekt vandaag",
-  "settings.posterOverlays.countdownTomorrow": "Vertrekt morgen",
-  "settings.posterOverlays.countdownInDays": "Vertrekt over {{count}} dagen",
-  "settings.posterOverlays.previewOn": "Voorbeeld op een poster uit",
-  "settings.posterOverlays.previewOnMovies": "Films",
-  "settings.posterOverlays.previewOnSeries": "Series",
-  "settings.posterOverlays.previewOnAnime": "Anime",
-  "settings.posterOverlays.previewShuffle": "Willekeurig",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.badgeKindCodec": "Videocodec",
+  "settings.overlays.badgeKindSource": "Bron",
+  "settings.overlays.badgeKindCountdown": "Aftelling tot verwijdering",
+  "settings.overlays.countdownToday": "Vertrekt vandaag",
+  "settings.overlays.countdownTomorrow": "Vertrekt morgen",
+  "settings.overlays.countdownInDays": "Vertrekt over {{count}} dagen",
+  "settings.overlays.previewOn": "Voorbeeld op een poster uit",
+  "settings.overlays.episodeCoordinatesHelp":
+    "Posities en formaten liggen op een raster van {{width}} x {{height}} dat met elke afleveringsafbeelding meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
+  "settings.overlays.previewOnEpisodes":
+    "Voorbeeld op een aflevering uit",
+  "settings.overlays.previewEpisodePlaceholder":
+    "Getoond op een tijdelijke afbeelding. Er is nog geen afleveringsafbeelding uit je bibliotheek opgeslagen.",
+  "settings.overlays.episodeTemplatesTitle": "Afleveringstemplates",
+  "settings.overlays.newEpisodeTemplate": "Nieuwe afleveringstemplate",
+  "settings.overlays.noEpisodeTemplates":
+    "Geen eigen afleveringstemplates. Bibliotheken gebruiken de ingebouwde afleveringstemplate.",
+  "settings.overlays.episodeTemplate": "Afleveringstemplate",
+  "settings.overlays.episodeTemplateFor":
+    "Afleveringstemplate voor {{library}}",
+  "settings.overlays.duplicateTemplate": "Dupliceren",
+  "settings.overlays.templateCopyName": "{{name}} (kopie)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde afleveringstemplate en hun afleveringsafbeeldingen worden opnieuw getekend.",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "Deze template is voor een andere afbeeldingsvorm. Gebruik een postertemplate voor posters en een afleveringstemplate voor afleveringen.",
+  "settings.overlays.previewOnMovies": "Films",
+  "settings.overlays.previewOnSeries": "Series",
+  "settings.overlays.previewOnAnime": "Anime",
+  "settings.overlays.previewShuffle": "Willekeurig",
+  "settings.overlays.previewLibraryPosterTitle":
     "Getoond op {{title}} uit je bibliotheek.",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "Getoond over de kleine bibliotheekposter van {{title}}; de echte weergave gebruikt de poster op volle grootte.",
-  "settings.posterOverlays.badgeKindCustom": "Tekst",
-  "settings.posterOverlays.badgeText": "Tekst",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "Tekst",
+  "settings.overlays.badgeText": "Tekst",
+  "settings.overlays.badgeTextHelp":
     "Vaste tekst en veldplaatshouders, bijvoorbeeld {{example}}.",
-  "settings.posterOverlays.showWhen": "Tonen als",
-  "settings.posterOverlays.hideWhen": "Verbergen als",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "Tonen als",
+  "settings.overlays.hideWhen": "Verbergen als",
+  "settings.overlays.conditionHelp":
     "De badge verschijnt voor de waarden die onder Tonen als zijn aangevinkt, behalve die onder Verbergen als. Verbergen gaat voor.",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "Deze voorwaarden gebruiken syntaxis die de keuzelijsten niet kunnen tonen, dus ze worden als tekst bewerkt: een veld (het heeft een waarde), veld=a|b of veld!=a|b, met ; tussen de clausules.",
-  "settings.posterOverlays.conditionField": "Tonen voor",
-  "settings.posterOverlays.conditionFieldNone": "Altijd (geen voorwaarde)",
-  "settings.posterOverlays.conditionAll": "Alle",
-  "settings.posterOverlays.conditionNever": "Nooit",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "Tonen voor",
+  "settings.overlays.conditionFieldNone": "Altijd (geen voorwaarde)",
+  "settings.overlays.conditionAll": "Alle",
+  "settings.overlays.conditionNever": "Nooit",
+  "settings.overlays.editionValuesHelp":
     "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "Breedte",
-  "settings.posterOverlays.height": "Hoogte",
-  "settings.posterOverlays.fontSize": "Lettergrootte",
-  "settings.posterOverlays.letterSpacing": "Letterafstand",
-  "settings.posterOverlays.cornerRadius": "Hoekradius",
-  "settings.posterOverlays.backgroundOpacity": "Dekking van de achtergrond (%)",
-  "settings.posterOverlays.textColor": "Tekstkleur",
-  "settings.posterOverlays.backgroundColor": "Achtergrondkleur",
-  "settings.posterOverlays.textAlign": "Tekstuitlijning",
-  "settings.posterOverlays.alignLeft": "Links",
-  "settings.posterOverlays.alignCenter": "Midden",
-  "settings.posterOverlays.alignRight": "Rechts",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "Breedte",
+  "settings.overlays.height": "Hoogte",
+  "settings.overlays.fontSize": "Lettergrootte",
+  "settings.overlays.letterSpacing": "Letterafstand",
+  "settings.overlays.cornerRadius": "Hoekradius",
+  "settings.overlays.backgroundOpacity": "Dekking van de achtergrond (%)",
+  "settings.overlays.textColor": "Tekstkleur",
+  "settings.overlays.backgroundColor": "Achtergrondkleur",
+  "settings.overlays.textAlign": "Tekstuitlijning",
+  "settings.overlays.alignLeft": "Links",
+  "settings.overlays.alignCenter": "Midden",
+  "settings.overlays.alignRight": "Rechts",
+  "settings.overlays.coordinatesHelp":
     "Posities en groottes liggen op een raster van {{width}} x {{height}} dat met elke poster meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
-  "settings.posterOverlays.editAsSvg": "Bewerken als SVG",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "Bewerken als SVG",
+  "settings.overlays.unsupportedTemplate":
     "Deze template gebruikt SVG die de visuele editor niet kan tonen, dus hij kan alleen hieronder als SVG worden bewerkt.",
-  "settings.posterOverlays.resetToBuiltin":
+  "settings.overlays.resetToBuiltin":
     "Opnieuw beginnen vanaf de ingebouwde template",
-  "settings.posterOverlays.preview": "Voorbeeld",
-  "settings.posterOverlays.previewRendering": "Voorbeeld wordt getekend",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.preview": "Voorbeeld",
+  "settings.overlays.previewRendering": "Voorbeeld wordt getekend",
+  "settings.overlays.previewLibraryPoster":
     "Getoond op een poster uit je bibliotheek.",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "Getoond op een plaatshouder: nog geen getekende poster uit dit soort bibliotheek.",
-  "settings.posterOverlays.previewError":
+  "settings.overlays.previewError":
     "Het voorbeeld kon niet worden getekend.",
-  "settings.posterOverlays.sampleTitle": "Voorbeeldwaarden",
-  "settings.posterOverlays.sampleChannels": "Kanalen",
-  "settings.posterOverlays.sampleNone": "Geen",
-  "settings.posterOverlays.sampleEditionDefault": "Regisseursversie",
-  "settings.posterOverlays.templateValid": "De template is geldig.",
-  "settings.posterOverlays.deleteTemplateTitle": "Template verwijderen?",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.sampleTitle": "Voorbeeldwaarden",
+  "settings.overlays.sampleChannels": "Kanalen",
+  "settings.overlays.sampleNone": "Geen",
+  "settings.overlays.sampleEditionDefault": "Regisseursversie",
+  "settings.overlays.templateValid": "De template is geldig.",
+  "settings.overlays.deleteTemplateTitle": "Template verwijderen?",
+  "settings.overlays.deleteTemplateConfirm":
     "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde template en hun posters worden opnieuw opgebouwd.",
   "lists.plexCollection.heading": "Plex-collectie",
   "lists.plexCollection.toggle": "Deze lijst in Plex als collectie tonen",

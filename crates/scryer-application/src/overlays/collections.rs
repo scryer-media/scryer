@@ -32,6 +32,7 @@ use super::ports::{
 };
 use super::push::{is_format_refusal, may_have_plex_versions, plex_upload_thumb};
 use super::push_format::{PushImageFormat, PushServer};
+use super::record_writes::{PushRecord, RecordWrites};
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::lists::ListSubscriptionQuery;
@@ -140,19 +141,10 @@ pub enum LogoChoice {
 }
 
 impl LogoChoice {
-    /// The stored setting: `custom` overrides the provider-logo switch.
-    pub fn of(source: Option<&str>, show_logo: bool) -> Self {
-        match source {
-            Some(LOGO_SOURCE_CUSTOM) => Self::Custom,
-            _ if show_logo => Self::Provider,
-            _ => Self::None,
-        }
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Provider => "provider",
-            Self::Custom => LOGO_SOURCE_CUSTOM,
+            Self::Custom => "custom",
             Self::None => "none",
         }
     }
@@ -160,17 +152,18 @@ impl LogoChoice {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "provider" => Some(Self::Provider),
-            LOGO_SOURCE_CUSTOM => Some(Self::Custom),
+            "custom" => Some(Self::Custom),
             "none" => Some(Self::None),
             _ => None,
         }
     }
 }
 
-const LOGO_SOURCE_CUSTOM: &str = "custom";
-
 /// Labels longer than this are refused.
 pub const MAX_COLLECTION_POSTER_TEXT: usize = 60;
+
+/// Uploaded collection logos larger than this many bytes are refused.
+pub const MAX_COLLECTION_LOGO_BYTES: usize = 2 * 1024 * 1024;
 
 /// The poster a list's settings describe.
 fn poster_request(
@@ -244,8 +237,6 @@ pub struct PlexCollectionListStatus {
     pub poster_background: String,
     /// The poster's label when shortened; `None` shows the list's name.
     pub poster_text: Option<String>,
-    /// Whether the provider's logo is drawn.
-    pub poster_logo: bool,
     /// Whether Scryer has a logo for the provider.
     pub poster_logo_available: bool,
     /// Which logo is drawn: the provider's, the uploaded image or none.
@@ -265,23 +256,28 @@ fn member_title_ids(rows: &[ListMembership]) -> Vec<String> {
 }
 
 type MemberKey = (String, String);
-/// `(connection id, subscription id, provider item id)`.
-type MemberId = (String, String, String);
 
 /// Member row changes, written in one transaction per server.
-#[derive(Default)]
-struct MemberWrites {
-    saved: Vec<PlexCollectionMember>,
-    deleted: Vec<MemberId>,
-}
+type MemberWrites = RecordWrites<PlexCollectionMember>;
 
-impl MemberWrites {
-    fn forget(&mut self, member: &PlexCollectionMember) {
-        self.deleted.push((
-            member.connection_id.clone(),
-            member.subscription_id.clone(),
-            member.provider_item_id.clone(),
-        ));
+impl PushRecord for PlexCollectionMember {
+    /// `(connection id, subscription id, provider item id)`.
+    type Key = (String, String, String);
+
+    fn record_key(&self) -> Self::Key {
+        (
+            self.connection_id.clone(),
+            self.subscription_id.clone(),
+            self.provider_item_id.clone(),
+        )
+    }
+
+    fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    fn set_last_error(&mut self, error: Option<String>) {
+        self.last_error = error;
     }
 }
 
@@ -874,7 +870,7 @@ impl AppPosterOverlayServices {
                     counts.added += to_add.len();
                     counts.removed += to_remove.len();
                     for ((subscription_id, _), (title_id, name)) in wanted {
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             connection_id: connection.id.clone(),
                             subscription_id: subscription_id.clone(),
                             provider_item_id: item_key.to_string(),
@@ -907,7 +903,7 @@ impl AppPosterOverlayServices {
                         let previous = existing_by_key
                             .get(&(subscription_id.clone(), item_key.to_string()))
                             .copied();
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             connection_id: connection.id.clone(),
                             subscription_id: subscription_id.clone(),
                             provider_item_id: item_key.to_string(),
@@ -925,7 +921,7 @@ impl AppPosterOverlayServices {
                         });
                     }
                     for member in unwanted_rows {
-                        writes.saved.push(PlexCollectionMember {
+                        writes.save(PlexCollectionMember {
                             last_error: Some(message.clone()),
                             ..(*member).clone()
                         });
@@ -933,7 +929,7 @@ impl AppPosterOverlayServices {
                 }
             }
         }
-        if (!writes.saved.is_empty() || !writes.deleted.is_empty())
+        if !writes.is_empty()
             && let Err(error) = self
                 .repository
                 .write_plex_collection_members(&writes.saved, &writes.deleted)
@@ -1125,8 +1121,7 @@ impl AppUseCase {
                     .get(&subscription.id)
                     .map(|place| sort_title(place.slot, place.position, &name)),
                 poster: if list.poster_enabled {
-                    let choice =
-                        LogoChoice::of(list.poster_logo_source.as_deref(), list.poster_logo);
+                    let choice = list.poster_logo_source;
                     let custom_logo = if choice == LogoChoice::Custom {
                         overlays
                             .engine
@@ -1212,9 +1207,8 @@ impl AppUseCase {
             let list = enabled.get(&subscription.id);
             let poster_custom_logo = custom_logos.contains(&subscription.id);
             statuses.push(PlexCollectionListStatus {
-                poster_logo_source: list.map_or(LogoChoice::Provider, |list| {
-                    LogoChoice::of(list.poster_logo_source.as_deref(), list.poster_logo)
-                }),
+                poster_logo_source: list
+                    .map_or(LogoChoice::Provider, |list| list.poster_logo_source),
                 poster_custom_logo,
                 enabled: list.is_some_and(|list| list.enabled),
                 poster_enabled: list.is_some_and(|list| list.poster_enabled),
@@ -1224,7 +1218,6 @@ impl AppUseCase {
                         provider_poster_colour(&subscription.source.provider).to_string()
                     }),
                 poster_text: list.and_then(|list| list.poster_text.clone()),
-                poster_logo: list.is_none_or(|list| list.poster_logo),
                 poster_logo_available: provider_poster_logo(&subscription.source.provider)
                     .is_some(),
                 titles: title_counts
@@ -1471,8 +1464,7 @@ impl AppUseCase {
                 enabled,
                 background.as_deref(),
                 text.as_deref(),
-                logo != LogoChoice::None,
-                (logo == LogoChoice::Custom).then_some(LOGO_SOURCE_CUSTOM),
+                logo,
             )
             .await?;
         overlays.request_collection_sync();
@@ -1502,10 +1494,11 @@ impl AppUseCase {
         };
         let (_, _, request) =
             Self::checked_poster(&subscription, background, text, logo, custom_logo)?;
-        // The editor shows a JPEG; the format pushed depends on the server.
+        // The editor shows a lossy WebP; the format pushed depends on the
+        // server.
         overlays
             .engine
-            .render_collection_poster(request, PushImageFormat::Jpeg)
+            .render_collection_poster(request, PushImageFormat::Webp)
             .await
     }
 

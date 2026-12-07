@@ -18,13 +18,17 @@ use chrono::{DateTime, NaiveDate, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState,
-    ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan, ItemBadgeSource,
-    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayPass, PosterOverlayDeletionDates,
+    AppPosterOverlayServices, EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch,
+    EpisodeMasterLibraryCounts, EpisodeMasterScope, EpisodeMasterServed, EpisodeOverlayCandidate,
+    EpisodeOverlayRender, EpisodePreviewMaster, ItemArtwork, ItemArtworkKind, ItemArtworkRead,
+    ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan,
+    ItemBadgeSource, ItemBadgeTarget, ItemBadges, LogoChoice, OverlayCountdown, OverlayMediaFacts,
+    OverlayPass, PageDeletionDates, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionMemberSummary, PlexCollectionTitle, PosterOverlayDeletionDates,
     PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
+    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -33,9 +37,25 @@ use scryer_domain::{
 };
 use scryer_infrastructure_datastore::SqliteServices;
 use scryer_infrastructure_library::overlays::{
-    OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker,
+    COUNTDOWN_TEMPLATE, EpisodeMasterEngine, OverlayEngine, OverlaySourceFetch, PosterOverlayStore,
+    has_marker,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+/// A library's poster and episode switches, keeping its episode template.
+fn library_switches(
+    library_id: &str,
+    enabled: bool,
+    episodes_enabled: bool,
+) -> PosterOverlayLibraryUpdate<'_> {
+    PosterOverlayLibraryUpdate {
+        library_id,
+        enabled,
+        episodes_enabled,
+        template_id: None,
+        episode_template_id: None,
+    }
+}
 
 const TITLE: &str = "title-1";
 const LIBRARY: &str = "library-1";
@@ -158,7 +178,8 @@ async fn insert_connection(datastore: &StoreDatastore, id: &str) {
     .await;
 }
 
-struct Connections(Vec<MediaServerConnection>);
+/// The connections, and the episode items their catalog scans mapped.
+struct Connections(Vec<MediaServerConnection>, Vec<MediaServerPlaybackItem>);
 
 #[async_trait]
 impl MediaServerConnectionRepository for Connections {
@@ -177,13 +198,21 @@ impl MediaServerConnectionRepository for Connections {
     async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
         Ok(connection)
     }
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        _entity_kind: MediaServerPlaybackEntityKind,
-        _entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         // No title item is mapped: only season and episode images are in play.
-        Ok(Vec::new())
+        Ok(self
+            .1
+            .iter()
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
+            .cloned()
+            .collect())
     }
     async fn replace_playback_items_for_connection(
         &self,
@@ -452,6 +481,19 @@ impl ItemBadgeSource for ScriptedItems {
     }
 }
 
+/// A pass as production builds one when no rule shows dates: no facet left
+/// out, no countdown dates, season and episode badges off, and the built-in
+/// countdown.
+fn undated_pass() -> OverlayPass {
+    OverlayPass {
+        excluded_facets: Vec::new(),
+        deletion_dates: None,
+        now: None,
+        item_badges: ItemBadges::Off,
+        countdown: Arc::from(COUNTDOWN_TEMPLATE),
+    }
+}
+
 fn countdown(days_left: u32) -> OverlayCountdown {
     OverlayCountdown {
         date: NaiveDate::from_ymd_opt(2026, 12, 1).unwrap() + chrono::Days::new(days_left.into()),
@@ -472,8 +514,9 @@ fn target(
         entity_id: entity_id.into(),
         title_id: title_id.into(),
         provider_item_id: Some(format!("jf-{entity_id}")),
-        countdown: countdown(days_left),
+        countdown: Some(countdown(days_left)),
         state_key: format!("{entity_id}:{days_left}"),
+        master: None,
     }
 }
 
@@ -486,7 +529,7 @@ fn plan(targets: Vec<ItemBadgeTarget>) -> ItemBadgePlan {
                 kind: t.kind,
                 entity_id: t.entity_id.clone(),
                 season_number: None,
-                countdown: t.countdown,
+                countdown: t.countdown.expect("dated target"),
                 state_key: t.state_key.clone(),
             })
             .collect(),
@@ -513,15 +556,8 @@ impl PosterOverlayRepository for CountingStore {
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
         self.inner.list_library_configs().await
     }
-    async fn set_library_config(
-        &self,
-        library_id: &str,
-        enabled: bool,
-        template_id: Option<&str>,
-    ) -> AppResult<()> {
-        self.inner
-            .set_library_config(library_id, enabled, template_id)
-            .await
+    async fn set_library_config(&self, update: &PosterOverlayLibraryUpdate<'_>) -> AppResult<()> {
+        self.inner.set_library_config(update).await
     }
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         self.inner.list_templates().await
@@ -587,6 +623,14 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
         self.inner.status_counts().await
+    }
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        self.inner.count_library_titles(library_id).await
+    }
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        self.inner
+            .count_library_episodes_with_file(library_id)
+            .await
     }
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
         self.inner.list_push_connections().await
@@ -697,6 +741,224 @@ impl PosterOverlayRepository for CountingStore {
     async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
         self.inner.item_badge_counts().await
     }
+    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn get_template_svgs(
+        &self,
+        _template_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn load_inputs(&self, _title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn load_badge_inputs_many(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<PosterOverlayInputs>> {
+        self.load_inputs_many(title_ids).await
+    }
+    async fn preview_library_posters(
+        &self,
+        _facet: Option<&str>,
+        _title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn preview_episode_masters(
+        &self,
+        _facet: Option<&str>,
+        _episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodePreviewMaster>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_purgeable_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn purge_marked_states(&self, _title_ids: &[String]) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_marked_countdown_overlays(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn clear_marked_countdown_overlays(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_episode_master_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+        _excluded_facets: &[String],
+        _library_id: Option<&str>,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_due_episode_master_retries(
+        &self,
+        _after: Option<&(DateTime<Utc>, String)>,
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_episode_master_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+        _now: DateTime<Utc>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterCandidate>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn save_episode_master_fetches(&self, _fetches: &[EpisodeMasterFetch]) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn ready_episode_masters(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMasterServed>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn remove_episode_masters_without_file(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn episode_master_titles_ignoring_case(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_episode_overlay_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_episode_overlay_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn load_episode_media_facts_for_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn save_episode_overlay_renders(
+        &self,
+        _renders: &[EpisodeOverlayRender],
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_purgeable_episode_masters(
+        &self,
+        _after_episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn purge_marked_episode_masters(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn set_plex_collection_list(
+        &self,
+        _subscription_id: &str,
+        _enabled: bool,
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_plex_collection_members_for_connections(
+        &self,
+        _connection_ids: &[String],
+    ) -> AppResult<Vec<PlexCollectionMember>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn plex_collection_member_summaries(
+        &self,
+        _subscription_ids: &[String],
+    ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn write_plex_collection_members(
+        &self,
+        _saved: &[PlexCollectionMember],
+        _deleted: &[(String, String, String)],
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn set_plex_collection_poster(
+        &self,
+        _subscription_id: &str,
+        _enabled: bool,
+        _background: Option<&str>,
+        _text: Option<&str>,
+        _logo: LogoChoice,
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn set_plex_collection_list_position(
+        &self,
+        _subscription_id: &str,
+        _position: Option<i64>,
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn replace_plex_collection_slots(&self, _slots: &[(String, i64)]) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn list_plex_collection_titles(&self) -> AppResult<Vec<PlexCollectionTitle>> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn save_plex_collection_title(&self, _title: &PlexCollectionTitle) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
+    async fn delete_plex_collection_title(
+        &self,
+        _connection_id: &str,
+        _subscription_id: &str,
+        _section_id: &str,
+    ) -> AppResult<()> {
+        unimplemented!("not read by item badge passes")
+    }
 }
 
 struct Harness {
@@ -732,10 +994,16 @@ impl Harness {
             Arc::new(OverlayEngine::new(&data_dir, Arc::new(NoFetch)).unwrap()),
         )
         .with_jellyfin(
-            Arc::new(Connections(vec![connection(JELLYFIN), connection(SILO)])),
+            Arc::new(Connections(
+                vec![connection(JELLYFIN), connection(SILO)],
+                Vec::new(),
+            )),
             server.clone(),
         );
-        store.set_library_config(LIBRARY, true, None).await.unwrap();
+        store
+            .set_library_config(&library_switches(LIBRARY, true, false))
+            .await
+            .unwrap();
         let harness = Self {
             _dir: dir,
             data_dir,
@@ -760,7 +1028,7 @@ impl Harness {
     fn pass(&self) -> OverlayPass {
         OverlayPass {
             item_badges: ItemBadges::On(self.source.clone()),
-            ..OverlayPass::default()
+            ..undated_pass()
         }
     }
 
@@ -1190,6 +1458,28 @@ async fn a_silo_episode_is_counted_as_unsupported_without_a_call() {
 }
 
 #[tokio::test]
+async fn an_unknown_stored_item_kind_fails_the_counts_instead_of_miscounting() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    insert_connection(&datastore, JELLYFIN).await;
+    exec(
+        &datastore,
+        "INSERT INTO poster_overlay_item_state
+            (connection_id, entity_kind, entity_id, title_id, updated_at)
+         VALUES ({}, 'chapter', 'chapter-1', 'title-1', {})",
+        vec![SqlArg::Text(JELLYFIN.into()), SqlArg::Timestamp(Utc::now())],
+    )
+    .await;
+    let store = PosterOverlayStore::new(datastore);
+
+    let error = store.item_badge_counts().await.unwrap_err();
+    assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+}
+
+#[tokio::test]
 async fn removing_a_captured_original_touches_nothing_else() {
     use scryer_application::overlays::PosterOverlayEngine;
 
@@ -1275,6 +1565,16 @@ impl PosterOverlayDeletionDates for DatedTitles {
         Ok(HashMap::new())
     }
 
+    async fn page_deletion_dates(&self, _title_ids: &[String]) -> AppResult<PageDeletionDates> {
+        Ok(PageDeletionDates::default())
+    }
+
+    /// No title is dated for a page read: the dated seasons and episodes
+    /// reach the pass only through the walk.
+    async fn dated_titles(&self, _title_ids: &[String]) -> AppResult<HashSet<String>> {
+        Ok(HashSet::new())
+    }
+
     async fn dated_title_ids(
         &self,
         library_id: Option<&str>,
@@ -1308,7 +1608,7 @@ impl PosterOverlayDeletionDates for DatedTitles {
 async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
     let h = Harness::new(&[TITLE, "title-2"]).await;
     h.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(&library_switches(LIBRARY, false, false))
         .await
         .unwrap();
     let season = season_art(40);
@@ -1363,10 +1663,7 @@ async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
     assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
 
     // No rule shows dates any more: everything comes back.
-    let off = OverlayPass {
-        item_badges: ItemBadges::Off,
-        ..OverlayPass::default()
-    };
+    let off = undated_pass();
     let summary = h.overlays.reconcile_in(&off).await.unwrap();
     assert_eq!(summary.items.restored, 1, "{:?}", summary.items);
     assert_eq!(h.server.shown("jf-season-1"), Some(season));
@@ -1378,7 +1675,7 @@ async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
 async fn a_library_with_overlays_off_and_no_dates_makes_no_call() {
     let h = Harness::new(&[TITLE]).await;
     h.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(&library_switches(LIBRARY, false, false))
         .await
         .unwrap();
     h.server.show("jf-season-1", Some(season_art(40)));
@@ -1394,5 +1691,259 @@ async fn a_library_with_overlays_off_and_no_dates_makes_no_call() {
     assert!(
         h.counting.item_reads.lock().unwrap().is_empty(),
         "no record read"
+    );
+}
+
+/// Serves one synthetic still for every episode.
+struct StillFetch(Vec<u8>);
+
+#[async_trait]
+impl OverlaySourceFetch for StillFetch {
+    async fn fetch(&self, _source_url: &str) -> AppResult<Vec<u8>> {
+        Ok(self.0.clone())
+    }
+}
+
+/// `episode-1` of `TITLE`, with a still and a primary 2160p file, so its
+/// overlay carries a badge.
+async fn seed_episode(datastore: &StoreDatastore) {
+    let now = Utc::now();
+    exec(
+        datastore,
+        "INSERT INTO episodes (id, title_id, episode_type, image_url, created_at)
+         VALUES ('episode-1', {}, 'standard', 'https://image.tmdb.org/t/p/w300/episode-1.jpg', {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO media_files
+            (id, title_id, file_path, size_bytes, resolution, video_width, video_height, created_at)
+         VALUES ('file-episode-1', {}, '/badge-fixture/episode-1.mkv', 1, '2160p', 3840, 2160, {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+         VALUES ('file-episode-1', 'episode-1', 'primary', '')",
+        Vec::new(),
+    )
+    .await;
+}
+
+fn solid_webp(width: u32, height: u32) -> Vec<u8> {
+    let image = image::RgbaImage::from_pixel(width, height, image::Rgba([255, 0, 0, 255]));
+    let mut out = Cursor::new(Vec::new());
+    image.write_to(&mut out, ImageFormat::WebP).unwrap();
+    out.into_inner()
+}
+
+/// `episode-1` in a library with episode overlays on and posters off, its
+/// item mapped on a Jellyfin connection with push on that shows its own
+/// card, and its master fetched and overlay drawn.
+struct EpisodeFixture {
+    _dir: tempfile::TempDir,
+    data_dir: PathBuf,
+    store: Arc<PosterOverlayStore>,
+    server: Arc<FakeServer>,
+    overlays: AppPosterOverlayServices,
+}
+
+async fn episode_fixture() -> EpisodeFixture {
+    let dir = tempfile::tempdir().unwrap();
+    let data_dir = dir.path().to_path_buf();
+    let services = SqliteServices::new(data_dir.join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore, &[TITLE]).await;
+    seed_episode(&datastore).await;
+    insert_connection(&datastore, JELLYFIN).await;
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    store
+        .set_library_config(&library_switches(LIBRARY, false, true))
+        .await
+        .unwrap();
+    store.set_push_connection(JELLYFIN, true).await.unwrap();
+    let fetch = Arc::new(StillFetch(card_art(90)));
+    let server = Arc::new(FakeServer::new(&data_dir));
+    server.show("jf-episode-1", Some(card_art(60)));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(&data_dir, fetch.clone()).unwrap()),
+    )
+    .with_jellyfin(
+        Arc::new(Connections(
+            vec![connection(JELLYFIN)],
+            vec![MediaServerPlaybackItem {
+                connection_id: JELLYFIN.into(),
+                entity_kind: MediaServerPlaybackEntityKind::Episode,
+                entity_id: "episode-1".into(),
+                provider_item_id: "jf-episode-1".into(),
+                last_seen_at: Utc::now(),
+            }],
+        )),
+        server.clone(),
+    )
+    .with_episode_masters(Arc::new(EpisodeMasterEngine::new(&data_dir, fetch)));
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    EpisodeFixture {
+        _dir: dir,
+        data_dir,
+        store,
+        server,
+        overlays,
+    }
+}
+
+#[tokio::test]
+async fn a_pass_asked_for_titles_pushes_their_episode_images_without_a_library_wide_pass() {
+    let EpisodeFixture {
+        _dir,
+        data_dir,
+        store,
+        server,
+        overlays,
+    } = episode_fixture().await;
+    let overlay = std::fs::read(
+        data_dir
+            .join("overlays/episodes")
+            .join(TITLE)
+            .join("episode-1.overlay.webp"),
+    )
+    .unwrap();
+    let reconciled = AtomicBool::new(false);
+    let run = || {
+        overlays.run_requested_pass(
+            async { reconciled.store(true, Ordering::SeqCst) },
+            || async { Ok(undated_pass()) },
+        )
+    };
+
+    // Drawing the overlay asked for a library-wide pass, which the worker
+    // runs first; with the connection's push switch off it pushes nothing.
+    assert!(overlays.pass_progress().queued);
+    store.set_push_connection(JELLYFIN, false).await.unwrap();
+    overlays.forget_push_targets();
+    overlays.reconcile_in(&undated_pass()).await.unwrap();
+    assert!(!overlays.pass_progress().queued);
+    store.set_push_connection(JELLYFIN, true).await.unwrap();
+    overlays.forget_push_targets();
+
+    // Nothing asked: no pass and no call to the server.
+    assert!(run().await.is_none());
+    assert_eq!(server.calls(), (0, 0, 0));
+
+    // A scan mapped the title's episode item: its image goes out on the
+    // pass asked for, and no library-wide pass runs.
+    overlays.request_pass_for_titles(&[TITLE.to_string()]);
+    let summary = run().await.expect("the titles asked for are run");
+    assert_eq!(summary.items.badged, 1, "{:?}", summary.items);
+    assert_eq!(server.shown("jf-episode-1"), Some(overlay));
+    assert!(!reconciled.load(Ordering::SeqCst));
+
+    // Taken once: the next wake finds nothing asked.
+    let calls = server.calls();
+    assert!(run().await.is_none());
+    assert_eq!(server.calls(), calls);
+    assert!(!reconciled.load(Ordering::SeqCst));
+
+    // A library-wide pass asked for as well covers the titles: it runs
+    // instead of them.
+    overlays.request_pass_for_titles(&[TITLE.to_string()]);
+    overlays.request_pass();
+    assert!(run().await.is_none());
+    assert!(reconciled.load(Ordering::SeqCst));
+    assert_eq!(server.calls(), calls);
+}
+
+#[tokio::test]
+async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_master() {
+    let EpisodeFixture {
+        _dir,
+        data_dir,
+        store,
+        server,
+        overlays,
+    } = episode_fixture().await;
+    let files = data_dir.join("overlays/episodes").join(TITLE);
+    let overlay = std::fs::read(files.join("episode-1.overlay.webp")).unwrap();
+    let master = std::fs::read(files.join("episode-1.master.webp")).unwrap();
+    assert!(has_marker(&overlay), "the stored overlay is recognised");
+    assert!(!has_marker(&master));
+    let run = |item_badges: ItemBadges| {
+        let overlays = &overlays;
+        async move {
+            overlays
+                .process_titles_in(
+                    vec![TITLE.to_string()],
+                    &OverlayPass {
+                        item_badges,
+                        ..undated_pass()
+                    },
+                )
+                .await
+                .items
+        }
+    };
+
+    // Undated: the stored overlay goes out byte for byte.
+    let counts = run(ItemBadges::Off).await;
+    assert_eq!(counts.badged, 1, "{counts:?}");
+    assert_eq!(server.shown("jf-episode-1"), Some(overlay.clone()));
+
+    // Dated: drawn from the plain master, not from the overlay file, which
+    // is replaced here by a solid red image to tell the two apart.
+    std::fs::write(files.join("episode-1.overlay.webp"), solid_webp(640, 360)).unwrap();
+    let source = Arc::new(ScriptedItems::default());
+    source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Episode,
+        "episode-1",
+        3,
+    )]));
+    let counts = run(ItemBadges::On(source)).await;
+    assert_eq!(counts.badged, 1, "{counts:?}");
+    let dated = server.shown("jf-episode-1").unwrap();
+    assert!(has_marker(&dated));
+    assert_ne!(dated, master);
+    let drawn = image::load_from_memory(&dated).unwrap().to_rgb8();
+    let plain = image::load_from_memory(&master).unwrap().to_rgb8();
+    assert_eq!(drawn.dimensions(), plain.dimensions());
+    // The middle of the card carries no badge: it is the master's.
+    let (x, y) = (drawn.width() / 2, drawn.height() / 2);
+    let (a, b) = (drawn.get_pixel(x, y).0, plain.get_pixel(x, y).0);
+    assert!(
+        a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 12),
+        "{a:?} against the master's {b:?}"
+    );
+    let red = drawn
+        .pixels()
+        .filter(|p| p.0[0] > 200 && p.0[1] < 40 && p.0[2] < 40)
+        .count();
+    assert!(
+        red < drawn.pixels().len() / 4,
+        "drawn from the overlay file"
+    );
+
+    // Episode overlays off: the plain master goes back byte for byte, with
+    // no marker, and the record is released.
+    store
+        .set_library_config(&library_switches(LIBRARY, false, false))
+        .await
+        .unwrap();
+    let counts = run(ItemBadges::Off).await;
+    assert_eq!(counts.restored, 1, "{counts:?}");
+    assert_eq!(server.shown("jf-episode-1"), Some(master));
+    assert!(
+        store
+            .list_item_states_for_connection(JELLYFIN, None, 10)
+            .await
+            .unwrap()
+            .is_empty()
     );
 }

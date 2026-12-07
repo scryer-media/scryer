@@ -4,10 +4,16 @@ import test from "node:test";
 
 import {
   BADGE_KINDS,
+  CONDITION_FIELDS,
+  EPISODE_CANVAS_HEIGHT,
+  EPISODE_CANVAS_WIDTH,
   OVERLAY_CANVAS_HEIGHT,
   OVERLAY_CANVAS_WIDTH,
   badgeKind,
+  badgeKindsFor,
+  canvasSize,
   clampElement,
+  conditionFieldsFor,
   editionToken,
   elementBounds,
   formatBadgeCondition,
@@ -30,6 +36,14 @@ function withoutKeys(elements: OverlayElement[] | null) {
 const BUILTIN = readFileSync(
   new URL(
     "../../../../crates/scryer-infrastructure-library/assets/overlays/default.svg",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+const BUILTIN_EPISODE = readFileSync(
+  new URL(
+    "../../../../crates/scryer-infrastructure-library/assets/overlays/episode-default.svg",
     import.meta.url,
   ),
   "utf8",
@@ -347,4 +361,77 @@ test("the format logo switch is written on the text and opens again", () => {
     null,
     "a value the editor did not write stays with the SVG editor",
   );
+});
+
+test("an episode template is a landscape canvas that round-trips", () => {
+  assert.deepEqual(canvasSize("EPISODE"), {
+    width: EPISODE_CANVAS_WIDTH,
+    height: EPISODE_CANVAS_HEIGHT,
+  });
+  const elements = [
+    newElement("resolution", "a", "EPISODE"),
+    newElement("custom", "b", "EPISODE"),
+  ];
+  const svg = serializeOverlay(elements, "EPISODE");
+  assert.match(svg, /viewBox="0 0 1280 720"/);
+  assert.deepEqual(
+    withoutKeys(parseOverlay(svg, keys(), "EPISODE")),
+    withoutKeys(elements),
+  );
+});
+
+test("poster and episode templates do not open as each other", () => {
+  const poster = serializeOverlay([newElement("custom", "a")]);
+  const episode = serializeOverlay(
+    [newElement("custom", "a", "EPISODE")],
+    "EPISODE",
+  );
+  assert.equal(parseOverlay(poster, keys(), "EPISODE"), null);
+  assert.equal(parseOverlay(episode, keys()), null);
+});
+
+test("the built-in episode template opens in the episode editor", () => {
+  const parsed = parseOverlay(BUILTIN_EPISODE, keys(), "EPISODE");
+  assert.ok(
+    parsed && parsed.length > 0,
+    "built-in episode template must be editable",
+  );
+  assert.equal(parseOverlay(BUILTIN_EPISODE, keys()), null);
+  for (const element of parsed) {
+    assert.ok(element.x + element.width <= EPISODE_CANVAS_WIDTH);
+    assert.ok(element.y + element.height <= EPISODE_CANVAS_HEIGHT);
+  }
+});
+
+test("badges are kept inside the episode canvas", () => {
+  const clamped = clampElement(
+    {
+      ...newElement("custom", "a", "EPISODE"),
+      x: 1270,
+      y: 700,
+      width: 2000,
+      height: 900,
+    },
+    "EPISODE",
+  );
+  assert.equal(clamped.width, EPISODE_CANVAS_WIDTH);
+  assert.equal(clamped.height, EPISODE_CANVAS_HEIGHT);
+  assert.equal(clamped.x, 0);
+  assert.equal(clamped.y, 0);
+  const added = newElement("resolution", "b", "EPISODE");
+  assert.ok(added.x + added.width <= EPISODE_CANVAS_WIDTH);
+  assert.ok(added.y + added.height <= EPISODE_CANVAS_HEIGHT);
+});
+
+test("an episode template offers no series status, ratings or countdown", () => {
+  const kinds = badgeKindsFor("EPISODE");
+  assert.ok(!kinds.includes("status"));
+  assert.ok(!kinds.includes("ratings"));
+  assert.ok(kinds.includes("resolution"));
+  assert.deepEqual(badgeKindsFor("POSTER"), BADGE_KINDS);
+  const fields = conditionFieldsFor("EPISODE");
+  assert.ok(!fields.includes("series_status"));
+  assert.ok(!fields.includes("lifecycle_days_left"));
+  assert.ok(fields.includes("resolution"));
+  assert.deepEqual(conditionFieldsFor("POSTER"), CONDITION_FIELDS);
 });

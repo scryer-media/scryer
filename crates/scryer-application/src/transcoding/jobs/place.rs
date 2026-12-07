@@ -398,6 +398,8 @@ pub(crate) async fn place_transcode_output(
             score,
             Some(scoring_log),
             &target_episode_ids,
+            // The encode replaces its original alone.
+            &[],
             media_root,
             media_root,
             &recycle_context.recycle_config,

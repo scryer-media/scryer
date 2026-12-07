@@ -19,13 +19,13 @@ async fn stores() -> (
         .await
         .expect("in-memory sqlite should open");
     for statement in [
-        include_str!("../../../../scryer/src/db/migrations/0395_transcode_workers.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0398_transcode_worker_link.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0399_transcode_worker_parked_jobs.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0400_transcode_worker_capabilities.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0402_transcode_executors.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0403_transcode_ssh_host_probes.sql"),
-        include_str!("../../../../scryer/src/db/migrations/0416_transcode_executor_threads.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0404_transcode_workers.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0407_transcode_worker_link.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0408_transcode_worker_parked_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0409_transcode_worker_capabilities.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0411_transcode_executors.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0412_transcode_ssh_host_probes.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0413_transcode_executor_threads.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.

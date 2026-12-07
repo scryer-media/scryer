@@ -688,6 +688,56 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
 }
 
 #[tokio::test]
+async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    let installed = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    assert!(repo.list_rule_sets().await.unwrap().iter().any(|rule| rule.enabled));
+    let actor = User::system_execution_actor();
+    app.uninstall_tracked_rule_pack(&actor, &installed.pack_id, installed.revision)
+        .await
+        .unwrap();
+    assert!(repo.is_rule_pack_dismissed(&installed.pack_id).await.unwrap());
+
+    // A restart builds the engine from what is saved and installs nothing.
+    *app.services.customization.user_rules.write().unwrap() =
+        scryer_rules::UserRulesEngine::empty();
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    assert!(repo.list_rule_pack_installations().await.unwrap().is_empty());
+    assert!(repo.list_rule_sets().await.unwrap().is_empty());
+    assert!(
+        app.services
+            .customization
+            .user_rules
+            .read()
+            .unwrap()
+            .rules()
+            .is_empty()
+    );
+
+    // Installing it again clears the dismissal, and later restarts keep it.
+    let pack = crate::rules::builtin_trash::verified_pack().unwrap();
+    let template = pack.templates[0].id.clone();
+    app.install_verified_rule_pack(&actor, &pack, &[template])
+        .await
+        .unwrap();
+    assert!(!repo.is_rule_pack_dismissed(&installed.pack_id).await.unwrap());
+    let reinstalled = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    let restarted = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    assert_eq!(restarted.revision, reinstalled.revision);
+    assert_eq!(
+        repo.list_rule_sets()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|rule| rule.enabled)
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn builtin_size_correction_is_atomic_and_idempotent_on_restart() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();

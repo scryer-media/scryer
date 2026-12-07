@@ -80,6 +80,9 @@ unicode-normalization = "0.1"
 whatlang = { version = "0.18.0", optional = true }
 regex = "1"
 blake3 = "1"
+# BLAKE3 through a wide NEON kernel on little-endian ARM64 (the blake3 crate
+# elsewhere); same output, for hashing whole rendered posters.
+blake3-scryer-media = "0.1"
 crc-turbo = { workspace = true }
 rustls-pki-types = "1"
 url = "2"

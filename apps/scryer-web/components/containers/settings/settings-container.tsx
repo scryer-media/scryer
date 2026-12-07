@@ -474,17 +474,17 @@ export const SettingsContainer = memo(function SettingsContainer({
                                         ? t("transcoding.title")
                                       : settingsSection === "posterOverlays"
                                         ? t(
-                                            "settings.posterOverlays.navTemplates",
+                                            "settings.overlays.navTemplates",
                                           )
                                         : settingsSection ===
                                             "posterOverlayCollections"
                                           ? t(
-                                              "settings.posterOverlays.navCollections",
+                                              "settings.overlays.navCollections",
                                             )
                                           : settingsSection ===
                                               "posterOverlaySync"
                                             ? t(
-                                                "settings.posterOverlays.navSync",
+                                                "settings.overlays.navSync",
                                               )
                                             : settingsSection ===
                                                 "delayProfiles"

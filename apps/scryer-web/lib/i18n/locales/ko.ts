@@ -2031,6 +2031,8 @@ const ko: LocaleDictionary = {
     "아트워크 작업자 수는 2 또는 4여야 합니다.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "캐시된 JPEG 인코더가 올바르지 않은 AVIF를 반환했습니다.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "캐시된 JPEG 인코더가 올바르지 않은 WebP를 반환했습니다.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "캐시된 이미지가 JPEG가 아닙니다.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
@@ -2089,6 +2091,8 @@ const ko: LocaleDictionary = {
     "이미지 형식을 감지하지 못했습니다.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "지원되지 않는 이미지 형식입니다.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "이 프로그레시브 JPEG는 Scryer가 디코딩할 수 없는 색상 서브샘플링 방식을 사용합니다.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "이미지에서 인식된 디스크 타이틀이 없습니다.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2101,6 +2105,8 @@ const ko: LocaleDictionary = {
     "승인되지 않은 이미지 프록시 소스입니다.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "이미지 소스가 공개 HTTP URL 검증에 실패했습니다.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "이미지 파일이 불완전합니다. 데이터가 마지막 픽셀 전에 끝납니다.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "라이브러리를 찾을 수 없습니다.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "라이브러리 경로는 디렉터리여야 합니다.",
@@ -14044,14 +14050,14 @@ const ko: LocaleDictionary = {
     "이 플랫폼에서는 신고된 파일을 삭제할 수 없습니다. 대신 불량으로 표시하세요.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
-  "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
-  "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
-  "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
-  "settings.posterOverlays.pushItemUnsupported":
+  "settings.overlays.pushItemSeasons": "시즌 포스터:",
+  "settings.overlays.pushItemEpisodes": "에피소드 타이틀 카드:",
+  "settings.overlays.pushItemBadged": "Scryer 이미지 표시: {{count}}",
+  "settings.overlays.pushItemUnsupported":
     "서버에서 지원하지 않음: {{count}}",
-  "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
-  "settings.posterOverlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.pushItemSkipped": "건너뜀: {{count}}",
+  "settings.overlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
+  "settings.overlays.showDeletionDatesHelp":
     "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Silo API 주소는 자격 증명, 쿼리, 프래그먼트가 없는 HTTP 또는 HTTPS URL이어야 합니다.",
@@ -14059,221 +14065,282 @@ const ko: LocaleDictionary = {
     "Silo API 주소가 Silo로 응답하지 않았습니다.",
   "settings.mediaServerSiloApiUrl": "Silo API 주소",
   "settings.mediaServerSiloApiUrlHelp":
-    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 포스터 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
+    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
   "settings.mediaServerSiloDetected": "Silo 감지됨",
-  "settings.posterOverlays.title": "포스터 오버레이",
-  "settings.posterOverlays.navTemplates": "라이브러리 템플릿",
-  "settings.posterOverlays.navCollections": "목록 및 컬렉션",
-  "settings.posterOverlays.navSync": "동기화",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "오버레이",
+  "settings.overlays.navTemplates": "라이브러리 템플릿",
+  "settings.overlays.navCollections": "목록 및 컬렉션",
+  "settings.overlays.navSync": "동기화",
+  "settings.overlays.collectionsDescription":
     "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
-  "settings.posterOverlays.loadError":
-    "포스터 오버레이 설정을 불러올 수 없습니다.",
-  "settings.posterOverlays.saveError": "변경 사항을 저장할 수 없습니다.",
-  "settings.posterOverlays.revertError": "포스터를 되돌릴 수 없습니다.",
-  "settings.posterOverlays.validateError": "템플릿을 확인할 수 없습니다.",
-  "settings.posterOverlays.statusTitle": "상태",
-  "settings.posterOverlays.counts":
+  "settings.overlays.loadError":
+    "오버레이 설정을 불러올 수 없습니다.",
+  "settings.overlays.saveError": "변경 사항을 저장할 수 없습니다.",
+  "settings.overlays.revertError": "포스터를 되돌릴 수 없습니다.",
+  "settings.overlays.validateError": "템플릿을 확인할 수 없습니다.",
+  "settings.overlays.statusTitle": "상태",
+  "settings.overlays.counts":
     "활성화된 라이브러리의 포스터 {{total}}개 중 {{rendered}}개에 오버레이가 있습니다.",
-  "settings.posterOverlays.failedCount": "{{count}}개를 그리지 못했습니다.",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.failedCount": "{{count}}개를 그리지 못했습니다.",
+  "settings.overlays.noArtworkCount":
     "{{count}}개는 아직 그릴 포스터 이미지가 없습니다. 메타데이터에서 포스터를 받으면 그려집니다.",
-  "settings.posterOverlays.rebuild": "지금 다시 만들기",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "지금 다시 만들기",
+  "settings.overlays.rebuildQueued":
     "오버레이 다시 만들기를 시작했습니다. 변경되지 않은 포스터는 건너뜁니다.",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "다시 만드는 중: 타이틀 {{total}}개 중 {{processed}}개 확인, {{rendered}}개 다시 그림.",
-  "settings.posterOverlays.passQueued": "다시 만들기가 대기열에 있습니다.",
-  "settings.posterOverlays.pushTitle": "미디어 서버",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.passQueued": "다시 만들기가 대기열에 있습니다.",
+  "settings.overlays.pushTitle": "미디어 서버",
+  "settings.overlays.pushHelp":
     "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
-  "settings.posterOverlays.pushFor": "{{server}}에 포스터 전송",
-  "settings.posterOverlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
-  "settings.posterOverlays.pushOff":
+  "settings.overlays.pushFor": "{{server}}에 포스터 전송",
+  "settings.overlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
+  "settings.overlays.pushOff":
     "오버레이가 없는 포스터가 {{server}}에 복원됩니다.",
-  "settings.posterOverlays.pushCounts": "최신: {{count}}개",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushCounts": "최신: {{count}}개",
+  "settings.overlays.pushChangedCount":
     "서버에서 변경되어 그대로 둠: {{count}}개",
-  "settings.posterOverlays.pushFailedCount": "실패: {{count}}개",
-  "settings.posterOverlays.pushUnavailable":
+  "settings.overlays.pushFailedCount": "실패: {{count}}개",
+  "settings.overlays.pushUnavailable":
     "연결할 수 없음: 연결이 꺼져 있거나 자격 증명이 없습니다.",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "아직 미디어 서버 연결이 없습니다. 미디어 서버에서 추가하세요.",
-  "settings.posterOverlays.pushLoadError": "미디어 서버를 불러올 수 없습니다.",
-  "settings.posterOverlays.refusal.unavailable":
-    "이 서버에서는 포스터 오버레이를 사용할 수 없습니다.",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.pushLoadError": "미디어 서버를 불러올 수 없습니다.",
+  "settings.overlays.refusal.unavailable":
+    "이 서버에서는 오버레이를 사용할 수 없습니다.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "전체 확인 사이의 간격은 15분 이상이어야 합니다.",
-  "settings.posterOverlays.refusal.templateNameEmpty":
+  "settings.overlays.refusal.templateNameEmpty":
     "템플릿 이름을 입력하세요.",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.previewFacetUnknown":
     "미리 보기 포스터는 영화, 시리즈 또는 애니메이션 라이브러리에서 가져옵니다.",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "이 종류의 서버에는 포스터를 전송할 수 없습니다.",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "서버가 이 이미지 형식의 포스터를 받지 않습니다.",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "포스터를 줄인 뒤에도 너무 커서 전송할 수 없습니다.",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "이 서버에서는 Plex 컬렉션을 사용할 수 없습니다.",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "공개 목록만 Plex에서 컬렉션으로 표시할 수 있습니다.",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "먼저 이 목록을 Plex에서 컬렉션으로 표시하세요.",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "이 제공자의 목록 중 Plex에 표시되는 것이 없습니다.",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "색상은 #rrggbb 형식으로 입력하세요.",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "라벨은 최대 60자까지 입력할 수 있습니다.",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+  "settings.overlays.refusal.collectionLogoTooLarge":
     "로고는 최대 2 MB까지 가능합니다.",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "로고는 PNG, JPEG 또는 WebP 이미지여야 합니다.",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
-  "settings.posterOverlays.revertAll": "모두 원본으로 되돌리기",
-  "settings.posterOverlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "에피소드 오버레이는 시리즈와 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "에피소드 이미지를 가져올 수 없습니다. 나중에 다시 시도합니다.",
+  "settings.overlays.revertAll": "모두 원본으로 되돌리기",
+  "settings.overlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
+  "settings.overlays.revertConfirm":
     "모든 라이브러리에서 오버레이가 꺼지고 각 포스터는 다시 원본에서 제공됩니다. 그려진 오버레이는 삭제되며 원본은 보존됩니다.",
-  "settings.posterOverlays.reverted":
+  "settings.overlays.reverted":
     "포스터 {{count}}개를 원본으로 되돌렸습니다.",
-  "settings.posterOverlays.librariesTitle": "라이브러리",
-  "settings.posterOverlays.library": "라이브러리",
-  "settings.posterOverlays.template": "템플릿",
-  "settings.posterOverlays.enabled": "사용",
-  "settings.posterOverlays.enableFor": "{{library}}의 포스터 오버레이",
-  "settings.posterOverlays.builtinTemplate": "기본 제공",
-  "settings.posterOverlays.countdownTitle": "삭제 카운트다운",
-  "settings.posterOverlays.countdownTemplate": "카운트다운 템플릿",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.librariesTitle": "라이브러리",
+  "settings.overlays.library": "라이브러리",
+  "settings.overlays.template": "템플릿",
+  "settings.overlays.enabled": "사용",
+  "settings.overlays.enableFor": "{{library}}의 포스터 오버레이",
+  "settings.overlays.episodes":
+    "에피소드",
+  "settings.overlays.episodesFor":
+    "{{library}}의 에피소드 오버레이",
+  "settings.overlays.enablePostersTitle":
+    "포스터 오버레이를 켤까요?",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
+  "settings.overlays.enableEpisodesTitle":
+    "에피소드 오버레이를 켤까요?",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. Scryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 Scryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
+  "settings.overlays.diskEstimatePosters":
+    "예상 디스크 공간: {{size}} (타이틀 {{count}}개)",
+  "settings.overlays.diskEstimateEpisodes":
+    "예상 디스크 공간: {{size}} (파일이 있는 에피소드 {{count}}개)",
+  "settings.overlays.diskEstimateLoading":
+    "디스크 공간을 예상하는 중…",
+  "settings.overlays.diskEstimateError":
+    "디스크 공간을 예상할 수 없습니다.",
+  "settings.overlays.episodeStillsTitle":
+    "에피소드 이미지",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
+  "settings.overlays.episodeStillsFailed":
+    "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "가져오기에 실패한 항목이 없습니다.",
+  "settings.overlays.episodeStillsCount":
+    "에피소드 집계",
+  "settings.overlays.episodeStillsCounting":
+    "집계 중…",
+  "settings.overlays.episodeStillsCounts":
+    "파일이 있는 에피소드: {{withFile}}. 보관된 이미지: {{ready}}. 대기 중: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "에피소드 이미지 상태를 불러올 수 없습니다.",
+  "settings.overlays.episodeStillsCountError":
+    "에피소드를 집계할 수 없습니다.",
+  "settings.overlays.turnOn":
+    "켜기",
+  "settings.overlays.builtinTemplate": "기본 제공",
+  "settings.overlays.countdownTitle": "삭제 카운트다운",
+  "settings.overlays.countdownTemplate": "카운트다운 템플릿",
+  "settings.overlays.countdownTemplateHelp":
     "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon":
+  "settings.overlays.countdownStyle.cornerRibbon":
     "오른쪽 위 모서리 리본",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
     "왼쪽 위 모서리 리본",
-  "settings.posterOverlays.countdownStyle.flag": "깃발",
-  "settings.posterOverlays.countdownStyle.bookmark": "책갈피",
-  "settings.posterOverlays.countdownStyle.badge": "배지",
-  "settings.posterOverlays.newCountdownTemplate": "새 카운트다운 템플릿",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.countdownStyle.flag": "깃발",
+  "settings.overlays.countdownStyle.bookmark": "책갈피",
+  "settings.overlays.countdownStyle.badge": "배지",
+  "settings.overlays.newCountdownTemplate": "새 카운트다운 템플릿",
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
-  "settings.posterOverlays.renderingTitle": "그리기",
-  "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "그리기",
+  "settings.overlays.reconcileHours": "안전 확인 주기(시간)",
+  "settings.overlays.reconcileHelp":
     "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
-  "settings.posterOverlays.settingsSaved": "오버레이 설정을 저장했습니다.",
-  "settings.posterOverlays.settingsInvalid":
+  "settings.overlays.settingsSaved": "오버레이 설정을 저장했습니다.",
+  "settings.overlays.settingsInvalid":
     "두 설정 모두에 숫자를 입력하세요.",
-  "settings.posterOverlays.templatesTitle": "템플릿",
-  "settings.posterOverlays.newTemplate": "새 템플릿",
-  "settings.posterOverlays.noTemplates":
+  "settings.overlays.templatesTitle": "템플릿",
+  "settings.overlays.newTemplate": "새 템플릿",
+  "settings.overlays.noTemplates":
     "사용자 지정 템플릿이 없습니다. 라이브러리는 기본 제공 템플릿을 사용합니다.",
-  "settings.posterOverlays.templateName": "이름",
-  "settings.posterOverlays.templateNameRequired": "템플릿 이름을 입력하세요.",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.templateName": "이름",
+  "settings.overlays.templateNameRequired": "템플릿 이름을 입력하세요.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
-  "settings.posterOverlays.validate": "템플릿 확인",
-  "settings.posterOverlays.addBadge": "배지 추가",
-  "settings.posterOverlays.badges": "배지",
-  "settings.posterOverlays.noBadges":
+  "settings.overlays.validate": "템플릿 확인",
+  "settings.overlays.addBadge": "배지 추가",
+  "settings.overlays.badges": "배지",
+  "settings.overlays.noBadges":
     "아직 배지가 없습니다. 위에서 추가하세요.",
-  "settings.posterOverlays.removeBadge": "배지 제거",
-  "settings.posterOverlays.badgeKindResolution": "해상도",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "음향",
-  "settings.posterOverlays.badgeKindEdition": "에디션",
-  "settings.posterOverlays.badgeKindStatus": "시리즈 상태",
-  "settings.posterOverlays.badgeKindRatings": "평점",
-  "settings.posterOverlays.ratingSources": "출처",
-  "settings.posterOverlays.ratingSourcesNone": "출처 선택",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.removeBadge": "배지 제거",
+  "settings.overlays.badgeKindResolution": "해상도",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "음향",
+  "settings.overlays.badgeKindEdition": "에디션",
+  "settings.overlays.badgeKindStatus": "시리즈 상태",
+  "settings.overlays.badgeKindRatings": "평점",
+  "settings.overlays.ratingSources": "출처",
+  "settings.overlays.ratingSourcesNone": "출처 선택",
+  "settings.overlays.ratingsHelp":
     "각 출처는 로고와 점수가 담긴 타일 하나를 받습니다. 타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다. 미리 보기에는 미리 보기 타이틀의 점수가 표시됩니다.",
-  "settings.posterOverlays.ratingLayout": "로고",
-  "settings.posterOverlays.ratingLayoutAbove": "점수 위",
-  "settings.posterOverlays.ratingLayoutBeside": "점수 옆",
-  "settings.posterOverlays.stackDirection": "쌓는 방향",
-  "settings.posterOverlays.stackDown": "아래로",
-  "settings.posterOverlays.stackUp": "위로",
-  "settings.posterOverlays.stackRight": "오른쪽으로",
-  "settings.posterOverlays.stackLeft": "왼쪽으로",
-  "settings.posterOverlays.stackGap": "간격",
-  "settings.posterOverlays.textFit": "텍스트 맞춤",
-  "settings.posterOverlays.textFitOff": "고정 크기",
-  "settings.posterOverlays.textFitShrink": "맞도록 축소",
-  "settings.posterOverlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
-  "settings.posterOverlays.formatLogos": "형식 로고 표시",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "로고",
+  "settings.overlays.ratingLayoutAbove": "점수 위",
+  "settings.overlays.ratingLayoutBeside": "점수 옆",
+  "settings.overlays.stackDirection": "쌓는 방향",
+  "settings.overlays.stackDown": "아래로",
+  "settings.overlays.stackUp": "위로",
+  "settings.overlays.stackRight": "오른쪽으로",
+  "settings.overlays.stackLeft": "왼쪽으로",
+  "settings.overlays.stackGap": "간격",
+  "settings.overlays.textFit": "텍스트 맞춤",
+  "settings.overlays.textFitOff": "고정 크기",
+  "settings.overlays.textFitShrink": "맞도록 축소",
+  "settings.overlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
+  "settings.overlays.formatLogos": "형식 로고 표시",
+  "settings.overlays.formatLogosHelp":
     "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD, IMAX를 텍스트 크기의 로고로 그립니다. 다른 값은 텍스트로 남습니다.",
-  "settings.posterOverlays.badgeKindCodec": "비디오 코덱",
-  "settings.posterOverlays.badgeKindSource": "소스",
-  "settings.posterOverlays.badgeKindCountdown": "삭제 카운트다운",
-  "settings.posterOverlays.countdownToday": "오늘 삭제",
-  "settings.posterOverlays.countdownTomorrow": "내일 삭제",
-  "settings.posterOverlays.countdownInDays": "{{count}}일 후 삭제",
-  "settings.posterOverlays.previewOn": "미리 볼 포스터",
-  "settings.posterOverlays.previewOnMovies": "영화",
-  "settings.posterOverlays.previewOnSeries": "시리즈",
-  "settings.posterOverlays.previewOnAnime": "애니메이션",
-  "settings.posterOverlays.previewShuffle": "무작위",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.badgeKindCodec": "비디오 코덱",
+  "settings.overlays.badgeKindSource": "소스",
+  "settings.overlays.badgeKindCountdown": "삭제 카운트다운",
+  "settings.overlays.countdownToday": "오늘 삭제",
+  "settings.overlays.countdownTomorrow": "내일 삭제",
+  "settings.overlays.countdownInDays": "{{count}}일 후 삭제",
+  "settings.overlays.previewOn": "미리 볼 포스터",
+  "settings.overlays.episodeCoordinatesHelp":
+    "위치와 크기는 각 에피소드 이미지에 맞게 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.overlays.previewOnEpisodes": "미리 볼 에피소드",
+  "settings.overlays.previewEpisodePlaceholder":
+    "자리 표시자에 표시합니다. 라이브러리의 에피소드 이미지가 아직 저장되지 않았습니다.",
+  "settings.overlays.episodeTemplatesTitle": "에피소드 템플릿",
+  "settings.overlays.newEpisodeTemplate": "새 에피소드 템플릿",
+  "settings.overlays.noEpisodeTemplates":
+    "사용자 지정 에피소드 템플릿이 없습니다. 라이브러리는 기본 제공 에피소드 템플릿을 사용합니다.",
+  "settings.overlays.episodeTemplate": "에피소드 템플릿",
+  "settings.overlays.episodeTemplateFor": "{{library}}의 에피소드 템플릿",
+  "settings.overlays.duplicateTemplate": "복제",
+  "settings.overlays.templateCopyName": "{{name}} (사본)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 에피소드 템플릿으로 전환되고 에피소드 이미지가 다시 그려집니다.',
+  "settings.overlays.refusal.templateShapeMismatch":
+    "이 템플릿은 다른 이미지 모양용입니다. 포스터에는 포스터 템플릿을, 에피소드에는 에피소드 템플릿을 사용하세요.",
+  "settings.overlays.previewOnMovies": "영화",
+  "settings.overlays.previewOnSeries": "시리즈",
+  "settings.overlays.previewOnAnime": "애니메이션",
+  "settings.overlays.previewShuffle": "무작위",
+  "settings.overlays.previewLibraryPosterTitle":
     "라이브러리의 {{title}}에 표시됨.",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "라이브러리의 {{title}} 작은 포스터 위에 표시합니다. 실제 렌더링은 원본 크기 포스터를 사용합니다.",
-  "settings.posterOverlays.badgeKindCustom": "텍스트",
-  "settings.posterOverlays.badgeText": "텍스트",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "텍스트",
+  "settings.overlays.badgeText": "텍스트",
+  "settings.overlays.badgeTextHelp":
     "고정 텍스트와 필드 자리 표시자. 예: {{example}}.",
-  "settings.posterOverlays.showWhen": "표시 조건",
-  "settings.posterOverlays.hideWhen": "숨김 조건",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "표시 조건",
+  "settings.overlays.hideWhen": "숨김 조건",
+  "settings.overlays.conditionHelp":
     "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다. 숨김이 우선합니다.",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "이 조건은 드롭다운으로 표시할 수 없는 구문을 사용하므로 텍스트로 편집합니다: 필드(값이 있음), 필드=a|b 또는 필드!=a|b, 절 사이에는 ;를 씁니다.",
-  "settings.posterOverlays.conditionField": "표시 대상",
-  "settings.posterOverlays.conditionFieldNone": "항상(조건 없음)",
-  "settings.posterOverlays.conditionAll": "모두",
-  "settings.posterOverlays.conditionNever": "표시 안 함",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "표시 대상",
+  "settings.overlays.conditionFieldNone": "항상(조건 없음)",
+  "settings.overlays.conditionAll": "모두",
+  "settings.overlays.conditionNever": "표시 안 함",
+  "settings.overlays.editionValuesHelp":
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "너비",
-  "settings.posterOverlays.height": "높이",
-  "settings.posterOverlays.fontSize": "글꼴 크기",
-  "settings.posterOverlays.letterSpacing": "자간",
-  "settings.posterOverlays.cornerRadius": "모서리 반경",
-  "settings.posterOverlays.backgroundOpacity": "배경 불투명도(%)",
-  "settings.posterOverlays.textColor": "텍스트 색상",
-  "settings.posterOverlays.backgroundColor": "배경 색상",
-  "settings.posterOverlays.textAlign": "텍스트 정렬",
-  "settings.posterOverlays.alignLeft": "왼쪽",
-  "settings.posterOverlays.alignCenter": "가운데",
-  "settings.posterOverlays.alignRight": "오른쪽",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "너비",
+  "settings.overlays.height": "높이",
+  "settings.overlays.fontSize": "글꼴 크기",
+  "settings.overlays.letterSpacing": "자간",
+  "settings.overlays.cornerRadius": "모서리 반경",
+  "settings.overlays.backgroundOpacity": "배경 불투명도(%)",
+  "settings.overlays.textColor": "텍스트 색상",
+  "settings.overlays.backgroundColor": "배경 색상",
+  "settings.overlays.textAlign": "텍스트 정렬",
+  "settings.overlays.alignLeft": "왼쪽",
+  "settings.overlays.alignCenter": "가운데",
+  "settings.overlays.alignRight": "오른쪽",
+  "settings.overlays.coordinatesHelp":
     "위치와 크기는 각 포스터에 맞게 크기가 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
-  "settings.posterOverlays.editAsSvg": "SVG로 편집",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "SVG로 편집",
+  "settings.overlays.unsupportedTemplate":
     "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
-  "settings.posterOverlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
-  "settings.posterOverlays.preview": "미리 보기",
-  "settings.posterOverlays.previewRendering": "미리 보기 그리는 중",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
+  "settings.overlays.preview": "미리 보기",
+  "settings.overlays.previewRendering": "미리 보기 그리는 중",
+  "settings.overlays.previewLibraryPoster":
     "라이브러리의 포스터에 표시됨.",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "임시 이미지에 표시됨: 이 종류의 라이브러리에는 아직 그려진 포스터가 없습니다.",
-  "settings.posterOverlays.previewError": "미리 보기를 그릴 수 없습니다.",
-  "settings.posterOverlays.sampleTitle": "미리 보기 값",
-  "settings.posterOverlays.sampleChannels": "채널",
-  "settings.posterOverlays.sampleNone": "없음",
-  "settings.posterOverlays.sampleEditionDefault": "감독판",
-  "settings.posterOverlays.templateValid": "템플릿이 유효합니다.",
-  "settings.posterOverlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.previewError": "미리 보기를 그릴 수 없습니다.",
+  "settings.overlays.sampleTitle": "미리 보기 값",
+  "settings.overlays.sampleChannels": "채널",
+  "settings.overlays.sampleNone": "없음",
+  "settings.overlays.sampleEditionDefault": "감독판",
+  "settings.overlays.templateValid": "템플릿이 유효합니다.",
+  "settings.overlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
+  "settings.overlays.deleteTemplateConfirm":
     '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
   "lists.plexCollection.heading": "Plex 컬렉션",
   "lists.plexCollection.toggle": "이 목록을 Plex에서 컬렉션으로 표시",

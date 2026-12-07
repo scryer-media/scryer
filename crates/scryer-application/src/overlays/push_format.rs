@@ -1,53 +1,44 @@
 //! What a poster copy pushed to a media server looks like: its image format,
 //! per server type, and its size.
 //!
-//! Formats are tried in a fixed order of preference: AVIF, then lossless
-//! WebP, then PNG, then JPEG only where nothing lossless is taken. Lossy
-//! WebP is never produced. A server that refuses a format as unsupported (HTTP 415) moves
-//! its connection to the next format in its row, and the connection keeps
-//! that format from then on.
+//! Formats are tried in a fixed order of preference: lossy WebP at quality
+//! 90, then PNG. No poster is pushed as AVIF or JPEG.
+//! A server that refuses a format as unsupported (HTTP 415) moves its
+//! connection to the next format in its row, and the connection keeps that
+//! format from then on.
 
+use crate::ImageFormat;
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 
 /// An image format a poster copy can be pushed in, in order of preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PushImageFormat {
-    /// AVIF at the poster pipeline's speed and quality.
-    Avif,
-    /// Lossless (VP8L) WebP.
-    WebpLossless,
+    /// Lossy WebP at quality 90.
+    Webp,
     /// PNG, lossless.
     Png,
-    /// Baseline JPEG, 4:4:4.
-    Jpeg,
 }
 
 impl PushImageFormat {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Avif => "avif",
-            Self::WebpLossless => "webp_lossless",
+            Self::Webp => "webp",
             Self::Png => "png",
-            Self::Jpeg => "jpeg",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
         match value {
-            "avif" => Some(Self::Avif),
-            "webp_lossless" => Some(Self::WebpLossless),
+            "webp" => Some(Self::Webp),
             "png" => Some(Self::Png),
-            "jpeg" => Some(Self::Jpeg),
             _ => None,
         }
     }
 
     pub const fn content_type(self) -> &'static str {
         match self {
-            Self::Avif => "image/avif",
-            Self::WebpLossless => "image/webp",
-            Self::Png => "image/png",
-            Self::Jpeg => "image/jpeg",
+            Self::Webp => ImageFormat::Webp.content_type(),
+            Self::Png => ImageFormat::Png.content_type(),
         }
     }
 }
@@ -72,19 +63,16 @@ impl PushServer {
         }
     }
 
-    /// The formats this server type is sent, best first. No server is
-    /// known to decode AVIF posters yet, so no row starts with it; adding it
-    /// to a row is all it takes to push AVIF there. Emby is only known to
-    /// take PNG and JPEG: a WebP it accepted but could not show would be
-    /// worse than a larger file.
+    /// The formats this server type is sent, best first. Emby is only
+    /// known to take PNG: a WebP it accepted but could not show would be worse than
+    /// a larger file. A server that refuses every format in its row is not
+    /// pushed to.
     pub const fn formats(self) -> &'static [PushImageFormat] {
         match self {
-            Self::Plex | Self::Jellyfin | Self::Silo => &[
-                PushImageFormat::WebpLossless,
-                PushImageFormat::Png,
-                PushImageFormat::Jpeg,
-            ],
-            Self::Emby => &[PushImageFormat::Png, PushImageFormat::Jpeg],
+            Self::Plex | Self::Jellyfin | Self::Silo => {
+                &[PushImageFormat::Webp, PushImageFormat::Png]
+            }
+            Self::Emby => &[PushImageFormat::Png],
         }
     }
 
@@ -110,6 +98,13 @@ pub enum PushShape {
 /// Portrait posters are pushed no larger than this, keeping their shape.
 pub const PORTRAIT_PUSH_BOUNDS: (u32, u32) = (1000, 1500);
 /// Episode title cards are pushed no larger than this, keeping their shape.
+///
+/// This is wider than an episode master
+/// ([`super::episode_masters::EPISODE_MASTER_MAX_WIDTH`] x
+/// [`super::episode_masters::EPISODE_MASTER_MAX_HEIGHT`]) on purpose: an
+/// episode without a master is badged on the card read back from the media
+/// server, which is stored as read and can be up to full HD. A card drawn on a
+/// master is already inside these bounds and is not resized for them.
 pub const LANDSCAPE_PUSH_BOUNDS: (u32, u32) = (1920, 1080);
 /// A pushed copy larger than this is downscaled again before it is sent.
 pub const MAX_PUSH_BYTES: usize = 8 * 1024 * 1024;
@@ -145,23 +140,23 @@ pub fn fit_within(width: u32, height: u32, bounds: (u32, u32)) -> (u32, u32) {
 }
 
 /// The `Content-Type` of an image to upload, read from its first bytes:
-/// JPEG, PNG, WebP or AVIF. Used for originals, which are sent back as they
-/// were fetched.
+/// JPEG, PNG, WebP or AVIF. Every upload names its type from it.
 pub fn image_content_type(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some("image/jpeg")
+    let format = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        ImageFormat::Jpeg
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some("image/png")
+        ImageFormat::Png
     } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some("image/webp")
+        ImageFormat::Webp
     } else if bytes.len() >= 12
         && &bytes[4..8] == b"ftyp"
         && matches!(&bytes[8..12], b"avif" | b"avis")
     {
-        Some("image/avif")
+        ImageFormat::Avif
     } else {
-        None
-    }
+        return None;
+    };
+    Some(format.content_type())
 }
 
 #[cfg(test)]
@@ -171,13 +166,12 @@ mod tests {
     #[test]
     fn each_server_type_has_its_formats_in_order() {
         use PushImageFormat::*;
-        assert_eq!(PushServer::Plex.formats(), &[WebpLossless, Png, Jpeg]);
-        assert_eq!(PushServer::Jellyfin.formats(), &[WebpLossless, Png, Jpeg]);
-        assert_eq!(PushServer::Silo.formats(), &[WebpLossless, Png, Jpeg]);
-        assert_eq!(PushServer::Emby.formats(), &[Png, Jpeg]);
-        // Preference order is AVIF, lossless WebP, PNG, JPEG, and every row
-        // keeps it.
-        assert!(Avif < WebpLossless && WebpLossless < Png && Png < Jpeg);
+        assert_eq!(PushServer::Plex.formats(), &[Webp, Png]);
+        assert_eq!(PushServer::Jellyfin.formats(), &[Webp, Png]);
+        assert_eq!(PushServer::Silo.formats(), &[Webp, Png]);
+        assert_eq!(PushServer::Emby.formats(), &[Png]);
+        // Preference order is WebP, PNG, and every row keeps it.
+        assert!(Webp < Png);
         for server in [
             PushServer::Plex,
             PushServer::Jellyfin,
@@ -191,35 +185,20 @@ mod tests {
     #[test]
     fn a_remembered_format_starts_the_row_there() {
         use PushImageFormat::*;
-        assert_eq!(
-            PushServer::Plex.formats_from(None),
-            &[WebpLossless, Png, Jpeg]
-        );
-        assert_eq!(PushServer::Plex.formats_from(Some(Png)), &[Png, Jpeg]);
-        assert_eq!(PushServer::Plex.formats_from(Some(Jpeg)), &[Jpeg]);
-        assert_eq!(PushServer::Emby.formats_from(Some(Png)), &[Png, Jpeg]);
-        // A format no longer in the row starts it from the top.
-        assert_eq!(
-            PushServer::Emby.formats_from(Some(WebpLossless)),
-            &[Png, Jpeg]
-        );
-        assert_eq!(
-            PushServer::Silo.formats_from(Some(Avif)),
-            &[WebpLossless, Png, Jpeg]
-        );
+        assert_eq!(PushServer::Plex.formats_from(None), &[Webp, Png]);
+        assert_eq!(PushServer::Plex.formats_from(Some(Png)), &[Png]);
+        assert_eq!(PushServer::Emby.formats_from(Some(Png)), &[Png]);
+        // A format not in the row starts it from the top.
+        assert_eq!(PushServer::Emby.formats_from(Some(Webp)), &[Png]);
     }
 
     #[test]
     fn formats_round_trip_their_stored_names() {
-        for format in [
-            PushImageFormat::Avif,
-            PushImageFormat::WebpLossless,
-            PushImageFormat::Png,
-            PushImageFormat::Jpeg,
-        ] {
+        for format in [PushImageFormat::Webp, PushImageFormat::Png] {
             assert_eq!(PushImageFormat::parse(format.as_str()), Some(format));
         }
-        assert_eq!(PushImageFormat::parse("webp"), None);
+        assert_eq!(PushImageFormat::parse("avif"), None);
+        assert_eq!(PushImageFormat::parse("gif"), None);
     }
 
     #[test]
@@ -243,6 +222,15 @@ mod tests {
         );
         assert_eq!(
             image_content_type(b"RIFF\0\0\0\0WEBPVP8L"),
+            Some("image/webp")
+        );
+        // Lossy and extended WebP name the same type.
+        assert_eq!(
+            image_content_type(b"RIFF\0\0\0\0WEBPVP8 "),
+            Some("image/webp")
+        );
+        assert_eq!(
+            image_content_type(b"RIFF\0\0\0\0WEBPVP8X"),
             Some("image/webp")
         );
         assert_eq!(

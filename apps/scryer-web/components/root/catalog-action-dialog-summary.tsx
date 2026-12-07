@@ -237,8 +237,7 @@ export function CatalogActionDialogSummary({
   const t = useTranslate();
   const posterUrl = selectPosterVariantUrl(result.posterUrl, "w250");
   const backgroundUrl =
-    selectBackdropVariantUrl(result.backgroundUrl, "original") ??
-    selectPosterVariantUrl(result.posterUrl, "original");
+    selectBackdropVariantUrl(result.backgroundUrl, "w1280") ?? posterUrl;
   const links = externalLinks(result, facet);
   const runtime = runtimeLabel(result.runtimeMinutes);
   const ratingSources = [

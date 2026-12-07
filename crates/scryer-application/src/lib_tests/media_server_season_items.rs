@@ -23,6 +23,8 @@ const SERIES_ITEM: &str = "srv-series";
 struct StoredMappings {
     connections: Vec<MediaServerConnection>,
     items: std::sync::Mutex<Vec<MediaServerPlaybackItem>>,
+    /// Batched mapping reads a caller made.
+    entity_reads: std::sync::atomic::AtomicUsize,
 }
 
 impl StoredMappings {
@@ -67,17 +69,22 @@ impl MediaServerConnectionRepository for StoredMappings {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        self.entity_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self
             .items
             .lock()
             .expect("items")
             .iter()
-            .filter(|item| item.entity_kind == entity_kind && item.entity_id == entity_id)
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
             .cloned()
             .collect())
     }
@@ -288,10 +295,19 @@ struct Fixture {
     connection: MediaServerConnection,
     mappings: Arc<StoredMappings>,
     server: Arc<CatalogServer>,
+    shows: Arc<MockShowRepo>,
+    titles: Arc<MockTitleRepo>,
 }
 
 /// A series with two seasons and one episode outside any season collection.
 async fn fixture(provider: MediaServerProvider) -> Fixture {
+    fixture_with_overlays(provider, None).await
+}
+
+async fn fixture_with_overlays(
+    provider: MediaServerProvider,
+    overlays: Option<crate::overlays::AppPosterOverlayServices>,
+) -> Fixture {
     let connection = connection(provider);
     let shows = Arc::new(MockShowRepo::default());
     let mappings = Arc::new(StoredMappings {
@@ -299,7 +315,7 @@ async fn fixture(provider: MediaServerProvider) -> Fixture {
         ..Default::default()
     });
     let server = Arc::new(CatalogServer::default());
-    let (app, _user) = bootstrap();
+    let (app, _user, titles) = bootstrap_with_title_repo();
     let app = app.with_test_overrides({
         let shows = shows.clone();
         let mappings = mappings.clone();
@@ -309,6 +325,7 @@ async fn fixture(provider: MediaServerProvider) -> Fixture {
                 .with_shows(shows)
                 .with_media_server_connection_store(mappings)
                 .with_external_identity_verifier(server)
+                .with_poster_overlays(overlays)
         }
     });
     app.services
@@ -328,6 +345,8 @@ async fn fixture(provider: MediaServerProvider) -> Fixture {
         connection,
         mappings,
         server,
+        shows,
+        titles,
     }
 }
 
@@ -413,7 +432,10 @@ async fn a_later_full_scan_prunes_a_season_the_server_no_longer_names() {
     assert_eq!(
         fixture
             .mappings
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Episode, "ep-2-1")
+            .list_playback_items_for_entities(&[(
+                MediaServerPlaybackEntityKind::Episode,
+                "ep-2-1".to_string()
+            )])
             .await
             .expect("episode row")
             .len(),
@@ -558,4 +580,336 @@ async fn a_reconcile_with_no_enabled_media_server_records_nothing() {
         changes.try_recv().is_err(),
         "an idle pass announces nothing"
     );
+}
+
+/// A ready master of `episode_id`, in a library with episode overlays on.
+fn ready_master(episode_id: &str) -> crate::overlays::EpisodeMasterServed {
+    crate::overlays::EpisodeMasterServed {
+        episode_id: episode_id.to_string(),
+        title_id: TITLE_ID.to_string(),
+        master_digest: format!("master-{episode_id}"),
+        small_digest: format!("small-{episode_id}"),
+        render_output_digest: Some(format!("overlay-{episode_id}")),
+    }
+}
+
+async fn fixture_keeping_masters(
+    masters: &[&str],
+) -> (
+    Fixture,
+    Arc<super::overlay_settings_store::SettingsOnlyOverlayStore>,
+) {
+    use super::overlay_settings_store::{
+        SettingsOnlyOverlayStore, settings_only_overlays_keeping_masters,
+    };
+    let store = Arc::new(SettingsOnlyOverlayStore::default());
+    store
+        .ready_masters
+        .lock()
+        .expect("ready masters")
+        .extend(masters.iter().map(|id| ready_master(id)));
+    let fixture = fixture_with_overlays(
+        MediaServerProvider::Jellyfin,
+        Some(settings_only_overlays_keeping_masters(store.clone())),
+    )
+    .await;
+    (fixture, store)
+}
+
+#[tokio::test]
+async fn a_full_scan_that_maps_a_new_episode_item_asks_one_pass_for_its_title() {
+    let (fixture, store) = fixture_keeping_masters(&["ep-2-1"]).await;
+    let overlays = fixture.app.poster_overlays().expect("overlays").clone();
+    let scan = || async {
+        fixture
+            .app
+            .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+            .await
+            .expect("full scan");
+    };
+
+    // The server does not show the episode with a master yet.
+    fixture.server.serve(vec![
+        series_item(),
+        episode_item("srv-ep-1-1", Some("srv-season-1"), 1, 1),
+        episode_item("srv-ep-1-2", Some("srv-season-1"), 1, 2),
+    ]);
+    scan().await;
+    assert!(overlays.take_pass_titles().is_empty());
+
+    // It does now: one pass for its title, not a library-wide one.
+    fixture.server.serve(full_catalog());
+    scan().await;
+    assert_eq!(overlays.take_pass_titles(), vec![TITLE_ID.to_string()]);
+    assert!(!overlays.pass_progress().queued);
+    // The masters of every mapped episode were read in one statement.
+    let reads = store.ready_master_reads.lock().expect("reads").clone();
+    assert_eq!(reads.len(), 2, "one read per scan: {reads:?}");
+    assert_eq!(reads[1].len(), 4);
+
+    // The same catalog again maps nothing new and asks for nothing.
+    scan().await;
+    assert!(overlays.take_pass_titles().is_empty());
+    assert!(!overlays.pass_progress().queued);
+
+    // The episode now names another server item: asked again.
+    fixture.server.serve(vec![
+        series_item(),
+        episode_item("srv-ep-1-1", Some("srv-season-1"), 1, 1),
+        episode_item("srv-ep-1-2", Some("srv-season-1"), 1, 2),
+        episode_item("srv-ep-2-1-replaced", Some("srv-season-2"), 2, 1),
+    ]);
+    scan().await;
+    assert_eq!(overlays.take_pass_titles(), vec![TITLE_ID.to_string()]);
+}
+
+#[tokio::test]
+async fn an_incremental_scan_asks_a_pass_only_for_a_newly_mapped_episode_with_a_master() {
+    let (fixture, _store) = fixture_keeping_masters(&["ep-2-1"]).await;
+    let overlays = fixture.app.poster_overlays().expect("overlays").clone();
+    fixture.server.serve(full_catalog());
+    let scan = |episode: &'static str| {
+        let fixture = &fixture;
+        async move {
+            fixture
+                .app
+                .refresh_media_server_playback_mappings_incremental_for_connection(
+                    &fixture.connection,
+                    &[(MediaServerPlaybackEntityKind::Episode, episode.to_string())],
+                )
+                .await
+                .expect("incremental scan");
+        }
+    };
+
+    // An episode without a master asks for nothing.
+    scan("ep-1-1").await;
+    assert!(overlays.take_pass_titles().is_empty());
+
+    scan("ep-2-1").await;
+    assert_eq!(overlays.take_pass_titles(), vec![TITLE_ID.to_string()]);
+
+    // Mapped already: nothing new, nothing asked.
+    scan("ep-2-1").await;
+    assert!(overlays.take_pass_titles().is_empty());
+    assert!(!overlays.pass_progress().queued);
+}
+
+#[tokio::test]
+async fn a_scan_reads_no_master_while_no_library_keeps_episode_overlays() {
+    let (fixture, store) = fixture_keeping_masters(&["ep-2-1"]).await;
+    let overlays = fixture.app.poster_overlays().expect("overlays").clone();
+    // No library has the episode switch on.
+    overlays.refresh_enabled_flag().await.expect("flag");
+    fixture.server.serve(full_catalog());
+    fixture
+        .app
+        .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+        .await
+        .expect("full scan");
+    assert!(overlays.take_pass_titles().is_empty());
+    assert!(store.ready_master_reads.lock().expect("reads").is_empty());
+}
+
+const SECOND_TITLE_ID: &str = "title-harbor";
+const SECOND_SERIES_ITEM: &str = "srv2-series";
+
+/// A second series, `title-harbor` (tvdb 202), with one season collection,
+/// and a third, `title-drift` (tvdb 303), that no server shows.
+async fn seed_more_series(fixture: &Fixture) {
+    for (id, tvdb) in [(SECOND_TITLE_ID, 202), ("title-drift", 303)] {
+        fixture
+            .app
+            .services
+            .catalog
+            .titles
+            .create_or_get_existing(make_due_hydration_title(id, MediaFacet::Series, tvdb))
+            .await
+            .expect("seed title");
+    }
+    let of = |title_id: &str, episode: Episode| Episode {
+        title_id: title_id.to_string(),
+        ..episode
+    };
+    fixture.shows.episodes.lock().await.extend([
+        of(
+            SECOND_TITLE_ID,
+            stored_episode("ep-h-1-1", Some("coll-harbor-1"), 1, 1),
+        ),
+        of(
+            SECOND_TITLE_ID,
+            stored_episode("ep-h-1-2", Some("coll-harbor-1"), 1, 2),
+        ),
+        of(
+            "title-drift",
+            stored_episode("ep-d-1-1", Some("coll-drift-1"), 1, 1),
+        ),
+    ]);
+}
+
+fn second_series_item() -> MediaServerCatalogItem {
+    MediaServerCatalogItem {
+        provider_item_id: SECOND_SERIES_ITEM.to_string(),
+        external_ids: vec![ExternalId::new("tvdb", "202")],
+        ..series_item()
+    }
+}
+
+fn second_episode_item(id: &str, number: i32) -> MediaServerCatalogItem {
+    MediaServerCatalogItem {
+        series_provider_item_id: Some(SECOND_SERIES_ITEM.to_string()),
+        ..episode_item(id, Some("srv2-season-1"), 1, number)
+    }
+}
+
+/// The stored rows as `(kind, entity, server item)`, in that order.
+fn stored(mappings: &StoredMappings) -> Vec<(&'static str, String, String)> {
+    let mut rows = mappings
+        .items
+        .lock()
+        .expect("items")
+        .iter()
+        .map(|item| {
+            (
+                item.entity_kind.as_str(),
+                item.entity_id.clone(),
+                item.provider_item_id.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    rows.sort();
+    rows
+}
+
+fn row(kind: &'static str, entity: &str, item: &str) -> (&'static str, String, String) {
+    (kind, entity.to_string(), item.to_string())
+}
+
+#[tokio::test]
+async fn a_full_scan_reads_the_episodes_of_every_matched_series_in_one_batch() {
+    let fixture = fixture(MediaServerProvider::Jellyfin).await;
+    seed_more_series(&fixture).await;
+    let mut catalog = full_catalog();
+    catalog.extend([
+        second_series_item(),
+        second_episode_item("srv2-ep-1-1", 1),
+        second_episode_item("srv2-ep-1-2", 2),
+    ]);
+    fixture.server.serve(catalog);
+
+    let count = fixture
+        .app
+        .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+        .await
+        .expect("full scan");
+
+    // One batched read for both matched series; none per title, and none for
+    // the series no server shows.
+    let reads = |counter: &std::sync::atomic::AtomicUsize| {
+        counter.load(std::sync::atomic::Ordering::SeqCst)
+    };
+    assert_eq!(reads(&fixture.shows.titles_episode_reads), 1);
+    assert_eq!(reads(&fixture.shows.title_episode_reads), 0);
+    // Exactly the rows a title-by-title walk maps.
+    let expected = vec![
+        row("episode", "ep-1-1", "srv-ep-1-1"),
+        row("episode", "ep-1-2", "srv-ep-1-2"),
+        row("episode", "ep-2-1", "srv-ep-2-1"),
+        row("episode", "ep-3-1", "srv-ep-3-1"),
+        row("episode", "ep-h-1-1", "srv2-ep-1-1"),
+        row("episode", "ep-h-1-2", "srv2-ep-1-2"),
+        row("season", "coll-harbor-1", "srv2-season-1"),
+        row("season", "coll-season-1", "srv-season-1"),
+        row("season", "coll-season-2", "srv-season-2"),
+        row("title", SECOND_TITLE_ID, SECOND_SERIES_ITEM),
+        row("title", TITLE_ID, SERIES_ITEM),
+    ];
+    assert_eq!(stored(&fixture.mappings), expected);
+    assert_eq!(count, expected.len());
+}
+
+#[tokio::test]
+async fn an_incremental_scan_reads_its_titles_and_stored_series_items_once_each() {
+    let fixture = fixture(MediaServerProvider::Jellyfin).await;
+    seed_more_series(&fixture).await;
+    // The second series was mapped by an earlier scan, on this connection and
+    // on another one; this incremental catalog no longer shows its series.
+    fixture.mappings.items.lock().expect("items").extend([
+        MediaServerPlaybackItem {
+            connection_id: CONNECTION_ID.to_string(),
+            entity_kind: MediaServerPlaybackEntityKind::Title,
+            entity_id: SECOND_TITLE_ID.to_string(),
+            provider_item_id: SECOND_SERIES_ITEM.to_string(),
+            last_seen_at: Utc::now(),
+        },
+        MediaServerPlaybackItem {
+            connection_id: "server-other".to_string(),
+            entity_kind: MediaServerPlaybackEntityKind::Title,
+            entity_id: SECOND_TITLE_ID.to_string(),
+            provider_item_id: "other-series".to_string(),
+            last_seen_at: Utc::now(),
+        },
+    ]);
+    let mut catalog = full_catalog();
+    catalog.extend([second_episode_item("srv2-ep-1-1", 1)]);
+    fixture.server.serve(catalog);
+    // A title read one at a time fails the scan.
+    fixture
+        .titles
+        .fail_get_by_id
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+
+    let refreshed = fixture
+        .app
+        .refresh_media_server_playback_mappings_incremental_for_connection(
+            &fixture.connection,
+            &[
+                (MediaServerPlaybackEntityKind::Title, TITLE_ID.to_string()),
+                (MediaServerPlaybackEntityKind::Episode, "ep-2-1".to_string()),
+                (
+                    MediaServerPlaybackEntityKind::Episode,
+                    "ep-h-1-1".to_string(),
+                ),
+                (
+                    MediaServerPlaybackEntityKind::Episode,
+                    "ep-d-1-1".to_string(),
+                ),
+            ],
+        )
+        .await
+        .expect("incremental scan");
+
+    // The unmatched series' stored items were read in one batch, and the
+    // drift series, unmatched and never mapped, maps nothing.
+    assert_eq!(
+        fixture
+            .mappings
+            .entity_reads
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+    let mut refreshed = refreshed.into_iter().collect::<Vec<_>>();
+    refreshed.sort_by(|left, right| (left.0.as_str(), &left.1).cmp(&(right.0.as_str(), &right.1)));
+    assert_eq!(
+        refreshed,
+        vec![
+            (MediaServerPlaybackEntityKind::Episode, "ep-2-1".to_string()),
+            (
+                MediaServerPlaybackEntityKind::Episode,
+                "ep-h-1-1".to_string()
+            ),
+            (
+                MediaServerPlaybackEntityKind::Season,
+                "coll-harbor-1".to_string()
+            ),
+            (
+                MediaServerPlaybackEntityKind::Season,
+                "coll-season-2".to_string()
+            ),
+            (MediaServerPlaybackEntityKind::Title, TITLE_ID.to_string()),
+        ]
+    );
+    // The episode of the second series maps under this connection's series
+    // item, not the other connection's.
+    assert!(stored(&fixture.mappings).contains(&row("episode", "ep-h-1-1", "srv2-ep-1-1")));
 }

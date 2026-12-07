@@ -45,13 +45,6 @@ pub(crate) fn next_artwork_window<T: TimeZone>(
     None
 }
 
-pub(crate) fn artwork_workers(class: RuntimePerformanceClass) -> usize {
-    match class {
-        RuntimePerformanceClass::Fast => 4,
-        RuntimePerformanceClass::Slow => 2,
-    }
-}
-
 #[derive(Default, Serialize)]
 pub(crate) struct ArtworkEncodingSummary {
     pub concurrency: usize,
@@ -151,17 +144,23 @@ impl AppUseCase {
         // Dropping the caller must not release disk admission while an encoder or
         // a blocking filesystem operation is still running.
         tokio::spawn(async move {
-            let (class, elapsed) = app.artwork_cpu_performance().await;
-            let workers = artwork_workers(class);
-            info!(cpu_class = %class, cpu_probe_elapsed_ms = elapsed, workers, "artwork run CPU budget selected");
-            app.services.library.title_image_processor
-                .configure_encoding_workers(workers).await?;
-            app.run_artwork_encoding_with_workers(
-                &run,
-                workers,
-                &token,
-                &|| app.runtime.environment.now().with_timezone(&Local),
-            ).await
+            // The artwork pool has one worker per image the tier encodes at
+            // once, so the run admits that many.
+            let tier = crate::host_tier::host_tier();
+            let workers = tier.artwork_workers();
+            info!(
+                host_tier = tier.as_str(),
+                workers, "artwork run CPU budget selected"
+            );
+            app.services
+                .library
+                .title_image_processor
+                .start_encoding_workers()
+                .await?;
+            app.run_artwork_encoding_with_workers(&run, workers, &token, &|| {
+                app.runtime.environment.now().with_timezone(&Local)
+            })
+            .await
         })
         .await
         .map_err(|error| AppError::RepositoryFailed {
@@ -543,10 +542,22 @@ mod tests {
         }
     }
 
+    /// The run admits the tier's artwork workers as they are, with no cap
+    /// at the cores: every tier a host can have gives at least one worker
+    /// and never more than its cores (or one when none are reported).
     #[test]
-    fn slow_or_fast_cpu_selects_the_run_budget() {
-        assert_eq!(artwork_workers(RuntimePerformanceClass::Slow), 2);
-        assert_eq!(artwork_workers(RuntimePerformanceClass::Fast), 4);
+    fn host_tier_selects_the_run_budget_within_the_cores() {
+        use crate::host_tier::{HostTier, host_tier, host_tier_for};
+        assert_eq!(HostTier::Small.artwork_workers(), 1);
+        assert_eq!(HostTier::Standard.artwork_workers(), 4);
+        for memory in [None, Some(1 << 30), Some(8 << 30), Some(64 << 30)] {
+            for cpus in 0..=64 {
+                let workers = host_tier_for(memory, cpus).artwork_workers();
+                assert!(workers >= 1 && workers <= cpus.max(1), "{memory:?} {cpus}");
+            }
+        }
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        assert!(host_tier().artwork_workers() <= cores);
     }
 
     #[cfg(unix)]

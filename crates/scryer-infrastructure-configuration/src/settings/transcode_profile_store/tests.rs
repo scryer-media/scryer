@@ -22,7 +22,7 @@ async fn store_with_pool() -> (TranscodeProfileStore, sqlx::SqlitePool) {
         .await
         .expect("in-memory sqlite should open");
     for statement in
-        include_str!("../../../../scryer/src/db/migrations/0394_transcode_profiles.sql")
+        include_str!("../../../../scryer/src/db/migrations/0403_transcode_profiles.sql")
             .split(';')
             .map(str::trim)
             .filter(|statement| !statement.is_empty())
