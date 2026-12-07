@@ -15634,7 +15634,7 @@ const de: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "Die Kodierung verwirft die im Video der Quelle eingebetteten Untertitel für Hörgeschädigte ({{standards}}).",
   "transcoding.notice.coverNotCarried":
-    "Das PNG-Coverbild der Quelle wird nicht in die Ausgabe übernommen.",
+    "Die Coverbilder der Quelle werden nicht in die Ausgabe übernommen.",
   "transcoding.notice.interlacedSource":
     "Das Quellvideo ist im Zeilensprungverfahren ({{fieldOrder}}); die Kodierung entfernt den Zeilensprung nicht.",
   "transcoding.notice.hdrColourIncomplete":

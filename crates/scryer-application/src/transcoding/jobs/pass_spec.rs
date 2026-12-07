@@ -156,6 +156,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             })
             .collect(),
         attachments: pass.attachments,
+        covers: pass.covers,
     }
 }
 
@@ -256,6 +257,7 @@ mod tests {
                 },
             ],
             attachments: true,
+            covers: false,
             stream_ids: Default::default(),
             threads: None,
         }

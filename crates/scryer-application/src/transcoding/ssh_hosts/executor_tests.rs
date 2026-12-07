@@ -1891,6 +1891,7 @@ libx265 AVOptions:\n\
                 }),
                 tracks: vec![PlannedTrack::copy(1)],
                 attachments: false,
+                covers: false,
                 stream_ids: Default::default(),
                 threads: None,
             })

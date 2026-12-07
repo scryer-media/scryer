@@ -182,6 +182,17 @@ pub struct WorkerFfmpeg {
     pub source: FfmpegSource,
     /// Encoders the worker's ffmpeg offers.
     pub encoders: Vec<String>,
+    /// The fix level of Scryer's own ffmpeg build, read from its version
+    /// line; `None` for any other build.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fork_level: Option<u32>,
+}
+
+impl WorkerFfmpeg {
+    /// Whether the ffmpeg is Scryer's build at `level` or later.
+    pub fn reaches(&self, level: scryer_transcode_command::ForkLevel) -> bool {
+        level.reached_by(self.fork_level.map(scryer_transcode_command::ForkLevel))
+    }
 }
 
 /// A worker's check-in.

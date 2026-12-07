@@ -15591,7 +15591,7 @@ const ru: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
   "transcoding.notice.coverNotCarried":
-    "Обложка источника в формате PNG не переносится в результат.",
+    "Обложки источника не переносятся в результат.",
   "transcoding.notice.interlacedSource":
     "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
   "transcoding.notice.hdrColourIncomplete":

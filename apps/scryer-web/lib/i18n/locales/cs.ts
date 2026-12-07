@@ -15239,7 +15239,7 @@ const cs: LocaleDictionary = {
   "transcoding.notice.losesEmbeddedCaptions":
     "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
   "transcoding.notice.coverNotCarried":
-    "Obrázek obálky zdroje ve formátu PNG se do výstupu nepřenese.",
+    "Obrázky obálky zdroje se do výstupu nepřenesou.",
   "transcoding.notice.interlacedSource":
     "Zdrojové video je prokládané ({{fieldOrder}}); kódování neprovádí odstranění prokládání.",
   "transcoding.notice.hdrColourIncomplete":
