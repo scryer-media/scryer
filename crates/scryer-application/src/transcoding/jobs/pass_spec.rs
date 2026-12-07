@@ -107,7 +107,11 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
             .tracks
             .iter()
             .map(|track| match track {
-                PlannedTrack::Copy { stream, subtitle } => command::SideTrack::Copy {
+                PlannedTrack::Copy {
+                    stream,
+                    subtitle,
+                    default,
+                } => command::SideTrack::Copy {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
@@ -119,13 +123,14 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                         },
                     }),
                     title: command::Title::Keep,
-                    default: command::DefaultFlag::Keep,
+                    default: default_flag(*default),
                 },
                 PlannedTrack::Opus {
                     stream,
                     channels,
                     bits_per_second,
                     added,
+                    default,
                 } => command::SideTrack::Opus {
                     stream: *stream,
                     stream_id: pass.stream_ids.get(stream).copied(),
@@ -144,12 +149,20 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     default: if *added {
                         command::DefaultFlag::Off
                     } else {
-                        command::DefaultFlag::Keep
+                        default_flag(*default)
                     },
                 },
             })
             .collect(),
         attachments: pass.attachments,
+    }
+}
+
+fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
+    match flag {
+        None => command::DefaultFlag::Keep,
+        Some(true) => command::DefaultFlag::On,
+        Some(false) => command::DefaultFlag::Off,
     }
 }
 
@@ -237,6 +250,7 @@ mod tests {
                     channels: 6,
                     bits_per_second: 256_000,
                     added: false,
+                    default: None,
                 },
             ],
             attachments: true,
@@ -337,12 +351,14 @@ mod tests {
                     codec: "mov_text".into(),
                     action: PlannedSubtitleAction::Srt,
                 }),
+                default: None,
             },
             PlannedTrack::Opus {
                 stream: 1,
                 channels: 2,
                 bits_per_second: 128_000,
                 added: true,
+                default: None,
             },
         ];
         pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();

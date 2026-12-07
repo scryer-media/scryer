@@ -386,6 +386,11 @@ pub enum PlannedTrack {
         /// as SRT.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subtitle: Option<PlannedSubtitle>,
+        /// The default flag the output sets, when the track order moved the
+        /// source's default audio track off the first audio place. None:
+        /// the source's flag.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
     },
     Opus {
         stream: u32,
@@ -395,6 +400,11 @@ pub enum PlannedTrack {
         /// title and is not the default.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         added: bool,
+        /// The default flag the output sets, when the track order moved the
+        /// source's default audio track off the first audio place. None:
+        /// the source's flag.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
     },
 }
 
@@ -404,6 +414,7 @@ impl PlannedTrack {
         Self::Copy {
             stream,
             subtitle: None,
+            default: None,
         }
     }
 
@@ -412,6 +423,22 @@ impl PlannedTrack {
         match self {
             Self::Copy { stream, .. } | Self::Opus { stream, .. } => *stream,
         }
+    }
+
+    fn default_flag(&self) -> Option<bool> {
+        match self {
+            Self::Copy { default, .. } | Self::Opus { default, .. } => *default,
+        }
+    }
+
+    fn set_default(&mut self, flag: bool) {
+        match self {
+            Self::Copy { default, .. } | Self::Opus { default, .. } => *default = Some(flag),
+        }
+    }
+
+    fn is_added(&self) -> bool {
+        matches!(self, Self::Opus { added: true, .. })
     }
 }
 
@@ -547,6 +574,13 @@ impl TranscodePass {
             .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
         if added {
             used.push(fields::TITLE);
+        }
+        if added
+            || self
+                .tracks
+                .iter()
+                .any(|track| track.default_flag().is_some())
+        {
             used.push(fields::DEFAULT);
         }
         let subtitles = self.tracks.iter().any(|track| {
@@ -702,6 +736,7 @@ pub fn compose_from(
             StreamKind::Subtitle => tracks.push(PlannedTrack::Copy {
                 stream: index,
                 subtitle: Some(plan_subtitle(index, stream)?),
+                default: None,
             }),
             StreamKind::Audio => {}
         }
@@ -716,9 +751,7 @@ pub fn compose_from(
         &added_before,
         &mut tracks,
     )?;
-    // The side stream keeps the source's track order; a track made from
-    // another (the added stereo track) follows the one it is made from.
-    tracks.sort_by_key(PlannedTrack::stream);
+    order_tracks(&mut tracks, source, profile.audio.as_ref(), keep_languages);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
             refusal::SOURCE_NOT_ANALYZED,
@@ -753,6 +786,67 @@ pub fn compose_from(
         stream_ids,
         notices,
     })
+}
+
+/// Put the side tracks in the output's order, which no pass changes: other
+/// video (cover art) first, then audio, then subtitles, each in the
+/// source's order. Audio kept by language follows the order of the
+/// languages kept (the original first), and an added stereo track follows
+/// the track it is made from. When that order leaves the source's default
+/// audio track off the first audio place, the first audio track becomes the
+/// default and no other audio track is.
+fn order_tracks(
+    tracks: &mut [PlannedTrack],
+    source: &AnalysisDetails,
+    audio: Option<&TranscodeAudio>,
+    keep_languages: &[String],
+) {
+    let detail = |track: &PlannedTrack| {
+        usize::try_from(track.stream())
+            .ok()
+            .and_then(|index| source.streams.get(index))
+    };
+    let by_language = audio
+        .is_some_and(|audio| audio.languages == TranscodeAudioLanguages::OriginalAndUser)
+        && !keep_languages.is_empty();
+    let rank = |track: &PlannedTrack| {
+        let stream = detail(track);
+        let group = match stream.map(|stream| &stream.kind) {
+            Some(StreamKind::Audio) => 1,
+            Some(StreamKind::Subtitle) => 2,
+            _ => 0,
+        };
+        let language = match stream {
+            Some(stream) if by_language && group == 1 => audio_language(stream)
+                .and_then(|code| keep_languages.iter().position(|kept| *kept == code))
+                .unwrap_or(keep_languages.len()),
+            _ => 0,
+        };
+        (group, language, track.stream(), track.is_added())
+    };
+    tracks.sort_by_key(rank);
+
+    let is_default = |track: &PlannedTrack| detail(track).is_some_and(StreamDetail::is_default);
+    let audio_tracks: Vec<usize> = (0..tracks.len())
+        .filter(|at| {
+            !tracks[*at].is_added()
+                && detail(&tracks[*at]).is_some_and(|stream| stream.kind == StreamKind::Audio)
+        })
+        .collect();
+    let Some(&first) = audio_tracks.first() else {
+        return;
+    };
+    // Only a default past the first audio place needs moving; with none,
+    // players take the first audio track.
+    if !audio_tracks[1..].iter().any(|at| is_default(&tracks[*at])) {
+        return;
+    }
+    tracks[first].set_default(true);
+    for at in &audio_tracks[1..] {
+        if is_default(&tracks[*at]) {
+            tracks[*at].set_default(false);
+        }
+    }
 }
 
 /// What an encode of `stream` will not carry from it. Copying the video
@@ -1352,6 +1446,7 @@ fn plan_audio(
             channels,
             bits_per_second,
             added: false,
+            default: None,
         }
     };
     match settings.action {
@@ -2069,6 +2164,7 @@ mod tests {
         };
         assert!(pass.read_by(&newer));
 
+
         // With no track beside the video there is no side stream to carry
         // them, which the pass builder refuses.
         let mut video_only = source(vec![video_stream(Some(10))]);
@@ -2287,7 +2383,7 @@ mod tests {
     }
 
     #[test]
-    fn side_tracks_keep_the_source_order() {
+    fn side_tracks_are_video_then_audio_then_subtitles() {
         let subtitle = StreamDetail {
             kind: StreamKind::Subtitle,
             codec: Some("subrip".into()),
@@ -2314,7 +2410,80 @@ mod tests {
             .collect();
         assert_eq!(
             order,
-            vec![(1, false), (1, true), (2, false), (3, false), (4, false)]
+            vec![(1, false), (1, true), (3, false), (2, false), (4, false)]
+        );
+    }
+
+    #[test]
+    fn audio_follows_the_kept_languages_and_the_first_is_the_default() {
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        settings.languages = TranscodeAudioLanguages::OriginalAndUser;
+        let mut french = audio_track("fre", 6);
+        french.metadata.disposition.default = Some(true);
+        let mut cover = video_stream(Some(8));
+        cover.codec = Some("mjpeg".into());
+        cover.metadata.disposition.attached_picture = Some(true);
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![
+                video_stream(Some(10)),
+                french,
+                audio_track("eng", 6),
+                cover,
+            ]),
+            &["eng".to_string(), "fra".to_string()],
+        )
+        .unwrap();
+        // Cover art, then English (kept first), then French with the stereo
+        // track made from it, the source's default.
+        let order: Vec<(u32, bool, Option<bool>)> = plan
+            .tracks
+            .iter()
+            .map(|track| (track.stream(), track.is_added(), track.default_flag()))
+            .collect();
+        assert_eq!(
+            order,
+            vec![
+                (3, false, None),
+                (2, false, Some(true)),
+                (1, false, Some(false)),
+                (1, true, None),
+            ]
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(
+            pass.fields_used()
+                .contains(&scryer_transcode_command::fields::DEFAULT)
+        );
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        let defaults: Vec<scryer_transcode_command::DefaultFlag> = spec
+            .tracks
+            .iter()
+            .map(|track| match track {
+                scryer_transcode_command::SideTrack::Copy { default, .. }
+                | scryer_transcode_command::SideTrack::Opus { default, .. } => *default,
+                _ => unreachable!(),
+            })
+            .collect();
+        use scryer_transcode_command::DefaultFlag::{Keep, Off, On};
+        assert_eq!(defaults, vec![Keep, On, Off, Off]);
+
+        // Kept in the source's order with its default first, nothing is set.
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.languages = TranscodeAudioLanguages::All;
+        let mut english = audio_track("eng", 2);
+        english.metadata.disposition.default = Some(true);
+        let plan = compose(
+            &profile(intermediate_video(), settings),
+            &source(vec![video_stream(Some(10)), english, audio_track("fre", 2)]),
+            &[],
+        )
+        .unwrap();
+        assert!(
+            plan.tracks
+                .iter()
+                .all(|track| track.default_flag().is_none())
         );
     }
 
@@ -2451,6 +2620,7 @@ mod tests {
                 PlannedTrack::Copy {
                     stream,
                     subtitle: Some(subtitle),
+                    ..
                 } => Some((*stream, subtitle.action)),
                 _ => None,
             })
