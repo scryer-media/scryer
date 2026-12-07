@@ -21,6 +21,7 @@
 //! cleared the same way before ffmpeg starts.
 
 use std::io;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
@@ -575,12 +576,20 @@ fn pass_name(path: &Path) -> Option<&str> {
 pub(crate) fn prepare_run_dir(job_dir: &Path, dir: &Path) -> io::Result<()> {
     let disk = Disk::process();
     disk.create_dir_blocking(job_dir, Parents::Create)?;
-    for entry in disk.list_blocking(job_dir)? {
-        // Whether it is a folder is settled by the clearing itself, which
-        // holds the name without following a link and keeps anything else.
-        if pass_name(&entry.path).is_some_and(|name| run_of(name).is_some()) {
-            clear_run_dir(&entry.path);
+    // Names only: whether one is a folder is settled by the clearing
+    // itself, which holds the name without following a link and keeps
+    // anything else.
+    let mut runs = Vec::new();
+    disk.visit_blocking(job_dir, |entry| {
+        if let Ok(entry) = entry
+            && pass_name(entry.path()).is_some_and(|name| run_of(name).is_some())
+        {
+            runs.push(entry.into_path());
         }
+        ControlFlow::Continue(())
+    })?;
+    for run in runs {
+        clear_run_dir(&run);
     }
     Ok(disk.create_dir_blocking(dir, Parents::MustExist)?)
 }
@@ -591,19 +600,23 @@ pub(crate) fn prepare_run_dir(job_dir: &Path, dir: &Path) -> io::Result<()> {
 /// failures are logged.
 pub(crate) fn clear_run_dir(dir: &Path) {
     let disk = Disk::process();
-    let names: Vec<std::ffi::OsString> = match disk.list_blocking(dir) {
-        Ok(entries) => entries
-            .iter()
-            .filter_map(|entry| pass_name(&entry.path))
-            .filter(|name| is_pass_file(name))
-            .map(std::ffi::OsString::from)
-            .collect(),
+    let mut names: Vec<std::ffi::OsString> = Vec::new();
+    let listed = disk.visit_blocking(dir, |entry| {
+        if let Ok(entry) = entry
+            && let Some(name) = pass_name(entry.path()).filter(|name| is_pass_file(name))
+        {
+            names.push(name.into());
+        }
+        ControlFlow::Continue(())
+    });
+    match listed {
+        Ok(()) => {}
         Err(error) if error.reason() == reason::DISK_PATH_MISSING => return,
         Err(error) => {
             tracing::debug!(dir = %dir.display(), reason = error.reason(), error = %error, "could not list a local transcode run folder");
             return;
         }
-    };
+    }
     match disk.remove_files_in_folder_unfollowed_blocking(dir, &names) {
         FolderFilesRemoval::Held(outcomes) => {
             for (name, outcome) in names.iter().zip(outcomes) {

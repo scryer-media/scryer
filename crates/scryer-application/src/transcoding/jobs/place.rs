@@ -508,7 +508,9 @@ async fn destination_holds(
             return Ok(Destination::Free);
         }
         if let Some(reason) = reading.unknown_reason() {
-            return Err(std::io::Error::other(reason));
+            return Err(std::io::Error::other(
+                reading.unreachable_cause().unwrap_or(reason),
+            ));
         }
         let (Some(size), Some(blake3)) = (size, blake3) else {
             return Ok(Destination::AnotherFile);

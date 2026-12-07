@@ -194,12 +194,16 @@ impl SourceServer {
         let fail = || {
             self.counters.read_failed.store(true, Ordering::Relaxed);
         };
-        let mut file = match crate::disk::Disk::process()
-            .open(self.path.as_path(), crate::disk::Open::read())
-            .await
-        {
-            Ok(file) => file,
-            Err(_) => {
+        // Opened off the runtime with no time limit: a share that is slow to
+        // answer delays the range instead of failing the pass.
+        let path = self.path.clone();
+        let opened = tokio::task::spawn_blocking(move || {
+            crate::disk::Disk::process().open_blocking(&path, crate::disk::Open::read())
+        })
+        .await;
+        let mut file = match opened {
+            Ok(Ok(file)) => tokio::fs::File::from_std(file),
+            _ => {
                 fail();
                 return Err(());
             }

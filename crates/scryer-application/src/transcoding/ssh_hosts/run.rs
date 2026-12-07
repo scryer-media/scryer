@@ -981,8 +981,8 @@ impl Pieces {
                     "the piece holds {len} bytes, not {size}"
                 )));
             }
-            disk.finish(part, file).await?;
-            Ok(())
+            // A piece is kept only when the disk confirms it is stored.
+            disk.finish(part, file).await?.required()
         }
         .await;
         if let Err(error) = checked {
