@@ -2092,6 +2092,34 @@ async fn bootstrap_application(
         });
     }
     start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+    // The installed managed ffmpeg, from the settings alone; a binary that is
+    // gone shows as a failed probe.
+    if let Err(error) = app_use_case.load_managed_ffmpeg().await {
+        tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
+    }
+    {
+        // Auto-update of the managed ffmpeg. While it is off or nothing is
+        // installed a pass makes no request and writes nothing; while it is
+        // on the newest release is looked up at most once per freshness
+        // period.
+        let update_app = app_use_case.clone();
+        let update_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_mins(30));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            // Shutdown cuts a running update short; its staging files go with
+            // it, and the installed binary stays.
+            loop {
+                tokio::select! {
+                    _ = update_shutdown.cancelled() => break,
+                    _ = async {
+                        interval.tick().await;
+                        update_app.managed_ffmpeg_auto_update_pass().await;
+                    } => {}
+                }
+            }
+        });
+    }
     {
         // Waits on its wake, so it does nothing while no job is open.
         let dispatch_app = app_use_case.clone();

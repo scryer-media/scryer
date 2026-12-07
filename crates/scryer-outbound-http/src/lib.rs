@@ -2416,6 +2416,30 @@ pub fn no_redirect_reqwest_client() -> Client {
     CLIENT.clone()
 }
 
+/// The longest a release download may take in all.
+pub const RELEASE_DOWNLOAD_TIMEOUT: Duration = Duration::from_hours(2);
+/// The longest a release download may go without receiving a byte.
+pub const RELEASE_DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_mins(1);
+
+/// Client for release assets the caller verifies itself. Follows trusted
+/// redirects, as release hosts serve assets from one; hands bodies over
+/// exactly as sent, for hashing; and bounds a stall rather than giving a
+/// large download only the standard minute.
+pub fn release_download_reqwest_client() -> Client {
+    static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+        with_body_decoding(reqwest_client_builder(), false)
+            .timeout(RELEASE_DOWNLOAD_TIMEOUT)
+            .read_timeout(RELEASE_DOWNLOAD_STALL_TIMEOUT)
+            .connect_timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::limited(
+                DEFAULT_TRUSTED_REDIRECT_HOPS,
+            ))
+            .build()
+            .expect("release download client should build")
+    });
+    CLIENT.clone()
+}
+
 pub fn smg_reqwest_client() -> Client {
     static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         reqwest_client_builder()

@@ -117,6 +117,41 @@ export type TranscodeSettings = {
   changesAt: string | null;
 };
 
+/** Where an install or update of Scryer's ffmpeg has got to. */
+export type TranscodeManagedFfmpegPhase =
+  "VERIFYING" | "DOWNLOADING" | "UNPACKING";
+
+/** Scryer's own ffmpeg build, as the transcoding settings page shows it. */
+export type TranscodeManagedFfmpeg = {
+  target: string | null;
+  installedVersion: string | null;
+  path: string | null;
+  /** The installed release's binary is gone; install or update puts it back. */
+  binaryMissing: boolean;
+  defaultVersion: string;
+  updateVersion: string | null;
+  autoUpdate: boolean;
+  progress: {
+    version: string;
+    phase: TranscodeManagedFfmpegPhase;
+    downloadedBytes: number;
+    totalBytes: number;
+  } | null;
+  lastCheckedAt: string | null;
+  lastFailure: TranscodeManagedFfmpegFailure | null;
+};
+
+/** The last install, update or check of Scryer's ffmpeg that failed. */
+export type TranscodeManagedFfmpegFailure = {
+  code: string;
+  message: string;
+  at: string;
+  /** Beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`. */
+  hostGlibc: string | null;
+  /** Beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`. */
+  requiredGlibc: string | null;
+};
+
 export type TranscodeWorkerStatus =
   | "REVOKED"
   | "AWAITING_ENROLMENT"
@@ -389,6 +424,54 @@ export const qualityProfileTranscodingQuery = `query QualityProfileTranscoding {
 
 export const transcodeSettingsQuery = `query TranscodeSettings {
   transcodeSettings {${SETTINGS_FIELDS}
+  }
+}`;
+
+const MANAGED_FFMPEG_FIELDS = `
+    target
+    installedVersion
+    path
+    binaryMissing
+    defaultVersion
+    updateVersion
+    autoUpdate
+    progress {
+      version
+      phase
+      downloadedBytes
+      totalBytes
+    }
+    lastCheckedAt
+    lastFailure {
+      code
+      message
+      at
+      hostGlibc
+      requiredGlibc
+    }`;
+
+export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
+  transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
+  }
+}`;
+
+export const installTranscodeManagedFfmpegMutation = `mutation InstallTranscodeManagedFfmpeg {
+  installTranscodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
+  }
+}`;
+
+export const checkTranscodeManagedFfmpegUpdateMutation = `mutation CheckTranscodeManagedFfmpegUpdate {
+  checkTranscodeManagedFfmpegUpdate {${MANAGED_FFMPEG_FIELDS}
+  }
+}`;
+
+export const updateTranscodeManagedFfmpegMutation = `mutation UpdateTranscodeManagedFfmpeg {
+  updateTranscodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
+  }
+}`;
+
+export const setTranscodeManagedFfmpegAutoUpdateMutation = `mutation SetTranscodeManagedFfmpegAutoUpdate($enabled: Boolean!) {
+  setTranscodeManagedFfmpegAutoUpdate(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
   }
 }`;
 

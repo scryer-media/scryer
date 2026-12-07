@@ -125,6 +125,32 @@ async fn the_newest_release_is_read_from_its_tag_and_kept() {
 }
 
 #[tokio::test]
+async fn a_refresh_says_whether_it_asked() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(RELEASE_PATH))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"tag_name": "v2.1.0"})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let lookup = lookup(&server).await;
+    let asked = lookup
+        .refresh_if_older_than(FRESH_FOR)
+        .await
+        .expect("asked");
+    assert_eq!(asked.answered, Answered::Asked);
+    assert_eq!(asked.release, known("2.1.0"));
+    let reused = lookup
+        .refresh_if_older_than(FRESH_FOR)
+        .await
+        .expect("reused");
+    assert_eq!(reused.answered, Answered::Kept);
+    assert_eq!(reused.release, known("2.1.0"));
+}
+
+#[tokio::test]
 async fn a_repository_without_releases_is_a_normal_answer() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

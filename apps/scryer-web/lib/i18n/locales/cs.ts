@@ -14932,6 +14932,68 @@ const cs: LocaleDictionary = {
     "Překódování je ve verzi preview. Tato nastavení se ukládají, ale zatím nic soubory nepřevádí ani nemaže.",
   "transcoding.tab.settings": "Nastavení",
   "transcoding.tab.profiles": "Profily",
+  "transcoding.managedFfmpeg.title": "ffmpeg Scryeru",
+  "transcoding.managedFfmpeg.help":
+    "Scryer si může stáhnout vlastní build ffmpeg a spouštět překódování na tomto počítači. Instalují se jen podepsaná vydání ffmpeg od Scryeru a každé se před použitím ověří.",
+  "transcoding.managedFfmpeg.unavailable":
+    "Pro tuto platformu žádný build ffmpeg Scryeru neexistuje.",
+  "transcoding.managedFfmpeg.notInstalled": "Nenainstalováno.",
+  "transcoding.managedFfmpeg.installed": "Nainstalováno: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "Je k dispozici verze {{version}}.",
+  "transcoding.managedFfmpeg.upToDate": "Aktuální.",
+  "transcoding.managedFfmpeg.lastChecked": "Naposledy zkontrolováno: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
+  "transcoding.managedFfmpeg.install": "Nainstalovat ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Aktualizovat na {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "ffmpeg Scryeru se instaluje na pozadí.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "ffmpeg Scryeru se aktualizuje na pozadí.",
+  "transcoding.managedFfmpeg.phase.verifying": "Ověřuje se vydání {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "Stahuje se {{version}}: {{downloaded}} z {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "Rozbaluje se {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "Poslední pokus selhal ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Instalovat novější vydání ffmpeg Scryeru, jakmile vyjdou. Nainstalovaný build se používá, dokud se nový neověří.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Tento počítač je malý hostitel, a proto překódovává jen na vzdálených workerech a SSH hostitelích.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "ffmpeg Scryeru není nainstalován.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "Pro tuto platformu žádný build ffmpeg Scryeru neexistuje.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Instalace nebo aktualizace ffmpeg Scryeru už probíhá.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "ffmpeg Scryeru je už nainstalován. Změníte ho aktualizací.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Není známo žádné novější vydání ffmpeg Scryeru.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "Vydání ffmpeg se nepodařilo stáhnout. Zkuste to později.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "Podpis vydání ffmpeg se nepodařilo ověřit, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer neumí přečíst manifest vydání ffmpeg, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "Stažený archiv ffmpeg neodpovídá svému vydání, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "Archiv ffmpeg obsahuje nebezpečnou položku, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "ffmpeg v archivu neodpovídá svému vydání, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "ffmpeg Scryeru se na tomto počítači nepodařilo uložit.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Tento build Scryeru neumí ověřit vydání ffmpeg, a proto žádné neinstaluje.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Binární soubor tohoto vydání chybí. Nainstalujte ho znovu, aby šlo ffmpeg Scryeru znovu používat.",
+  "transcoding.managedFfmpeg.reinstall": "Znovu nainstalovat {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Toto sestavení ffmpeg Scryeru vyžaduje glibc {{required}} nebo novější, ale tento počítač má glibc {{host}}, takže nebylo nic nainstalováno.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
   "transcoding.settings.addWindow": "Přidat okno",
   "transcoding.settings.allowedAlways": "Překódování nyní může běžet.",
   "transcoding.settings.allowedUntil":

@@ -3,6 +3,9 @@ use async_graphql::{
 };
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::executors::ExecutorRef;
+use scryer_application::transcoding::local_ffmpeg::install::{
+    InstallFailure, InstallPhase, InstallProgress, ManagedFfmpegStatus,
+};
 use scryer_application::transcoding::ssh_hosts::executor::{ScratchCheck, SshFfmpegProbe};
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageMappingInput};
@@ -484,6 +487,124 @@ impl From<TranscodeSshHostSettingsInput> for TranscodeSshHostInput {
     }
 }
 
+/// Where an install or update of the managed ffmpeg is.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeManagedFfmpegPhaseValue {
+    /// Fetching and verifying the signed release manifest.
+    Verifying,
+    /// Downloading the archive.
+    Downloading,
+    /// Checking the archive and taking the binary out of it.
+    Unpacking,
+}
+
+impl From<InstallPhase> for TranscodeManagedFfmpegPhaseValue {
+    fn from(phase: InstallPhase) -> Self {
+        match phase {
+            InstallPhase::Verifying => Self::Verifying,
+            InstallPhase::Downloading => Self::Downloading,
+            InstallPhase::Unpacking => Self::Unpacking,
+        }
+    }
+}
+
+/// An install or update of the managed ffmpeg that is running.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeManagedFfmpegProgress")]
+pub struct TranscodeManagedFfmpegProgressPayload {
+    /// The release being installed.
+    version: String,
+    phase: TranscodeManagedFfmpegPhaseValue,
+    downloaded_bytes: i64,
+    /// The archive's size; 0 until the manifest is read.
+    total_bytes: i64,
+}
+
+impl From<InstallProgress> for TranscodeManagedFfmpegProgressPayload {
+    fn from(progress: InstallProgress) -> Self {
+        Self {
+            version: progress.version,
+            phase: progress.phase.into(),
+            downloaded_bytes: i64::try_from(progress.downloaded_bytes).unwrap_or(i64::MAX),
+            total_bytes: i64::try_from(progress.total_bytes).unwrap_or(i64::MAX),
+        }
+    }
+}
+
+/// The last install, update or check of the managed ffmpeg that failed.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeManagedFfmpegFailure")]
+pub struct TranscodeManagedFfmpegFailurePayload {
+    /// A `TRANSCODE_LOCAL_FFMPEG_` reason code.
+    code: String,
+    message: String,
+    at: DateTime<Utc>,
+    /// The host's glibc version, beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+    host_glibc: Option<String>,
+    /// The glibc version the build needs, beside
+    /// `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+    required_glibc: Option<String>,
+}
+
+impl From<InstallFailure> for TranscodeManagedFfmpegFailurePayload {
+    fn from(failure: InstallFailure) -> Self {
+        Self {
+            code: failure.code.to_string(),
+            message: failure.message,
+            at: failure.at,
+            host_glibc: failure.host_glibc,
+            required_glibc: failure.required_glibc,
+        }
+    }
+}
+
+/// Scryer's managed ffmpeg: what is installed, what an install or update
+/// would take, and how the last one went. Progress, the last check and the
+/// last failure are kept in memory and forgotten on restart.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeManagedFfmpeg")]
+pub struct TranscodeManagedFfmpegPayload {
+    /// The release target of Scryer's platform; null where no build of
+    /// Scryer's ffmpeg is made.
+    target: Option<String>,
+    installed_version: Option<String>,
+    /// The installed binary.
+    path: Option<String>,
+    /// The installed release's binary is gone from the managed folder; an
+    /// install or update puts it back.
+    binary_missing: bool,
+    /// The release an install takes.
+    default_version: String,
+    /// The newest published release, from the last lookup that succeeded.
+    latest_version: Option<String>,
+    /// The release an update would install; null when none is newer.
+    update_version: Option<String>,
+    /// Whether newer releases are installed without being asked.
+    auto_update: bool,
+    progress: Option<TranscodeManagedFfmpegProgressPayload>,
+    last_checked_at: Option<DateTime<Utc>>,
+    last_failure: Option<TranscodeManagedFfmpegFailurePayload>,
+}
+
+impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
+    fn from(status: ManagedFfmpegStatus) -> Self {
+        Self {
+            target: status.target.map(str::to_string),
+            installed_version: status.installed_version,
+            path: status.path.map(|path| path.display().to_string()),
+            binary_missing: status.binary_missing,
+            default_version: status.default_version,
+            latest_version: status.latest_version,
+            update_version: status.update_version,
+            auto_update: status.auto_update,
+            progress: status.progress.map(Into::into),
+            last_checked_at: status.last_checked_at,
+            last_failure: status.last_failure.map(Into::into),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct TranscodeExecutorQueries;
 
@@ -547,6 +668,20 @@ impl TranscodeExecutorQueries {
         Ok(found
             .remove(&id)
             .map(|probe| TranscodeSshHostProbePayload::stored(id, probe)))
+    }
+
+    /// Scryer's managed ffmpeg. Reads the settings and memory only; it never
+    /// looks a release up.
+    async fn transcode_managed_ffmpeg(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_managed_ffmpeg_status(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// A transcode executor's storage mappings, in the order they were saved.
@@ -617,6 +752,70 @@ impl TranscodeExecutorMutations {
         .await
         .map(Into::into)
         .map_err(to_gql_error)
+    }
+
+    /// Install Scryer's ffmpeg: download the default release of the
+    /// scryer-ffmpeg fork from its GitHub releases, verify its signature and
+    /// digests, and keep the binary in Scryer's managed folder. It runs in
+    /// the background; `progress` and `lastFailure` follow it. Refused when
+    /// one is installed, one is running, or no build is made for this
+    /// platform.
+    async fn install_transcode_managed_ffmpeg(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.install_transcode_managed_ffmpeg(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Look the newest release of Scryer's ffmpeg up now; an answer under a
+    /// minute old is reused.
+    async fn check_transcode_managed_ffmpeg_update(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.check_transcode_managed_ffmpeg_update(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Update Scryer's ffmpeg to `updateVersion`. It runs in the background;
+    /// the installed binary stays in use until the new one is verified and
+    /// in place, and stays installed if the update fails.
+    async fn update_transcode_managed_ffmpeg(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.update_transcode_managed_ffmpeg(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Turn auto-update of Scryer's ffmpeg on or off. While on, Scryer looks
+    /// the newest release up every few hours and installs it when it is
+    /// newer.
+    async fn set_transcode_managed_ffmpeg_auto_update(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Whether newer releases are installed without being asked.")]
+        enabled: bool,
+    ) -> GqlResult<TranscodeManagedFfmpegPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_transcode_managed_ffmpeg_auto_update(&actor, enabled)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Register an SSH transcode host.

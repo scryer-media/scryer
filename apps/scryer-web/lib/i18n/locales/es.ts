@@ -15373,6 +15373,69 @@ const es: LocaleDictionary = {
     "La transcodificación está en vista previa. Estos ajustes se guardan, pero todavía nada convierte ni elimina archivos.",
   "transcoding.tab.settings": "Ajustes",
   "transcoding.tab.profiles": "Perfiles",
+  "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",
+  "transcoding.managedFfmpeg.help":
+    "Scryer puede descargar su propia compilación de ffmpeg para ejecutar transcodificaciones en esta máquina. Solo se instalan versiones firmadas del ffmpeg de Scryer, y cada una se verifica antes de usarse.",
+  "transcoding.managedFfmpeg.unavailable":
+    "No hay una compilación del ffmpeg de Scryer para esta plataforma.",
+  "transcoding.managedFfmpeg.notInstalled": "No instalado.",
+  "transcoding.managedFfmpeg.installed": "Instalado: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "La versión {{version}} está disponible.",
+  "transcoding.managedFfmpeg.upToDate": "Actualizado.",
+  "transcoding.managedFfmpeg.lastChecked": "Última comprobación: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Buscar actualizaciones",
+  "transcoding.managedFfmpeg.install": "Instalar ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Actualizar a {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "Instalando el ffmpeg de Scryer en segundo plano.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "Actualizando el ffmpeg de Scryer en segundo plano.",
+  "transcoding.managedFfmpeg.phase.verifying":
+    "Verificando la versión {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "Descargando {{version}}: {{downloaded}} de {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "Descomprimiendo {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "El último intento falló ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Actualizar automáticamente",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Instala las versiones nuevas del ffmpeg de Scryer cuando se publican. La compilación instalada sigue en uso hasta que se verifica la nueva.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Esta máquina es un host pequeño, así que solo transcodifica en workers remotos y hosts SSH.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "El ffmpeg de Scryer no está instalado.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "No hay una compilación del ffmpeg de Scryer para esta plataforma.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Ya hay una instalación o actualización del ffmpeg de Scryer en curso.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "El ffmpeg de Scryer ya está instalado. Usa una actualización para cambiarlo.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "No se conoce ninguna versión más reciente del ffmpeg de Scryer.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "No se pudo descargar la versión de ffmpeg. Inténtalo de nuevo más tarde.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "No se pudo verificar la firma de la versión de ffmpeg, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer no puede leer el manifiesto de la versión de ffmpeg, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "El archivo de ffmpeg descargado no coincide con su versión, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "El archivo de ffmpeg contiene una entrada no segura, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "El ffmpeg del archivo no coincide con su versión, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "No se pudo guardar el ffmpeg de Scryer en este equipo.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Esta compilación de Scryer no puede verificar versiones de ffmpeg, así que no instala ninguna.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Falta el binario de esta versión. Vuelve a instalarlo para usar de nuevo el ffmpeg de Scryer.",
+  "transcoding.managedFfmpeg.reinstall": "Reinstalar {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Esta compilación del ffmpeg de Scryer necesita glibc {{required}} o posterior y este equipo tiene glibc {{host}}, así que no se instaló nada.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "No se pudo instalar el ffmpeg de Scryer. El registro del servidor tiene los detalles.",
   "transcoding.settings.addWindow": "Añadir franja",
   "transcoding.settings.allowedAlways":
     "La transcodificación puede ejecutarse ahora.",
