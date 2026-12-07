@@ -1466,6 +1466,181 @@ libx265 AVOptions:\n\
         assert_eq!(missing, host_ops::HostStepError::Unreadable);
     }
 
+    mod readiness {
+        use super::*;
+        use crate::transcoding::ssh_hosts::readiness::{check_forward, check_readiness};
+
+        async fn check(
+            server: &SshServerDouble,
+            ledger: &LedgerEntry,
+            host: &TranscodeSshHost,
+            floor: u64,
+        ) -> crate::transcoding::ssh_hosts::readiness::SshHostReadiness {
+            bounded(check_readiness(
+                &executor(proxy_for(&ledger.0, server.addr())),
+                host,
+                floor,
+            ))
+            .await
+            .expect("readiness")
+        }
+
+        #[tokio::test]
+        async fn a_host_that_passes_every_check_is_ready() {
+            let server = exec_server().await;
+            let ledger = LedgerEntry::new("ready");
+            let bench = Bench::new();
+            let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+            let scratch = bench.scratch();
+            let host = host(&ledger.0, &ffmpeg, &scratch.to_string_lossy());
+
+            let readiness = check(&server, &ledger, &host, 0).await;
+
+            let probe = &readiness.probe;
+            assert!(probe.ready(), "{probe:?}");
+            assert_eq!(probe.ready_reason(), None);
+            assert!(probe.facts.connected);
+            let facts = &probe.facts.readiness;
+            assert!(facts.checked);
+            assert_eq!(readiness.forward, Some(Ok(())));
+            assert!(facts.scratch_free_bytes.is_some_and(|free| free > 0));
+            assert_eq!(facts.scratch_floor_bytes, Some(0));
+            // The forward was opened and closed again; the scratch folder
+            // holds nothing.
+            assert!(entries(&scratch).is_empty(), "{:?}", entries(&scratch));
+            let records = server.remote_records();
+            assert!(
+                records
+                    .exec_commands
+                    .iter()
+                    .any(|line| line.contains("'df' '-Pk'")),
+                "{:?}",
+                records.exec_commands
+            );
+            // An operator's probe ends no ffmpeg and removes no run folder.
+            assert!(
+                !records.exec_commands.iter().any(|line| {
+                    line.contains("scryer-prior-run") || line.contains(host_ops::RUN_DIR_PREFIX)
+                }),
+                "{:?}",
+                records.exec_commands
+            );
+        }
+
+        #[tokio::test]
+        async fn scratch_below_the_floor_is_the_reason_with_its_numbers() {
+            let server = exec_server().await;
+            let ledger = LedgerEntry::new("low");
+            let bench = Bench::new();
+            let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+            let host = host(&ledger.0, &ffmpeg, &bench.scratch().to_string_lossy());
+
+            let readiness = check(&server, &ledger, &host, u64::MAX).await;
+
+            let probe = &readiness.probe;
+            assert!(probe.ok(), "the probe itself passed: {probe:?}");
+            assert!(!probe.ready());
+            assert_eq!(probe.ready_reason(), Some(refusal::SCRATCH_LOW));
+            let facts = &probe.facts.readiness;
+            let free = facts.scratch_free_bytes.expect("free bytes");
+            assert_eq!(facts.scratch_floor_bytes, Some(u64::MAX));
+            assert_eq!(
+                probe
+                    .ready_message()
+                    .map(|message| message.contains(&free.to_string())),
+                Some(true)
+            );
+            // The forward is still checked and reported.
+            assert_eq!(readiness.forward, Some(Ok(())));
+        }
+
+        #[tokio::test]
+        async fn a_host_that_refuses_forwards_is_ready_with_the_cause_reported() {
+            let server = SshServerDouble::start(SshServerOptions {
+                allow_exec: true,
+                allow_remote_forwarding: false,
+                ..SshServerOptions::default()
+            })
+            .await;
+            let ledger = LedgerEntry::new("noforward");
+            let bench = Bench::new();
+            let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+            let host = host(&ledger.0, &ffmpeg, &bench.scratch().to_string_lossy());
+
+            let readiness = check(&server, &ledger, &host, 0).await;
+
+            let probe = &readiness.probe;
+            assert!(probe.ok(), "{probe:?}");
+            assert!(probe.facts.readiness.scratch_free_bytes.is_some());
+            // A host without a forward still runs jobs whose source is
+            // mapped there, so it is ready.
+            assert!(probe.ready(), "{probe:?}");
+            let hold = readiness.forward.expect("checked").expect_err("no forward");
+            assert_eq!(hold.reason, refusal::FORWARD_UNAVAILABLE);
+            assert!(!hold.until_probe);
+            assert_eq!(
+                hold.facts,
+                vec![
+                    RefusalFact::new(refusal::FORWARD_CAUSE_FACT, refusal::FORWARD_REFUSED),
+                    RefusalFact::new(refusal::FORWARD_ADDRESS_FACT, "127.0.0.1"),
+                ]
+            );
+        }
+
+        #[tokio::test]
+        async fn a_forward_that_does_not_open_in_time_has_its_own_cause() {
+            let server = exec_server().await;
+            let ledger = LedgerEntry::new("slowforward");
+            let bench = Bench::new();
+            let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+            let host = host(&ledger.0, &ffmpeg, &bench.scratch().to_string_lossy());
+            let session = executor(proxy_for(&ledger.0, server.addr()))
+                .session(&host)
+                .await
+                .expect("session");
+
+            // No time at all: the session has not connected when the bound
+            // is reached, so the forward cannot have opened.
+            let hold = bounded(check_forward(&session, Duration::ZERO))
+                .await
+                .expect_err("timed out");
+
+            assert_eq!(hold.reason, refusal::FORWARD_UNAVAILABLE);
+            assert_eq!(
+                hold.facts,
+                vec![
+                    RefusalFact::new(refusal::FORWARD_CAUSE_FACT, refusal::FORWARD_TIMED_OUT),
+                    RefusalFact::new(refusal::FORWARD_ADDRESS_FACT, "127.0.0.1"),
+                    RefusalFact::new(refusal::TIMEOUT_SECONDS_FACT, "0"),
+                ]
+            );
+        }
+
+        #[tokio::test]
+        async fn a_failed_probe_skips_the_readiness_checks() {
+            let server = exec_server().await;
+            let ledger = LedgerEntry::new("notready");
+            let bench = Bench::new();
+            let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+            let host = host(&ledger.0, &ffmpeg, &bench.path("no-such-folder"));
+
+            let readiness = check(&server, &ledger, &host, 0).await;
+
+            let probe = &readiness.probe;
+            assert!(probe.facts.connected);
+            assert_eq!(probe.ready_reason(), Some(refusal::SCRATCH_DIR_MISSING));
+            assert!(!probe.facts.readiness.checked);
+            assert_eq!(readiness.forward, None);
+            assert!(
+                !server
+                    .remote_records()
+                    .exec_commands
+                    .iter()
+                    .any(|line| line.contains("'df'"))
+            );
+        }
+    }
+
     #[tokio::test]
     async fn only_the_pass_files_are_removed_and_only_an_empty_run_folder() {
         let server = exec_server().await;

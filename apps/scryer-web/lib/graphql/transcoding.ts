@@ -533,7 +533,10 @@ export type TranscodeSshHostCondition = {
 export type TranscodeSshScratchCheck =
   "WRITABLE" | "MISSING" | "NOT_WRITABLE" | "NOT_CHECKED";
 
-/** The last test of an SSH host's ffmpeg and scratch folder. */
+/**
+ * The last test of an SSH host: its ffmpeg and scratch folder, then the
+ * readiness checks the dispatcher makes before it gives the host a job.
+ */
 export type TranscodeSshHostProbe = {
   probedAt: string;
   ok: boolean;
@@ -545,6 +548,16 @@ export type TranscodeSshHostProbe = {
   maxOutputBytes: number | null;
   timeoutSeconds: number | null;
   scratchCheck: TranscodeSshScratchCheck;
+  connected: boolean;
+  ffmpegFound: boolean;
+  listedVideoEncoders: string[];
+  unavailableListings: TranscodeWorkerFfmpegListing[];
+  scratchFreeBytes: number | null;
+  scratchFloorBytes: number | null;
+  readinessChecked: boolean;
+  ready: boolean;
+  readyReason: string | null;
+  readyMessage: string | null;
 };
 
 export type TranscodeSshHostSettingsInput = {
@@ -573,7 +586,17 @@ const SSH_HOST_PROBE_FIELDS = `
       signal
       maxOutputBytes
       timeoutSeconds
-      scratchCheck`;
+      scratchCheck
+      connected
+      ffmpegFound
+      listedVideoEncoders
+      unavailableListings
+      scratchFreeBytes
+      scratchFloorBytes
+      readinessChecked
+      ready
+      readyReason
+      readyMessage`;
 
 const SSH_HOST_FIELDS = `
     id
@@ -611,6 +634,24 @@ export const setTranscodeStorageMappingsMutation = `mutation SetTranscodeStorage
 
 export const transcodeSshHostsQuery = `query TranscodeSshHosts {
   transcodeSshHosts {${SSH_HOST_FIELDS}
+  }
+}`;
+
+/**
+ * Each SSH host's source forward alone, read after a test: the test keeps
+ * what it found about the forward there, not in the probe.
+ */
+export const transcodeSshHostSourceForwardsQuery = `query TranscodeSshHostSourceForwards {
+  transcodeSshHosts {
+    id
+    sourceForward {
+      reason
+      facts {
+        key
+        value
+        values
+      }
+    }
   }
 }`;
 

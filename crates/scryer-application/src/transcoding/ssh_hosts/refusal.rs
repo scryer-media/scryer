@@ -49,6 +49,8 @@ pub const AUTH_FAILED: &str = "TRANSCODE_SSH_HOST_AUTH_FAILED";
 pub const EXEC_REFUSED: &str = "TRANSCODE_SSH_HOST_EXEC_REFUSED";
 /// The host refused a remote port forward.
 pub const FORWARD_REFUSED: &str = "TRANSCODE_SSH_HOST_FORWARD_REFUSED";
+/// A remote port forward did not open within the probe's time bound.
+pub const FORWARD_TIMED_OUT: &str = "TRANSCODE_SSH_HOST_FORWARD_TIMED_OUT";
 /// A command's channel closed before the command reported how it ended.
 pub const CHANNEL_CLOSED: &str = "TRANSCODE_SSH_HOST_CHANNEL_CLOSED";
 /// The SSH connection ended while a command was running.
@@ -128,6 +130,10 @@ pub const MAPPED_SOURCE_DIFFERS: &str = "TRANSCODE_SSH_HOST_MAPPED_SOURCE_DIFFER
 /// The mapped source could not be read on the host, so the pass read the
 /// source through the SSH connection instead.
 pub const MAPPED_SOURCE_UNREADABLE: &str = "TRANSCODE_SSH_HOST_MAPPED_SOURCE_UNREADABLE";
+/// The host's probe passed and the readiness checks after it (scratch free
+/// space and the forward) have not run for that probe: it was kept before
+/// those checks existed.
+pub const READINESS_NOT_CHECKED: &str = "TRANSCODE_SSH_HOST_READINESS_NOT_CHECKED";
 
 /// Every reason owned by SSH transcode hosts.
 pub const ALL: &[&str] = &[
@@ -149,6 +155,7 @@ pub const ALL: &[&str] = &[
     AUTH_FAILED,
     EXEC_REFUSED,
     FORWARD_REFUSED,
+    FORWARD_TIMED_OUT,
     CHANNEL_CLOSED,
     CONNECTION_LOST,
     FFMPEG_NOT_FOUND,
@@ -180,6 +187,7 @@ pub const ALL: &[&str] = &[
     FORWARD_UNAVAILABLE,
     MAPPED_SOURCE_DIFFERS,
     MAPPED_SOURCE_UNREADABLE,
+    READINESS_NOT_CHECKED,
 ];
 
 /// The most SSH hosts an instance may hold.

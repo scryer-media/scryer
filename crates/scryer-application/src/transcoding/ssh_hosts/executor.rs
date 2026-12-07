@@ -360,6 +360,15 @@ pub struct SshProbeFacts {
     /// The time bound the probe went past, in seconds.
     pub timeout_seconds: Option<u64>,
     pub scratch: ScratchCheck,
+    /// A command ran on the host: the SSH session came up and the host
+    /// answered.
+    pub connected: bool,
+    /// The video encoders the host's ffmpeg lists that a pass may name.
+    pub listed_video_encoders: Vec<String>,
+    /// The listings the probe could not read from the host's ffmpeg.
+    pub unavailable_listings: Vec<WorkerFfmpegListing>,
+    /// The checks the dispatcher makes after the probe passes.
+    pub readiness: super::readiness::SshReadinessFacts,
     /// What the host's ffmpeg can do, from its listings; `None` when ffmpeg
     /// did not run. Kept beside the probe, not in its document, and read
     /// only when asked for.
@@ -382,6 +391,38 @@ pub struct SshFfmpegProbe {
 impl SshFfmpegProbe {
     pub fn ok(&self) -> bool {
         self.reason.is_none()
+    }
+
+    /// The stable code of the first check that keeps the host from jobs:
+    /// the probe's own, then the readiness checks after it; `None` when the
+    /// host is ready.
+    pub fn ready_reason(&self) -> Option<&str> {
+        if let Some(reason) = self.reason.as_deref() {
+            return Some(reason);
+        }
+        let readiness = &self.facts.readiness;
+        if !readiness.checked {
+            return Some(refusal::READINESS_NOT_CHECKED);
+        }
+        readiness.reason.as_deref()
+    }
+
+    /// The sentence for [`Self::ready_reason`].
+    pub fn ready_message(&self) -> Option<&str> {
+        if self.reason.is_some() {
+            return self.message.as_deref();
+        }
+        let readiness = &self.facts.readiness;
+        if !readiness.checked {
+            return Some(super::readiness::NOT_CHECKED_MESSAGE);
+        }
+        readiness.message.as_deref()
+    }
+
+    /// Whether every check the dispatcher makes before giving the host a
+    /// job passed.
+    pub fn ready(&self) -> bool {
+        self.ready_reason().is_none()
     }
 
     /// What the probe found, as stored.
@@ -498,11 +539,27 @@ impl ProxySshTranscodeExecutor {
     /// [`Self::session`]); everything after that is the probe's result.
     pub async fn probe(&self, host: &TranscodeSshHost) -> AppResult<SshFfmpegProbe> {
         let session = self.session(host).await?;
+        Ok(self.probe_on(&session, host).await)
+    }
+
+    /// The probe's bounds.
+    pub fn limits(&self) -> SshProbeLimits {
+        self.limits
+    }
+
+    /// Probe a host over a session already made for it. Whatever happens is
+    /// the probe's result.
+    pub async fn probe_on(
+        &self,
+        session: &SshHostSession,
+        host: &TranscodeSshHost,
+    ) -> SshFfmpegProbe {
         let probed_at = Utc::now();
         let limits = self.limits;
+        let connected = std::sync::atomic::AtomicBool::new(false);
         let mut outcome = tokio::time::timeout(
             limits.timeout,
-            probe_host(&session, host, limits.max_output_bytes),
+            probe_host(session, host, limits.max_output_bytes, &connected),
         )
         .await
         .unwrap_or_else(|_| {
@@ -519,17 +576,25 @@ impl ProxySshTranscodeExecutor {
                 None,
             )
         });
+        outcome.facts.connected = connected.load(std::sync::atomic::Ordering::Relaxed);
         if let Some(version) = outcome.version_stdout.take() {
-            outcome.facts.capabilities = Some(
-                read_capabilities(session.provider(), host, &version, limits.listing_timeout).await,
-            );
+            let capabilities =
+                read_capabilities(session.provider(), host, &version, limits.listing_timeout).await;
+            outcome.facts.listed_video_encoders = capabilities
+                .ffmpeg
+                .video_encoders
+                .iter()
+                .map(|encoder| encoder.name.clone())
+                .collect();
+            outcome.facts.unavailable_listings = capabilities.ffmpeg.unavailable.clone();
+            outcome.facts.capabilities = Some(capabilities);
         }
-        Ok(SshFfmpegProbe {
+        SshFfmpegProbe {
             probed_at,
             reason: outcome.reason.map(str::to_string),
             message: outcome.message,
             facts: outcome.facts,
-        })
+        }
     }
 }
 
@@ -602,6 +667,7 @@ async fn probe_host(
     session: &SshHostSession,
     host: &TranscodeSshHost,
     max_output_bytes: usize,
+    connected: &std::sync::atomic::AtomicBool,
 ) -> ProbeOutcome {
     let provider = session.provider();
     // The commands below are POSIX; a host whose scratch folder is not a
@@ -622,7 +688,12 @@ async fn probe_host(
             None,
         );
     }
-    match shell_answers_exactly(provider, max_output_bytes).await {
+    let shell = shell_answers_exactly(provider, max_output_bytes).await;
+    // A command ran on the host: the session is up.
+    if matches!(shell, Ok(_) | Err(CaptureError::TooLarge)) {
+        connected.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    match shell {
         Ok(true) => {}
         Ok(false) => {
             return ProbeOutcome::failed(

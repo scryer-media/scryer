@@ -206,7 +206,7 @@ pub fn forward_unavailable(failure: &SshFailure) -> HostHold {
 }
 
 /// Where a forward listens on the host.
-const FORWARD_ADDRESS: &str = "127.0.0.1";
+pub(crate) const FORWARD_ADDRESS: &str = "127.0.0.1";
 
 fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> TranscodeSourceUse {
     TranscodeSourceUse {

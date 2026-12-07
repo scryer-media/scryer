@@ -15,6 +15,7 @@
 pub mod dispatch;
 pub mod executor;
 pub mod host_ops;
+pub mod readiness;
 pub mod refusal;
 pub mod remote_ffmpeg;
 pub mod run;
@@ -518,9 +519,13 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Probe an SSH host now and keep the result as its last probe. A probe
-    /// that ran is kept and returned whatever it found; only an unknown host
-    /// or a proxy configuration that cannot be used is refused.
+    /// Probe an SSH host now, with the readiness checks the dispatcher makes
+    /// before it gives the host a job, and keep the result as its last
+    /// probe. A probe that ran is kept and returned whatever it found; only
+    /// an unknown host or a proxy configuration that cannot be used is
+    /// refused. An ffmpeg an earlier Scryer left running is not touched, and
+    /// no run folder is removed. Whether the host could open a forward is
+    /// kept as its source forward, as a dispatcher probe keeps it.
     pub async fn probe_transcode_ssh_host(
         &self,
         actor: &User,
@@ -528,11 +533,17 @@ impl AppUseCase {
     ) -> AppResult<executor::SshFfmpegProbe> {
         self.require_ssh_host_admin(actor).await?;
         let host = self.transcode_ssh_host(id).await?;
-        let probe = executor::ProxySshTranscodeExecutor::new(
+        let executor = executor::ProxySshTranscodeExecutor::new(
             self.services.integrations.proxy_configs.clone(),
-        )
-        .probe(&host)
-        .await?;
+        );
+        let queue = self.transcode_queue();
+        let floor = queue.ssh.scratch_floor();
+        let checked = readiness::check_readiness(&executor, &host, floor).await?;
+        queue.ssh.record_forward(&host.id, checked.forward);
+        // A forward that opens again lets jobs that read their source over
+        // the SSH connection go to the host.
+        self.ring_transcode_queue();
+        let probe = checked.probe;
         self.services
             .config
             .transcode_executors
@@ -540,7 +551,7 @@ impl AppUseCase {
             .await?;
         info!(
             ssh_host_id = %host.id,
-            reason = probe.reason.as_deref().unwrap_or("ok"),
+            reason = probe.ready_reason().unwrap_or("ready"),
             "probed an SSH transcode host"
         );
         Ok(probe)

@@ -1901,6 +1901,7 @@ mod tests {
             name: Some("synthetic.ttf".into()),
             media_type: Some("font/ttf".into()),
             size_bytes: 512,
+            data_offset: None,
         };
         let mut with_audio = source_with_languages(&[None]);
         with_audio.attachments = vec![attachment.clone()];

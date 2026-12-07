@@ -65,3 +65,41 @@ fn a_scratch_dir_a_pass_would_misread_is_refused() {
         "/var/tmp/scryer scratch"
     );
 }
+
+#[test]
+fn a_passing_probe_kept_before_the_readiness_checks_is_not_ready() {
+    let probed_at = chrono::Utc::now();
+    let old = executor::SshFfmpegProbe::from_stored(
+        probed_at,
+        None,
+        None,
+        r#"{"ffmpeg_version":"ffmpeg version 8.1-synthetic","scratch":"writable"}"#,
+    );
+    assert!(old.ok());
+    assert!(!old.ready());
+    assert_eq!(old.ready_reason(), Some(refusal::READINESS_NOT_CHECKED));
+    assert!(old.ready_message().is_some());
+}
+
+#[test]
+fn readiness_facts_survive_the_stored_document() {
+    let mut probe = executor::SshFfmpegProbe::from_stored(chrono::Utc::now(), None, None, "{}");
+    probe.facts.connected = true;
+    probe.facts.listed_video_encoders = vec!["libsvtav1".to_string()];
+    probe.facts.readiness = readiness::SshReadinessFacts {
+        checked: true,
+        scratch_free_bytes: Some(5),
+        scratch_floor_bytes: Some(10),
+        reason: Some(refusal::SCRATCH_LOW.to_string()),
+        message: Some("low".to_string()),
+    };
+    let stored = executor::SshFfmpegProbe::from_stored(
+        probe.probed_at,
+        None,
+        None,
+        &probe.facts_json().expect("encode"),
+    );
+    assert_eq!(stored, probe);
+    assert_eq!(stored.ready_reason(), Some(refusal::SCRATCH_LOW));
+    assert_eq!(stored.ready_message(), Some("low"));
+}

@@ -10,7 +10,9 @@ use scryer_application::transcoding::workers::WorkerCapabilities;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
 use crate::transcode_jobs::TranscodeJobFactPayload;
-use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
+use crate::transcode_worker_capabilities::{
+    TranscodeWorkerCapabilitiesPayload, TranscodeWorkerFfmpegListingValue,
+};
 
 /// Which kind of transcode executor.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -49,6 +51,7 @@ impl From<StorageMapping> for TranscodeStorageMappingPayload {
     }
 }
 
+/// One storage mapping: the same storage as Scryer and the executor see it.
 #[derive(InputObject)]
 pub struct TranscodeStorageMappingInput {
     /// An absolute path prefix as Scryer sees it.
@@ -118,8 +121,12 @@ impl TranscodeSshHostProbePayload {
     }
 }
 
+/// What a probe of an SSH host found: whether it connected, its ffmpeg,
+/// its scratch folder and whether it is ready for jobs. Whether the host
+/// could open a forward is the host's `sourceForward`.
 #[Object(name = "TranscodeSshHostProbe")]
 impl TranscodeSshHostProbePayload {
+    /// When the probe ran.
     async fn probed_at(&self) -> DateTime<Utc> {
         self.probe.probed_at
     }
@@ -172,8 +179,80 @@ impl TranscodeSshHostProbePayload {
             .map(|seconds| i64::try_from(seconds).unwrap_or(i64::MAX))
     }
 
+    /// Whether the probe created a file in the scratch folder and removed it
+    /// again.
     async fn scratch_check(&self) -> TranscodeSshScratchCheckValue {
         self.probe.facts.scratch.into()
+    }
+
+    /// Whether a command ran on the host: the SSH session came up and the
+    /// host answered.
+    async fn connected(&self) -> bool {
+        self.probe.facts.connected
+    }
+
+    /// Whether ffmpeg ran at the ffmpeg path and printed a version line.
+    async fn ffmpeg_found(&self) -> bool {
+        self.probe.facts.ffmpeg_version.is_some()
+    }
+
+    /// The video encoders the host's ffmpeg lists that a pass may name.
+    async fn listed_video_encoders(&self) -> &[String] {
+        &self.probe.facts.listed_video_encoders
+    }
+
+    /// The ffmpeg listings the probe could not read.
+    async fn unavailable_listings(&self) -> Vec<TranscodeWorkerFfmpegListingValue> {
+        self.probe
+            .facts
+            .unavailable_listings
+            .iter()
+            .copied()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// The free bytes in the scratch folder's file system; null when not
+    /// read.
+    async fn scratch_free_bytes(&self) -> Option<i64> {
+        self.probe
+            .facts
+            .readiness
+            .scratch_free_bytes
+            .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX))
+    }
+
+    /// The free bytes the scratch folder must keep for a run to start; null
+    /// when the readiness checks did not run.
+    async fn scratch_floor_bytes(&self) -> Option<i64> {
+        self.probe
+            .facts
+            .readiness
+            .scratch_floor_bytes
+            .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX))
+    }
+
+    /// Whether the readiness checks after the probe ran. They run only when
+    /// the probe passed.
+    async fn readiness_checked(&self) -> bool {
+        self.probe.facts.readiness.checked
+    }
+
+    /// Whether every check the dispatcher makes before it gives the host a
+    /// job passed.
+    async fn ready(&self) -> bool {
+        self.probe.ready()
+    }
+
+    /// The stable code of the first check that keeps the host from jobs (a
+    /// `TRANSCODE_SSH_HOST_*` reason); null when the host is ready.
+    async fn ready_reason(&self) -> Option<&str> {
+        self.probe.ready_reason()
+    }
+
+    /// The sentence for that check.
+    async fn ready_message(&self) -> Option<&str> {
+        self.probe.ready_message()
     }
 
     /// What the host's ffmpeg can do, from a probe that ran it: its
@@ -202,7 +281,9 @@ impl TranscodeSshHostProbePayload {
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeSshHost", complex)]
 pub struct TranscodeSshHostPayload {
+    /// The host's id.
     id: ID,
+    /// The host's name.
     name: String,
     /// The SSH tunnel proxy configuration the host is reached through.
     proxy_config_id: ID,
@@ -216,8 +297,11 @@ pub struct TranscodeSshHostPayload {
     ffmpeg_path: String,
     /// The folder on the host a pass writes its output to.
     scratch_dir: String,
+    /// Whether jobs may run on the host.
     is_enabled: bool,
+    /// When the host was registered.
     created_at: DateTime<Utc>,
+    /// When the host's settings last changed.
     updated_at: DateTime<Utc>,
     /// The last probe, read ahead for a list; `None` when not read.
     #[graphql(skip)]
@@ -313,6 +397,7 @@ impl From<TranscodeSshHostView> for TranscodeSshHostPayload {
     }
 }
 
+/// The settings of an SSH transcode host.
 #[derive(InputObject)]
 pub struct TranscodeSshHostSettingsInput {
     /// At most 64 characters and unique ignoring case.
@@ -324,6 +409,7 @@ pub struct TranscodeSshHostSettingsInput {
     ffmpeg_path: Option<String>,
     /// An absolute folder on the host.
     scratch_dir: String,
+    /// Whether jobs may run on the host.
     is_enabled: bool,
 }
 
@@ -456,7 +542,7 @@ impl TranscodeExecutorMutations {
     async fn create_transcode_ssh_host(
         &self,
         ctx: &Context<'_>,
-        input: TranscodeSshHostSettingsInput,
+        #[graphql(desc = "The new host's settings.")] input: TranscodeSshHostSettingsInput,
     ) -> GqlResult<TranscodeSshHostPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -471,6 +557,7 @@ impl TranscodeExecutorMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The SSH host to change.")] id: ID,
+        #[graphql(desc = "The host's new settings, replacing the old ones.")]
         input: TranscodeSshHostSettingsInput,
     ) -> GqlResult<TranscodeSshHostPayload> {
         let app = app_from_ctx(ctx)?;
@@ -486,7 +573,7 @@ impl TranscodeExecutorMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The SSH host to change.")] id: ID,
-        enabled: bool,
+        #[graphql(desc = "Whether jobs may run on the host.")] enabled: bool,
     ) -> GqlResult<TranscodeSshHostPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -497,10 +584,15 @@ impl TranscodeExecutorMutations {
     }
 
     /// Probe an SSH transcode host now: connect through its proxy, run
-    /// `ffmpeg -version`, and check that the scratch folder takes a file
-    /// (an empty file the probe creates and removes). The result is kept as
-    /// the host's `lastProbe` whatever it found; only an unknown host or an
-    /// unusable proxy configuration is refused.
+    /// `ffmpeg -version` and its listings, check that the scratch folder
+    /// takes a file (an empty file the probe creates and removes), then make
+    /// the check the dispatcher makes before it gives the host a job: the
+    /// scratch free space against the floor. `ready` and `readyReason` give
+    /// the verdict. It also tries a port forward on the host's loopback and
+    /// keeps what it found as the host's `sourceForward`; a host that cannot
+    /// open one is still ready, for jobs whose source is mapped there. The
+    /// result is kept as the host's `lastProbe` whatever it found; only an
+    /// unknown host or an unusable proxy configuration is refused.
     async fn probe_transcode_ssh_host(
         &self,
         ctx: &Context<'_>,
@@ -515,7 +607,11 @@ impl TranscodeExecutorMutations {
     }
 
     /// Remove an SSH transcode host, its storage mappings and its last probe.
-    async fn remove_transcode_ssh_host(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
+    async fn remove_transcode_ssh_host(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The SSH host to remove.")] id: ID,
+    ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.remove_transcode_ssh_host(&actor, id.as_str())

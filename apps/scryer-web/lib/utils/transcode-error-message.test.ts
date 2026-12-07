@@ -17,6 +17,7 @@ import {
   transcodeRefusalMappingIndex,
   transcodeSshForwardProblem,
   transcodeSshProbeProblem,
+  transcodeSshReadinessProblem,
   transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
@@ -304,6 +305,84 @@ const passedProbe = {
   timeoutSeconds: null,
 };
 
+const readyProbe = {
+  ...passedProbe,
+  readyReason: null,
+  readyMessage: null,
+  scratchFreeBytes: 20,
+  scratchFloorBytes: 10,
+};
+const bytes = (count: number) => `${count} B`;
+
+test("a ready SSH host has no readiness problem", () => {
+  assert.equal(transcodeSshReadinessProblem(readyProbe, t, bytes), null);
+});
+
+test("an SSH host's readiness problem is said from its code and fields", () => {
+  assert.equal(
+    transcodeSshReadinessProblem(
+      {
+        ...readyProbe,
+        readyReason: "TRANSCODE_SSH_HOST_SCRATCH_LOW",
+        readyMessage: "server words",
+        scratchFreeBytes: 5,
+      },
+      t,
+      bytes,
+    ),
+    "5 B free, below the floor of 10 B",
+  );
+  assert.equal(
+    transcodeSshReadinessProblem(
+      {
+        ...readyProbe,
+        readyReason: "TRANSCODE_SSH_HOST_FORWARD_UNAVAILABLE",
+        readyMessage: "server words",
+      },
+      t,
+      bytes,
+    ),
+    en["transcoding.refusal.sshHostForwardUnavailable"],
+  );
+  assert.equal(
+    transcodeSshReadinessProblem(
+      {
+        ...readyProbe,
+        readyReason: "TRANSCODE_SSH_HOST_READINESS_NOT_CHECKED",
+      },
+      t,
+      bytes,
+    ),
+    en["transcoding.refusal.sshHostReadinessNotChecked"],
+  );
+  // The probe's own failure comes first.
+  assert.equal(
+    transcodeSshReadinessProblem(
+      {
+        ...readyProbe,
+        reason: "TRANSCODE_SSH_HOST_FFMPEG_NOT_FOUND",
+        readyReason: "TRANSCODE_SSH_HOST_FFMPEG_NOT_FOUND",
+      },
+      t,
+      bytes,
+    ),
+    en["transcoding.refusal.sshHostFfmpegNotFound"],
+  );
+  // A code this client does not know shows the server's sentence.
+  assert.equal(
+    transcodeSshReadinessProblem(
+      {
+        ...readyProbe,
+        readyReason: "TRANSCODE_SSH_HOST_SOMETHING_NEW",
+        readyMessage: "Something new happened.",
+      },
+      t,
+      bytes,
+    ),
+    "Something new happened.",
+  );
+});
+
 test("a passed SSH host test has no problem", () => {
   assert.equal(transcodeSshProbeProblem(passedProbe, t), null);
 });
@@ -432,6 +511,14 @@ test("an SSH host that cannot open a forward says why from its facts", () => {
       t,
     ),
     `${lead} The connection to the host was lost.`,
+  );
+  // A forward that did not open in time is told apart from a refused one.
+  assert.equal(
+    transcodeSshForwardProblem(
+      condition("TRANSCODE_SSH_HOST_FORWARD_TIMED_OUT"),
+      t,
+    ),
+    `${lead} The port forward did not open in time.`,
   );
   // A cause this client does not know adds nothing.
   assert.equal(
