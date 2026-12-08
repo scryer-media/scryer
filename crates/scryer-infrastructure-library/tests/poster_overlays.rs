@@ -982,7 +982,9 @@ struct FakePlex {
     lock_fails: std::sync::atomic::AtomicBool,
     /// Lock calls made, failed ones included.
     lock_calls: std::sync::atomic::AtomicUsize,
-    /// Unlock calls made.
+    /// Unlocking the poster field fails.
+    unlock_fails: std::sync::atomic::AtomicBool,
+    /// Unlock calls made, failed ones included.
     unlock_calls: std::sync::atomic::AtomicUsize,
     /// Reads of the selected poster, failed ones included.
     poster_reads: std::sync::atomic::AtomicUsize,
@@ -1098,6 +1100,11 @@ impl PosterOverlayPlexClient for FakePlex {
         if locked && self.lock_fails.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "Plex could not lock the poster".into(),
+            ));
+        }
+        if !locked && self.unlock_fails.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not unlock the poster".into(),
             ));
         }
         self.item.lock().unwrap().locked = locked;
@@ -2960,6 +2967,41 @@ async fn a_poster_changed_on_the_server_is_left_alone() {
     f.overlays.reconcile_in(&plain_pass()).await.unwrap();
     assert_eq!(plex.snapshot().0, chosen);
     assert_eq!(plex.snapshot().2, 1);
+    // The chosen poster keeps the lock Plex gave it.
+    assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 0);
+    assert!(plex.snapshot().1);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
+    let (f, plex) = plex_kept_fixture().await;
+    f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert!(plex.snapshot().1);
+
+    // Switched off while Plex refuses the unlock: the source poster is back,
+    // the field stays locked and the record stays.
+    plex.unlock_fails.store(true, Ordering::SeqCst);
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!((summary.push.restored, summary.push.failed), (0, 1));
+    let (shown, locked, uploads) = plex.snapshot();
+    assert_source_put_back(&shown);
+    assert!(locked);
+    assert_eq!(uploads, 2);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.last_error.is_some());
+
+    // The next pass finds the source poster shown and finishes the restore
+    // with the unlock alone, without uploading it again.
+    plex.unlock_fails.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!((summary.push.restored, summary.push.failed), (1, 0));
+    let (after, locked, uploads) = plex.snapshot();
+    assert_eq!(after, shown);
+    assert!(!locked);
+    assert_eq!(uploads, 2);
+    assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 2);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
 }
 

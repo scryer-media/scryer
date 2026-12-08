@@ -1235,6 +1235,26 @@ impl Harness {
             .insert(write);
     }
 
+    async fn plex_row(&self, entity_id: &str) -> Option<ItemArtworkState> {
+        self.store
+            .list_item_states_for_connection(PLEX, None, 100)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|row| row.entity_id == entity_id)
+    }
+
+    fn plex_original(&self, entity_id: &str) -> Option<Vec<u8>> {
+        std::fs::read(
+            self.data_dir
+                .join("overlays")
+                .join("item-originals")
+                .join(PLEX)
+                .join("season")
+                .join(entity_id),
+        )
+        .ok()
+    }
 
     async fn row(&self, entity_id: &str) -> Option<ItemArtworkState> {
         self.rows()
@@ -1613,6 +1633,55 @@ async fn a_capture_that_cannot_be_recorded_uploads_nothing_of_the_page() {
     assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
     assert_eq!(h.original("season", "season-1"), Some(first));
     assert!(h.row("season-1").await.unwrap().is_badged());
+}
+
+#[tokio::test]
+async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
+    let h = Harness::new(&[TITLE]).await;
+    h.set_push(JELLYFIN, false).await;
+    h.set_push(PLEX, true).await;
+    let theirs = season_art(40);
+    h.plex.show("px-season-1", theirs.clone());
+    let dated = ItemBadgeTarget {
+        connection_id: PLEX.into(),
+        provider_item_id: Some("px-season-1".into()),
+        ..target(TITLE, ItemArtworkKind::Season, "season-1", 3)
+    };
+    h.source.set(plan(vec![dated]));
+    assert_eq!(h.run(&[TITLE]).await.badged, 1);
+    let shown = h.plex.shown("px-season-1");
+    assert!(has_marker(&shown.bytes) && shown.locked);
+
+    // The date goes while Plex refuses the unlock: the original is back, the
+    // field stays locked, and the row and the kept file stay.
+    h.plex.unlock_fails.store(true, Ordering::SeqCst);
+    h.source.set(ItemBadgePlan::default());
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!((counts.restored, counts.failed), (0, 1), "{counts:?}");
+    let shown = h.plex.shown("px-season-1");
+    assert_eq!(shown.bytes, theirs);
+    assert!(shown.locked);
+    assert_eq!(h.plex.uploads.load(Ordering::SeqCst), 2);
+    let row = h.plex_row("season-1").await.unwrap();
+    assert!(row.is_badged() && row.has_original() && row.last_error.is_some());
+    assert_eq!(h.plex_original("season-1"), Some(theirs.clone()));
+
+    // The next pass finds the original shown and finishes the restore with
+    // the unlock alone, without uploading it again.
+    h.plex.unlock_fails.store(false, Ordering::SeqCst);
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!(
+        (counts.restored, counts.changed, counts.failed),
+        (1, 0, 0),
+        "{counts:?}"
+    );
+    let shown = h.plex.shown("px-season-1");
+    assert_eq!(shown.bytes, theirs);
+    assert!(!shown.locked);
+    assert_eq!(h.plex.uploads.load(Ordering::SeqCst), 2);
+    assert_eq!(h.plex.unlock_calls.load(Ordering::SeqCst), 2);
+    assert!(h.plex_row("season-1").await.is_none());
+    assert!(h.plex_original("season-1").is_none());
 }
 
 #[tokio::test]

@@ -1876,6 +1876,13 @@ impl AppPosterOverlayServices {
             SeenImage::Ours => {}
             // The upload never landed, or the original is already back.
             SeenImage::Original if !state.is_badged() => return Ok(Restored::Released),
+            // The original is back after a confirmed badge: a restore whose
+            // unlock failed. The unlock is finished before the row goes, so
+            // Plex's own metadata refreshes reach the image again.
+            SeenImage::Original => {
+                server.set_locked(connection, &located, false).await?;
+                return Ok(Restored::Restored);
+            }
             // Bytes went out with no answer and the server shows something
             // else: it may be them, so the row and the copy stay.
             SeenImage::Other if state.sent_unconfirmed() => return Err(original_uncertain()),
