@@ -1722,6 +1722,7 @@ impl AppUseCase {
                 media_file_id: Some(job.media_file_id.clone()),
                 ..JobRunSubject::default()
             },
+            transcode_job_id: Some(job.id.clone()),
             ..JobRunActivity::default()
         })
         .pause_hooks(Arc::new(TranscodeJobControl {
@@ -1783,13 +1784,14 @@ impl AppUseCase {
         mut started: HashMap<String, String>,
     ) -> AppResult<()> {
         let active = self.services.events.job_runs.list_active_job_runs().await?;
-        for record in active {
+        for mut record in active {
             if record.job_key != JobKey::Transcode {
                 continue;
             }
             let Some(job_id) = started.remove(&record.id) else {
                 continue;
             };
+            record.activity.transcode_job_id = Some(job_id.clone());
             let controls =
                 AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
                     .pause_hooks(Arc::new(TranscodeJobControl {

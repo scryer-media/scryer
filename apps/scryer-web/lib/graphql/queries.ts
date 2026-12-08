@@ -2839,6 +2839,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     mode
     fallback
   }
+  transcodeJobId
   controls {
     cancellable
     pausable

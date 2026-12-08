@@ -753,6 +753,11 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
                 },
                 fallback: read.fallback,
             }),
+        transcode_job_id: run
+            .activity
+            .transcode_job_id
+            .filter(|_| !run.status.is_terminal())
+            .map(Into::into),
         outcome_reason: run.activity.outcome_reason,
         controls: JobRunControlsPayload {
             cancellable: run.controls.cancellable && !run.status.is_terminal(),

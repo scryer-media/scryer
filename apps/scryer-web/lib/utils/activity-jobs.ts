@@ -63,6 +63,12 @@ export type ActivityJobRun = {
    * `startedAt` holds when it was queued. Null for a run.
    */
   transcodeJobId: string | null;
+  /**
+   * The transcode job an active transcode run shows, so the job's waiting
+   * row leaves once its run is listed. Null for a waiting row and any other
+   * run.
+   */
+  runOfTranscodeJob: string | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,6 +164,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
     },
     servicePass: value.servicePass === true,
     transcodeJobId: null,
+    runOfTranscodeJob: optionalString(value.transcodeJobId),
   };
 }
 
@@ -206,6 +213,7 @@ export function normalizeWaitingTranscodeJob(
     controls: { cancellable: true, pausable: true },
     servicePass: false,
     transcodeJobId: value.id,
+    runOfTranscodeJob: null,
   };
 }
 
@@ -219,14 +227,40 @@ export function normalizeWaitingTranscodeJobs(
 
 /**
  * The running list: the active runs, oldest first, then the transcode jobs no
- * run shows yet in queue order. A row id shows once, the run's first.
+ * run shows yet in queue order. A row id shows once, the run's first, and a
+ * waiting job whose run is listed shows only as that run.
  */
 export function mergeActivityJobRuns(
   runs: readonly ActivityJobRun[],
   waiting: readonly ActivityJobRun[],
 ): ActivityJobRun[] {
   const seen = new Set(runs.map((run) => run.id));
-  return [...runs, ...waiting.filter((job) => !seen.has(job.id))];
+  const shownJobs = new Set(
+    runs.flatMap((run) =>
+      run.runOfTranscodeJob === null ? [] : [run.runOfTranscodeJob],
+    ),
+  );
+  return [
+    ...runs,
+    ...waiting.filter(
+      (job) =>
+        !seen.has(job.id) &&
+        (job.transcodeJobId === null || !shownJobs.has(job.transcodeJobId)),
+    ),
+  ];
+}
+
+/**
+ * Run one read, then, if a refresh was asked for while it was in flight,
+ * the refresh: a change seen during a read is never lost.
+ */
+export async function readThenCatchUp(
+  read: () => Promise<void>,
+  refreshPending: () => boolean,
+  refresh: () => Promise<void>,
+): Promise<void> {
+  await read();
+  if (refreshPending()) await refresh();
 }
 
 /**

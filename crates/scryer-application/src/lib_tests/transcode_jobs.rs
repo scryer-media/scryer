@@ -921,6 +921,11 @@ async fn a_restart_writes_nothing_for_queued_jobs_and_keeps_the_running_jobs_run
     let running = f.job(&running.id).await;
     assert_eq!(running.state, TranscodeJobState::Running);
     let run_id = running.job_run_id.clone().expect("started");
+    assert_eq!(
+        f.run(&running).await.expect("active").activity.transcode_job_id,
+        Some(running.id.clone()),
+        "the run names the job it shows"
+    );
 
     // A new process: the queue is read again from the store, and the
     // tracker holds no run until the queue takes it back.
@@ -946,6 +951,11 @@ async fn a_restart_writes_nothing_for_queued_jobs_and_keeps_the_running_jobs_run
         .await
         .expect("the queue took its run back");
     assert_eq!(kept.status, JobRunStatus::Running);
+    assert_eq!(
+        kept.activity.transcode_job_id,
+        Some(running.id.clone()),
+        "the taken-back run names its job again"
+    );
     for job in &queued {
         assert_eq!(f.job(&job.id).await.job_run_id, None);
     }

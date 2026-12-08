@@ -30,6 +30,7 @@ import {
   normalizeActivityJobRun,
   normalizeWaitingTranscodeJob,
   normalizeWaitingTranscodeJobs,
+  readThenCatchUp,
   SSH_HOST_RUN_WAIT_KEYS,
   TRANSCODE_JOB_REASON_KEYS,
   waitingTranscodeJobRowId,
@@ -65,6 +66,7 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     controls: { cancellable: false, pausable: false },
     servicePass: false,
     transcodeJobId: null,
+    runOfTranscodeJob: null,
     ...overrides,
   };
 }
@@ -645,6 +647,59 @@ test("the running list shows runs first, then waiting transcodes once each", () 
     mergeActivityJobRuns([echoed], waiting).map((row) => row.id),
     [waitingTranscodeJobRowId("job-1"), waitingTranscodeJobRowId("job-2")],
   );
+});
+
+test("a waiting job whose run is listed shows only as that run", () => {
+  const waiting = normalizeWaitingTranscodeJobs([
+    { id: "job-1", state: "QUEUED", queuedAt: "2026-12-01T09:00:00Z" },
+    { id: "job-2", state: "QUEUED", queuedAt: "2026-12-01T09:01:00Z" },
+  ]);
+  // The run of job-1 started: its row id is its own, its job is job-1.
+  const started = normalizeActivityJobRun({
+    id: "run-7",
+    jobKey: "TRANSCODE",
+    status: "RUNNING",
+    startedAt: "2026-12-01T10:00:00Z",
+    transcodeJobId: "job-1",
+  });
+  assert.ok(started);
+  assert.equal(started.runOfTranscodeJob, "job-1");
+  assert.equal(started.transcodeJobId, null, "a run keeps the run's controls");
+  assert.deepEqual(
+    mergeActivityJobRuns([started], waiting).map((row) => row.id),
+    ["run-7", waitingTranscodeJobRowId("job-2")],
+  );
+});
+
+test("a refresh asked for during a read runs once the read lands", async () => {
+  const calls: string[] = [];
+  let pending = false;
+  await readThenCatchUp(
+    async () => {
+      calls.push("read");
+      // A change is heard while the page is on its way.
+      pending = true;
+    },
+    () => pending,
+    async () => {
+      calls.push("refresh");
+      pending = false;
+    },
+  );
+  assert.deepEqual(calls, ["read", "refresh"]);
+
+  // With nothing heard, the read is all.
+  calls.length = 0;
+  await readThenCatchUp(
+    async () => {
+      calls.push("read");
+    },
+    () => pending,
+    async () => {
+      calls.push("refresh");
+    },
+  );
+  assert.deepEqual(calls, ["read"]);
 });
 
 test("a waiting page replaces the list at the start and appends after it", () => {

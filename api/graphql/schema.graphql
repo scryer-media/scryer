@@ -11911,6 +11911,11 @@ type JobRunPayload {
 	"""
 	sourceRead: JobRunSourceReadPayload
 	"""
+	The transcode job an active transcode run shows, or null for any
+	other run and once the run has ended.
+	"""
+	transcodeJobId: ID
+	"""
 	Reason code of how the run ended, or null when the outcome has none.
 	"""
 	outcomeReason: String

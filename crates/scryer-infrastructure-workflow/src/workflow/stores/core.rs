@@ -2692,6 +2692,7 @@ pub fn job_run_record_from_workflow(record: WorkflowOperationRecord) -> AppResul
             outcome_reason: record.outcome_reason,
             queue: None,
             source_read: None,
+            transcode_job_id: None,
         },
     })
 }

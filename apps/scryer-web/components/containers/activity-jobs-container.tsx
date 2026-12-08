@@ -38,6 +38,7 @@ import {
   normalizeActivityJobRun,
   normalizeActivityJobRuns,
   normalizeWaitingTranscodeJobs,
+  readThenCatchUp,
   type ActivityJobFilters,
   type ActivityJobRun,
   type ActivityJobsState,
@@ -315,10 +316,15 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
     },
   });
 
+  // A change heard while this page was read is read back once it lands.
   const onLoadMoreWaiting = useCallback(() => {
     if (waitingInFlightRef.current) return;
-    void loadWaiting(waitingCountRef.current, WAITING_PAGE_SIZE);
-  }, [loadWaiting]);
+    void readThenCatchUp(
+      () => loadWaiting(waitingCountRef.current, WAITING_PAGE_SIZE),
+      () => waitingAgainRef.current,
+      refreshWaiting,
+    );
+  }, [loadWaiting, refreshWaiting]);
 
   const applyRun = useCallback((run: ActivityJobRun) => {
     const { filters: current, historyShown: shown } = filtersRef.current;
