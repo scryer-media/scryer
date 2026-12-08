@@ -1202,36 +1202,90 @@ pub fn active_job_run_status_list() -> String {
         .join(", ")
 }
 
+/// The most spared run ids bound in one statement. A longer list is
+/// matched in Rust against the ids of the active runs, which are then
+/// failed in chunks of this size, in one transaction.
+pub const RECONCILE_SPARED_CHUNK: usize = 500;
+
 pub async fn reconcile_interrupted_job_runs(
     datastore: &StoreDatastore,
     excluded_run_ids: &[String],
 ) -> AppResult<u64> {
+    reconcile_interrupted_job_runs_in_chunks(datastore, excluded_run_ids, RECONCILE_SPARED_CHUNK)
+        .await
+}
+
+/// [`reconcile_interrupted_job_runs`] with the chunk size given, so a test
+/// can pass the long-list path with a short list.
+pub async fn reconcile_interrupted_job_runs_in_chunks(
+    datastore: &StoreDatastore,
+    excluded_run_ids: &[String],
+    chunk: usize,
+) -> AppResult<u64> {
+    let chunk = chunk.max(1);
     let now = Utc::now();
-    let excluded_clause = if excluded_run_ids.is_empty() {
-        String::new()
-    } else {
-        format!(" AND id NOT IN ({})", placeholders(excluded_run_ids.len()))
-    };
-    let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
-    args.extend(excluded_run_ids.iter().cloned().map(SqlArg::Text));
     let active = active_job_run_status_list();
-    let rows = execute_write(
-        datastore,
-        "reconcile_interrupted_job_runs",
-        format!(
-            "UPDATE workflow_operations
-             SET status = '{}',
-                 progress_json = CASE WHEN job_key IN ('source_import', 'external_rule_import') THEN progress_json ELSE NULL END,
-                 error_text = 'interrupted by restart',
-                 completed_at = {{}},
-                 updated_at = {{}}
+    let fail = format!(
+        "UPDATE workflow_operations
+         SET status = '{}',
+             progress_json = CASE WHEN job_key IN ('source_import', 'external_rule_import') THEN progress_json ELSE NULL END,
+             error_text = 'interrupted by restart',
+             completed_at = {{}},
+             updated_at = {{}}
+         WHERE job_key IS NOT NULL
+           AND status IN ({active})",
+        JobRunStatus::Failed.as_str(),
+    );
+    let rows = if excluded_run_ids.len() <= chunk {
+        let excluded_clause = if excluded_run_ids.is_empty() {
+            String::new()
+        } else {
+            format!(" AND id NOT IN ({})", placeholders(excluded_run_ids.len()))
+        };
+        let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
+        args.extend(excluded_run_ids.iter().cloned().map(SqlArg::Text));
+        execute_write(
+            datastore,
+            "reconcile_interrupted_job_runs",
+            format!("{fail}{excluded_clause}"),
+            args,
+        )
+        .await?
+    } else {
+        let spared: HashSet<String> = excluded_run_ids.iter().cloned().collect();
+        let read = format!(
+            "SELECT id FROM workflow_operations
              WHERE job_key IS NOT NULL
-               AND status IN ({active}){excluded_clause}",
-            JobRunStatus::Failed.as_str(),
-        ),
-        args,
-    )
-    .await?;
+               AND status IN ({active})"
+        );
+        SqlRuntime::run_in_transaction(datastore, "reconcile_interrupted_job_runs", move |tx| {
+            let spared = spared.clone();
+            let read = read.clone();
+            let fail = fail.clone();
+            Box::pin(async move {
+                let mut ended = Vec::new();
+                for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &read, &[]).await? {
+                    let id = row.text("id")?;
+                    if !spared.contains(&id) {
+                        ended.push(id);
+                    }
+                }
+                let mut rows = 0;
+                for ids in ended.chunks(chunk) {
+                    let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
+                    args.extend(ids.iter().cloned().map(SqlArg::Text));
+                    rows += SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!("{fail} AND id IN ({})", placeholders(ids.len())),
+                        &args,
+                    )
+                    .await?;
+                }
+                Ok(rows)
+            })
+        })
+        .await?
+    };
     // A rule import's connection never outlives its run; one stopped by the
     // restart must not keep it, and a kept input would also block retention.
     execute_write(

@@ -24,6 +24,16 @@ impl WorkflowOperationStore {
         }
     }
 
+    /// The startup reconcile with the spared ids bound at most `chunk` to a
+    /// statement, so a test reaches the long-list path with a short list.
+    pub async fn reconcile_interrupted_job_runs_in_chunks(
+        &self,
+        excluded_run_ids: &[String],
+        chunk: usize,
+    ) -> AppResult<u64> {
+        reconcile_interrupted_job_runs_in_chunks(&self.datastore, excluded_run_ids, chunk).await
+    }
+
     pub fn with_encryption_key(
         mut self,
         key: std::sync::Arc<std::sync::RwLock<Option<crate::encryption::EncryptionKey>>>,
