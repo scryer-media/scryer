@@ -829,8 +829,11 @@ impl PosterOverlayRepository for CountingStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
+        frozen_facets: &[String],
     ) -> AppResult<Vec<PosterPushState>> {
-        self.inner.list_inactive_push_states(after, limit).await
+        self.inner
+            .list_inactive_push_states(after, limit, frozen_facets)
+            .await
     }
     async fn list_push_states_for_connection(
         &self,
@@ -912,6 +915,16 @@ impl PosterOverlayRepository for CountingStore {
     ) -> AppResult<Vec<String>> {
         self.inner
             .list_countdown_episode_title_ids(library_id, after_title_id, limit, excluded_facets)
+            .await
+    }
+    async fn list_frozen_countdown_title_ids(
+        &self,
+        frozen_facets: &[String],
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_frozen_countdown_title_ids(frozen_facets, after_title_id, limit)
             .await
     }
     async fn list_countdown_pushed_title_ids(
@@ -1913,6 +1926,49 @@ async fn turning_push_off_restores_every_original() {
     let summary = h.overlays.reconcile_in(&h.pass()).await.unwrap();
     assert!(summary.items.is_quiet(), "{:?}", summary.items);
     assert_eq!(h.server.calls(), calls);
+}
+
+#[tokio::test]
+async fn a_turned_off_facet_gets_every_original_back_and_no_new_badge() {
+    let h = Harness::new(&[TITLE]).await;
+    let theirs = card_art(40);
+    h.server.show("jf-episode-1", Some(theirs.clone()));
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Episode,
+        "episode-1",
+        3,
+    )]));
+    h.run(&[TITLE]).await;
+    assert!(has_marker(&h.server.shown("jf-episode-1").unwrap()));
+
+    // The facet goes off while the episode is still dated: its original
+    // goes back, and the badge is not drawn again.
+    let frozen = OverlayPass {
+        excluded_facets: vec!["series".to_string()],
+        ..h.pass()
+    };
+    let summary = h.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(
+        (summary.items.restored, summary.items.badged),
+        (1, 0),
+        "{:?}",
+        summary.items
+    );
+    assert_eq!(h.server.shown("jf-episode-1"), Some(theirs));
+    assert!(h.rows().await.is_empty());
+    assert!(h.original("episode", "episode-1").is_none());
+
+    // Nothing more while it stays off.
+    let calls = h.server.calls();
+    let summary = h.overlays.reconcile_in(&frozen).await.unwrap();
+    assert!(summary.items.is_quiet(), "{:?}", summary.items);
+    assert_eq!(h.server.calls(), calls);
+
+    // Back on: the badge is drawn again.
+    let summary = h.overlays.reconcile_in(&h.pass()).await.unwrap();
+    assert_eq!(summary.items.badged, 1, "{:?}", summary.items);
+    assert!(has_marker(&h.server.shown("jf-episode-1").unwrap()));
 }
 
 #[tokio::test]

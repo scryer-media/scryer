@@ -556,6 +556,16 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
         excluded_facets: &[String],
     ) -> AppResult<Vec<String>>;
+    /// Titles of `frozen_facets`, turned off for the instance, that still
+    /// carry a countdown Scryer drew: a stored copy or episode overlay that
+    /// shows one, or a countdown-only state. Keyset-paged by id. Once each
+    /// is brought back to its plain poster none is listed.
+    async fn list_frozen_countdown_title_ids(
+        &self,
+        frozen_facets: &[String],
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
     /// Titles of `library_id` with a pushed copy that shows a lifecycle
     /// countdown, keyset-paged by id.
     async fn list_countdown_pushed_title_ids(
@@ -785,12 +795,14 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Push records whose poster should be the original again: the
     /// connection's push switch is off, the title is gone or has no render,
     /// or its library no longer has overlays and its render is not the
-    /// countdown alone. Keyset-paged by
+    /// countdown alone, or its facet is one of `frozen_facets`, turned off
+    /// for the instance. Keyset-paged by
     /// `(connection_id, title_id, provider_item_id)`.
     async fn list_inactive_push_states(
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
+        frozen_facets: &[String],
     ) -> AppResult<Vec<PosterPushState>>;
     /// Push records on one connection, keyset-paged by
     /// `(title_id, provider_item_id)`.

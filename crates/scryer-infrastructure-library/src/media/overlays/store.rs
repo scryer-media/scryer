@@ -1069,6 +1069,66 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect()
     }
 
+    async fn list_frozen_countdown_title_ids(
+        &self,
+        frozen_facets: &[String],
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        if frozen_facets.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Three walks, each on its flag's index in title order from the
+        // keyset and stopped after `limit` titles, with the facet checked by
+        // the title's primary key: the stored copies showing a countdown,
+        // the countdown-only states, and the episode overlays showing one.
+        // Only titles still carrying a countdown have a flag set, so a facet
+        // already brought back reads nothing of its own.
+        let facets = bind_placeholders(frozen_facets.len());
+        let walk = |table: &str, alias: &str, flag: &str, group: &str| {
+            format!(
+                "SELECT {alias}.title_id
+                   FROM {table} {alias}
+                  CROSS JOIN titles t
+                  WHERE t.id = {alias}.title_id
+                    AND {alias}.{flag} = {{}}
+                    AND {alias}.title_id > {{}}
+                    AND t.facet IN ({facets}){group}
+                  ORDER BY {alias}.title_id
+                  LIMIT {{}}"
+            )
+        };
+        let sql = format!(
+            "SELECT title_id FROM ({served}) served
+             UNION SELECT title_id FROM ({alone}) alone
+             UNION SELECT title_id FROM ({episodes}) episodes
+             ORDER BY title_id
+             LIMIT {{}}",
+            served = walk("poster_overlay_state", "s", "served_countdown", ""),
+            alone = walk("poster_overlay_state", "s", "countdown_only", ""),
+            episodes = walk(
+                "poster_overlay_episode_masters",
+                "m",
+                "render_countdown",
+                "\n                  GROUP BY m.title_id"
+            ),
+        );
+        let limit = SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX));
+        let mut args = Vec::new();
+        for _ in 0..3 {
+            args.push(SqlArg::Bool(true));
+            args.push(SqlArg::Text(after_title_id.unwrap_or("").to_string()));
+            args.extend(frozen_facets.iter().cloned().map(SqlArg::Text));
+            args.push(limit.clone());
+        }
+        args.push(limit);
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
     async fn list_countdown_pushed_title_ids(
         &self,
         library_id: &str,
@@ -2508,11 +2568,32 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
+        frozen_facets: &[String],
     ) -> AppResult<Vec<PosterPushState>> {
         let (after_connection, after_title, after_item) = after.unwrap_or(("", "", ""));
+        // A title of a facet turned off gets its original back; the facet is
+        // read from the title already joined by its primary key.
+        let frozen = if frozen_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\n                         OR t.facet IN ({})",
+                bind_placeholders(frozen_facets.len())
+            )
+        };
         // The row-value keyset seeks the primary key past the last row on
         // both engines; spelled as ORs, SQLite scans it from the start for
         // every page.
+        let mut args = vec![
+            SqlArg::Text(after_connection.to_string()),
+            SqlArg::Text(after_title.to_string()),
+            SqlArg::Text(after_item.to_string()),
+            SqlArg::Bool(false),
+            SqlArg::Bool(false),
+            SqlArg::Bool(false),
+        ];
+        args.extend(frozen_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(
             self.read(),
             &format!(
@@ -2529,19 +2610,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
                          OR s.title_id IS NULL
                          OR (s.countdown_only = {{}}
                              AND (s.output_hash IS NULL
-                                  OR pol.enabled IS NULL OR pol.enabled = {{}})))
+                                  OR pol.enabled IS NULL OR pol.enabled = {{}})){frozen})
                   ORDER BY p.connection_id, p.title_id, p.provider_item_id
                   LIMIT {{}}"
             ),
-            &[
-                SqlArg::Text(after_connection.to_string()),
-                SqlArg::Text(after_title.to_string()),
-                SqlArg::Text(after_item.to_string()),
-                SqlArg::Bool(false),
-                SqlArg::Bool(false),
-                SqlArg::Bool(false),
-                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
-            ],
+            &args,
         )
         .await?
         .iter()

@@ -576,6 +576,9 @@ struct ScriptedDates {
     libraries: Mutex<HashMap<String, String>>,
     reads: Mutex<Vec<Vec<String>>>,
     walks: AtomicUsize,
+    /// Dated titles the day's walk leaves out, as the lifecycle store leaves
+    /// out the titles of a turned-off facet. Their dates still read.
+    walk_leaves_out: Mutex<HashSet<String>>,
 }
 
 #[async_trait]
@@ -620,11 +623,13 @@ impl PosterOverlayDeletionDates for ScriptedDates {
         let libraries = self.libraries.lock().unwrap();
         let library_of = |id: &str| libraries.get(id).map_or(LIBRARY, String::as_str);
         let after = after.map(|(_, id)| id.to_string());
+        let left_out = self.walk_leaves_out.lock().unwrap();
         let mut ids = self
             .dates
             .lock()
             .unwrap()
             .keys()
+            .filter(|id| !left_out.contains(*id))
             .filter(|id| after.as_deref().is_none_or(|after| id.as_str() > after))
             .filter(|id| library_id.is_none_or(|library| library_of(id) == library))
             .filter(|id| !skip_libraries.iter().any(|skip| skip == library_of(id)))
@@ -3894,6 +3899,263 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
 
 /// Titles `title-2`, `title-3`, ... in [`LIBRARY`], each with a poster to
 /// draw on. Returns their ids.
+/// The dated pass with the fixture's facet turned off.
+fn frozen_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
+    OverlayPass {
+        excluded_facets: vec!["movie".to_string()],
+        ..dated_pass(dates, now)
+    }
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_turned_off_facet_gets_its_originals_back_and_keeps_an_undated_overlay() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let key = marker_input_hash(&server.snapshot().0).expect("marker");
+    assert!(change_key_countdown(&key).is_some(), "dated: {key}");
+    let output = f.overlays_dir().join("output");
+    let neighbour = output.join("title-neighbour").join("full.avif");
+    std::fs::create_dir_all(neighbour.parent().unwrap()).unwrap();
+    std::fs::write(&neighbour, b"kept").unwrap();
+
+    // The facet goes off: the server gets the stored poster back and the
+    // push record goes. Scryer's own copy is drawn once without the
+    // countdown and still served.
+    let frozen = frozen_pass(&dates, now);
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(
+        (summary.push.restored, summary.push.pushed),
+        (1, 0),
+        "{summary:?}"
+    );
+    assert_source_put_back(&server.snapshot().0);
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    let kept = state.input_hash.clone().expect("an overlay is kept");
+    assert!(change_key_countdown(&kept).is_none(), "undated: {kept}");
+    assert!(!state.countdown_only);
+    let served = f
+        .overlays
+        .served_image(TITLE, "w250")
+        .await
+        .unwrap()
+        .expect("the undated overlay is served");
+    assert_eq!(
+        served.etag,
+        format!("overlay:{}", state.output_hash.clone().unwrap())
+    );
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
+
+    // Again, and on the day's rollover: no draw, no upload, no write.
+    let uploads = server.snapshot().1;
+    let before = stored_state(&f, TITLE).await;
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push),
+        (0, Default::default()),
+        "{summary:?}"
+    );
+    dates.walk_leaves_out.lock().unwrap().insert(TITLE.into());
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &frozen_pass(&dates, now + Duration::days(1)))
+        .await
+        .unwrap();
+    assert_eq!(
+        summary.rendered + summary.unchanged + summary.skipped + summary.failed,
+        0,
+        "{summary:?}"
+    );
+    assert_eq!(server.snapshot().1, uploads);
+    assert_eq!(stored_state(&f, TITLE).await, before);
+
+    // Back on: the countdown is drawn and pushed again.
+    dates.walk_leaves_out.lock().unwrap().clear();
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let key = marker_input_hash(&server.snapshot().0).expect("marker");
+    assert!(change_key_countdown(&key).is_some(), "dated again: {key}");
+}
+
+#[tokio::test]
+async fn a_turned_off_facet_gets_back_an_undated_pushed_poster_too() {
+    let (f, plex) = plex_kept_fixture().await;
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    let output_hash = f.store.state_of(TITLE).await.unwrap().unwrap().output_hash;
+    assert!(output_hash.is_some());
+
+    // The server gets the stored poster back; Scryer keeps its overlay.
+    let frozen = OverlayPass {
+        excluded_facets: vec!["movie".to_string()],
+        ..plain_pass()
+    };
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(summary.push.restored, 1, "{summary:?}");
+    let (shown, locked, uploads) = plex.snapshot();
+    assert_source_put_back(&shown);
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert_eq!(
+        f.store.state_of(TITLE).await.unwrap().unwrap().output_hash,
+        output_hash
+    );
+
+    // Nothing more to do while it stays off.
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(summary.push, Default::default(), "{summary:?}");
+    assert_eq!(plex.snapshot().2, uploads);
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_turned_off_facet_retires_its_countdown_copies_with_overlays_off() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(&library_switches(LIBRARY, false, false))
+        .await
+        .unwrap();
+    let poster_path = || {
+        text(
+            &f.datastore,
+            "SELECT poster_local_path AS value FROM titles",
+        )
+    };
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push.pushed),
+        (1, 1),
+        "{summary:?}"
+    );
+    assert!(
+        f.store
+            .state_of(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    let output = f.overlays_dir().join("output");
+    let copies = output.join(TITLE);
+    for variant in ["full.avif", "w250.avif", "w70.avif"] {
+        assert!(copies.join(variant).is_file(), "{variant}");
+    }
+    let foreign = copies.join("notes.txt");
+    std::fs::write(&foreign, b"kept").unwrap();
+    let neighbour = output.join("title-neighbour").join("full.avif");
+    std::fs::create_dir_all(neighbour.parent().unwrap()).unwrap();
+    std::fs::write(&neighbour, b"kept").unwrap();
+
+    // The facet goes off while the date stands: the copies go, Scryer
+    // serves the stored poster and the server gets it back.
+    let frozen = frozen_pass(&dates, now);
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push.restored, summary.push.pushed),
+        (0, 1, 0),
+        "{summary:?}"
+    );
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert!(!state.countdown_only);
+    assert!(state.output_hash.is_none());
+    assert!(
+        f.overlays_dir()
+            .join("masters")
+            .join(format!("{TITLE}.avif"))
+            .is_file(),
+        "the original is kept"
+    );
+    assert!(
+        f.overlays
+            .served_image(TITLE, "w250")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    for variant in ["full.avif", "w250.avif", "w70.avif"] {
+        assert!(!copies.join(variant).exists(), "{variant}");
+    }
+    assert_eq!(std::fs::read(&foreign).unwrap(), b"kept");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
+    assert_source_put_back(&server.snapshot().0);
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+
+    // Again, and on the day's rollover: nothing drawn, uploaded or written.
+    let uploads = server.snapshot().1;
+    let before = stored_state(&f, TITLE).await;
+    let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push),
+        (0, Default::default()),
+        "{summary:?}"
+    );
+    dates.walk_leaves_out.lock().unwrap().insert(TITLE.into());
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &frozen_pass(&dates, now + Duration::days(1)))
+        .await
+        .unwrap();
+    assert_eq!(
+        summary.rendered + summary.unchanged + summary.skipped + summary.failed,
+        0,
+        "{summary:?}"
+    );
+    assert_eq!(server.snapshot().1, uploads);
+    assert_eq!(stored_state(&f, TITLE).await, before);
+    assert!(!copies.join("full.avif").exists());
+
+    // Back on: the countdown copy is drawn, stored and pushed again.
+    dates.walk_leaves_out.lock().unwrap().clear();
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push.pushed),
+        (1, 1),
+        "{summary:?}"
+    );
+    assert!(
+        f.store
+            .state_of(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    assert!(copies.join("full.avif").is_file());
+}
+
 async fn seed_titles(datastore: &StoreDatastore, count: usize) -> Vec<String> {
     let now = Utc::now();
     let mut ids = Vec::new();
@@ -4677,6 +4939,7 @@ async fn store_walks_match_their_reference_statements() {
                     .as_ref()
                     .map(|(c, t, i)| (c.as_str(), t.as_str(), i.as_str())),
                 PAGE,
+                &[],
             )
             .await
             .unwrap();

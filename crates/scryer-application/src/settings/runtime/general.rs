@@ -690,6 +690,11 @@ impl AppUseCase {
                 // A facet turned off has its queued transcodes cancelled at
                 // the dispatcher's next pass.
                 self.transcode_queue().ring();
+                // Its titles get their originals back on media servers and
+                // lose any countdown Scryer drew, in a library-wide pass.
+                if let Some(overlays) = self.poster_overlays() {
+                    overlays.request_pass();
+                }
             }
         }
         if input.personalized_discovery_enabled.is_some() {

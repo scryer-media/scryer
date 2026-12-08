@@ -58,7 +58,9 @@ type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<super::push::PushConnectio
 /// What a pass needs besides its titles, worked out once per pass.
 #[derive(Clone)]
 pub struct OverlayPass {
-    /// Facets turned off for the instance; their titles are left alone.
+    /// Facets turned off for the instance. Their titles are drawn and
+    /// pushed nothing new and show no countdown: a countdown Scryer drew
+    /// comes off once and pushed copies are restored.
     pub excluded_facets: Vec<String>,
     /// Where countdown dates come from. `None` when no lifecycle rule shows
     /// dates on posters or lifecycle is off: no date is read and no title
@@ -656,6 +658,58 @@ impl AppPosterOverlayServices {
         Ok(summary)
     }
 
+    /// The titles of the facets `pass` turns off that still carry a
+    /// countdown Scryer drew, page by page: their episode overlays are drawn
+    /// again without it, their stored copies come back to the plain poster
+    /// or an overlay without it, and every server they were pushed to gets
+    /// the originals back. Each title is listed until that is done, so a
+    /// pass cut short is finished by the next; a facet already brought back
+    /// lists nothing.
+    async fn release_frozen_titles(
+        &self,
+        pass: &OverlayPass,
+    ) -> AppResult<PosterOverlayPassSummary> {
+        let mut summary = PosterOverlayPassSummary::default();
+        if pass.excluded_facets.is_empty() {
+            return Ok(summary);
+        }
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_frozen_countdown_title_ids(
+                    &pass.excluded_facets,
+                    after.as_deref(),
+                    OVERLAY_PASS_PAGE,
+                )
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            if let Some(files) = self.episode_masters.clone() {
+                // No facet left out and no episode dated: the page's episode
+                // overlays are drawn as they are without a countdown, before
+                // their badges come off below.
+                let file_work = self.purge_gate.file_work().await;
+                if let Err(error) = self
+                    .render_episode_overlays(
+                        &files,
+                        &page,
+                        &super::EpisodeMasterContext::default(),
+                        None,
+                        Some(&file_work),
+                    )
+                    .await
+                {
+                    tracing::warn!(%error, "could not draw the episode overlays of a frozen facet");
+                }
+            }
+            summary.merge(self.process_page(&page, pass, false).await.0);
+        }
+        Ok(summary)
+    }
+
     /// One page of titles: their inputs, states and templates are read
     /// together, each title is brought up to date, the states that changed
     /// are written in one transaction, and the current posters are pushed.
@@ -973,13 +1027,77 @@ impl AppPosterOverlayServices {
             engine.remove_master(title_id).await?;
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
         };
-        let facet_excluded = inputs
+        let frozen = inputs
             .facet
             .as_deref()
             .is_some_and(|facet| excluded_facets.iter().any(|excluded| excluded == facet));
-        if facet_excluded {
-            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
+        if !frozen {
+            return self
+                .draw_title(
+                    title_id,
+                    inputs,
+                    prior,
+                    template_svg,
+                    countdown_svg,
+                    countdown_key,
+                    keep_push_base,
+                )
+                .await;
         }
+        // A facet turned off for the instance shows no countdown and is
+        // pushed nothing: every server it was pushed to gets the original
+        // back. A countdown Scryer drew comes off once, as for a date that
+        // went away: a countdown-only copy is retired, and an overlay that
+        // shows one is drawn again without it. Anything else Scryer drew
+        // stays as it is.
+        let carries_countdown = prior.as_ref().is_some_and(|state| {
+            state.countdown_only
+                || (state.output_hash.is_some()
+                    && state
+                        .input_hash
+                        .as_deref()
+                        .and_then(change_key_countdown)
+                        .is_some())
+        });
+        if !carries_countdown {
+            return Ok(TitleWork {
+                retired: true,
+                ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
+            });
+        }
+        let undated = PosterOverlayInputs {
+            countdown: None,
+            ..inputs.clone()
+        };
+        let mut work = self
+            .draw_title(
+                title_id,
+                &undated,
+                prior,
+                template_svg,
+                countdown_svg,
+                countdown_key,
+                false,
+            )
+            .await?;
+        work.push_key = None;
+        work.push_base = None;
+        work.retired = true;
+        Ok(work)
+    }
+
+    /// Bring one title's copies up to date as its inputs say.
+    async fn draw_title(
+        &self,
+        title_id: &str,
+        inputs: &PosterOverlayInputs,
+        prior: Option<PosterOverlayState>,
+        template_svg: &str,
+        countdown_svg: &Arc<str>,
+        countdown_key: &str,
+        keep_push_base: bool,
+    ) -> AppResult<TitleWork> {
+        let engine = &self.engine;
         // With overlays off a dated title is drawn with its countdown alone,
         // the copy Scryer serves as well as the pushed one. Once it has no
         // date it goes back to its stored poster: its copy is no longer
@@ -1132,7 +1250,8 @@ impl AppPosterOverlayServices {
     /// date, titles whose library was disabled get their original poster URL
     /// back, and media servers get their originals back where a poster
     /// should no longer be an overlay. Titles of the pass's excluded facets
-    /// are left as they are.
+    /// get their originals back on media servers and lose a countdown
+    /// Scryer drew; their own overlays stay as they are.
     pub async fn reconcile_in(&self, pass: &OverlayPass) -> AppResult<PosterOverlayPassSummary> {
         in_pass(self.reconcile_pass(pass)).await
     }
@@ -1164,6 +1283,7 @@ impl AppPosterOverlayServices {
             after = Some(last);
         }
         summary.merge(self.process_without_overlays(None, pass).await?);
+        summary.merge(self.release_frozen_titles(pass).await?);
 
         let mut after: Option<String> = None;
         loop {
@@ -1202,7 +1322,9 @@ impl AppPosterOverlayServices {
         // their rows.
         self.request_episode_master_cleanup(super::EpisodeMasterCleanup::Sweep);
 
-        summary.push.merge(self.restore_inactive_posters().await);
+        summary
+            .push
+            .merge(self.restore_inactive_posters(excluded_facets).await);
         summary
             .items
             .merge(self.restore_item_badges(pass, None).await);
@@ -2437,8 +2559,10 @@ impl AppUseCase {
         // Every library is disabled now, so every poster pushed to a media
         // server gets its original back, and so does every season and
         // episode image, except where a lifecycle rule shows a date.
-        overlays.restore_inactive_posters().await;
         let pass = self.overlay_pass().await?;
+        overlays
+            .restore_inactive_posters(&pass.excluded_facets)
+            .await;
         overlays.restore_item_badges(&pass, None).await;
         // Dated titles now show their countdown alone.
         if pass.deletion_dates.is_some() {
@@ -2522,7 +2646,11 @@ impl AppUseCase {
     /// settings are read once for both.
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let overlays = self.require_poster_overlays()?;
-        let excluded_facets = self.overlay_excluded_facets().await?;
+        let disabled_facets = self.disabled_facets().await?;
+        let excluded_facets = disabled_facets
+            .iter()
+            .map(|facet| facet.as_str().to_string())
+            .collect();
         let settings = overlays.repository.get_settings().await?;
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)
@@ -2533,6 +2661,7 @@ impl AppUseCase {
             (
                 Some(Arc::new(LifecycleTitleDeletionDates {
                     candidates: candidates.clone(),
+                    excluded_facets: disabled_facets,
                 }) as Arc<dyn PosterOverlayDeletionDates>),
                 ItemBadges::On(Arc::new(LifecycleItemBadges {
                     candidates,
@@ -2650,6 +2779,9 @@ pub(crate) fn presented_version(output_hash: &str) -> &str {
 /// pass has checked the gates.
 struct LifecycleTitleDeletionDates {
     candidates: Arc<dyn crate::ports::LifecycleEvaluationRepository>,
+    /// Facets turned off for the instance: the dated walk leaves them out,
+    /// so a frozen facet's titles are not visited each day.
+    excluded_facets: Vec<MediaFacet>,
 }
 
 #[async_trait::async_trait]
@@ -2690,7 +2822,13 @@ impl PosterOverlayDeletionDates for LifecycleTitleDeletionDates {
         limit: usize,
     ) -> AppResult<Vec<(String, String)>> {
         self.candidates
-            .list_poster_dated_title_ids(library_id, skip_libraries, after, limit)
+            .list_poster_dated_title_ids(
+                library_id,
+                skip_libraries,
+                &self.excluded_facets,
+                after,
+                limit,
+            )
             .await
     }
 }

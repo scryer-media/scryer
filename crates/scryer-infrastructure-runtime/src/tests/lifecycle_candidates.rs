@@ -4327,7 +4327,7 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
     let store = evaluation_store(&services);
     let libraries = || async {
         store
-            .list_poster_deletion_date_libraries()
+            .list_poster_deletion_date_libraries(&[])
             .await
             .expect("read libraries")
     };
@@ -4355,13 +4355,17 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
             "library-a",
             deletes_files(),
         ),
-        in_library(
-            "b-1",
-            "rule-shown",
-            "title-b1",
-            "library-b",
-            deletes_files(),
-        ),
+        {
+            let mut row = in_library(
+                "b-1",
+                "rule-shown",
+                "title-b1",
+                "library-b",
+                deletes_files(),
+            );
+            row.facet = "anime".to_string();
+            row
+        },
         // Counted, but deletes nothing.
         in_library(
             "c-1",
@@ -4398,6 +4402,14 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
     assert_eq!(
         libraries().await,
         vec!["library-a".to_string(), "library-b".to_string()]
+    );
+    // A turned-off facet's titles put no library in the rollover.
+    assert_eq!(
+        store
+            .list_poster_deletion_date_libraries(&[scryer_domain::MediaFacet::Anime])
+            .await
+            .expect("read libraries"),
+        vec!["library-a".to_string()]
     );
 
     let _ = std::fs::remove_file(db);
@@ -4437,7 +4449,7 @@ async fn poster_dated_titles_page_by_rule_and_title() {
         let store = &store;
         async move {
             store
-                .list_poster_dated_title_ids(library, &skip, after, limit)
+                .list_poster_dated_title_ids(library, &skip, &[], after, limit)
                 .await
                 .expect("read dated titles")
         }
@@ -4475,6 +4487,31 @@ async fn poster_dated_titles_page_by_rule_and_title() {
     );
     assert_eq!(
         page(None, vec!["library-a".to_string()], None, 10).await,
+        pairs(&[("rule-1", "title-c")])
+    );
+
+    // A turned-off facet's titles are left out of the walk.
+    let mut anime = in_library("c-8", "rule-1", "title-f", "title", "library-b");
+    anime.facet = "anime".to_string();
+    store
+        .create_candidate(&anime)
+        .await
+        .expect("candidate inserts");
+    assert_eq!(
+        page(Some("library-b"), Vec::new(), None, 10).await,
+        pairs(&[("rule-1", "title-c"), ("rule-1", "title-f")])
+    );
+    assert_eq!(
+        store
+            .list_poster_dated_title_ids(
+                Some("library-b"),
+                &[],
+                &[scryer_domain::MediaFacet::Anime],
+                None,
+                10,
+            )
+            .await
+            .expect("read dated titles"),
         pairs(&[("rule-1", "title-c")])
     );
 
@@ -4554,6 +4591,7 @@ async fn poster_dated_title_pages_walk_every_dated_title_once_in_order() {
                     .list_poster_dated_title_ids(
                         library,
                         &skip,
+                        &[],
                         after.as_ref().map(|(r, t)| (r.as_str(), t.as_str())),
                         7,
                     )

@@ -13511,8 +13511,12 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     }
 
     /// The libraries with at least one candidate that
-    /// [`Self::list_poster_deletion_dates`] would count, by id.
-    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+    /// [`Self::list_poster_deletion_dates`] would count, by id, leaving out
+    /// candidates of `excluded_facets`.
+    async fn list_poster_deletion_date_libraries(
+        &self,
+        _excluded_facets: &[scryer_domain::MediaFacet],
+    ) -> AppResult<Vec<String>> {
         Err(AppError::Repository(
             "lifecycle poster deletion dates are not configured".into(),
         ))
@@ -13522,11 +13526,12 @@ pub trait LifecycleCandidateRepository: Send + Sync {
     /// date, as `(rule set id, title id)` keyset-paged in that order: pass
     /// the last pair back as `after`. A title dated by several rule sets
     /// comes once, under the first of them. Only titles of `library_id` when
-    /// given, and never titles of `skip_libraries`.
+    /// given, and never titles of `skip_libraries` or of `excluded_facets`.
     async fn list_poster_dated_title_ids(
         &self,
         _library_id: Option<&str>,
         _skip_libraries: &[String],
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<(&str, &str)>,
         _limit: usize,
     ) -> AppResult<Vec<(String, String)>> {

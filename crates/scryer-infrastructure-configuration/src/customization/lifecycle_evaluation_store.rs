@@ -24,7 +24,7 @@ use scryer_domain::{
     LifecycleActionRun, LifecycleActionRunStatus, LifecycleActionStepKey, LifecycleActionStepRun,
     LifecycleActionStepState, LifecycleCandidate, LifecycleCandidateState, LifecycleEvaluationRun,
     LifecycleEvaluationRunStatus, LifecycleRuleExclusion, LifecycleSequenceTerminalMembership,
-    LifecycleSequenceTerminalOutcome,
+    LifecycleSequenceTerminalOutcome, MediaFacet,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -1069,8 +1069,14 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         Ok(dated)
     }
 
-    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
-        let (counted, args) = poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
+    async fn list_poster_deletion_date_libraries(
+        &self,
+        excluded_facets: &[MediaFacet],
+    ) -> AppResult<Vec<String>> {
+        let (counted, mut args) =
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
+        let facet_filter = candidate_facet_filter(excluded_facets);
+        args.extend(facet_args(excluded_facets));
         // Driven from the few enabled rule sets with deletion confirmed:
         // each one's candidates are read through the (rule set, state)
         // index.
@@ -1078,7 +1084,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             "SELECT DISTINCT c.library_id
                FROM lifecycle_rule_sets rs
                JOIN lifecycle_candidates c ON c.rule_set_id = rs.id
-              WHERE {counted}
+              WHERE {counted}{facet_filter}
               ORDER BY c.library_id"
         );
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
@@ -1092,11 +1098,14 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         &self,
         library_id: Option<&str>,
         skip_libraries: &[String],
+        excluded_facets: &[MediaFacet],
         after: Option<(&str, &str)>,
         limit: usize,
     ) -> AppResult<Vec<(String, String)>> {
         let (counted, counted_args) =
             poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE_UNINDEXED);
+        // The candidate's own facet: a facet turned off shows no countdown.
+        let facet_filter = candidate_facet_filter(excluded_facets);
         let library_filter = if library_id.is_some() {
             " AND c.library_id = {}"
         } else {
@@ -1131,7 +1140,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
               CROSS JOIN lifecycle_rule_sets rs
               WHERE (c.rule_set_id, c.title_id) > ({{}}, {{}})
                 AND rs.id = c.rule_set_id
-                AND {counted}{library_filter}{skip_filter}
+                AND {counted}{library_filter}{skip_filter}{facet_filter}
               GROUP BY c.rule_set_id, c.title_id
              HAVING NOT EXISTS (
                     SELECT 1 FROM lifecycle_candidates earlier
@@ -1143,7 +1152,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                             CROSS JOIN lifecycle_rule_sets rs
                             WHERE c.id = earlier.id
                               AND rs.id = c.rule_set_id
-                              AND {counted}{library_filter}{skip_filter}))
+                              AND {counted}{library_filter}{skip_filter}{facet_filter}))
               ORDER BY c.rule_set_id, c.title_id
               LIMIT {{}}"
         );
@@ -1157,6 +1166,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             filter_args.push(SqlArg::Text(library_id.to_string()));
         }
         filter_args.extend(skip_libraries.iter().cloned().map(SqlArg::Text));
+        filter_args.extend(facet_args(excluded_facets));
         args.extend(filter_args.iter().cloned());
         args.extend(filter_args);
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
@@ -1166,6 +1176,25 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             .map(|row| Ok((row.text("rule_set_id")?, row.text("title_id")?)))
             .collect()
     }
+}
+
+/// ` AND c.facet NOT IN (...)` for `excluded_facets`, or nothing.
+fn candidate_facet_filter(excluded_facets: &[MediaFacet]) -> String {
+    if excluded_facets.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " AND c.facet NOT IN ({})",
+            id_placeholders(excluded_facets.len())
+        )
+    }
+}
+
+/// The binds of [`candidate_facet_filter`].
+fn facet_args(excluded_facets: &[MediaFacet]) -> impl Iterator<Item = SqlArg> + '_ {
+    excluded_facets
+        .iter()
+        .map(|facet| SqlArg::Text(facet.as_str().to_string()))
 }
 
 /// A candidate's state, read as the column.

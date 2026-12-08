@@ -3289,6 +3289,78 @@ async fn a_dated_episode_is_drawn_with_its_countdown_and_drawn_again_without_it(
     assert!(countdown_episode_titles(&datastore).await.is_empty());
 }
 
+#[tokio::test]
+async fn a_turned_off_facet_draws_its_episode_countdown_off_once() {
+    use scryer_application::overlays::{
+        EpisodeMasterContext, ItemArtworkKind, ItemBadgeDate, OverlayCountdown,
+    };
+    let (dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    file_resolution(&datastore, "ep-ready", Some((3840, 2160))).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    *fetch.still.lock().unwrap() = still(1920, 1080);
+    let overlays = overlays(dir.path(), store, fetch.clone());
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    let files = dir.path().join("overlays/episodes/series-a");
+    let (undated_hash, _, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    let source = Arc::new(ScriptedEpisodeDates::default());
+    *source.dated.lock().unwrap() = vec![ItemBadgeDate {
+        title_id: "series-a".into(),
+        kind: ItemArtworkKind::Episode,
+        entity_id: "ep-ready".into(),
+        season_number: Some(1),
+        countdown: OverlayCountdown {
+            date: chrono::NaiveDate::from_ymd_opt(2031, 1, 10).unwrap(),
+            days_left: 5,
+        },
+        state_key: "ep-ready.5".into(),
+    }];
+    overlays
+        .fetch_episode_masters_in(
+            EpisodeMasterScope::Renders,
+            &EpisodeMasterContext::of(&episode_dated_pass(&source)),
+        )
+        .await
+        .unwrap();
+    let (dated_hash, _, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_ne!(dated_hash, undated_hash);
+    assert_eq!(countdown_episode_titles(&datastore).await, vec!["series-a"]);
+    let master = std::fs::read(files.join("ep-ready.master.webp")).unwrap();
+    let fetches = fetch.fetches.load(Ordering::SeqCst);
+    let neighbour = files.join("notes.txt");
+    std::fs::write(&neighbour, b"kept").unwrap();
+
+    // The facet goes off with the date still standing: the stored overlay
+    // is drawn once without the countdown, from the same master.
+    let frozen = scryer_application::overlays::OverlayPass {
+        excluded_facets: vec!["series".to_string()],
+        ..episode_dated_pass(&source)
+    };
+    overlays.reconcile_in(&frozen).await.unwrap();
+    let (hash, digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_eq!(hash, undated_hash);
+    assert!(digest.is_some(), "the badge stays");
+    assert!(countdown_episode_titles(&datastore).await.is_empty());
+    assert_eq!(
+        std::fs::read(files.join("ep-ready.master.webp")).unwrap(),
+        master
+    );
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
+
+    // Nothing more while it stays off.
+    count_master_writes(&datastore).await;
+    overlays.reconcile_in(&frozen).await.unwrap();
+    assert_eq!(master_writes(&datastore).await, 0);
+    assert_eq!(
+        fetch.fetches.load(Ordering::SeqCst),
+        fetches,
+        "no master is fetched again"
+    );
+}
+
 /// An episode template that draws one red bar, unlike the built-in.
 fn red_bar_template(id: &str) -> PosterOverlayTemplate {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-scryer-version="1"><rect x="40" y="40" width="600" height="160" fill="#d0021b"/></svg>"##;

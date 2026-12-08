@@ -459,12 +459,20 @@ impl AppUseCase {
         // stored posters as well as the copies and badges pushed to a media
         // server, so the announcement does not wait on a push target. The
         // read below is the dated-subject check: with nothing dated it
-        // returns no library and nothing is announced or written.
+        // returns no library and nothing is announced or written. A facet
+        // turned off shows no countdown, so its titles do not count.
+        let disabled_facets = match self.disabled_facets().await {
+            Ok(facets) => facets,
+            Err(error) => {
+                warn!(error = %error, "could not read the facets turned off");
+                return;
+            }
+        };
         let libraries = match self
             .services
             .customization
             .lifecycle_evaluation
-            .list_poster_deletion_date_libraries()
+            .list_poster_deletion_date_libraries(&disabled_facets)
             .await
         {
             Ok(libraries) => libraries,

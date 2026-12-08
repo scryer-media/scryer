@@ -402,3 +402,48 @@ async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_dr
     assert_eq!(stored(&store, "shows").episode_template_id, None);
     assert!(renders_asked());
 }
+
+fn disabled_facets(facets: Vec<MediaFacet>) -> crate::UpdateGeneralSettings {
+    crate::UpdateGeneralSettings {
+        api_explorer_enabled: None,
+        experimental_features_enabled: None,
+        disabled_facets: Some(facets),
+        personalized_discovery_enabled: None,
+        srrdb_filename_recovery_enabled: None,
+        keep_history_forever: None,
+        history_retention_days: None,
+        image_cache_max_size_mb: None,
+        plugin_http_ca_bundle_pem: None,
+    }
+}
+
+/// A facet turned off asks for one library-wide overlay pass, which gives
+/// its titles their originals back; turning one back on asks for none.
+#[tokio::test]
+async fn turning_a_facet_off_asks_for_a_library_wide_overlay_pass() {
+    let (app, user, _store) = app_with_libraries().await;
+    let queued = || {
+        app.poster_overlays()
+            .expect("overlays")
+            .pass_progress()
+            .queued
+    };
+    assert!(!queued());
+
+    app.update_general_settings(&user, disabled_facets(vec![MediaFacet::Anime]))
+        .await
+        .expect("the facet goes off");
+    assert!(queued());
+
+    let (app, user, _store) = app_with_libraries().await;
+    set_disabled_facets(&app, &[MediaFacet::Anime]).await;
+    app.update_general_settings(&user, disabled_facets(Vec::new()))
+        .await
+        .expect("the facet comes back on");
+    assert!(
+        !app.poster_overlays()
+            .expect("overlays")
+            .pass_progress()
+            .queued
+    );
+}

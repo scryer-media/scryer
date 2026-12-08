@@ -487,6 +487,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
+        _frozen_facets: &[String],
     ) -> AppResult<Vec<PosterPushState>> {
         unimplemented!("only settings are stored")
     }
@@ -552,6 +553,15 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _excluded_facets: &[String],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
+    }
+
+    async fn list_frozen_countdown_title_ids(
+        &self,
+        _frozen_facets: &[String],
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("only settings are stored")
     }
 
     async fn list_countdown_pushed_title_ids(

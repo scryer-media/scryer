@@ -727,7 +727,10 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         Ok(crate::overlays::earliest_title_dates(rows))
     }
 
-    async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
+    async fn list_poster_deletion_date_libraries(
+        &self,
+        _excluded_facets: &[scryer_domain::MediaFacet],
+    ) -> AppResult<Vec<String>> {
         self.poster_date_library_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self

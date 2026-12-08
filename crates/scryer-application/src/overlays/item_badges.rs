@@ -838,7 +838,8 @@ impl AppPosterOverlayServices {
         if connections.is_empty() {
             return counts;
         }
-        // A facet turned off for the instance is frozen: its badges stay.
+        // A facet turned off for the instance is badged nothing: its
+        // titles are left out of the plan, so their records are restored.
         let excluded = |title_id: &str| {
             inputs
                 .get(title_id)
@@ -893,12 +894,10 @@ impl AppPosterOverlayServices {
         }
         let mut stored: HashMap<String, Vec<ItemArtworkState>> = HashMap::new();
         for state in states {
-            if !excluded(&state.title_id) {
-                stored
-                    .entry(state.connection_id.clone())
-                    .or_default()
-                    .push(state);
-            }
+            stored
+                .entry(state.connection_id.clone())
+                .or_default()
+                .push(state);
         }
         let mut writes = ItemWrites::default();
         let mut connections = connections;
@@ -2101,8 +2100,8 @@ impl AppPosterOverlayServices {
 
     /// Put season and episode originals back where badges should no longer
     /// be: on titles that are gone, on titles whose library has overlays off
-    /// and whose date went away, and on connections whose push switch is
-    /// off. Dated titles in a library with overlays off keep their badges as
+    /// and whose date went away, on titles of a facet turned off for the
+    /// instance, and on connections whose push switch is off. Dated titles in a library with overlays off keep their badges as
     /// `pass` gives them. Of `library_id` alone when given; the switched-off
     /// connections are then left to a library-wide pass. A connection Scryer
     /// cannot reach keeps its records for a later pass.
@@ -2148,10 +2147,21 @@ impl AppPosterOverlayServices {
                     return counts;
                 }
             };
-            // Titles a pass badges are left to it.
+            // Titles a pass badges are left to it; a pass leaves out the
+            // facets turned off, whose badges come off here.
+            let frozen = |inputs: &PosterOverlayInputs| {
+                inputs
+                    .facet
+                    .as_deref()
+                    .is_some_and(|facet| pass.excluded_facets.iter().any(|f| f == facet))
+            };
             let inactive = page
                 .into_iter()
-                .filter(|id| !inputs.get(id).is_some_and(|inputs| inputs.overlay_enabled))
+                .filter(|id| {
+                    !inputs
+                        .get(id)
+                        .is_some_and(|inputs| inputs.overlay_enabled && !frozen(inputs))
+                })
                 .collect::<Vec<_>>();
             if !inactive.is_empty() {
                 // Held like a pass page, so housekeeping never removes a

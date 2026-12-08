@@ -1816,10 +1816,14 @@ impl AppPosterOverlayServices {
     // ── Restoring ──────────────────────────────────────────────────────────
 
     /// Put originals back on every item whose poster should no longer be an
-    /// overlay: the connection's push switch is off, or the title's library
-    /// no longer has overlays. A connection Scryer cannot reach keeps its
-    /// records for a later pass. Each record is removed once restored.
-    pub(crate) async fn restore_inactive_posters(&self) -> PosterPushCounts {
+    /// overlay: the connection's push switch is off, the title's library no
+    /// longer has overlays, or the title's facet is one of `frozen_facets`,
+    /// turned off for the instance. A connection Scryer cannot reach keeps
+    /// its records for a later pass. Each record is removed once restored.
+    pub(crate) async fn restore_inactive_posters(
+        &self,
+        frozen_facets: &[String],
+    ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         let Some(media_servers) = self.media_servers.as_ref() else {
             return counts;
@@ -1834,6 +1838,7 @@ impl AppPosterOverlayServices {
                         .as_ref()
                         .map(|(c, t, i)| (c.as_str(), t.as_str(), i.as_str())),
                     OVERLAY_PASS_PAGE,
+                    frozen_facets,
                 )
                 .await
             {
