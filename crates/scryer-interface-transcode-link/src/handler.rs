@@ -29,12 +29,11 @@ use scryer_transcode_link::messages::{
 use scryer_transcode_link::metrics::MetricsSnapshot;
 use scryer_transcode_link::park::{MAX_PARK_REPORT, ParkReport};
 use scryer_transcode_link::{ErrorKind, LinkError};
-use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
 use crate::convert;
 use crate::jobs::{LinkJobs, worker_refusal};
-use crate::registry::{CONTROL_QUEUE, ConnectionId, Known, Registry};
+use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
     app: AppUseCase,
@@ -579,12 +578,20 @@ impl LinkHandler {
         mut body: h2::RecvStream,
         mut respond: SendResponse<Bytes>,
     ) {
-        let assignment = match self
-            .app
-            .transcode_assignment_for_worker(&worker.worker_id)
-            .await
-        {
-            Ok(assignment) => assignment,
+        // Pushes are taken from before the worker's job is read, so a job
+        // given in between is sent after the opening rather than missed,
+        // and its lease is not ended as one the worker no longer keeps.
+        let opened = self
+            .jobs
+            .open_control(
+                id,
+                &worker.worker_id,
+                self.app.transcode_assignment_for_worker(&worker.worker_id),
+                |assignment| assignment.job_id.as_str(),
+            )
+            .await;
+        let (assignment, mut pushes) = match opened {
+            Ok(opened) => opened,
             Err(error) => {
                 // Without it the worker cannot be told which job to keep;
                 // it opens the stream again.
@@ -602,18 +609,9 @@ impl LinkHandler {
             .iter()
             .map(|assignment| assignment.job_id.clone())
             .collect();
-        for held in self.jobs.leased_jobs(&worker.worker_id) {
-            if !retained.contains(&held) {
-                self.jobs.end(&worker.worker_id, &held);
-            }
-        }
         if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
             return;
         }
-        // Take pushes before giving the job and reading what was released,
-        // so a push made in between is sent rather than missed.
-        let (sender, mut pushes) = mpsc::channel(CONTROL_QUEUE);
-        self.registry.set_control(id, sender);
         self.jobs.settle_later(&worker.worker_id);
         if let Some(assignment) = assignment {
             let job = self.jobs.grant(

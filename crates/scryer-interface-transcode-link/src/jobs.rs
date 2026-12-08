@@ -50,12 +50,12 @@ use scryer_transcode_link::messages::{
     CrcAnswer, CrcQuery, JobRefusal, PassEnd, PassReport, Push, SourceMode, UploadFinish,
 };
 use scryer_transcode_link::{ErrorKind, LinkError, crc64};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, mpsc};
 use tracing::{debug, warn};
 
 use crate::convert;
 use crate::crc::Crc64;
-use crate::registry::Registry;
+use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
 
 /// Most file reads and writes the link runs at once.
 pub const IO_PERMITS: usize = 8;
@@ -175,11 +175,15 @@ struct Served {
     created: HashSet<PathBuf>,
     /// Pieces renamed into place, so a finish sent again is answered alike.
     committed: HashMap<Target, TranscodePiece>,
+    /// The grant that last gave the job, in the order grants were made.
+    granted: u64,
 }
 
 #[derive(Default)]
 struct Inner {
     jobs: HashMap<String, Served>,
+    /// How many grants have been made.
+    grants: u64,
     /// Workers whose run is settled at their next status.
     settle: HashSet<String>,
 }
@@ -401,11 +405,14 @@ impl LinkJobs {
         );
         let replaced = {
             let mut inner = self.lock();
-            let keep = inner
+            inner.grants += 1;
+            let granted = inner.grants;
+            let kept = inner
                 .jobs
-                .get(job_id)
-                .is_some_and(|served| served.worker == worker_id && served.handle == handle);
-            if keep {
+                .get_mut(job_id)
+                .filter(|served| served.worker == worker_id && served.handle == handle);
+            if let Some(served) = kept {
+                served.granted = granted;
                 None
             } else {
                 inner.jobs.insert(
@@ -419,6 +426,7 @@ impl LinkJobs {
                         parts: HashMap::new(),
                         created: HashSet::new(),
                         committed: HashMap::new(),
+                        granted,
                     },
                 )
             }
@@ -483,6 +491,43 @@ impl LinkJobs {
     /// Jobs the worker holds a lease on.
     pub fn leased_jobs(&self, worker_id: &str) -> Vec<String> {
         self.leases.jobs(worker_id)
+    }
+
+    /// Open a worker's control stream up to the jobs it keeps. Its pushes
+    /// go to the returned receiver before `held` reads what the worker
+    /// holds, so a job given meanwhile waits there to be sent after the
+    /// opening. Leases the worker holds that `held` does not name end,
+    /// except those granted after the read began.
+    pub async fn open_control<T, E>(
+        &self,
+        id: ConnectionId,
+        worker_id: &str,
+        held: impl Future<Output = Result<Option<T>, E>>,
+        job_of: impl Fn(&T) -> &str,
+    ) -> Result<(Option<T>, mpsc::Receiver<Push>), E> {
+        let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
+        self.registry.set_control(id, sender);
+        let before = self.lock().grants;
+        let held = held.await?;
+        let kept = held.as_ref().map(&job_of);
+        let ended: Vec<String> = {
+            let inner = self.lock();
+            self.leases
+                .jobs(worker_id)
+                .into_iter()
+                .filter(|job| Some(job.as_str()) != kept)
+                .filter(|job| {
+                    inner
+                        .jobs
+                        .get(job)
+                        .is_none_or(|served| served.granted <= before)
+                })
+                .collect()
+        };
+        for job in ended {
+            self.end(worker_id, &job);
+        }
+        Ok((held, pushes))
     }
 
     /// Settle the worker's run at its next status.
