@@ -489,7 +489,8 @@ impl LinkJobs {
     }
 
     /// Jobs the worker holds a lease on.
-    pub fn leased_jobs(&self, worker_id: &str) -> Vec<String> {
+    #[cfg(test)]
+    pub(crate) fn leased_jobs(&self, worker_id: &str) -> Vec<String> {
         self.leases.jobs(worker_id)
     }
 
