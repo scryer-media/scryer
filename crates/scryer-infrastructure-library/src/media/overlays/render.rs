@@ -23,10 +23,9 @@ use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 
 use super::template;
 use crate::media::images::encode_policy::{
-    COLLECTION_LOGO_PNG_COMPRESSION, COUNTDOWN_LAYER_PNG_COMPRESSION, OVERLAY_MASTER_AVIF_QUALITY,
-    OVERLAY_MASTER_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED, PUSHED_PNG_COMPRESSION,
-    PUSHED_WEBP_CHROMA, PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA,
-    TEMPLATE_PREVIEW_WEBP_QUALITY,
+    COLLECTION_LOGO_PNG_COMPRESSION, OVERLAY_MASTER_AVIF_QUALITY, OVERLAY_MASTER_AVIF_SPEED,
+    POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED, PUSHED_PNG_COMPRESSION, PUSHED_WEBP_CHROMA,
+    PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA, TEMPLATE_PREVIEW_WEBP_QUALITY,
 };
 use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::sniff::{ImageFormat, sniff};
@@ -140,25 +139,11 @@ impl OverlayRenderer {
     }
 
     /// The overlay drawn onto the original at the original's own size, as
-    /// straight RGBA. The original is decoded the way the artwork pipeline
-    /// decodes it, straight into the canvas the template is drawn on; that
-    /// canvas becomes the result without a copy. Only the template is
-    /// drawn: the overlays Scryer keeps never carry a countdown.
+    /// straight RGBA, with `countdown_svg` on top when the values carry a
+    /// date the template does not show itself. The original is decoded the
+    /// way the artwork pipeline decodes it, straight into the canvas the
+    /// template is drawn on; that canvas becomes the result without a copy.
     pub fn compose(
-        &self,
-        original: &[u8],
-        template_svg: &str,
-        values: &BTreeMap<&'static str, String>,
-    ) -> AppResult<Rgba8> {
-        let mut canvas = Canvas::decode(original)?;
-        self.render_layer(&mut canvas.pixmap, template_svg, values)?;
-        canvas.into_image()
-    }
-
-    /// [`Self::compose`] with `countdown_svg` drawn on top when the values
-    /// carry a date the template does not show itself.
-    #[cfg(test)]
-    pub(crate) fn compose_with_countdown(
         &self,
         original: &[u8],
         template_svg: &str,
@@ -172,9 +157,9 @@ impl OverlayRenderer {
 
     /// The copies the UI serves: AVIF at the poster pipeline's speed and
     /// quality, at full size and at the title poster's variant widths. The
-    /// output hash identifies the composite's pixels.
+    /// output hash identifies the composite's pixels, countdown included.
     /// With `keep_push_base`, the composite is also returned fitted for
-    /// pushing when a pushed copy can be drawn from it.
+    /// pushing: the pushed copy is the same image.
     ///
     /// The composite is the only full-size buffer: each smaller copy is
     /// encoded from a small buffer shrunk out of it, then the full-size copy
@@ -184,15 +169,13 @@ impl OverlayRenderer {
         &self,
         original: &[u8],
         template_svg: &str,
+        countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
         keep_push_base: bool,
     ) -> AppResult<PosterOverlayRendered> {
-        let composed = self.compose(original, template_svg, values)?;
+        let composed = self.compose(original, template_svg, countdown_svg, values)?;
         let output_hash =
             output_digest_of_pixels(composed.width(), composed.height(), composed.as_bytes());
-        // A template that draws the lifecycle fields itself draws them
-        // differently on the pushed copy, so that copy starts over.
-        let keeps_push_base = keep_push_base && !template::uses_lifecycle_fields(template_svg);
         let encode_variants = |composed: Cow<'_, Rgba8>| -> AppResult<_> {
             let specs: Vec<TitleImageVariantSpec> = PosterOverlayVariant::ALL
                 .into_iter()
@@ -215,7 +198,7 @@ impl OverlayRenderer {
         };
         // Without a push base the full-size encode takes the composite over
         // and frees it once read.
-        let (variants, push_base) = if keeps_push_base {
+        let (variants, push_base) = if keep_push_base {
             let variants = encode_variants(Cow::Borrowed(&composed))?;
             (variants, Some(push_pixels(fitted_for_push(composed)?)))
         } else {
@@ -229,10 +212,10 @@ impl OverlayRenderer {
     }
 
     /// A title poster to push, fitted within the portrait push bounds
-    /// without enlarging it. From the original, the template is drawn at
-    /// the source's own size; `countdown_svg`, when the template does not
-    /// draw the lifecycle fields itself, is drawn after fitting, so a copy
-    /// made from the overlay Scryer serves is the same image.
+    /// without enlarging it. From the original, it is drawn as
+    /// [`Self::compose`] draws the overlay Scryer serves, countdown
+    /// included, then fitted; that overlay, already fitted, is pushed as it
+    /// is. Either way the pushed copy is the image Scryer shows.
     pub fn compose_push(
         &self,
         source: PushComposeSource,
@@ -240,59 +223,13 @@ impl OverlayRenderer {
         countdown_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<PushPixels> {
-        let base = match source {
-            PushComposeSource::Original(original) => {
-                let mut canvas = Canvas::decode(&original)?;
-                self.render_layer(&mut canvas.pixmap, template_svg, values)?;
-                fitted_for_push(canvas.into_image()?)?
-            }
-            // Undated, the overlay is the copy: nothing to draw, nothing to copy.
-            PushComposeSource::Overlay(pixels) if !dates_on_top(template_svg, values) => {
-                return Ok(pixels);
-            }
-            PushComposeSource::Overlay(pixels) => owned_image(pixels)?,
-        };
-        if !dates_on_top(template_svg, values) {
-            return Ok(push_pixels(base));
+        match source {
+            PushComposeSource::Original(original) => Ok(push_pixels(fitted_for_push(
+                self.compose(&original, template_svg, countdown_svg, values)?,
+            )?)),
+            // The overlay is the copy: nothing to draw, nothing to copy.
+            PushComposeSource::Overlay(pixels) => Ok(pixels),
         }
-        let mut canvas = Canvas::from_image(base)?;
-        self.render_layer(&mut canvas.pixmap, countdown_svg, values)?;
-        Ok(push_pixels(canvas.into_image()?))
-    }
-
-    /// A dated title poster as Scryer shows it: the copy
-    /// [`Self::compose_push`] makes from the original, made `width` wide
-    /// when that is smaller, as lossy WebP. It is the pushed poster, only
-    /// smaller. A request waits on it, and AVIF is encoded only on the
-    /// artwork pool, behind a library's worth of renders, so it is never
-    /// AVIF.
-    pub fn render_dated_poster(
-        &self,
-        original: Vec<u8>,
-        template_svg: &str,
-        countdown_svg: &str,
-        values: &BTreeMap<&'static str, String>,
-        width: Option<u32>,
-    ) -> AppResult<(Vec<u8>, &'static str)> {
-        let pushed = owned_image(self.compose_push(
-            PushComposeSource::Original(original),
-            template_svg,
-            countdown_svg,
-            values,
-        )?)?;
-        let image = match width {
-            Some(width) if width < pushed.width() => {
-                let height = u64::from(pushed.height()) * u64::from(width)
-                    / u64::from(pushed.width().max(1));
-                let height = u32::try_from(height.max(1)).unwrap_or(1);
-                resized(pushed, width, height)?
-            }
-            _ => pushed,
-        };
-        Ok((
-            encode_image(image.view(), PushImageFormat::Webp, None)?,
-            PushImageFormat::Webp.content_type(),
-        ))
     }
 
     /// A title's master as the plain poster a server gets back: fitted
@@ -384,23 +321,6 @@ fn dates_on_top(template_svg: &str, values: &BTreeMap<&'static str, String>) -> 
     is_dated(values) && !template::uses_lifecycle_fields(template_svg)
 }
 
-/// The largest size of `width` x `height`'s shape that fits `bounds`. A
-/// template is placed by its viewBox, so it draws the same at any size of
-/// one shape; this one is the push size of the largest image of it.
-fn filling_bounds(width: u32, height: u32, bounds: (u32, u32)) -> (u32, u32) {
-    let (width, height) = (u64::from(width.max(1)), u64::from(height.max(1)));
-    let (max_width, max_height) = (u64::from(bounds.0), u64::from(bounds.1));
-    let (out_width, out_height) = if max_width * height <= max_height * width {
-        (max_width, (height * max_width / width).max(1))
-    } else {
-        ((width * max_height / height).max(1), max_height)
-    };
-    (
-        u32::try_from(out_width).unwrap_or(bounds.0),
-        u32::try_from(out_height).unwrap_or(bounds.1),
-    )
-}
-
 /// The pixmap's premultiplied pixels as straight RGBA.
 fn demultiplied(pixmap: &tiny_skia::Pixmap) -> AppResult<Rgba8> {
     let rgba = pixmap
@@ -412,12 +332,6 @@ fn demultiplied(pixmap: &tiny_skia::Pixmap) -> AppResult<Rgba8> {
         })
         .collect();
     Rgba8::from_vec(pixmap.width(), pixmap.height(), rgba).ok_or_else(wrong_size)
-}
-
-/// A PNG made for serving on request, not for keeping: fast compression.
-fn encode_png_fast(image: &Rgba8) -> AppResult<Vec<u8>> {
-    encode_png_with(image.view(), COUNTDOWN_LAYER_PNG_COMPRESSION, None)
-        .map_err(|error| AppError::Repository(format!("failed to encode countdown: {error}")))
 }
 
 /// `image` fitted within the portrait push bounds, never enlarged.
@@ -506,12 +420,6 @@ pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
         OVERLAY_MASTER_AVIF_SPEED,
         OVERLAY_MASTER_AVIF_QUALITY,
     )
-}
-
-/// The pixels to draw on, copied only when someone else still holds them.
-fn owned_image(pixels: PushPixels) -> AppResult<Rgba8> {
-    let rgba = Arc::try_unwrap(pixels.rgba).unwrap_or_else(|shared| shared.as_ref().clone());
-    Rgba8::from_vec(pixels.width, pixels.height, rgba).ok_or_else(wrong_size)
 }
 
 fn pixel_view(pixels: &PushPixels) -> AppResult<Rgba8View<'_>> {
@@ -762,25 +670,6 @@ impl OverlayRenderer {
         let (_, image) = pixels::load(still)?;
         let image = filled(&image, EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)?;
         encode_preview(image.view())
-    }
-
-    /// `countdown_svg`, the countdown a badge of `shape` gets, alone on a
-    /// transparent PNG of the shape's push size for an image of `width` x
-    /// `height`. Laid over that image scaled to the same box, it is the
-    /// badge a server is sent.
-    pub fn render_countdown_layer(
-        &self,
-        shape: PushShape,
-        width: u32,
-        height: u32,
-        countdown_svg: &str,
-        values: &BTreeMap<&'static str, String>,
-    ) -> AppResult<Vec<u8>> {
-        let (width, height) = filling_bounds(width, height, shape.bounds());
-        let mut pixmap = tiny_skia::Pixmap::new(width, height)
-            .ok_or_else(|| AppError::Validation("countdown has invalid dimensions".into()))?;
-        self.render_layer(&mut pixmap, countdown_svg, values)?;
-        encode_png_fast(&demultiplied(&pixmap)?)
     }
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x
@@ -1431,7 +1320,7 @@ mod stage_measure {
             ),
         );
         let composed = renderer
-            .compose(&master, BUILTIN_TEMPLATE, &values)
+            .compose(&master, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, &values)
             .unwrap();
         row(
             "output digest of pixels (BLAKE3)",
@@ -1446,7 +1335,7 @@ mod stage_measure {
                 || (),
                 |()| {
                     renderer
-                        .compose(&master, BUILTIN_TEMPLATE, &values)
+                        .compose(&master, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, &values)
                         .unwrap()
                 },
             ),

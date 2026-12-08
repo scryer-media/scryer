@@ -1910,6 +1910,7 @@ export function SettingsQualityProfilesSection({
             </section>
             {editorMode === "edit" ? (
               <QualityProfileTranscodingPanel
+                key={qualityProfileDraft.id}
                 qualityProfileId={qualityProfileDraft.id}
                 className={`${QUALITY_PANEL_CLASS} ${QUALITY_PANEL_BODY_CLASS}`}
               />

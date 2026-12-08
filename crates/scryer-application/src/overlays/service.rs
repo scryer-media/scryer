@@ -8,8 +8,8 @@ use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaFacet, MediaServerProvider, User};
 
 use super::fields::{
-    OverlayCountdown, OverlayFields, OverlaySampleValues, countdown_version, input_hash,
-    push_change_key, source_digest, template_digest, template_version,
+    OverlayCountdown, OverlayFields, OverlaySampleValues, change_key_countdown, countdown_version,
+    input_hash, push_change_key, source_digest, template_digest, template_version,
 };
 use super::item_artwork::ItemBadgeCounts;
 use super::item_badges::{ItemBadgePassCounts, ItemBadges};
@@ -114,8 +114,11 @@ pub struct AppPosterOverlayServices {
     /// skip the episode master lookup on installs that keep none. Starts
     /// `true` for the same reason.
     pub(super) any_episodes_enabled: Arc<AtomicBool>,
-    /// Dated posters drawn for the image route, kept a while.
-    pub(super) dated_posters: super::dated::DatedPosterCache,
+    /// Whether a title of a library with overlays off may hold a countdown
+    /// copy. Lets the image route look one up when no library has overlays
+    /// on. Starts `true` for the same reason; set again as soon as a pass
+    /// saves one.
+    pub(super) any_countdown_copies: Arc<CountdownCopies>,
     /// The countdown template last resolved from the overlay settings.
     pub(super) countdown_templates: Arc<super::dated::CountdownTemplates>,
     /// Orders overlay file work against housekeeping purges.
@@ -184,7 +187,7 @@ impl AppPosterOverlayServices {
             push_targets: Arc::new(Mutex::new(None)),
             any_library_enabled: Arc::new(AtomicBool::new(true)),
             any_episodes_enabled: Arc::new(AtomicBool::new(true)),
-            dated_posters: Arc::default(),
+            any_countdown_copies: Arc::new(CountdownCopies::default()),
             countdown_templates: Arc::default(),
             purge_gate: PurgeGate::default(),
             episode_masters: None,
@@ -243,15 +246,29 @@ impl AppPosterOverlayServices {
         }
     }
 
-    /// Re-read whether any library has overlays or the episode switch on.
+    /// Re-read whether any library has overlays or the episode switch on,
+    /// and whether any title carries a countdown alone.
     pub async fn refresh_enabled_flag(&self) -> AppResult<()> {
         let libraries = self.repository.list_library_configs().await?;
         let any = libraries.iter().any(|library| library.enabled);
         let any_episodes = libraries.iter().any(|library| library.episodes_enabled);
+        let read = self.any_countdown_copies.begin_read();
+        let any_countdown = !self
+            .repository
+            .list_countdown_only_title_ids(None, None, 1)
+            .await?
+            .is_empty();
         self.any_library_enabled.store(any, Ordering::Relaxed);
         self.any_episodes_enabled
             .store(any_episodes, Ordering::Relaxed);
+        self.any_countdown_copies.finish_read(read, any_countdown);
         Ok(())
+    }
+
+    /// Whether the image route may find an overlay or countdown copy of a
+    /// title poster.
+    pub(super) fn may_serve_title_copies(&self) -> bool {
+        self.any_library_enabled.load(Ordering::Relaxed) || self.any_countdown_copies.may_exist()
     }
 
     /// Ask the worker for a library-wide pass.
@@ -350,7 +367,7 @@ impl AppPosterOverlayServices {
         variant: &str,
         answer_current: impl FnOnce(&str) -> Option<A> + Send,
     ) -> AppResult<PosterOverlayImageRead<A>> {
-        if !self.any_library_enabled.load(Ordering::Relaxed) {
+        if !self.may_serve_title_copies() {
             return Ok(PosterOverlayImageRead::Original);
         }
         let Some(variant) = PosterOverlayVariant::from_route(variant) else {
@@ -393,11 +410,12 @@ impl AppPosterOverlayServices {
     }
 
     /// The titles of one library a day's rollover moves on, page by page,
-    /// as `pass` says. Scryer's own copies carry no countdown, so only the
-    /// titles a countdown concerns are visited, never every title: the dated
-    /// ones, and the ones whose pushed copy, countdown-only state or season
-    /// and episode badges still show one. Otherwise nothing is restored or
-    /// unpresented: a [`Self::reconcile_in`] does that.
+    /// as `pass` says. Only the titles a countdown concerns are visited,
+    /// never every title: the dated ones, and the ones whose served copies,
+    /// pushed copy, countdown-only state or season and episode badges still
+    /// show one, and the ones with an episode overlay that still shows one.
+    /// Otherwise nothing is restored or unpresented: a
+    /// [`Self::reconcile_in`] does that.
     pub async fn process_library_titles(
         &self,
         library_id: &str,
@@ -421,6 +439,10 @@ impl AppPosterOverlayServices {
             let mut summary = self
                 .process_without_overlays(Some(library_id), pass)
                 .await?;
+            summary.merge(
+                self.process_countdown_episodes(library_id, &mut HashSet::new(), pass)
+                    .await?,
+            );
             summary
                 .items
                 .merge(self.restore_item_badges(pass, Some(library_id)).await);
@@ -432,6 +454,27 @@ impl AppPosterOverlayServices {
         // Titles whose countdown went away keep showing it until visited.
         // Each is visited once, and the dated ones were visited above.
         let mut visited = HashSet::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_countdown_served_title_ids(
+                    library_id,
+                    after.as_deref(),
+                    OVERLAY_PASS_PAGE,
+                    &pass.excluded_facets,
+                )
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            summary.merge(self.process_undated(page, &mut visited, pass).await?);
+        }
+        summary.merge(
+            self.process_countdown_episodes(library_id, &mut visited, pass)
+                .await?,
+        );
         let mut after: Option<String> = None;
         loop {
             let page = self
@@ -522,6 +565,38 @@ impl AppPosterOverlayServices {
         Ok(self.process_page(&undated, pass, false).await.0)
     }
 
+    /// The undated titles of `library_id` with an episode overlay that still
+    /// shows a countdown, page by page, each once: the countdown comes off.
+    async fn process_countdown_episodes(
+        &self,
+        library_id: &str,
+        visited: &mut HashSet<String>,
+        pass: &OverlayPass,
+    ) -> AppResult<PosterOverlayPassSummary> {
+        let mut summary = PosterOverlayPassSummary::default();
+        if self.episode_masters.is_none() {
+            return Ok(summary);
+        }
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_countdown_episode_title_ids(
+                    library_id,
+                    after.as_deref(),
+                    OVERLAY_PASS_PAGE,
+                    &pass.excluded_facets,
+                )
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            summary.merge(self.process_undated(page, visited, pass).await?);
+        }
+        Ok(summary)
+    }
+
     /// Titles of libraries with overlays off that a deletion countdown
     /// concerns, of `library_id` alone when given: the countdown is drawn on
     /// the dated ones and comes off the ones whose date went away. Driven
@@ -594,7 +669,7 @@ impl AppPosterOverlayServices {
         PosterOverlayPassSummary,
         Vec<(String, PosterOverlayOutcome)>,
     ) {
-        let _file_work = self.purge_gate.file_work().await;
+        let file_work = self.purge_gate.file_work().await;
         let mut summary = PosterOverlayPassSummary::default();
         let excluded_facets = pass.excluded_facets.as_slice();
         let page = match self.read_page(title_ids, pass).await {
@@ -636,6 +711,7 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior,
                 template_svg,
+                countdown,
                 &countdown_key,
                 excluded_facets,
                 keep_push_base,
@@ -648,6 +724,7 @@ impl AppPosterOverlayServices {
         let mut presented = Vec::new();
         let mut current = Vec::new();
         let mut retired = Vec::new();
+        let mut retired_copies = Vec::new();
         let mut held_bases = 0;
         let mut outcomes = Vec::with_capacity(title_ids.len());
         let mut last_flush = std::time::Instant::now();
@@ -666,8 +743,13 @@ impl AppPosterOverlayServices {
             if work.retired {
                 retired.push(work.title_id.clone());
             }
-            if let Some(state) = work.save {
-                saves.push(state);
+            match (work.retired_copy, work.save) {
+                // Saved only once the poster URL no longer names the copy.
+                (Some(version), Some(state)) => {
+                    retired_copies.push((work.title_id.clone(), version, state));
+                }
+                (_, Some(state)) => saves.push(state),
+                (_, None) => {}
             }
             if let Some(version) = work.presented {
                 presented.push((work.title_id.clone(), version));
@@ -692,12 +774,21 @@ impl AppPosterOverlayServices {
                     summary.failed += pending;
                     return (summary, outcomes);
                 }
+                self.any_countdown_copies.note_saved(&saves);
                 saves.clear();
                 presented.clear();
                 last_flush = std::time::Instant::now();
             }
         }
         drop(works);
+        // A retired countdown copy: its poster URL goes back first, then its
+        // row stops recording the copy, then the files go. Until the row is
+        // saved it still names the copy, so a failure or stop in between
+        // leaves a title that points at a copy still on disk, and the next
+        // pass retires it again.
+        let retired_copies = self
+            .unpresent_retired_copies(retired_copies, &mut saves, &mut retired)
+            .await;
         if (!saves.is_empty() || !presented.is_empty())
             && let Err(error) = self.repository.save_states(&saves, &presented).await
         {
@@ -705,6 +796,10 @@ impl AppPosterOverlayServices {
             tracing::warn!(%error, "could not record poster overlay renders");
             summary.failed += saves.len().max(presented.len());
             return (summary, outcomes);
+        }
+        self.any_countdown_copies.note_saved(&saves);
+        for title_id in &retired_copies {
+            self.remove_rendered_copies(title_id).await;
         }
         if !retired.is_empty() {
             summary.push.merge(self.restore_titles(&retired).await);
@@ -724,6 +819,23 @@ impl AppPosterOverlayServices {
             })
             .collect::<Vec<_>>();
         summary.push.merge(self.push_page(&titles).await);
+        // The episode overlays of the titles a countdown concerns, before
+        // their badges: a library-wide pass leaves them to the master loop.
+        if !track && let Some(files) = self.episode_masters.clone() {
+            let context = super::EpisodeMasterContext::of(pass);
+            if let Err(error) = self
+                .render_episode_overlays(
+                    &files,
+                    title_ids,
+                    &context,
+                    page.dates.as_deref().map(Vec::as_slice),
+                    Some(&file_work),
+                )
+                .await
+            {
+                tracing::warn!(%error, "could not draw the episode overlays of a page");
+            }
+        }
         summary.items.merge(
             self.item_badge_page(
                 title_ids,
@@ -799,6 +911,7 @@ impl AppPosterOverlayServices {
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
+        countdown_svg: &Arc<str>,
         countdown_key: &str,
         excluded_facets: &[String],
         keep_push_base: bool,
@@ -809,6 +922,7 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior.clone(),
                 template_svg,
+                countdown_svg,
                 countdown_key,
                 excluded_facets,
                 keep_push_base,
@@ -846,6 +960,7 @@ impl AppPosterOverlayServices {
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
+        countdown_svg: &Arc<str>,
         countdown_key: &str,
         excluded_facets: &[String],
         keep_push_base: bool,
@@ -865,17 +980,29 @@ impl AppPosterOverlayServices {
         if facet_excluded {
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
         }
-        // With overlays off a dated title is pushed with its countdown alone
-        // and Scryer keeps serving its stored poster; nothing is pushed once
-        // it has no date.
+        // With overlays off a dated title is drawn with its countdown alone,
+        // the copy Scryer serves as well as the pushed one. Once it has no
+        // date it goes back to its stored poster: its copy is no longer
+        // served and is removed, and nothing is pushed.
         let countdown_only = !inputs.overlay_enabled;
         if countdown_only && inputs.countdown.is_none() {
             return Ok(match prior.filter(|state| state.countdown_only) {
                 Some(mut state) => {
                     state.countdown_only = false;
+                    let retired_copy = state
+                        .output_hash
+                        .take()
+                        .map(|output_hash| presented_version(&output_hash).to_string());
+                    if retired_copy.is_some() {
+                        state.input_hash = None;
+                        state.template_version = None;
+                        state.fields_json = None;
+                        state.rendered_at = None;
+                    }
                     TitleWork {
                         save: Some(state),
                         retired: true,
+                        retired_copy,
                         ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
                     }
                 }
@@ -896,30 +1023,27 @@ impl AppPosterOverlayServices {
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
         let fields = inputs.fields();
-        // Scryer's own copies never carry the countdown: the web client
-        // draws it. Only the pushed copy's change key follows the day.
+        // Scryer's own copies are the pushed copy's twins: drawn from the same
+        // values, the countdown included, and keyed alike, so a new day or a
+        // date that comes or goes draws them again.
         let served_fields = fields.without_countdown();
         let same_source = state.source_identity.as_deref() == Some(source_identity.as_str());
 
         // The stored original is trusted while the upstream artwork is the
         // one it came from, so an unchanged title reads no file.
         if same_source && let Some(original_hash) = state.original_hash.clone() {
-            let served = input_hash(&original_hash, &version, &served_fields);
-            if countdown_only {
+            let push_key = push_change_key(
+                &input_hash(&original_hash, &version, &served_fields),
+                inputs.countdown,
+                countdown_key,
+            );
+            if state.output_hash.is_some() && state.input_hash.as_deref() == Some(push_key.as_str())
+            {
                 let cleared = state.last_error.take().is_some();
                 let save = (cleared || flag_changed).then_some(state);
                 return Ok(TitleWork {
                     save,
-                    push_key: Some(push_change_key(&served, inputs.countdown, countdown_key)),
-                    ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
-                });
-            }
-            if state.output_hash.is_some() && state.input_hash.as_deref() == Some(served.as_str()) {
-                let cleared = state.last_error.take().is_some();
-                let save = (cleared || flag_changed).then_some(state);
-                return Ok(TitleWork {
-                    save,
-                    push_key: Some(push_change_key(&served, inputs.countdown, countdown_key)),
+                    push_key: Some(push_key),
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
                 });
             }
@@ -954,19 +1078,12 @@ impl AppPosterOverlayServices {
         };
         let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
-        let served = input_hash(&original_hash, &version, &served_fields);
-        let push_key = push_change_key(&served, inputs.countdown, countdown_key);
-        if countdown_only {
-            // Nothing is drawn for Scryer: the row records the original the
-            // pushed copy is drawn from.
-            state.last_error = None;
-            return Ok(TitleWork {
-                save: Some(state),
-                push_key: Some(push_key),
-                ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
-            });
-        }
-        if state.output_hash.is_some() && state.input_hash.as_deref() == Some(served.as_str()) {
+        let push_key = push_change_key(
+            &input_hash(&original_hash, &version, &served_fields),
+            inputs.countdown,
+            countdown_key,
+        );
+        if state.output_hash.is_some() && state.input_hash.as_deref() == Some(push_key.as_str()) {
             state.last_error = None;
             return Ok(TitleWork {
                 save: Some(state),
@@ -975,12 +1092,13 @@ impl AppPosterOverlayServices {
             });
         }
 
-        let values = served_fields.template_values();
+        let values = fields.template_values();
         let fields_json = serde_json::to_string(&values).ok();
         let mut rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,
                 template_svg: template_svg.to_string(),
+                countdown_svg: countdown_svg.clone(),
                 values,
                 keep_push_base,
             })
@@ -989,7 +1107,7 @@ impl AppPosterOverlayServices {
             .write_outputs(title_id, std::mem::take(&mut rendered.variants))
             .await?;
 
-        state.input_hash = Some(served);
+        state.input_hash = Some(push_key.clone());
         state.output_hash = Some(rendered.output_hash.clone());
         state.template_version = Some(version);
         state.fields_json = fields_json;
@@ -1275,8 +1393,11 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().map(|state| state.title_id.clone()) else {
                 break;
             };
+            // A countdown copy of a library already off stays: it is what
+            // its media servers are shown.
             let presented = page
                 .iter()
+                .filter(|state| !serves_countdown_alone(state))
                 .filter_map(|state| {
                     let output_hash = state.output_hash.as_deref()?;
                     Some((
@@ -1290,7 +1411,10 @@ impl AppPosterOverlayServices {
                 .await?;
             reverted += page
                 .iter()
-                .filter(|state| !state.countdown_only || state.output_hash.is_some())
+                .filter(|state| {
+                    !serves_countdown_alone(state)
+                        && (!state.countdown_only || state.output_hash.is_some())
+                })
                 .count();
             after = Some(last);
         }
@@ -1372,11 +1496,59 @@ impl AppPosterOverlayServices {
         title_id: &str,
         with_master: bool,
     ) {
-        if let Err(error) = self.engine.remove_outputs(title_id).await {
-            tracing::warn!(%error, title_id, "could not remove rendered poster copies");
-        }
+        self.remove_rendered_copies(title_id).await;
         if with_master && let Err(error) = self.engine.remove_master(title_id).await {
             tracing::warn!(%error, title_id, "could not remove a poster master");
+        }
+    }
+
+    /// The countdown copies of titles in libraries with overlays off whose
+    /// date went away: their poster URLs go back to the plain poster in one
+    /// write, and only then are their rows queued in `saves`. Returns the
+    /// titles whose copies may go once those rows are saved. When the URLs
+    /// cannot be put back, the rows, the copies and the server's copy stay
+    /// as they are (the titles leave `retired`), and the next pass tries
+    /// again.
+    async fn unpresent_retired_copies(
+        &self,
+        retired_copies: Vec<(String, String, PosterOverlayState)>,
+        saves: &mut Vec<PosterOverlayState>,
+        retired: &mut Vec<String>,
+    ) -> Vec<String> {
+        if retired_copies.is_empty() {
+            return Vec::new();
+        }
+        let versions = retired_copies
+            .iter()
+            .map(|(title_id, version, _)| (title_id.clone(), version.clone()))
+            .collect::<Vec<_>>();
+        if let Err(error) = self
+            .repository
+            .restore_presented_poster_versions(&versions)
+            .await
+        {
+            tracing::warn!(%error, "could not put plain posters back after a countdown");
+            let kept = versions
+                .iter()
+                .map(|(title_id, _)| title_id.as_str())
+                .collect::<HashSet<_>>();
+            retired.retain(|title_id| !kept.contains(title_id.as_str()));
+            return Vec::new();
+        }
+        retired_copies
+            .into_iter()
+            .map(|(title_id, _, state)| {
+                saves.push(state);
+                title_id
+            })
+            .collect()
+    }
+
+    /// Remove the copies drawn for Scryer of `title_id`: only the names the
+    /// engine builds in its own output folder.
+    async fn remove_rendered_copies(&self, title_id: &str) {
+        if let Err(error) = self.engine.remove_outputs(title_id).await {
+            tracing::warn!(%error, title_id, "could not remove rendered poster copies");
         }
     }
 }
@@ -1428,6 +1600,10 @@ struct TitleWork {
     rerendered: bool,
     /// The title's countdown came off in a library with overlays off.
     retired: bool,
+    /// The presented version of the countdown copy a retired title was
+    /// served: its poster URL goes back to the plain poster, then the copy
+    /// is removed.
+    retired_copy: Option<String>,
 }
 
 impl TitleWork {
@@ -1441,6 +1617,7 @@ impl TitleWork {
             push_base: None,
             rerendered: false,
             retired: false,
+            retired_copy: None,
         }
     }
 }
@@ -1986,6 +2163,7 @@ impl AppUseCase {
         }
         let before = overlays.repository.get_settings().await?;
         let shown_before = before.show_deletion_dates;
+        let countdown_before = (before.countdown_template_id.clone(), before.countdown_style);
         let countdown_template_id = match countdown_template_id {
             Some(Some(id)) => {
                 let id = id.trim().to_string();
@@ -2014,7 +2192,17 @@ impl AppUseCase {
         };
         overlays.repository.save_settings(&settings).await?;
         overlays.forget_countdown_template();
-        if settings.show_deletion_dates != shown_before {
+        // A new countdown changes the key of every dated copy, so the dated
+        // titles are visited again while dates are shown; undated copies
+        // keep their keys and are left alone.
+        let countdown_changed = countdown_before
+            != (
+                settings.countdown_template_id.clone(),
+                settings.countdown_style,
+            );
+        if settings.show_deletion_dates != shown_before
+            || (settings.show_deletion_dates && countdown_changed)
+        {
             self.announce_every_lifecycle_deletion_date_changed(actor)
                 .await;
         }
@@ -2295,7 +2483,7 @@ impl AppUseCase {
             return Ok(PosterOverlayImageRead::Original);
         };
         // Installs without overlays never pay for the token lookup.
-        let posters = overlays.any_library_enabled.load(Ordering::Relaxed);
+        let posters = overlays.may_serve_title_copies();
         let episodes = overlays.episode_masters.is_some()
             && overlays.any_episodes_enabled.load(Ordering::Relaxed);
         if !posters && !episodes {
@@ -2389,6 +2577,64 @@ fn sample_ratings() -> Vec<crate::TitleExternalRating> {
         url: String::new(),
     })
     .collect()
+}
+
+/// Whether a countdown copy may exist, for the image route. A pass notes
+/// each one it saves; a refresh from the store lowers the flag only when no
+/// copy was noted while it read, so a copy saved during the read keeps it
+/// raised.
+pub(super) struct CountdownCopies {
+    may_exist: AtomicBool,
+    noted: std::sync::atomic::AtomicU64,
+}
+
+impl Default for CountdownCopies {
+    fn default() -> Self {
+        Self {
+            may_exist: AtomicBool::new(true),
+            noted: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+}
+
+impl CountdownCopies {
+    pub(super) fn may_exist(&self) -> bool {
+        self.may_exist.load(Ordering::SeqCst)
+    }
+
+    /// After `states` are saved: raise the flag if one is a countdown copy.
+    pub(super) fn note_saved(&self, states: &[PosterOverlayState]) {
+        if states.iter().any(serves_countdown_alone) {
+            self.noted.fetch_add(1, Ordering::SeqCst);
+            self.may_exist.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Before the store is read: the mark [`Self::finish_read`] compares.
+    pub(super) fn begin_read(&self) -> u64 {
+        self.noted.load(Ordering::SeqCst)
+    }
+
+    /// Set the flag from the store's answer, keeping it raised when a copy
+    /// was noted since `mark`.
+    pub(super) fn finish_read(&self, mark: u64, found: bool) {
+        self.may_exist.store(found, Ordering::SeqCst);
+        if !found && self.noted.load(Ordering::SeqCst) != mark {
+            self.may_exist.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Whether a title's stored copy is the countdown drawn alone for a library
+/// whose overlays are off: the copy its media servers are shown.
+fn serves_countdown_alone(state: &PosterOverlayState) -> bool {
+    state.countdown_only
+        && state.output_hash.is_some()
+        && state
+            .input_hash
+            .as_deref()
+            .and_then(change_key_countdown)
+            .is_some()
 }
 
 pub(crate) fn presented_version(output_hash: &str) -> &str {

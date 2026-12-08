@@ -366,12 +366,6 @@ impl AppPosterOverlayServices {
         Ok(targets)
     }
 
-    /// Whether any connection is pushed to: the targets of title posters and
-    /// of season and episode badges alike.
-    pub(crate) async fn has_push_targets(&self) -> AppResult<bool> {
-        Ok(!self.push_targets().await?.is_empty())
-    }
-
     async fn read_push_targets(&self) -> AppResult<Vec<PushConnection>> {
         let Some(media_servers) = self.media_servers.as_ref() else {
             return Ok(Vec::new());
@@ -824,11 +818,22 @@ impl AppPosterOverlayServices {
         state: &PosterPushState,
         tag: Option<&str>,
     ) -> AppResult<Shows> {
+        Ok(self.shown(connection, server, state, tag).await?.0)
+    }
+
+    /// [`Self::shows`], with the bytes of another poster when one was read.
+    async fn shown(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        state: &PosterPushState,
+        tag: Option<&str>,
+    ) -> AppResult<(Shows, Option<Vec<u8>>)> {
         if state.pushed_input_hash.is_some()
             && state.pushed_thumb.is_some()
             && tag == state.pushed_thumb.as_deref()
         {
-            return Ok(Shows::Ours { exact: true });
+            return Ok((Shows::Ours { exact: true }, None));
         }
         match self
             .read_poster(connection, server, &state.provider_item_id, tag)
@@ -836,21 +841,48 @@ impl AppPosterOverlayServices {
         {
             ItemArtworkRead::Found(artwork) => Ok(
                 match state.see(&artwork.bytes, self.engine.has_marker(&artwork.bytes)) {
-                    SeenImage::Ours => Shows::Ours {
-                        exact: state.pushed_bytes_hash.as_deref()
-                            == Some(pushed_bytes_digest(&artwork.bytes).as_str()),
-                    },
-                    SeenImage::Original | SeenImage::Other => Shows::Other,
+                    SeenImage::Ours => (
+                        Shows::Ours {
+                            exact: state.pushed_bytes_hash.as_deref()
+                                == Some(pushed_bytes_digest(&artwork.bytes).as_str()),
+                        },
+                        None,
+                    ),
+                    SeenImage::Original | SeenImage::Other => (Shows::Other, Some(artwork.bytes)),
                 },
             ),
-            ItemArtworkRead::Missing => Ok(Shows::Nothing),
+            ItemArtworkRead::Missing => Ok((Shows::Nothing, None)),
             // Scryer's copies are never larger than the server takes back.
-            ItemArtworkRead::TooLarge => Ok(Shows::Other),
+            ItemArtworkRead::TooLarge => Ok((Shows::Other, None)),
             ItemArtworkRead::Unsupported => Err(AppError::validation_refused(
                 reasons::SERVER_POSTER_UNREADABLE,
                 "Scryer cannot read the poster the server shows",
             )),
         }
+    }
+
+    /// Whether `shown`, read from a Plex item after a confirmed upload, is
+    /// the stored source poster exactly as a restore sends it: a restore
+    /// whose unlock failed.
+    async fn shows_restored_master(
+        &self,
+        state: &PosterPushState,
+        shown: &[u8],
+    ) -> AppResult<bool> {
+        let Some(master) = self
+            .engine
+            .read_original(&state.title_id)
+            .await?
+            .filter(|bytes| !self.engine.has_marker(bytes))
+        else {
+            return Ok(false);
+        };
+        for &format in PushServer::Plex.formats_from(state.pushed_format) {
+            if self.engine.encode_original(master.clone(), format).await? == shown {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Bring one item's poster up to date. The poster is read only after a
@@ -908,11 +940,25 @@ impl AppPosterOverlayServices {
         tag: Option<&str>,
         state: &PosterPushState,
     ) -> AppResult<bool> {
-        if !matches!(
-            self.shows(connection, server, state, tag).await?,
-            Shows::Ours { .. }
-        ) {
-            return Ok(false);
+        match self.shown(connection, server, state, tag).await? {
+            (Shows::Ours { .. }, _) => {}
+            // The source poster is back after a confirmed upload: a restore
+            // whose unlock failed. The unlock is finished before the record
+            // goes, so Plex's own metadata refreshes reach the poster again.
+            (Shows::Other, Some(shown))
+                if state.pushed_input_hash.is_some()
+                    && !state.changed_on_server
+                    && matches!(server, Server::Plex(..))
+                    && self.shows_restored_master(state, &shown).await? =>
+            {
+                if let Server::Plex(plex, item) = server {
+                    plex.client
+                        .set_poster_locked(connection, item, false)
+                        .await?;
+                }
+                return Ok(true);
+            }
+            _ => return Ok(false),
         }
         let put_back = match self
             .engine

@@ -534,6 +534,26 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         Ok(Vec::new())
     }
 
+    async fn list_countdown_served_title_ids(
+        &self,
+        _library_id: &str,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_countdown_episode_title_ids(
+        &self,
+        _library_id: &str,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_countdown_pushed_title_ids(
         &self,
         _library_id: &str,
@@ -972,25 +992,6 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         _request: ItemBadgeRenderRequest,
         _format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
-        unimplemented!("nothing is drawn in this test")
-    }
-
-    async fn render_dated_poster(
-        &self,
-        _request: PushComposeRequest,
-        _variant: PosterOverlayVariant,
-    ) -> AppResult<PosterOverlayLayerImage> {
-        unimplemented!("nothing is drawn in this test")
-    }
-
-    async fn render_countdown_layer(
-        &self,
-        _countdown: OverlayCountdown,
-        _shape: PushShape,
-        _width: u32,
-        _height: u32,
-        _countdown_svg: std::sync::Arc<str>,
-    ) -> AppResult<PosterOverlayLayerImage> {
         unimplemented!("nothing is drawn in this test")
     }
 }

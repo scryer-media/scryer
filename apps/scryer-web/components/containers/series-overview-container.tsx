@@ -34,7 +34,6 @@ import {
 } from "@/lib/graphql/mutations";
 import type { Release } from "@/lib/types";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
-import type { PosterCountdown } from "@/lib/utils/poster-countdown";
 import type { TitleRatings } from "@/components/views/title-ratings-strip";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { grabErrorMessage } from "@/lib/utils/http-release-error-message";
@@ -131,10 +130,6 @@ import { useTitleReleaseBlocklistClear } from "@/lib/hooks/use-title-release-blo
 import { useTitleRename } from "@/lib/hooks/use-title-rename";
 import { useTitleSearchAction } from "@/lib/hooks/use-title-search-action";
 import { useTrackedJobRuns } from "@/lib/hooks/use-tracked-job-runs";
-import {
-  type ShownPosterCountdown,
-  usePosterCountdownRefresh,
-} from "@/lib/hooks/use-poster-countdown-refresh";
 import { reportAutomaticSearchFailure } from "@/lib/utils/auto-search-outcome";
 
 export type TitleDetail = {
@@ -152,8 +147,6 @@ export type TitleDetail = {
   overview: string | null;
   posterUrl: string | null;
   posterSourceUrl: string | null;
-  /** When lifecycle rules will delete the title, for its poster's countdown. */
-  posterCountdown?: PosterCountdown | null;
   backgroundUrl: string | null;
   sortTitle: string | null;
   slug: string | null;
@@ -304,8 +297,6 @@ export type CollectionEpisode = {
   layoutEpisodeNumber?: number | null;
   layoutSeasonName?: string | null;
   imageUrl?: string | null;
-  /** When lifecycle rules will delete the episode, for its title card's countdown. */
-  posterCountdown?: PosterCountdown | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
   mediaAvailability: {
@@ -524,34 +515,6 @@ export const SeriesOverviewContainer = React.memo(
     const [episodeDetailsLoading, setEpisodeDetailsLoading] = React.useState<
       Record<string, boolean>
     >({});
-    // The poster and the title cards of opened episodes keep their
-    // countdowns current.
-    const posterCountdownSubjects = React.useMemo(() => {
-      if (!title) {
-        return [];
-      }
-      const subjects: ShownPosterCountdown[] = [
-        {
-          subject: "title",
-          titleId: title.id,
-          countdown: title.posterCountdown,
-        },
-      ];
-      for (const episodes of Object.values(episodesByCollection)) {
-        for (const episode of episodes) {
-          if (episodeDetailsLoaded.has(episode.id)) {
-            subjects.push({
-              subject: "episode",
-              titleId: episode.titleId,
-              episodeId: episode.id,
-              countdown: episode.posterCountdown,
-            });
-          }
-        }
-      }
-      return subjects;
-    }, [episodeDetailsLoaded, episodesByCollection, title]);
-    usePosterCountdownRefresh(posterCountdownSubjects);
     const [subtitleDownloads, setSubtitleDownloads] = React.useState<
       ExternalSubtitleRecord[]
     >([]);
@@ -1171,9 +1134,6 @@ export const SeriesOverviewContainer = React.memo(
                           episodeDetail?.overview ?? episode.overview ?? null,
                         imageUrl:
                           episodeDetail?.imageUrl ?? episode.imageUrl ?? null,
-                        posterCountdown: episodeDetail
-                          ? (episodeDetail.posterCountdown ?? null)
-                          : (episode.posterCountdown ?? null),
                         playbackLinks:
                           episodeDetail?.playbackLinks ??
                           episode.playbackLinks ??

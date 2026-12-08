@@ -34,7 +34,6 @@ import {
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import type { Release, TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
-import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import { cn } from "@/lib/utils";
 import {
   titleOverviewDeleteButtonId,
@@ -669,8 +668,6 @@ export const TitleTable = React.memo(function TitleTable({
                 >
                   <TitlePosterSlot
                     src={posterThumbUrl}
-                    countdown={item.posterCountdown}
-                    countdownKey={posterCountdownKey("title", item.id)}
                     metadataFetchedAt={item.metadataFetchedAt}
                     createdAt={item.createdAt}
                     alt=""

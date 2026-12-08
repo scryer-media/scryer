@@ -19,7 +19,7 @@ use scryer_application::overlays::{
     PosterCountdownStyle, PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
     PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
     PosterOverlayRepository, PosterPushState, PushImageFormat, change_key_countdown,
-    countdown_version, image_content_type, overlay_title_for_proxy_source, reasons,
+    image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -708,8 +708,8 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
     read.sort();
     assert_eq!(read, titles, "every title of the page in it");
 
-    // A date three days out: Scryer's own copy stays as it is, since the
-    // web client draws the countdown; only a pushed copy carries it.
+    // A date three days out: Scryer's own copy is drawn again with the
+    // countdown, keyed like the pushed copy; the other titles are not.
     let state_before = store.state_of(TITLE).await.unwrap().unwrap();
     dates
         .dates
@@ -717,19 +717,26 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
         .unwrap()
         .insert(TITLE.into(), now + Duration::days(3));
     let summary = overlays.process_titles_in(titles.clone(), &pass).await;
-    assert_eq!(summary.rendered, 0);
-    assert_eq!(output_hash().await, undated);
+    assert_eq!(summary.rendered, 1, "{summary:?}");
+    let dated = output_hash().await;
+    assert_ne!(dated, undated, "a new ETag");
+    let state = store.state_of(TITLE).await.unwrap().unwrap();
+    let key = state.input_hash.clone().unwrap();
+    let stamp = change_key_countdown(&key).expect("dated");
+    assert_eq!(stamp.split('.').nth(1), Some("3"), "{key}");
+    let fields = state.fields_json.unwrap();
+    assert!(fields.contains("\"lifecycle_days_left\":\"3\""), "{fields}");
+    assert_eq!(dates.reads.lock().unwrap().len(), 2);
+
+    // The date goes away: the copy is drawn again without the countdown.
+    dates.dates.lock().unwrap().clear();
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 1, "{summary:?}");
+    assert_ne!(output_hash().await, dated);
     let state = store.state_of(TITLE).await.unwrap().unwrap();
     assert_eq!(state.input_hash, state_before.input_hash);
     let fields = state.fields_json.unwrap();
     assert!(fields.contains("\"lifecycle_days_left\":\"\""), "{fields}");
-    assert_eq!(dates.reads.lock().unwrap().len(), 2);
-
-    // The date goes away: still nothing to draw.
-    dates.dates.lock().unwrap().clear();
-    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
-    assert_eq!(summary.rendered, 0);
-    assert_eq!(output_hash().await, undated);
 
     // A pass that shows no dates reads none.
     let reads = dates.reads.lock().unwrap().len();
@@ -982,7 +989,9 @@ struct FakePlex {
     lock_fails: std::sync::atomic::AtomicBool,
     /// Lock calls made, failed ones included.
     lock_calls: std::sync::atomic::AtomicUsize,
-    /// Unlock calls made.
+    /// Unlocking the poster field fails.
+    unlock_fails: std::sync::atomic::AtomicBool,
+    /// Unlock calls made, failed ones included.
     unlock_calls: std::sync::atomic::AtomicUsize,
     /// Reads of the selected poster, failed ones included.
     poster_reads: std::sync::atomic::AtomicUsize,
@@ -1098,6 +1107,11 @@ impl PosterOverlayPlexClient for FakePlex {
         if locked && self.lock_fails.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "Plex could not lock the poster".into(),
+            ));
+        }
+        if !locked && self.unlock_fails.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not unlock the poster".into(),
             ));
         }
         self.item.lock().unwrap().locked = locked;
@@ -2960,6 +2974,41 @@ async fn a_poster_changed_on_the_server_is_left_alone() {
     f.overlays.reconcile_in(&plain_pass()).await.unwrap();
     assert_eq!(plex.snapshot().0, chosen);
     assert_eq!(plex.snapshot().2, 1);
+    // The chosen poster keeps the lock Plex gave it.
+    assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 0);
+    assert!(plex.snapshot().1);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
+    let (f, plex) = plex_kept_fixture().await;
+    f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert!(plex.snapshot().1);
+
+    // Switched off while Plex refuses the unlock: the source poster is back,
+    // the field stays locked and the record stays.
+    plex.unlock_fails.store(true, Ordering::SeqCst);
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!((summary.push.restored, summary.push.failed), (0, 1));
+    let (shown, locked, uploads) = plex.snapshot();
+    assert_source_put_back(&shown);
+    assert!(locked);
+    assert_eq!(uploads, 2);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.last_error.is_some());
+
+    // The next pass finds the source poster shown and finishes the restore
+    // with the unlock alone, without uploading it again.
+    plex.unlock_fails.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!((summary.push.restored, summary.push.failed), (1, 0));
+    let (after, locked, uploads) = plex.snapshot();
+    assert_eq!(after, shown);
+    assert!(!locked);
+    assert_eq!(uploads, 2);
+    assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 2);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
 }
 
@@ -3449,10 +3498,9 @@ async fn the_days_rollover_visits_only_titles_a_countdown_concerns() {
     assert_eq!(visited(&summary), 0, "{summary:?}");
 }
 
+/// Encodes AVIF on the artwork pool.
 #[tokio::test]
 async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
-    use scryer_application::overlays::{OverlayFields, input_hash, template_version};
-
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
         .set_library_config(&library_switches(LIBRARY, false, false))
@@ -3472,80 +3520,96 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
         .unwrap()
         .insert(TITLE.into(), now + Duration::days(3));
     let pass = dated_pass(&dates, now);
+    // Another title's copy and a file Scryer did not write, next to the
+    // copies this title gets.
+    let output = f.overlays_dir().join("output");
+    let neighbour = output.join("title-neighbour").join("full.avif");
+    std::fs::create_dir_all(neighbour.parent().unwrap()).unwrap();
+    std::fs::write(&neighbour, b"kept").unwrap();
 
-    // Dated: the server gets the countdown alone; Scryer draws nothing and
-    // keeps serving its stored poster, over which the web client draws the
-    // countdown.
+    // Dated: the countdown is drawn alone, once, for Scryer and for the
+    // server. Scryer serves the copy it stored; the server gets the same
+    // drawing.
     let summary = f.overlays.reconcile_in(&pass).await.unwrap();
     assert_eq!(
-        (summary.rendered, summary.skipped, summary.push.pushed),
-        (0, 1, 1),
+        (summary.rendered, summary.push.pushed),
+        (1, 1),
         "{summary:?}"
     );
     let state = f.store.state_of(TITLE).await.unwrap().unwrap();
     assert!(state.countdown_only);
-    assert!(state.output_hash.is_none() && state.input_hash.is_none());
+    let output_hash = state.output_hash.clone().expect("a copy for Scryer");
     assert!(
         state.original_hash.is_some(),
-        "the original the push draws on"
+        "the original both copies draw on"
     );
     assert!(
-        f.overlays
-            .served_image(TITLE, "w250")
-            .await
+        state
+            .fields_json
+            .as_deref()
             .unwrap()
-            .is_none()
+            .contains("\"lifecycle_days_left\":\"3\"")
     );
-    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
-    assert!(
-        !f.dir
-            .path()
-            .join("overlays")
-            .join("output")
-            .join(TITLE)
-            .exists(),
-        "no copy written for Scryer"
-    );
-    let pushed = server.snapshot().0;
-    let key = marker_input_hash(&pushed).expect("marker");
-    let countdown_svg = COUNTDOWN_TEMPLATE;
-    let served_part = input_hash(
-        state.original_hash.as_deref().unwrap(),
-        &template_version(&countdown_svg),
-        &OverlayFields::default(),
-    );
+    let served = f
+        .overlays
+        .served_image(TITLE, "w250")
+        .await
+        .unwrap()
+        .expect("the countdown copy is served");
+    assert_eq!(served.etag, format!("overlay:{output_hash}"));
+    assert_eq!(image_content_type(&served.bytes), Some("image/avif"));
+    let copies = output.join(TITLE);
+    for variant in ["full.avif", "w250.avif", "w70.avif"] {
+        assert!(copies.join(variant).is_file(), "{variant}");
+    }
+    let presented = poster_path().await;
+    assert_ne!(presented.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    let key = marker_input_hash(&server.snapshot().0).expect("marker");
     assert_eq!(
-        key,
-        format!(
-            "{served_part}+{}.3.{}",
-            (now + Duration::days(3))
-                .with_timezone(&chrono::Local)
-                .format("%Y-%m-%d"),
-            countdown_version(&countdown_svg)
-        ),
-        "the countdown alone, three days out"
+        state.input_hash.as_deref(),
+        Some(key.as_str()),
+        "the stored and pushed copies come from the same values"
+    );
+    let stamp = change_key_countdown(&key).expect("dated");
+    assert_eq!(stamp.split('.').nth(1), Some("3"), "three days out: {key}");
+    assert_eq!(
+        f.record(JELLYFIN_CONNECTION)
+            .await
+            .pushed_input_hash
+            .as_deref(),
+        Some(key.as_str())
     );
     assert!(!f.overlays_dir().join("server-posters").exists());
 
-    // Unchanged: no render, no upload and no write.
+    // Unchanged: no render, no upload, the same copy.
     let uploads = server.snapshot().1;
     let summary = f.overlays.reconcile_in(&pass).await.unwrap();
-    assert_eq!((summary.rendered, summary.skipped), (0, 1), "{summary:?}");
+    assert_eq!(summary.rendered, 0, "{summary:?}");
     assert_eq!(server.snapshot().1, uploads);
-    assert_eq!(f.store.state_of(TITLE).await.unwrap().unwrap(), state);
+    assert_eq!(
+        f.store.state_of(TITLE).await.unwrap().unwrap().output_hash,
+        Some(output_hash.clone())
+    );
+    assert_eq!(poster_path().await, presented);
 
-    // The date goes: Scryer serves the stored poster again and the server
-    // gets that stored source poster back.
+    // The date goes: the copies go, Scryer serves the stored poster again
+    // and the server gets that stored source poster back. The original and
+    // every file Scryer did not build for this title stay.
+    let foreign = copies.join("notes.txt");
+    std::fs::write(&foreign, b"kept").unwrap();
     dates.dates.lock().unwrap().clear();
     let summary = f.overlays.reconcile_in(&pass).await.unwrap();
     assert_eq!(summary.push.restored, 1, "{summary:?}");
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert!(!state.countdown_only);
+    assert!(state.output_hash.is_none());
+    assert!(state.original_hash.is_some());
     assert!(
-        !f.store
-            .state_of(TITLE)
-            .await
-            .unwrap()
-            .unwrap()
-            .countdown_only
+        f.overlays_dir()
+            .join("masters")
+            .join(format!("{TITLE}.avif"))
+            .is_file(),
+        "the original is kept"
     );
     assert!(
         f.overlays
@@ -3555,11 +3619,17 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
             .is_none()
     );
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    for variant in ["full.avif", "w250.avif", "w70.avif"] {
+        assert!(!copies.join(variant).exists(), "{variant}");
+    }
+    assert_eq!(std::fs::read(&foreign).unwrap(), b"kept");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
     assert_source_put_back(&server.snapshot().0);
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
 
-    // Idle afterwards: nothing to do and no call.
+    // Idle afterwards: nothing to do, no call and no write.
     let uploads = server.snapshot().1;
+    let before = stored_state(&f, TITLE).await;
     let summary = f.overlays.reconcile_in(&pass).await.unwrap();
     assert_eq!(
         (summary.rendered, summary.push),
@@ -3567,6 +3637,92 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
         "{summary:?}"
     );
     assert_eq!(server.snapshot().1, uploads);
+    assert_eq!(stored_state(&f, TITLE).await, before);
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_retired_countdown_copy_is_repaired_after_a_failure_between_its_steps() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(&library_switches(LIBRARY, false, false))
+        .await
+        .unwrap();
+    let poster_path = || {
+        text(
+            &f.datastore,
+            "SELECT poster_local_path AS value FROM titles",
+        )
+    };
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let pass = dated_pass(&dates, now);
+    f.overlays.reconcile_in(&pass).await.unwrap();
+    let copy = f
+        .overlays_dir()
+        .join("output")
+        .join(TITLE)
+        .join("full.avif");
+    assert!(copy.is_file());
+    let presented = poster_path().await;
+    assert_ne!(presented.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    let points_at_a_copy_on_disk = || async {
+        let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+        let path = poster_path().await;
+        if path.as_deref() != Some(ORIGINAL_POSTER_PATH) {
+            assert!(
+                state.output_hash.is_some(),
+                "{path:?} names a recorded copy"
+            );
+            assert!(copy.is_file(), "{path:?} names a copy on disk");
+        }
+        state
+    };
+    dates.dates.lock().unwrap().clear();
+
+    // The poster URL cannot be put back: the row, the copy and the URL stay.
+    exec(
+        &f.datastore,
+        "CREATE TRIGGER refuse_poster_url BEFORE UPDATE OF poster_local_path ON titles
+         BEGIN SELECT RAISE(ABORT, 'synthetic poster url failure'); END",
+        vec![],
+    )
+    .await;
+    f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(poster_path().await, presented);
+    assert!(points_at_a_copy_on_disk().await.countdown_only);
+    exec(&f.datastore, "DROP TRIGGER refuse_poster_url", vec![]).await;
+
+    // The URL goes back, then the row cannot be saved: the row still names
+    // the copy and the copy stays.
+    exec(
+        &f.datastore,
+        "CREATE TRIGGER refuse_state_save BEFORE UPDATE ON poster_overlay_state
+         BEGIN SELECT RAISE(ABORT, 'synthetic state failure'); END",
+        vec![],
+    )
+    .await;
+    f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    let state = points_at_a_copy_on_disk().await;
+    assert!(state.countdown_only && state.output_hash.is_some());
+    assert!(copy.is_file());
+    exec(&f.datastore, "DROP TRIGGER refuse_state_save", vec![]).await;
+
+    // The next pass finishes the retirement: the row lets the copy go, the
+    // copy goes and the server gets the stored poster back.
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary.push.restored, 1, "{summary:?}");
+    let state = points_at_a_copy_on_disk().await;
+    assert!(!state.countdown_only && state.output_hash.is_none());
+    assert!(!copy.exists());
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert_source_put_back(&server.snapshot().0);
 }
 
 #[tokio::test]
@@ -3605,6 +3761,7 @@ async fn overlays_off_without_dates_does_nothing() {
     );
 }
 
+/// Encodes AVIF on the artwork pool.
 #[tokio::test]
 async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
     let dir = tempfile::tempdir().unwrap();
@@ -3665,26 +3822,43 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
     }
     let shown = dated_pass(&dates, now);
 
-    // Only the overlays-on title is drawn for Scryer, and without the
-    // countdown.
+    // Both titles are drawn for Scryer with their countdown: the
+    // overlays-off one with the countdown alone.
     let summary = overlays.reconcile_in(&shown).await.unwrap();
-    assert_eq!(summary.rendered, 1, "{summary:?}");
+    assert_eq!(summary.rendered, 2, "{summary:?}");
     let off = store.state_of(TITLE).await.unwrap().unwrap();
     let on = store.state_of("title-2").await.unwrap().unwrap();
     assert!(off.countdown_only && !on.countdown_only);
-    assert!(off.output_hash.is_none());
+    let off_copy = off.output_hash.clone().expect("a countdown copy");
+    assert!(change_key_countdown(off.input_hash.as_deref().unwrap()).is_some());
+    let served = overlays
+        .served_image(TITLE, "w250")
+        .await
+        .unwrap()
+        .expect("served");
+    assert_eq!(served.etag, format!("overlay:{off_copy}"));
     let drawn = on.output_hash.clone().unwrap();
+    assert!(change_key_countdown(on.input_hash.as_deref().unwrap()).is_some());
     assert!(
         on.fields_json
             .unwrap()
-            .contains("\"lifecycle_days_left\":\"\"")
+            .contains("\"lifecycle_days_left\":\"3\"")
     );
 
-    // No rule shows dates any more: the overlays-off title stays on its
-    // stored poster; the overlays-on title's overlay is not drawn again.
+    // No rule shows dates any more: the overlays-off title goes back to its
+    // stored poster and its copies go; the overlays-on title is drawn again
+    // without the countdown.
     let summary = overlays.reconcile_in(&plain_pass()).await.unwrap();
-    assert_eq!(summary.rendered, 0, "{summary:?}");
-    assert!(!store.state_of(TITLE).await.unwrap().unwrap().countdown_only);
+    assert_eq!(summary.rendered, 1, "{summary:?}");
+    let off = store.state_of(TITLE).await.unwrap().unwrap();
+    assert!(!off.countdown_only && off.output_hash.is_none());
+    assert!(
+        !dir.path()
+            .join("overlays/output")
+            .join(TITLE)
+            .join("full.avif")
+            .exists()
+    );
     assert!(
         overlays
             .served_image(TITLE, "w250")
@@ -3702,7 +3876,14 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
         Some(ORIGINAL_POSTER_PATH)
     );
     let on = store.state_of("title-2").await.unwrap().unwrap();
-    assert_eq!(on.output_hash.as_deref(), Some(drawn.as_str()));
+    assert_ne!(on.output_hash.as_deref(), Some(drawn.as_str()));
+    assert!(change_key_countdown(on.input_hash.as_deref().unwrap()).is_none());
+    assert!(
+        on.fields_json
+            .as_deref()
+            .unwrap()
+            .contains("\"lifecycle_days_left\":\"\"")
+    );
     let served = overlays
         .served_image("title-2", "w250")
         .await
@@ -3763,14 +3944,26 @@ async fn stored_state(f: &KeptFixture, title_id: &str) -> (Option<String>, Strin
     (updated, format!("{state:?}"))
 }
 
+fn served_copy(f: &KeptFixture, title_id: &str) -> Vec<u8> {
+    std::fs::read(
+        f.dir
+            .path()
+            .join("overlays/output")
+            .join(title_id)
+            .join("full.avif"),
+    )
+    .unwrap()
+}
+
 #[tokio::test]
-async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
+async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
     let (f, server) = jellyfin_kept_fixture().await;
-    let mut titles = vec![TITLE.to_string()];
-    titles.extend(seed_titles(&f.datastore, 4).await);
+    let seeded = seed_titles(&f.datastore, 4).await;
+    let dated = vec![TITLE.to_string(), seeded[0].clone()];
+    let undated = seeded[1..].to_vec();
     let now = local_noon();
     let dates = Arc::new(ScriptedDates::default());
-    for title in &titles {
+    for title in &dated {
         dates
             .dates
             .lock()
@@ -3783,41 +3976,43 @@ async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
         .reconcile_in(&dated_pass(&dates, now))
         .await
         .unwrap();
+    assert_eq!(summary.rendered, 5, "{summary:?}");
     assert_eq!(summary.push.pushed, 1, "{summary:?}");
     let first_key = f
         .record(JELLYFIN_CONNECTION)
         .await
         .pushed_input_hash
         .unwrap();
-    assert_eq!(
-        marker_input_hash(&server.snapshot().0).as_deref(),
-        Some(first_key.as_str())
-    );
-    let output = f
-        .dir
-        .path()
-        .join("overlays/output")
-        .join(TITLE)
-        .join("full.avif");
-    let served = std::fs::read(&output).unwrap();
-    let mut before = Vec::new();
-    for title in &titles {
-        before.push(stored_state(&f, title).await);
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert_eq!(state.input_hash.as_deref(), Some(first_key.as_str()));
+    let first_etag = state.output_hash.clone().unwrap();
+    let first_copy = served_copy(&f, TITLE);
+    // The rollover walk lists the dated copies, and none of a frozen facet.
+    let walk = |excluded: Vec<String>| {
+        let store = f.store.clone();
+        async move {
+            store
+                .list_countdown_served_title_ids(LIBRARY, None, 10, &excluded)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(walk(Vec::new()).await, dated);
+    assert!(walk(vec!["movie".to_string()]).await.is_empty());
+    let mut undated_before = Vec::new();
+    for title in &undated {
+        undated_before.push((stored_state(&f, title).await, served_copy(&f, title)));
     }
 
-    // The next day: the pushed copy counts one day less; nothing Scryer
-    // serves changes and nothing is written for it.
+    // The next day: the dated copies count one day less, Scryer's own as
+    // well as the pushed one; nothing else is drawn or written.
+    let tomorrow = now + Duration::days(1);
     let summary = f
         .overlays
-        .reconcile_in(&dated_pass(&dates, now + Duration::days(1)))
+        .process_library_titles(LIBRARY, &dated_pass(&dates, tomorrow))
         .await
         .unwrap();
-    eprintln!(
-        "UI renders on a day rollover over {} dated titles: {}",
-        titles.len(),
-        summary.rendered
-    );
-    assert_eq!(summary.rendered, 0, "{summary:?}");
+    assert_eq!(summary.rendered, 2, "{summary:?}");
     assert_eq!(summary.push.pushed, 1, "{summary:?}");
     let second_key = f
         .record(JELLYFIN_CONNECTION)
@@ -3829,9 +4024,148 @@ async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
         marker_input_hash(&server.snapshot().0).as_deref(),
         Some(second_key.as_str())
     );
-    assert_eq!(std::fs::read(&output).unwrap(), served);
-    for (title, before) in titles.iter().zip(before) {
-        assert_eq!(stored_state(&f, title).await, before, "{title}");
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert_eq!(state.input_hash.as_deref(), Some(second_key.as_str()));
+    let days = change_key_countdown(&second_key).expect("dated");
+    assert_eq!(days.split('.').nth(1), Some("4"), "{second_key}");
+    let second_etag = state.output_hash.clone().unwrap();
+    assert_ne!(second_etag, first_etag, "a new ETag");
+    assert_ne!(
+        served_copy(&f, TITLE),
+        first_copy,
+        "the copy is drawn again"
+    );
+    for (title, before) in undated.iter().zip(&undated_before) {
+        assert_eq!(
+            &(stored_state(&f, title).await, served_copy(&f, title)),
+            before,
+            "{title} is not touched"
+        );
+    }
+
+    // The same day again: nothing is drawn or written.
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, tomorrow))
+        .await
+        .unwrap();
+    assert_eq!(summary.rendered, 0, "{summary:?}");
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert_eq!(state.output_hash.as_deref(), Some(second_etag.as_str()));
+
+    // Another countdown style: the dated copies are drawn again with it, the
+    // undated ones are not touched.
+    let restyled = {
+        use scryer_application::overlays::{PosterCountdownStyle, PosterOverlayEngine};
+        let probe = tempfile::tempdir().unwrap();
+        let engine = OverlayEngine::new(probe.path(), Arc::new(ScriptedFetch::default())).unwrap();
+        OverlayPass {
+            countdown: Arc::from(engine.countdown_style_template(PosterCountdownStyle::Flag)),
+            ..dated_pass(&dates, tomorrow)
+        }
+    };
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &restyled)
+        .await
+        .unwrap();
+    assert_eq!(summary.rendered, 2, "{summary:?}");
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    assert_ne!(state.output_hash.as_deref(), Some(second_etag.as_str()));
+    let restyled_key = state.input_hash.clone().unwrap();
+    assert_ne!(restyled_key, second_key);
+    assert_eq!(
+        change_key_countdown(&restyled_key).and_then(|stamp| stamp.split('.').nth(1)),
+        Some("4")
+    );
+    for (title, before) in undated.iter().zip(&undated_before) {
+        assert_eq!(
+            &(stored_state(&f, title).await, served_copy(&f, title)),
+            before,
+            "{title} is not touched"
+        );
+    }
+    let second_etag = state.output_hash.clone().unwrap();
+
+    // The date goes without its title being named: Scryer's copy still
+    // shows the countdown, so it is drawn again without one.
+    dates.dates.lock().unwrap().remove(TITLE);
+    let lost_before = stored_state(&f, &dated[1]).await;
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &restyled)
+        .await
+        .unwrap();
+    assert!(summary.rendered >= 1, "{summary:?}");
+    let state = f.store.state_of(TITLE).await.unwrap().unwrap();
+    let key = state.input_hash.clone().unwrap();
+    assert!(change_key_countdown(&key).is_none(), "undated: {key}");
+    assert_ne!(state.output_hash.as_deref(), Some(second_etag.as_str()));
+    assert_eq!(
+        marker_input_hash(&server.snapshot().0).as_deref(),
+        Some(key.as_str()),
+        "the pushed copy is undated too"
+    );
+    assert_eq!(
+        stored_state(&f, &dated[1]).await,
+        lost_before,
+        "a title still on its day is not touched"
+    );
+    for (title, before) in undated.iter().zip(&undated_before) {
+        assert_eq!(
+            &(stored_state(&f, title).await, served_copy(&f, title)),
+            before,
+            "{title} is not touched"
+        );
+    }
+}
+
+/// A rollover with nothing to change writes nothing: no state row, no
+/// served copy, no push.
+#[tokio::test]
+async fn an_idle_rollover_writes_nothing() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    let seeded = seed_titles(&f.datastore, 2).await;
+    let mut titles = vec![TITLE.to_string()];
+    titles.extend(seeded);
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(5));
+    f.overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    // The first rollover of the day settles anything the reconcile left.
+    f.overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, now))
+        .await
+        .unwrap();
+    let uploads = server.snapshot().1;
+    let mut before = Vec::new();
+    for title in &titles {
+        before.push((stored_state(&f, title).await, served_copy(&f, title)));
+    }
+    let record = format!("{:?}", f.record(JELLYFIN_CONNECTION).await);
+
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(summary.rendered, 0, "{summary:?}");
+    assert_eq!(summary.push.pushed, 0, "{summary:?}");
+    assert_eq!(server.snapshot().1, uploads, "nothing is uploaded");
+    assert_eq!(format!("{:?}", f.record(JELLYFIN_CONNECTION).await), record);
+    for (title, before) in titles.iter().zip(&before) {
+        assert_eq!(
+            &(stored_state(&f, title).await, served_copy(&f, title)),
+            before,
+            "{title}"
+        );
     }
 }
 
@@ -5115,6 +5449,23 @@ async fn a_countdown_row_loses_its_old_overlay_and_keeps_its_master() {
     assert!(state.output_hash.is_some());
     assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
     exec(&f.datastore, "DROP TRIGGER refuse_countdown_clear", vec![]).await;
+
+    // A copy that shows a live countdown is what Scryer and the servers
+    // show: housekeeping leaves it.
+    exec(
+        &f.datastore,
+        "UPDATE poster_overlay_state SET served_countdown = {}",
+        vec![SqlArg::Bool(true)],
+    )
+    .await;
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+    exec(
+        &f.datastore,
+        "UPDATE poster_overlay_state SET served_countdown = {}",
+        vec![SqlArg::Bool(false)],
+    )
+    .await;
 
     // Turned back on before housekeeping: nothing is cleared.
     f.store

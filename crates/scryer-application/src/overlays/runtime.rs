@@ -402,7 +402,13 @@ pub(crate) async fn run_episode_masters(app: AppUseCase, token: CancellationToke
         return;
     };
     overlays
-        .run_episode_master_loop(|| app.overlay_excluded_facets(), token.cancelled())
+        .run_episode_master_loop(
+            || async {
+                let pass = app.overlay_pass().await?;
+                Ok(super::EpisodeMasterContext::of(&pass))
+            },
+            token.cancelled(),
+        )
         .await;
 }
 

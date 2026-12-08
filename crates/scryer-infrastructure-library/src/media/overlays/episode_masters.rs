@@ -55,7 +55,7 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
 use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch, is_staging_name, write_atomic};
-use super::render::{OverlayRenderer, marker_exif};
+use super::render::{COUNTDOWN_LANDSCAPE_TEMPLATE, OverlayRenderer, marker_exif};
 use super::template::EPISODE_BUILTIN_TEMPLATE;
 use crate::media::images::encode_policy::{
     EPISODE_MASTER_WEBP_CHROMA, EPISODE_MASTER_WEBP_QUALITY,
@@ -189,7 +189,9 @@ pub(crate) fn encode_master(bytes: &[u8]) -> AppResult<EncodedMaster> {
     })
 }
 
-/// Draw `template_svg` onto a stored master and encode the overlay and its
+/// Draw `template_svg` onto a stored master, with the landscape countdown on
+/// top when `values` carry a date the template does not show itself, as a
+/// dated episode's pushed image is drawn, and encode the overlay and its
 /// in-app copy. The master is decoded straight into the canvas the template
 /// is drawn on and that canvas is encoded as it is: the master's size is
 /// kept, so there is no resize and no copy at full size. The in-app copy is
@@ -204,7 +206,7 @@ pub(crate) fn encode_overlay(
     values: &BTreeMap<&'static str, String>,
     input_hash: &str,
 ) -> AppResult<EncodedMaster> {
-    let composed = renderer.compose(master, template_svg, values)?;
+    let composed = renderer.compose(master, template_svg, COUNTDOWN_LANDSCAPE_TEMPLATE, values)?;
     let (width, height) = (composed.width(), composed.height());
     let small_width = EPISODE_MASTER_SMALL_WIDTH.min(width);
     let small_height = scaled_height(width, height, small_width);

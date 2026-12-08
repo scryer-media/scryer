@@ -884,8 +884,8 @@ impl OverlayFields {
         self
     }
 
-    /// The same fields without the countdown: what Scryer's own copies are
-    /// drawn from, so a new day changes nothing Scryer serves.
+    /// The same fields without the countdown: the part of a copy's key that
+    /// a new day leaves alone. [`push_change_key`] adds the countdown.
     pub fn without_countdown(&self) -> Self {
         Self {
             countdown: None,

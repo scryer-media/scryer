@@ -8,23 +8,29 @@
 //!
 //! That image is the only copy of the user's artwork, so it is read once and
 //! written to disk ([`PosterOverlayEngine::store_item_original`]) before
-//! anything is uploaded; a failed write means no upload. An image that
+//! anything is uploaded; a failed write means no upload. The rows of a
+//! page's captures, with the digest of the image about to be sent for each,
+//! are written in one transaction before any upload of that page, so a stop
+//! between the uploads and the page's last write leaves a row that knows
+//! the badge and the kept original. A failed write means no upload of the
+//! page. An image that
 //! carries Scryer's marker, or the bytes Scryer last uploaded, is never
 //! captured. An item the server shows no image for, cannot take one for, or
 //! shows one too large to put back gets no badge and is counted with a
 //! reason.
 //!
 //! A badge whose state key is unchanged needs no work and no remote call.
-//! The server's tag is read before every upload or restore: a tag other than
-//! the one recorded at upload, with an image that is not Scryer's, means
-//! someone changed the image on the server. Scryer then drops its own copy
-//! and leaves the image alone.
+//! The server's tag is read before every upload: a tag other than the one
+//! recorded at upload, with an image that is not Scryer's, means someone
+//! changed the image on the server while the date holds. Scryer then drops
+//! its own copy and leaves the image alone.
 //!
 //! An item with no date any more, on a connection still pushed to, gets its
 //! original back; a connection whose push switch is turned off gets every
-//! original back. The row and the captured file go only once the original is
-//! shown again, or once the server is seen showing an image that is not
-//! Scryer's, with the directories the file leaves empty. Deleting a
+//! original back. The captured original is uploaded whatever the server
+//! shows, without reading it first. The row and the captured file go only
+//! once that upload and, on Plex, the unlock are confirmed, with the
+//! directories the file leaves empty. Deleting a
 //! connection removes its whole `item-originals` directory once its images
 //! were put back where they could be.
 //!
@@ -34,7 +40,7 @@
 //! |----------|-----------------------------------|-------------------------|-----------------------------|
 //! | Plex     | item, image, upload, read, lock   | item, upload, read      | item, upload, read, unlock  |
 //! | Jellyfin | tags (batched), image, upload, tags (batched) | tags (batched), upload, tags (batched) | tags (batched), upload |
-//! | Silo     | lookup (batched), image, upload   | image, upload           | image, upload               |
+//! | Silo     | lookup (batched), image, upload   | image, upload           | upload                      |
 //!
 //! Episodes in a library with episode overlays on are drawn on Scryer's own
 //! episode master instead. Such an episode is pushed on every connection
@@ -202,6 +208,18 @@ pub trait ItemBadgeSource: Send + Sync {
         let _ = rows;
         self.item_badges(title_ids, now).await
     }
+
+    /// The dated seasons and episodes of `title_ids` alone, from `rows` when
+    /// they hold the dates of at least `title_ids`: what Scryer's own
+    /// episode images are drawn with, without the server items badges go to.
+    async fn item_dates(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<ItemBadgeDate>> {
+        Ok(self.item_badges_from(title_ids, rows, now).await?.dated)
+    }
 }
 
 /// What a pass does with season and episode badges.
@@ -279,9 +297,9 @@ impl PushRecord for ItemArtworkState {
 #[derive(Default)]
 struct ItemWrites {
     records: RecordWrites<ItemArtworkState>,
-    /// Captured originals whose row is deleted in the same write, after a
-    /// confirmed restore or once the server was seen showing an image that
-    /// is not Scryer's.
+    /// Captured originals whose row is deleted or cleared in the same write,
+    /// after a confirmed restore, or once a badge pass saw the server showing
+    /// an image someone else put there after a confirmed badge.
     files: Vec<ItemKey>,
 }
 
@@ -475,10 +493,106 @@ enum Badged {
 /// What restoring one item did.
 enum Restored {
     Restored,
+    /// An item drawn on an episode master shows an image someone else put
+    /// there; nothing was captured for it.
     Changed,
     /// Nothing of Scryer's was shown: the row and its copy are released.
     Released,
     Gone,
+}
+
+/// What a badge is drawn on.
+enum Base {
+    /// Bytes in hand: the stored episode image, or the image the server
+    /// shows.
+    Bytes(Vec<u8>),
+    /// The original kept on disk.
+    Kept,
+}
+
+/// An item found and read, before its badge is drawn and uploaded.
+enum Prepared {
+    Done(Badged),
+    Draw {
+        item_id: String,
+        located: Located,
+        base: Base,
+        /// The server's image was captured just now.
+        captured: bool,
+    },
+}
+
+/// A badge drawn on the original kept on disk, held until the page's
+/// captures are recorded.
+struct Held {
+    target: ItemBadgeTarget,
+    /// The row as it is stored.
+    stored: Option<ItemArtworkState>,
+    state: ItemArtworkState,
+    item_id: String,
+    located: Located,
+    /// The original was captured by this pass: the row, with the digest of
+    /// the image about to be sent, is written before any upload.
+    captured: bool,
+}
+
+/// One connection's items between the capture of a page's originals and
+/// its uploads.
+struct Pending<'a> {
+    server: ItemServer<'a>,
+    /// Badges whose item shows a badge Scryer uploaded or is drawn on an
+    /// episode master, which capture nothing, and restores.
+    work: Vec<Work>,
+    held: Vec<Held>,
+}
+
+/// Record what badging one item did.
+#[allow(clippy::too_many_arguments)]
+fn record_badge(
+    server: &ItemServer<'_>,
+    connection: &MediaServerConnection,
+    target: &ItemBadgeTarget,
+    result: AppResult<Badged>,
+    state: ItemArtworkState,
+    stored: Option<&ItemArtworkState>,
+    counts: &mut ItemBadgePassCounts,
+    writes: &mut ItemWrites,
+    read_back: &mut Vec<ItemArtworkState>,
+) {
+    match result {
+        Ok(Badged::Uploaded) => {
+            counts.badged += 1;
+            if matches!(server, ItemServer::Jellyfin(..)) {
+                read_back.push(state);
+            } else {
+                writes.save(state);
+            }
+        }
+        Ok(Badged::Unsupported) => {
+            counts.unsupported += 1;
+            writes.save(state);
+        }
+        Ok(Badged::Skipped) => {
+            counts.skipped += 1;
+            writes.save(state);
+        }
+        Ok(Badged::Changed) => {
+            counts.changed += 1;
+            writes.changed(&state);
+        }
+        Ok(Badged::Gone) => writes.forget(&state),
+        Err(error) => {
+            tracing::warn!(
+                connection_id = %connection.id,
+                kind = target.kind.as_str(),
+                entity_id = %target.entity_id,
+                %error,
+                "could not badge a season or episode image"
+            );
+            counts.failed += 1;
+            writes.fail_after(state, stored, &error);
+        }
+    }
 }
 
 fn new_state(target: &ItemBadgeTarget) -> ItemArtworkState {
@@ -521,9 +635,9 @@ fn episode_master_unavailable() -> AppError {
     )
 }
 
-/// The server shows an image that is neither Scryer's nor the captured
-/// original after an upload whose outcome is unknown: the copy is kept and
-/// the image is left as it is.
+/// A badge pass finds the server showing an image that is neither Scryer's
+/// nor the captured original after an upload whose outcome is unknown: the
+/// copy is kept and the image is left as it is.
 pub(super) fn original_uncertain() -> AppError {
     AppError::validation_refused(
         reasons::ORIGINAL_UNCERTAIN,
@@ -788,7 +902,8 @@ impl AppPosterOverlayServices {
         }
         let mut writes = ItemWrites::default();
         let mut connections = connections;
-        for target in &mut connections {
+        let mut pending = Vec::new();
+        for (index, target) in connections.iter_mut().enumerate() {
             let connection = target.connection.clone();
             let records = stored.remove(&connection.id).unwrap_or_default();
             let wanted = if connection.is_silo() {
@@ -805,13 +920,37 @@ impl AppPosterOverlayServices {
                 continue;
             }
             let work = plan_work(wanted, records, &mut counts);
-            if !work.is_empty() {
+            if work.is_empty() {
+                continue;
+            }
+            if let Some(open) = self
+                .capture_items(
+                    &connection,
+                    target.format,
+                    Some(&pass.countdown),
+                    work,
+                    &mut writes,
+                    &mut counts,
+                )
+                .await
+            {
+                pending.push((index, open));
+            }
+        }
+        // Every capture of the page is recorded before any of its uploads.
+        if self
+            .write_captures(&mut pending, &mut writes, &mut counts)
+            .await
+        {
+            for (index, open) in pending {
+                let target = &mut connections[index];
+                let connection = target.connection.clone();
                 counts.merge(
-                    self.run_item_work(
+                    self.upload_items(
                         &connection,
                         &mut target.format,
                         Some(&pass.countdown),
-                        work,
+                        open,
                         &mut writes,
                     )
                     .await,
@@ -997,7 +1136,8 @@ impl AppPosterOverlayServices {
         wanted
     }
 
-    /// Badge and restore the items of one connection, one at a time.
+    /// Badge and restore the items of one connection, one at a time, with
+    /// the items' captures recorded before any upload.
     /// `countdown` is the pass's poster countdown template; work that only
     /// restores has none.
     async fn run_item_work(
@@ -1009,22 +1149,53 @@ impl AppPosterOverlayServices {
         writes: &mut ItemWrites,
     ) -> ItemBadgePassCounts {
         let mut counts = ItemBadgePassCounts::default();
+        let Some(open) = self
+            .capture_items(
+                connection,
+                *remembered,
+                countdown,
+                work,
+                writes,
+                &mut counts,
+            )
+            .await
+        else {
+            return counts;
+        };
+        let mut pending = vec![(0, open)];
+        if self.write_captures(&mut pending, writes, &mut counts).await {
+            for (_, open) in pending {
+                counts.merge(
+                    self.upload_items(connection, remembered, countdown, open, writes)
+                        .await,
+                );
+            }
+        }
+        counts
+    }
+
+    /// The server a connection's work runs against, or `None` when none
+    /// of it can run now: the server is in its maintenance hours, Scryer has
+    /// no client for it, or the page's tags could not be read.
+    async fn open_items(
+        &self,
+        connection: &MediaServerConnection,
+        work: Vec<Work>,
+        writes: &mut ItemWrites,
+        counts: &mut ItemBadgePassCounts,
+    ) -> Option<(ItemServer<'_>, Vec<Work>)> {
         let server = match connection.provider {
             MediaServerProvider::Plex => {
-                let Some(plex) = self.plex.as_ref() else {
-                    return counts;
-                };
+                let plex = self.plex.as_ref()?;
                 // Plex is left alone in its maintenance hours.
                 if plex.in_maintenance(connection).await {
                     counts.deferred += work.len();
-                    return counts;
+                    return None;
                 }
                 ItemServer::Plex(plex)
             }
             MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
-                let Some(jellyfin) = self.jellyfin.as_ref() else {
-                    return counts;
-                };
+                let jellyfin = self.jellyfin.as_ref()?;
                 if connection.is_silo() {
                     ItemServer::Silo(jellyfin)
                 } else {
@@ -1059,7 +1230,7 @@ impl AppPosterOverlayServices {
                                     }
                                     counts.failed += 1;
                                 }
-                                return counts;
+                                return None;
                             }
                         }
                     };
@@ -1067,7 +1238,213 @@ impl AppPosterOverlayServices {
                 }
             }
         };
+        Some((server, work))
+    }
+
+    /// Find and read the items of one connection that may capture an
+    /// original: badges not drawn on an episode master whose row records
+    /// no confirmed upload. A capture is written to disk here; nothing is
+    /// uploaded. Items that need no upload are recorded at once, and the
+    /// rest are held for [`Self::upload_items`].
+    async fn capture_items(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
+        work: Vec<Work>,
+        writes: &mut ItemWrites,
+        counts: &mut ItemBadgePassCounts,
+    ) -> Option<Pending<'_>> {
+        let (server, work) = self.open_items(connection, work, writes, counts).await?;
+        let mut rest = Vec::new();
+        let mut held = Vec::new();
+        // Nothing is uploaded in this phase, so nothing is read back.
+        let mut no_read_back = Vec::new();
+        for work in work {
+            let (target, stored) = match work {
+                Work::Badge { target, state }
+                    if target.master.is_none()
+                        && !state.as_ref().is_some_and(ItemArtworkState::is_badged) =>
+                {
+                    (target, state)
+                }
+                work => {
+                    rest.push(work);
+                    continue;
+                }
+            };
+            let mut state = stored.clone().unwrap_or_else(|| new_state(&target));
+            let result = match self
+                .prepare_badge(&server, connection, &target, &mut state)
+                .await
+            {
+                Ok(Prepared::Draw {
+                    item_id,
+                    located,
+                    base,
+                    captured,
+                }) => {
+                    let digest = match (&base, captured) {
+                        (Base::Bytes(original), true) => self
+                            .first_image_digest(
+                                connection, remembered, countdown, &target, original,
+                            )
+                            .await
+                            .map(Some),
+                        _ => Ok(None),
+                    };
+                    match digest {
+                        Ok(digest) => {
+                            if digest.is_some() {
+                                state.pushed_bytes_digest = digest;
+                            }
+                            // Drawn on the copy kept on disk once the
+                            // captures are recorded, so no image is held
+                            // in memory across the page.
+                            held.push(Held {
+                                target,
+                                stored,
+                                state,
+                                item_id,
+                                located,
+                                captured,
+                            });
+                            continue;
+                        }
+                        Err(error) => Err(error),
+                    }
+                }
+                Ok(Prepared::Done(outcome)) => Ok(outcome),
+                Err(error) => Err(error),
+            };
+            record_badge(
+                &server,
+                connection,
+                &target,
+                result,
+                state,
+                stored.as_ref(),
+                counts,
+                writes,
+                &mut no_read_back,
+            );
+        }
+        Some(Pending {
+            server,
+            work: rest,
+            held,
+        })
+    }
+
+    /// Record every original the page captured, with the digest of the
+    /// image about to be sent for it, in one write before any upload.
+    /// Returns whether the uploads may go ahead: with nothing captured
+    /// nothing is written, and when the write fails nothing of the page is
+    /// uploaded.
+    async fn write_captures(
+        &self,
+        pending: &mut [(usize, Pending<'_>)],
+        writes: &mut ItemWrites,
+        counts: &mut ItemBadgePassCounts,
+    ) -> bool {
+        let captured = pending
+            .iter()
+            .flat_map(|(_, open)| open.held.iter())
+            .filter(|held| held.captured)
+            .map(|held| held.state.clone())
+            .collect::<Vec<_>>();
+        if captured.is_empty() {
+            return true;
+        }
+        match self.repository.write_item_states(&captured, &[]).await {
+            Ok(()) => {
+                for held in pending
+                    .iter_mut()
+                    .flat_map(|(_, open)| open.held.iter_mut())
+                    .filter(|held| held.captured)
+                {
+                    // The upload starts from the row as it was, so a refusal
+                    // records what was sent as before; the row written now
+                    // is what a failure compares with.
+                    let before = held
+                        .stored
+                        .as_ref()
+                        .and_then(|stored| stored.pushed_bytes_digest.clone());
+                    held.stored = Some(held.state.clone());
+                    held.state.pushed_bytes_digest = before;
+                }
+                true
+            }
+            Err(error) => {
+                tracing::warn!(%error, "could not record captured season and episode images; nothing of the page is uploaded");
+                counts.failed += 1;
+                for (_, open) in pending.iter_mut() {
+                    for held in std::mem::take(&mut open.held) {
+                        if !held.captured {
+                            continue;
+                        }
+                        // Nothing was sent: the row keeps the capture alone.
+                        let mut state = held.state;
+                        state.pushed_bytes_digest = held
+                            .stored
+                            .as_ref()
+                            .and_then(|stored| stored.pushed_bytes_digest.clone());
+                        counts.failed += 1;
+                        writes.fail_after(state, held.stored.as_ref(), &error);
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    /// Draw and upload the held badges of one connection, then run its other
+    /// badges and its restores, one at a time.
+    async fn upload_items(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
+        pending: Pending<'_>,
+        writes: &mut ItemWrites,
+    ) -> ItemBadgePassCounts {
+        let mut counts = ItemBadgePassCounts::default();
+        let Pending { server, work, held } = pending;
         let mut read_back = Vec::new();
+        for held in held {
+            let Held {
+                target,
+                stored,
+                mut state,
+                item_id,
+                located,
+                ..
+            } = held;
+            let result = self
+                .draw_and_upload(
+                    &server,
+                    connection,
+                    remembered,
+                    countdown,
+                    &target,
+                    &item_id,
+                    &located,
+                    Base::Kept,
+                    &mut state,
+                )
+                .await;
+            record_badge(
+                &server,
+                connection,
+                &target,
+                result,
+                state,
+                stored.as_ref(),
+                &mut counts,
+                writes,
+                &mut read_back,
+            );
+        }
         for work in work {
             match work {
                 Work::Badge {
@@ -1075,45 +1452,22 @@ impl AppPosterOverlayServices {
                     state: stored,
                 } => {
                     let mut state = stored.clone().unwrap_or_else(|| new_state(&target));
-                    match self
+                    let result = self
                         .badge_item(
                             &server, connection, remembered, countdown, &target, &mut state,
                         )
-                        .await
-                    {
-                        Ok(Badged::Uploaded) => {
-                            counts.badged += 1;
-                            if matches!(server, ItemServer::Jellyfin(..)) {
-                                read_back.push(state);
-                            } else {
-                                writes.save(state);
-                            }
-                        }
-                        Ok(Badged::Unsupported) => {
-                            counts.unsupported += 1;
-                            writes.save(state);
-                        }
-                        Ok(Badged::Skipped) => {
-                            counts.skipped += 1;
-                            writes.save(state);
-                        }
-                        Ok(Badged::Changed) => {
-                            counts.changed += 1;
-                            writes.changed(&state);
-                        }
-                        Ok(Badged::Gone) => writes.forget(&state),
-                        Err(error) => {
-                            tracing::warn!(
-                                connection_id = %connection.id,
-                                kind = target.kind.as_str(),
-                                entity_id = %target.entity_id,
-                                %error,
-                                "could not badge a season or episode image"
-                            );
-                            counts.failed += 1;
-                            writes.fail_after(state, stored.as_ref(), &error);
-                        }
-                    }
+                        .await;
+                    record_badge(
+                        &server,
+                        connection,
+                        &target,
+                        result,
+                        state,
+                        stored.as_ref(),
+                        &mut counts,
+                        writes,
+                        &mut read_back,
+                    );
                 }
                 Work::Restore(mut state) => {
                     let stored = state.clone();
@@ -1173,7 +1527,9 @@ impl AppPosterOverlayServices {
     /// Draw the target's badge over the item's original, or over the stored
     /// episode image the target names, and upload it. `state` is updated
     /// with what was captured and uploaded, so a failure still records a
-    /// captured original.
+    /// captured original. Only for items that capture nothing: a badge
+    /// whose item shows a confirmed upload, or one drawn on an episode
+    /// master.
     async fn badge_item(
         &self,
         server: &ItemServer<'_>,
@@ -1183,14 +1539,46 @@ impl AppPosterOverlayServices {
         target: &ItemBadgeTarget,
         state: &mut ItemArtworkState,
     ) -> AppResult<Badged> {
+        match self
+            .prepare_badge(server, connection, target, state)
+            .await?
+        {
+            Prepared::Done(outcome) => Ok(outcome),
+            Prepared::Draw {
+                item_id,
+                located,
+                base,
+                captured,
+            } => {
+                debug_assert!(!captured, "a capture is recorded before its upload");
+                self.draw_and_upload(
+                    server, connection, remembered, countdown, target, &item_id, &located, base,
+                    state,
+                )
+                .await
+            }
+        }
+    }
+
+    /// Find the target's item and settle what its badge is drawn on: the
+    /// stored episode image the target names, the original the server
+    /// shows, or the copy kept on disk. An original seen for the first time
+    /// is written to disk here; a failed write means no upload.
+    async fn prepare_badge(
+        &self,
+        server: &ItemServer<'_>,
+        connection: &MediaServerConnection,
+        target: &ItemBadgeTarget,
+        state: &mut ItemArtworkState,
+    ) -> AppResult<Prepared> {
         let engine = &self.engine;
-        let Some(item_id) = target.provider_item_id.as_deref() else {
+        let Some(item_id) = target.provider_item_id.clone() else {
             skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
-            return Ok(Badged::Unsupported);
+            return Ok(Prepared::Done(Badged::Unsupported));
         };
         if target.kind == ItemArtworkKind::Episode && matches!(server, ItemServer::Silo(_)) {
             skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
-            return Ok(Badged::Unsupported);
+            return Ok(Prepared::Done(Badged::Unsupported));
         }
         // Read before any remote call: a missing image makes none.
         let master_bytes = match &target.master {
@@ -1201,149 +1589,213 @@ impl AppPosterOverlayServices {
             ),
             None => None,
         };
-        let Some(located) = server.locate(connection, item_id).await? else {
-            return Ok(Badged::Gone);
+        let Some(located) = server.locate(connection, &item_id).await? else {
+            return Ok(Prepared::Done(Badged::Gone));
         };
-        let original = if let Some(bytes) = master_bytes {
+        let mut captured = false;
+        let base = if let Some(bytes) = master_bytes {
             if let Some(outcome) = self
-                .check_master_item(server, connection, target, item_id, &located, state)
+                .check_master_item(server, connection, target, &item_id, &located, state)
                 .await?
             {
-                return Ok(outcome);
+                return Ok(Prepared::Done(outcome));
             }
             state.master_base = true;
-            bytes
+            Base::Bytes(bytes)
+        } else if shows_pushed_tag(state, &located) {
+            // The server shows Scryer's badge: draw on the copy kept.
+            Base::Kept
         } else {
-            let shows_our_tag = state.is_badged()
-                && located.tag_known
-                && state.pushed_tag.is_some()
-                && located.tag == state.pushed_tag;
-            let original = if shows_our_tag {
-                None
-            } else {
-                match server
-                    .read(connection, target.kind, item_id, &located)
-                    .await?
-                {
-                    ItemArtworkRead::Found(artwork) => {
-                        match state.see(&artwork.bytes, engine.has_marker(&artwork.bytes)) {
-                            SeenImage::Ours => None,
-                            // After a confirmed upload, anything but Scryer's
-                            // image was put there by someone else.
-                            SeenImage::Original | SeenImage::Other if state.is_badged() => {
-                                return Ok(Badged::Changed);
-                            }
-                            // The upload never landed: the server still shows
-                            // the copy kept.
-                            SeenImage::Original => {
-                                state.original_tag = artwork.tag;
-                                Some(artwork.bytes)
-                            }
-                            // Bytes went out with no answer: what the server
-                            // shows may be them, so the copy kept is not
-                            // replaced.
-                            SeenImage::Other
-                                if state.sent_unconfirmed() && state.has_original() =>
-                            {
-                                return Err(original_uncertain());
-                            }
-                            SeenImage::Other => {
-                                // Captured before anything is uploaded; a failed
-                                // write means no upload.
-                                engine
-                                    .store_item_original(
-                                        &connection.id,
-                                        target.kind,
-                                        &target.entity_id,
-                                        artwork.bytes.clone(),
-                                    )
-                                    .await?;
-                                state.original_tag = artwork.tag;
-                                state.original_digest = Some(source_digest(&artwork.bytes));
-                                state.original_format =
-                                    image_content_type(&artwork.bytes).map(str::to_string);
-                                state.captured_at = Some(Utc::now());
-                                Some(artwork.bytes)
-                            }
+            match server
+                .read(connection, target.kind, &item_id, &located)
+                .await?
+            {
+                ItemArtworkRead::Found(artwork) => {
+                    match state.see(&artwork.bytes, engine.has_marker(&artwork.bytes)) {
+                        SeenImage::Ours => Base::Kept,
+                        // After a confirmed upload, anything but Scryer's
+                        // image was put there by someone else.
+                        SeenImage::Original | SeenImage::Other if state.is_badged() => {
+                            return Ok(Prepared::Done(Badged::Changed));
+                        }
+                        // The upload never landed: the server still shows
+                        // the copy kept.
+                        SeenImage::Original => {
+                            state.original_tag = artwork.tag;
+                            Base::Bytes(artwork.bytes)
+                        }
+                        // Bytes went out with no answer: what the server
+                        // shows may be them, so the copy kept is not
+                        // replaced.
+                        SeenImage::Other if state.sent_unconfirmed() && state.has_original() => {
+                            return Err(original_uncertain());
+                        }
+                        SeenImage::Other => {
+                            // Captured before anything is uploaded; a failed
+                            // write means no upload.
+                            engine
+                                .store_item_original(
+                                    &connection.id,
+                                    target.kind,
+                                    &target.entity_id,
+                                    artwork.bytes.clone(),
+                                )
+                                .await?;
+                            state.original_tag = artwork.tag;
+                            state.original_digest = Some(source_digest(&artwork.bytes));
+                            state.original_format =
+                                image_content_type(&artwork.bytes).map(str::to_string);
+                            state.captured_at = Some(Utc::now());
+                            captured = true;
+                            Base::Bytes(artwork.bytes)
                         }
                     }
-                    ItemArtworkRead::Missing => {
-                        skip(state, target, reasons::ITEM_ARTWORK_MISSING);
-                        return Ok(Badged::Skipped);
-                    }
-                    ItemArtworkRead::Unsupported => {
-                        skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
-                        return Ok(Badged::Unsupported);
-                    }
-                    ItemArtworkRead::TooLarge => {
-                        skip(state, target, reasons::ITEM_ARTWORK_TOO_LARGE);
-                        return Ok(Badged::Skipped);
-                    }
                 }
-            };
-            match original {
-                Some(bytes) => bytes,
-                // The server shows Scryer's badge: draw on the copy kept.
-                None => match engine
-                    .read_item_original(&connection.id, target.kind, &target.entity_id)
-                    .await?
-                    .filter(|bytes| state.has_original() && !engine.has_marker(bytes))
-                {
-                    Some(bytes) => bytes,
-                    None => {
-                        skip(state, target, reasons::ITEM_ORIGINAL_UNAVAILABLE);
-                        return Ok(Badged::Skipped);
-                    }
-                },
+                ItemArtworkRead::Missing => {
+                    skip(state, target, reasons::ITEM_ARTWORK_MISSING);
+                    return Ok(Prepared::Done(Badged::Skipped));
+                }
+                ItemArtworkRead::Unsupported => {
+                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                    return Ok(Prepared::Done(Badged::Unsupported));
+                }
+                ItemArtworkRead::TooLarge => {
+                    skip(state, target, reasons::ITEM_ARTWORK_TOO_LARGE);
+                    return Ok(Prepared::Done(Badged::Skipped));
+                }
             }
         };
-        // An undated episode shows the stored overlay or plain master as it
-        // is; a dated one is drawn from the plain master, template first.
-        let verbatim = target.master.is_some() && target.countdown.is_none();
-        let template = target
-            .master
-            .as_ref()
-            .and_then(|master| master.template.clone());
-        let shape = target.kind.shape();
-        let countdown = match target.countdown {
-            Some(value) => Some(ItemBadgeCountdown {
-                countdown: value,
-                template: match shape {
-                    PushShape::Portrait => countdown.cloned().ok_or_else(|| {
-                        AppError::Repository(
-                            "a dated season badge has no countdown template".into(),
-                        )
-                    })?,
-                    PushShape::Landscape => Arc::from(engine.landscape_countdown_template()),
-                },
-            }),
-            None => None,
+        Ok(Prepared::Draw {
+            item_id,
+            located,
+            base,
+            captured,
+        })
+    }
+
+    /// The countdown a target's badge draws, with its template.
+    fn badge_countdown(
+        &self,
+        target: &ItemBadgeTarget,
+        countdown: Option<&Arc<str>>,
+    ) -> AppResult<Option<ItemBadgeCountdown>> {
+        let Some(value) = target.countdown else {
+            return Ok(None);
         };
+        Ok(Some(ItemBadgeCountdown {
+            countdown: value,
+            template: match target.kind.shape() {
+                PushShape::Portrait => countdown.cloned().ok_or_else(|| {
+                    AppError::Repository("a dated season badge has no countdown template".into())
+                })?,
+                PushShape::Landscape => Arc::from(self.engine.landscape_countdown_template()),
+            },
+        }))
+    }
+
+    /// The image sent for a target in `format`, drawn on `original`. An
+    /// undated episode shows the stored overlay or plain master as it is;
+    /// a dated one is drawn from the plain master, template first.
+    async fn badge_image(
+        &self,
+        target: &ItemBadgeTarget,
+        original: &[u8],
+        countdown: Option<&ItemBadgeCountdown>,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        let verbatim = target.master.is_some() && target.countdown.is_none();
+        if verbatim && format == PushImageFormat::Webp {
+            return stored_push_bytes(original);
+        }
+        self.engine
+            .render_item_badge(
+                ItemBadgeRenderRequest {
+                    original: original.to_vec(),
+                    countdown: countdown.cloned(),
+                    template: target
+                        .master
+                        .as_ref()
+                        .and_then(|master| master.template.clone()),
+                    shape: target.kind.shape(),
+                    input_hash: Some(target.state_key.clone()),
+                },
+                format,
+            )
+            .await
+    }
+
+    /// The digest of the image the upload will send first for a target,
+    /// recorded with its capture before the upload goes out. The image
+    /// itself is drawn again for the upload rather than held across the
+    /// page.
+    async fn first_image_digest(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
+        target: &ItemBadgeTarget,
+        original: &[u8],
+    ) -> AppResult<String> {
+        let format = PushServer::of(connection)
+            .formats_from(remembered)
+            .first()
+            .copied()
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::PUSH_FORMAT_UNSUPPORTED,
+                    "the server takes none of the formats badges are pushed in",
+                )
+            })?;
+        let countdown = self.badge_countdown(target, countdown)?;
+        let image = self
+            .badge_image(target, original, countdown.as_ref(), format)
+            .await?;
+        Ok(pushed_bytes_digest(&image))
+    }
+
+    /// Draw the target's badge on `base` and upload it, in the first format
+    /// the server takes.
+    #[allow(clippy::too_many_arguments)]
+    async fn draw_and_upload(
+        &self,
+        server: &ItemServer<'_>,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        countdown: Option<&Arc<str>>,
+        target: &ItemBadgeTarget,
+        item_id: &str,
+        located: &Located,
+        base: Base,
+        state: &mut ItemArtworkState,
+    ) -> AppResult<Badged> {
+        let engine = &self.engine;
+        let original = match base {
+            Base::Bytes(bytes) => bytes,
+            Base::Kept => match engine
+                .read_item_original(&connection.id, target.kind, &target.entity_id)
+                .await?
+                .filter(|bytes| state.has_original() && !engine.has_marker(bytes))
+            {
+                Some(bytes) => bytes,
+                None => {
+                    skip(state, target, reasons::ITEM_ORIGINAL_UNAVAILABLE);
+                    return Ok(Badged::Skipped);
+                }
+            },
+        };
+        let countdown = self.badge_countdown(target, countdown)?;
         let mut refusal = None;
         for &format in PushServer::of(connection).formats_from(*remembered) {
-            let image = if verbatim && format == PushImageFormat::Webp {
-                stored_push_bytes(&original)?
-            } else {
-                engine
-                    .render_item_badge(
-                        ItemBadgeRenderRequest {
-                            original: original.clone(),
-                            countdown: countdown.clone(),
-                            template: template.clone(),
-                            shape,
-                            input_hash: Some(target.state_key.clone()),
-                        },
-                        format,
-                    )
-                    .await?
-            };
+            let image = self
+                .badge_image(target, &original, countdown.as_ref(), format)
+                .await?;
             // Recorded before the upload: if its answer is lost, the next
             // read still knows these bytes as Scryer's.
             let previous = state
                 .pushed_bytes_digest
                 .replace(pushed_bytes_digest(&image));
             match server
-                .upload(connection, target.kind, item_id, &located, image)
+                .upload(connection, target.kind, item_id, located, image)
                 .await
             {
                 Ok(ItemArtworkUpload::Stored { tag, locked }) => {
@@ -1361,7 +1813,7 @@ impl AppPosterOverlayServices {
                     // The read-back already shows a lock from an earlier
                     // badge: locking again would change nothing.
                     if !locked {
-                        server.set_locked(connection, &located, true).await?;
+                        server.set_locked(connection, located, true).await?;
                     }
                     return Ok(Badged::Uploaded);
                 }
@@ -1396,8 +1848,9 @@ impl AppPosterOverlayServices {
         }))
     }
 
-    /// Put an item's captured original back. Only an image Scryer uploaded
-    /// is replaced; anything else is left as the server shows it.
+    /// Put an item's captured original back once a badge was sent, whatever
+    /// the server shows. A failed upload or unlock keeps the row and the
+    /// captured file.
     async fn restore_item(
         &self,
         server: &ItemServer<'_>,
@@ -1415,43 +1868,18 @@ impl AppPosterOverlayServices {
         let (true, Some(item_id)) = (state.has_original(), state.provider_item_id.clone()) else {
             return Ok(Restored::Released);
         };
+        // Captured, but no badge ever went out: the digest is recorded before
+        // an upload and kept unless the server refused it, so the server
+        // still shows its own image. Only the row and the capture go.
+        if state.pushed_bytes_digest.is_none() && !state.is_badged() {
+            return Ok(Restored::Released);
+        }
         let Some(located) = server.locate(connection, &item_id).await? else {
             return Ok(Restored::Gone);
         };
-        let shows_our_tag = state.is_badged()
-            && located.tag_known
-            && state.pushed_tag.is_some()
-            && located.tag == state.pushed_tag;
-        let seen = if shows_our_tag {
-            SeenImage::Ours
-        } else {
-            match server
-                .read(connection, state.entity_kind, &item_id, &located)
-                .await?
-            {
-                ItemArtworkRead::Found(artwork) => {
-                    state.see(&artwork.bytes, engine.has_marker(&artwork.bytes))
-                }
-                _ => SeenImage::Other,
-            }
-        };
-        match seen {
-            SeenImage::Ours => {}
-            // The upload never landed, or the original is already back.
-            SeenImage::Original if !state.is_badged() => return Ok(Restored::Released),
-            // Bytes went out with no answer and the server shows something
-            // else: it may be them, so the row and the copy stay.
-            SeenImage::Other if state.sent_unconfirmed() => return Err(original_uncertain()),
-            // The server shows an image Scryer did not put there: a badge
-            // replaced by someone, or a capture never followed by an upload.
-            _ => {
-                return Ok(if state.is_badged() {
-                    Restored::Changed
-                } else {
-                    Restored::Released
-                });
-            }
-        }
+        // The original goes back whatever the server shows now, without
+        // reading it first. That also finishes a restore whose unlock
+        // failed: the original is sent again and the unlock retried.
         let original = engine
             .read_item_original(&connection.id, state.entity_kind, &state.entity_id)
             .await?
@@ -1656,9 +2084,10 @@ impl AppPosterOverlayServices {
             return;
         }
         // Deletion: only item-original files this feature captured, each for
-        // a row this write just removed or cleared after its original was
-        // confirmed back on the server, or after the server was seen showing
-        // an image that is not Scryer's. Nothing else is removed.
+        // a row this write just removed or cleared: after a restore's upload
+        // of the original and unlock were confirmed, or when a badge pass saw
+        // the server showing an image put there by someone else after a
+        // confirmed badge. Nothing else is removed.
         for (connection_id, kind, entity_id) in writes.files {
             if let Err(error) = self
                 .engine

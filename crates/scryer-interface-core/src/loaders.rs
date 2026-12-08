@@ -641,43 +641,6 @@ loader!(
     }
 );
 
-// One read of whole-title dates for every title a page shows, and none while
-// no rule shows deletion dates on posters. The field that listed the titles
-// already decided the actor may see them.
-loader!(
-    TitlePosterCountdownLoader,
-    String,
-    scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown,
-    |ctx, keys| {
-        ctx.app
-            .title_poster_countdowns(keys)
-            .await
-            .map_err(to_gql_error)
-    }
-);
-
-// One read of every dated row for the titles whose seasons or episodes a
-// page shows, and none while no rule shows deletion dates on posters. Keyed
-// by title id, so the season and episode countdowns of one request share the
-// read; title lists never use it. The field that listed the seasons or
-// episodes already decided the actor may see them. Shared, so each episode's
-// lookup does not copy its title's whole set.
-loader!(
-    ItemPosterCountdownLoader,
-    String,
-    Arc<scryer_application::lifecycle_rules::poster_dates::ItemPosterCountdowns>,
-    |ctx, keys| {
-        Ok(ctx
-            .app
-            .item_poster_countdowns(keys)
-            .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .map(|(title_id, countdowns)| (title_id, Arc::new(countdowns)))
-            .collect())
-    }
-);
-
 // One read for every library a query lists. The libraries were already
 // resolved for the actor by the field that listed them.
 loader!(LibraryFullHashBackfillLoader, String, bool, |ctx, keys| {
@@ -777,8 +740,6 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
-    pub title_poster_countdown: DataLoader<TitlePosterCountdownLoader>,
-    pub item_poster_countdown: DataLoader<ItemPosterCountdownLoader>,
     pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
 }
 
@@ -840,8 +801,6 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
-            title_poster_countdown: dl!(TitlePosterCountdownLoader),
-            item_poster_countdown: dl!(ItemPosterCountdownLoader),
             title_quality_profiles: dl!(TitleQualityProfilesLoader),
         })
     }

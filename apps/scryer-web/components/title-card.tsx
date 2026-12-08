@@ -5,7 +5,6 @@ import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { PosterCountdown } from "@/lib/utils/poster-countdown";
 import { facetById } from "@/lib/facets/registry";
 import { cn } from "@/lib/utils";
 
@@ -66,10 +65,6 @@ export type TitleCardProps = {
   /** Override the badge text (already localized). Defaults to the facet label. */
   facetLabel?: string | null;
   posterUrl?: string | null;
-  /** When lifecycle rules will delete the title: shows the dated poster. */
-  posterCountdown?: PosterCountdown | null;
-  /** The title's key among countdowns read again since the page loaded. */
-  posterCountdownKey?: string;
   /** Hydration hints so a still-fetching poster shows a brief spinner, not empty art. */
   metadataFetchedAt?: string | null;
   createdAt?: string | null;
@@ -144,8 +139,6 @@ function TitleCardImpl({
   facet,
   facetLabel,
   posterUrl,
-  posterCountdown,
-  posterCountdownKey,
   metadataFetchedAt,
   createdAt,
   emptyLabel,
@@ -240,8 +233,6 @@ function TitleCardImpl({
           fallbackSubtitle={hasYear ? year : null}
           fallbackTone={facet ?? "neutral"}
           fallbackShowText={false}
-          countdown={posterCountdown}
-          countdownKey={posterCountdownKey}
           loading="lazy"
           decoding="async"
         />

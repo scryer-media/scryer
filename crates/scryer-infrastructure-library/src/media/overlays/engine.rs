@@ -52,12 +52,11 @@ use scryer_application::disk::{
 use async_trait::async_trait;
 use scryer_application::overlays::{
     CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, MAX_COLLECTION_LOGO_BYTES,
-    OverlayCountdown, OverlayFields, OverlayTemplateShape, PosterCountdownStyle,
-    PosterOverlayEngine, PosterOverlayLayerImage, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest,
-    PushComposeSource, PushImageFormat, PushPixels, PushShape, StoredOriginal,
+    OverlayFields, OverlayTemplateShape, PosterCountdownStyle, PosterOverlayEngine,
+    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
+    PosterOverlayVariant, PushComposeRequest, PushImageFormat, PushPixels, StoredOriginal,
 };
-use scryer_application::{AppError, AppResult, ImageFormat};
+use scryer_application::{AppError, AppResult};
 
 use super::render::{
     self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
@@ -521,6 +520,7 @@ impl PosterOverlayEngine for OverlayEngine {
             renderer.render(
                 &request.original,
                 &request.template_svg,
+                &request.countdown_svg,
                 &request.values,
                 request.keep_push_base,
             )
@@ -827,58 +827,6 @@ impl PosterOverlayEngine for OverlayEngine {
 
     fn landscape_countdown_template(&self) -> &'static str {
         COUNTDOWN_LANDSCAPE_TEMPLATE
-    }
-
-    async fn render_dated_poster(
-        &self,
-        request: PushComposeRequest,
-        variant: PosterOverlayVariant,
-    ) -> AppResult<PosterOverlayLayerImage> {
-        let PushComposeSource::Original(original) = request.source else {
-            return Err(AppError::Repository(
-                "a dated poster is drawn from the original".into(),
-            ));
-        };
-        self.on_request("dated poster render", move |renderer| {
-            let (bytes, content_type) = renderer.render_dated_poster(
-                original,
-                &request.template_svg,
-                &request.countdown_svg,
-                &request.values,
-                variant.width(),
-            )?;
-            Ok(PosterOverlayLayerImage {
-                bytes,
-                content_type,
-            })
-        })
-        .await
-    }
-
-    async fn render_countdown_layer(
-        &self,
-        countdown: OverlayCountdown,
-        shape: PushShape,
-        width: u32,
-        height: u32,
-        countdown_svg: Arc<str>,
-    ) -> AppResult<PosterOverlayLayerImage> {
-        let values = OverlayFields::default()
-            .with_countdown(Some(countdown))
-            .template_values();
-        self.on_request("countdown layer render", move |renderer| {
-            Ok(PosterOverlayLayerImage {
-                bytes: renderer.render_countdown_layer(
-                    shape,
-                    width,
-                    height,
-                    &countdown_svg,
-                    &values,
-                )?,
-                content_type: ImageFormat::Png.content_type(),
-            })
-        })
-        .await
     }
 }
 

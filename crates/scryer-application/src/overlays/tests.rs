@@ -810,3 +810,50 @@ fn renders_in_flight_never_exceed_the_cores_or_four() {
         [1, 1, 2, 3, 4, 4, 4]
     );
 }
+
+#[test]
+fn a_countdown_copy_saved_during_a_refresh_keeps_the_route_open() {
+    use super::service::CountdownCopies;
+
+    let copy = PosterOverlayState {
+        title_id: "title-1".into(),
+        countdown_only: true,
+        output_hash: Some("out".into()),
+        input_hash: Some(push_change_key(
+            "in",
+            Some(OverlayCountdown {
+                date: chrono::NaiveDate::from_ymd_opt(2031, 1, 10).unwrap(),
+                days_left: 3,
+            }),
+            "v",
+        )),
+        ..PosterOverlayState::default()
+    };
+    let flag = CountdownCopies::default();
+
+    // A refresh reads the store before the pass saves its copy, and stores
+    // its answer after: the copy noted in between keeps the flag up.
+    let read = flag.begin_read();
+    flag.note_saved(std::slice::from_ref(&copy));
+    flag.finish_read(read, false);
+    assert!(flag.may_exist());
+
+    // A refresh with nothing saved meanwhile takes the store's answer.
+    let read = flag.begin_read();
+    flag.finish_read(read, false);
+    assert!(!flag.may_exist());
+
+    // A pass that saves only undated rows does not raise it.
+    flag.note_saved(&[PosterOverlayState {
+        countdown_only: true,
+        output_hash: None,
+        ..copy.clone()
+    }]);
+    assert!(!flag.may_exist());
+
+    // The pass saves after the refresh stored its answer: raised again.
+    let read = flag.begin_read();
+    flag.finish_read(read, false);
+    flag.note_saved(std::slice::from_ref(&copy));
+    assert!(flag.may_exist());
+}
