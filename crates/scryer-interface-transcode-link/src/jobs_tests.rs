@@ -742,7 +742,7 @@ async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
         pass: copy_pass(),
         mapped: None,
     };
-    let (held, mut pushes) = fixture
+    let (held, pending, mut pushes) = fixture
         .jobs
         .open_control(
             1,
@@ -762,15 +762,17 @@ async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
     let mut leased = fixture.jobs.leased_jobs(WORKER);
     leased.sort();
     assert_eq!(leased, vec![JOB.to_string(), kept.to_string()]);
-    assert!(matches!(
-        pushes.try_recv().unwrap(),
-        Push::Job { job, .. } if job == JOB
-    ));
-    assert!(matches!(
-        pushes.try_recv().unwrap(),
-        Push::Pass { job, run: 1, .. } if job == JOB
-    ));
+    // The job and its pass wait, in order, to be sent after the opening.
+    assert_eq!(pending.len(), 2, "{pending:?}");
+    assert!(matches!(&pending[0], Push::Job { job, .. } if job == JOB));
+    assert!(matches!(&pending[1], Push::Pass { job, run: 1, .. } if job == JOB));
     assert!(pushes.try_recv().is_err());
+    // Pushes made from here on reach the new stream.
+    fixture.jobs.stop(WORKER, kept);
+    assert!(matches!(
+        pushes.try_recv().unwrap(),
+        Push::Cancel { job } if job == kept
+    ));
 }
 
 #[test]

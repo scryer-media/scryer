@@ -497,15 +497,16 @@ impl LinkJobs {
     /// go to the returned receiver before `held` reads what the worker
     /// holds, so a job given meanwhile waits there to be sent after the
     /// opening. Leases the worker holds that `held` does not name end,
-    /// except those granted after the read began.
+    /// except those granted after the read began. Returns what `held` read,
+    /// the pushes made while it read, in order, and the stream's receiver.
     pub async fn open_control<T, E>(
         &self,
         id: ConnectionId,
         worker_id: &str,
         held: impl Future<Output = Result<Option<T>, E>>,
         job_of: impl Fn(&T) -> &str,
-    ) -> Result<(Option<T>, mpsc::Receiver<Push>), E> {
-        let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
+    ) -> Result<(Option<T>, Vec<Push>, mpsc::Receiver<Push>), E> {
+        let (sender, mut pushes) = mpsc::channel(CONTROL_QUEUE);
         self.registry.set_control(id, sender);
         let before = self.lock().grants;
         let held = held.await?;
@@ -527,7 +528,11 @@ impl LinkJobs {
         for job in ended {
             self.end(worker_id, &job);
         }
-        Ok((held, pushes))
+        let mut pending = Vec::new();
+        while let Ok(push) = pushes.try_recv() {
+            pending.push(push);
+        }
+        Ok((held, pending, pushes))
     }
 
     /// Settle the worker's run at its next status.

@@ -590,7 +590,7 @@ impl LinkHandler {
                 |assignment| assignment.job_id.as_str(),
             )
             .await;
-        let (assignment, mut pushes) = match opened {
+        let (assignment, pending, mut pushes) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 // Without it the worker cannot be told which job to keep;
@@ -612,8 +612,24 @@ impl LinkHandler {
         if !send_push(&mut stream, &Push::Retain { jobs: retained }).await {
             return;
         }
-        self.jobs.settle_later(&worker.worker_id);
-        if let Some(assignment) = assignment {
+        // A job given while the stream opened is already among the pending
+        // pushes, with its pass after it: it is not given twice, and its
+        // run is not settled again from a status sent before the pass.
+        let given = |job_id: &str| {
+            pending
+                .iter()
+                .any(|push| matches!(push, Push::Job { job, .. } if job == job_id))
+        };
+        let passed = pending.iter().any(|push| match push {
+            Push::Pass { job, .. } => assignment
+                .as_ref()
+                .is_none_or(|assignment| &assignment.job_id == job),
+            _ => false,
+        });
+        if !passed {
+            self.jobs.settle_later(&worker.worker_id);
+        }
+        if let Some(assignment) = assignment.filter(|assignment| !given(&assignment.job_id)) {
             let job = self.jobs.grant(
                 &worker.worker_id,
                 &assignment.job_id,
@@ -621,6 +637,11 @@ impl LinkHandler {
                 assignment.source_size,
             );
             if !send_push(&mut stream, &job).await {
+                return;
+            }
+        }
+        for push in &pending {
+            if !send_push(&mut stream, push).await {
                 return;
             }
         }
