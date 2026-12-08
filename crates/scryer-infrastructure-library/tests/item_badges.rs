@@ -471,6 +471,8 @@ struct FakePlex {
     unlock_fails: AtomicBool,
     /// Unlock calls made, failed ones included.
     unlock_calls: AtomicUsize,
+    /// Uploads are refused as too large.
+    uploads_too_large: AtomicBool,
 }
 
 impl FakePlex {
@@ -562,6 +564,9 @@ impl PosterOverlayPlexClient for FakePlex {
         image: Vec<u8>,
     ) -> AppResult<ItemArtworkUpload> {
         self.uploads.fetch_add(1, Ordering::SeqCst);
+        if self.uploads_too_large.load(Ordering::SeqCst) {
+            return Ok(ItemArtworkUpload::TooLarge);
+        }
         let mut items = self.items.lock().unwrap();
         let Some(shown) = items.get_mut(&item.rating_key) else {
             return Ok(ItemArtworkUpload::NotFound);
@@ -1703,6 +1708,45 @@ async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
     assert!(!shown.locked);
     assert_eq!(h.plex.uploads.load(Ordering::SeqCst), 3);
     assert_eq!(h.plex.unlock_calls.load(Ordering::SeqCst), 2);
+    assert!(h.plex_row("season-1").await.is_none());
+    assert!(h.plex_original("season-1").is_none());
+}
+
+#[tokio::test]
+async fn a_lost_date_after_a_refused_upload_sends_nothing() {
+    let h = Harness::new(&[TITLE]).await;
+    h.set_push(JELLYFIN, false).await;
+    h.set_push(PLEX, true).await;
+    let theirs = season_art(40);
+    h.plex.show("px-season-1", theirs.clone());
+    let dated = ItemBadgeTarget {
+        connection_id: PLEX.into(),
+        provider_item_id: Some("px-season-1".into()),
+        ..target(TITLE, ItemArtworkKind::Season, "season-1", 3)
+    };
+
+    // The capture is recorded, then Plex refuses the badge: nothing of
+    // Scryer's reaches the server.
+    h.plex.uploads_too_large.store(true, Ordering::SeqCst);
+    h.source.set(plan(vec![dated]));
+    assert_eq!(h.run(&[TITLE]).await.failed, 1);
+    let row = h.plex_row("season-1").await.unwrap();
+    assert!(row.has_original() && !row.is_badged());
+    assert!(row.pushed_bytes_digest.is_none());
+    assert_eq!(h.plex_original("season-1"), Some(theirs.clone()));
+    let shown = h.plex.shown("px-season-1");
+    assert_eq!(shown.bytes, theirs);
+    assert!(!shown.locked);
+
+    // The date goes: no upload and no unlock; the row and the capture go.
+    h.plex.uploads_too_large.store(false, Ordering::SeqCst);
+    let uploads = h.plex.uploads.load(Ordering::SeqCst);
+    h.source.set(ItemBadgePlan::default());
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!((counts.restored, counts.failed), (0, 0), "{counts:?}");
+    assert_eq!(h.plex.uploads.load(Ordering::SeqCst), uploads);
+    assert_eq!(h.plex.unlock_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(h.plex.shown("px-season-1").bytes, theirs);
     assert!(h.plex_row("season-1").await.is_none());
     assert!(h.plex_original("season-1").is_none());
 }

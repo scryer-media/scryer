@@ -1848,8 +1848,9 @@ impl AppPosterOverlayServices {
         }))
     }
 
-    /// Put an item's captured original back, whatever the server shows. A
-    /// failed upload or unlock keeps the row and the captured file.
+    /// Put an item's captured original back once a badge was sent, whatever
+    /// the server shows. A failed upload or unlock keeps the row and the
+    /// captured file.
     async fn restore_item(
         &self,
         server: &ItemServer<'_>,
@@ -1867,6 +1868,12 @@ impl AppPosterOverlayServices {
         let (true, Some(item_id)) = (state.has_original(), state.provider_item_id.clone()) else {
             return Ok(Restored::Released);
         };
+        // Captured, but no badge ever went out: the digest is recorded before
+        // an upload and kept unless the server refused it, so the server
+        // still shows its own image. Only the row and the capture go.
+        if state.pushed_bytes_digest.is_none() && !state.is_badged() {
+            return Ok(Restored::Released);
+        }
         let Some(located) = server.locate(connection, &item_id).await? else {
             return Ok(Restored::Gone);
         };
