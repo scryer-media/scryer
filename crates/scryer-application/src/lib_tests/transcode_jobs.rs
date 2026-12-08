@@ -3635,3 +3635,101 @@ async fn a_queued_job_plans_with_its_titles_content_type() {
     let job = f.queue(&orphan, &profile).await;
     assert_eq!(job.plan.content, None);
 }
+
+/// Batch queueing resolves the audio languages of every title in one pass,
+/// and each title keeps what the one-title path gives it: title overrides
+/// first, then the library, then the facet.
+#[tokio::test]
+async fn keep_languages_for_a_batch_match_each_title_on_its_own() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let set = |key: &'static str, scope: &'static str, value: &'static str| {
+        let settings = settings.clone();
+        async move {
+            settings
+                .set_scoped_value(SETTINGS_SCOPE_SYSTEM, key, scope, value)
+                .await;
+        }
+    };
+    set(PREFERRED_AUDIO_LANGUAGES_KEY, "movie", "[\"deu\"]").await;
+    set(REQUIRED_AUDIO_LANGUAGES_KEY, "movie", "[\"eng\"]").await;
+    set(
+        PREFERRED_AUDIO_LANGUAGES_KEY,
+        "fixture-lib-custom",
+        "[\"fra\"]",
+    )
+    .await;
+    set(
+        OPTIONAL_AUDIO_LANGUAGES_KEY,
+        "fixture-lib-custom",
+        "[\"ita\"]",
+    )
+    .await;
+    set(OPTIONAL_AUDIO_LANGUAGES_KEY, "series", "[\"spa\"]").await;
+    set(REQUIRED_AUDIO_LANGUAGES_KEY, "series", "[\"original\"]").await;
+    set(
+        TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
+        "fixture-override",
+        "[\"kor\"]",
+    )
+    .await;
+    // An explicit empty required list requires nothing, whatever the facet asks.
+    set(TITLE_REQUIRED_AUDIO_OVERRIDE_KEY, "fixture-override", "[]").await;
+    let (app, _) = bootstrap_with_settings_repo_and_profiles(
+        settings,
+        Arc::new(StoredQualityProfileRepo::default()),
+        Arc::new(MockIndexerClient),
+    );
+
+    let title = |id: &str, facet: MediaFacet, library: Option<&str>, language: Option<&str>| {
+        let mut title = crate::lifecycle_rules::facts::tests::faceted_title(None, facet);
+        title.id = id.to_string();
+        if let Some(library) = library {
+            title.library_id = library.to_string();
+        }
+        title.language = language.map(str::to_string);
+        title.country = None;
+        title.tags = Vec::new();
+        title
+    };
+    let titles = vec![
+        title("fixture-movie", MediaFacet::Movie, None, Some("ja")),
+        title(
+            "fixture-custom",
+            MediaFacet::Movie,
+            Some("fixture-lib-custom"),
+            None,
+        ),
+        title("fixture-series", MediaFacet::Series, None, Some("fr")),
+        title("fixture-override", MediaFacet::Movie, None, Some("en")),
+        // A second title in the same library and facet as the first.
+        title("fixture-movie-2", MediaFacet::Movie, None, None),
+    ];
+    let expected: HashMap<String, Vec<String>> = [
+        ("fixture-movie", vec!["jpn", "deu", "eng"]),
+        ("fixture-custom", vec!["fra", "ita", "eng"]),
+        ("fixture-series", vec!["fra", "spa"]),
+        ("fixture-override", vec!["eng", "kor"]),
+        ("fixture-movie-2", vec!["deu", "eng"]),
+    ]
+    .into_iter()
+    .map(|(id, languages)| {
+        (
+            id.to_string(),
+            languages.into_iter().map(str::to_string).collect(),
+        )
+    })
+    .collect();
+
+    let batch = app
+        .transcode_keep_languages_for(&titles)
+        .await
+        .expect("batch languages resolve");
+    assert_eq!(batch, expected);
+    for title in &titles {
+        let single = app
+            .transcode_keep_languages(title)
+            .await
+            .expect("title languages resolve");
+        assert_eq!(single, expected[&title.id], "{}", title.id);
+    }
+}

@@ -1117,39 +1117,35 @@ impl AppUseCase {
     /// The audio languages a profile that keeps the original and preferred
     /// languages writes for a title: its original language and its
     /// preferred, optional and required languages, normalized.
-    async fn transcode_keep_languages(
+    pub(crate) async fn transcode_keep_languages(
         &self,
         title: &scryer_domain::Title,
     ) -> AppResult<Vec<String>> {
-        let mut keep: Vec<String> = Vec::new();
-        let mut push = |language: String| {
-            if !keep.contains(&language) {
-                keep.push(language);
-            }
+        let languages = crate::settings::runtime::TitleAudioLanguages {
+            preferences: self
+                .resolve_audio_language_preferences_for_title(title)
+                .await?,
+            required: self
+                .resolve_required_audio_languages_for_title(title)
+                .await?,
         };
-        if let Some(original) = crate::audio_requirements::known_original_language(
-            title.language.as_deref(),
-            title.country.as_deref(),
-        ) {
-            push(original);
-        }
-        let preferences = self
-            .resolve_audio_language_preferences_for_title(title)
-            .await?;
-        for language in preferences
-            .preferred
-            .into_iter()
-            .chain(preferences.optional)
-        {
-            push(language);
-        }
-        for language in self
-            .resolve_required_audio_languages_for_title(title)
-            .await?
-        {
-            push(language);
-        }
-        Ok(keep)
+        Ok(keep_languages_of(title, languages))
+    }
+
+    /// [`Self::transcode_keep_languages`] for many titles, keyed by title id,
+    /// with each title's languages resolved in one batch.
+    pub(crate) async fn transcode_keep_languages_for(
+        &self,
+        titles: &[scryer_domain::Title],
+    ) -> AppResult<HashMap<String, Vec<String>>> {
+        let mut resolved = self.resolve_audio_languages_for_titles(titles).await?;
+        Ok(titles
+            .iter()
+            .map(|title| {
+                let languages = resolved.remove(&title.id).unwrap_or_default();
+                (title.id.clone(), keep_languages_of(title, languages))
+            })
+            .collect())
     }
 
     /// Queue a transcode of a media file with a profile.
@@ -1429,14 +1425,12 @@ impl AppUseCase {
         let mut content: HashMap<String, crate::transcoding::content::ContentClassification> =
             HashMap::new();
         if keeps_user_languages(profile) {
-            for title in titles.get_by_ids(&title_ids).await? {
-                keep_languages.insert(
-                    title.id.clone(),
-                    self.transcode_keep_languages(&title).await?,
-                );
+            let whole = titles.get_by_ids(&title_ids).await?;
+            keep_languages = self.transcode_keep_languages_for(&whole).await?;
+            for title in &whole {
                 content.insert(
                     title.id.clone(),
-                    classify_title(&TitleContentSignals::of(&title)),
+                    classify_title(&TitleContentSignals::of(title)),
                 );
             }
         } else {
@@ -4043,6 +4037,31 @@ fn transcode_run_record(
         )
     };
     TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool)
+}
+
+/// The audio languages a profile that keeps the original and preferred
+/// languages writes for a title: its original language, then its preferred,
+/// optional and required languages, each once, in that order.
+fn keep_languages_of(
+    title: &scryer_domain::Title,
+    languages: crate::settings::runtime::TitleAudioLanguages,
+) -> Vec<String> {
+    let mut keep: Vec<String> = Vec::new();
+    let original = crate::audio_requirements::known_original_language(
+        title.language.as_deref(),
+        title.country.as_deref(),
+    );
+    for language in original
+        .into_iter()
+        .chain(languages.preferences.preferred)
+        .chain(languages.preferences.optional)
+        .chain(languages.required)
+    {
+        if !keep.contains(&language) {
+            keep.push(language);
+        }
+    }
+    keep
 }
 
 /// Whether `profile` keeps the original and the user's audio languages, so

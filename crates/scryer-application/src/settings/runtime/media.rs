@@ -186,6 +186,47 @@ fn collect_title_preferred_audio_overrides(
     overrides
 }
 
+/// One title's resolved audio languages.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct TitleAudioLanguages {
+    pub(crate) preferences: crate::AudioLanguagePreferences,
+    pub(crate) required: Vec<String>,
+}
+
+fn title_audio_context_of(
+    title: &scryer_domain::Title,
+) -> crate::audio_requirements::TitleAudioLanguageContext {
+    title_audio_language_context(
+        title.language.as_deref(),
+        title.country.as_deref(),
+        Some(title.facet.as_str()),
+        &title.tags,
+    )
+}
+
+/// A title's required audio languages from the requirements its scopes
+/// configure, with selectors such as `original` resolved for the title.
+fn required_audio_languages_of(
+    title: &scryer_domain::Title,
+    requirements: &[String],
+) -> Vec<String> {
+    resolve_required_audio_requirements(requirements, &title_audio_context_of(title))
+}
+
+/// A title's preferred and optional audio languages from the settings its
+/// scopes configure, with selectors such as `original` resolved for the title.
+fn audio_language_preferences_of(
+    title: &scryer_domain::Title,
+    settings: &AudioLanguagePreferenceSettings,
+) -> crate::AudioLanguagePreferences {
+    crate::AudioLanguagePreferences::resolve(
+        &settings.preferred,
+        &settings.optional,
+        settings.optional_keep_searching,
+        &title_audio_context_of(title),
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateMediaSettings {
     pub required_audio_languages: Option<Vec<String>>,
@@ -652,16 +693,70 @@ impl AppUseCase {
                 Some(title.facet.as_str()),
             )
             .await?;
-        let title_context = title_audio_language_context(
-            title.language.as_deref(),
-            title.country.as_deref(),
-            Some(title.facet.as_str()),
-            &title.tags,
-        );
-        Ok(resolve_required_audio_requirements(
-            &requirements,
-            &title_context,
-        ))
+        Ok(required_audio_languages_of(title, &requirements))
+    }
+
+    /// Required, preferred and optional audio languages for many titles,
+    /// keyed by title id: for each title, what
+    /// [`Self::resolve_required_audio_languages_for_title`] and
+    /// [`Self::resolve_audio_language_preferences_for_title`] give. Title
+    /// overrides are read in one batch for all titles; each distinct library
+    /// and facet is read once, however many titles share it.
+    pub(crate) async fn resolve_audio_languages_for_titles(
+        &self,
+        titles: &[scryer_domain::Title],
+    ) -> AppResult<HashMap<String, TitleAudioLanguages>> {
+        if titles.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let title_ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let mut preferred_overrides = self
+            .load_title_preferred_audio_overrides(&title_ids)
+            .await?;
+        let mut required_overrides = self.load_title_required_audio_overrides(&title_ids).await?;
+        let mut scopes: HashMap<String, (AudioLanguagePreferenceOverrides, Vec<String>)> =
+            HashMap::new();
+        for title in titles {
+            for scope in [title.library_id.as_str(), title.facet.as_str()] {
+                if !scopes.contains_key(scope) {
+                    let preferences = self.load_audio_language_preference_overrides(scope).await?;
+                    let required = self.load_facet_required_audio_languages(scope).await?;
+                    scopes.insert(scope.to_string(), (preferences, required));
+                }
+            }
+        }
+        let mut resolved = HashMap::with_capacity(titles.len());
+        for title in titles {
+            let (library_preferences, library_required) = &scopes[title.library_id.as_str()];
+            let (facet_preferences, facet_required) = &scopes[title.facet.as_str()];
+            let settings = AudioLanguagePreferenceOverrides {
+                preferred: preferred_overrides.remove(&title.id),
+                ..AudioLanguagePreferenceOverrides::default()
+            }
+            .over(
+                library_preferences.clone().over(
+                    facet_preferences
+                        .clone()
+                        .over(AudioLanguagePreferenceSettings::default()),
+                ),
+            );
+            let requirements = match required_overrides.remove(&title.id) {
+                Some(languages) => languages,
+                None if !library_required.is_empty() => library_required.clone(),
+                None => facet_required.clone(),
+            };
+            resolved.insert(
+                title.id.clone(),
+                TitleAudioLanguages {
+                    preferences: audio_language_preferences_of(title, &settings),
+                    required: required_audio_languages_of(title, &requirements),
+                },
+            );
+        }
+        Ok(resolved)
     }
 
     /// Preferred and optional audio languages for a title.
@@ -681,18 +776,7 @@ impl AppUseCase {
                 Some(title.facet.as_str()),
             )
             .await?;
-        let title_context = title_audio_language_context(
-            title.language.as_deref(),
-            title.country.as_deref(),
-            Some(title.facet.as_str()),
-            &title.tags,
-        );
-        Ok(crate::AudioLanguagePreferences::resolve(
-            &settings.preferred,
-            &settings.optional,
-            settings.optional_keep_searching,
-            &title_context,
-        ))
+        Ok(audio_language_preferences_of(title, &settings))
     }
 
     /// The audio language preferences configured on one scope (a facet name or
