@@ -1,12 +1,16 @@
 //! Transcode jobs: one media file encoded with one transcode profile.
 //!
 //! A job is queued by an administrator and kept in its own table from then
-//! on. Each job is also a run in Scryer's activity from the moment it is
-//! queued: the run shows the job's place in the queue and what it waits for,
-//! its progress and the worker it runs on while it runs, and its reason when
-//! it fails or is refused. Cancel is the run's common cancel; pause and
-//! resume are the run's pause hooks. The schedule and the pause switch pause
-//! running jobs and hold queued ones; they never cancel.
+//! on. A job that has not started yet is no run: Activity reads it from the
+//! queue's own page of waiting jobs, with what it waits for, and cancels,
+//! pauses and resumes it through the job's own operations. Its first start
+//! makes it a run in Scryer's activity, which it stays until it ends: the run
+//! shows its progress and the worker it runs on, what it waits for when it
+//! goes back to the queue, and its reason when it fails or is refused. A
+//! restart takes the run back rather than starting another. Cancel is the
+//! run's common cancel; pause and resume are the run's pause hooks. The
+//! schedule and the pause switch pause running jobs and hold queued ones;
+//! they never cancel.
 //!
 //! The queue is driven by [`TranscodeQueue`]: nothing polls it. Every path
 //! that creates work for it (a job queued, resumed or released, a worker
@@ -45,7 +49,7 @@ pub(crate) use queue::TranscodeJobOrigin;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
-    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT,
+    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
 };
 
 use crate::transcode_profiles::TranscodeOriginal;
@@ -410,6 +414,45 @@ pub struct TranscodeOpenChoice {
     pub original: Option<crate::transcode_profiles::TranscodeOriginal>,
 }
 
+/// A job no run shows yet: queued, or paused before its first start. Only
+/// what Activity shows of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingTranscodeJob {
+    pub id: String,
+    pub media_file_id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    /// [`TranscodeJobState::Queued`] or [`TranscodeJobState::Paused`].
+    pub state: TranscodeJobState,
+    /// Why a paused job is paused, or why a queued one waits when its last
+    /// try left a code.
+    pub reason: Option<String>,
+    pub queued_by: Option<String>,
+    pub queued_at: DateTime<Utc>,
+    pub started_by: Option<JobTriggerSource>,
+    /// A code from [`refusal`] for what a queued job waits for, as the last
+    /// dispatch pass found it. Kept in memory, so `None` until a pass after
+    /// a restart decided it. Never read from the store.
+    pub waiting_for: Option<String>,
+}
+
+impl WaitingTranscodeJob {
+    pub fn of(job: &TranscodeJob) -> Self {
+        Self {
+            id: job.id.clone(),
+            media_file_id: job.media_file_id.clone(),
+            title_id: job.title_id.clone(),
+            episode_id: job.episode_id.clone(),
+            state: job.state,
+            reason: job.reason.clone(),
+            queued_by: job.queued_by.clone(),
+            queued_at: job.queued_at,
+            started_by: job.started_by,
+            waiting_for: None,
+        }
+    }
+}
+
 /// What a job transcodes, as people name it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJobSubject {
@@ -470,6 +513,17 @@ pub trait TranscodeJobRepository: Send + Sync {
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<TranscodeJob>>;
+    /// A page of the jobs no run shows yet: queued or paused before their
+    /// first start, oldest queued first and then by id. Only the jobs
+    /// `queued_by` queued, when given.
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<WaitingTranscodeJob>>;
+    /// The run ids of the jobs that have not ended and have a run.
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>>;
     /// Delete placed, failed, refused and cancelled jobs that ended before
     /// `before`.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
@@ -760,6 +814,42 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         open.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
         open.truncate(limit);
         Ok(open)
+    }
+
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<WaitingTranscodeJob>> {
+        let mut waiting: Vec<WaitingTranscodeJob> = self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| {
+                job.job_run_id.is_none()
+                    && matches!(
+                        job.state,
+                        TranscodeJobState::Queued | TranscodeJobState::Paused
+                    )
+                    && queued_by.is_none_or(|user| job.queued_by.as_deref() == Some(user))
+            })
+            .map(WaitingTranscodeJob::of)
+            .collect();
+        waiting.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
+        Ok(waiting.into_iter().skip(offset).take(limit).collect())
+    }
+
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
+        Ok(self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| job.state.is_open())
+            .filter_map(|job| job.job_run_id.clone())
+            .collect())
     }
 
     async fn open_choices_for_media_files(

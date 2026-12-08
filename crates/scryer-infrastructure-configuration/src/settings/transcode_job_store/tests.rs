@@ -451,6 +451,93 @@ async fn the_queue_list_and_purge_reads_are_served_by_indexes() {
     }
 }
 
+#[tokio::test]
+async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_jobs() {
+    let (store, _pool) = store().await;
+    for (index, (state, started, by)) in [
+        (TranscodeJobState::Queued, false, "user-a"),
+        (TranscodeJobState::Paused, false, "user-b"),
+        (TranscodeJobState::Queued, true, "user-a"),
+        (TranscodeJobState::Running, true, "user-a"),
+        (TranscodeJobState::Cancelled, false, "user-a"),
+        (TranscodeJobState::Queued, false, "user-a"),
+        (TranscodeJobState::Queued, false, "user-b"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut row = job(
+            &format!("job-{index}"),
+            &format!("file-{index}"),
+            50 - index as u32,
+        );
+        row.state = state;
+        row.queued_by = Some(by.to_string());
+        row.job_run_id = started.then(|| format!("run-{index}"));
+        row.reason =
+            (state == TranscodeJobState::Paused).then(|| refusal::PAUSED_BY_OPERATOR.to_string());
+        row.started_by = Some(JobTriggerSource::Manual);
+        store.insert_if_none_open(&row).await.unwrap();
+    }
+    let ids = |jobs: Vec<WaitingTranscodeJob>| -> Vec<String> {
+        jobs.into_iter().map(|job| job.id).collect()
+    };
+    // Queued earliest first: a later index was queued sooner.
+    assert_eq!(
+        ids(store.list_waiting(None, 10, 0).await.unwrap()),
+        ["job-6", "job-5", "job-1", "job-0"]
+    );
+    assert_eq!(
+        ids(store.list_waiting(None, 2, 1).await.unwrap()),
+        ["job-5", "job-1"],
+        "LIMIT and OFFSET page in the statement"
+    );
+    assert_eq!(
+        ids(store.list_waiting(Some("user-a"), 10, 0).await.unwrap()),
+        ["job-5", "job-0"]
+    );
+    let paused = store
+        .list_waiting(Some("user-b"), 10, 0)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|job| job.id == "job-1")
+        .expect("paused job listed");
+    assert_eq!(paused.state, TranscodeJobState::Paused);
+    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(paused.started_by, Some(JobTriggerSource::Manual));
+    assert_eq!(paused.waiting_for, None);
+
+    let mut open_runs = store.open_job_run_ids().await.unwrap();
+    open_runs.sort();
+    assert_eq!(open_runs, ["run-2", "run-3"]);
+}
+
+#[tokio::test]
+async fn the_waiting_jobs_read_is_served_by_its_indexes() {
+    let (_store, pool) = store().await;
+    for (sql, index) in [
+        (
+            "SELECT id FROM transcode_jobs WHERE job_run_id IS NULL AND state IN ('queued', 'paused') \
+             ORDER BY queued_at ASC, id ASC LIMIT 26 OFFSET 0",
+            "idx_transcode_jobs_waiting",
+        ),
+        (
+            "SELECT id FROM transcode_jobs WHERE job_run_id IS NULL AND state IN ('queued', 'paused') \
+             AND queued_by = 'user-a' ORDER BY queued_at ASC, id ASC LIMIT 26 OFFSET 0",
+            "idx_transcode_jobs_waiting_by_user",
+        ),
+    ] {
+        let plan = plan_of(&pool, sql).await;
+        assert!(
+            plan.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| word == index),
+            "{sql}\nplan: {plan}"
+        );
+        assert!(!plan.contains("TEMP B-TREE"), "{sql}\nplan: {plan}");
+    }
+}
+
 /// The plan of `list_open`'s statement over 2,000 jobs, one in `open_every`
 /// of them open, with the statistics `ANALYZE` gathers.
 async fn open_read_plan(open_every: u32) -> String {

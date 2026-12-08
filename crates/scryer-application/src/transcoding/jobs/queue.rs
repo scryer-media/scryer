@@ -1,5 +1,6 @@
-//! The transcode queue: the open jobs in order, the runs that show them, and
-//! the dispatcher that gives them to workers.
+//! The transcode queue: the open jobs in order, the runs that show the
+//! started ones, what the waiting ones wait for, and the dispatcher that
+//! gives them to workers.
 //!
 //! Every open job is held here and written through to the job store on each
 //! change. One lock covers the queue, so a change and its store write are
@@ -47,10 +48,10 @@ use crate::transcoding::storage_mappings::{self, MappedSource};
 use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
 use crate::{
-    AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
-    JobRunHandle, JobRunOutcome, JobRunProgress, JobRunQueueSlot, JobRunRegistration,
-    JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunsOn, JobTriggerSource,
-    RefusalFact,
+    AppError, AppResult, AppUseCase, AttachedControls, JobKey, JobProgressUnit, JobRunActivity,
+    JobRunControlHooks, JobRunHandle, JobRunOutcome, JobRunProgress, JobRunQueueSlot,
+    JobRunRegistration, JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunsOn,
+    JobTriggerSource, RefusalFact,
 };
 
 /// Longest worker or join detail kept on a job, in bytes.
@@ -105,7 +106,7 @@ fn new_transcode_job(
         reason_facts: Vec::new(),
         detail: None,
         failure: None,
-        job_run_id: Some(scryer_domain::Id::new().0),
+        job_run_id: None,
         queued_by: origin.queued_by.clone(),
         queued_at: now,
         started_at: None,
@@ -153,6 +154,12 @@ pub struct TranscodeQueue {
     /// Held by a join from its space check until it has taken its room, so
     /// two joins never count the same free bytes.
     scratch_check: tokio::sync::Mutex<()>,
+    /// What each queued job no run shows waits for, by job id, as the last
+    /// dispatch pass found it: what Activity's page of waiting jobs shows.
+    waiting_for: std::sync::Mutex<HashMap<String, &'static str>>,
+    /// Bumped whenever the jobs no run shows change: one is queued, starts,
+    /// ends, is paused or resumed, or waits for something else.
+    waiting_changed: tokio::sync::watch::Sender<u64>,
     /// The SSH hosts' runs, holds and probes.
     pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
     /// The local ffmpeg's run, hold and probe.
@@ -256,6 +263,23 @@ impl TranscodeQueue {
     /// none is lost.
     pub fn ring(&self) {
         self.wake.notify_one();
+    }
+
+    /// The jobs no run shows changed.
+    fn note_waiting_changed(&self) {
+        self.waiting_changed
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    /// Changes to the jobs no run shows, as a count that grows.
+    pub fn subscribe_waiting(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.waiting_changed.subscribe()
+    }
+
+    fn waiting_for(&self) -> std::sync::MutexGuard<'_, HashMap<String, &'static str>> {
+        self.waiting_for
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
     }
 
     /// Whether a ring is waiting for the dispatcher; takes it.
@@ -750,6 +774,13 @@ pub struct TranscodeJobQuery {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJobList {
     pub jobs: Vec<TranscodeJob>,
+    pub has_more: bool,
+}
+
+/// A page of the jobs no run shows yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingTranscodeJobList {
+    pub jobs: Vec<super::WaitingTranscodeJob>,
     pub has_more: bool,
 }
 
@@ -1277,28 +1308,11 @@ impl AppUseCase {
                 "The media file already has a transcode that has not ended.",
             ));
         }
-        // The batch path keeps the run id the job was stored with.
-        match self
-            .register_job_runs(vec![self.transcode_run_registration(
-                &job,
-                DomainEventActor::from(origin.queued_by.clone()),
-                origin.trigger,
-            )])
-            .await
-        {
-            Ok(handles) => {
-                for handle in handles {
-                    state.runs.insert(job.id.clone(), handle);
-                }
-            }
-            Err(error) => {
-                // The job is kept and runs; only its activity is missing.
-                warn!(job_id = %job.id, error = %error, "could not register a transcode job's run");
-            }
-        }
+        // No run shows the job until it starts.
         info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job");
         state.insert(job.clone());
         drop(state);
+        queue.note_waiting_changed();
         queue.ring();
         Ok(job)
     }
@@ -1333,6 +1347,119 @@ impl AppUseCase {
         if !cancelled {
             self.cancel_transcode_job_now(id).await?;
         }
+        self.services
+            .config
+            .transcode_jobs
+            .get(id)
+            .await?
+            .ok_or_else(|| not_found(id))
+    }
+
+    /// A page of the jobs no run shows yet, queued or paused before their
+    /// first start, in queue order, with what each queued one waits for. A
+    /// system settings manager sees every user's, anyone else their own.
+    pub async fn waiting_transcode_jobs(
+        &self,
+        actor: &User,
+        limit: Option<usize>,
+        offset: usize,
+    ) -> AppResult<WaitingTranscodeJobList> {
+        let queued_by = if self
+            .has_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?
+        {
+            None
+        } else {
+            Some(actor.id.as_str())
+        };
+        let limit = limit
+            .unwrap_or(super::DEFAULT_LIST_LIMIT)
+            .clamp(1, super::MAX_LIST_LIMIT);
+        let mut jobs = self
+            .services
+            .config
+            .transcode_jobs
+            .list_waiting(queued_by, limit + 1, offset)
+            .await?;
+        let has_more = jobs.len() > limit;
+        jobs.truncate(limit);
+        let waiting_for = self.transcode_queue().waiting_for().clone();
+        for job in &mut jobs {
+            if job.state == TranscodeJobState::Queued {
+                job.waiting_for = waiting_for.get(&job.id).map(|code| (*code).to_string());
+            }
+        }
+        Ok(WaitingTranscodeJobList { jobs, has_more })
+    }
+
+    /// Changes to the jobs no run shows yet, for Activity to read its page
+    /// again.
+    pub fn subscribe_waiting_transcode_jobs(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.transcode_queue().subscribe_waiting()
+    }
+
+    /// Pause a job for its owner or a system settings manager. A started job
+    /// is paused through its run, one that has not started directly.
+    pub async fn pause_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
+        match self.controllable_transcode_job(actor, id).await? {
+            Some(run_id) => {
+                self.pause_job_run(actor, &run_id).await?;
+            }
+            None => self.pause_transcode_job_now(id).await?,
+        }
+        self.stored_transcode_job(id).await
+    }
+
+    /// Resume a paused job for its owner or a system settings manager, the
+    /// way [`Self::pause_transcode_job`] paused it.
+    pub async fn resume_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
+        match self.controllable_transcode_job(actor, id).await? {
+            Some(run_id) => {
+                self.resume_job_run(actor, &run_id).await?;
+            }
+            None => self.resume_transcode_job_now(id).await?,
+        }
+        self.stored_transcode_job(id).await
+    }
+
+    /// The run of an open job the actor may pause and resume, if it has
+    /// one: the job's owner and a system settings manager may.
+    async fn controllable_transcode_job(
+        &self,
+        actor: &User,
+        id: &str,
+    ) -> AppResult<Option<String>> {
+        let (queued_by, run_id) = {
+            let queue = self.transcode_queue();
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            match state.jobs.get(id) {
+                Some(job) => (
+                    job.queued_by.clone(),
+                    state.runs.get(id).map(|run| run.id().to_string()),
+                ),
+                None => {
+                    drop(state);
+                    let job = self.stored_transcode_job(id).await?;
+                    return Err(state_conflict(&job));
+                }
+            }
+        };
+        let owner = queued_by.as_deref().is_some_and(|owner| owner == actor.id);
+        if !owner
+            && !self
+                .has_app_permission(actor, AppPermission::ManageSystemSettings)
+                .await?
+        {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::jobs::RUN_CONTROL_DENIED,
+                "only the job's owner or a system settings manager may control it",
+            ));
+        }
+        Ok(run_id)
+    }
+
+    async fn stored_transcode_job(&self, id: &str) -> AppResult<TranscodeJob> {
         self.services
             .config
             .transcode_jobs
@@ -1530,69 +1657,53 @@ impl AppUseCase {
         if queued.is_empty() {
             return Ok(outcome);
         }
-        let registrations = queued
-            .iter()
-            .map(|job| {
-                self.transcode_run_registration(job, DomainEventActor::system(), origin.trigger)
-            })
-            .collect();
-        match self.register_job_runs(registrations).await {
-            Ok(handles) => {
-                let job_of_run: HashMap<&str, &str> = queued
-                    .iter()
-                    .filter_map(|job| Some((job.job_run_id.as_deref()?, job.id.as_str())))
-                    .collect();
-                for handle in handles {
-                    if let Some(job_id) = job_of_run.get(handle.id()) {
-                        state.runs.insert((*job_id).to_string(), handle);
-                    }
-                }
-            }
-            Err(error) => {
-                // The jobs are kept and run; only their activity is missing.
-                warn!(error = %error, "could not register rule transcode jobs' runs");
-            }
-        }
+        // No run shows the jobs until each starts.
         for job in queued {
             info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job for a rule");
             outcome.queued.push(job.media_file_id.clone());
             state.insert(job);
         }
         drop(state);
+        queue.note_waiting_changed();
         queue.ring();
         Ok(outcome)
     }
 
-    fn transcode_run_registration(
-        &self,
-        job: &TranscodeJob,
-        actor: DomainEventActor,
-        trigger: JobTriggerSource,
-    ) -> JobRunRegistration {
-        let mut registration = JobRunRegistration::new(JobKey::Transcode, trigger, actor)
-            .owner(job.queued_by.clone())
-            .initial_status(run_status_of(job.state))
-            .activity(JobRunActivity {
-                subject: JobRunSubject {
-                    title_id: Some(job.title_id.clone()),
-                    episode_id: job.episode_id.clone(),
-                    media_file_id: Some(job.media_file_id.clone()),
-                    ..JobRunSubject::default()
-                },
-                ..JobRunActivity::default()
-            })
-            .pause_hooks(Arc::new(TranscodeJobControl {
-                app: self.clone(),
-                job_id: job.id.clone(),
-            }));
-        if let Some(run_id) = &job.job_run_id {
-            registration = registration.run_id(run_id.clone());
-        }
-        registration
+    /// The run that shows a job from its first start, with a new id: as it
+    /// is now, by whoever or whatever queued it.
+    fn transcode_run_registration(&self, job: &TranscodeJob) -> JobRunRegistration {
+        JobRunRegistration::new(
+            JobKey::Transcode,
+            job.started_by.unwrap_or(JobTriggerSource::SystemInternal),
+            DomainEventActor::from(job.queued_by.clone()),
+        )
+        .owner(job.queued_by.clone())
+        .initial_status(run_status_of(job.state))
+        .activity(JobRunActivity {
+            subject: JobRunSubject {
+                title_id: Some(job.title_id.clone()),
+                episode_id: job.episode_id.clone(),
+                media_file_id: Some(job.media_file_id.clone()),
+                ..JobRunSubject::default()
+            },
+            ..JobRunActivity::default()
+        })
+        .pause_hooks(Arc::new(TranscodeJobControl {
+            app: self.clone(),
+            job_id: job.id.clone(),
+        }))
     }
 
-    /// Read the open jobs once, and give each a run that shows it. Jobs
-    /// whose pieces wait for a join this build cannot do get none.
+    /// The run ids of the jobs that have not ended and have started, for
+    /// the restart's sweep of interrupted runs to spare: the queue takes them
+    /// back when it loads.
+    pub async fn open_transcode_job_run_ids(&self) -> AppResult<Vec<String>> {
+        self.services.config.transcode_jobs.open_job_run_ids().await
+    }
+
+    /// Read the open jobs once. A job that has started takes back the run
+    /// that showed it before the restart; a job that has not has none, and
+    /// nothing is written for it.
     async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
         if state.loaded {
             return Ok(());
@@ -1605,37 +1716,73 @@ impl AppUseCase {
             .await?;
         let assembler = self.services.config.transcode_assembler.clone();
         let mut assemble = Vec::new();
-        let mut registrations = Vec::new();
-        let mut registered = Vec::new();
-        for mut job in jobs {
-            let waits_for_join = job.state == TranscodeJobState::Assembling;
-            if !(waits_for_join && !assembler.available()) {
-                // The run that showed the job ended with the process; a new
-                // one shows it from here.
-                job.job_run_id = Some(scryer_domain::Id::new().0);
-                registrations.push(self.transcode_run_registration(
-                    &job,
-                    DomainEventActor::system(),
-                    JobTriggerSource::SystemInternal,
-                ));
-                registered.push(job.id.clone());
-                if waits_for_join {
-                    assemble.push(job.id.clone());
-                }
+        // The job each stored run id shows.
+        let mut started: HashMap<String, String> = HashMap::new();
+        for job in jobs {
+            if job.state == TranscodeJobState::Assembling && assembler.available() {
+                assemble.push(job.id.clone());
+            }
+            if let Some(run_id) = &job.job_run_id {
+                started.insert(run_id.clone(), job.id.clone());
             }
             state.insert(job);
         }
-        // Every run in one write, and every job's new run id in one more:
-        // none when no job is open.
-        if registrations.is_empty() {
-            state.loaded = true;
+        if !started.is_empty() {
+            self.take_back_transcode_runs(state, started).await?;
+        }
+        state.loaded = true;
+        for job_id in assemble {
+            self.spawn_transcode_assembly(job_id);
+        }
+        Ok(())
+    }
+
+    /// Take back the runs of started jobs, in one read of the active runs.
+    /// A started job whose run is no longer active (a restart that could not
+    /// spare it ended it) gets a new one, as its first start gave it one:
+    /// every run in one write, and every new run id in one more.
+    async fn take_back_transcode_runs(
+        &self,
+        state: &mut QueueState,
+        mut started: HashMap<String, String>,
+    ) -> AppResult<()> {
+        let active = self.services.events.job_runs.list_active_job_runs().await?;
+        for record in active {
+            if record.job_key != JobKey::Transcode {
+                continue;
+            }
+            let Some(job_id) = started.remove(&record.id) else {
+                continue;
+            };
+            let controls =
+                AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
+                    .pause_hooks(Arc::new(TranscodeJobControl {
+                        app: self.clone(),
+                        job_id: job_id.clone(),
+                    }));
+            let handle = self.attach_job_run(record, controls, false).await;
+            state.runs.insert(job_id, handle);
+        }
+        let lost: Vec<String> = started
+            .into_values()
+            .filter(|job_id| state.jobs.contains_key(job_id))
+            .collect();
+        if lost.is_empty() {
             return Ok(());
         }
+        let registrations = lost
+            .iter()
+            .filter_map(|job_id| state.jobs.get(job_id))
+            .map(|job| self.transcode_run_registration(job))
+            .collect();
         match self.register_job_runs(registrations).await {
             Ok(handles) => {
                 let mut run_ids = Vec::with_capacity(handles.len());
-                for (job_id, handle) in registered.into_iter().zip(handles) {
+                for (job_id, handle) in lost.into_iter().zip(handles) {
                     run_ids.push((job_id.clone(), handle.id().to_string()));
+                    if let Some(job) = state.jobs.get_mut(&job_id) {
+                        job.job_run_id = Some(handle.id().to_string());
+                    }
                     state.runs.insert(job_id, handle);
                 }
                 self.services
@@ -1646,17 +1793,8 @@ impl AppUseCase {
             }
             Err(error) => {
                 // The jobs are kept and run; only their activity is missing.
-                warn!(error = %error, jobs = registered.len(), "could not register transcode jobs' runs");
-                for job_id in &registered {
-                    if let Some(job) = state.jobs.get_mut(job_id) {
-                        job.job_run_id = None;
-                    }
-                }
+                warn!(error = %error, jobs = lost.len(), "could not give started transcode jobs a new run");
             }
-        }
-        state.loaded = true;
-        for job_id in assemble {
-            self.spawn_transcode_assembly(job_id);
         }
         Ok(())
     }
@@ -1684,13 +1822,19 @@ impl AppUseCase {
             .transcode_jobs
             .update(&job, run_record)
             .await?;
+        let queue = self.transcode_queue();
+        let waiting = !state.runs.contains_key(&job.id);
         if job.state.is_open() {
             state.put(job);
         } else {
+            queue.waiting_for().remove(&job.id);
             state.remove(&job.id);
             // An ended job's pieces are gone from scratch: a join waiting
             // for room may have it now.
-            self.transcode_queue().recheck_scratch();
+            queue.recheck_scratch();
+        }
+        if waiting {
+            queue.note_waiting_changed();
         }
         Ok(())
     }
@@ -1704,6 +1848,36 @@ impl AppUseCase {
         if let Some(run) = state.runs.get(job_id) {
             let run_id = run.id().to_string();
             self.set_job_run_control_status(&run_id, status).await;
+        }
+    }
+
+    /// What a queued job waits for: the slot of its run when it went back
+    /// to the queue after a start, and otherwise what Activity's page of
+    /// waiting jobs shows. No place in line is kept, so a start changes
+    /// nothing for the jobs behind it.
+    async fn note_transcode_waiting(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        waiting_for: &'static str,
+    ) {
+        if state.runs.contains_key(job_id) {
+            self.set_transcode_run_slot(
+                state,
+                job_id,
+                Some(JobRunQueueSlot {
+                    position: None,
+                    waiting_for: waiting_for.to_string(),
+                }),
+            )
+            .await;
+            return;
+        }
+        let queue = self.transcode_queue();
+        let changed =
+            queue.waiting_for().insert(job_id.to_string(), waiting_for) != Some(waiting_for);
+        if changed {
+            queue.note_waiting_changed();
         }
     }
 
@@ -2214,7 +2388,6 @@ impl AppUseCase {
             .collect();
         let no_depths = plan::EncoderDepths::default();
         let mut capable_by_key: HashMap<plan::CapabilityKey, Capable> = HashMap::new();
-        let mut position = 0u32;
         let mut waiting_before = false;
         let mut index = 0;
         while index < state.order.len() {
@@ -2226,21 +2399,13 @@ impl AppUseCase {
             if job.state != TranscodeJobState::Queued {
                 continue;
             }
-            position += 1;
             if !allowance.allowed {
                 let waiting_for = match allowance.blocked_by {
                     Some(TranscodeBlock::Paused) => refusal::WAITING_FOR_PAUSE_SWITCH,
                     _ => refusal::WAITING_FOR_SCHEDULE,
                 };
-                self.set_transcode_run_slot(
-                    &mut state,
-                    &job_id,
-                    Some(JobRunQueueSlot {
-                        position: Some(position),
-                        waiting_for: waiting_for.to_string(),
-                    }),
-                )
-                .await;
+                self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                    .await;
                 continue;
             }
             let capable = capable_by_key
@@ -2326,7 +2491,6 @@ impl AppUseCase {
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
                 busy.insert(worker_id);
-                position -= 1;
                 continue;
             }
             // A job whose last run an SSH host lost or could not start
@@ -2358,15 +2522,8 @@ impl AppUseCase {
                 refusal::WAITING_FOR_FREE_WORKER
             };
             waiting_before = true;
-            self.set_transcode_run_slot(
-                &mut state,
-                &job_id,
-                Some(JobRunQueueSlot {
-                    position: Some(position),
-                    waiting_for: waiting_for.to_string(),
-                }),
-            )
-            .await;
+            self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                .await;
         }
         inputs.version = state.version;
         // A round that left a start for its proof decides again once it is
@@ -2499,12 +2656,55 @@ impl AppUseCase {
             &start.pass,
             view.worker.check_in.as_ref(),
         );
-        self.store_transcode_job_with_record(state, job, Some(&record))
-            .await?;
+        // The first start makes the job a run, which it stays until it ends:
+        // a job that went back to the queue keeps the run it has.
+        let first_run = if state.runs.contains_key(&job_id) {
+            None
+        } else {
+            match self
+                .register_job_runs(vec![self.transcode_run_registration(&job)])
+                .await
+            {
+                Ok(mut handles) => handles.pop(),
+                Err(error) => {
+                    // The job runs; only its activity is missing.
+                    warn!(job_id = %job_id, error = %error, "could not register a transcode job's run");
+                    None
+                }
+            }
+        };
+        job.job_run_id = first_run
+            .as_ref()
+            .map(|run| run.id().to_string())
+            .or(job.job_run_id);
+        self.transcode_queue().waiting_for().remove(&job_id);
+        let was_waiting = !state.runs.contains_key(&job_id);
+        if let Some(run) = first_run {
+            state.runs.insert(job_id.clone(), run);
+        }
+        let stored = self
+            .store_transcode_job_with_record(state, job, Some(&record))
+            .await;
+        if let Err(error) = stored {
+            // The run began with a start that did not happen.
+            if was_waiting && let Some(run) = state.runs.remove(&job_id) {
+                let _ = run
+                    .finish(JobRunOutcome::Failed {
+                        error_text: "the transcode job could not be started".to_string(),
+                    })
+                    .await;
+            }
+            return Err(error);
+        }
+        if was_waiting {
+            self.transcode_queue().note_waiting_changed();
+        }
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
-        self.set_transcode_run_status(state, &job_id, JobRunStatus::Running)
-            .await;
+        if !was_waiting {
+            self.set_transcode_run_status(state, &job_id, JobRunStatus::Running)
+                .await;
+        }
         if let Some(run) = state.runs.get_mut(&job_id) {
             let name = view.worker.name.clone();
             let local = local_ffmpeg::is_local(&view.worker.id);

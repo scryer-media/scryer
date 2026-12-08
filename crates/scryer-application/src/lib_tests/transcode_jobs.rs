@@ -109,6 +109,8 @@ struct CountingJobs {
     /// digest, how many pieces its ledger held, and whether every one of
     /// those pieces was still on disk at that moment.
     updates: StdMutex<Vec<(String, bool, usize, bool)>>,
+    /// The limit of each read of the waiting jobs.
+    waiting_limits: StdMutex<Vec<usize>>,
 }
 
 impl CountingJobs {
@@ -190,6 +192,20 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.list(filter, limit, offset).await
     }
 
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<crate::transcoding::jobs::WaitingTranscodeJob>> {
+        self.waiting_limits.lock().unwrap().push(limit);
+        self.inner.list_waiting(queued_by, limit, offset).await
+    }
+
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
+        self.inner.open_job_run_ids().await
+    }
+
     async fn delete_ended_before(&self, before: chrono::DateTime<Utc>) -> AppResult<u64> {
         self.wrote();
         self.inner.delete_ended_before(before).await
@@ -228,6 +244,7 @@ struct Fixture {
     link: Arc<RecordingLink>,
     files: Arc<MockMediaFileRepo>,
     jobs: Arc<CountingJobs>,
+    job_runs: Arc<RecordingJobRunRepo>,
 }
 
 fn fixture() -> Fixture {
@@ -259,6 +276,7 @@ fn fixture() -> Fixture {
         link,
         files,
         jobs,
+        job_runs,
     }
 }
 
@@ -424,6 +442,18 @@ impl Fixture {
         id
     }
 
+    /// Every transcode run stored, ended or not: the runs' history.
+    async fn transcode_runs(&self) -> Vec<JobRunRecord> {
+        self.job_runs
+            .runs
+            .lock()
+            .await
+            .iter()
+            .filter(|run| run.job_key == JobKey::Transcode)
+            .cloned()
+            .collect()
+    }
+
     async fn queue(&self, file: &str, profile: &str) -> TranscodeJob {
         self.app
             .queue_transcode_job(&self.admin, file, profile)
@@ -445,23 +475,40 @@ impl Fixture {
             .expect("job read")
     }
 
+    /// The run that shows the job as it is stored now; `None` before its
+    /// first start and once the run has ended.
     async fn run(&self, job: &TranscodeJob) -> Option<JobRun> {
-        let run_id = job.job_run_id.as_deref().expect("the job has a run");
+        let run_id = self.job(&job.id).await.job_run_id?;
         self.app
             .runtime
             .jobs
             .job_run_tracker
-            .active_run(run_id)
+            .active_run(&run_id)
             .await
     }
 
-    async fn waiting_for(&self, job: &TranscodeJob) -> Option<(Option<u32>, String)> {
-        self.run(job)
+    /// What a queued job waits for: its run's slot once it has started,
+    /// and Activity's page of waiting jobs before.
+    async fn waiting_for(&self, job: &TranscodeJob) -> Option<String> {
+        if let Some(run) = self.run(job).await {
+            let slot = run.activity.queue?;
+            assert_eq!(slot.position, None, "a run keeps no place in line");
+            return Some(slot.waiting_for);
+        }
+        self.waiting(job).await.waiting_for
+    }
+
+    /// The job on Activity's page of waiting jobs; fails when it is not
+    /// there.
+    async fn waiting(&self, job: &TranscodeJob) -> crate::transcoding::jobs::WaitingTranscodeJob {
+        self.app
+            .waiting_transcode_jobs(&self.admin, Some(500), 0)
             .await
-            .expect("the run is active")
-            .activity
-            .queue
-            .map(|slot| (slot.position, slot.waiting_for))
+            .expect("waiting jobs read")
+            .jobs
+            .into_iter()
+            .find(|waiting| waiting.id == job.id)
+            .expect("the job waits without a run")
     }
 }
 
@@ -527,22 +574,18 @@ async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     let job = f.queue(&file, &profile).await;
     assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.job_run_id, None, "no run until it starts");
 
-    let run = f
-        .run(&job)
-        .await
-        .expect("the run shows from the moment it is queued");
-    assert_eq!(run.job_key, JobKey::Transcode);
-    assert_eq!(run.status, JobRunStatus::Queued);
-    assert_eq!(
-        run.activity.subject.media_file_id.as_deref(),
-        Some("file-one")
-    );
+    let waiting = f.waiting(&job).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.media_file_id, "file-one");
+    assert_eq!(waiting.queued_by.as_deref(), Some(f.admin.id.as_str()));
+    assert_eq!(waiting.waiting_for, None, "no pass has looked yet");
 
     f.pass().await;
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((Some(1), refusal::WAITING_FOR_WORKER.to_string()))
+        Some(refusal::WAITING_FOR_WORKER.to_string())
     );
 
     let error = f
@@ -619,11 +662,11 @@ async fn each_worker_runs_one_job_and_the_rest_wait_in_order() {
 
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some((Some(1), refusal::WAITING_FOR_FREE_WORKER.to_string()))
+        Some(refusal::WAITING_FOR_FREE_WORKER.to_string())
     );
     assert_eq!(
         f.waiting_for(&jobs[3]).await,
-        Some((Some(2), refusal::WAITING_IN_QUEUE.to_string()))
+        Some(refusal::WAITING_IN_QUEUE.to_string())
     );
 }
 
@@ -641,7 +684,7 @@ async fn a_dispatch_pass_with_nothing_new_writes_nothing() {
     assert_eq!(f.job(&jobs[0].id).await.state, TranscodeJobState::Running);
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some((Some(2), refusal::WAITING_IN_QUEUE.to_string()))
+        Some(refusal::WAITING_IN_QUEUE.to_string())
     );
 
     let writes = f.jobs.writes();
@@ -662,43 +705,284 @@ async fn a_dispatch_pass_with_nothing_new_writes_nothing() {
     assert_eq!(f.job(&jobs[1].id).await.state, TranscodeJobState::Running);
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some((Some(1), refusal::WAITING_FOR_FREE_WORKER.to_string()))
+        Some(refusal::WAITING_FOR_FREE_WORKER.to_string())
     );
 }
 
 #[tokio::test]
-async fn open_jobs_reloaded_at_startup_get_their_runs_in_one_write() {
+async fn queued_jobs_have_no_run_until_one_starts_and_then_exactly_one() {
     let f = fixture();
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
-    let mut queued = Vec::new();
+    let mut jobs = Vec::new();
     for name in ["file-a", "file-b", "file-c"] {
-        let file = f.media_file(name).await;
-        queued.push(f.queue(&file, &profile).await);
+        jobs.push(f.queue(&f.media_file(name).await, &profile).await);
     }
-    // A new process: the queue is read again from the store.
+    assert!(f.transcode_runs().await.is_empty(), "queueing makes no run");
+    assert!(
+        f.app
+            .active_job_runs(&f.admin)
+            .await
+            .expect("runs read")
+            .iter()
+            .all(|run| run.job_key != JobKey::Transcode)
+    );
+    f.pass().await;
+    assert!(
+        f.transcode_runs().await.is_empty(),
+        "a pass that starts nothing makes no run"
+    );
+
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    let started = f.job(&jobs[0].id).await;
+    assert_eq!(started.state, TranscodeJobState::Running);
+    let runs = f.transcode_runs().await;
+    assert_eq!(runs.len(), 1, "the start makes exactly one run");
+    assert_eq!(Some(runs[0].id.clone()), started.job_run_id);
+    let run = f.run(&started).await.expect("active");
+    assert_eq!(run.status, JobRunStatus::Running);
+    assert_eq!(
+        run.activity.subject.media_file_id.as_deref(),
+        Some("file-a")
+    );
+    assert!(run.started_at >= started.queued_at);
+
+    let waiting: HashSet<String> = f
+        .app
+        .waiting_transcode_jobs(&f.admin, None, 0)
+        .await
+        .expect("waiting read")
+        .jobs
+        .into_iter()
+        .map(|job| job.id)
+        .collect();
+    assert_eq!(
+        waiting,
+        HashSet::from([jobs[1].id.clone(), jobs[2].id.clone()]),
+        "the started job leaves the waiting page"
+    );
+    for job in &jobs[1..] {
+        assert_eq!(f.job(&job.id).await.job_run_id, None);
+    }
+}
+
+#[tokio::test]
+async fn a_job_cancelled_while_queued_never_has_a_run() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let mut changed = f.app.subscribe_waiting_transcode_jobs();
+    changed.borrow_and_update();
+    let cancelled = f
+        .app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
+    assert_eq!(cancelled.job_run_id, None);
+    assert!(changed.has_changed().unwrap(), "Activity hears it leave");
+    assert!(
+        f.transcode_runs().await.is_empty(),
+        "no run and no run history"
+    );
+    assert!(
+        f.app
+            .waiting_transcode_jobs(&f.admin, None, 0)
+            .await
+            .expect("waiting read")
+            .jobs
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn a_job_paused_and_resumed_while_queued_needs_no_run() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let mut owner = test_admin_user();
+    owner.id = f.admin.id.clone();
+    owner.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+
+    let paused = f
+        .app
+        .pause_transcode_job(&owner, &job.id)
+        .await
+        .expect("the owner pauses it");
+    assert_eq!(paused.state, TranscodeJobState::Paused);
+    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    let waiting = f.waiting(&job).await;
+    assert_eq!(waiting.state, TranscodeJobState::Paused);
+    assert_eq!(waiting.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.state,
+        TranscodeJobState::Paused,
+        "a pause holds across passes"
+    );
+
+    let mut stranger = test_admin_user();
+    stranger.id = "someone-else".to_string();
+    stranger.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    let error = f
+        .app
+        .resume_transcode_job(&stranger, &job.id)
+        .await
+        .expect_err("only the owner or a settings manager");
+    assert_eq!(
+        error.reason(),
+        Some(crate::error_reasons::jobs::RUN_CONTROL_DENIED)
+    );
+
+    let resumed = f
+        .app
+        .resume_transcode_job(&owner, &job.id)
+        .await
+        .expect("resumed");
+    assert_eq!(resumed.state, TranscodeJobState::Queued);
+    assert!(f.transcode_runs().await.is_empty(), "no run while it waits");
+
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+    assert_eq!(f.transcode_runs().await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_restart_writes_nothing_for_queued_jobs_and_keeps_the_running_jobs_run() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let running = f.queue(&f.media_file("file-a").await, &profile).await;
+    let mut queued = Vec::new();
+    for name in ["file-b", "file-c"] {
+        queued.push(f.queue(&f.media_file(name).await, &profile).await);
+    }
+    f.pass().await;
+    let running = f.job(&running.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    let run_id = running.job_run_id.clone().expect("started");
+
+    // A new process: the queue is read again from the store, and the
+    // tracker holds no run until the queue takes it back.
     let mut app = f.app.clone();
     app.services.config.transcode_queue = Arc::default();
-    let writes = f.jobs.writes();
-    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
     assert_eq!(
-        f.jobs.writes(),
-        writes + 1,
-        "one write sets every new run id"
+        app.open_transcode_job_run_ids().await.expect("read"),
+        vec![run_id.clone()],
+        "the restart spares the running job's run"
     );
+    let writes = f.jobs.writes();
+    let runs_before = f.transcode_runs().await.len();
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    assert_eq!(f.jobs.writes(), writes, "nothing is written for the reload");
+    assert_eq!(f.transcode_runs().await.len(), runs_before, "no new run");
+    assert_eq!(f.job(&running.id).await.job_run_id, Some(run_id.clone()));
+    let kept = app
+        .runtime
+        .jobs
+        .job_run_tracker
+        .active_run(&run_id)
+        .await
+        .expect("the queue took its run back");
+    assert_eq!(kept.status, JobRunStatus::Running);
     for job in &queued {
-        let reloaded = f.job(&job.id).await;
-        let run_id = reloaded.job_run_id.clone().expect("a new run");
-        assert_ne!(Some(run_id.clone()), job.job_run_id);
-        assert!(
-            app.runtime
-                .jobs
-                .job_run_tracker
-                .active_run(&run_id)
-                .await
-                .is_some(),
-            "the stored run id is the run that shows the job"
-        );
+        assert_eq!(f.job(&job.id).await.job_run_id, None);
     }
+    let waiting = app
+        .waiting_transcode_jobs(&f.admin, None, 0)
+        .await
+        .expect("waiting read");
+    assert_eq!(waiting.jobs.len(), 2);
+
+    // The taken-back run still pauses the job.
+    app.pause_transcode_job(&f.admin, &running.id)
+        .await
+        .expect("paused through its run");
+    assert_eq!(
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run_id)
+            .await
+            .expect("active")
+            .status,
+        JobRunStatus::Paused
+    );
+}
+
+#[tokio::test]
+async fn the_waiting_page_pages_and_honours_its_maximum() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut ids = Vec::new();
+    for index in 0..4 {
+        let job = f
+            .queue(&f.media_file(&format!("file-{index}")).await, &profile)
+            .await;
+        ids.push(job.id);
+    }
+    let first = f
+        .app
+        .waiting_transcode_jobs(&f.admin, Some(3), 0)
+        .await
+        .expect("page");
+    assert!(first.has_more);
+    assert_eq!(first.jobs.len(), 3);
+    let second = f
+        .app
+        .waiting_transcode_jobs(&f.admin, Some(3), 3)
+        .await
+        .expect("page");
+    assert!(!second.has_more);
+    assert_eq!(second.jobs.len(), 1);
+    let paged: Vec<String> = first
+        .jobs
+        .iter()
+        .chain(&second.jobs)
+        .map(|job| job.id.clone())
+        .collect();
+    let mut expected = ids.clone();
+    expected.sort_by_key(|id| {
+        let job = first
+            .jobs
+            .iter()
+            .chain(&second.jobs)
+            .find(|job| &job.id == id)
+            .expect("every job is on a page");
+        (job.queued_at, job.id.clone())
+    });
+    assert_eq!(paged, expected, "queue order, no job twice or missed");
+
+    let reads = f.jobs.waiting_limits.lock().unwrap().clone();
+    assert_eq!(
+        reads,
+        vec![4, 4],
+        "one more than the page, read in the store"
+    );
+    f.app
+        .waiting_transcode_jobs(&f.admin, Some(100_000), 0)
+        .await
+        .expect("page");
+    assert_eq!(
+        f.jobs.waiting_limits.lock().unwrap().last().copied(),
+        Some(crate::transcoding::jobs::MAX_LIST_LIMIT + 1)
+    );
+
+    let mut other = test_admin_user();
+    other.id = "someone-else".to_string();
+    other.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    assert!(
+        f.app
+            .waiting_transcode_jobs(&other, None, 0)
+            .await
+            .expect("page")
+            .jobs
+            .is_empty(),
+        "a user without the settings permission sees only their own"
+    );
 }
 
 #[tokio::test]
@@ -713,7 +997,7 @@ async fn a_hardware_only_worker_never_gets_a_software_job() {
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((Some(1), refusal::WAITING_FOR_CAPABLE_WORKER.to_string()))
+        Some(refusal::WAITING_FOR_CAPABLE_WORKER.to_string())
     );
 
     let cpu = f.worker("Cpu box", software_worker()).await;
@@ -740,7 +1024,7 @@ async fn a_deep_source_waits_for_an_encoder_that_lists_ten_bits() {
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((Some(1), refusal::WAITING_FOR_TEN_BIT_ENCODER.to_string()))
+        Some(refusal::WAITING_FOR_TEN_BIT_ENCODER.to_string())
     );
 
     let deep = f.worker("Ten bit box", software_worker()).await;
@@ -777,7 +1061,7 @@ async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_dep
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((Some(1), refusal::WAITING_FOR_NEWER_WORKER.to_string()))
+        Some(refusal::WAITING_FOR_NEWER_WORKER.to_string())
     );
     assert!(f.started().is_empty());
 
@@ -914,7 +1198,7 @@ async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
     );
     assert_eq!(
         f.waiting_for(&second).await,
-        Some((Some(1), refusal::WAITING_FOR_PAUSE_SWITCH.to_string()))
+        Some(refusal::WAITING_FOR_PAUSE_SWITCH.to_string())
     );
 
     f.app
@@ -940,7 +1224,7 @@ async fn cancel_is_the_runs_common_cancel() {
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
 
-    let run_id = job.job_run_id.clone().unwrap();
+    let run_id = f.job(&job.id).await.job_run_id.unwrap();
     f.app
         .cancel_job_run(&f.admin, &run_id)
         .await
@@ -966,7 +1250,7 @@ async fn pause_and_resume_go_through_the_runs_controls() {
     let worker = f.worker("Only", software_worker()).await;
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
-    let run_id = job.job_run_id.clone().unwrap();
+    let run_id = f.job(&job.id).await.job_run_id.unwrap();
 
     f.app
         .pause_job_run(&f.admin, &run_id)
@@ -1045,7 +1329,7 @@ async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_
     f.pass().await;
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((Some(1), ssh::SCRATCH_LOW.to_string()))
+        Some(ssh::SCRATCH_LOW.to_string())
     );
 
     f.link.connect(&worker);
@@ -1098,7 +1382,7 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
     assert_eq!(waiting.worker_id.as_deref(), Some(worker.as_str()));
     assert_eq!(
         f.waiting_for(&job).await,
-        Some((None, refusal::WAITING_FOR_WORKER_RETURN.to_string()))
+        Some(refusal::WAITING_FOR_WORKER_RETURN.to_string())
     );
 
     f.link.connect(&worker);
@@ -2962,7 +3246,7 @@ mod ssh_hosts {
         }
         assert_eq!(
             lab.f.waiting_for(&job).await,
-            Some((Some(1), refusal::FORWARD_UNAVAILABLE.to_string()))
+            Some(refusal::FORWARD_UNAVAILABLE.to_string())
         );
         assert!(!ssh.runs(&lab.host.id, &job.id));
         assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);

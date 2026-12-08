@@ -939,6 +939,15 @@ CREATE INDEX idx_transcode_jobs_media_file_listing
 -- Housekeeping: ended jobs past history retention.
 CREATE INDEX idx_transcode_jobs_ended ON transcode_jobs(state, finished_at);
 
+-- Activity's waiting transcodes: jobs no run shows yet, in queue order, and
+-- those one user queued. The missing run leads each key so the read seeks it
+-- instead of scanning the jobs of one state and sorting them.
+CREATE INDEX idx_transcode_jobs_waiting ON transcode_jobs(job_run_id, queued_at, id)
+    WHERE job_run_id IS NULL AND state IN ('queued', 'paused');
+CREATE INDEX idx_transcode_jobs_waiting_by_user
+    ON transcode_jobs(queued_by, job_run_id, queued_at, id)
+    WHERE job_run_id IS NULL AND state IN ('queued', 'paused');
+
 -- section: transcode_executors
 
 -- SSH transcode hosts: machines Scryer runs ffmpeg on through one of its SSH

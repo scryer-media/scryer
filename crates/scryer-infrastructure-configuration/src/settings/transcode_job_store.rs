@@ -4,7 +4,8 @@ use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
-    TranscodeOpenChoice, facts_from_stored, facts_to_stored, not_found, run_record_matches,
+    TranscodeOpenChoice, WaitingTranscodeJob, facts_from_stored, facts_to_stored, not_found,
+    run_record_matches,
 };
 use scryer_application::transcoding::record::{RunArguments, RunReport, TranscodeRecord};
 use scryer_application::{AppResult, JobTriggerSource};
@@ -22,6 +23,10 @@ const JOB_COLUMNS: &str = "id, media_file_id, title_id, facet, episode_id, profi
 /// The states of a job that has not ended, as the open-job indexes name
 /// them. Kept literal so each statement matches the partial indexes.
 const OPEN_STATES: &str = "('queued', 'running', 'paused', 'assembling')";
+
+/// The states of a job that may wait without a run, as the waiting-job
+/// indexes name them.
+const WAITING_STATES: &str = "('queued', 'paused')";
 
 /// The states housekeeping deletes past history retention.
 const PURGED_STATES: &str = "('placed', 'failed', 'refused', 'cancelled')";
@@ -314,6 +319,56 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .collect()
     }
 
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<WaitingTranscodeJob>> {
+        let mut args = Vec::with_capacity(3);
+        let by_user = match queued_by {
+            Some(user_id) => {
+                args.push(SqlArg::Text(user_id.to_string()));
+                "AND queued_by = {}"
+            }
+            None => "",
+        };
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        args.push(SqlArg::I64(i64::try_from(offset).unwrap_or(i64::MAX)));
+        // The state list and the run id test are literal, so the statement
+        // matches the waiting jobs' partial indexes.
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT id, media_file_id, title_id, episode_id, state, reason, queued_by,
+                        queued_at, started_by
+                 FROM transcode_jobs
+                 WHERE job_run_id IS NULL AND state IN {WAITING_STATES} {by_user}
+                 ORDER BY queued_at ASC, id ASC LIMIT {{}} OFFSET {{}}"
+            ),
+            &args,
+        )
+        .await?
+        .iter()
+        .map(row_to_waiting_job)
+        .collect()
+    }
+
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT job_run_id FROM transcode_jobs
+                 WHERE state IN {OPEN_STATES} AND job_run_id IS NOT NULL"
+            ),
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("job_run_id"))
+        .collect()
+    }
+
     async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],
@@ -510,6 +565,26 @@ impl TranscodeJobRepository for TranscodeJobStore {
 fn u32_column(row: &SqlRow, column: &str) -> AppResult<u32> {
     let value = row.i64(column)?;
     u32::try_from(value).map_err(|_| repo_err(format!("stored {column} {value} is out of range")))
+}
+
+fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
+    let state = row.text("state")?;
+    Ok(WaitingTranscodeJob {
+        id: row.text("id")?,
+        media_file_id: row.text("media_file_id")?,
+        title_id: row.text("title_id")?,
+        episode_id: row.opt_text("episode_id")?,
+        state: TranscodeJobState::from_stored(&state)
+            .ok_or_else(|| repo_err(format!("unknown stored transcode job state {state:?}")))?,
+        reason: row.opt_text("reason")?,
+        queued_by: row.opt_text("queued_by")?,
+        queued_at: row.timestamp("queued_at")?,
+        started_by: row
+            .opt_text("started_by")?
+            .as_deref()
+            .and_then(JobTriggerSource::parse),
+        waiting_for: None,
+    })
 }
 
 fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
