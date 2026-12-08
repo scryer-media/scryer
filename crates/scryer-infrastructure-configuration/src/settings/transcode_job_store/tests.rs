@@ -46,6 +46,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         id: id.to_string(),
         media_file_id: media_file_id.to_string(),
         title_id: "title-synthetic".to_string(),
+        facet: Some(scryer_domain::MediaFacet::Anime),
         episode_id: None,
         profile_id: "profile-synthetic".to_string(),
         profile_revision: 2,
@@ -128,7 +129,7 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     let mut running = read.clone();
     running.state = TranscodeJobState::Running;
     running.original = None;
-    store.update(&running).await.unwrap();
+    store.update(&running, None).await.unwrap();
     let after = store.get("job-rule").await.unwrap().expect("stored job");
     assert_eq!(after.original, Some(TranscodeOriginal::Delete));
 
@@ -160,7 +161,7 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     let mut ended = store.get("job-plain").await.unwrap().unwrap();
     ended.state = TranscodeJobState::Cancelled;
     ended.finished_at = Some(ended.queued_at);
-    store.update(&ended).await.unwrap();
+    store.update(&ended, None).await.unwrap();
     let open = store
         .open_choices_for_media_files(&["file-plain".to_string()])
         .await
@@ -189,7 +190,7 @@ async fn a_media_file_holds_one_open_job_and_any_number_of_ended_ones() {
     let mut ended = store.get("job-a").await.unwrap().unwrap();
     ended.state = TranscodeJobState::Cancelled;
     ended.finished_at = Some(ended.queued_at);
-    store.update(&ended).await.unwrap();
+    store.update(&ended, None).await.unwrap();
     assert!(
         store
             .insert_if_none_open(&job("job-b", "file-1", 1))
@@ -231,7 +232,7 @@ async fn every_column_reads_back_as_written() {
     written.started_at = Some(written.queued_at + Duration::minutes(1));
     written.updated_at = written.queued_at + Duration::minutes(5);
     written.finished_at = Some(written.updated_at);
-    store.update(&written).await.unwrap();
+    store.update(&written, None).await.unwrap();
 
     let mut read = store.get("job-a").await.unwrap().unwrap();
     read.reason_facts.sort_by_key(|fact| fact.key);
@@ -310,8 +311,8 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
             .unwrap();
     }
     let mut done = store.get("job-c").await.unwrap().unwrap();
-    done.state = TranscodeJobState::Assembled;
-    store.update(&done).await.unwrap();
+    done.state = TranscodeJobState::Placed;
+    store.update(&done, None).await.unwrap();
 
     let open: Vec<String> = store
         .list_open(10)
@@ -340,10 +341,10 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
         .collect();
     assert_eq!(page, ["job-b"]);
 
-    let assembled = store
+    let placed = store
         .list(
             &TranscodeJobFilter {
-                states: vec![TranscodeJobState::Assembled],
+                states: vec![TranscodeJobState::Placed],
                 media_file_id: None,
             },
             10,
@@ -351,7 +352,7 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
         )
         .await
         .unwrap();
-    assert_eq!(assembled.len(), 1);
+    assert_eq!(placed.len(), 1);
     let of_file = store
         .list(
             &TranscodeJobFilter {
@@ -387,8 +388,8 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
             Some(cutoff + Duration::hours(1)),
         ),
         (
-            "old-assembled",
-            TranscodeJobState::Assembled,
+            "old-placed",
+            TranscodeJobState::Placed,
             Some(cutoff - Duration::days(1)),
         ),
         ("open", TranscodeJobState::Queued, None),
@@ -397,9 +398,9 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
         store.insert_if_none_open(&row).await.unwrap();
         row.state = state;
         row.finished_at = finished;
-        store.update(&row).await.unwrap();
+        store.update(&row, None).await.unwrap();
     }
-    assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 2);
+    assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 3);
     assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 0);
     let mut left: Vec<String> = store
         .list(&TranscodeJobFilter::default(), 10, 0)
@@ -409,7 +410,7 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
         .map(|job| job.id)
         .collect();
     left.sort();
-    assert_eq!(left, ["new-refused", "old-assembled", "open"]);
+    assert_eq!(left, ["new-refused", "open"]);
 }
 
 async fn plan_of(pool: &sqlx::SqlitePool, sql: &str) -> String {
@@ -450,12 +451,99 @@ async fn the_queue_list_and_purge_reads_are_served_by_indexes() {
     }
 }
 
+#[tokio::test]
+async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_jobs() {
+    let (store, _pool) = store().await;
+    for (index, (state, started, by)) in [
+        (TranscodeJobState::Queued, false, "user-a"),
+        (TranscodeJobState::Paused, false, "user-b"),
+        (TranscodeJobState::Queued, true, "user-a"),
+        (TranscodeJobState::Running, true, "user-a"),
+        (TranscodeJobState::Cancelled, false, "user-a"),
+        (TranscodeJobState::Queued, false, "user-a"),
+        (TranscodeJobState::Queued, false, "user-b"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut row = job(
+            &format!("job-{index}"),
+            &format!("file-{index}"),
+            50 - index as u32,
+        );
+        row.state = state;
+        row.queued_by = Some(by.to_string());
+        row.job_run_id = started.then(|| format!("run-{index}"));
+        row.reason =
+            (state == TranscodeJobState::Paused).then(|| refusal::PAUSED_BY_OPERATOR.to_string());
+        row.started_by = Some(JobTriggerSource::Manual);
+        store.insert_if_none_open(&row).await.unwrap();
+    }
+    let ids = |jobs: Vec<WaitingTranscodeJob>| -> Vec<String> {
+        jobs.into_iter().map(|job| job.id).collect()
+    };
+    // Queued earliest first: a later index was queued sooner.
+    assert_eq!(
+        ids(store.list_waiting(None, 10, 0).await.unwrap()),
+        ["job-6", "job-5", "job-1", "job-0"]
+    );
+    assert_eq!(
+        ids(store.list_waiting(None, 2, 1).await.unwrap()),
+        ["job-5", "job-1"],
+        "LIMIT and OFFSET page in the statement"
+    );
+    assert_eq!(
+        ids(store.list_waiting(Some("user-a"), 10, 0).await.unwrap()),
+        ["job-5", "job-0"]
+    );
+    let paused = store
+        .list_waiting(Some("user-b"), 10, 0)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|job| job.id == "job-1")
+        .expect("paused job listed");
+    assert_eq!(paused.state, TranscodeJobState::Paused);
+    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(paused.started_by, Some(JobTriggerSource::Manual));
+    assert_eq!(paused.waiting_for, None);
+
+    let mut open_runs = store.open_job_run_ids().await.unwrap();
+    open_runs.sort();
+    assert_eq!(open_runs, ["run-2", "run-3"]);
+}
+
+#[tokio::test]
+async fn the_waiting_jobs_read_is_served_by_its_indexes() {
+    let (_store, pool) = store().await;
+    for (sql, index) in [
+        (
+            "SELECT id FROM transcode_jobs WHERE job_run_id IS NULL AND state IN ('queued', 'paused') \
+             ORDER BY queued_at ASC, id ASC LIMIT 26 OFFSET 0",
+            "idx_transcode_jobs_waiting",
+        ),
+        (
+            "SELECT id FROM transcode_jobs WHERE job_run_id IS NULL AND state IN ('queued', 'paused') \
+             AND queued_by = 'user-a' ORDER BY queued_at ASC, id ASC LIMIT 26 OFFSET 0",
+            "idx_transcode_jobs_waiting_by_user",
+        ),
+    ] {
+        let plan = plan_of(&pool, sql).await;
+        assert!(
+            plan.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| word == index),
+            "{sql}\nplan: {plan}"
+        );
+        assert!(!plan.contains("TEMP B-TREE"), "{sql}\nplan: {plan}");
+    }
+}
+
 /// The plan of `list_open`'s statement over 2,000 jobs, one in `open_every`
 /// of them open, with the statistics `ANALYZE` gathers.
 async fn open_read_plan(open_every: u32) -> String {
     let (store, pool) = store().await;
     let ended = [
-        TranscodeJobState::Assembled,
+        TranscodeJobState::Placed,
         TranscodeJobState::Failed,
         TranscodeJobState::Cancelled,
         TranscodeJobState::Refused,
@@ -469,7 +557,7 @@ async fn open_read_plan(open_every: u32) -> String {
         store.insert_if_none_open(&row).await.unwrap();
         if index % open_every != 0 {
             row.state = ended[(index % 4) as usize];
-            store.update(&row).await.unwrap();
+            store.update(&row, None).await.unwrap();
         }
     }
     sqlx::query("ANALYZE")
@@ -564,27 +652,42 @@ async fn a_record_is_kept_beside_the_job_and_goes_with_it() {
 
     let mut record = TranscodeRecord::planned(&held.plan);
     record.run = 1;
-    assert!(store.set_record("job-record", &record).await.unwrap());
+    store.update(&held, Some(&record)).await.unwrap();
     assert_eq!(
         store.record("job-record").await.unwrap(),
         Some(record.clone())
     );
     // A job's own read is unchanged by its record.
     assert_eq!(store.get("job-record").await.unwrap(), Some(held.clone()));
+    // A write of the job alone keeps it.
+    store.update(&held, None).await.unwrap();
+    assert_eq!(
+        store.record("job-record").await.unwrap(),
+        Some(record.clone())
+    );
 
     // A record for a job that does not exist is not kept.
-    assert!(!store.set_record("job-missing", &record).await.unwrap());
+    let missing = job("job-missing", "file-missing", 1);
+    let mut missing_record = TranscodeRecord::planned(&missing.plan);
+    missing_record.run = missing.run;
+    assert!(store.update(&missing, Some(&missing_record)).await.is_err());
     assert_eq!(store.record("job-missing").await.unwrap(), None);
 
-    // Clearing drops it.
-    store.clear_record("job-record").await.unwrap();
-    assert_eq!(store.record("job-record").await.unwrap(), None);
-    assert!(store.set_record("job-record", &record).await.unwrap());
+    // A record for another run than the job's is refused, and the job and
+    // its record stay as they were.
+    let mut moved_on = held.clone();
+    moved_on.run = 2;
+    assert!(store.update(&moved_on, Some(&record)).await.is_err());
+    assert_eq!(store.get("job-record").await.unwrap(), Some(held.clone()));
+    assert_eq!(
+        store.record("job-record").await.unwrap(),
+        Some(record.clone())
+    );
 
     let mut ended = held;
     ended.state = TranscodeJobState::Failed;
     ended.finished_at = Some(Utc.with_ymd_and_hms(2026, 3, 1, 13, 0, 0).unwrap());
-    store.update(&ended).await.unwrap();
+    store.update(&ended, None).await.unwrap();
     store
         .delete_ended_before(Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap())
         .await
@@ -592,14 +695,17 @@ async fn a_record_is_kept_beside_the_job_and_goes_with_it() {
     assert_eq!(store.record("job-record").await.unwrap(), None);
 }
 
-/// Records and arguments are written only for the run the job is on: a
-/// late write for an earlier run leaves the later run's record as it is.
+/// Records, arguments and reports are written only for the run the job is
+/// on: a late write for an earlier run leaves the later run's record as it
+/// is.
 #[tokio::test]
 async fn record_writes_for_a_superseded_run_change_nothing() {
     use scryer_application::transcoding::jobs::plan::TranscodePass;
     use scryer_application::transcoding::record::{
-        EncoderInput, RecordExecutor, RunArguments, ToolIdentity, TranscodeRecord,
+        EncoderInput, RecordExecutor, ReportedFfmpeg, ReportedRun, RunArguments, RunReport,
+        ToolIdentity, TranscodeRecord,
     };
+    use scryer_application::transcoding::workers::FfmpegSource;
 
     let (store, _pool) = store().await;
     let mut held = job("job-runs", "file-runs", 1);
@@ -625,7 +731,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
         )
     };
     let first = record_of(1);
-    assert!(store.set_record("job-runs", &first).await.unwrap());
+    store.update(&held, Some(&first)).await.unwrap();
     assert!(
         store
             .set_record_arguments(
@@ -641,18 +747,37 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
         Some(vec!["-one".to_string()])
     );
 
-    // Run 2 starts: the job's run moves on, then its record is written.
+    // Run 2 starts: the job's run moves on with its record, in one write,
+    // and run 1's arguments go.
     let mut next = held.clone();
     next.run = 2;
-    store.update(&next).await.unwrap();
     let second = record_of(2);
-    assert!(store.set_record("job-runs", &second).await.unwrap());
+    store.update(&next, Some(&second)).await.unwrap();
     assert_eq!(
         store.record("job-runs").await.unwrap(),
         Some(second.clone())
     );
 
     // Run 1's late writes are superseded, not errors.
+    let late_report = RunReport {
+        run: 1,
+        reported: ReportedRun::bounded(
+            vec!["-late-report".to_string()],
+            false,
+            ReportedFfmpeg {
+                version: None,
+                release: None,
+                fork_level: None,
+                source: FfmpegSource::Path,
+            },
+        ),
+    };
+    assert!(
+        !store
+            .set_record_report("job-runs", &late_report)
+            .await
+            .unwrap()
+    );
     assert!(
         !store
             .set_record_arguments(
@@ -662,7 +787,6 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
             .await
             .unwrap()
     );
-    assert!(!store.set_record("job-runs", &first).await.unwrap());
     assert_eq!(store.record("job-runs").await.unwrap(), Some(second));
 
     // Run 2's own arguments are kept.
@@ -713,7 +837,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
         EncoderInput::awaiting_report(&pass),
         ToolIdentity::of(RecordExecutor::RemoteWorker, None, None),
     );
-    assert!(store.set_record("job-unreported", &record).await.unwrap());
+    store.update(&held, Some(&record)).await.unwrap();
     let origin =
         |read: Option<TranscodeRecord>| read.and_then(|read| read.input).map(|input| input.origin);
     assert_eq!(
@@ -723,9 +847,108 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
 
     let mut failed = held.clone();
     failed.state = TranscodeJobState::Failed;
-    store.update(&failed).await.unwrap();
+    store.update(&failed, None).await.unwrap();
     assert_eq!(
         origin(store.record("job-unreported").await.unwrap()),
         Some(ArgumentsOrigin::NotReported)
+    );
+}
+
+/// A worker's report is one write beside its run's record, read into that
+/// record only, and dropped when the next run's record is written.
+#[tokio::test]
+async fn a_workers_report_is_kept_for_its_own_run_only() {
+    use scryer_application::transcoding::jobs::plan::TranscodePass;
+    use scryer_application::transcoding::record::{
+        ArgumentsOrigin, EncoderInput, FfmpegDistribution, RecordExecutor, ReportedFfmpeg,
+        ReportedRun, RunReport, ToolIdentity, TranscodeRecord,
+    };
+    use scryer_application::transcoding::workers::FfmpegSource;
+
+    let (store, _pool) = store().await;
+    let mut held = job("job-report", "file-report", 1);
+    held.run = 1;
+    held.state = TranscodeJobState::Running;
+    assert!(store.insert_if_none_open(&held).await.unwrap());
+    let pass = TranscodePass {
+        source_format: PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: Default::default(),
+        threads: None,
+    };
+    let record_of = |run: u32| {
+        TranscodeRecord::of_run(
+            &held.plan,
+            run,
+            &pass,
+            EncoderInput::awaiting_report(&pass),
+            ToolIdentity::of(RecordExecutor::RemoteWorker, None, None),
+        )
+    };
+    let report_of = |run: u32, argument: &str| RunReport {
+        run,
+        reported: ReportedRun::bounded(
+            vec![argument.to_string()],
+            false,
+            ReportedFfmpeg {
+                version: Some("ffmpeg version 8.0".to_string()),
+                release: None,
+                fork_level: None,
+                source: FfmpegSource::Operator,
+            },
+        ),
+    };
+
+    // No record yet: a report has nothing to go beside.
+    assert!(
+        !store
+            .set_record_report("job-report", &report_of(1, "-early"))
+            .await
+            .unwrap()
+    );
+    store.update(&held, Some(&record_of(1))).await.unwrap();
+    assert!(
+        store
+            .set_record_report("job-report", &report_of(1, "-one"))
+            .await
+            .unwrap()
+    );
+    let read = store.record("job-report").await.unwrap().unwrap();
+    let input = read.input.unwrap();
+    assert_eq!(input.origin, ArgumentsOrigin::ReportedByWorker);
+    assert_eq!(input.arguments, Some(vec!["-one".to_string()]));
+    let tool = read.tool.unwrap();
+    assert_eq!(tool.executor, RecordExecutor::RemoteWorker);
+    assert_eq!(tool.distribution, FfmpegDistribution::Operator);
+    assert_eq!(tool.ffmpeg_version.as_deref(), Some("ffmpeg version 8.0"));
+
+    // Run 2 starts: run 1's report goes with its record.
+    let mut next = held.clone();
+    next.run = 2;
+    store.update(&next, Some(&record_of(2))).await.unwrap();
+    assert_eq!(
+        store.record("job-report").await.unwrap(),
+        Some(record_of(2))
+    );
+    assert!(
+        !store
+            .set_record_report("job-report", &report_of(1, "-late"))
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        store.record("job-report").await.unwrap(),
+        Some(record_of(2))
+    );
+
+    // A job that no longer exists keeps nothing.
+    assert!(
+        !store
+            .set_record_report("job-gone", &report_of(1, "-gone"))
+            .await
+            .unwrap()
     );
 }

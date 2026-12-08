@@ -6,6 +6,7 @@ import {
   activityJobHistoryCursor,
   activityJobHistoryFilter,
   applyActivityJobEvent,
+  applyWaitingTranscodePage,
   EMPTY_ACTIVITY_JOB_FILTERS,
   formatMediaTime,
   IMAGE_JOB_REASON_KEYS,
@@ -25,9 +26,14 @@ import {
   jobRunSourceText,
   jobRunWaitingText,
   matchesActivityJobFilters,
+  mergeActivityJobRuns,
   normalizeActivityJobRun,
+  normalizeWaitingTranscodeJob,
+  normalizeWaitingTranscodeJobs,
+  readThenCatchUp,
   SSH_HOST_RUN_WAIT_KEYS,
   TRANSCODE_JOB_REASON_KEYS,
+  waitingTranscodeJobRowId,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
 
@@ -59,6 +65,8 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     sourceRead: null,
     controls: { cancellable: false, pausable: false },
     servicePass: false,
+    transcodeJobId: null,
+    runOfTranscodeJob: null,
     ...overrides,
   };
 }
@@ -567,6 +575,151 @@ test("the shared list sync run offers cancel only to a system settings manager",
     controls: { cancellable: false, pausable: false },
   } as const;
   assert.equal(jobRunCancelOffered(fixed, true), false);
+  // A transcode serves the whole queue, so it is a manager's to cancel too.
+  const transcode = { jobKey: "TRANSCODE", controls: cancellable } as const;
+  assert.equal(jobRunCancelOffered(transcode, false), false);
+  assert.equal(jobRunCancelOffered(transcode, true), true);
+});
+
+test("a transcode job no run shows yet is a running-list row with its own controls", () => {
+  const queued = normalizeWaitingTranscodeJob({
+    id: "job-1",
+    state: "QUEUED",
+    reason: null,
+    waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+    queuedAt: "2026-12-01T09:00:00Z",
+    startedBy: "MANUAL",
+  });
+  assert.equal(queued?.id, waitingTranscodeJobRowId("job-1"));
+  assert.equal(queued?.transcodeJobId, "job-1");
+  assert.equal(queued?.jobKey, "TRANSCODE");
+  assert.equal(queued?.status, "QUEUED");
+  assert.equal(queued?.triggerSource, "MANUAL");
+  assert.equal(queued?.startedAt, "2026-12-01T09:00:00Z");
+  assert.deepEqual(queued?.queue, {
+    position: null,
+    waitingFor: "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+  });
+  assert.deepEqual(queued?.controls, { cancellable: true, pausable: true });
+
+  // A held job says why it is held, and one nothing named started is the
+  // system's.
+  const held = normalizeWaitingTranscodeJob({
+    id: "job-2",
+    state: "PAUSED",
+    reason: "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
+    waitingFor: null,
+    queuedAt: "2026-12-01T09:05:00Z",
+    startedBy: null,
+  });
+  assert.equal(held?.status, "PAUSED");
+  assert.equal(held?.triggerSource, "SYSTEM_INTERNAL");
+  assert.equal(held?.queue?.waitingFor, "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH");
+
+  assert.equal(normalizeWaitingTranscodeJob({ state: "QUEUED" }), null);
+  assert.deepEqual(
+    normalizeWaitingTranscodeJobs([{ id: "job-3", state: "QUEUED" }, 4]).map(
+      (job) => job.transcodeJobId,
+    ),
+    ["job-3"],
+  );
+});
+
+test("the running list shows runs first, then waiting transcodes once each", () => {
+  const first = run({ id: "run-1", startedAt: "2026-12-01T10:00:00Z" });
+  const second = run({ id: "run-2", startedAt: "2026-12-01T10:01:00Z" });
+  const waiting = normalizeWaitingTranscodeJobs([
+    { id: "job-1", state: "QUEUED", queuedAt: "2026-12-01T09:00:00Z" },
+    { id: "job-2", state: "PAUSED", queuedAt: "2026-12-01T09:01:00Z" },
+  ]);
+  assert.deepEqual(
+    mergeActivityJobRuns([first, second], waiting).map((row) => row.id),
+    [
+      "run-1",
+      "run-2",
+      waitingTranscodeJobRowId("job-1"),
+      waitingTranscodeJobRowId("job-2"),
+    ],
+  );
+  // A row id already among the runs is not shown twice.
+  const echoed = run({ id: waitingTranscodeJobRowId("job-1") });
+  assert.deepEqual(
+    mergeActivityJobRuns([echoed], waiting).map((row) => row.id),
+    [waitingTranscodeJobRowId("job-1"), waitingTranscodeJobRowId("job-2")],
+  );
+});
+
+test("a waiting job whose run is listed shows only as that run", () => {
+  const waiting = normalizeWaitingTranscodeJobs([
+    { id: "job-1", state: "QUEUED", queuedAt: "2026-12-01T09:00:00Z" },
+    { id: "job-2", state: "QUEUED", queuedAt: "2026-12-01T09:01:00Z" },
+  ]);
+  // The run of job-1 started: its row id is its own, its job is job-1.
+  const started = normalizeActivityJobRun({
+    id: "run-7",
+    jobKey: "TRANSCODE",
+    status: "RUNNING",
+    startedAt: "2026-12-01T10:00:00Z",
+    transcodeJobId: "job-1",
+  });
+  assert.ok(started);
+  assert.equal(started.runOfTranscodeJob, "job-1");
+  assert.equal(started.transcodeJobId, null, "a run keeps the run's controls");
+  assert.deepEqual(
+    mergeActivityJobRuns([started], waiting).map((row) => row.id),
+    ["run-7", waitingTranscodeJobRowId("job-2")],
+  );
+});
+
+test("a refresh asked for during a read runs once the read lands", async () => {
+  const calls: string[] = [];
+  let pending = false;
+  await readThenCatchUp(
+    async () => {
+      calls.push("read");
+      // A change is heard while the page is on its way.
+      pending = true;
+    },
+    () => pending,
+    async () => {
+      calls.push("refresh");
+      pending = false;
+    },
+  );
+  assert.deepEqual(calls, ["read", "refresh"]);
+
+  // With nothing heard, the read is all.
+  calls.length = 0;
+  await readThenCatchUp(
+    async () => {
+      calls.push("read");
+    },
+    () => pending,
+    async () => {
+      calls.push("refresh");
+    },
+  );
+  assert.deepEqual(calls, ["read"]);
+});
+
+test("a waiting page replaces the list at the start and appends after it", () => {
+  const page = (...ids: string[]) =>
+    normalizeWaitingTranscodeJobs(ids.map((id) => ({ id, state: "QUEUED" })));
+  const ids = (rows: readonly ActivityJobRun[]) =>
+    rows.map((row) => row.transcodeJobId);
+
+  const shown = applyWaitingTranscodePage([], page("a", "b"), 0);
+  assert.deepEqual(ids(shown), ["a", "b"]);
+  // The next page appends, leaving out a job already shown.
+  const more = applyWaitingTranscodePage(shown, page("b", "c"), 2);
+  assert.deepEqual(ids(more), ["a", "b", "c"]);
+  // A later page drops what followed its offset before it.
+  assert.deepEqual(ids(applyWaitingTranscodePage(more, page("d"), 1)), [
+    "a",
+    "d",
+  ]);
+  // A fresh first page replaces everything.
+  assert.deepEqual(ids(applyWaitingTranscodePage(more, page("e"), 0)), ["e"]);
 });
 
 test("media time reads as a clock", () => {

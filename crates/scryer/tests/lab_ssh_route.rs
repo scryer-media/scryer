@@ -698,7 +698,7 @@ fn line(job: &TranscodeJob) -> String {
 fn terminal(state: TranscodeJobState) -> bool {
     matches!(
         state,
-        TranscodeJobState::Assembled
+        TranscodeJobState::Placed
             | TranscodeJobState::Failed
             | TranscodeJobState::Refused
             | TranscodeJobState::Cancelled

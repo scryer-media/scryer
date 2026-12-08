@@ -111,6 +111,9 @@ pub const DESTINATION_TAKEN: &str = "TRANSCODE_JOB_DESTINATION_TAKEN";
 /// The quality profile names the transcode profile but holds no readable
 /// keep or delete choice; the original was left as it was.
 pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
+/// The episode job's file is no longer linked to any episode, so its
+/// transcode was not placed; the original was left as it was.
+pub const EPISODE_UNLINKED: &str = "TRANSCODE_JOB_EPISODE_UNLINKED";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -156,6 +159,7 @@ pub const ALL: &[&str] = &[
     PLACEMENT_FAILED,
     DESTINATION_TAKEN,
     ORIGINAL_NOT_CHOSEN,
+    EPISODE_UNLINKED,
 ];
 
 /// The profile setting a transcode cannot carry out yet.

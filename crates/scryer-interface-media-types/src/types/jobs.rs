@@ -546,6 +546,9 @@ pub struct JobRunPayload {
     /// How a transcode run reads its source, or null when there is nothing
     /// to say beyond the usual read over the link.
     pub source_read: Option<JobRunSourceReadPayload>,
+    /// The transcode job an active transcode run shows, or null for any
+    /// other run and once the run has ended.
+    pub transcode_job_id: Option<ID>,
     /// Reason code of how the run ended, or null when the outcome has none.
     pub outcome_reason: Option<String>,
     /// Controls the run honours. Both are false once the run has ended.

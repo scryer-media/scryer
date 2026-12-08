@@ -1009,14 +1009,18 @@ CREATE TABLE transcode_worker_capabilities (
 
 -- Transcode jobs: one media file encoded with one transcode profile. A job
 -- that has not ended (queued, running, paused or assembling) stays until it
--- ends, and at most one such job exists per media file. Failed, refused and
--- cancelled jobs are deleted by housekeeping under history retention.
--- Assembled jobs are kept, as their output still waits in Scryer's scratch.
+-- ends, and at most one such job exists per media file. Placed, failed,
+-- refused and cancelled jobs are deleted by housekeeping under history
+-- retention.
 -- No foreign key to the media file, as a job outlives the file's row.
+-- `facet` is the title's facet when the job was queued, so the queue can
+-- cancel the queued jobs of a facet turned off without reading titles. NULL
+-- when the title was not found then.
 CREATE TABLE transcode_jobs (
     id TEXT PRIMARY KEY NOT NULL,
     media_file_id TEXT NOT NULL,
     title_id TEXT NOT NULL,
+    facet TEXT,
     episode_id TEXT,
     profile_id TEXT NOT NULL,
     profile_revision INTEGER NOT NULL,
@@ -1059,6 +1063,15 @@ CREATE INDEX idx_transcode_jobs_media_file_listing
 
 -- Housekeeping: ended jobs past history retention.
 CREATE INDEX idx_transcode_jobs_ended ON transcode_jobs(state, finished_at);
+
+-- Activity's waiting transcodes: jobs no run shows yet, in queue order, and
+-- those one user queued. The missing run leads each key so the read seeks it
+-- instead of scanning the jobs of one state and sorting them.
+CREATE INDEX idx_transcode_jobs_waiting ON transcode_jobs(job_run_id, queued_at, id)
+    WHERE job_run_id IS NULL AND state IN ('queued', 'paused');
+CREATE INDEX idx_transcode_jobs_waiting_by_user
+    ON transcode_jobs(queued_by, job_run_id, queued_at, id)
+    WHERE job_run_id IS NULL AND state IN ('queued', 'paused');
 
 -- section: transcode_executors
 
@@ -1152,6 +1165,10 @@ ALTER TABLE transcode_jobs ADD COLUMN record_json TEXT;
 -- the record so the run writes them in one statement. Cleared whenever a
 -- run's record is written.
 ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json TEXT;
+-- What a worker reported running, with the run it reported for, kept apart
+-- from the record so the report is one statement. Cleared whenever a run's
+-- record is written, and read into the record only when its run matches.
+ALTER TABLE transcode_jobs ADD COLUMN record_report_json TEXT;
 
 -- section: media_file_source_transcode_records
 

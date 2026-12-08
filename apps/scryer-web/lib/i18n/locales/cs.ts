@@ -2592,6 +2592,7 @@ const cs: LocaleDictionary = {
   "jobs.nextRunPrefix": "Příští běh: {{value}}",
   "jobs.nothingToDo": "Nic k provedení, zkontrolováno {{value}}",
   "jobs.startedAt": "Spuštěno {{value}}",
+  "activity.jobs.queuedAt": "Ve frontě od {{value}}",
   "jobs.completedAt": "Dokončeno {{value}}",
   "jobs.failedToTrigger": "Spuštění úlohy se nezdařilo",
   "jobs.column.name": "Název",
@@ -4521,6 +4522,8 @@ const cs: LocaleDictionary = {
     "Na místě překódovaného souboru už je jiný soubor. Nic nebylo přepsáno.",
   "transcoding.job.reason.originalNotChosen":
     "Profil kvality nemá pro originál zvolené ponechání ani smazání, proto originál zůstal beze změny.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Soubor už není propojen s žádnou epizodou, proto překódování nebylo umístěno a originál zůstal beze změny.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",

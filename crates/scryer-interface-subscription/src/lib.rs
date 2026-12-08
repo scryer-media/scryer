@@ -807,6 +807,31 @@ impl SubscriptionRoot {
         )
     }
 
+    /// A count that grows each time the transcode jobs no run shows yet
+    /// change: one is queued, starts, ends, is paused or resumed, or waits
+    /// for something else. Changes close together arrive as one. Read
+    /// `waitingTranscodeJobs` again on each.
+    async fn waiting_transcode_jobs_changed(&self, ctx: &Context<'_>) -> BoxStream<'static, Long> {
+        let app = match app_from_ctx(ctx) {
+            Ok(app) => app,
+            Err(error) => {
+                tracing::warn!("waiting_transcode_jobs_changed: app_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        if let Err(error) = actor_from_ctx(ctx) {
+            tracing::warn!("waiting_transcode_jobs_changed: actor_from_ctx failed: {error:?}");
+            return empty_box_stream();
+        }
+        let receiver = app.subscribe_waiting_transcode_jobs();
+        let stream = unfold(receiver, |mut receiver| async move {
+            receiver.changed().await.ok()?;
+            let version = *receiver.borrow_and_update();
+            Some((Long(i64::try_from(version).unwrap_or(i64::MAX)), receiver))
+        });
+        guard_subscription_stream(ctx, Box::pin(stream))
+    }
+
     /// Each background service's status as it changes, starting with every
     /// service's current status. Carries nothing for callers without the
     /// system-settings permission.

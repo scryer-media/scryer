@@ -696,8 +696,10 @@ impl AppUseCase {
             "failed interrupted job runs left running by a previous process"
         );
         // Evict any tracker entry the store no longer considers active.
+        let spared: std::collections::HashSet<&str> =
+            excluded_run_ids.iter().map(String::as_str).collect();
         for mut run in self.runtime.jobs.job_run_tracker.list_active().await {
-            if !run.status.is_terminal() && !excluded_run_ids.contains(&run.id) {
+            if !run.status.is_terminal() && !spared.contains(run.id.as_str()) {
                 run.status = JobRunStatus::Failed;
                 run.completed_at = Some(Utc::now());
                 self.runtime

@@ -2967,13 +2967,12 @@ impl TitleRepository for TitleStore {
             .iter()
             .map(|signal| signal.title_id.clone())
             .collect::<Vec<_>>();
-        let mut genres =
-            crate::media::canonical_tags::load_title_metadata_tags_in_lowered_categories(
-                self.datastore.read_exec(),
-                &found,
-                &["genre"],
-            )
-            .await?;
+        let mut genres = crate::media::canonical_tags::load_title_metadata_tags_with_key_prefix(
+            self.datastore.read_exec(),
+            &found,
+            scryer_application::transcoding::content::GENRE_TAG_KEY_PREFIX,
+        )
+        .await?;
         for signal in &mut signals {
             signal.genre_tags = genres.remove(&signal.title_id).unwrap_or_default();
         }
@@ -9309,7 +9308,8 @@ mod tests {
 
     /// The content-signal read returns each found title's facet, tags,
     /// external ids and genre tags only, leaves out ids it does not find,
-    /// and reads past one id chunk.
+    /// and reads past one id chunk. A genre tag is one whose key is a
+    /// canonical genre key, in any ASCII case and whatever its category.
     #[tokio::test]
     async fn title_content_signals_carry_only_what_classifies_a_title() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
@@ -9327,11 +9327,38 @@ mod tests {
         insert_tag_row(
             &pool,
             tags,
-            &["emberfall", "animation", "genre", "Animation"],
+            &[
+                "emberfall",
+                "canonical:genre:animation",
+                "genre",
+                "Animation",
+            ],
             0,
         )
         .await;
-        insert_tag_row(&pool, tags, &["emberfall", "heist", "theme", "Heist"], 0).await;
+        insert_tag_row(
+            &pool,
+            tags,
+            &["emberfall", "canonical:theme:heist", "theme", "Heist"],
+            0,
+        )
+        .await;
+        // A genre key filed under another category is kept; a genre category
+        // on a key that is not a genre key is not.
+        insert_tag_row(
+            &pool,
+            tags,
+            &["emberfall", "CANONICAL:GENRE:ANIME", "keyword", "Anime"],
+            1,
+        )
+        .await;
+        insert_tag_row(
+            &pool,
+            tags,
+            &["emberfall", "canonical:keyword:mecha", "genre", "Mecha"],
+            2,
+        )
+        .await;
         let mut ids = vec!["emberfall".to_string(), "ashgrove".to_string()];
         ids.extend((0..2_100).map(|index| format!("fixture-missing-{index}")));
 
@@ -9360,9 +9387,37 @@ mod tests {
             emberfall
                 .genre_tags
                 .iter()
-                .map(|tag| tag.name.as_str())
+                .map(|tag| (tag.key.as_str(), tag.category.as_str()))
                 .collect::<Vec<_>>(),
-            vec!["Animation"]
+            vec![
+                ("canonical:genre:animation", "genre"),
+                ("CANONICAL:GENRE:ANIME", "keyword"),
+            ]
+        );
+
+        // The genre read finds each title's tags through the table's
+        // (title_id, tag_key) key and filters those few rows by key; it never
+        // scans the table.
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {}",
+            crate::media::canonical_tags::title_tags_with_key_prefix_sql(2).replace("{}", "?")
+        )))
+        .bind("emberfall")
+        .bind("ashgrove")
+        .bind("canonical:genre:%")
+        .fetch_all(&pool)
+        .await
+        .expect("query plan should load");
+        let plan = plan.into_iter().map(|row| row.3).collect::<Vec<_>>();
+        assert!(
+            plan.iter()
+                .any(|detail| detail.starts_with("SEARCH t USING INDEX")
+                    && detail.contains("title_id=?")),
+            "the genre read should search the tag key by title: {plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|detail| detail.starts_with("SCAN t")),
+            "the genre read must not scan the tag table: {plan:?}"
         );
     }
 

@@ -57,6 +57,18 @@ export type ActivityJobRun = {
   controls: { cancellable: boolean; pausable: boolean };
   /** A routine pass of a background service, left out of history by default. */
   servicePass: boolean;
+  /**
+   * The transcode job, for a job no run shows yet: queued or paused before
+   * its first start. Its controls are the transcode job's own, and
+   * `startedAt` holds when it was queued. Null for a run.
+   */
+  transcodeJobId: string | null;
+  /**
+   * The transcode job an active transcode run shows, so the job's waiting
+   * row leaves once its run is listed. Null for a waiting row and any other
+   * run.
+   */
+  runOfTranscodeJob: string | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -151,7 +163,120 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       pausable: controls.pausable === true,
     },
     servicePass: value.servicePass === true,
+    transcodeJobId: null,
+    runOfTranscodeJob: optionalString(value.transcodeJobId),
   };
+}
+
+/** The row id of a transcode job no run shows yet, apart from every run id. */
+export function waitingTranscodeJobRowId(jobId: string): string {
+  return `transcode-job:${jobId}`;
+}
+
+/**
+ * A transcode job no run shows yet, from `waitingTranscodeJobs`, as a row of
+ * the running list: waiting, or held, with what it waits for or why it is
+ * held, and the job's own pause, resume and cancel.
+ */
+export function normalizeWaitingTranscodeJob(
+  value: unknown,
+): ActivityJobRun | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  const status: JobRunStatus = value.state === "PAUSED" ? "PAUSED" : "QUEUED";
+  const waitingFor =
+    optionalString(value.waitingFor) ?? optionalString(value.reason);
+  const queuedAt = typeof value.queuedAt === "string" ? value.queuedAt : "";
+  return {
+    id: waitingTranscodeJobRowId(value.id),
+    jobKey: "TRANSCODE",
+    customJobId: null,
+    displayName: "TRANSCODE",
+    status,
+    // A job queued with nothing named started it is the system's, as its
+    // run will say.
+    triggerSource: normalizeTriggerSource(value.startedBy ?? "SYSTEM_INTERNAL"),
+    startedAt: queuedAt,
+    completedAt: null,
+    summaryText: null,
+    errorText: null,
+    outcomeReason: null,
+    worker: null,
+    progress: {
+      done: null,
+      total: null,
+      unit: null,
+      estimatedFinishAt: null,
+      phase: null,
+    },
+    queue: waitingFor === null ? null : { position: null, waitingFor },
+    sourceRead: null,
+    controls: { cancellable: true, pausable: true },
+    servicePass: false,
+    transcodeJobId: value.id,
+    runOfTranscodeJob: null,
+  };
+}
+
+export function normalizeWaitingTranscodeJobs(
+  value: unknown,
+): ActivityJobRun[] {
+  return (Array.isArray(value) ? (value as unknown[]) : [])
+    .map(normalizeWaitingTranscodeJob)
+    .filter((run): run is ActivityJobRun => run !== null);
+}
+
+/**
+ * The running list: the active runs, oldest first, then the transcode jobs no
+ * run shows yet in queue order. A row id shows once, the run's first, and a
+ * waiting job whose run is listed shows only as that run.
+ */
+export function mergeActivityJobRuns(
+  runs: readonly ActivityJobRun[],
+  waiting: readonly ActivityJobRun[],
+): ActivityJobRun[] {
+  const seen = new Set(runs.map((run) => run.id));
+  const shownJobs = new Set(
+    runs.flatMap((run) =>
+      run.runOfTranscodeJob === null ? [] : [run.runOfTranscodeJob],
+    ),
+  );
+  return [
+    ...runs,
+    ...waiting.filter(
+      (job) =>
+        !seen.has(job.id) &&
+        (job.transcodeJobId === null || !shownJobs.has(job.transcodeJobId)),
+    ),
+  ];
+}
+
+/**
+ * Run one read, then, if a refresh was asked for while it was in flight,
+ * the refresh: a change seen during a read is never lost.
+ */
+export async function readThenCatchUp(
+  read: () => Promise<void>,
+  refreshPending: () => boolean,
+  refresh: () => Promise<void>,
+): Promise<void> {
+  await read();
+  if (refreshPending()) await refresh();
+}
+
+/**
+ * Fold a page of waiting transcode jobs into what is shown. The first page
+ * replaces the list; a later page is appended, without a job the list
+ * already holds.
+ */
+export function applyWaitingTranscodePage(
+  current: readonly ActivityJobRun[],
+  page: readonly ActivityJobRun[],
+  offset: number,
+): ActivityJobRun[] {
+  if (offset === 0) return [...page];
+  const kept = current.slice(0, offset);
+  const seen = new Set(kept.map((job) => job.id));
+  return [...kept, ...page.filter((job) => !seen.has(job.id))];
 }
 
 export function normalizeActivityJobRuns(value: unknown): ActivityJobRun[] {
@@ -497,7 +622,10 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
  * cancel one, the user who started it included; the server refuses anyone
  * else with `JOB_RUN_SHARED_CANCEL_DENIED`.
  */
-const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set(["LIST_SYNC"]);
+const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set([
+  "LIST_SYNC",
+  "TRANSCODE",
+]);
 
 /** Whether the viewer is offered cancel for a run that declares it. */
 export function jobRunCancelOffered(
@@ -615,6 +743,9 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
   TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
   TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
+  TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
+  // A queued job whose facet was turned off for the instance.
+  SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };
 
 /** Why a transcode run reads its source over the link, by its code. */

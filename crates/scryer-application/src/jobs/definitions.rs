@@ -319,6 +319,11 @@ pub struct JobRunActivity {
     /// memory for active runs only; never stored.
     #[serde(default, skip)]
     pub source_read: Option<JobRunSourceRead>,
+    /// The transcode job a transcode run shows, so a client can tell the
+    /// run from the job's waiting row. Kept in memory for active runs only;
+    /// never stored.
+    #[serde(default, skip)]
+    pub transcode_job_id: Option<String>,
 }
 
 /// Where a run's source is read from.

@@ -723,6 +723,58 @@ async fn starting_a_job_pushes_the_job_then_its_pass() {
     assert!(!LinkJobs::new(registry, None).start(WORKER, &start));
 }
 
+/// The queue gives a job while a worker's control stream reads what the
+/// worker holds: the job's lease stands and its pushes wait on the new
+/// stream, while a lease from before the read that the worker no longer
+/// keeps ends and the one it keeps stays.
+#[tokio::test]
+async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
+    let fixture = Fixture::new("opening", 4096);
+    let stale = "job-stale";
+    let kept = "job-kept";
+    fixture.jobs.grant(WORKER, stale, &fixture.source, 4096);
+    fixture.jobs.grant(WORKER, kept, &fixture.source, 4096);
+    let start = TranscodeStart {
+        job_id: JOB.to_string(),
+        run: 1,
+        source_path: fixture.source.clone(),
+        source_size: 4096,
+        pass: copy_pass(),
+        mapped: None,
+    };
+    let (held, pending, mut pushes) = fixture
+        .jobs
+        .open_control(
+            1,
+            WORKER,
+            async {
+                // The dispatch lands after pushes are taken and before the
+                // worker's job is answered.
+                assert!(fixture.jobs.start(WORKER, &start));
+                Ok::<_, ()>(Some(kept.to_string()))
+            },
+            |job| job.as_str(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(held.as_deref(), Some(kept));
+
+    let mut leased = fixture.jobs.leased_jobs(WORKER);
+    leased.sort();
+    assert_eq!(leased, vec![JOB.to_string(), kept.to_string()]);
+    // The job and its pass wait, in order, to be sent after the opening.
+    assert_eq!(pending.len(), 2, "{pending:?}");
+    assert!(matches!(&pending[0], Push::Job { job, .. } if job == JOB));
+    assert!(matches!(&pending[1], Push::Pass { job, run: 1, .. } if job == JOB));
+    assert!(pushes.try_recv().is_err());
+    // Pushes made from here on reach the new stream.
+    fixture.jobs.stop(WORKER, kept);
+    assert!(matches!(
+        pushes.try_recv().unwrap(),
+        Push::Cancel { job } if job == kept
+    ));
+}
+
 #[test]
 fn pass_ends_map_to_what_the_queue_does() {
     let outcome = |end| pass_end(report(end)).outcome;

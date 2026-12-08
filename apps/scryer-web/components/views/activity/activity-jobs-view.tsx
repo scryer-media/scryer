@@ -52,8 +52,13 @@ const ALL_KINDS = "__all__";
 export type ActivityJobsViewState = {
   /** Background services, or null when the caller is not shown them. */
   services: readonly ServiceStatus[] | null;
+  /** The active runs, then the transcode jobs no run shows yet. */
   activeRuns: ActivityJobRun[];
   activeLoading: boolean;
+  /** Whether more transcode jobs wait than are shown. */
+  waitingHasMore: boolean;
+  waitingLoading: boolean;
+  onLoadMoreWaiting: () => void;
   history: ActivityJobRun[] | null;
   historyLoading: boolean;
   historyHasMore: boolean;
@@ -168,6 +173,8 @@ const RunningJobRow = memo(function RunningJobRow({
   const source = jobRunSourceText(run, t);
   const paused = run.status === "PAUSED";
   const cancelling = run.status === "CANCELLING";
+  // A transcode job no run shows yet has not started anywhere.
+  const notStarted = run.transcodeJobId !== null;
   const rowId = selectorId("activity-job-run", run.id);
   return (
     <li
@@ -186,14 +193,16 @@ const RunningJobRow = memo(function RunningJobRow({
             </Badge>
           </div>
           <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-            <span>
-              {run.worker
-                ? t("activity.jobs.runsOnWorker", { worker: run.worker })
-                : t("activity.jobs.runsInScryer")}
-            </span>
+            {!notStarted && (
+              <span>
+                {run.worker
+                  ? t("activity.jobs.runsOnWorker", { worker: run.worker })
+                  : t("activity.jobs.runsInScryer")}
+              </span>
+            )}
             <span>{t(JOB_TRIGGER_SOURCE_KEYS[run.triggerSource])}</span>
             <span>
-              {t("jobs.startedAt", {
+              {t(notStarted ? "activity.jobs.queuedAt" : "jobs.startedAt", {
                 value: formatUiDateTime(run.startedAt, dateTimeFormat, {
                   fallback: run.startedAt,
                 }),
@@ -256,7 +265,7 @@ const RunningJobRow = memo(function RunningJobRow({
           )}
         </div>
       </div>
-      {(progress !== null || !paused) && (
+      {!notStarted && (progress !== null || !paused) && (
         <div className="space-y-1">
           <Progress
             value={percent ?? 0}
@@ -561,6 +570,9 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     services,
     activeRuns,
     activeLoading,
+    waitingHasMore,
+    waitingLoading,
+    onLoadMoreWaiting,
     history,
     historyLoading,
     historyHasMore,
@@ -601,6 +613,17 @@ export const ActivityJobsView = memo(function ActivityJobsView({
                 />
               ))}
             </ul>
+          )}
+          {waitingHasMore && (
+            <Button
+              id="activity-jobs-waiting-load-more"
+              variant="outline"
+              size="sm"
+              disabled={waitingLoading}
+              onClick={onLoadMoreWaiting}
+            >
+              {t("activity.loadMore")}
+            </Button>
           )}
         </CardContent>
       </Card>

@@ -419,6 +419,76 @@ async fn reconcile_keeps_an_interrupted_rule_import_report_and_purges_its_connec
     );
 }
 
+/// A spared list longer than one statement's share of binds is matched
+/// against the active runs instead, and fails the same runs the short
+/// path does.
+#[tokio::test]
+async fn reconcile_interrupted_job_runs_spares_a_list_past_the_chunk_size() {
+    async fn reconcile(name: &str, chunk: usize) -> Vec<(String, JobRunStatus)> {
+        let (services, _db) = temp_services(name).await;
+        let store = workflow_operation_store(&services);
+        let now = Utc::now();
+        let mut ids = Vec::new();
+        for index in 0..5 {
+            let id = store
+                .create_job_run(&test_job_run_record(
+                    &format!("synthetic-run-{index}"),
+                    JobKey::Housekeeping,
+                    JobRunStatus::Running,
+                    now,
+                    now,
+                    None,
+                ))
+                .await
+                .expect("create running run")
+                .id;
+            ids.push(id);
+        }
+        let done = store
+            .create_job_run(&test_job_run_record(
+                "synthetic-done",
+                JobKey::Housekeeping,
+                JobRunStatus::Completed,
+                now,
+                now,
+                None,
+            ))
+            .await
+            .expect("create completed run")
+            .id;
+        // Three active runs spared, and two ids no run has.
+        let mut spared: Vec<String> = ids[..3].to_vec();
+        spared.push("synthetic-missing-a".to_string());
+        spared.push("synthetic-missing-b".to_string());
+        let reconciled = store
+            .reconcile_interrupted_job_runs_in_chunks(&spared, chunk)
+            .await
+            .expect("reconcile interrupted job runs");
+        assert_eq!(reconciled, 2, "chunk {chunk}");
+        let mut statuses = Vec::new();
+        for (index, id) in ids.iter().chain(std::iter::once(&done)).enumerate() {
+            let run = store.get_job_run(id).await.expect("load run").expect("run");
+            statuses.push((format!("run-{index}"), run.status));
+        }
+        statuses
+    }
+
+    let long = reconcile("workflow_operation_reconcile_chunked", 2).await;
+    let short = reconcile("workflow_operation_reconcile_one_statement", 500).await;
+    assert_eq!(long, short);
+    assert_eq!(
+        long.iter().map(|(_, status)| *status).collect::<Vec<_>>(),
+        vec![
+            JobRunStatus::Running,
+            JobRunStatus::Running,
+            JobRunStatus::Running,
+            JobRunStatus::Failed,
+            JobRunStatus::Failed,
+            JobRunStatus::Completed,
+        ]
+    );
+}
+
 #[tokio::test]
 async fn reconcile_interrupted_job_runs_preserves_a_reboot_required_upgrade_run() {
     let (services, _db) = temp_services("workflow_operation_reconcile_excluded").await;
@@ -1040,6 +1110,7 @@ async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
         outcome_reason: None,
         queue: None,
         source_read: None,
+        transcode_job_id: None,
     };
     let created = store.create_job_run(&run).await.expect("create run");
     assert_eq!(created.trigger_source, JobTriggerSource::Rule);

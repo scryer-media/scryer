@@ -206,6 +206,15 @@ impl AttachedControls {
         self.cancellation = Some(token);
         self
     }
+
+    /// Hooks that pause and resume the work, for a run taken back after a
+    /// restart. Declares the run pausable and cancellable.
+    pub fn pause_hooks(mut self, hooks: Arc<dyn JobRunControlHooks>) -> Self {
+        self.controls.cancellable = true;
+        self.controls.pausable = true;
+        self.hooks = Some(hooks);
+        self
+    }
 }
 
 /// How a run ended.

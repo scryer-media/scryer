@@ -2211,6 +2211,7 @@ const zh_HK: LocaleDictionary = {
   "jobs.nextRunPrefix": "下次運行：{{value}}",
   "jobs.nothingToDo": "沒有需要處理的項目，已檢查 {{value}}",
   "jobs.startedAt": "開始於 {{value}}",
+  "activity.jobs.queuedAt": "加入隊列於 {{value}}",
   "jobs.completedAt": "完成於 {{value}}",
   "jobs.failedToTrigger": "觸發任務失敗",
   "jobs.column.name": "名稱",
@@ -4247,6 +4248,8 @@ const zh_HK: LocaleDictionary = {
     "轉碼結果的目標位置已有其他檔案。沒有覆寫任何檔案。",
   "transcoding.job.reason.originalNotChosen":
     "畫質設定檔未選擇保留還是刪除原檔案，因此原檔案保持不變。",
+  "transcoding.job.reason.episodeUnlinked":
+    "該檔案已不再連結任何單集，因此未放置轉碼檔案，原檔案保持不變。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",

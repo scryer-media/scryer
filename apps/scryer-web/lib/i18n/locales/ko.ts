@@ -5363,6 +5363,7 @@ const ko: LocaleDictionary = {
   "jobs.nextRunPrefix": "다음 실행: {{value}}",
   "jobs.nothingToDo": "할 일 없음, {{value}} 확인함",
   "jobs.startedAt": "시작 {{value}}",
+  "activity.jobs.queuedAt": "대기열 추가 {{value}}",
   "jobs.completedAt": "완료 {{value}}",
   "jobs.failedToTrigger": "작업을 실행하지 못했습니다",
   "jobs.column.name": "이름",
@@ -7523,6 +7524,8 @@ const ko: LocaleDictionary = {
     "트랜스코딩 결과가 들어갈 위치에 이미 다른 파일이 있습니다. 아무것도 덮어쓰지 않았습니다.",
   "transcoding.job.reason.originalNotChosen":
     "품질 프로필에 원본을 유지할지 삭제할지 선택되어 있지 않아 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.episodeUnlinked":
+    "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",

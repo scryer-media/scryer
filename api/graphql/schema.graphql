@@ -11895,6 +11895,11 @@ type JobRunPayload {
 	"""
 	sourceRead: JobRunSourceReadPayload
 	"""
+	The transcode job an active transcode run shows, or null for any
+	other run and once the run has ended.
+	"""
+	transcodeJobId: ID
+	"""
 	Reason code of how the run ended, or null when the outcome has none.
 	"""
 	outcomeReason: String
@@ -25225,6 +25230,28 @@ type MutationRoot {
 		id: ID!
 	): TranscodeJob!
 	"""
+	Pause a transcode job, for the user who queued it or a system
+	settings manager. A started job is paused through its job run.
+	Returns true once the job is paused.
+	"""
+	pauseTranscodeJob(
+		"""
+		The job to pause.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Put a paused transcode job back in the queue, for the user who
+	queued it or a system settings manager. Returns true once the job is
+	no longer paused.
+	"""
+	resumeTranscodeJob(
+		"""
+		The job to resume.
+		"""
+		id: ID!
+	): Boolean!
+	"""
 	Replace all of a transcode executor's storage mappings; an empty list
 	removes them. At most 64, each path absolute and at most 4096
 	characters, and no Scryer prefix twice.
@@ -30772,6 +30799,21 @@ type QueryRoot {
 		"""
 		offset: Int! = 0
 	): TranscodeJobPage!
+	"""
+	A page of the transcode jobs no run shows yet, queued or paused
+	before their first start, in queue order. A system settings manager
+	reads every user's; anyone else the jobs they queued.
+	"""
+	waitingTranscodeJobs(
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): WaitingTranscodeJobPage!
 	"""
 	One transcode job.
 	"""
@@ -37183,6 +37225,13 @@ type SubscriptionRoot {
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
 	"""
+	A count that grows each time the transcode jobs no run shows yet
+	change: one is queued, starts, ends, is paused or resumed, or waits
+	for something else. Changes close together arrive as one. Read
+	`waitingTranscodeJobs` again on each.
+	"""
+	waitingTranscodeJobsChanged: Long!
+	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the
 	system-settings permission.
@@ -41048,7 +41097,8 @@ type TranscodeJob {
 	"""
 	failureExitCode: Int
 	"""
-	The job run Activity shows it under.
+	The job run Activity shows it under, from its first start; null
+	before, while Activity lists it among the waiting transcode jobs.
 	"""
 	jobRunId: ID
 	"""
@@ -41137,11 +41187,6 @@ enum TranscodeJobState {
 	Every piece is in Scryer's scratch and they are being joined.
 	"""
 	ASSEMBLING
-	"""
-	The pieces were joined into one file in Scryer's scratch. Jobs from
-	before placement existed end here.
-	"""
-	ASSEMBLED
 	"""
 	The joined file passed verification and is in the library. The
 	`placedMediaFile` and `original` reason facts say which file it
@@ -45678,6 +45723,70 @@ type VerificationSettingsPayload {
 	Depth applied when proving a copied file before its source is touched.
 	"""
 	depth: VerificationDepthValue!
+}
+
+"""
+A transcode job no run shows yet: queued or paused before its first
+start. Activity lists these beside the job runs.
+"""
+type WaitingTranscodeJob {
+	"""
+	The job's id.
+	"""
+	id: ID!
+	"""
+	The media file to encode.
+	"""
+	mediaFileId: ID!
+	"""
+	The title the media file belongs to.
+	"""
+	titleId: ID!
+	"""
+	The episode the media file belongs to; null for a movie.
+	"""
+	episodeId: ID
+	"""
+	`QUEUED` or `PAUSED`.
+	"""
+	state: TranscodeJobState!
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_`: why a paused job is paused,
+	or why a queued one waits when its last try left one.
+	"""
+	reason: String
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
+	job waits for, as the dispatcher last found it; null before it has
+	looked.
+	"""
+	waitingFor: String
+	"""
+	The user who queued the job; null for a job a rule queued.
+	"""
+	queuedBy: ID
+	"""
+	When the job was queued.
+	"""
+	queuedAt: DateTime!
+	"""
+	What queued the job, as a job run's trigger.
+	"""
+	startedBy: JobTriggerSourceValue
+}
+
+"""
+A page of the transcode jobs no run shows yet, in queue order.
+"""
+type WaitingTranscodeJobPage {
+	"""
+	The jobs on this page.
+	"""
+	jobs: [WaitingTranscodeJob!]!
+	"""
+	Whether more jobs follow this page.
+	"""
+	hasMore: Boolean!
 }
 
 """

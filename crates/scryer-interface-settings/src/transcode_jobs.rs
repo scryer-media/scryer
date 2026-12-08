@@ -1,10 +1,10 @@
 use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::jobs::{
-    TranscodeExecutorKind, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
+    TranscodeExecutorKind, TranscodeJob, TranscodeJobQuery, TranscodeJobState, WaitingTranscodeJob,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::types::Long;
+use scryer_interface_media::types::{FromApplication, JobTriggerSourceValue, Long};
 
 use crate::transcode_records::TranscodeRecordPayload;
 
@@ -21,9 +21,6 @@ pub enum TranscodeJobStateValue {
     Paused,
     /// Every piece is in Scryer's scratch and they are being joined.
     Assembling,
-    /// The pieces were joined into one file in Scryer's scratch. Jobs from
-    /// before placement existed end here.
-    Assembled,
     /// The joined file passed verification and is in the library. The
     /// `placedMediaFile` and `original` reason facts say which file it
     /// became and whether the original was kept or removed.
@@ -44,7 +41,6 @@ impl From<TranscodeJobState> for TranscodeJobStateValue {
             TranscodeJobState::Running => Self::Running,
             TranscodeJobState::Paused => Self::Paused,
             TranscodeJobState::Assembling => Self::Assembling,
-            TranscodeJobState::Assembled => Self::Assembled,
             TranscodeJobState::Placed => Self::Placed,
             TranscodeJobState::Failed => Self::Failed,
             TranscodeJobState::Refused => Self::Refused,
@@ -60,7 +56,6 @@ impl From<TranscodeJobStateValue> for TranscodeJobState {
             TranscodeJobStateValue::Running => Self::Running,
             TranscodeJobStateValue::Paused => Self::Paused,
             TranscodeJobStateValue::Assembling => Self::Assembling,
-            TranscodeJobStateValue::Assembled => Self::Assembled,
             TranscodeJobStateValue::Placed => Self::Placed,
             TranscodeJobStateValue::Failed => Self::Failed,
             TranscodeJobStateValue::Refused => Self::Refused,
@@ -192,7 +187,8 @@ pub struct TranscodeJobPayload {
     /// ffmpeg's exit status in the pass that failed the job, when it exited
     /// with one.
     failure_exit_code: Option<i32>,
-    /// The job run Activity shows it under.
+    /// The job run Activity shows it under, from its first start; null
+    /// before, while Activity lists it among the waiting transcode jobs.
     job_run_id: Option<ID>,
     /// When the job was queued.
     queued_at: chrono::DateTime<chrono::Utc>,
@@ -255,6 +251,63 @@ pub struct TranscodeJobPagePayload {
     has_more: bool,
 }
 
+/// A transcode job no run shows yet: queued or paused before its first
+/// start. Activity lists these beside the job runs.
+#[derive(SimpleObject)]
+#[graphql(name = "WaitingTranscodeJob")]
+pub struct WaitingTranscodeJobPayload {
+    /// The job's id.
+    id: ID,
+    /// The media file to encode.
+    media_file_id: ID,
+    /// The title the media file belongs to.
+    title_id: ID,
+    /// The episode the media file belongs to; null for a movie.
+    episode_id: Option<ID>,
+    /// `QUEUED` or `PAUSED`.
+    state: TranscodeJobStateValue,
+    /// Stable code, prefixed `TRANSCODE_JOB_`: why a paused job is paused,
+    /// or why a queued one waits when its last try left one.
+    reason: Option<String>,
+    /// Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
+    /// job waits for, as the dispatcher last found it; null before it has
+    /// looked.
+    waiting_for: Option<String>,
+    /// The user who queued the job; null for a job a rule queued.
+    queued_by: Option<ID>,
+    /// When the job was queued.
+    queued_at: chrono::DateTime<chrono::Utc>,
+    /// What queued the job, as a job run's trigger.
+    started_by: Option<JobTriggerSourceValue>,
+}
+
+impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
+    fn from(job: WaitingTranscodeJob) -> Self {
+        Self {
+            id: ID(job.id),
+            media_file_id: ID(job.media_file_id),
+            title_id: ID(job.title_id),
+            episode_id: job.episode_id.map(ID),
+            state: job.state.into(),
+            reason: job.reason,
+            waiting_for: job.waiting_for,
+            queued_by: job.queued_by.map(ID),
+            queued_at: job.queued_at,
+            started_by: job.started_by.map(JobTriggerSourceValue::from_application),
+        }
+    }
+}
+
+/// A page of the transcode jobs no run shows yet, in queue order.
+#[derive(SimpleObject)]
+#[graphql(name = "WaitingTranscodeJobPage")]
+pub struct WaitingTranscodeJobPagePayload {
+    /// The jobs on this page.
+    jobs: Vec<WaitingTranscodeJobPayload>,
+    /// Whether more jobs follow this page.
+    has_more: bool,
+}
+
 #[derive(Default)]
 pub struct TranscodeJobQueries;
 
@@ -288,6 +341,32 @@ impl TranscodeJobQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(TranscodeJobPagePayload {
+            jobs: page.jobs.into_iter().map(Into::into).collect(),
+            has_more: page.has_more,
+        })
+    }
+
+    /// A page of the transcode jobs no run shows yet, queued or paused
+    /// before their first start, in queue order. A system settings manager
+    /// reads every user's; anyone else the jobs they queued.
+    async fn waiting_transcode_jobs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "At most this many; 50 when not given, and never more than 500.")]
+        limit: Option<i32>,
+        #[graphql(desc = "Skip this many first.", default = 0)] offset: i32,
+    ) -> GqlResult<WaitingTranscodeJobPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let page = app
+            .waiting_transcode_jobs(
+                &actor,
+                limit.map(|limit| usize::try_from(limit.max(1)).unwrap_or(1)),
+                usize::try_from(offset.max(0)).unwrap_or(0),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(WaitingTranscodeJobPagePayload {
             jobs: page.jobs.into_iter().map(Into::into).collect(),
             has_more: page.has_more,
         })
@@ -371,6 +450,38 @@ impl TranscodeJobMutations {
         app.cancel_transcode_job(&actor, id.as_str())
             .await
             .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Pause a transcode job, for the user who queued it or a system
+    /// settings manager. A started job is paused through its job run.
+    /// Returns true once the job is paused.
+    async fn pause_transcode_job(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The job to pause.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.pause_transcode_job(&actor, id.as_str())
+            .await
+            .map(|job| job.state == TranscodeJobState::Paused)
+            .map_err(to_gql_error)
+    }
+
+    /// Put a paused transcode job back in the queue, for the user who
+    /// queued it or a system settings manager. Returns true once the job is
+    /// no longer paused.
+    async fn resume_transcode_job(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The job to resume.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.resume_transcode_job(&actor, id.as_str())
+            .await
+            .map(|job| job.state != TranscodeJobState::Paused)
             .map_err(to_gql_error)
     }
 }

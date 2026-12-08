@@ -5494,6 +5494,7 @@ const es: LocaleDictionary = {
   "jobs.nextRunPrefix": "Próxima ejecución: {{value}}",
   "jobs.nothingToDo": "Nada que hacer, comprobado {{value}}",
   "jobs.startedAt": "Iniciado {{value}}",
+  "activity.jobs.queuedAt": "En cola desde {{value}}",
   "jobs.completedAt": "Completado {{value}}",
   "jobs.failedToTrigger": "No se pudo iniciar el trabajo",
   "jobs.column.name": "Nombre",
@@ -7767,6 +7768,8 @@ const es: LocaleDictionary = {
     "Ya hay otro archivo donde iría la transcodificación. No se sobrescribió nada.",
   "transcoding.job.reason.originalNotChosen":
     "El perfil de calidad no indica si el original se conserva o se elimina, así que el original quedó como estaba.",
+  "transcoding.job.reason.episodeUnlinked":
+    "El archivo ya no está vinculado a ningún episodio, así que la transcodificación no se colocó y el original quedó como estaba.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
   "transcoding.job.phase.placing": "Verificando y colocando",

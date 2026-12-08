@@ -1662,19 +1662,18 @@ async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_
         let job_id = &job_id;
         async move {
             let held = job(ctx, admin, job_id).await;
-            let Some(run_id) = held.job_run_id.as_deref() else {
-                return false;
-            };
+            // Not started, so Activity shows it on the waiting page.
             let waiting = ctx
                 .app
-                .active_job_runs(admin)
+                .waiting_transcode_jobs(admin, None, 0)
                 .await
-                .expect("active runs")
+                .expect("waiting jobs")
+                .jobs
                 .into_iter()
-                .find(|run| run.id == run_id)
-                .and_then(|run| run.activity.queue)
-                .map(|slot| slot.waiting_for);
+                .find(|waiting| &waiting.id == job_id)
+                .and_then(|waiting| waiting.waiting_for);
             held.state == TranscodeJobState::Queued
+                && held.job_run_id.is_none()
                 && waiting.as_deref()
                     == Some(
                         scryer_application::transcoding::jobs::refusal::WAITING_FOR_NEWER_WORKER,

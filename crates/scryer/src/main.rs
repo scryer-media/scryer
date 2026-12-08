@@ -2120,16 +2120,6 @@ async fn bootstrap_application(
         });
     }
     {
-        // Waits on its wake, so it does nothing while no job is open.
-        let dispatch_app = app_use_case.clone();
-        let dispatch_shutdown = restore_workers.shutdown_workers.child_token();
-        restore_workers.spawn_worker(async move {
-            dispatch_app
-                .run_transcode_dispatcher(dispatch_shutdown)
-                .await;
-        });
-    }
-    {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();
@@ -2245,7 +2235,7 @@ async fn bootstrap_application(
             .install_failure_restart(move || controller.schedule_restart());
     }
 
-    let mut location_reservations_readable = true;
+    let mut run_reservations_readable = true;
     let mut upgrade_reconcile_exclusions = match app_use_case
         .finalize_application_upgrade_journal_with_boot_time(application_upgrade_boot_time())
         .await
@@ -2267,7 +2257,17 @@ async fn bootstrap_application(
         Ok(reserved) => upgrade_reconcile_exclusions.extend(reserved),
         Err(error) => {
             tracing::warn!(error = %error, "could not read the interrupted location operations to spare their runs; preserved interrupted jobs for the next restart");
-            location_reservations_readable = false;
+            run_reservations_readable = false;
+        }
+    }
+
+    // A started transcode job keeps its run across the restart: the queue
+    // takes it back when it loads, so the reconciler must spare it.
+    match app_use_case.open_transcode_job_run_ids().await {
+        Ok(runs) => upgrade_reconcile_exclusions.extend(runs),
+        Err(error) => {
+            tracing::warn!(error = %error, "could not read the open transcode jobs to spare their runs; preserved interrupted jobs for the next restart");
+            run_reservations_readable = false;
         }
     }
 
@@ -2280,7 +2280,7 @@ async fn bootstrap_application(
     // Durable lifecycle search intents resume with their original job ids.
     // Keep those reservations out of generic interrupted-job reconciliation.
     match app_use_case.resume_interrupted_lifecycle_searches().await {
-        Ok(recovered) if location_reservations_readable => {
+        Ok(recovered) if run_reservations_readable => {
             upgrade_reconcile_exclusions.extend(recovered);
             // Other abandoned jobs cannot be resumed; close them before pollers start.
             if let Err(e) = app_use_case
@@ -2290,7 +2290,7 @@ async fn bootstrap_application(
                 tracing::warn!(error = %e, "failed to reconcile interrupted job runs on startup");
             }
         }
-        // Either the location reservations could not be read, or the
+        // Either the location or transcode reservations could not be read, or the
         // lifecycle-search reservation failed. Keep recovery evidence: an
         // optional recovery pass must not prevent the rest of the application
         // from starting, and reconciling against a partial exclusion list
@@ -2299,6 +2299,18 @@ async fn bootstrap_application(
         Err(error) => {
             tracing::warn!(error = %error, "could not reserve lifecycle searches; preserved interrupted jobs for the next restart");
         }
+    }
+    {
+        // Started after the reconciler, so a run the first pass starts is
+        // never taken for one the previous process left. Waits on its wake,
+        // so it does nothing while no job is open.
+        let dispatch_app = app_use_case.clone();
+        let dispatch_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            dispatch_app
+                .run_transcode_dispatcher(dispatch_shutdown)
+                .await;
+        });
     }
 
     if let Err(e) = app_use_case.reconcile_default_library_roots().await {

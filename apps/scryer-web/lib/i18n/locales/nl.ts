@@ -5424,6 +5424,7 @@ const nl: LocaleDictionary = {
   "jobs.nextRunPrefix": "Volgende run: {{value}}",
   "jobs.nothingToDo": "Niets te doen, gecontroleerd {{value}}",
   "jobs.startedAt": "Gestart {{value}}",
+  "activity.jobs.queuedAt": "In wachtrij sinds {{value}}",
   "jobs.completedAt": "Voltooid {{value}}",
   "jobs.failedToTrigger": "Taak starten mislukt",
   "jobs.column.name": "Naam",
@@ -7609,6 +7610,8 @@ const nl: LocaleDictionary = {
     "Op de plek van de transcode staat al een ander bestand. Er is niets overschreven.",
   "transcoding.job.reason.originalNotChosen":
     "Het kwaliteitsprofiel geeft niet aan of het origineel behouden of verwijderd wordt; het origineel is daarom gebleven zoals het was.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Het bestand is aan geen enkele aflevering meer gekoppeld; de transcode is daarom niet geplaatst en het origineel is gebleven zoals het was.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",

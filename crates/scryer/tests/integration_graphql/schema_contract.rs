@@ -903,8 +903,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `mediaFileTranscodeRecord`: 245.
     assert!(query_field_names.contains(&"transcodeJobRecord"));
     assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
+    // Activity reads the transcodes no run shows yet through
+    // `waitingTranscodeJobs`: 246.
+    assert!(query_field_names.contains(&"waitingTranscodeJobs"));
     assert_eq!(
-        query_field_count, 245,
+        query_field_count, 246,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1149,9 +1152,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
-    // Later transcode mutations made 363.
+    // Later transcode mutations made 363. Pausing and resuming a transcode
+    // job no run shows yet add `pauseTranscodeJob` and `resumeTranscodeJob`:
+    // 365.
+    assert!(mutation_field_names.contains(&"pauseTranscodeJob"));
+    assert!(mutation_field_names.contains(&"resumeTranscodeJob"));
     assert_eq!(
-        mutation_field_count, 363,
+        mutation_field_count, 365,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1209,7 +1216,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Toast history's `toastHistory` subscription arrived without a census
     // update: 17->18.
     // Background service status adds `serviceEvents`: subscription 18->19.
-    assert_eq!(subscription_field_count, 19);
+    // Activity follows the transcodes no run shows yet through
+    // `waitingTranscodeJobsChanged`: 19->20.
+    assert_eq!(subscription_field_count, 20);
     // Indexer search (spec 0002): the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -1970,9 +1979,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Countdowns drawn into Scryer's stored images remove
     // TitlePosterCountdownPayload: 1301.
     assert!(!public_type_names.contains(&"TitlePosterCountdownPayload"));
+    // A transcode job no run shows yet adds WaitingTranscodeJob and
+    // WaitingTranscodeJobPage (listed with the OBJECT count below): 1303.
     assert_eq!(
         public_types.len(),
-        1301,
+        1303,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2076,7 +2087,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"transcodeJobRecord"));
     assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
     // TitlePosterCountdownPayload goes: 682->681.
-    assert_eq!(kind_count("OBJECT"), 681);
+    // A transcode job no run shows yet and its page add WaitingTranscodeJob
+    // and WaitingTranscodeJobPage: 681->683.
+    assert!(public_type_names.contains(&"WaitingTranscodeJob"));
+    assert!(public_type_names.contains(&"WaitingTranscodeJobPage"));
+    assert_eq!(kind_count("OBJECT"), 683);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

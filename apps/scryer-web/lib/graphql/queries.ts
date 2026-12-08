@@ -2790,6 +2790,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     mode
     fallback
   }
+  transcodeJobId
   controls {
     cancellable
     pausable
@@ -2817,6 +2818,25 @@ export const activityJobRunEventsSubscription = `subscription ActivityJobRunEven
   jobRunEvents {
 ${ACTIVITY_JOB_RUN_FIELDS}
   }
+}`;
+
+/** A page of the transcode jobs no run shows yet, as Activity lists them. */
+export const activityWaitingTranscodeJobsQuery = `query ActivityWaitingTranscodeJobs($limit: Int, $offset: Int) {
+  waitingTranscodeJobs(limit: $limit, offset: $offset) {
+    jobs {
+      id
+      state
+      reason
+      waitingFor
+      queuedAt
+      startedBy
+    }
+    hasMore
+  }
+}`;
+
+export const activityWaitingTranscodeJobsChangedSubscription = `subscription ActivityWaitingTranscodeJobsChanged {
+  waitingTranscodeJobsChanged
 }`;
 
 const ACTIVITY_SERVICE_FIELDS = `    key
