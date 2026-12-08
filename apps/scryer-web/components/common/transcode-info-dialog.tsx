@@ -16,9 +16,16 @@ import { useTranslate } from "@/lib/context/translate-context";
 import {
   mediaFileTranscodeRecordQuery,
   type TranscodeRecord,
+  type TranscodeRecordArgumentsOrigin,
 } from "@/lib/graphql/transcoding";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { copyText } from "@/lib/utils/clipboard";
+import {
+  AUDIO_FFMPEG_KEYS,
+  RAV1E_KEYS,
+  VIDEO_FFMPEG_KEYS,
+  expertEntries,
+} from "@/lib/utils/transcode-record-rows";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 import {
   transcodeErrorMessage,
@@ -205,7 +212,7 @@ function TranscodeRecordView({
         <FieldTable
           id="transcode-info-tool"
           heading={t("transcoding.record.sectionTool")}
-          rows={toolRows(tool, t)}
+          rows={toolRows(tool, input?.origin ?? null, t)}
         />
       ) : null}
     </div>
@@ -228,11 +235,13 @@ function EncoderInput({
       <p className="text-xs text-muted-foreground">
         {t(`transcoding.record.origin.${input.origin}`)}
       </p>
-      {commandLine ? (
+      {UNREPORTED_ORIGINS.has(input.origin) ? null : commandLine ? (
         <div className="space-y-1">
           {input.cut ? (
             <p className="text-xs text-muted-foreground">
-              {t("transcoding.record.argumentsCut")}
+              {input.origin === "REPORTED_BY_WORKER"
+                ? t("transcoding.record.argumentsCutByWorker")
+                : t("transcoding.record.argumentsCutByScryer")}
             </p>
           ) : null}
           <pre
@@ -292,20 +301,19 @@ function profileRows(record: TranscodeRecord, t: Translate): Row[] {
 
 function expertRows(
   settings: object | null,
+  keys: readonly string[],
   t: Translate,
   enumPrefix: Record<string, string> = {},
 ): Row[] {
-  if (!settings) return [];
-  return Object.entries(settings).flatMap(([key, value]) => {
-    if (value === null || value === undefined || value === false) return [];
-    const shown =
+  return expertEntries(settings, keys).map(({ key, value }) => ({
+    label: t(`transcoding.expert.${key}`),
+    value:
       value === true
         ? t("label.yes")
-        : key in enumPrefix
+        : Object.hasOwn(enumPrefix, key)
           ? t(`${enumPrefix[key]}.${String(value)}`)
-          : String(value);
-    return [{ label: t(`transcoding.expert.${key}`), value: shown }];
-  });
+          : String(value),
+  }));
 }
 
 function videoRows(
@@ -355,8 +363,10 @@ function videoRows(
       label: t("transcoding.field.byContent"),
       value: video.byContent ? t("label.yes") : t("label.no"),
     },
-    ...expertRows(video.ffmpeg, t),
-    ...expertRows(video.rav1E, t, { tune: "transcoding.rav1eTune" }),
+    ...expertRows(video.ffmpeg, VIDEO_FFMPEG_KEYS, t),
+    ...expertRows(video.rav1E, RAV1E_KEYS, t, {
+      tune: "transcoding.rav1eTune",
+    }),
   );
   return rows;
 }
@@ -400,7 +410,7 @@ function audioRows(
       label: t("transcoding.field.languages"),
       value: t(`transcoding.audioLanguages.${audio.languages}`),
     },
-    ...expertRows(audio.ffmpeg, t),
+    ...expertRows(audio.ffmpeg, AUDIO_FFMPEG_KEYS, t),
   );
   return rows;
 }
@@ -478,7 +488,7 @@ function choiceRows(
             {choices.tuning.map((change) => (
               <li key={change.setting}>
                 {t("transcoding.record.tuningChange", {
-                  setting: change.setting,
+                  setting: codeMessage(TUNING_SETTING_KEYS, change.setting, t),
                   after: change.after,
                   version: change.tableVersion,
                 })}
@@ -493,9 +503,18 @@ function choiceRows(
   if (choices.tuningSkipped.length > 0) {
     rows.push({
       label: t("transcoding.record.tuning"),
-      value: t("transcoding.record.tuningSkipped", {
-        settings: choices.tuningSkipped.join(", "),
-      }),
+      value: (
+        <ul className="space-y-1">
+          {choices.tuningSkipped.map((skip) => (
+            <li key={skip.setting}>
+              {t("transcoding.record.tuningSkipped", {
+                setting: codeMessage(TUNING_SETTING_KEYS, skip.setting, t),
+                reason: codeMessage(TUNING_SKIP_KEYS, skip.reason, t),
+              })}
+            </li>
+          ))}
+        </ul>
+      ),
     });
   }
   if (choices.notices.length > 0) {
@@ -549,6 +568,21 @@ const TUNING_NONE_KEYS: Record<string, string> = {
     "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN",
 };
 
+/** An encoder setting's name, by the server's stable setting name. */
+const TUNING_SETTING_KEYS: Record<string, string> = {
+  "x265.tune": "transcoding.record.tuningSetting.x265Tune",
+  "svtav1.variance-boost-strength":
+    "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength",
+};
+
+/** Why a setting chosen for the content type was left out of the run. */
+const TUNING_SKIP_KEYS: Record<string, string> = {
+  TRANSCODE_TUNING_NOT_SCRYER_FFMPEG:
+    "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG",
+  TRANSCODE_TUNING_FIELD_NOT_READ:
+    "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ",
+};
+
 /** A code in the viewer's language; one this client does not know as sent. */
 function codeMessage(
   keys: Record<string, string>,
@@ -558,10 +592,17 @@ function codeMessage(
   return Object.hasOwn(keys, code) ? t(keys[code]) : code;
 }
 
+/** Origins of a run whose worker has not said what it ran. */
+const UNREPORTED_ORIGINS = new Set<TranscodeRecordArgumentsOrigin>([
+  "AWAITING_REPORT",
+  "NOT_REPORTED",
+]);
+
 const FORK_DISTRIBUTIONS = new Set(["SCRYER_MANAGED", "SCRYER_FORK"]);
 
 function toolRows(
   tool: NonNullable<TranscodeRecord["tool"]>,
+  origin: TranscodeRecordArgumentsOrigin | null,
   t: Translate,
 ): Row[] {
   const rows: Row[] = [
@@ -571,9 +612,14 @@ function toolRows(
     },
     {
       label: t("transcoding.record.distribution"),
-      value: FORK_DISTRIBUTIONS.has(tool.distribution)
-        ? t(`transcoding.record.distribution.${tool.distribution}`)
-        : t(`transcoding.workers.ffmpegSource.${tool.distribution}`),
+      value:
+        origin === "AWAITING_REPORT"
+          ? t("transcoding.record.notReportedYet")
+          : origin === "NOT_REPORTED"
+            ? t("transcoding.record.notReported")
+            : FORK_DISTRIBUTIONS.has(tool.distribution)
+          ? t(`transcoding.record.distribution.${tool.distribution}`)
+          : t(`transcoding.workers.ffmpegSource.${tool.distribution}`),
     },
   ];
   const optional: Array<[string, string | number | null]> = [

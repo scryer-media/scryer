@@ -419,7 +419,10 @@ export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
 export type TranscodeRecordHdr = "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA";
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
-  "RUN_BY_SCRYER" | "BUILT_BY_SCRYER" | "REPORTED_BY_WORKER";
+  | "RUN_BY_SCRYER"
+  | "AWAITING_REPORT"
+  | "REPORTED_BY_WORKER"
+  | "NOT_REPORTED";
 export type TranscodeRecordExecutor =
   "SCRYER_FFMPEG" | "SSH_HOST" | "REMOTE_WORKER";
 export type TranscodeRecordContentType =
@@ -476,7 +479,7 @@ export type TranscodeRecord = {
       tableVersion: number;
     }>;
     tuningNone: string | null;
-    tuningSkipped: string[];
+    tuningSkipped: Array<{ setting: string; reason: string }>;
   };
   input: {
     origin: TranscodeRecordArgumentsOrigin;
@@ -537,7 +540,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       content { contentType evidence }
       tuning { setting before after tableVersion }
       tuningNone
-      tuningSkipped
+      tuningSkipped { setting reason }
     }
     input { origin arguments refused cut }
     tool {
