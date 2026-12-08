@@ -1310,6 +1310,7 @@ async fn run_application() {
     // for them to end (or be killed) before the runtime is dropped, which
     // would otherwise leave them running unattended.
     if let Some(app) = script_shutdown.get() {
+        app.stop_transcoding_for_shutdown().await;
         app.shutdown_scripts().await;
     }
     drain_indexer_accounting_on_shutdown(&indexer_accounting_shutdown).await;
@@ -1998,6 +1999,17 @@ async fn bootstrap_application(
             _ = worker_shutdown.cancelled() => {},
         }
     });
+    {
+        // A stop asked for marks the transcode work Scryer runs itself as
+        // stopped cleanly, so the next start resumes it rather than failing
+        // it as work that took the process down.
+        let transcode_shutdown = shutdown_token.clone();
+        let transcode_app = app_use_case.clone();
+        tokio::spawn(async move {
+            transcode_shutdown.cancelled().await;
+            transcode_app.stop_transcoding_for_shutdown().await;
+        });
+    }
     let _ = script_shutdown.set(app_use_case.clone());
     {
         use scryer_application::public_url::{ConfigValueSource, InstanceAddressing};

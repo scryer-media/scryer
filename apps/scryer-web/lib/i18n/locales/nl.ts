@@ -7612,6 +7612,12 @@ const nl: LocaleDictionary = {
     "Het kwaliteitsprofiel geeft niet aan of het origineel behouden of verwijderd wordt; het origineel is daarom gebleven zoals het was.",
   "transcoding.job.reason.episodeUnlinked":
     "Het bestand is aan geen enkele aflevering meer gekoppeld; de transcode is daarom niet geplaatst en het origineel is gebleven zoals het was.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer stopte terwijl het deze transcode zelf uitvoerde; de transcode is daarom niet opnieuw gestart.",
+  "transcoding.job.reason.runPanicked":
+    "De transcode is gestopt door een interne fout in Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg is tijdens het coderen gecrasht; de transcode is daarom niet opnieuw geprobeerd en het origineel is gebleven zoals het was.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",

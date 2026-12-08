@@ -7526,6 +7526,12 @@ const ko: LocaleDictionary = {
     "품질 프로필에 원본을 유지할지 삭제할지 선택되어 있지 않아 원본은 그대로 두었습니다.",
   "transcoding.job.reason.episodeUnlinked":
     "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
+  "transcoding.job.reason.runPanicked":
+    "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "인코딩 중 ffmpeg가 비정상 종료되어 트랜스코드를 다시 시도하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",

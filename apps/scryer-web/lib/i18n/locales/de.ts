@@ -7741,6 +7741,12 @@ const de: LocaleDictionary = {
     "Das Qualitätsprofil legt nicht fest, ob das Original behalten oder gelöscht wird; das Original blieb daher unverändert.",
   "transcoding.job.reason.episodeUnlinked":
     "Die Datei ist mit keiner Episode mehr verknüpft; die Transkodierung wurde daher nicht abgelegt und das Original blieb unverändert.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer wurde beendet, während es diese Transkodierung selbst ausführte; sie wurde daher nicht erneut gestartet.",
+  "transcoding.job.reason.runPanicked":
+    "Die Transkodierung wurde durch einen internen Fehler in Scryer abgebrochen.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg ist während der Kodierung abgestürzt; die Transkodierung wurde daher nicht erneut versucht und das Original blieb unverändert.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "transcoding.job.phase.placing": "Wird geprüft und abgelegt",

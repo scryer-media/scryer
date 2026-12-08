@@ -2197,6 +2197,12 @@ const ru: LocaleDictionary = {
     "В профиле качества не выбрано, сохранять или удалять оригинал, поэтому оригинал остался без изменений.",
   "transcoding.job.reason.episodeUnlinked":
     "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
+  "transcoding.job.reason.runPanicked":
+    "Перекодирование остановилось из-за внутренней ошибки Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg аварийно завершился во время кодирования, поэтому перекодирование не повторялось, а оригинал остался без изменений.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",

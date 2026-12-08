@@ -75,6 +75,7 @@ use super::remote_ffmpeg::{
 use super::source_server::SourceServer;
 use crate::RefusalFact;
 use crate::disk::{Disk, Open, Parents, Remove};
+use crate::transcoding::jobs::refusal as jobs_refusal;
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSourceMode, TranscodeSourceUse,
 };
@@ -722,6 +723,7 @@ pub async fn run_ssh_pass(
     let mut detail = report.stderr_tail.clone();
     detail.push_str(&note);
     let mut hold = None;
+    let mut crash_facts = Vec::new();
     // The host gave no answer while segments were brought back: it is gone
     // even when ffmpeg's exit had already arrived.
     let pull_lost = matches!(pulled, Err(PullFailure::Host { lost: true, .. }));
@@ -765,6 +767,16 @@ pub async fn run_ssh_pass(
         hold = Some(scratch_low(*space, *floor));
     } else if pass_end == PassEnd::PassStalled {
         code = refusal::RUN_STALLED.to_string();
+    } else if let RemoteFfmpegEnd::Failed(failure) = &report.end
+        && let SshFailureKind::Signal { signal, .. } = &failure.kind
+        && own_failure
+        && pass_end == PassEnd::PassFfmpegFailed
+        && jobs_refusal::CRASH_SIGNALS.contains(&signal.as_str())
+    {
+        // The host's supervisor raises ffmpeg's own signal again, so the
+        // channel names it: a crash fails the job at once.
+        code = jobs_refusal::FFMPEG_CRASHED.to_string();
+        crash_facts = vec![RefusalFact::new(jobs_refusal::SIGNAL_FACT, signal.clone())];
     } else if let RemoteFfmpegEnd::Failed(failure) = &report.end
         && matches!(failure.kind, SshFailureKind::ExitStatus { .. })
         && stopped_by.is_none()
@@ -820,7 +832,7 @@ pub async fn run_ssh_pass(
                 .as_ref()
                 .filter(|_| outcome == TranscodePassOutcome::NotHeld)
                 .map(|hold| hold.facts.clone())
-                .unwrap_or_default(),
+                .unwrap_or(crash_facts),
             guard: None,
             detail,
             source: Some(used),

@@ -7770,6 +7770,12 @@ const es: LocaleDictionary = {
     "El perfil de calidad no indica si el original se conserva o se elimina, así que el original quedó como estaba.",
   "transcoding.job.reason.episodeUnlinked":
     "El archivo ya no está vinculado a ningún episodio, así que la transcodificación no se colocó y el original quedó como estaba.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer se detuvo mientras ejecutaba esta transcodificación por sí mismo, así que no se volvió a iniciar.",
+  "transcoding.job.reason.runPanicked":
+    "La transcodificación se detuvo por un error interno de Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg se bloqueó durante la codificación, así que la transcodificación no se volvió a intentar y el original quedó como estaba.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
   "transcoding.job.phase.placing": "Verificando y colocando",

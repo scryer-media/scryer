@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
+use futures_util::FutureExt;
 use tokio::sync::watch;
 use tracing::{info, warn};
 
@@ -122,6 +123,9 @@ struct LocalState {
     /// The tier a test runs as, in place of the machine's.
     #[cfg(test)]
     tier: Option<HostTier>,
+    /// Set by a test: the next run panics once it is ready to start ffmpeg.
+    #[cfg(test)]
+    panic_runs: bool,
 }
 
 impl LocalState {
@@ -211,6 +215,12 @@ impl LocalRuns {
             state.next_probe_at = None;
             state.probe = Some(probe);
         });
+    }
+
+    /// Make the next run panic before it starts ffmpeg, for tests.
+    #[cfg(test)]
+    pub(crate) fn panic_next_run(&self) {
+        self.with(|state| state.panic_runs = true);
     }
 
     /// The reason the executor is held, for tests.
@@ -513,7 +523,33 @@ impl AppUseCase {
         });
         let app = self.clone();
         tokio::spawn(async move {
-            app.drive_local_transcode_job(start, cancelled).await;
+            let job_id = start.job_id.clone();
+            // A panic anywhere in the run is caught here, at the task's
+            // edge: the job fails while it is still held as running here,
+            // so the dispatcher cannot take it for a lost run and start it
+            // again, and then the executor is free for the next job. (A
+            // build that aborts on panic never gets here: its next start
+            // fails the job through the run's stored start.)
+            let driven =
+                std::panic::AssertUnwindSafe(app.drive_local_transcode_job(start, cancelled))
+                    .catch_unwind()
+                    .await;
+            if let Err(panic) = driven {
+                let detail = crate::transcoding::jobs::panic_text(&*panic);
+                drop(panic);
+                app.driven_transcode_run_panicked(LOCAL_EXECUTOR_ID, &job_id, detail)
+                    .await;
+                app.transcode_queue().local.with(|state| {
+                    if state
+                        .running
+                        .as_ref()
+                        .is_some_and(|(running, _)| *running == job_id)
+                    {
+                        state.running = None;
+                    }
+                });
+                app.ring_transcode_queue();
+            }
         });
     }
 
@@ -619,6 +655,14 @@ impl AppUseCase {
                 true,
             );
         };
+        #[cfg(test)]
+        if self
+            .transcode_queue()
+            .local
+            .with(|state| std::mem::take(&mut state.panic_runs))
+        {
+            panic!("a synthetic panic in a local transcode run");
+        }
         let spec = pass_spec::pass_spec(&start.pass);
         let sink = JobSink {
             app: self.clone(),

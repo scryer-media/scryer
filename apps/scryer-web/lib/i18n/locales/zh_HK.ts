@@ -4250,6 +4250,12 @@ const zh_HK: LocaleDictionary = {
     "畫質設定檔未選擇保留還是刪除原檔案，因此原檔案保持不變。",
   "transcoding.job.reason.episodeUnlinked":
     "該檔案已不再連結任何單集，因此未放置轉碼檔案，原檔案保持不變。",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer 在自行執行此轉碼時停止，因此沒有再次啟動該轉碼。",
+  "transcoding.job.reason.runPanicked":
+    "轉碼因 Scryer 內部錯誤而停止。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg 在編碼期間當機，因此沒有重試該轉碼，原檔案保持不變。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",

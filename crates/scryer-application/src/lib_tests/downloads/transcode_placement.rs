@@ -128,6 +128,28 @@ async fn movie_files(fixture: &DispositionFixture) -> Vec<crate::TitleMediaFile>
 /// Hold a running job for the placement's request at `run`, with the record
 /// of that run: a worker's run that has not reported what it ran.
 async fn hold_job_with_record(placement: &Placement, run: u32) {
+    let job = job_for(placement, run);
+    let jobs = &placement.fixture.app.services.config.transcode_jobs;
+    assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
+    let pass = crate::transcoding::jobs::plan::TranscodePass {
+        source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: Default::default(),
+        threads: None,
+    };
+    let mut record = crate::transcoding::record::TranscodeRecord::planned(&job.plan);
+    record.run = run;
+    record.input = Some(crate::transcoding::record::EncoderInput::awaiting_report(
+        &pass,
+    ));
+    jobs.update(&job, Some(&record)).await.expect("record");
+}
+
+/// A running job for the placement's request at `run`.
+fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::TranscodeJob {
     use crate::transcoding::jobs::{TranscodeExecutorKind, TranscodeJob, TranscodeJobState};
     let stored = format!(
         r#"{{"profile":{},"source_format":"matroska","video":null,"tracks":[]}}"#,
@@ -137,7 +159,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
         serde_json::from_str(&stored).expect("plan");
     let request = &placement.request;
     let now = Utc::now();
-    let job = TranscodeJob {
+    TranscodeJob {
         id: request.job_id.clone(),
         media_file_id: request.media_file_id.clone(),
         title_id: request.title_id.clone(),
@@ -171,24 +193,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
         original: None,
         started_by: None,
         started_by_ref_id: None,
-    };
-    let jobs = &placement.fixture.app.services.config.transcode_jobs;
-    assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
-    let pass = crate::transcoding::jobs::plan::TranscodePass {
-        source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
-        video: None,
-        tracks: Vec::new(),
-        attachments: false,
-        covers: false,
-        stream_ids: Default::default(),
-        threads: None,
-    };
-    let mut record = crate::transcoding::record::TranscodeRecord::planned(&job.plan);
-    record.run = run;
-    record.input = Some(crate::transcoding::record::EncoderInput::awaiting_report(
-        &pass,
-    ));
-    jobs.update(&job, Some(&record)).await.expect("record");
+    }
 }
 
 async fn placed_record(
@@ -834,5 +839,190 @@ async fn a_destination_another_file_holds_is_never_overwritten() {
         assert_eq!(std::fs::read(&dest).expect("still there"), b"another file");
         assert_original_kept(&placement).await;
         assert_eq!(primary_movie_files(&placement.fixture).await.len(), 1);
+    }
+}
+
+/// Store the placement's job as Scryer left it when it died while placing
+/// it: joined, digested, and with no clean-stop mark.
+async fn hold_job_cut_off_in_placement(placement: &Placement) {
+    let mut job = job_for(placement, 1);
+    job.state = crate::transcoding::jobs::TranscodeJobState::Assembling;
+    job.output_path = placement.request.output_path.clone();
+    job.output_size = placement.request.output_size;
+    job.output_blake3 = placement.request.output_blake3.clone();
+    let jobs = &placement.fixture.app.services.config.transcode_jobs;
+    assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
+}
+
+/// The next start of the process: a fresh queue over the same stores, with
+/// the placement's scratch folder as the transcode scratch.
+fn restarted_over(placement: &Placement) -> AppUseCase {
+    let mut app = placement.fixture.app.clone();
+    app.services.config.transcode_queue = Arc::default();
+    app.services.config.transcode_scratch = Some(placement._scratch.path().to_path_buf());
+    app
+}
+
+/// Start the restarted process's queue, and wait for the placement's job to
+/// end.
+async fn settled_job(
+    app: &AppUseCase,
+    placement: &Placement,
+) -> crate::transcoding::jobs::TranscodeJob {
+    use crate::transcoding::jobs::TranscodeJobState;
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    let jobs = app.services.config.transcode_jobs.clone();
+    let id = placement.request.job_id.clone();
+    crate::test_wait::wait_for("the cut-off placement to settle", || {
+        let jobs = jobs.clone();
+        let id = id.clone();
+        async move {
+            jobs.get(&id)
+                .await
+                .expect("job read")
+                .filter(|job| job.state != TranscodeJobState::Assembling)
+        }
+    })
+    .await
+}
+
+fn job_fact<'a>(job: &'a crate::transcoding::jobs::TranscodeJob, key: &str) -> Option<&'a str> {
+    job.reason_facts
+        .iter()
+        .find(|fact| fact.key == key)
+        .and_then(|fact| match &fact.value {
+            crate::RefusalFactValue::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+}
+
+/// Scryer died after an earlier run placed the transcode and before the job
+/// was stored as placed: the next start finds the file in the library and
+/// ends the job placed, with no second copy and without reading the file as
+/// media again.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placement_cut_off_by_a_crash_after_the_file_landed_ends_placed() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    for (name, choice) in [
+        ("Synthetic Landed Keep", TranscodeOriginal::Keep),
+        ("Synthetic Landed Delete", TranscodeOriginal::Delete),
+    ] {
+        let placement = scenario(name, Some(choice)).await;
+        let placed = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            place(&placement).await.expect("the earlier run placed it")
+        };
+        let folder_after = std::fs::read_dir(&placement.fixture.title_folder)
+            .expect("read folder")
+            .count();
+        hold_job_cut_off_in_placement(&placement).await;
+
+        let app = restarted_over(&placement);
+        let job = settled_job(&app, &placement).await;
+
+        assert_eq!(
+            job.state,
+            TranscodeJobState::Placed,
+            "{name}: {:?}",
+            job.detail
+        );
+        assert_eq!(job.reason, None, "{name}");
+        assert_eq!(
+            job_fact(&job, job_refusal::PLACED_MEDIA_FILE_FACT),
+            Some(placed.media_file_id.as_str()),
+            "{name}"
+        );
+        assert_eq!(
+            job_fact(&job, job_refusal::ORIGINAL_FACT),
+            Some(if placed.original_removed {
+                job_refusal::ORIGINAL_REMOVED
+            } else {
+                job_refusal::ORIGINAL_KEPT
+            }),
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_dir(&placement.fixture.title_folder)
+                .expect("read folder")
+                .count(),
+            folder_after,
+            "no second copy: {name}"
+        );
+        assert!(
+            movie_files(&placement.fixture)
+                .await
+                .iter()
+                .any(|file| file.id == placed.media_file_id),
+            "the placed file's row stays: {name}"
+        );
+        assert_eq!(
+            std::fs::read(&placement.neighbour).expect("neighbour kept"),
+            b"unrelated neighbour"
+        );
+    }
+}
+
+/// Scryer died while it placed a transcode that never reached the library:
+/// the next start fails the job instead of placing it again, the original
+/// and a file at the destination stay as they were, and only the job's
+/// joined file in scratch goes.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    for (name, choice) in [
+        ("Synthetic Unlanded Keep", TranscodeOriginal::Keep),
+        ("Synthetic Unlanded Delete", TranscodeOriginal::Delete),
+    ] {
+        let placement = scenario(name, Some(choice)).await;
+        let replaces = choice == TranscodeOriginal::Delete;
+        let dest = crate::transcoding::jobs::transcode_destination(&placement.original, replaces);
+        if dest != placement.original {
+            std::fs::write(&dest, b"another file").expect("occupy the destination");
+        }
+        let scratch_neighbour = placement._scratch.path().join("another-job.mkv");
+        std::fs::write(&scratch_neighbour, b"another job").expect("scratch neighbour");
+        let output = PathBuf::from(placement.request.output_path.clone().expect("output"));
+        hold_job_cut_off_in_placement(&placement).await;
+
+        // No probe answer is installed: a placement that read the joined
+        // file as media would end with another reason.
+        let app = restarted_over(&placement);
+        let job = settled_job(&app, &placement).await;
+
+        assert_eq!(
+            job.state,
+            TranscodeJobState::Failed,
+            "{name}: {:?}",
+            job.detail
+        );
+        assert_eq!(
+            job.reason.as_deref(),
+            Some(job_refusal::DIED_WITH_SCRYER),
+            "{name}"
+        );
+        assert_eq!(
+            job_fact(&job, job_refusal::PHASE_FACT),
+            Some(job_refusal::PHASE_PLACEMENT),
+            "{name}"
+        );
+        assert_original_kept(&placement).await;
+        assert_eq!(
+            primary_movie_files(&placement.fixture).await.len(),
+            1,
+            "{name}"
+        );
+        if dest != placement.original {
+            assert_eq!(std::fs::read(&dest).expect("still there"), b"another file");
+        }
+        assert!(
+            !output.exists(),
+            "the job's joined file left scratch: {name}"
+        );
+        assert_eq!(
+            std::fs::read(&scratch_neighbour).expect("scratch neighbour kept"),
+            b"another job"
+        );
     }
 }

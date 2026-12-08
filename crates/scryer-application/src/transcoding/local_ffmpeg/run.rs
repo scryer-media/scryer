@@ -23,7 +23,7 @@
 use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -38,13 +38,15 @@ use scryer_transcode_run::segments::{
 };
 use scryer_transcode_run::side::copy_side;
 use scryer_transcode_run::stderr::{LineCut, read_log};
-use scryer_transcode_run::supervise::{Supervision, supervise};
+use scryer_transcode_run::supervise::{PassProcess, Supervision, supervise};
 use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::refusal;
+use crate::RefusalFact;
 use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents, Remove, reason};
+use crate::transcoding::jobs::refusal as jobs_refusal;
 use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
 use crate::transcoding::ssh_hosts::run::{
     HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
@@ -289,6 +291,10 @@ pub async fn run_local_pass<S: ScratchSpace>(
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
+    let mut process = Watched {
+        child,
+        status: None,
+    };
     let watch = PassWatch::default();
     let abort = CancellationToken::new();
     let quit = CancellationToken::new();
@@ -342,7 +348,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         let mut reported = 0u64;
         let mut next_progress = Instant::now() + limits.progress_every;
         supervise(
-            &mut child,
+            &mut process,
             Supervision {
                 cancel: &stop,
                 abort: &abort,
@@ -397,6 +403,15 @@ pub async fn run_local_pass<S: ScratchSpace>(
         _ => TranscodePassOutcome::Failed,
     };
     let mut code = pass_end.code().to_string();
+    let mut facts = Vec::new();
+    // ffmpeg's own end decided the pass, and a signal or a crash status
+    // ended it rather than an exit: the job layer fails the job at once.
+    if pass_end == PassEnd::PassFfmpegFailed
+        && let Some(crash) = process.status.as_ref().and_then(crash_of)
+    {
+        code = jobs_refusal::FFMPEG_CRASHED.to_string();
+        facts = crash;
+    }
     let hold = if pass_end == PassEnd::PassScratchLow {
         Some(HostHold {
             reason: PassEnd::PassScratchLow.code(),
@@ -438,7 +453,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
             ran: None,
             outcome,
             code,
-            facts: Vec::new(),
+            facts,
             guard: None,
             detail,
             source: None,
@@ -448,6 +463,64 @@ pub async fn run_local_pass<S: ScratchSpace>(
             exit_code,
         },
         hold,
+    }
+}
+
+/// The running ffmpeg, keeping how it ended: [`Ended`] keeps only its exit
+/// code, which a signal leaves empty.
+struct Watched {
+    child: tokio::process::Child,
+    status: Option<ExitStatus>,
+}
+
+impl PassProcess for Watched {
+    async fn wait(&mut self) -> io::Result<ExitStatus> {
+        let waited = self.child.wait().await;
+        if let Ok(status) = &waited {
+            self.status = Some(*status);
+        }
+        waited
+    }
+
+    async fn stop(&mut self) {
+        let _ = self.child.kill().await;
+    }
+}
+
+/// The facts of a crash, when one of [`jobs_refusal::CRASH_SIGNALS`] or a
+/// crash status ended ffmpeg: the signal's name on Unix, and nothing more
+/// than the exit status already carried on Windows. A kill from outside is
+/// not a crash.
+fn crash_of(status: &ExitStatus) -> Option<Vec<RefusalFact>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        let name = match status.signal()? {
+            libc::SIGSEGV => "SEGV",
+            libc::SIGILL => "ILL",
+            libc::SIGABRT => "ABRT",
+            libc::SIGBUS => "BUS",
+            libc::SIGFPE => "FPE",
+            libc::SIGSYS => "SYS",
+            libc::SIGTRAP => "TRAP",
+            _ => return None,
+        };
+        debug_assert!(jobs_refusal::CRASH_SIGNALS.contains(&name));
+        Some(vec![RefusalFact::new(jobs_refusal::SIGNAL_FACT, name)])
+    }
+    #[cfg(windows)]
+    {
+        // NTSTATUS error values (0xC0000000 and up): an access violation, an
+        // illegal instruction, a stack overrun or a fail-fast abort.
+        status
+            .code()
+            .filter(|code| (*code as u32) & 0xC000_0000 == 0xC000_0000)
+            .map(|_| Vec::new())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = status;
+        None
     }
 }
 

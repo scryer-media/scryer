@@ -7799,6 +7799,12 @@ const fr: LocaleDictionary = {
     "Le profil de qualité n'indique pas si l'original est conservé ou supprimé ; l'original est donc resté tel quel.",
   "transcoding.job.reason.episodeUnlinked":
     "Le fichier n'est plus lié à aucun épisode ; le transcodage n'a donc pas été placé et l'original est resté tel quel.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer s'est arrêté pendant qu'il exécutait lui-même ce transcodage ; celui-ci n'a donc pas été relancé.",
+  "transcoding.job.reason.runPanicked":
+    "Le transcodage s'est arrêté sur une erreur interne de Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg a planté pendant l'encodage ; le transcodage n'a donc pas été retenté et l'original est resté tel quel.",
   "transcoding.job.phase.encoding": "Encodage",
   "transcoding.job.phase.assembling": "Réunion des parties",
   "transcoding.job.phase.placing": "Vérification et mise en place",
