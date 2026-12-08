@@ -20,9 +20,8 @@ use crate::transcoding::jobs::plan::{
     TranscodePass, TranscodePlan,
 };
 use crate::transcoding::local_ffmpeg::release::ForkVersion;
-use crate::transcoding::ssh_hosts::run::{ListedNames, pass_context};
-use crate::transcoding::tuning::TuningChange;
-use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCapabilities, WorkerCheckIn};
+use crate::transcoding::tuning::{TuningChange, TuningSkip};
+use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCheckIn};
 
 /// The profile a job was planned from, as it stood when the job was queued.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,10 +100,9 @@ pub struct RecordChoices {
     /// Why the table changed nothing, when it changed nothing.
     #[serde(default)]
     pub tuning_none: Option<String>,
-    /// The table's settings left out because the executor does not read
-    /// them.
+    /// The table's settings the run left out, each with why.
     #[serde(default)]
-    pub tuning_skipped: Vec<String>,
+    pub tuning_skipped: Vec<TuningSkip>,
 }
 
 /// Where the recorded encoder arguments come from.
@@ -114,28 +112,63 @@ pub enum ArgumentsOrigin {
     /// Scryer built them and ran ffmpeg with them: its own ffmpeg or an SSH
     /// host.
     RunByScryer,
-    /// The worker builds its own command; these are what Scryer's pinned
-    /// command builder makes of the same pass for that worker.
-    BuiltByScryer,
+    /// The worker builds its own command and has not reported it yet; its
+    /// ffmpeg is not known until it does.
+    AwaitingReport,
     /// The worker reported the arguments it ran.
     ReportedByWorker,
+    /// The run ended and the worker reported no arguments; its ffmpeg is
+    /// not known.
+    NotReported,
 }
 
 /// What the encoder was given.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EncoderInput {
     pub origin: ArgumentsOrigin,
-    /// The pass the executor was sent.
-    pub pass: TranscodePass,
+    /// The pass the executor was sent; `None` when it is larger than the
+    /// record keeps ([`MAX_RAN_ARGV_BYTES`]).
+    pub pass: Option<TranscodePass>,
     /// ffmpeg's arguments, the program name left out, with the source as
-    /// `<source>` and devices by their ids. `None` until a run Scryer drives
-    /// has built them, or when no command could be built.
+    /// `<source>` and devices by their ids. `None` until the run has built
+    /// or reported them.
     pub arguments: Option<Vec<String>>,
     /// The command builder's code when it refused the pass.
     pub refused: Option<String>,
-    /// The worker left out or shortened arguments past the link's bounds.
+    /// Arguments were left out or shortened past the record's bounds, the
+    /// same as the link's for a worker's report. A pass too large to keep
+    /// is `None` in [`Self::pass`] and does not set this.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
+}
+
+use scryer_transcode_link::messages::{MAX_RAN_ARG, MAX_RAN_ARGS, MAX_RAN_ARGV_BYTES};
+
+/// `arguments` kept within the link's bounds: at most [`MAX_RAN_ARGS`]
+/// arguments of [`MAX_RAN_ARGV_BYTES`] in all, each at most
+/// [`MAX_RAN_ARG`]. Everything from the first argument over is left out;
+/// the flag says whether anything was.
+fn bounded_arguments(arguments: Vec<String>) -> (Vec<String>, bool) {
+    let mut kept = Vec::with_capacity(arguments.len().min(MAX_RAN_ARGS));
+    let mut total = 0usize;
+    for argument in arguments {
+        if kept.len() == MAX_RAN_ARGS
+            || argument.len() > MAX_RAN_ARG
+            || total + argument.len() > MAX_RAN_ARGV_BYTES
+        {
+            return (kept, true);
+        }
+        total += argument.len();
+        kept.push(argument);
+    }
+    (kept, false)
+}
+
+/// `pass` when its stored form is within [`MAX_RAN_ARGV_BYTES`]; `None`
+/// past it.
+fn bounded_pass(pass: &TranscodePass) -> Option<TranscodePass> {
+    let size = serde_json::to_vec(pass).map_or(usize::MAX, |bytes| bytes.len());
+    (size <= MAX_RAN_ARGV_BYTES).then(|| pass.clone())
 }
 
 /// Which kind of executor ran the pass.
@@ -260,25 +293,35 @@ impl ReportedRun {
     /// in all, each at most [`MAX_RAN_ARG`](scryer_transcode_link::messages::MAX_RAN_ARG).
     /// Anything over is left out and the report marked cut.
     pub fn bounded(arguments: Vec<String>, cut: bool, ffmpeg: ReportedFfmpeg) -> Self {
-        use scryer_transcode_link::messages::{MAX_RAN_ARG, MAX_RAN_ARGS, MAX_RAN_ARGV_BYTES};
-        let mut kept = Vec::with_capacity(arguments.len().min(MAX_RAN_ARGS));
-        let mut total = 0usize;
-        let mut cut = cut;
-        for argument in arguments {
-            if kept.len() == MAX_RAN_ARGS
-                || argument.len() > MAX_RAN_ARG
-                || total + argument.len() > MAX_RAN_ARGV_BYTES
-            {
-                cut = true;
-                break;
-            }
-            total += argument.len();
-            kept.push(argument);
-        }
+        let (arguments, dropped) = bounded_arguments(arguments);
         Self {
-            arguments: kept,
-            cut,
+            arguments,
+            cut: cut || dropped,
             ffmpeg,
+        }
+    }
+}
+
+/// The arguments a run Scryer drives started ffmpeg with, kept within the
+/// same bounds as a worker's report. Stored apart from the record, so the
+/// run writes them in one statement ([`TranscodeRecord::with_run_arguments`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunArguments {
+    /// The job's run that built them.
+    pub run: u32,
+    pub arguments: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
+}
+
+impl RunArguments {
+    /// The arguments `run` built, bounded.
+    pub fn bounded(run: u32, arguments: Vec<String>) -> Self {
+        let (arguments, cut) = bounded_arguments(arguments);
+        Self {
+            run,
+            arguments,
+            cut,
         }
     }
 }
@@ -326,86 +369,28 @@ pub fn fork_release_tag(version_line: &str) -> Option<String> {
 
 impl EncoderInput {
     /// The input of a run Scryer drives: its arguments are kept once the
-    /// run has built them ([`TranscodeRecord::with_arguments`]).
+    /// run has built them ([`TranscodeRecord::with_run_arguments`]).
     pub fn run_by_scryer(pass: &TranscodePass) -> Self {
-        Self {
-            origin: ArgumentsOrigin::RunByScryer,
-            pass: pass.clone(),
-            arguments: None,
-            refused: None,
-            cut: false,
-        }
+        Self::of(ArgumentsOrigin::RunByScryer, pass)
     }
 
-    /// What Scryer's pinned command builder makes of `pass` for a worker,
-    /// from the worker's check-in and its reported listings. The worker
-    /// builds its own command; this is the same pass in Scryer's words.
-    /// The worker reports no OS, so the dialect is macOS for VideoToolbox
-    /// and Linux otherwise.
-    pub fn built_by_scryer(
-        pass: &TranscodePass,
-        check_in: Option<&WorkerCheckIn>,
-        capabilities: Option<&WorkerCapabilities>,
-    ) -> Self {
-        use scryer_transcode_command::{Dialect, ForkLevel, Input, Os};
+    /// The input of a run on a worker, which builds its own command: its
+    /// arguments are kept once it reports them
+    /// ([`TranscodeRecord::with_reported`]).
+    pub fn awaiting_report(pass: &TranscodePass) -> Self {
+        Self::of(ArgumentsOrigin::AwaitingReport, pass)
+    }
 
-        let mut input = Self {
-            origin: ArgumentsOrigin::BuiltByScryer,
-            pass: pass.clone(),
+    fn of(origin: ArgumentsOrigin, pass: &TranscodePass) -> Self {
+        Self {
+            origin,
+            cut: false,
+            pass: bounded_pass(pass),
             arguments: None,
             refused: None,
-            cut: false,
-        };
-        let ffmpeg = check_in.map(|check_in| &check_in.ffmpeg);
-        let os = match pass.video.as_ref().map(|video| video.encoder) {
-            Some(PlannedEncoder::HevcVideotoolbox) => Os::Macos,
-            _ => Os::Linux,
-        };
-        let release = ffmpeg.and_then(|ffmpeg| ffmpeg.release).map(|release| {
-            scryer_transcode_command::FfmpegRelease {
-                major: release.major,
-                minor: release.minor,
-            }
-        });
-        let dialect = match Dialect::for_build(release, os) {
-            Ok(dialect) => dialect,
-            Err(refused) => {
-                input.refused = Some(refused.code.to_string());
-                return input;
-            }
-        };
-        let names = ListedNames::of(capabilities);
-        // Devices are shown by their ids, so each id stands for itself.
-        let devices = capabilities
-            .map(|caps| {
-                caps.devices
-                    .iter()
-                    .map(|device| (device.id.clone(), device.id.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let spec = crate::transcoding::jobs::pass_spec::pass_spec(pass);
-        match scryer_transcode_command::translate(
-            &spec,
-            &dialect,
-            &pass_context(
-                Input::File(SOURCE_PLACEHOLDER),
-                capabilities,
-                &devices,
-                &names,
-                ffmpeg.and_then(|ffmpeg| ffmpeg.fork_level).map(ForkLevel),
-            ),
-        ) {
-            Ok(command) => input.arguments = Some(command.shown),
-            Err(refused) => input.refused = Some(refused.code.to_string()),
         }
-        input
     }
 }
-
-/// The source a built command names; the shown arguments replace it with
-/// the command builder's own placeholder in any case.
-const SOURCE_PLACEHOLDER: &str = "/source.mkv";
 
 /// What a transcode was made with.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -523,15 +508,26 @@ impl TranscodeRecord {
         true
     }
 
+    /// The record of a run that has ended: a worker that never reported
+    /// what it ran is marked so, instead of waiting for a report that will
+    /// not come.
+    pub fn ended(mut self) -> Self {
+        if let Some(input) = self.input.as_mut()
+            && input.origin == ArgumentsOrigin::AwaitingReport
+        {
+            input.origin = ArgumentsOrigin::NotReported;
+        }
+        self
+    }
+
     /// Keep the arguments a run Scryer drove was started with. Only the
-    /// record of that run takes them.
-    pub fn with_arguments(&mut self, run: u32, arguments: Vec<String>) -> bool {
+    /// record of that run, one Scryer drives, takes them.
+    pub fn with_run_arguments(&mut self, kept: RunArguments) -> bool {
         match self.input.as_mut() {
-            Some(input) if self.run == run => {
-                input.arguments = Some(arguments);
+            Some(input) if self.run == kept.run && input.origin == ArgumentsOrigin::RunByScryer => {
+                input.arguments = Some(kept.arguments);
                 input.refused = None;
-                input.cut = false;
-                input.origin = ArgumentsOrigin::RunByScryer;
+                input.cut = kept.cut;
                 true
             }
             _ => false,
@@ -641,11 +637,19 @@ mod tests {
 
         // A worker that already cut its report stays marked cut.
         assert!(ReportedRun::bounded(Vec::new(), true, reported_ffmpeg()).cut);
+
+        // Scryer's own arguments are kept within the same bounds.
+        let own = RunArguments::bounded(3, vec!["a".to_string(); MAX_RAN_ARGS + 1]);
+        assert_eq!(
+            (own.run, own.arguments.len(), own.cut),
+            (3, MAX_RAN_ARGS, true)
+        );
+        let own = RunArguments::bounded(3, vec!["-y".to_string()]);
+        assert!(!own.cut);
     }
 
-    #[test]
-    fn a_reported_run_replaces_the_built_command_for_its_run_only() {
-        let pass = TranscodePass {
+    fn copy_pass() -> TranscodePass {
+        TranscodePass {
             source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
             video: None,
             tracks: Vec::new(),
@@ -653,24 +657,136 @@ mod tests {
             covers: false,
             stream_ids: Default::default(),
             threads: None,
-        };
-        let mut record = TranscodeRecord {
-            run: 2,
+        }
+    }
+
+    fn record_of(run: u32, input: EncoderInput, executor: RecordExecutor) -> TranscodeRecord {
+        TranscodeRecord {
+            run,
             profile: crate::transcoding::jobs::plan::tests_snapshot(),
             choices: RecordChoices::default(),
-            input: Some(EncoderInput::built_by_scryer(&pass, None, None)),
+            input: Some(input),
             tool: Some(ToolIdentity::of(
-                RecordExecutor::RemoteWorker,
+                executor,
                 Some(PlannedEncoder::SvtAv1),
                 None,
             )),
-        };
+        }
+    }
+
+    #[test]
+    fn a_run_scryer_drives_keeps_its_own_arguments_only() {
+        let mut record = record_of(
+            2,
+            EncoderInput::run_by_scryer(&copy_pass()),
+            RecordExecutor::SshHost,
+        );
+        assert!(!record.with_run_arguments(RunArguments::bounded(1, vec!["-old".to_string()])));
+        assert_eq!(record.input.as_ref().unwrap().arguments, None);
+        assert!(record.with_run_arguments(RunArguments::bounded(2, vec!["-y".to_string()])));
+        let input = record.input.as_ref().unwrap();
+        assert_eq!(input.arguments, Some(vec!["-y".to_string()]));
+        assert!(!input.cut);
+
+        // A worker's record never takes arguments Scryer did not run.
+        let mut remote = record_of(
+            2,
+            EncoderInput::awaiting_report(&copy_pass()),
+            RecordExecutor::RemoteWorker,
+        );
+        assert!(!remote.with_run_arguments(RunArguments::bounded(2, vec!["-y".to_string()])));
+        assert_eq!(
+            remote.input.as_ref().map(|input| input.origin),
+            Some(ArgumentsOrigin::AwaitingReport)
+        );
+    }
+
+    #[test]
+    fn the_stored_pass_is_bounded() {
+        let mut pass = copy_pass();
+        assert!(EncoderInput::run_by_scryer(&pass).pass.is_some());
+        // Each entry stores at least 6 bytes, so this is past the bound.
+        let entries = u32::try_from(MAX_RAN_ARGV_BYTES / 6 + 1).unwrap();
+        pass.stream_ids = (0..entries).map(|index| (index, index)).collect();
+        let input = EncoderInput::awaiting_report(&pass);
+        assert_eq!(input.pass, None);
+        // Only left-out arguments are a cut; the missing pass says itself.
+        assert!(!input.cut);
+
+        // Complete arguments stay uncut when the pass was dropped.
+        let mut record = record_of(
+            2,
+            EncoderInput::run_by_scryer(&pass),
+            RecordExecutor::SshHost,
+        );
+        assert!(record.with_run_arguments(RunArguments::bounded(2, vec!["-y".to_string()])));
+        let input = record.input.as_ref().unwrap();
+        assert_eq!(input.pass, None);
+        assert!(!input.cut);
+        let mut remote = record_of(
+            2,
+            EncoderInput::awaiting_report(&pass),
+            RecordExecutor::RemoteWorker,
+        );
+        let complete = ReportedRun::bounded(vec!["-y".to_string()], false, reported_ffmpeg());
+        assert!(remote.with_reported(2, complete));
+        assert!(!remote.input.as_ref().unwrap().cut);
+
+        // Scryer's own arguments past the bound are a cut on a run it drove.
+        let mut own = record_of(
+            2,
+            EncoderInput::run_by_scryer(&copy_pass()),
+            RecordExecutor::ScryerFfmpeg,
+        );
+        let many = vec!["-y".to_string(); MAX_RAN_ARGS + 1];
+        assert!(own.with_run_arguments(RunArguments::bounded(2, many)));
+        let input = own.input.as_ref().unwrap();
+        assert_eq!(input.origin, ArgumentsOrigin::RunByScryer);
+        assert_eq!(input.arguments.as_ref().map(Vec::len), Some(MAX_RAN_ARGS));
+        assert!(input.cut);
+    }
+
+    #[test]
+    fn an_ended_run_without_a_report_says_so() {
+        let awaiting = record_of(
+            2,
+            EncoderInput::awaiting_report(&copy_pass()),
+            RecordExecutor::RemoteWorker,
+        );
+        let ended = awaiting.clone().ended();
+        let input = ended.input.as_ref().unwrap();
+        assert_eq!(input.origin, ArgumentsOrigin::NotReported);
+        assert_eq!(input.arguments, None);
+
+        // Records with arguments in hand keep their origin.
+        let own = record_of(
+            2,
+            EncoderInput::run_by_scryer(&copy_pass()),
+            RecordExecutor::SshHost,
+        );
+        assert_eq!(own.clone().ended(), own);
+        let mut reported = awaiting;
+        assert!(reported.with_reported(
+            2,
+            ReportedRun::bounded(vec!["-y".to_string()], false, reported_ffmpeg())
+        ));
+        assert_eq!(reported.clone().ended(), reported);
+    }
+
+    #[test]
+    fn a_reported_run_fills_the_record_of_its_run_only() {
+        let mut record = record_of(
+            2,
+            EncoderInput::awaiting_report(&copy_pass()),
+            RecordExecutor::RemoteWorker,
+        );
         let run = ReportedRun::bounded(vec!["-y".to_string()], true, reported_ffmpeg());
         assert!(!record.with_reported(1, run.clone()));
         assert_eq!(
             record.input.as_ref().map(|input| input.origin),
-            Some(ArgumentsOrigin::BuiltByScryer)
+            Some(ArgumentsOrigin::AwaitingReport)
         );
+        assert_eq!(record.input.as_ref().unwrap().arguments, None);
 
         assert!(record.with_reported(2, run));
         let input = record.input.as_ref().unwrap();

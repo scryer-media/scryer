@@ -31,6 +31,8 @@ pub(crate) struct PlacementRequest {
     pub profile_id: String,
     pub profile_revision: i64,
     pub executor: String,
+    /// The job's run the joined file came from.
+    pub run: u32,
     pub source_path: String,
     pub source_size: u64,
     pub output_path: Option<String>,
@@ -58,6 +60,7 @@ impl PlacementRequest {
             profile_id: job.profile_id.clone(),
             profile_revision: job.profile_revision,
             executor: job.executor.as_str().to_string(),
+            run: job.run,
             source_path: job.source_path.clone(),
             source_size: job.source_size,
             output_path: job.output_path.clone(),
@@ -452,10 +455,18 @@ pub(crate) async fn place_transcode_output(
         .new_file_id
     };
 
-    // What the transcode was made from. The file is placed either way; a
+    // What the transcode was made from, and with: one row, written only
+    // when this placement inserts it. The file is placed either way; a
     // missing source row is logged, not undone.
-    let source =
-        crate::MediaFileSource::transcode_of(&original, &new_file_id, job, !remove, Utc::now());
+    let record = placed_transcode_record(app, job, &new_file_id).await;
+    let source = crate::MediaFileSource::transcode_of(
+        &original,
+        &new_file_id,
+        job,
+        !remove,
+        Utc::now(),
+        record,
+    );
     match app
         .services
         .library
@@ -463,7 +474,10 @@ pub(crate) async fn place_transcode_output(
         .record_media_file_source(&source)
         .await
     {
-        Ok(_) => keep_transcode_record(app, &job.job_id, &new_file_id).await,
+        Ok(true) => {}
+        Ok(false) => {
+            tracing::info!(job_id = %job.job_id, media_file_id = %new_file_id, "a placed transcode already had a source row; it was kept as it was");
+        }
         Err(error) => {
             tracing::warn!(job_id = %job.job_id, media_file_id = %new_file_id, error = %error, "could not record a placed transcode's source");
         }
@@ -484,25 +498,34 @@ pub(crate) async fn place_transcode_output(
     })
 }
 
-/// Copy the job's transcode record beside the placed file's source row. A
-/// file is placed either way; a record that cannot be copied is logged.
-async fn keep_transcode_record(app: &AppUseCase, job_id: &str, media_file_id: &str) {
-    let record = match app.services.config.transcode_jobs.record(job_id).await {
-        Ok(Some(record)) => record,
-        Ok(None) => return,
+/// The job's transcode record to keep beside the placed file's source row:
+/// only the record of the run that made the joined file. A record of any
+/// other run, or one that cannot be read, is logged and nothing is kept; the
+/// file is placed either way.
+async fn placed_transcode_record(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+    media_file_id: &str,
+) -> Option<crate::transcoding::record::TranscodeRecord> {
+    let job_id = job.job_id.as_str();
+    match app.services.config.transcode_jobs.record(job_id).await {
+        // The run is over by placement: a report not in hand will not come.
+        Ok(Some(record)) if record.run == job.run => Some(record.ended()),
+        Ok(Some(record)) => {
+            tracing::warn!(
+                job_id,
+                media_file_id,
+                record_run = record.run,
+                run = job.run,
+                "a placed transcode's record is of another run; none is kept"
+            );
+            None
+        }
+        Ok(None) => None,
         Err(error) => {
             tracing::warn!(job_id, media_file_id, error = %error, "could not read a placed transcode's record");
-            return;
+            None
         }
-    };
-    if let Err(error) = app
-        .services
-        .library
-        .media_files
-        .record_media_file_transcode_record(media_file_id, &record)
-        .await
-    {
-        tracing::warn!(job_id, media_file_id, error = %error, "could not keep a placed transcode's record");
     }
 }
 

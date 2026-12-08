@@ -1148,6 +1148,10 @@ ALTER TABLE transcode_jobs ADD COLUMN started_by_ref_id TEXT;
 -- document. Written when each run starts, it goes with the job row. NULL
 -- for a job not yet started.
 ALTER TABLE transcode_jobs ADD COLUMN record_json TEXT;
+-- The arguments a run Scryer drives started ffmpeg with, kept apart from
+-- the record so the run writes them in one statement. Cleared whenever a
+-- run's record is written.
+ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json TEXT;
 
 -- section: media_file_source_transcode_records
 

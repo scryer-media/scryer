@@ -30,6 +30,12 @@ pub mod reason {
     /// The file's title was not found when the job was queued, so its
     /// content type is not known.
     pub const CONTENT_UNKNOWN: &str = "TRANSCODE_TUNING_CONTENT_UNKNOWN";
+    /// A setting was left out: the run's ffmpeg is not Scryer's build, and
+    /// the setting's value is chosen for that build's encoder.
+    pub const NOT_SCRYER_FFMPEG: &str = "TRANSCODE_TUNING_NOT_SCRYER_FFMPEG";
+    /// A setting was left out: the run's executor does not read the pass
+    /// field that carries it.
+    pub const FIELD_NOT_READ: &str = "TRANSCODE_TUNING_FIELD_NOT_READ";
 
     /// Every reason.
     pub const ALL: &[&str] = &[
@@ -39,6 +45,8 @@ pub mod reason {
         BY_CONTENT_OFF,
         NO_VIDEO_ENCODE,
         CONTENT_UNKNOWN,
+        NOT_SCRYER_FFMPEG,
+        FIELD_NOT_READ,
     ];
 }
 
@@ -79,11 +87,20 @@ impl TunedSetting {
         }
     }
 
-    /// Whether an executor with `choices` reads the setting.
-    fn read_with(self, choices: RunChoices) -> bool {
+    /// Why a run with `choices` leaves the setting out, `None` when the
+    /// setting reaches the encoder. SVT-AV1 values are chosen for the
+    /// SVT-AV1-HDR encoder in Scryer's ffmpeg build, so they apply only on
+    /// that build.
+    fn skip_reason(self, choices: RunChoices) -> Option<&'static str> {
         match self {
-            Self::X265Tune { .. } => true,
-            Self::SvtAv1VarianceBoostStrength { .. } => choices.variance_boost,
+            Self::X265Tune { .. } => None,
+            Self::SvtAv1VarianceBoostStrength { .. } if !choices.scryer_ffmpeg => {
+                Some(reason::NOT_SCRYER_FFMPEG)
+            }
+            Self::SvtAv1VarianceBoostStrength { .. } if !choices.variance_boost => {
+                Some(reason::FIELD_NOT_READ)
+            }
+            Self::SvtAv1VarianceBoostStrength { .. } => None,
         }
     }
 
@@ -216,9 +233,18 @@ pub struct Tuning {
     pub changes: Vec<TuningChange>,
     /// Why nothing applies, when nothing does.
     pub none_reason: Option<String>,
-    /// The table's settings left out because the run's executor does not
-    /// read them, by name.
-    pub skipped: Vec<String>,
+    /// The table's settings the run leaves out, each with why.
+    pub skipped: Vec<TuningSkip>,
+}
+
+/// A table setting a run leaves out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TuningSkip {
+    /// The setting's stable name, as [`TunedSetting::name`].
+    pub setting: String,
+    /// Why, one of [`reason::NOT_SCRYER_FFMPEG`] and
+    /// [`reason::FIELD_NOT_READ`].
+    pub reason: String,
 }
 
 impl TuningChange {
@@ -249,14 +275,14 @@ pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
     if input.expert {
         return Tuning::none(reason::EXPERT_PROFILE);
     }
+    if input.content.is_none() && !input.content_unknown {
+        return Tuning::none(reason::BY_CONTENT_OFF);
+    }
     let Some(table) = TableEncoder::of(encoder).filter(|_| has_cells_for(encoder)) else {
         return Tuning::none(reason::NONE_FOR_ENCODER);
     };
-    if input.content_unknown {
-        return Tuning::none(reason::CONTENT_UNKNOWN);
-    }
     let Some(content) = input.content.as_ref().map(|content| content.content_type) else {
-        return Tuning::none(reason::BY_CONTENT_OFF);
+        return Tuning::none(reason::CONTENT_UNKNOWN);
     };
     let mut tuning = Tuning::default();
     for cell in TABLE
@@ -280,26 +306,26 @@ pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
 }
 
 /// The table's settings for a pass of `plan` on `encoder`, keeping only
-/// those the run's executor reads ([`RunChoices`]); the rest are named in
-/// [`Tuning::skipped`].
+/// those the run applies ([`RunChoices`]); the rest are named in
+/// [`Tuning::skipped`] with why.
 pub fn for_pass(plan: &TranscodePlan, encoder: PlannedEncoder, choices: RunChoices) -> Tuning {
     if plan.video.is_none() {
         return Tuning::none(reason::NO_VIDEO_ENCODE);
     }
     let mut tuning = tune(&TuningInput::of(plan), encoder);
-    let (kept, left): (Vec<TunedSetting>, Vec<TunedSetting>) = std::mem::take(&mut tuning.settings)
-        .into_iter()
-        .partition(|setting| setting.read_with(choices));
-    tuning.settings = kept;
-    if !left.is_empty() {
-        tuning.skipped = left
-            .iter()
-            .map(|setting| setting.name().to_string())
-            .collect();
-        tuning
-            .changes
-            .retain(|change| !tuning.skipped.contains(&change.setting));
+    for setting in std::mem::take(&mut tuning.settings) {
+        match setting.skip_reason(choices) {
+            None => tuning.settings.push(setting),
+            Some(why) => tuning.skipped.push(TuningSkip {
+                setting: setting.name().to_string(),
+                reason: why.to_string(),
+            }),
+        }
     }
+    let skipped = &tuning.skipped;
+    tuning
+        .changes
+        .retain(|change| !skipped.iter().any(|skip| skip.setting == change.setting));
     tuning
 }
 
@@ -417,5 +443,60 @@ mod tests {
         let tuning = tune(&TuningInput::default(), PlannedEncoder::X265);
         assert!(tuning.changes.is_empty());
         assert_eq!(tuning.none_reason.as_deref(), Some(reason::BY_CONTENT_OFF));
+    }
+
+    #[test]
+    fn by_content_off_is_the_reason_on_every_encoder() {
+        for encoder in PlannedEncoder::ALL {
+            let tuning = tune(&TuningInput::default(), encoder);
+            assert_eq!(
+                tuning.none_reason.as_deref(),
+                Some(reason::BY_CONTENT_OFF),
+                "{encoder:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_content_type_is_named_only_for_an_encoder_with_cells() {
+        let unknown = TuningInput {
+            content_unknown: true,
+            ..TuningInput::default()
+        };
+        for encoder in PlannedEncoder::ALL {
+            let expected = if has_cells_for(encoder) {
+                reason::CONTENT_UNKNOWN
+            } else {
+                reason::NONE_FOR_ENCODER
+            };
+            assert_eq!(
+                tune(&unknown, encoder).none_reason.as_deref(),
+                Some(expected),
+                "{encoder:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn svt_av1_settings_need_scryer_ffmpeg_and_the_field() {
+        let anime = TunedSetting::SvtAv1VarianceBoostStrength { value: 1 };
+        let cases = [
+            (false, false, Some(reason::NOT_SCRYER_FFMPEG)),
+            (false, true, Some(reason::NOT_SCRYER_FFMPEG)),
+            (true, false, Some(reason::FIELD_NOT_READ)),
+            (true, true, None),
+        ];
+        for (scryer_ffmpeg, variance_boost, expected) in cases {
+            let choices = RunChoices {
+                scryer_ffmpeg,
+                variance_boost,
+                ..RunChoices::default()
+            };
+            assert_eq!(anime.skip_reason(choices), expected);
+            let x265 = TunedSetting::X265Tune {
+                value: X265TuneValue::Animation,
+            };
+            assert_eq!(x265.skip_reason(choices), None, "x265 needs no gate");
+        }
     }
 }

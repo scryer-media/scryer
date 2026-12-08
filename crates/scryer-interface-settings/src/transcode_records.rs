@@ -3,13 +3,13 @@
 use async_graphql::{Enum, ID, SimpleObject};
 use scryer_application::transcoding::content::{ContentClassification, ContentType};
 use scryer_application::transcoding::jobs::plan::{
-    PassPreset, PassRate, PlannedBitDepth, PlannedQuality,
+    PassPreset, PassRate, PlannedBitDepth, PlannedQuality, TranscodePass,
 };
 use scryer_application::transcoding::record::{
     ArgumentsOrigin, EncoderInput, FfmpegDistribution, HdrOutcome, PresetSource, ProfileSnapshot,
     RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
 };
-use scryer_application::transcoding::tuning::TuningChange;
+use scryer_application::transcoding::tuning::{TuningChange, TuningSkip};
 use scryer_interface_media::types::Long;
 
 use crate::transcode_jobs::TranscodeJobNoticePayload;
@@ -270,6 +270,25 @@ impl From<TuningChange> for TranscodeRecordTuningChangePayload {
     }
 }
 
+/// A setting chosen for the content type that the run left out.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordTuningSkip")]
+pub struct TranscodeRecordTuningSkipPayload {
+    /// The setting's stable name, as `svtav1.variance-boost-strength`.
+    setting: String,
+    /// Why it was left out, as `TRANSCODE_TUNING_NOT_SCRYER_FFMPEG`.
+    reason: String,
+}
+
+impl From<TuningSkip> for TranscodeRecordTuningSkipPayload {
+    fn from(value: TuningSkip) -> Self {
+        Self {
+            setting: value.setting,
+            reason: value.reason,
+        }
+    }
+}
+
 /// The choices Scryer made that the profile did not spell out.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordChoices")]
@@ -301,9 +320,9 @@ pub struct TranscodeRecordChoicesPayload {
     /// `TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
     /// run starts.
     tuning_none: Option<String>,
-    /// Settings chosen for the content type but left out because the
-    /// executor does not read them, by name.
-    tuning_skipped: Vec<String>,
+    /// Settings chosen for the content type but left out of the run, each
+    /// with the code saying why.
+    tuning_skipped: Vec<TranscodeRecordTuningSkipPayload>,
 }
 
 fn preset_words(preset: PassPreset) -> String {
@@ -335,7 +354,7 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             content: value.content.map(Into::into),
             tuning: value.tuning.into_iter().map(Into::into).collect(),
             tuning_none: value.tuning_none,
-            tuning_skipped: value.tuning_skipped,
+            tuning_skipped: value.tuning_skipped.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -346,39 +365,54 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
 pub enum TranscodeRecordArgumentsOrigin {
     /// Scryer built them and ran ffmpeg with them.
     RunByScryer,
-    /// The worker builds its own command; these are what Scryer builds of
-    /// the same pass for it.
-    BuiltByScryer,
+    /// A remote worker builds its own command and has not reported it yet.
+    AwaitingReport,
     /// The worker reported the arguments it ran.
     ReportedByWorker,
+    /// The run ended and the worker reported no arguments; its ffmpeg is
+    /// not known.
+    NotReported,
 }
 
 impl From<ArgumentsOrigin> for TranscodeRecordArgumentsOrigin {
     fn from(value: ArgumentsOrigin) -> Self {
         match value {
             ArgumentsOrigin::RunByScryer => Self::RunByScryer,
-            ArgumentsOrigin::BuiltByScryer => Self::BuiltByScryer,
+            ArgumentsOrigin::AwaitingReport => Self::AwaitingReport,
             ArgumentsOrigin::ReportedByWorker => Self::ReportedByWorker,
+            ArgumentsOrigin::NotReported => Self::NotReported,
         }
     }
 }
 
 /// What the encoder was given.
 #[derive(SimpleObject)]
-#[graphql(name = "TranscodeRecordInput")]
+#[graphql(name = "TranscodeRecordInput", complex)]
 pub struct TranscodeRecordInputPayload {
     /// Where the arguments come from.
     origin: TranscodeRecordArgumentsOrigin,
     /// ffmpeg's arguments without the program name, with `<source>` for the
-    /// source and devices by id; null until a run Scryer drives builds them,
+    /// source and devices by id; null until the run's arguments are known,
     /// or when none could be built.
     arguments: Option<Vec<String>>,
     /// The command builder's code when it refused the pass.
     refused: Option<String>,
-    /// The worker left out or shortened arguments past the link's bounds.
+    /// Arguments or the pass were left out or shortened past the link's
+    /// bounds.
     cut: bool,
-    /// The pass the executor was sent, as JSON.
-    pass_json: String,
+    #[graphql(skip)]
+    pass: Option<TranscodePass>,
+}
+
+#[async_graphql::ComplexObject]
+impl TranscodeRecordInputPayload {
+    /// The pass the executor was sent, as JSON; null when it was too large
+    /// to keep.
+    async fn pass_json(&self) -> Option<String> {
+        self.pass
+            .as_ref()
+            .and_then(|pass| serde_json::to_string_pretty(pass).ok())
+    }
 }
 
 impl From<EncoderInput> for TranscodeRecordInputPayload {
@@ -388,7 +422,7 @@ impl From<EncoderInput> for TranscodeRecordInputPayload {
             arguments: value.arguments,
             refused: value.refused,
             cut: value.cut,
-            pass_json: serde_json::to_string_pretty(&value.pass).unwrap_or_default(),
+            pass: value.pass,
         }
     }
 }

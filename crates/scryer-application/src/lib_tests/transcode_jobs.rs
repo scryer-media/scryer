@@ -182,9 +182,23 @@ impl TranscodeJobRepository for CountingJobs {
         &self,
         id: &str,
         record: &crate::transcoding::record::TranscodeRecord,
-    ) -> AppResult<()> {
+    ) -> AppResult<bool> {
         self.wrote();
         self.inner.set_record(id, record).await
+    }
+
+    async fn set_record_arguments(
+        &self,
+        id: &str,
+        arguments: &crate::transcoding::record::RunArguments,
+    ) -> AppResult<bool> {
+        self.wrote();
+        self.inner.set_record_arguments(id, arguments).await
+    }
+
+    async fn clear_record(&self, id: &str) -> AppResult<()> {
+        self.wrote();
+        self.inner.clear_record(id).await
     }
 
     async fn record(

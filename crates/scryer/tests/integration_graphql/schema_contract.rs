@@ -1965,9 +1965,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // RuleBuilderOutputChoice: 1275 + 4 = 1279. Later transcode types made
     // 1283, and the transcode record adds nine objects and nine enums
     // (listed with the OBJECT and ENUM counts below): 1283 + 18 = 1301.
+    // A tuning skip with its reason adds TranscodeRecordTuningSkip: 1302.
     assert_eq!(
         public_types.len(),
-        1301,
+        1302,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2053,7 +2054,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeExecutorThreads and RuleBuilderOutputChoice: 667 + 2 = 669.
     // The transcode record, its profile, quality, rate, choices, content
     // type, tuning change, encoder input and tool: 672->681 (later
-    // transcode objects made 672).
+    // transcode objects made 672). The tuning skip with its reason: 682.
     for name in [
         "TranscodeRecord",
         "TranscodeRecordProfile",
@@ -2062,6 +2063,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "TranscodeRecordChoices",
         "TranscodeRecordContent",
         "TranscodeRecordTuningChange",
+        "TranscodeRecordTuningSkip",
         "TranscodeRecordInput",
         "TranscodeRecordTool",
     ] {
@@ -2069,7 +2071,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert!(query_field_names.contains(&"transcodeJobRecord"));
     assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
-    assert_eq!(kind_count("OBJECT"), 681);
+    assert_eq!(kind_count("OBJECT"), 682);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

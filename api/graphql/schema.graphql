@@ -41517,14 +41517,18 @@ enum TranscodeRecordArgumentsOrigin {
 	"""
 	RUN_BY_SCRYER
 	"""
-	The worker builds its own command; these are what Scryer builds of
-	the same pass for it.
+	A remote worker builds its own command and has not reported it yet.
 	"""
-	BUILT_BY_SCRYER
+	AWAITING_REPORT
 	"""
 	The worker reported the arguments it ran.
 	"""
 	REPORTED_BY_WORKER
+	"""
+	The run ended and the worker reported no arguments; its ffmpeg is
+	not known.
+	"""
+	NOT_REPORTED
 }
 
 """
@@ -41601,10 +41605,10 @@ type TranscodeRecordChoices {
 	"""
 	tuningNone: String
 	"""
-	Settings chosen for the content type but left out because the
-	executor does not read them, by name.
+	Settings chosen for the content type but left out of the run, each
+	with the code saying why.
 	"""
-	tuningSkipped: [String!]!
+	tuningSkipped: [TranscodeRecordTuningSkip!]!
 }
 
 """
@@ -41725,7 +41729,7 @@ type TranscodeRecordInput {
 	origin: TranscodeRecordArgumentsOrigin!
 	"""
 	ffmpeg's arguments without the program name, with `<source>` for the
-	source and devices by id; null until a run Scryer drives builds them,
+	source and devices by id; null until the run's arguments are known,
 	or when none could be built.
 	"""
 	arguments: [String!]
@@ -41734,13 +41738,15 @@ type TranscodeRecordInput {
 	"""
 	refused: String
 	"""
-	The worker left out or shortened arguments past the link's bounds.
+	Arguments or the pass were left out or shortened past the link's
+	bounds.
 	"""
 	cut: Boolean!
 	"""
-	The pass the executor was sent, as JSON.
+	The pass the executor was sent, as JSON; null when it was too large
+	to keep.
 	"""
-	passJson: String!
+	passJson: String
 }
 
 """
@@ -41913,6 +41919,20 @@ type TranscodeRecordTuningChange {
 	The version of the table the change came from.
 	"""
 	tableVersion: Int!
+}
+
+"""
+A setting chosen for the content type that the run left out.
+"""
+type TranscodeRecordTuningSkip {
+	"""
+	The setting's stable name, as `svtav1.variance-boost-strength`.
+	"""
+	setting: String!
+	"""
+	Why it was left out, as `TRANSCODE_TUNING_NOT_SCRYER_FFMPEG`.
+	"""
+	reason: String!
 }
 
 """

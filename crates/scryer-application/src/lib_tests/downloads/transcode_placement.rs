@@ -87,6 +87,7 @@ async fn scenario_with(
         profile_id: profile.id,
         profile_revision: profile.revision,
         executor: "remote_worker".to_string(),
+        run: 1,
         source_path: original_path.to_string_lossy().into_owned(),
         source_size: ORIGINAL_BYTES,
         output_path: Some(output.to_string_lossy().into_owned()),
@@ -122,6 +123,117 @@ async fn movie_files(fixture: &DispositionFixture) -> Vec<crate::TitleMediaFile>
         .list_media_files_for_title(&fixture.title.id)
         .await
         .expect("list media files")
+}
+
+/// Hold a running job for the placement's request at `run`, with the record
+/// of that run: a worker's run that has not reported what it ran.
+async fn hold_job_with_record(placement: &Placement, run: u32) {
+    use crate::transcoding::jobs::{TranscodeExecutorKind, TranscodeJob, TranscodeJobState};
+    let stored = format!(
+        r#"{{"profile":{},"source_format":"matroska","video":null,"tracks":[]}}"#,
+        serde_json::to_string(&crate::transcoding::jobs::plan::tests_snapshot()).unwrap()
+    );
+    let plan: crate::transcoding::jobs::TranscodePlan =
+        serde_json::from_str(&stored).expect("plan");
+    let request = &placement.request;
+    let now = Utc::now();
+    let job = TranscodeJob {
+        id: request.job_id.clone(),
+        media_file_id: request.media_file_id.clone(),
+        title_id: request.title_id.clone(),
+        episode_id: None,
+        profile_id: request.profile_id.clone(),
+        profile_revision: request.profile_revision,
+        executor: TranscodeExecutorKind::RemoteWorker,
+        state: TranscodeJobState::Running,
+        worker_id: None,
+        run,
+        failed_runs: 0,
+        confirmed_segments: 0,
+        plan,
+        ledger: Default::default(),
+        source_path: request.source_path.clone(),
+        source_size: request.source_size,
+        output_path: None,
+        output_size: None,
+        output_blake3: None,
+        reason: None,
+        reason_facts: Vec::new(),
+        detail: None,
+        failure: None,
+        job_run_id: None,
+        queued_by: None,
+        queued_at: now,
+        started_at: None,
+        updated_at: now,
+        finished_at: None,
+        original: None,
+        started_by: None,
+        started_by_ref_id: None,
+    };
+    let jobs = &placement.fixture.app.services.config.transcode_jobs;
+    assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
+    let pass = crate::transcoding::jobs::plan::TranscodePass {
+        source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: Default::default(),
+        threads: None,
+    };
+    let mut record = crate::transcoding::record::TranscodeRecord::planned(&job.plan);
+    record.run = run;
+    record.input = Some(crate::transcoding::record::EncoderInput::awaiting_report(
+        &pass,
+    ));
+    assert!(jobs.set_record(&job.id, &record).await.expect("record"));
+}
+
+async fn placed_record(
+    placement: &Placement,
+    media_file_id: &str,
+) -> Option<crate::transcoding::record::TranscodeRecord> {
+    placement
+        .fixture
+        .app
+        .services
+        .library
+        .media_files
+        .media_file_transcode_record(media_file_id)
+        .await
+        .expect("record read")
+}
+
+/// The placed file keeps the record of the run that made it, and never the
+/// record of another run. A worker that never reported what it ran is
+/// marked so in the kept copy, since its run is over.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placed_transcode_keeps_only_the_record_of_its_own_run() {
+    for (record_run, placed_run, kept) in [(1, 1, true), (1, 2, false)] {
+        let mut placement = scenario(
+            &format!("Synthetic Record Run {placed_run}"),
+            Some(TranscodeOriginal::Keep),
+        )
+        .await;
+        hold_job_with_record(&placement, record_run).await;
+        placement.request.run = placed_run;
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        let placed = place(&placement).await.expect("placed");
+        let record = placed_record(&placement, &placed.media_file_id).await;
+        assert_eq!(
+            record.as_ref().map(|record| record.run),
+            kept.then_some(record_run),
+            "record of run {record_run}, placed from run {placed_run}"
+        );
+        if let Some(record) = record {
+            assert_eq!(
+                record.input.map(|input| input.origin),
+                Some(crate::transcoding::record::ArgumentsOrigin::NotReported)
+            );
+        }
+    }
 }
 
 async fn place(placement: &Placement) -> Result<PlacedTranscode, PlacementFailure> {

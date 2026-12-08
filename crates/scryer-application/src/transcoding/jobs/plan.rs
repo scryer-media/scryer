@@ -510,6 +510,11 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub variance_boost: bool,
+    /// Whether the current run's ffmpeg is Scryer's build, the only one
+    /// whose SVT-AV1 the tuning table's SVT-AV1 cells are written for:
+    /// chosen for the run's executor by [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub scryer_ffmpeg: bool,
     /// The title's content type, read when the job was queued; `None` when
     /// the file's title was not found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -900,6 +905,7 @@ pub fn compose_from(
         carry_covers: false,
         videotoolbox_hdr: false,
         variance_boost: false,
+        scryer_ffmpeg: false,
         content: None,
         stream_ids,
         notices,
@@ -1096,6 +1102,7 @@ pub fn note_encoder(
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
     plan.variance_boost = choices.variance_boost;
+    plan.scryer_ffmpeg = choices.scryer_ffmpeg;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
     plan.notices.retain(|held| {
@@ -1886,6 +1893,9 @@ pub struct RunChoices {
     /// The executor reads the SVT-AV1 variance boost the tuning table may
     /// set.
     pub variance_boost: bool,
+    /// The executor's ffmpeg is Scryer's build, as its check-in reports
+    /// it.
+    pub scryer_ffmpeg: bool,
 }
 
 impl RunChoices {
@@ -1895,6 +1905,7 @@ impl RunChoices {
             carry_covers: plan.carry_covers,
             videotoolbox_hdr: plan.videotoolbox_hdr,
             variance_boost: plan.variance_boost,
+            scryer_ffmpeg: plan.scryer_ffmpeg,
         }
     }
 
@@ -1920,6 +1931,7 @@ impl RunChoices {
             // An encoder parameter, not a fix of Scryer's build: any
             // executor that reads the field passes it to SVT-AV1.
             variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
+            scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
         }
     }
 }
@@ -2297,6 +2309,7 @@ mod tests {
                 carry_covers: false,
                 videotoolbox_hdr: false,
                 variance_boost: false,
+                scryer_ffmpeg: false,
                 content: None,
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
@@ -2391,6 +2404,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
@@ -3206,6 +3220,7 @@ mod tests {
             carry_covers: false,
             videotoolbox_hdr: false,
             variance_boost: false,
+            scryer_ffmpeg: false,
             content: None,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
@@ -3659,9 +3674,10 @@ mod tests {
     }
 
     /// Every content type on every encoder, at every effort, from SDR and
-    /// PQ sources at 8 and 10 bits, gives a spec the worker accepts that
-    /// names the fields the pass sets, and carries exactly the table's
-    /// settings.
+    /// PQ sources at 8 and 10 bits, on Scryer's ffmpeg build and on another
+    /// ffmpeg, gives a spec the worker accepts that names the fields the
+    /// pass sets, and carries exactly the table's settings that build
+    /// takes.
     #[test]
     fn every_tuned_pass_gives_a_valid_spec() {
         use crate::transcoding::content::{ContentClassification, ContentType};
@@ -3676,100 +3692,134 @@ mod tests {
                 ] {
                     for pq in [false, true] {
                         for depth in [8, 10] {
-                            let mut video = intermediate_video();
-                            video.format = encoder.format();
-                            video.effort = effort;
-                            let mut picture = video_stream(Some(depth));
-                            if pq {
-                                picture.metadata.hdr.pq = Some(true);
-                                picture.metadata.hdr.hdr10 = Some(true);
-                                picture.metadata.color.primaries = Some(9);
-                                picture.metadata.color.transfer = Some(16);
-                                picture.metadata.color.matrix = Some(9);
-                                picture.metadata.color.content_light =
-                                    Some(scryer_media_types::ContentLight {
-                                        max_cll: Some(1000),
-                                        max_fall: Some(400),
-                                    });
-                            } else {
-                                picture.metadata.color.transfer = Some(1);
-                            }
-                            let case =
-                                format!("{content:?} {encoder:?} {effort:?} pq={pq} {depth}");
-                            let mut plan = compose(
-                                &profile(video, crate::transcode_profiles::tests::simple_audio()),
-                                &source(vec![picture, audio_stream(None)]),
-                                &[],
-                            )
-                            .unwrap_or_else(|error| panic!("{case}: {error:?}"));
-                            plan.content = Some(ContentClassification {
-                                content_type: content,
-                                evidence: Vec::new(),
-                            });
-                            let choices = RunChoices {
-                                variance_boost: true,
-                                ..RunChoices::default()
-                            };
-                            let pass = resolve_with(&plan, Some(encoder), choices);
-                            let expected = match (encoder, content) {
-                                (PlannedEncoder::SvtAv1, ContentType::Anime) => {
-                                    vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
+                            for scryer_ffmpeg in [false, true] {
+                                let mut video = intermediate_video();
+                                video.format = encoder.format();
+                                video.effort = effort;
+                                let mut picture = video_stream(Some(depth));
+                                if pq {
+                                    picture.metadata.hdr.pq = Some(true);
+                                    picture.metadata.hdr.hdr10 = Some(true);
+                                    picture.metadata.color.primaries = Some(9);
+                                    picture.metadata.color.transfer = Some(16);
+                                    picture.metadata.color.matrix = Some(9);
+                                    picture.metadata.color.content_light =
+                                        Some(scryer_media_types::ContentLight {
+                                            max_cll: Some(1000),
+                                            max_fall: Some(400),
+                                        });
+                                } else {
+                                    picture.metadata.color.transfer = Some(1);
                                 }
-                                (
-                                    PlannedEncoder::X265,
-                                    ContentType::Anime | ContentType::Animation,
-                                ) => vec![TunedSetting::X265Tune {
-                                    value: X265TuneValue::Animation,
-                                }],
-                                _ => Vec::new(),
-                            };
-                            assert_eq!(
-                                pass.video.as_ref().map(|video| video.tuning.clone()),
-                                Some(expected),
-                                "{case}"
-                            );
-                            let spec = super::super::pass_spec::pass_spec(&pass);
-                            spec.validate()
+                                let case = format!(
+                                    "{content:?} {encoder:?} {effort:?} pq={pq} {depth} \
+                                 scryer_ffmpeg={scryer_ffmpeg}"
+                                );
+                                let mut plan = compose(
+                                    &profile(
+                                        video,
+                                        crate::transcode_profiles::tests::simple_audio(),
+                                    ),
+                                    &source(vec![picture, audio_stream(None)]),
+                                    &[],
+                                )
                                 .unwrap_or_else(|error| panic!("{case}: {error:?}"));
-                            let mut planned = pass.fields_used();
-                            let mut named = spec.fields_used();
-                            planned.sort_unstable();
-                            named.sort_unstable();
-                            assert_eq!(planned, named, "{case}");
-                            checked += 1;
+                                plan.content = Some(ContentClassification {
+                                    content_type: content,
+                                    evidence: Vec::new(),
+                                });
+                                let choices = RunChoices {
+                                    variance_boost: true,
+                                    scryer_ffmpeg,
+                                    ..RunChoices::default()
+                                };
+                                let pass = resolve_with(&plan, Some(encoder), choices);
+                                let expected = match (encoder, content) {
+                                    (PlannedEncoder::SvtAv1, ContentType::Anime)
+                                        if scryer_ffmpeg =>
+                                    {
+                                        vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
+                                    }
+                                    (
+                                        PlannedEncoder::X265,
+                                        ContentType::Anime | ContentType::Animation,
+                                    ) => vec![TunedSetting::X265Tune {
+                                        value: X265TuneValue::Animation,
+                                    }],
+                                    _ => Vec::new(),
+                                };
+                                assert_eq!(
+                                    pass.video.as_ref().map(|video| video.tuning.clone()),
+                                    Some(expected),
+                                    "{case}"
+                                );
+                                let spec = super::super::pass_spec::pass_spec(&pass);
+                                spec.validate()
+                                    .unwrap_or_else(|error| panic!("{case}: {error:?}"));
+                                let mut planned = pass.fields_used();
+                                let mut named = spec.fields_used();
+                                planned.sort_unstable();
+                                named.sort_unstable();
+                                assert_eq!(planned, named, "{case}");
+                                checked += 1;
+                            }
                         }
                     }
                 }
             }
         }
-        assert_eq!(checked, 4 * 14 * 3 * 2 * 2);
+        assert_eq!(checked, 4 * 14 * 3 * 2 * 2 * 2);
     }
 
-    /// An executor that does not read the variance boost is given the pass
-    /// without it, and the run's record names what was left out.
+    /// An executor that does not read the variance boost, or whose ffmpeg
+    /// is not Scryer's build, is given the pass without it, and the run's
+    /// record names what was left out and why.
     #[test]
     fn a_tuned_setting_the_executor_does_not_read_is_left_out() {
         use crate::transcoding::content::{ContentClassification, ContentType};
+        use crate::transcoding::tuning::{TuningSkip, reason};
         let mut plan = plan_with(vec![video_stream(Some(10)), audio_stream(None)]).unwrap();
         plan.content = Some(ContentClassification {
             content_type: ContentType::Anime,
             evidence: Vec::new(),
         });
-        let unread = RunChoices::default();
+        let skip = |why: &str| {
+            vec![TuningSkip {
+                setting: "svtav1.variance-boost-strength".to_string(),
+                reason: why.to_string(),
+            }]
+        };
+        let unread = RunChoices {
+            scryer_ffmpeg: true,
+            ..RunChoices::default()
+        };
         let pass = resolve_with(&plan, Some(PlannedEncoder::SvtAv1), unread);
         assert!(pass.video.unwrap().tuning.is_empty());
         let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, unread);
         assert!(tuning.changes.is_empty());
-        assert_eq!(
-            tuning.skipped,
-            vec!["svtav1.variance-boost-strength".to_string()]
-        );
+        assert_eq!(tuning.skipped, skip(reason::FIELD_NOT_READ));
+        let other_ffmpeg = RunChoices {
+            variance_boost: true,
+            ..RunChoices::default()
+        };
+        let pass = resolve_with(&plan, Some(PlannedEncoder::SvtAv1), other_ffmpeg);
+        assert!(pass.video.unwrap().tuning.is_empty());
+        let tuning =
+            crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, other_ffmpeg);
+        assert!(tuning.changes.is_empty());
+        assert_eq!(tuning.skipped, skip(reason::NOT_SCRYER_FFMPEG));
+        // The run settles the build from the executor's check-in.
+        note_encoder(&mut plan, None, Some(&executor(None, true)));
+        assert!(!RunChoices::settled(&plan).scryer_ffmpeg);
+        note_encoder(&mut plan, None, Some(&executor(Some(1), true)));
+        assert!(RunChoices::settled(&plan).scryer_ffmpeg);
         // The profile's setting turned off leaves every encoder untuned.
         if let Some(video) = plan.profile.video.as_mut() {
             video.by_content = false;
         }
         let read = RunChoices {
             variance_boost: true,
+            scryer_ffmpeg: true,
             ..RunChoices::default()
         };
         let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, read);

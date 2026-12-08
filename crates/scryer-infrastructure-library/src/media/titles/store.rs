@@ -2928,6 +2928,58 @@ impl TitleRepository for TitleStore {
             .collect())
     }
 
+    async fn list_title_content_signals(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::transcoding::content::TitleContentSignals>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (ids, per_statement) = id_list_statements(
+            title_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut signals = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(per_statement) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT id, facet, tags, external_ids FROM titles WHERE id IN ({placeholders})"
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                signals.push(
+                    scryer_application::transcoding::content::TitleContentSignals {
+                        title_id: row.text("id")?,
+                        facet: parse_facet(&row.text("facet")?),
+                        tags: decode_title_json_or_default(&row, "tags")?,
+                        external_ids: decode_title_json_or_default(&row, "external_ids")?,
+                        genre_tags: Vec::new(),
+                    },
+                );
+            }
+        }
+        let found = signals
+            .iter()
+            .map(|signal| signal.title_id.clone())
+            .collect::<Vec<_>>();
+        let mut genres =
+            crate::media::canonical_tags::load_title_metadata_tags_in_lowered_categories(
+                self.datastore.read_exec(),
+                &found,
+                &["genre"],
+            )
+            .await?;
+        for signal in &mut signals {
+            signal.genre_tags = genres.remove(&signal.title_id).unwrap_or_default();
+        }
+        Ok(signals)
+    }
+
     async fn get_title_credits(&self, title_id: &str) -> AppResult<Vec<TitleCredit>> {
         let mut credits =
             load_title_credits(self.datastore.read_exec(), &[title_id.to_string()]).await?;
@@ -9253,6 +9305,65 @@ mod tests {
         );
         assert!(genres["ashgrove"].is_empty());
         assert_eq!(genres["fixture-title-2099"], vec!["Mystery".to_string()]);
+    }
+
+    /// The content-signal read returns each found title's facet, tags,
+    /// external ids and genre tags only, leaves out ids it does not find,
+    /// and reads past one id chunk.
+    #[tokio::test]
+    async fn title_content_signals_carry_only_what_classifies_a_title() {
+        let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
+        sqlx::raw_sql(
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, facet TEXT, tags TEXT, external_ids TEXT);
+             INSERT INTO titles VALUES
+                 ('emberfall', 'series', '[\"scryer:anime\"]',
+                  '[{\"source\":\"anidb\",\"value\":\"4242\"}]'),
+                 ('ashgrove', 'movie', NULL, NULL);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let tags = "title_metadata_tags";
+        insert_tag_row(
+            &pool,
+            tags,
+            &["emberfall", "animation", "genre", "Animation"],
+            0,
+        )
+        .await;
+        insert_tag_row(&pool, tags, &["emberfall", "heist", "theme", "Heist"], 0).await;
+        let mut ids = vec!["emberfall".to_string(), "ashgrove".to_string()];
+        ids.extend((0..2_100).map(|index| format!("fixture-missing-{index}")));
+
+        let store = TitleStore::new(datastore);
+        let mut signals = store
+            .list_title_content_signals(&ids)
+            .await
+            .expect("content signals load");
+        signals.sort_by(|a, b| a.title_id.cmp(&b.title_id));
+
+        assert_eq!(signals.len(), 2);
+        let ashgrove = &signals[0];
+        assert_eq!(ashgrove.title_id, "ashgrove");
+        assert_eq!(ashgrove.facet, MediaFacet::Movie);
+        assert!(ashgrove.tags.is_empty());
+        assert!(ashgrove.external_ids.is_empty());
+        assert!(ashgrove.genre_tags.is_empty());
+        let emberfall = &signals[1];
+        assert_eq!(emberfall.title_id, "emberfall");
+        assert_eq!(emberfall.facet, MediaFacet::Series);
+        assert_eq!(emberfall.tags, vec!["scryer:anime".to_string()]);
+        assert_eq!(emberfall.external_ids.len(), 1);
+        assert_eq!(emberfall.external_ids[0].source, "anidb");
+        assert_eq!(emberfall.external_ids[0].value, "4242");
+        assert_eq!(
+            emberfall
+                .genre_tags
+                .iter()
+                .map(|tag| tag.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Animation"]
+        );
     }
 
     #[tokio::test]

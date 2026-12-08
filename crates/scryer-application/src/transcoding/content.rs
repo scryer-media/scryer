@@ -89,6 +89,46 @@ impl<'a> ContentSignals<'a> {
     }
 }
 
+/// The parts of one title the classification reads, owned, as a narrow
+/// read of many titles returns them. Only genre tags are kept: they are the
+/// only canonical tags the classification reads.
+#[derive(Clone, Debug)]
+pub struct TitleContentSignals {
+    pub title_id: String,
+    pub facet: MediaFacet,
+    pub tags: Vec<String>,
+    pub external_ids: Vec<ExternalId>,
+    /// The title's canonical tags in the genre category.
+    pub genre_tags: Vec<CanonicalMediaTag>,
+}
+
+impl TitleContentSignals {
+    /// The signals of a title already read whole.
+    pub fn of(title: &Title) -> Self {
+        Self {
+            title_id: title.id.clone(),
+            facet: title.facet.clone(),
+            tags: title.tags.clone(),
+            external_ids: title.external_ids.clone(),
+            genre_tags: title
+                .canonical_tags
+                .iter()
+                .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
+                .cloned()
+                .collect(),
+        }
+    }
+
+    pub fn signals(&self) -> ContentSignals<'_> {
+        ContentSignals {
+            facet: self.facet.clone(),
+            tags: &self.tags,
+            external_ids: &self.external_ids,
+            canonical_tags: &self.genre_tags,
+        }
+    }
+}
+
 const ANIME_ID_SOURCES: [&str; 5] = ["anidb", "mal", "myanimelist", "anilist", "jikan"];
 
 fn is_anime_id_source(source: &str) -> bool {
@@ -269,6 +309,24 @@ mod tests {
         assert_eq!(action.content_type, ContentType::Action);
         let drama = classify_with(MediaFacet::Series, &[], &[], &[genre("drama")]);
         assert_eq!(drama.content_type, ContentType::Standard);
+    }
+
+    /// Keeping only genre tags never changes a title's classification.
+    #[test]
+    fn owned_signals_classify_as_the_whole_title_does() {
+        let mut keyword = genre("anime");
+        keyword.key = "canonical:keyword:anime".to_string();
+        keyword.category = "keyword".to_string();
+        let mut title = crate::lifecycle_rules::facts::tests::title(None);
+        title.tags = vec!["family".to_string()];
+        title.external_ids = vec![id("tmdb", "862")];
+        title.canonical_tags = vec![keyword, genre("animation")];
+        let owned = TitleContentSignals::of(&title);
+        assert_eq!(owned.genre_tags.len(), 1);
+        assert_eq!(
+            classify(owned.signals()),
+            classify(ContentSignals::of(&title))
+        );
     }
 
     #[test]
