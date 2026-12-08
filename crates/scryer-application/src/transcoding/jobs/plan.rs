@@ -367,7 +367,7 @@ pub struct PlannedRateCap {
 }
 
 /// The bit depth a pass encodes at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlannedBitDepth {
     /// The source's own depth; nothing is converted.
@@ -568,6 +568,11 @@ impl TranscodePlan {
         self.attachments.saturating_sub(self.covers)
     }
 
+    /// Whether a pass copies the source's attachments into its side stream.
+    fn pass_attachments(&self) -> bool {
+        !self.tracks.is_empty() && self.other_attachments() > 0
+    }
+
     /// Whether the join reads the source's header for the chapters and
     /// attachments: a Matroska source whose pass writes no side stream.
     /// FFmpeg cannot write a side stream with no track to carry them.
@@ -653,40 +658,28 @@ impl TranscodePass {
                 used.push(fields::VIDEO_STREAM);
             }
         }
-        if self.attachments {
+        let streams = StreamDemands::of(
+            self.source_format,
+            &self.tracks,
+            self.attachments,
+            &self.stream_ids,
+        );
+        if streams.attachments {
             used.push(fields::ATTACHMENTS);
         }
-        if self.source_format == PlannedSourceFormat::Mpegts {
+        if streams.probe {
             used.push(fields::PROBE);
         }
-        if !self.stream_ids.is_empty() {
+        if streams.stream_ids {
             used.push(fields::STREAM_ID);
         }
-        let added = self
-            .tracks
-            .iter()
-            .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
-        if added {
+        if streams.added_track {
             used.push(fields::TITLE);
         }
-        if added
-            || self
-                .tracks
-                .iter()
-                .any(|track| track.default_flag().is_some())
-        {
+        if streams.default_flags {
             used.push(fields::DEFAULT);
         }
-        let subtitles = self.tracks.iter().any(|track| {
-            matches!(
-                track,
-                PlannedTrack::Copy {
-                    subtitle: Some(_),
-                    ..
-                }
-            )
-        });
-        if subtitles {
+        if streams.subtitles {
             used.push(fields::SUBTITLE);
         }
         if self.threads.is_some() {
@@ -747,6 +740,116 @@ impl TranscodePass {
         self.fields_used()
             .iter()
             .all(|field| reads_field(check_in, field))
+    }
+}
+
+/// What a pass's streams, apart from its video encode, ask of the executor:
+/// each decides one pass field [`TranscodePass::fields_used`] names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct StreamDemands {
+    /// The source is MPEG-TS, which the executor probes first.
+    pub probe: bool,
+    /// The side stream copies the source's attachments.
+    pub attachments: bool,
+    /// Tracks keep their source stream ids.
+    pub stream_ids: bool,
+    /// A stereo track is added, with a title.
+    pub added_track: bool,
+    /// A track's default flag is set.
+    pub default_flags: bool,
+    /// A subtitle track is copied.
+    pub subtitles: bool,
+}
+
+impl StreamDemands {
+    fn of(
+        source_format: PlannedSourceFormat,
+        tracks: &[PlannedTrack],
+        attachments: bool,
+        stream_ids: &BTreeMap<u32, u32>,
+    ) -> Self {
+        let added_track = tracks
+            .iter()
+            .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
+        Self {
+            probe: source_format == PlannedSourceFormat::Mpegts,
+            attachments,
+            stream_ids: !stream_ids.is_empty(),
+            added_track,
+            default_flags: added_track || tracks.iter().any(|track| track.default_flag().is_some()),
+            subtitles: tracks.iter().any(|track| {
+                matches!(
+                    track,
+                    PlannedTrack::Copy {
+                        subtitle: Some(_),
+                        ..
+                    }
+                )
+            }),
+        }
+    }
+
+    /// What every pass of the plan asks of its streams, whatever executor
+    /// runs it.
+    pub fn of_plan(plan: &TranscodePlan) -> Self {
+        Self::of(
+            plan.source_format,
+            &plan.tracks,
+            plan.pass_attachments(),
+            &plan.stream_ids,
+        )
+    }
+}
+
+/// What [`choose_encoder`] reads of a plan's video: two videos with the
+/// same needs run on the same encoder of every worker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EncoderNeeds {
+    pub pinned_encoder: Option<PlannedEncoder>,
+    pub format: TranscodeVideoFormat,
+    pub hardware: TranscodeHardware,
+    pub film_grain: bool,
+    pub bit_depth: PlannedBitDepth,
+    /// [`deep_depth_needed`].
+    pub deep_depth: Option<u8>,
+    pub odd_size: bool,
+    /// The maximum bit rate, by whether it names its own buffer; `None`
+    /// with no maximum.
+    pub rate_cap_buffer: Option<bool>,
+}
+
+impl EncoderNeeds {
+    pub fn of(video: &PlannedVideo) -> Self {
+        Self {
+            pinned_encoder: video.pinned_encoder,
+            format: video.format,
+            hardware: video.hardware,
+            film_grain: video.film_grain.is_some(),
+            bit_depth: video.bit_depth,
+            deep_depth: deep_depth_needed(video),
+            odd_size: video.odd_size,
+            rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
+        }
+    }
+}
+
+/// Everything of a plan that decides which workers can run it and on which
+/// encoder: what [`choose_encoder`] reads, and what decides the pass fields
+/// a worker must read ([`TranscodePass::read_by`] of [`resolve_on`]). Plans
+/// with the same key have the same capable workers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CapabilityKey {
+    /// `None` for a plan with no video encode.
+    pub video: Option<EncoderNeeds>,
+    pub streams: StreamDemands,
+}
+
+impl CapabilityKey {
+    pub fn of(plan: &TranscodePlan) -> Self {
+        Self {
+            video: plan.video.as_ref().map(EncoderNeeds::of),
+            streams: StreamDemands::of_plan(plan),
+        }
     }
 }
 
@@ -1816,10 +1919,23 @@ pub fn choose_encoder(
     check_in: &WorkerCheckIn,
     depths: Option<&EncoderDepths>,
 ) -> Option<Option<PlannedEncoder>> {
-    let Some(video) = &plan.video else {
+    choose_encoder_for(
+        plan.video.as_ref().map(EncoderNeeds::of).as_ref(),
+        check_in,
+        depths,
+    )
+}
+
+/// [`choose_encoder`] for a video's needs; `None` for no video encode.
+pub fn choose_encoder_for(
+    needs: Option<&EncoderNeeds>,
+    check_in: &WorkerCheckIn,
+    depths: Option<&EncoderDepths>,
+) -> Option<Option<PlannedEncoder>> {
+    let Some(video) = needs else {
         return (!check_in.hardware_only).then_some(None);
     };
-    let deep = deep_depth_needed(video);
+    let deep = video.deep_depth;
     // A hardware encoder's depths are the ones it wrote in the worker's
     // probe, when the worker probes them; its listed depths otherwise.
     let proven = |encoder: PlannedEncoder, depth: u8| {
@@ -1857,10 +1973,10 @@ pub fn choose_encoder(
     }
     let wanted = |encoder: &PlannedEncoder| {
         encoder.format() == video.format
-            && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
+            && (!video.film_grain || *encoder == PlannedEncoder::SvtAv1)
             && video
-                .rate_cap
-                .is_none_or(|cap| encoder.keeps_rate_cap(cap.buffer_kbits.is_some()))
+                .rate_cap_buffer
+                .is_none_or(|buffer| encoder.keeps_rate_cap(buffer))
             && pads(*encoder)
             && worker_offers(check_in, *encoder)
             && depth_fits(*encoder)
@@ -1999,7 +2115,7 @@ fn resolve_with(
         source_format: plan.source_format,
         video,
         tracks: plan.tracks.clone(),
-        attachments: !plan.tracks.is_empty() && plan.other_attachments() > 0,
+        attachments: plan.pass_attachments(),
         covers: choices.carry_covers,
         stream_ids: plan.stream_ids.clone(),
         // The executor's thread setting is added where the pass is given.
@@ -2373,6 +2489,402 @@ mod tests {
         check_in.ffmpeg.encoders = encoders.iter().map(|name| name.to_string()).collect();
         check_in.hardware_encoders_passed = hardware.iter().map(|name| name.to_string()).collect();
         check_in
+    }
+
+    /// A plan around `video` with no tracks, for the capability key tests.
+    fn keyed_plan(video: Option<PlannedVideo>) -> TranscodePlan {
+        TranscodePlan {
+            profile: super::tests_snapshot(),
+            source_format: PlannedSourceFormat::Matroska,
+            video,
+            tracks: Vec::new(),
+            attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
+            variance_boost: false,
+            scryer_ffmpeg: false,
+            content: None,
+            stream_ids: Default::default(),
+            notices: Vec::new(),
+            duration_us: None,
+        }
+    }
+
+    fn keyed_video() -> PlannedVideo {
+        PlannedVideo {
+            stream: 0,
+            format: TranscodeVideoFormat::Hevc,
+            hardware: TranscodeHardware::PreferGpu,
+            pinned_encoder: None,
+            quality: PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::SmallFile,
+            },
+            effort: TranscodeEffort::Normal,
+            preset: None,
+            film_grain: None,
+            key_interval: None,
+            source_bits_per_second: None,
+            source_pixels: None,
+            colour: None,
+            hdr: None,
+            bit_depth: PlannedBitDepth::Source,
+            source_bit_depth: Some(10),
+            odd_size: false,
+            rate_cap: None,
+        }
+    }
+
+    /// Plans that each differ from the base in one field: those the key
+    /// leaves out first, then those it holds. `true` marks a keyed field.
+    fn keyed_variants() -> Vec<(&'static str, bool, TranscodePlan)> {
+        let base = keyed_plan(Some(keyed_video()));
+        let video = |change: &dyn Fn(&mut PlannedVideo)| {
+            let mut video = keyed_video();
+            change(&mut video);
+            keyed_plan(Some(video))
+        };
+        let plan = |change: &dyn Fn(&mut TranscodePlan)| {
+            let mut plan = base.clone();
+            change(&mut plan);
+            plan
+        };
+        let cap = |buffer_kbits| PlannedRateCap {
+            max_kbps: 8_000,
+            buffer_kbits,
+        };
+        vec![
+            ("base", false, base.clone()),
+            ("stream", false, video(&|v| v.stream = 3)),
+            (
+                "key interval",
+                false,
+                video(&|v| v.key_interval = Some(240)),
+            ),
+            (
+                "source rate",
+                false,
+                video(&|v| v.source_bits_per_second = Some(8_000_000)),
+            ),
+            (
+                "source pixels",
+                false,
+                video(&|v| v.source_pixels = Some(1)),
+            ),
+            (
+                "effort",
+                false,
+                video(&|v| v.effort = TranscodeEffort::Slow),
+            ),
+            (
+                "quality",
+                false,
+                video(&|v| v.quality = PlannedQuality::Scale { value: 3 }),
+            ),
+            (
+                "colour",
+                false,
+                video(&|v| v.colour = Some(PlannedColour::default())),
+            ),
+            (
+                "hdr",
+                false,
+                video(&|v| v.hdr = Some(PlannedHdr::default())),
+            ),
+            (
+                "covers",
+                false,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::copy(1)];
+                    p.attachments = 2;
+                    p.covers = 2;
+                    p.covers_convertible = true;
+                }),
+            ),
+            (
+                "track count",
+                false,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::copy(1), PlannedTrack::copy(2)];
+                }),
+            ),
+            ("no video", true, keyed_plan(None)),
+            (
+                "pinned",
+                true,
+                video(&|v| v.pinned_encoder = Some(PlannedEncoder::X265)),
+            ),
+            (
+                "format",
+                true,
+                video(&|v| v.format = TranscodeVideoFormat::Av1),
+            ),
+            (
+                "hardware",
+                true,
+                video(&|v| v.hardware = TranscodeHardware::GpuOnly),
+            ),
+            ("film grain", true, video(&|v| v.film_grain = Some(8))),
+            (
+                "eight bit",
+                true,
+                video(&|v| v.bit_depth = PlannedBitDepth::Eight),
+            ),
+            (
+                "ten bit",
+                true,
+                video(&|v| v.bit_depth = PlannedBitDepth::Ten),
+            ),
+            (
+                "source depth",
+                true,
+                video(&|v| v.source_bit_depth = Some(8)),
+            ),
+            ("odd size", true, video(&|v| v.odd_size = true)),
+            ("rate cap", true, video(&|v| v.rate_cap = Some(cap(None)))),
+            (
+                "rate cap buffer",
+                true,
+                video(&|v| v.rate_cap = Some(cap(Some(12_000)))),
+            ),
+            (
+                "mpeg-ts",
+                true,
+                plan(&|p| p.source_format = PlannedSourceFormat::Mpegts),
+            ),
+            (
+                "attachments",
+                true,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::copy(1)];
+                    p.attachments = 1;
+                }),
+            ),
+            (
+                "stream ids",
+                true,
+                plan(&|p| {
+                    p.stream_ids = [(0, 1)].into_iter().collect();
+                }),
+            ),
+            (
+                "added track",
+                true,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::Opus {
+                        stream: 1,
+                        channels: 2,
+                        bits_per_second: 128_000,
+                        added: true,
+                        default: None,
+                    }];
+                }),
+            ),
+            (
+                "default flag",
+                true,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::Copy {
+                        stream: 1,
+                        subtitle: None,
+                        default: Some(true),
+                    }];
+                }),
+            ),
+            (
+                "subtitle",
+                true,
+                plan(&|p| {
+                    p.tracks = vec![PlannedTrack::Copy {
+                        stream: 1,
+                        subtitle: Some(PlannedSubtitle {
+                            codec: "subrip".into(),
+                            action: PlannedSubtitleAction::Copy,
+                        }),
+                        default: None,
+                    }];
+                }),
+            ),
+        ]
+    }
+
+    /// Check-ins across encoder sets, each reading no pass field, every
+    /// one, or every one but one.
+    fn keyed_check_ins() -> Vec<WorkerCheckIn> {
+        use scryer_transcode_command::fields;
+        let offers: [(&[&str], &[&str]); 6] = [
+            (&["libx265"], &[]),
+            (&["libx265"], &["hevc_vaapi"]),
+            (&[], &["hevc_nvenc"]),
+            (&["libsvtav1"], &["av1_vaapi"]),
+            (&["libsvtav1", "libaom-av1", "libx265"], &[]),
+            (&[], &["hevc_vaapi"]),
+        ];
+        let mut field_sets: Vec<Vec<String>> = vec![
+            Vec::new(),
+            fields::ALL.iter().map(|field| field.to_string()).collect(),
+        ];
+        for left_out in fields::ALL {
+            field_sets.push(
+                fields::ALL
+                    .iter()
+                    .filter(|field| *field != left_out)
+                    .map(|field| field.to_string())
+                    .collect(),
+            );
+        }
+        let mut check_ins = Vec::new();
+        for (software, hardware) in offers {
+            for pass_fields in &field_sets {
+                for hardware_only in [false, true] {
+                    let mut check_in = check_in_offering(software, hardware);
+                    check_in.pass_fields = pass_fields.clone();
+                    check_in.hardware_only = hardware_only;
+                    check_ins.push(check_in);
+                }
+            }
+        }
+        check_ins
+    }
+
+    /// What the dispatch round decides of a plan on a worker: the encoder
+    /// it would run, whether the worker reads every field of that pass, and
+    /// whether it could run it but for the bit depth.
+    fn eligibility(
+        plan: &TranscodePlan,
+        check_in: &WorkerCheckIn,
+        listed: &EncoderDepths,
+    ) -> (
+        Option<(Option<PlannedEncoder>, bool)>,
+        Option<Option<PlannedEncoder>>,
+    ) {
+        let chosen = choose_encoder(plan, check_in, Some(listed)).map(|encoder| {
+            (
+                encoder,
+                resolve_on(plan, encoder, check_in).read_by(check_in),
+            )
+        });
+        (chosen, choose_encoder(plan, check_in, None))
+    }
+
+    #[test]
+    fn a_capability_key_splits_on_each_field_that_decides_workers_and_no_other() {
+        let variants = keyed_variants();
+        let base = CapabilityKey::of(&variants[0].2);
+        for (name, keyed, plan) in &variants {
+            assert_eq!(CapabilityKey::of(plan) != base, *keyed, "{name}");
+        }
+        // Keyed variants differ from each other as well.
+        let keyed: Vec<_> = variants.iter().filter(|(_, keyed, _)| *keyed).collect();
+        for (index, (name, _, plan)) in keyed.iter().enumerate() {
+            for (other, _, other_plan) in &keyed[index + 1..] {
+                assert_ne!(
+                    CapabilityKey::of(plan),
+                    CapabilityKey::of(other_plan),
+                    "{name} / {other}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn plans_with_one_capability_key_have_the_same_capable_workers() {
+        let variants = keyed_variants();
+        let check_ins = keyed_check_ins();
+        let listings = [
+            EncoderDepths::default(),
+            depths(&[
+                ("libx265", &[8, 10]),
+                ("libsvtav1", &[8, 10]),
+                ("libaom-av1", &[8, 10]),
+                ("hevc_vaapi", &[8, 10]),
+                ("hevc_nvenc", &[8, 10]),
+                ("av1_vaapi", &[8, 10]),
+            ]),
+        ];
+        for (name, _, plan) in &variants {
+            for (other, _, other_plan) in &variants {
+                if CapabilityKey::of(plan) != CapabilityKey::of(other_plan) {
+                    continue;
+                }
+                for check_in in &check_ins {
+                    for listed in &listings {
+                        assert_eq!(
+                            eligibility(plan, check_in, listed),
+                            eligibility(other_plan, check_in, listed),
+                            "{name} / {other}: {check_in:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn odd_size_and_a_rate_cap_each_change_which_workers_can_run_a_plan() {
+        use scryer_transcode_command::fields;
+        let variants = keyed_variants();
+        let of = |wanted: &str| {
+            variants
+                .iter()
+                .find(|(name, _, _)| *name == wanted)
+                .map(|(_, _, plan)| plan.clone())
+                .unwrap()
+        };
+        let base = of("base");
+        let all_fields: Vec<String> = fields::ALL.iter().map(|field| field.to_string()).collect();
+        let listed = EncoderDepths::default();
+
+        // x265 runs an odd-sized picture only where the pad is read.
+        let odd = of("odd size");
+        let mut no_pad = check_in_offering(&["libx265"], &[]);
+        no_pad.pass_fields = all_fields
+            .iter()
+            .filter(|field| *field != fields::PAD_EVEN)
+            .cloned()
+            .collect();
+        assert_eq!(
+            eligibility(&base, &no_pad, &listed).0,
+            Some((Some(PlannedEncoder::X265), true))
+        );
+        assert_eq!(eligibility(&odd, &no_pad, &listed).0, None);
+        assert_ne!(CapabilityKey::of(&odd), CapabilityKey::of(&base));
+
+        // VAAPI cannot keep a maximum rate; x265 can, over a buffer.
+        let capped = of("rate cap");
+        let mut vaapi = check_in_offering(&[], &["hevc_vaapi"]);
+        vaapi.pass_fields = all_fields.clone();
+        assert_eq!(
+            eligibility(&base, &vaapi, &listed).0,
+            Some((Some(PlannedEncoder::HevcVaapi), true))
+        );
+        assert_eq!(eligibility(&capped, &vaapi, &listed).0, None);
+        assert_ne!(CapabilityKey::of(&capped), CapabilityKey::of(&base));
+        // SVT-AV1 keeps a cap only without a buffer of its own.
+        let av1 = |cap: Option<PlannedRateCap>| {
+            let mut video = keyed_video();
+            video.format = TranscodeVideoFormat::Av1;
+            video.hardware = TranscodeHardware::CpuOnly;
+            video.rate_cap = cap;
+            keyed_plan(Some(video))
+        };
+        let unbuffered = av1(Some(PlannedRateCap {
+            max_kbps: 8_000,
+            buffer_kbits: None,
+        }));
+        let buffered = av1(Some(PlannedRateCap {
+            max_kbps: 8_000,
+            buffer_kbits: Some(12_000),
+        }));
+        let mut svt = check_in_offering(&["libsvtav1"], &[]);
+        svt.pass_fields = all_fields;
+        assert_eq!(
+            eligibility(&unbuffered, &svt, &listed).0,
+            Some((Some(PlannedEncoder::SvtAv1), true))
+        );
+        assert_eq!(eligibility(&buffered, &svt, &listed).0, None);
+        assert_ne!(CapabilityKey::of(&unbuffered), CapabilityKey::of(&buffered));
     }
 
     fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {

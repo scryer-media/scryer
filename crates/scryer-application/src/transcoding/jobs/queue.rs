@@ -976,35 +976,6 @@ struct Capable {
     lacks_only_fields: bool,
 }
 
-/// The part of a plan that decides which workers can run it. Plans with the
-/// same key have the same capable workers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum CapabilityKey {
-    Copy,
-    Video {
-        pinned_encoder: Option<PlannedEncoder>,
-        format: crate::transcode_profiles::TranscodeVideoFormat,
-        hardware: crate::transcode_profiles::TranscodeHardware,
-        film_grain: bool,
-        eight_bit: bool,
-        deep_depth: Option<u8>,
-    },
-}
-
-fn capability_key(plan: &super::TranscodePlan) -> CapabilityKey {
-    match &plan.video {
-        None => CapabilityKey::Copy,
-        Some(video) => CapabilityKey::Video {
-            pinned_encoder: video.pinned_encoder,
-            format: video.format,
-            hardware: video.hardware,
-            film_grain: video.film_grain.is_some(),
-            eight_bit: video.bit_depth == plan::PlannedBitDepth::Eight,
-            deep_depth: plan::deep_depth_needed(video),
-        },
-    }
-}
-
 /// Delete the job's recorded pieces of runs other than `keep_run`, or all
 /// of them when `keep_run` is `None`. Only the exact paths recorded are
 /// deleted, and only inside `scratch`; the dropped pieces leave the ledger
@@ -2144,7 +2115,7 @@ impl AppUseCase {
             .filter_map(|worker| Some((worker.id.clone(), worker.depths.clone()?)))
             .collect();
         let no_depths = plan::EncoderDepths::default();
-        let mut capable_by_key: HashMap<CapabilityKey, Capable> = HashMap::new();
+        let mut capable_by_key: HashMap<plan::CapabilityKey, Capable> = HashMap::new();
         let mut position = 0u32;
         let mut waiting_before = false;
         let mut index = 0;
@@ -2175,7 +2146,7 @@ impl AppUseCase {
                 continue;
             }
             let capable = capable_by_key
-                .entry(capability_key(&job.plan))
+                .entry(plan::CapabilityKey::of(&job.plan))
                 .or_insert_with(|| {
                     let mut lacks_only_fields = false;
                     let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
@@ -3722,99 +3693,6 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn plans_share_a_capability_key_exactly_when_the_keyed_fields_match() {
-        use crate::transcode_profiles::{
-            TranscodeEffort, TranscodeHardware, TranscodeQualityPreset, TranscodeVideoFormat,
-        };
-        use plan::{PlannedBitDepth, PlannedQuality, PlannedVideo};
-        let video = PlannedVideo {
-            stream: 0,
-            format: TranscodeVideoFormat::Hevc,
-            hardware: TranscodeHardware::GpuOnly,
-            pinned_encoder: None,
-            quality: PlannedQuality::Preset {
-                preset: TranscodeQualityPreset::SmallFile,
-            },
-            effort: TranscodeEffort::Normal,
-            preset: None,
-            film_grain: None,
-            key_interval: None,
-            source_bits_per_second: None,
-            source_pixels: None,
-            colour: None,
-            hdr: None,
-            bit_depth: PlannedBitDepth::Source,
-            source_bit_depth: Some(10),
-            odd_size: false,
-            rate_cap: None,
-        };
-        let key = |video: Option<PlannedVideo>| {
-            capability_key(&super::super::TranscodePlan {
-                profile: plan::tests_snapshot(),
-                source_format: plan::PlannedSourceFormat::Matroska,
-                video,
-                tracks: Vec::new(),
-                attachments: 0,
-                covers: 0,
-                covers_convertible: false,
-                carry_covers: false,
-                videotoolbox_hdr: false,
-                variance_boost: false,
-                scryer_ffmpeg: false,
-                content: None,
-                stream_ids: Default::default(),
-                notices: Vec::new(),
-                duration_us: None,
-            })
-        };
-        assert_eq!(key(None), CapabilityKey::Copy);
-        assert_eq!(
-            key(Some(video.clone())),
-            CapabilityKey::Video {
-                pinned_encoder: None,
-                format: TranscodeVideoFormat::Hevc,
-                hardware: TranscodeHardware::GpuOnly,
-                film_grain: false,
-                eight_bit: false,
-                deep_depth: Some(10),
-            }
-        );
-        // Fields outside the key leave it as it is.
-        let mut other = video.clone();
-        other.stream = 3;
-        other.key_interval = Some(240);
-        other.source_bits_per_second = Some(8_000_000);
-        assert_eq!(key(Some(other)), key(Some(video.clone())));
-        // Each keyed field splits it.
-        let mut split = Vec::new();
-        let mut changed = video.clone();
-        changed.pinned_encoder = Some(PlannedEncoder::X265);
-        split.push(changed);
-        let mut changed = video.clone();
-        changed.format = TranscodeVideoFormat::Av1;
-        split.push(changed);
-        let mut changed = video.clone();
-        changed.hardware = TranscodeHardware::PreferGpu;
-        split.push(changed);
-        let mut changed = video.clone();
-        changed.film_grain = Some(8);
-        split.push(changed);
-        let mut changed = video.clone();
-        changed.bit_depth = PlannedBitDepth::Eight;
-        split.push(changed);
-        let mut changed = video.clone();
-        changed.source_bit_depth = Some(8);
-        split.push(changed);
-        for changed in split {
-            assert_ne!(
-                key(Some(changed.clone())),
-                key(Some(video.clone())),
-                "{changed:?}"
-            );
-        }
-    }
 
     #[test]
     fn progress_is_encoded_time_over_the_source_duration() {
