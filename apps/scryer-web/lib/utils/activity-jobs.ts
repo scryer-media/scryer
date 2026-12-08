@@ -744,6 +744,9 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
   TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
   TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
+  TRANSCODE_JOB_DIED_WITH_SCRYER: "transcoding.job.reason.diedWithScryer",
+  TRANSCODE_JOB_RUN_PANICKED: "transcoding.job.reason.runPanicked",
+  TRANSCODE_JOB_FFMPEG_CRASHED: "transcoding.job.reason.ffmpegCrashed",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };

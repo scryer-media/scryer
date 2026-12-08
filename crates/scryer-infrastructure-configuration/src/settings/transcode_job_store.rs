@@ -398,6 +398,62 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .collect()
     }
 
+    async fn mark_clean_stops(&self, ids: &[String]) -> AppResult<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let ids = ids.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "mark_transcode_clean_stops", move |tx| {
+            let ids = ids.clone();
+            Box::pin(async move {
+                for chunk in ids.chunks(SUBJECT_CHUNK) {
+                    let marks = std::iter::repeat_n("{}", chunk.len())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let mut args = vec![SqlArg::Bool(true)];
+                    args.extend(chunk.iter().map(|id| SqlArg::Text(id.clone())));
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!("UPDATE transcode_jobs SET clean_stop = {{}} WHERE id IN ({marks})"),
+                        &args,
+                    )
+                    .await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn take_clean_stops(&self) -> AppResult<std::collections::HashSet<String>> {
+        let marked = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT id FROM transcode_jobs WHERE state IN {OPEN_STATES} AND clean_stop = {{}}"
+            ),
+            &[SqlArg::Bool(true)],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("id"))
+        .collect::<AppResult<std::collections::HashSet<String>>>()?;
+        if !marked.is_empty() {
+            // Only open jobs are read again; a mark left on a job that ended
+            // is never read.
+            SqlRuntime::execute_write(
+                &self.datastore,
+                "clear_transcode_clean_stops",
+                &format!(
+                    "UPDATE transcode_jobs SET clean_stop = {{}}
+                     WHERE state IN {OPEN_STATES} AND clean_stop = {{}}"
+                ),
+                vec![SqlArg::Bool(false), SqlArg::Bool(true)],
+            )
+            .await?;
+        }
+        Ok(marked)
+    }
+
     async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],

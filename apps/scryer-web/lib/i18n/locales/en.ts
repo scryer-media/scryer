@@ -7266,6 +7266,12 @@ const en: LocaleDictionary = {
     "The quality profile has no keep or delete choice for the original, so the original was left as it was.",
   "transcoding.job.reason.episodeUnlinked":
     "The file is no longer linked to any episode, so its transcode was not placed and the original was left as it was.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer stopped while it was running this transcode itself, so the transcode was not started again.",
+  "transcoding.job.reason.runPanicked":
+    "The transcode stopped on an internal error in Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg crashed during the encode, so the transcode was not tried again. The original was left as it was.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",

@@ -1170,6 +1170,14 @@ ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json TEXT;
 -- record is written, and read into the record only when its run matches.
 ALTER TABLE transcode_jobs ADD COLUMN record_report_json TEXT;
 
+-- section: transcode_job_clean_stop
+
+-- Set by a clean shutdown on each job Scryer was running part of itself
+-- (a pass of its own ffmpeg, the join or the placement), and cleared when
+-- the queue is next read. A job found mid-way through such a part with no
+-- mark was stopped by Scryer dying, so it fails instead of starting again.
+ALTER TABLE transcode_jobs ADD COLUMN clean_stop INTEGER NOT NULL DEFAULT 0;
+
 -- section: media_file_source_transcode_records
 
 -- The placed transcode's copy of its job's record. It goes with the source

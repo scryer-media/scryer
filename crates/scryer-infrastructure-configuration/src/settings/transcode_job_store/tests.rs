@@ -20,6 +20,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_job_failure"),
         crate::release_migration::section("transcode_job_rule_choice"),
         crate::release_migration::section("transcode_job_records"),
+        crate::release_migration::section("transcode_job_clean_stop"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -615,6 +616,47 @@ async fn run_ids_of_many_jobs_are_set_in_one_write() {
         assert_eq!(read.job_run_id, Some(format!("new-run-{index}")));
     }
     assert!(store.get("job-gone").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn clean_stop_marks_survive_job_updates_and_are_taken_once() {
+    let (store, _pool) = store().await;
+    // More than one statement's worth of marks.
+    let count = 501u32;
+    for index in 0..count {
+        store
+            .insert_if_none_open(&job(
+                &format!("job-{index:04}"),
+                &format!("file-{index}"),
+                0,
+            ))
+            .await
+            .unwrap();
+    }
+    let mut ended = job("job-ended", "file-ended", 0);
+    store.insert_if_none_open(&ended).await.unwrap();
+    assert!(store.take_clean_stops().await.unwrap().is_empty());
+
+    let mut marked: Vec<String> = (0..count).map(|index| format!("job-{index:04}")).collect();
+    marked.push("job-ended".to_string());
+    marked.push("job-gone".to_string());
+    store.mark_clean_stops(&marked).await.unwrap();
+    store.mark_clean_stops(&[]).await.unwrap();
+    // A job update leaves the mark.
+    let mut running = store.get("job-0000").await.unwrap().unwrap();
+    running.state = TranscodeJobState::Running;
+    store.update(&running, None).await.unwrap();
+    ended.state = TranscodeJobState::Failed;
+    store.update(&ended, None).await.unwrap();
+
+    let taken = store.take_clean_stops().await.unwrap();
+    assert_eq!(taken.len(), count as usize, "every open marked job, no ended one");
+    assert!(taken.contains("job-0000") && taken.contains("job-0500"));
+    assert!(!taken.contains("job-ended"));
+    assert!(
+        store.take_clean_stops().await.unwrap().is_empty(),
+        "the marks were cleared"
+    );
 }
 
 #[tokio::test]

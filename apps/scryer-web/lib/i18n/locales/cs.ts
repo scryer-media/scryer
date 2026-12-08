@@ -4524,6 +4524,12 @@ const cs: LocaleDictionary = {
     "Profil kvality nemá pro originál zvolené ponechání ani smazání, proto originál zůstal beze změny.",
   "transcoding.job.reason.episodeUnlinked":
     "Soubor už není propojen s žádnou epizodou, proto překódování nebylo umístěno a originál zůstal beze změny.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer se zastavil, zatímco toto překódování sám prováděl, proto nebylo spuštěno znovu.",
+  "transcoding.job.reason.runPanicked":
+    "Překódování se zastavilo kvůli vnitřní chybě Scryeru.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg během kódování spadl, proto se překódování nezkoušelo znovu. Originál zůstal beze změny.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",

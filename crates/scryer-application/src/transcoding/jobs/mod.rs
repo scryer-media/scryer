@@ -29,7 +29,7 @@ mod queue;
 pub mod read_progress;
 pub mod refusal;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -46,6 +46,7 @@ pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
+pub(crate) use queue::panic_text;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
@@ -532,6 +533,14 @@ pub trait TranscodeJobRepository: Send + Sync {
     ) -> AppResult<Vec<WaitingTranscodeJob>>;
     /// The run ids of the jobs that have not ended and have a run.
     async fn open_job_run_ids(&self) -> AppResult<Vec<String>>;
+    /// Mark the listed jobs as stopped by a clean shutdown while Scryer ran
+    /// part of them itself, in one write. Job updates leave the mark as it
+    /// is.
+    async fn mark_clean_stops(&self, ids: &[String]) -> AppResult<()>;
+    /// The jobs that have not ended and carry a clean shutdown's mark, with
+    /// every mark cleared. One read, and one write only when a job is
+    /// marked.
+    async fn take_clean_stops(&self) -> AppResult<HashSet<String>>;
     /// Delete placed, failed, refused and cancelled jobs that ended before
     /// `before`.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
@@ -718,6 +727,8 @@ impl TranscodeAssembler for UnavailableTranscodeAssembler {
 pub struct InMemoryTranscodeJobRepository {
     jobs: Mutex<HashMap<String, TranscodeJob>>,
     records: Mutex<HashMap<String, KeptRecord>>,
+    /// The jobs a clean shutdown marked.
+    clean_stops: Mutex<HashSet<String>>,
 }
 
 /// A record held in memory with what its run kept beside it.
@@ -857,6 +868,25 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .values()
             .filter(|job| job.state.is_open())
             .filter_map(|job| job.job_run_id.clone())
+            .collect())
+    }
+
+    async fn mark_clean_stops(&self, ids: &[String]) -> AppResult<()> {
+        let jobs = self.jobs.lock().await;
+        self.clean_stops.lock().await.extend(
+            ids.iter()
+                .filter(|id| jobs.contains_key(id.as_str()))
+                .cloned(),
+        );
+        Ok(())
+    }
+
+    async fn take_clean_stops(&self) -> AppResult<HashSet<String>> {
+        let jobs = self.jobs.lock().await;
+        let marked = std::mem::take(&mut *self.clean_stops.lock().await);
+        Ok(marked
+            .into_iter()
+            .filter(|id| jobs.get(id).is_some_and(|job| job.state.is_open()))
             .collect())
     }
 

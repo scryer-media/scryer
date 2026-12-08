@@ -7683,6 +7683,12 @@ const ja: LocaleDictionary = {
     "品質プロファイルで元のファイルを残すか削除するかが選ばれていないため、元のファイルはそのままです。",
   "transcoding.job.reason.episodeUnlinked":
     "ファイルがどのエピソードにもリンクされていないため、トランスコードは配置されず、元のファイルはそのままです。",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer がこのトランスコードを自身で実行中に停止したため、トランスコードは再開されませんでした。",
+  "transcoding.job.reason.runPanicked":
+    "Scryer の内部エラーによりトランスコードが停止しました。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "エンコード中に ffmpeg がクラッシュしたため、トランスコードは再試行されず、元のファイルはそのままです。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",

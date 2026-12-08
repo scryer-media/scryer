@@ -7185,6 +7185,12 @@ const zh_CN: LocaleDictionary = {
     "质量配置文件未选择保留还是删除原文件，因此原文件保持不变。",
   "transcoding.job.reason.episodeUnlinked":
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
+  "transcoding.job.reason.runPanicked":
+    "转码因 Scryer 内部错误而停止。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",

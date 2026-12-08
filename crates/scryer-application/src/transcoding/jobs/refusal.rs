@@ -114,6 +114,17 @@ pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
 /// The episode job's file is no longer linked to any episode, so its
 /// transcode was not placed; the original was left as it was.
 pub const EPISODE_UNLINKED: &str = "TRANSCODE_JOB_EPISODE_UNLINKED";
+/// Scryer stopped without shutting down while it ran part of the job
+/// itself, so that part may be what stopped it; the job is not started
+/// again. The `phase` fact names the part.
+pub const DIED_WITH_SCRYER: &str = "TRANSCODE_JOB_DIED_WITH_SCRYER";
+/// A part of the job Scryer runs itself panicked; the `phase` fact names
+/// the part. The job is not started again.
+pub const RUN_PANICKED: &str = "TRANSCODE_JOB_RUN_PANICKED";
+/// Scryer's own ffmpeg was ended by a signal or crashed instead of exiting;
+/// the `signal` fact holds the signal on Unix, and `exitCode` the crash
+/// status on Windows. The job is not started again.
+pub const FFMPEG_CRASHED: &str = "TRANSCODE_JOB_FFMPEG_CRASHED";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -160,6 +171,9 @@ pub const ALL: &[&str] = &[
     DESTINATION_TAKEN,
     ORIGINAL_NOT_CHOSEN,
     EPISODE_UNLINKED,
+    DIED_WITH_SCRYER,
+    RUN_PANICKED,
+    FFMPEG_CRASHED,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -221,6 +235,18 @@ pub const ORIGINAL_KEPT: &str = "KEPT";
 /// through the recycle bin when it is on.
 pub const ORIGINAL_REMOVED: &str = "REMOVED";
 
+/// The part of a job Scryer runs itself that panicked or was running when
+/// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
+pub const PHASE_FACT: &str = "phase";
+/// [`PHASE_FACT`]: a pass of Scryer's own ffmpeg.
+pub const PHASE_PASS: &str = "PASS";
+/// [`PHASE_FACT`]: the join of the job's pieces.
+pub const PHASE_JOIN: &str = "JOIN";
+/// [`PHASE_FACT`]: the verification and placement of the joined file.
+pub const PHASE_PLACEMENT: &str = "PLACEMENT";
+/// The signal that ended ffmpeg, by its number.
+pub const SIGNAL_FACT: &str = "signal";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
@@ -247,6 +273,8 @@ pub const ALL_FACTS: &[&str] = &[
     DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,
     ORIGINAL_FACT,
+    PHASE_FACT,
+    SIGNAL_FACT,
 ];
 
 #[cfg(test)]
