@@ -24,11 +24,13 @@ use scryer_application::overlays::{
     ItemArtworkState, ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan,
     ItemBadgeSource, ItemBadgeTarget, ItemBadges, LogoChoice, OverlayCountdown, OverlayMediaFacts,
     OverlayPass, PageDeletionDates, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionMemberSummary, PlexCollectionTitle, PosterOverlayDeletionDates,
-    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PlexCollectionMemberSummary, PlexCollectionTitle, PlexMaintenanceWindow, PlexMovieVersion,
+    PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates, PosterOverlayInputs,
+    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate,
+    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayRepository,
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    pushed_bytes_digest, reasons, source_digest,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -61,6 +63,7 @@ const TITLE: &str = "title-1";
 const LIBRARY: &str = "library-1";
 const JELLYFIN: &str = "jellyfin-1";
 const SILO: &str = "silo-1";
+const PLEX: &str = "plex-1";
 
 struct NoFetch;
 
@@ -139,7 +142,11 @@ async fn seed(datastore: &StoreDatastore, titles: &[&str]) {
 fn connection(id: &str) -> MediaServerConnection {
     MediaServerConnection {
         id: id.into(),
-        provider: MediaServerProvider::Jellyfin,
+        provider: if id == PLEX {
+            MediaServerProvider::Plex
+        } else {
+            MediaServerProvider::Jellyfin
+        },
         display_name: id.into(),
         base_url: format!("http://{id}.local:8096"),
         external_url: None,
@@ -166,9 +173,10 @@ async fn insert_connection(datastore: &StoreDatastore, id: &str) {
     exec(
         datastore,
         "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
-         VALUES ({}, 'jellyfin', {}, {}, {}, {})",
+         VALUES ({}, {}, {}, {}, {}, {})",
         vec![
             SqlArg::Text(id.into()),
+            SqlArg::Text(if id == PLEX { "plex" } else { "jellyfin" }.into()),
             SqlArg::Text(id.into()),
             SqlArg::Text(format!("http://{id}.local:8096")),
             SqlArg::Timestamp(now),
@@ -444,6 +452,155 @@ impl PosterOverlayJellyfinClient for FakeServer {
     }
 }
 
+/// One Plex season or episode item: its image, a thumb path that changes
+/// whenever the image does, and whether the field is locked.
+#[derive(Clone, Default)]
+struct FakePlexImage {
+    bytes: Vec<u8>,
+    version: u32,
+    locked: bool,
+}
+
+/// Plex season and episode images held in memory.
+#[derive(Default)]
+struct FakePlex {
+    items: Mutex<HashMap<String, FakePlexImage>>,
+    uploads: AtomicUsize,
+    /// Unlocking a field fails; locking still works.
+    unlock_fails: AtomicBool,
+    /// Unlock calls made, failed ones included.
+    unlock_calls: AtomicUsize,
+}
+
+impl FakePlex {
+    fn show(&self, rating_key: &str, bytes: Vec<u8>) {
+        let mut items = self.items.lock().unwrap();
+        let item = items.entry(rating_key.into()).or_default();
+        item.bytes = bytes;
+        item.version += 1;
+    }
+
+    fn shown(&self, rating_key: &str) -> FakePlexImage {
+        self.items.lock().unwrap()[rating_key].clone()
+    }
+
+    fn item_of(rating_key: &str, image: &FakePlexImage) -> PlexPosterItem {
+        PlexPosterItem {
+            rating_key: rating_key.into(),
+            item_type: "season".into(),
+            section_id: "1".into(),
+            thumb: Some(format!(
+                "/library/metadata/{rating_key}/thumb/{}",
+                image.version
+            )),
+            thumb_locked: image.locked,
+        }
+    }
+}
+
+#[async_trait]
+impl PosterOverlayPlexClient for FakePlex {
+    async fn item(
+        &self,
+        _connection: &MediaServerConnection,
+        rating_key: &str,
+    ) -> AppResult<Option<PlexPosterItem>> {
+        let items = self.items.lock().unwrap();
+        Ok(items
+            .get(rating_key)
+            .map(|image| Self::item_of(rating_key, image)))
+    }
+
+    async fn find_movie_versions(
+        &self,
+        _connection: &MediaServerConnection,
+        _title: &str,
+        _tmdb_id: &str,
+    ) -> AppResult<Vec<PlexMovieVersion>> {
+        Ok(Vec::new())
+    }
+
+    async fn current_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        _item: &PlexPosterItem,
+    ) -> AppResult<Option<Vec<u8>>> {
+        panic!("no title poster is read in these tests");
+    }
+
+    async fn upload_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        _item: &PlexPosterItem,
+        _image: Vec<u8>,
+    ) -> AppResult<PlexPosterUpload> {
+        panic!("no title poster is pushed in these tests");
+    }
+
+    async fn read_item_artwork(
+        &self,
+        _connection: &MediaServerConnection,
+        _kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+    ) -> AppResult<ItemArtworkRead> {
+        let items = self.items.lock().unwrap();
+        Ok(match items.get(&item.rating_key) {
+            Some(image) => ItemArtworkRead::Found(ItemArtwork {
+                bytes: image.bytes.clone(),
+                tag: Self::item_of(&item.rating_key, image).thumb,
+            }),
+            None => ItemArtworkRead::Missing,
+        })
+    }
+
+    async fn upload_item_artwork(
+        &self,
+        _connection: &MediaServerConnection,
+        _kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+        image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        self.uploads.fetch_add(1, Ordering::SeqCst);
+        let mut items = self.items.lock().unwrap();
+        let Some(shown) = items.get_mut(&item.rating_key) else {
+            return Ok(ItemArtworkUpload::NotFound);
+        };
+        shown.bytes = image;
+        shown.version += 1;
+        Ok(ItemArtworkUpload::Stored {
+            tag: Self::item_of(&item.rating_key, shown).thumb,
+            locked: shown.locked,
+        })
+    }
+
+    async fn maintenance_window(
+        &self,
+        _connection: &MediaServerConnection,
+    ) -> AppResult<Option<PlexMaintenanceWindow>> {
+        Ok(None)
+    }
+
+    async fn set_poster_locked(
+        &self,
+        _connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        locked: bool,
+    ) -> AppResult<()> {
+        if !locked {
+            self.unlock_calls.fetch_add(1, Ordering::SeqCst);
+            if self.unlock_fails.load(Ordering::SeqCst) {
+                return Err(AppError::Repository(
+                    "Plex could not unlock the image".into(),
+                ));
+            }
+        }
+        if let Some(shown) = self.items.lock().unwrap().get_mut(&item.rating_key) {
+            shown.locked = locked;
+        }
+        Ok(())
+    }
+}
+
 /// Season and episode dates as the test sets them, recording every read.
 #[derive(Default)]
 struct ScriptedItems {
@@ -543,6 +700,11 @@ struct CountingStore {
     inner: Arc<PosterOverlayStore>,
     item_reads: Mutex<Vec<Vec<String>>>,
     item_saves: AtomicUsize,
+    /// Season and episode record writes asked for, failed ones included.
+    item_writes: AtomicUsize,
+    /// Writes, counted from 0, that commit nothing, as when the
+    /// transaction fails or Scryer stops before it.
+    failing_item_writes: Mutex<HashSet<usize>>,
 }
 
 #[async_trait]
@@ -695,6 +857,12 @@ impl PosterOverlayRepository for CountingStore {
         saved: &[ItemArtworkState],
         deleted: &[(String, ItemArtworkKind, String)],
     ) -> AppResult<()> {
+        let write = self.item_writes.fetch_add(1, Ordering::SeqCst);
+        if self.failing_item_writes.lock().unwrap().contains(&write) {
+            return Err(AppError::Repository(
+                "the season and episode records were not written".into(),
+            ));
+        }
         self.item_saves.fetch_add(saved.len(), Ordering::SeqCst);
         self.inner.write_item_states(saved, deleted).await
     }
@@ -964,6 +1132,7 @@ struct Harness {
     counting: Arc<CountingStore>,
     overlays: AppPosterOverlayServices,
     server: Arc<FakeServer>,
+    plex: Arc<FakePlex>,
     source: Arc<ScriptedItems>,
 }
 
@@ -978,24 +1147,27 @@ impl Harness {
         seed(&datastore, titles).await;
         insert_connection(&datastore, JELLYFIN).await;
         insert_connection(&datastore, SILO).await;
+        insert_connection(&datastore, PLEX).await;
         let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
         let counting = Arc::new(CountingStore {
             inner: store.clone(),
             item_reads: Mutex::default(),
             item_saves: AtomicUsize::default(),
+            item_writes: AtomicUsize::default(),
+            failing_item_writes: Mutex::default(),
         });
         let server = Arc::new(FakeServer::new(&data_dir));
+        let plex = Arc::new(FakePlex::default());
+        let connections = Arc::new(Connections(
+            vec![connection(JELLYFIN), connection(SILO), connection(PLEX)],
+            Vec::new(),
+        ));
         let overlays = AppPosterOverlayServices::new(
             counting.clone(),
             Arc::new(OverlayEngine::new(&data_dir, Arc::new(NoFetch)).unwrap()),
         )
-        .with_jellyfin(
-            Arc::new(Connections(
-                vec![connection(JELLYFIN), connection(SILO)],
-                Vec::new(),
-            )),
-            server.clone(),
-        );
+        .with_jellyfin(connections.clone(), server.clone())
+        .with_plex(connections, plex.clone());
         store
             .set_library_config(&library_switches(LIBRARY, true, false))
             .await
@@ -1007,6 +1179,7 @@ impl Harness {
             counting,
             overlays,
             server,
+            plex,
             source: Arc::new(ScriptedItems::default()),
         };
         harness.set_push(JELLYFIN, true).await;
@@ -1050,6 +1223,18 @@ impl Harness {
         );
         rows
     }
+
+    /// The `from_now`th season and episode record write from now, counted
+    /// from 0, commits nothing.
+    fn fail_item_write(&self, from_now: usize) {
+        let write = self.counting.item_writes.load(Ordering::SeqCst) + from_now;
+        self.counting
+            .failing_item_writes
+            .lock()
+            .unwrap()
+            .insert(write);
+    }
+
 
     async fn row(&self, entity_id: &str) -> Option<ItemArtworkState> {
         self.rows()
@@ -1273,23 +1458,23 @@ async fn an_item_failing_the_same_way_is_written_once() {
     assert_eq!(saved(), 1);
     assert_eq!(h.row("episode-1").await.unwrap(), first);
 
-    // Failing another way: the capture is written now, the upload is
-    // refused. Written once.
+    // Failing another way: the capture is written now, before the upload,
+    // and the refused upload once after it.
     std::fs::remove_file(blocked.join("episode")).unwrap();
     h.server.fail_uploads.store(true, Ordering::SeqCst);
     assert_eq!(h.run(&[TITLE]).await.failed, 1);
-    assert_eq!(saved(), 2);
+    assert_eq!(saved(), 3);
     let second = h.row("episode-1").await.unwrap();
     assert_ne!(second.last_error, first.last_error);
     assert!(second.last_error.is_some() && second.has_original());
     assert_eq!(h.run(&[TITLE]).await.failed, 1);
-    assert_eq!(saved(), 2);
+    assert_eq!(saved(), 3);
     assert_eq!(h.row("episode-1").await.unwrap(), second);
 
     // Recovered: badged, and written once.
     h.server.fail_uploads.store(false, Ordering::SeqCst);
     assert_eq!(h.run(&[TITLE]).await.badged, 1);
-    assert_eq!(saved(), 3);
+    assert_eq!(saved(), 4);
     assert!(h.row("episode-1").await.unwrap().last_error.is_none());
 }
 
@@ -1333,6 +1518,101 @@ async fn a_lost_date_restores_the_original_and_a_failed_restore_keeps_everything
     // Season 1 is untouched.
     assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
     assert_eq!(h.original("season", "season-1"), Some(first));
+}
+
+#[tokio::test]
+async fn a_stop_after_the_uploads_leaves_a_row_that_restores_the_original() {
+    let h = Harness::new(&[TITLE]).await;
+    let theirs = season_art(40);
+    h.server.show("jf-season-1", Some(theirs.clone()));
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Season,
+        "season-1",
+        3,
+    )]));
+
+    // The page's last write commits nothing, as when Scryer stops after the
+    // upload went out.
+    h.fail_item_write(1);
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!((counts.badged, counts.failed), (1, 1), "{counts:?}");
+    let shown = h.server.shown("jf-season-1").unwrap();
+    assert!(has_marker(&shown));
+    assert_eq!(h.server.uncaptured_uploads.load(Ordering::SeqCst), 0);
+    // The capture was recorded before the upload, with the bytes sent.
+    let row = h.row("season-1").await.unwrap();
+    assert!(row.has_original() && !row.is_badged() && row.last_error.is_none());
+    assert_eq!(row.original_digest, Some(source_digest(&theirs)));
+    assert_eq!(row.pushed_bytes_digest, Some(pushed_bytes_digest(&shown)));
+    assert_eq!(h.original("season", "season-1"), Some(theirs.clone()));
+
+    // The next pass knows the badge as Scryer's and draws it again from the
+    // kept original: the same image, uploaded once, and nothing recaptured.
+    let uploads = h.server.calls().2;
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!(
+        (counts.badged, counts.skipped, counts.failed),
+        (1, 0, 0),
+        "{counts:?}"
+    );
+    assert_eq!(h.server.calls().2, uploads + 1);
+    assert_eq!(h.server.shown("jf-season-1"), Some(shown));
+    assert_eq!(h.original("season", "season-1"), Some(theirs.clone()));
+    let row = h.row("season-1").await.unwrap();
+    assert!(row.has_original() && row.is_badged());
+
+    // The date goes: the original is put back, then the row and the file go.
+    h.source.set(ItemBadgePlan::default());
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!(counts.restored, 1, "{counts:?}");
+    assert_eq!(h.server.shown("jf-season-1"), Some(theirs));
+    assert!(h.row("season-1").await.is_none());
+    assert!(h.original("season", "season-1").is_none());
+}
+
+#[tokio::test]
+async fn a_capture_that_cannot_be_recorded_uploads_nothing_of_the_page() {
+    let h = Harness::new(&[TITLE]).await;
+    let first = season_art(40);
+    let second = season_art(80);
+    h.server.show("jf-season-1", Some(first.clone()));
+    h.server.show("jf-season-2", Some(second.clone()));
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Season,
+        "season-2",
+        3,
+    )]));
+    assert_eq!(h.run(&[TITLE]).await.badged, 1);
+    let badged = h.server.shown("jf-season-2").unwrap();
+
+    // Season 1 is captured and season 2 is due a redraw, but the capture's
+    // row cannot be written: neither is uploaded.
+    h.source.set(plan(vec![
+        target(TITLE, ItemArtworkKind::Season, "season-1", 2),
+        target(TITLE, ItemArtworkKind::Season, "season-2", 2),
+    ]));
+    h.fail_item_write(0);
+    let uploads = h.server.calls().2;
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!((counts.badged, counts.failed), (0, 2), "{counts:?}");
+    assert_eq!(h.server.calls().2, uploads);
+    assert_eq!(h.server.shown("jf-season-1"), Some(first.clone()));
+    assert_eq!(h.server.shown("jf-season-2"), Some(badged));
+    // The page's last write records the capture, its failure, and that no
+    // bytes were sent.
+    let row = h.row("season-1").await.unwrap();
+    assert!(row.has_original() && row.last_error.is_some());
+    assert!(row.pushed_bytes_digest.is_none() && !row.is_badged());
+    assert_eq!(h.original("season", "season-1"), Some(first.clone()));
+
+    // The next pass badges both, season 1 from the copy kept.
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!((counts.badged, counts.failed), (2, 0), "{counts:?}");
+    assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
+    assert_eq!(h.original("season", "season-1"), Some(first));
+    assert!(h.row("season-1").await.unwrap().is_badged());
 }
 
 #[tokio::test]
