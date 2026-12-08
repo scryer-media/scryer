@@ -2840,48 +2840,35 @@ impl AppUseCase {
             view.worker.check_in.as_ref(),
         );
         // The first start makes the job a run, which it stays until it ends:
-        // a job that went back to the queue keeps the run it has.
-        let first_run = if state.runs.contains_key(&job_id) {
-            None
-        } else {
-            match self
-                .register_job_runs(vec![self.transcode_run_registration(&job)])
-                .await
-            {
-                Ok(mut handles) => handles.pop(),
+        // a job that went back to the queue keeps the run it has. The run's
+        // id is chosen here and stored with the job, and the run is
+        // registered only once that write has landed, so a start that did
+        // not happen leaves no run behind.
+        let was_waiting = !state.runs.contains_key(&job_id);
+        let first_run = was_waiting.then(|| scryer_domain::Id::new().0);
+        if let Some(run_id) = &first_run {
+            job.job_run_id = Some(run_id.clone());
+        }
+        let registration = first_run
+            .as_ref()
+            .map(|run_id| self.transcode_run_registration(&job).run_id(run_id.clone()));
+        self.store_transcode_job_with_record(state, job, Some(&record))
+            .await?;
+        self.transcode_queue().waiting_for().remove(&job_id);
+        if let Some(registration) = registration {
+            match self.register_job_runs(vec![registration]).await {
+                Ok(mut handles) => {
+                    if let Some(run) = handles.pop() {
+                        state.runs.insert(job_id.clone(), run);
+                    }
+                }
                 Err(error) => {
                     // The job runs; only its activity is missing.
                     warn!(job_id = %job_id, error = %error, "could not register a transcode job's run");
-                    None
                 }
             }
-        };
-        job.job_run_id = first_run
-            .as_ref()
-            .map(|run| run.id().to_string())
-            .or(job.job_run_id);
-        self.transcode_queue().waiting_for().remove(&job_id);
-        let was_waiting = !state.runs.contains_key(&job_id);
-        if let Some(run) = first_run {
-            state.runs.insert(job_id.clone(), run);
         }
-        let stored = self
-            .store_transcode_job_with_record(state, job, Some(&record))
-            .await;
-        if let Err(error) = stored {
-            // The run began with a start that did not happen.
-            if was_waiting && let Some(run) = state.runs.remove(&job_id) {
-                let _ = run
-                    .finish(JobRunOutcome::Failed {
-                        error_text: "the transcode job could not be started".to_string(),
-                    })
-                    .await;
-            }
-            return Err(error);
-        }
-        if was_waiting {
-            self.transcode_queue().note_waiting_changed();
-        }
+        // The store said the waiting jobs changed as the job left them.
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
         if !was_waiting {

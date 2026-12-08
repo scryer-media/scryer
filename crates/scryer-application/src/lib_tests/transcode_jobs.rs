@@ -1097,6 +1097,38 @@ async fn a_failed_queue_load_leaves_nothing_and_the_next_one_starts_clean() {
     }
 }
 
+/// A first start whose job write fails leaves no run behind, and the job
+/// still waits; the next start gives it its run.
+#[tokio::test]
+async fn a_first_start_whose_job_write_fails_leaves_no_run() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+
+    f.jobs.fail_update.store(true, AtomicOrdering::SeqCst);
+    let _ = f.app.transcode_dispatch_pass().await;
+    assert!(f.transcode_runs().await.is_empty(), "no run row");
+    let stored = f.jobs.get(&job.id).await.unwrap().unwrap();
+    assert_eq!(stored.state, TranscodeJobState::Queued);
+    assert_eq!(stored.job_run_id, None);
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(f.app.transcode_queue_order().await, vec![job.id.clone()]);
+
+    f.jobs.fail_update.store(false, AtomicOrdering::SeqCst);
+    f.pass().await;
+    let started = f.job(&job.id).await;
+    assert_eq!(started.state, TranscodeJobState::Running);
+    let runs = f.transcode_runs().await;
+    assert_eq!(runs.len(), 1);
+    assert_eq!(started.job_run_id.as_deref(), Some(runs[0].id.as_str()));
+    assert_eq!(
+        f.jobs.get(&job.id).await.unwrap().unwrap().job_run_id,
+        started.job_run_id,
+        "the stored job names its run"
+    );
+}
+
 #[tokio::test]
 async fn the_waiting_page_pages_and_honours_its_maximum() {
     let f = fixture();
