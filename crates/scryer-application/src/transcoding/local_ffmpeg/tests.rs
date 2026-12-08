@@ -354,7 +354,10 @@ mod scripts {
             assert_eq!(piece.segment, segment);
             assert_eq!(piece.run, 1);
             assert_eq!(piece.size, bytes.len() as u64);
-            assert_eq!(piece.crc, crc64(bytes));
+            // The side stream's CRC is taken as it streams in; a segment
+            // ffmpeg wrote into the job's folder is not read again for one.
+            let crc = segment.is_none().then(|| crc64(bytes));
+            assert_eq!(piece.crc, crc);
             assert_eq!(std::fs::read(&piece.path).expect("piece"), bytes);
             assert_eq!(
                 Path::new(&piece.path).parent(),

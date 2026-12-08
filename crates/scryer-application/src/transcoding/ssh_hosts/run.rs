@@ -781,10 +781,15 @@ pub async fn run_ssh_pass(
     let mut attachments = None;
     if outcome == TranscodePassOutcome::Done && command.stdout {
         match pieces
-            .commit(&side_part, None, report.side.bytes, report.side.crc64, sink)
+            .commit(
+                &side_part,
+                None,
+                Some((report.side.bytes, report.side.crc64)),
+                sink,
+            )
             .await
         {
-            Ok(()) => attachments = report.side.attachments,
+            Ok(_) => attachments = report.side.attachments,
             Err(why) => {
                 outcome = TranscodePassOutcome::Failed;
                 code = PassEnd::PassUploadFailed.code().to_string();
@@ -964,31 +969,41 @@ impl Pieces {
 
     /// Check a written part file's size, sync it, rename it to its piece
     /// name and record it. A piece the job does not take is deleted.
+    ///
+    /// `sent` is the size and CRC64-NVMe the bytes had as they arrived, when
+    /// they crossed a stream Scryer read; the piece must hold that many
+    /// bytes. A piece Scryer's own ffmpeg wrote into the job's folder has
+    /// none, and its size is what the file holds. Returns the size kept.
     pub(crate) async fn commit(
         &self,
         part: &Path,
         segment: Option<u32>,
-        size: u64,
-        crc: u64,
+        sent: Option<(u64, u64)>,
         sink: &dyn SshPassSink,
-    ) -> Result<(), String> {
+    ) -> Result<u64, String> {
         let checked = async {
             let disk = Disk::process();
             let file = disk.open(part, Open::write_existing()).await?;
             let len = file.metadata().await?.len();
-            if len != size {
+            if let Some((size, _)) = sent
+                && len != size
+            {
                 return Err(io::Error::other(format!(
                     "the piece holds {len} bytes, not {size}"
                 )));
             }
             // A piece is kept only when the disk confirms it is stored.
-            disk.finish(part, file).await?.required()
+            disk.finish(part, file).await?.required()?;
+            Ok(len)
         }
         .await;
-        if let Err(error) = checked {
-            self.discard(part).await;
-            return Err(error.to_string());
-        }
+        let size = match checked {
+            Ok(len) => len,
+            Err(error) => {
+                self.discard(part).await;
+                return Err(error.to_string());
+            }
+        };
         let piece_path = part.with_extension("mkv");
         // The piece name is this run's own: a piece an earlier attempt left
         // under it is replaced.
@@ -1001,10 +1016,10 @@ impl Pieces {
             segment,
             path: piece_path.to_string_lossy().into_owned(),
             size,
-            crc,
+            crc: sent.map(|(_, crc)| crc),
         };
         if sink.record_piece(piece).await {
-            Ok(())
+            Ok(size)
         } else {
             self.discard(&piece_path).await;
             Err("the job no longer takes this run's pieces".to_string())
@@ -1171,7 +1186,12 @@ impl SegmentPuller<'_> {
             }
         };
         self.pieces
-            .commit(&part, Some(index), pulled.bytes, pulled.crc64, self.sink)
+            .commit(
+                &part,
+                Some(index),
+                Some((pulled.bytes, pulled.crc64)),
+                self.sink,
+            )
             .await
             .map_err(PullFailure::Piece)?;
         self.watch

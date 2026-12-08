@@ -187,8 +187,9 @@
 //!
 //! # Digests and verification
 //!
-//! While copying, the join computes a [`TrackDigest`] for every output
-//! track ([`TrackReport::digest`]). [`SourceTap`] computes the same for
+//! While copying, [`join`] computes a [`TrackDigest`] for every output
+//! track ([`TrackReport::digest`]); [`join_without_digests`] writes the
+//! same output without them. [`SourceTap`] computes the same for
 //! chosen tracks of the source from the bytes a caller already serves, fed
 //! in file order: Matroska as the join reads it, MP4 and QuickTime as
 //! FFmpeg's stream copy writes them into Matroska. A standalone walk of a
@@ -255,7 +256,7 @@ mod tests;
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{InputRef, JoinError, Malformation, reasons};
 pub use job::{InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation};
-pub use join::{JoinReport, TrackReport, WRITING_APP, join};
+pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};

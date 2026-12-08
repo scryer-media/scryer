@@ -104,6 +104,7 @@ impl RecordingLink {
 struct CountingJobs {
     inner: InMemoryTranscodeJobRepository,
     writes: AtomicUsize,
+    ledger_writes: AtomicUsize,
 }
 
 impl CountingJobs {
@@ -128,6 +129,12 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.update(job).await
     }
 
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
+        self.wrote();
+        self.ledger_writes.fetch_add(1, AtomicOrdering::SeqCst);
+        self.inner.update_ledger(job).await
+    }
+
     async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
         self.wrote();
         self.inner.set_job_run_ids(runs).await
@@ -148,11 +155,13 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.list_open(limit).await
     }
 
-    async fn list_open_for_media_files(
+    async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],
-    ) -> AppResult<Vec<TranscodeJob>> {
-        self.inner.list_open_for_media_files(media_file_ids).await
+    ) -> AppResult<Vec<crate::transcoding::jobs::TranscodeOpenChoice>> {
+        self.inner
+            .open_choices_for_media_files(media_file_ids)
+            .await
     }
 
     async fn list(
@@ -1627,7 +1636,7 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
                         segment,
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
-                        crc: 7,
+                        crc: Some(7),
                     },
                 )
                 .await
@@ -2049,7 +2058,7 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
                     segment,
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
-                    crc: 7,
+                    crc: Some(7),
                 },
             )
             .await
@@ -2082,6 +2091,285 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
     for path in &paths {
         assert!(path.exists(), "the pieces are kept while the join waits");
     }
+}
+
+#[tokio::test]
+async fn keeping_a_piece_writes_only_the_ledger_once() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let before = f.job(&job.id).await;
+    let piece = TranscodePiece {
+        run: 1,
+        segment: Some(0),
+        path: "/synthetic-scratch/r1-v0.mkv".to_string(),
+        size: 15,
+        crc: None,
+    };
+
+    let writes = f.jobs.writes();
+    assert!(
+        f.app
+            .record_transcode_piece(&worker, &job.id, piece.clone())
+            .await
+            .expect("recorded")
+    );
+    assert_eq!(f.jobs.writes(), writes + 1, "one write");
+    assert_eq!(f.jobs.ledger_writes.load(AtomicOrdering::SeqCst), 1);
+    let after = f.job(&job.id).await;
+    assert_eq!(after.ledger.pieces, vec![piece.clone()]);
+    assert_eq!(after.confirmed_segments, 1);
+    assert_eq!(after.state, before.state);
+    assert_eq!(after.worker_id, before.worker_id);
+    assert_eq!(after.run, before.run);
+
+    // The same piece again changes nothing and writes nothing.
+    assert!(
+        f.app
+            .record_transcode_piece(&worker, &job.id, piece)
+            .await
+            .expect("recorded")
+    );
+    assert_eq!(f.jobs.writes(), writes + 1);
+}
+
+#[tokio::test]
+async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let assembler = Arc::new(CountingAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
+    // Only a ring rechecks: the timer never fires within the test.
+    f.app
+        .transcode_queue()
+        .set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut queued = Vec::new();
+    for (worker, file) in [("One", "file-a"), ("Two", "file-b")] {
+        f.worker(worker, software_worker()).await;
+        queued.push(f.queue(&f.media_file(file).await, &profile).await.id);
+    }
+    f.pass().await;
+    // Each job with the worker it was given.
+    let mut jobs = Vec::new();
+    for job_id in queued {
+        let job = f.job(&job_id).await;
+        assert_eq!(job.state, TranscodeJobState::Running);
+        jobs.push((job.worker_id.expect("given a worker"), job_id));
+    }
+    for (worker, job_id) in &jobs {
+        for (segment, name) in [(Some(0), "v0.mkv"), (None, "side.mkv")] {
+            let path = scratch.path().join(format!("{job_id}-{name}"));
+            std::fs::write(&path, b"synthetic piece").expect("written");
+            f.app
+                .record_transcode_piece(
+                    worker,
+                    job_id,
+                    TranscodePiece {
+                        run: 1,
+                        segment,
+                        path: path.to_string_lossy().into_owned(),
+                        size: 15,
+                        crc: None,
+                    },
+                )
+                .await
+                .expect("recorded");
+        }
+        f.app
+            .transcode_pass_ended(
+                worker,
+                job_id,
+                1,
+                pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+            )
+            .await
+            .expect("answered");
+    }
+    let mut both: Vec<String> = jobs.iter().map(|(_, id)| id.clone()).collect();
+    both.sort();
+    let queue = f.app.transcode_queue();
+    wait_for("both joins to wait for space", || async {
+        (queue.scratch_waiting().0 == both).then_some(())
+    })
+    .await;
+    let (_, waiter, started, rounds) = queue.scratch_waiting();
+    assert!(waiter);
+    assert_eq!(started, 1, "one recheck task for every waiting join");
+    assert_eq!(rounds, 0);
+
+    // A recheck that still finds no room tries both again and writes nothing.
+    let writes = f.jobs.writes();
+    queue.recheck_scratch();
+    wait_for("a recheck that leaves both waiting", || async {
+        let (waiting, _, _, rounds) = queue.scratch_waiting();
+        (rounds == 1 && waiting == both).then_some(())
+    })
+    .await;
+    assert_eq!(
+        f.jobs.writes(),
+        writes,
+        "a recheck with no room writes nothing"
+    );
+    assert_eq!(queue.scratch_waiting().2, 1, "still the one task");
+    assert_eq!(assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    for (_, job_id) in &jobs {
+        let job = f.job(job_id).await;
+        assert_eq!(job.state, TranscodeJobState::Assembling);
+        assert_eq!(
+            job.reason.as_deref(),
+            Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+        );
+    }
+}
+
+/// Longer than any test runs: a recheck in a test comes from a ring.
+const SCRATCH_RECHECK_NEVER: std::time::Duration =
+    std::time::Duration::from_secs(60 * 60 * 24 * 365);
+
+/// A join held until the test lets it go, that then fails.
+#[derive(Default)]
+struct GatedAssembler {
+    calls: AtomicUsize,
+    gate: crate::transcoding::jobs::ProofGate,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for GatedAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+        self.gate.entered.add_permits(1);
+        if let Ok(permit) = self.gate.release.acquire().await {
+            permit.forget();
+        }
+        Err(crate::transcoding::jobs::AssemblyFailure {
+            code: None,
+            detail: "synthetic".to_string(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn freed_room_for_one_join_lets_one_waiting_join_through() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let assembler = Arc::new(GatedAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let queue = f.app.transcode_queue();
+    queue.set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
+    queue.set_scratch_free(0);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut queued = Vec::new();
+    for (worker, file) in [("One", "file-a"), ("Two", "file-b")] {
+        f.worker(worker, software_worker()).await;
+        queued.push(f.queue(&f.media_file(file).await, &profile).await.id);
+    }
+    f.pass().await;
+    // Each job with the worker it was given.
+    let mut jobs = Vec::new();
+    for job_id in queued {
+        let job = f.job(&job_id).await;
+        assert_eq!(job.state, TranscodeJobState::Running);
+        jobs.push((job.worker_id.expect("given a worker"), job_id));
+    }
+    // Each join needs its two pieces' 30 bytes.
+    for (worker, job_id) in &jobs {
+        for (segment, name) in [(Some(0), "v0.mkv"), (None, "side.mkv")] {
+            let path = scratch.path().join(format!("{job_id}-{name}"));
+            std::fs::write(&path, b"synthetic piece").expect("written");
+            f.app
+                .record_transcode_piece(
+                    worker,
+                    job_id,
+                    TranscodePiece {
+                        run: 1,
+                        segment,
+                        path: path.to_string_lossy().into_owned(),
+                        size: 15,
+                        crc: None,
+                    },
+                )
+                .await
+                .expect("recorded");
+        }
+        f.app
+            .transcode_pass_ended(
+                worker,
+                job_id,
+                1,
+                pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+            )
+            .await
+            .expect("answered");
+    }
+    let mut both: Vec<String> = jobs.iter().map(|(_, id)| id.clone()).collect();
+    both.sort();
+    wait_for("both joins to wait for space", || async {
+        (queue.scratch_waiting().0 == both).then_some(())
+    })
+    .await;
+
+    // Room for one join, not two.
+    queue.set_scratch_free(40);
+    queue.recheck_scratch();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        assembler.gate.entered.acquire(),
+    )
+    .await
+    .expect("one join began")
+    .expect("open")
+    .forget();
+    let (first, second) = wait_for("the other join to wait again", || async {
+        let reserved = queue.scratch_reserved_by();
+        let (waiting, _, _, rounds) = queue.scratch_waiting();
+        (rounds == 1 && reserved.len() == 1 && waiting.len() == 1 && reserved != waiting)
+            .then(|| (reserved[0].clone(), waiting[0].clone()))
+    })
+    .await;
+    assert_eq!(assembler.calls.load(AtomicOrdering::SeqCst), 1, "one join");
+    let waiting = f.job(&second).await;
+    assert_eq!(waiting.state, TranscodeJobState::Assembling);
+    assert_eq!(
+        waiting.reason.as_deref(),
+        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+    );
+    let joining = f.job(&first).await;
+    assert_eq!(joining.state, TranscodeJobState::Assembling);
+    assert_eq!(joining.reason, None);
+
+    // The first join ends and gives its room back: the second goes on.
+    assembler.gate.release.add_permits(1);
+    tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        assembler.gate.entered.acquire(),
+    )
+    .await
+    .expect("the second join began")
+    .expect("open")
+    .forget();
+    assert_eq!(assembler.calls.load(AtomicOrdering::SeqCst), 2);
+    assert_eq!(queue.scratch_reserved_by(), vec![second.clone()]);
+    assert!(queue.scratch_waiting().0.is_empty());
+    assembler.gate.release.add_permits(1);
+    wait_for("the second join to give its room back", || async {
+        queue.scratch_reserved_by().is_empty().then_some(())
+    })
+    .await;
 }
 
 /// A join that always succeeds with a fixed file.
@@ -2133,7 +2421,7 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
                     segment,
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
-                    crc: 7,
+                    crc: Some(7),
                 },
             )
             .await

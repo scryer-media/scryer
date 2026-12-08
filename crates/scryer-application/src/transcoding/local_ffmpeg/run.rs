@@ -44,7 +44,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::refusal;
-use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Open, Parents, Remove, reason};
+use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents, Remove, reason};
 use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
 use crate::transcoding::ssh_hosts::run::{
     HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
@@ -417,10 +417,10 @@ pub async fn run_local_pass<S: ScratchSpace>(
     let mut attachments = None;
     if outcome == TranscodePassOutcome::Done && command.stdout {
         match pieces
-            .commit(&side_part, None, side.bytes, side.crc64, sink)
+            .commit(&side_part, None, Some((side.bytes, side.crc64)), sink)
             .await
         {
-            Ok(()) => attachments = side.attachments,
+            Ok(_) => attachments = side.attachments,
             Err(why) => {
                 outcome = TranscodePassOutcome::Failed;
                 code = PassEnd::PassUploadFailed.code().to_string();
@@ -488,26 +488,12 @@ impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
             .move_replacing(self.dir.join(name), part.clone())
             .await
             .map_err(io::Error::from)?;
-        let checked = {
-            let part = part.clone();
-            tokio::task::spawn_blocking(move || size_and_crc(&part)).await
-        };
-        let (size, crc) = match checked {
-            Ok(Ok(checked)) => checked,
-            Ok(Err(error)) => {
-                self.pieces.discard(&part).await;
-                return Err(error.into());
-            }
-            Err(error) => {
-                self.pieces.discard(&part).await;
-                return Err(TakeError::msg(format!("could not read a segment: {error}")));
-            }
-        };
+        // ffmpeg wrote the segment here itself: no bytes crossed a stream
+        // to be checked, so it is kept as it is stored.
         self.pieces
-            .commit(&part, Some(index), size, crc, self.sink)
+            .commit(&part, Some(index), None, self.sink)
             .await
-            .map_err(|why| TakeError::msg(format!("a piece could not be kept: {why}")))?;
-        Ok(size)
+            .map_err(|why| TakeError::msg(format!("a piece could not be kept: {why}")))
     }
 
     async fn measure(&self, free: bool) -> (u64, Option<u64>) {
@@ -533,24 +519,6 @@ impl<S: ScratchSpace> SegmentSite for LocalSegments<'_, S> {
         };
         (now, free)
     }
-}
-
-/// A file's size and CRC64-NVMe, read in bounded chunks.
-fn size_and_crc(path: &Path) -> io::Result<(u64, u64)> {
-    use std::io::Read;
-    let mut file = Disk::process().open_blocking(path, Open::read().sequentially())?;
-    let mut crc = crc_turbo::Digest::new(crc_turbo::CrcAlgorithm::Crc64Nvme);
-    let mut buffer = vec![0u8; 1 << 20];
-    let mut size = 0u64;
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        crc.update(&buffer[..read]);
-        size += read as u64;
-    }
-    Ok((size, crc.finalize()))
 }
 
 /// A name a pass writes in its run folder.

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 
-use crate::digest::{Digests, TrackDigest};
+use crate::digest::{Digests, TrackDigest, frames};
 use crate::ebml::{self, id};
 use crate::error::{InputRef, JoinError, Malformation};
 use crate::job::{InputSource, JoinJob, JoinLimits};
@@ -24,12 +24,14 @@ const OUT_BUFFER: usize = 1 << 20;
 /// TrackType of a subtitle track.
 const TRACK_TYPE_SUBTITLE: u64 = 0x11;
 
-/// What the join wrote.
+/// What the join wrote. `D` is what is kept per track of the packets as
+/// written: their [`TrackDigest`] from [`join`], nothing from
+/// [`join_without_digests`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct JoinReport {
+pub struct JoinReport<D = TrackDigest> {
     /// The output's TimestampScale (ns per tick): the inputs' own, unchanged.
     pub timestamp_scale: u64,
-    pub tracks: Vec<TrackReport>,
+    pub tracks: Vec<TrackReport<D>>,
     pub clusters: u64,
     pub cue_points: u64,
     /// Bytes written.
@@ -43,7 +45,7 @@ pub struct JoinReport {
 
 /// One output track.
 #[derive(Debug, Clone, PartialEq)]
-pub struct TrackReport {
+pub struct TrackReport<D = TrackDigest> {
     pub number: u64,
     pub uid: u64,
     /// Matroska TrackType (1 video, 2 audio, 17 subtitle, ...).
@@ -53,7 +55,44 @@ pub struct TrackReport {
     pub first_timestamp: Option<i64>,
     pub last_timestamp: Option<i64>,
     /// The packets as written, in the form a source's are compared by.
-    pub digest: TrackDigest,
+    pub digest: D,
+}
+
+/// What the join keeps of the blocks it writes, per output track.
+trait Kept {
+    type Track;
+    /// Takes a block of output track index `t`. A block whose lacing does
+    /// not fit its data is refused either way.
+    fn add_block(&mut self, t: usize, b: Block) -> Result<(), Malformation>;
+    fn finish(self) -> Vec<Self::Track>;
+}
+
+impl Kept for Digests {
+    type Track = TrackDigest;
+    fn add_block(&mut self, t: usize, b: Block) -> Result<(), Malformation> {
+        Digests::add_block(self, t, b)
+    }
+    fn finish(self) -> Vec<TrackDigest> {
+        Digests::finish(self)
+    }
+}
+
+/// Keeps nothing, but checks each block's lacing exactly as [`Digests`]
+/// does when it splits the block into frames.
+struct LacingChecked {
+    /// Per output track: its DefaultDuration, in ns.
+    default_duration_ns: Vec<Option<u64>>,
+    scale: u64,
+}
+
+impl Kept for LacingChecked {
+    type Track = ();
+    fn add_block(&mut self, t: usize, b: Block) -> Result<(), Malformation> {
+        frames(&b, self.default_duration_ns[t], self.scale, |_, _, _| {})
+    }
+    fn finish(self) -> Vec<()> {
+        vec![(); self.default_duration_ns.len()]
+    }
 }
 
 type Reader<'a> = MkvReader<Box<dyn Read + 'a>>;
@@ -95,10 +134,37 @@ fn out_err(e: io::Error) -> JoinError {
 /// Every packet is copied byte for byte with its timestamp unchanged: the
 /// output uses the inputs' TimestampScale (inputs that differ are refused),
 /// so no timestamp is converted or rounded.
+///
+/// Every output track's packets are digested as they are written, for
+/// [`crate::compare`]. A caller that does not compare uses
+/// [`join_without_digests`], which writes the same bytes and refuses the
+/// same inputs.
 pub fn join<S: InputSource, W: Write + Seek>(
     job: &JoinJob<S>,
     sink: W,
 ) -> Result<JoinReport, JoinError> {
+    join_keeping(job, sink, |entries, scale, max_frame| {
+        Digests::new(entries.iter().copied(), scale, max_frame)
+    })
+}
+
+/// [`join`] without the per-track digests: the same output and the same
+/// refusals, without hashing every packet.
+pub fn join_without_digests<S: InputSource, W: Write + Seek>(
+    job: &JoinJob<S>,
+    sink: W,
+) -> Result<JoinReport<()>, JoinError> {
+    join_keeping(job, sink, |entries, scale, _| LacingChecked {
+        default_duration_ns: entries.iter().map(|t| t.default_duration_ns).collect(),
+        scale,
+    })
+}
+
+fn join_keeping<S: InputSource, W: Write + Seek, K: Kept>(
+    job: &JoinJob<S>,
+    sink: W,
+    keep: impl FnOnce(&[&TrackEntry], u64, u64) -> K,
+) -> Result<JoinReport<K::Track>, JoinError> {
     let limits = &job.limits;
     if (job.segments.is_empty() && job.side.is_empty())
         || job.segments.len() > limits.max_segments
@@ -342,7 +408,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
         .map(|t| t.default_duration_ns.map(|d| d as f64 / scale as f64))
         .collect();
     let mut stats: Vec<TrackStats> = vec![TrackStats::default(); entries.len()];
-    let mut digests = Digests::new(entries.iter().copied(), scale, limits.max_block_bytes);
+    let mut digests = keep(&entries, scale, limits.max_block_bytes);
     let mut clusters = Clusters {
         current: None,
         count: 0,

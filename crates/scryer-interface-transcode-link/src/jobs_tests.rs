@@ -400,7 +400,7 @@ async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
             segment: Some(0),
             path: piece_path.to_string_lossy().into_owned(),
             size: output.len() as u64,
-            crc: crc64(&output),
+            crc: Some(crc64(&output)),
         }]
     );
 

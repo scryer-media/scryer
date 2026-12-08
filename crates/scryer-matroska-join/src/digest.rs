@@ -610,6 +610,12 @@ struct Pool {
 static POOL: OnceLock<Pool> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
+/// How many [`Digests`] this process has started.
+#[cfg(test)]
+pub(crate) fn digests_started() -> u64 {
+    NEXT_ID.load(Ordering::Relaxed)
+}
+
 fn leaf_hasher() -> blake3::Hasher {
     let mut h = blake3::Hasher::new();
     h.update(&[0]);

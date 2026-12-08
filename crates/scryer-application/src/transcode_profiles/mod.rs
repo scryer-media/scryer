@@ -116,7 +116,7 @@ stored_tokens!(TranscodeLevel {
 stored_tokens!(TranscodeOriginal { Keep => "keep", Delete => "delete" });
 
 /// The video format an encode produces.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TranscodeVideoFormat {
     Av1,
@@ -173,7 +173,7 @@ pub enum TranscodeEffort {
 }
 
 /// Which hardware a remote worker encodes on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TranscodeHardware {
     /// The worker's GPU when it has one, its CPU otherwise.

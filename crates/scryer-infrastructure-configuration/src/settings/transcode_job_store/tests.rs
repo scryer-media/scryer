@@ -59,6 +59,10 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             video: None,
             tracks: vec![PlannedTrack::copy(0)],
             attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
             stream_ids: Default::default(),
             notices: Vec::new(),
             duration_us: None,
@@ -115,19 +119,40 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     let after = store.get("job-rule").await.unwrap().expect("stored job");
     assert_eq!(after.original, Some(TranscodeOriginal::Delete));
 
-    let open = store
-        .list_open_for_media_files(&[
+    let mut open = store
+        .open_choices_for_media_files(&[
             "file-rule".to_string(),
             "file-plain".to_string(),
             "file-none".to_string(),
         ])
         .await
         .unwrap();
-    let mut ids: Vec<&str> = open.iter().map(|job| job.id.as_str()).collect();
-    ids.sort_unstable();
-    assert_eq!(ids, ["job-plain", "job-rule"]);
-    let plain = open.iter().find(|job| job.id == "job-plain").unwrap();
-    assert_eq!(plain.original, None);
+    open.sort_by(|a, b| a.media_file_id.cmp(&b.media_file_id));
+    assert_eq!(
+        open,
+        [
+            TranscodeOpenChoice {
+                media_file_id: "file-plain".to_string(),
+                profile_id: "profile-synthetic".to_string(),
+                original: None,
+            },
+            TranscodeOpenChoice {
+                media_file_id: "file-rule".to_string(),
+                profile_id: "profile-synthetic".to_string(),
+                original: Some(TranscodeOriginal::Delete),
+            },
+        ]
+    );
+    // An ended job holds no choice.
+    let mut ended = store.get("job-plain").await.unwrap().unwrap();
+    ended.state = TranscodeJobState::Cancelled;
+    ended.finished_at = Some(ended.queued_at);
+    store.update(&ended).await.unwrap();
+    let open = store
+        .open_choices_for_media_files(&["file-plain".to_string()])
+        .await
+        .unwrap();
+    assert!(open.is_empty());
 }
 
 #[tokio::test]
@@ -175,7 +200,7 @@ async fn every_column_reads_back_as_written() {
         segment: Some(0),
         path: "/synthetic-scratch/job-a/r3-v0.mkv".to_string(),
         size: 15,
-        crc: u64::MAX,
+        crc: Some(u64::MAX),
     });
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
@@ -200,6 +225,62 @@ async fn every_column_reads_back_as_written() {
     let mut expected = written.clone();
     expected.reason_facts.sort_by_key(|fact| fact.key);
     assert_eq!(read, expected);
+}
+
+#[tokio::test]
+async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() {
+    let (store, pool) = store().await;
+    let mut stored = job("job-a", "file-1", 0);
+    stored.state = TranscodeJobState::Running;
+    stored.worker_id = Some("worker-synthetic".to_string());
+    stored.run = 2;
+    store.insert_if_none_open(&stored).await.unwrap();
+
+    // Every other field differs in what is passed; none of them is written.
+    let mut passed = stored.clone();
+    passed.state = TranscodeJobState::Failed;
+    passed.worker_id = None;
+    passed.run = 9;
+    passed.detail = Some("not written".to_string());
+    passed.job_run_id = None;
+    passed.confirmed_segments = 1;
+    passed.ledger.pieces = vec![
+        TranscodePiece {
+            run: 2,
+            segment: Some(0),
+            path: "/synthetic-scratch/job-a/r2-v0.mkv".to_string(),
+            size: 15,
+            crc: None,
+        },
+        TranscodePiece {
+            run: 2,
+            segment: None,
+            path: "/synthetic-scratch/job-a/r2-side.mkv".to_string(),
+            size: 40,
+            crc: Some(7),
+        },
+    ];
+    passed.updated_at = stored.queued_at + Duration::minutes(3);
+    store.update_ledger(&passed).await.unwrap();
+
+    let mut expected = stored.clone();
+    expected.confirmed_segments = 1;
+    expected.ledger = passed.ledger.clone();
+    expected.updated_at = passed.updated_at;
+    assert_eq!(store.get("job-a").await.unwrap().unwrap(), expected);
+
+    // A piece with no checksum leaves the field out, so a ledger written
+    // before the checksum was optional reads back the same way.
+    let ledger: String = sqlx::query("SELECT ledger_json FROM transcode_jobs WHERE id = 'job-a'")
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+        .get("ledger_json");
+    assert_eq!(ledger.matches("\"crc\"").count(), 1);
+
+    let mut missing = passed.clone();
+    missing.id = "job-missing".to_string();
+    assert!(store.update_ledger(&missing).await.is_err());
 }
 
 #[tokio::test]
