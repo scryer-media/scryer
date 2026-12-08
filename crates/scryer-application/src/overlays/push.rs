@@ -366,12 +366,6 @@ impl AppPosterOverlayServices {
         Ok(targets)
     }
 
-    /// Whether any connection is pushed to: the targets of title posters and
-    /// of season and episode badges alike.
-    pub(crate) async fn has_push_targets(&self) -> AppResult<bool> {
-        Ok(!self.push_targets().await?.is_empty())
-    }
-
     async fn read_push_targets(&self) -> AppResult<Vec<PushConnection>> {
         let Some(media_servers) = self.media_servers.as_ref() else {
             return Ok(Vec::new());

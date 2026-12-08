@@ -3932,7 +3932,31 @@ async fn the_rollover_announces_only_libraries_with_dates() {
 }
 
 #[tokio::test]
-async fn the_rollover_does_no_work_while_nothing_is_pushed_to() {
+async fn the_rollover_does_no_work_while_nothing_is_dated() {
+    use std::sync::atomic::Ordering;
+
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates_pushing(false);
+    open_lifecycle(&fixture.app).await;
+    fixture.deleting_rule().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    // Nothing dated and nothing pushed to: the dated-subject read is the
+    // only work, and nothing is announced for a walk to visit.
+    fixture.app.announce_lifecycle_badge_rollover().await;
+    assert_eq!(
+        fixture
+            .evaluation
+            .poster_date_library_reads
+            .load(Ordering::SeqCst),
+        1
+    );
+    assert_eq!(store.push_connection_reads.load(Ordering::SeqCst), 0);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn the_rollover_is_announced_without_a_push_target() {
     use std::sync::atomic::Ordering;
 
     let mut fixture = evaluation_app();
@@ -3944,31 +3968,12 @@ async fn the_rollover_does_no_work_while_nothing_is_pushed_to() {
         .poster_date_libraries
         .lock()
         .expect("libraries") = vec!["library-a".to_string()];
-    let library_reads = || {
-        fixture
-            .evaluation
-            .poster_date_library_reads
-            .load(Ordering::SeqCst)
-    };
     let before = deletion_date_announcements(&fixture).await.len();
 
-    // Dated, but no connection is pushed to: the gate is read and nothing
-    // else, and nothing is announced for the walk to visit.
+    // One dated title and no connection pushed to: Scryer's own copy
+    // carries the countdown, so the day is announced.
     fixture.app.announce_lifecycle_badge_rollover().await;
-    fixture.app.announce_lifecycle_badge_rollover().await;
-    assert_eq!(library_reads(), 0);
-    assert_eq!(store.push_connection_reads.load(Ordering::SeqCst), 1);
-    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
-
-    // One connection switched on: the rollover runs in full again.
-    store.push_connections.lock().expect("push connections")[0].enabled = true;
-    fixture
-        .app
-        .poster_overlays()
-        .expect("overlays")
-        .forget_push_targets();
-    fixture.app.announce_lifecycle_badge_rollover().await;
-    assert_eq!(library_reads(), 1);
+    assert_eq!(store.push_connection_reads.load(Ordering::SeqCst), 0);
     assert_eq!(
         deletion_date_announcements(&fixture).await[before..],
         [scryer_domain::LifecycleDeletionDatesChangedEventData {
