@@ -203,7 +203,6 @@ import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-sc
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ContentViewMode } from "./media-content/content-view-mode";
 import { catalogViewModeOptions } from "@/lib/utils/catalog-view-preferences";
-import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import {
   INITIAL_GRAPH_PAGING_STATE,
   graphPagingStep,
@@ -1475,8 +1474,6 @@ function TitleContextPanel({
             >
               <TitlePosterSlot
                 src={posterUrl}
-                countdown={title.posterCountdown}
-                countdownKey={posterCountdownKey("title", title.id)}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}

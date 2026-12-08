@@ -656,49 +656,8 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
   }
 }`;
 
-/**
- * The countdown a title's poster, a season's poster or an episode's title
- * card shows; see `PosterCountdown`.
- */
-export const TITLE_POSTER_COUNTDOWN_FIELDS =
-  "posterCountdown { dueDate daysLeft rolloverAt }";
-
-/** The poster countdowns of some titles, and nothing else about them. */
-export const titlePosterCountdownsQuery = `query TitlePosterCountdowns($titleIds: [ID!]!, $limit: Int!) {
-  titles(filter: { titleIds: $titleIds }, limit: $limit) {
-    items {
-      id
-      ${TITLE_POSTER_COUNTDOWN_FIELDS}
-    }
-  }
-}`;
-
-/**
- * The title-card countdowns of `count` episodes in one request, and nothing
- * else about them. Variables are `t0`/`e0` through `t{count-1}`/`e{count-1}`
- * (title id and episode id); each answer comes back under alias `e{n}`.
- */
-export function episodePosterCountdownsQuery(count: number): string {
-  const indexes = Array.from({ length: count }, (_, index) => index);
-  const variables = indexes
-    .map((index) => `$t${index}: ID!, $e${index}: ID!`)
-    .join(", ");
-  const fields = indexes
-    .map(
-      (index) => `
-  e${index}: episode(titleId: $t${index}, episodeId: $e${index}) {
-    id
-    ${TITLE_POSTER_COUNTDOWN_FIELDS}
-  }`,
-    )
-    .join("");
-  return `query EpisodePosterCountdowns(${variables}) {${fields}
-}`;
-}
-
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
-    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     name
     facet
     libraryId
@@ -785,7 +744,6 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     id
-    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     sizeBytes
     name
     facet
@@ -1358,7 +1316,6 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
     id
     overview
     imageUrl
-    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     playbackLinks {
       connectionId
       displayName
@@ -1720,8 +1677,6 @@ export type TitleCatalogTitleProjection = {
   popularity?: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
-  /** The lifecycle deletion countdown drawn over the title's poster. */
-  posterCountdown?: boolean;
 };
 
 export type TitleCatalogQueryBuildOptions = {
@@ -1771,10 +1726,6 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     effectiveUseSeasonFolders
     inheritsUseSeasonFolders
     `);
-  }
-  if (projection.posterCountdown) {
-    fields.push(`
-    ${TITLE_POSTER_COUNTDOWN_FIELDS}`);
   }
   if (projection.library) {
     fields.push(`

@@ -8,7 +8,6 @@ import {
 } from "@/lib/hooks/use-overview-window-scroll-restoration";
 import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
-import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import { TitleCard } from "@/components/title-card";
 import { titleDownloadActivityCornerBadge } from "@/components/common/title-download-activity";
 import {
@@ -248,8 +247,6 @@ const PosterCard = React.memo(function PosterCard({
         title={title.name}
         year={title.year ?? null}
         posterUrl={posterUrl}
-        posterCountdown={title.posterCountdown}
-        posterCountdownKey={posterCountdownKey("title", title.id)}
         metadataFetchedAt={title.metadataFetchedAt}
         createdAt={title.createdAt}
         monitored={title.monitored}
