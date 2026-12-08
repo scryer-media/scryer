@@ -1620,6 +1620,20 @@ fn is_opus(stream: &StreamDetail) -> bool {
         .is_some_and(|codec| codec.as_str() == "opus")
 }
 
+/// Whether an Opus track already has no more channels than `channels`
+/// allows, so copying it honours the choice. A track whose channel count is
+/// not known is taken to fit.
+fn opus_fits_channels(stream: &StreamDetail, channels: TranscodeAudioChannels) -> bool {
+    let Some(count) = stream.channels.filter(|count| *count > 0) else {
+        return true;
+    };
+    match channels {
+        TranscodeAudioChannels::SameAsSource => true,
+        TranscodeAudioChannels::Stereo => count <= 2,
+        TranscodeAudioChannels::Surround51 => count <= 6,
+    }
+}
+
 /// Keep the audio tracks in `keep` and those whose language is not stated.
 /// When nothing is known to keep, or no track would remain, every track is
 /// kept: a transcode never writes a file without the source's audio.
@@ -1751,7 +1765,7 @@ fn plan_audio(
     match settings.action {
         TranscodeAudioAction::ConvertEveryTrack => {
             for (stream, detail) in &audio {
-                let keep = is_opus(detail)
+                let keep = (is_opus(detail) && opus_fits_channels(detail, settings.channels))
                     || (settings.lossless == TranscodeLosslessAudio::Keep && is_lossless(detail));
                 tracks.push(if keep {
                     PlannedTrack::copy(*stream)
@@ -3170,6 +3184,52 @@ mod tests {
                 PlannedTrack::Copy { .. } => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn an_opus_track_is_copied_only_when_it_fits_the_channel_choice() {
+        // `None` is a copied track, `Some(n)` an Opus encode with n channels.
+        let planned = |channels: TranscodeAudioChannels, source_channels: Option<i32>| {
+            let mut settings = crate::transcode_profiles::tests::simple_audio();
+            settings.action = TranscodeAudioAction::ConvertEveryTrack;
+            settings.channels = channels;
+            let mut track = audio_stream(Some("eng"));
+            track.codec = Some("opus".into());
+            track.channels = source_channels;
+            compose(
+                &profile(intermediate_video(), settings),
+                &source(vec![video_stream(Some(10)), track]),
+                &[],
+            )
+            .unwrap()
+            .tracks
+            .iter()
+            .map(|track| match track {
+                PlannedTrack::Copy { .. } => None,
+                PlannedTrack::Opus { channels, .. } => Some(*channels),
+            })
+            .collect::<Vec<_>>()
+        };
+        use TranscodeAudioChannels::{SameAsSource, Stereo, Surround51};
+        for (channels, source, expected) in [
+            (Stereo, Some(2), None),
+            (Stereo, Some(6), Some(2)),
+            (Stereo, Some(8), Some(2)),
+            (Surround51, Some(2), None),
+            (Surround51, Some(6), None),
+            (Surround51, Some(8), Some(6)),
+            (SameAsSource, Some(2), None),
+            (SameAsSource, Some(6), None),
+            (SameAsSource, Some(8), None),
+            // An unknown count is copied as it is.
+            (Stereo, None, None),
+        ] {
+            assert_eq!(
+                planned(channels, source),
+                vec![expected],
+                "{channels:?} from {source:?} channels"
+            );
+        }
     }
 
     #[test]
