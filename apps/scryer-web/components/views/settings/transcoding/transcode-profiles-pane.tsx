@@ -545,16 +545,19 @@ function ProfileEditor({
       </h2>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <ChoiceField
-          id={id("encoder")}
-          label={t("transcoding.field.encoder")}
-          help={t(`transcoding.encoderHelp.${encoder}`)}
-          value={encoder}
-          options={encoders}
-          optionLabel={(value) => t(`transcoding.encoder.${value}`)}
-          disabled={disabled}
-          onChange={(value) => onChange({ encoder: value })}
-        />
+        {/* With one encoder on offer there is nothing to choose. */}
+        {encoders.length > 1 ? (
+          <ChoiceField
+            id={id("encoder")}
+            label={t("transcoding.field.encoder")}
+            help={t(`transcoding.encoderHelp.${encoder}`)}
+            value={encoder}
+            options={encoders}
+            optionLabel={(value) => t(`transcoding.encoder.${value}`)}
+            disabled={disabled}
+            onChange={(value) => onChange({ encoder: value })}
+          />
+        ) : null}
         <Field id={id("name")} label={t("label.name")}>
           <Input
             id={id("name")}

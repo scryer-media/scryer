@@ -82,14 +82,26 @@ impl TranscodeEncoder {
             Self::RemoteWorker => false,
         }
     }
+
+    /// Whether Scryer can run this encoder's jobs. Encoding in Scryer is to
+    /// be done in a future phase: the choice is kept in the model and is
+    /// offered to no profile until then.
+    pub fn is_built(self) -> bool {
+        match self {
+            Self::InScryer => false,
+            Self::RemoteWorker => true,
+        }
+    }
 }
 
-/// The encoders a new profile may name on a host of `tier`: a small host
-/// offers none that runs on its own hardware.
+/// The encoders a new profile may name on a host of `tier`: only those
+/// Scryer can run, and a small host offers none that runs on its own
+/// hardware.
 pub fn encoders_offered(tier: HostTier) -> Vec<TranscodeEncoder> {
     TranscodeEncoder::ALL
         .iter()
         .copied()
+        .filter(|encoder| encoder.is_built())
         .filter(|encoder| tier.transcodes_locally() || !encoder.runs_on_this_host())
         .collect()
 }
@@ -104,10 +116,15 @@ fn ensure_encoder_offered(
     if saved == Some(encoder) || encoders_offered(tier).contains(&encoder) {
         return Ok(());
     }
+    let message = if encoder.is_built() {
+        "This host is too small to transcode on; choose an encoder that runs remotely."
+    } else {
+        "Encoding in Scryer is not available yet; choose an encoder that runs remotely."
+    };
     Err(refused(
         refusal::ENCODER_NOT_AVAILABLE_ON_HOST,
         "encoder",
-        "This host is too small to transcode on; choose an encoder that runs remotely.",
+        message,
     ))
 }
 stored_tokens!(TranscodeLevel {

@@ -27,9 +27,12 @@ export const TRANSCODE_AUDIO_BITRATES_PER_CHANNEL_KBPS = [
   32, 48, 64, 80, 96, 128, 160,
 ] as const;
 
+/**
+ * The encoders a profile is offered. Encoding in Scryer is to be done in a
+ * future phase and is left out until then.
+ */
 export const TRANSCODE_ENCODERS: readonly TranscodeEncoder[] = [
   "REMOTE_WORKER",
-  "IN_SCRYER",
 ];
 export const TRANSCODE_LEVELS: readonly TranscodeLevel[] = [
   "SIMPLE",
