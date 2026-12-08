@@ -57,6 +57,12 @@ export type ActivityJobRun = {
   controls: { cancellable: boolean; pausable: boolean };
   /** A routine pass of a background service, left out of history by default. */
   servicePass: boolean;
+  /**
+   * The transcode job, for a job no run shows yet: queued or paused before
+   * its first start. Its controls are the transcode job's own, and
+   * `startedAt` holds when it was queued. Null for a run.
+   */
+  transcodeJobId: string | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -151,7 +157,92 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       pausable: controls.pausable === true,
     },
     servicePass: value.servicePass === true,
+    transcodeJobId: null,
   };
+}
+
+/** The row id of a transcode job no run shows yet, apart from every run id. */
+export function waitingTranscodeJobRowId(jobId: string): string {
+  return `transcode-job:${jobId}`;
+}
+
+/**
+ * A transcode job no run shows yet, from `waitingTranscodeJobs`, as a row of
+ * the running list: waiting, or held, with what it waits for or why it is
+ * held, and the job's own pause, resume and cancel.
+ */
+export function normalizeWaitingTranscodeJob(
+  value: unknown,
+): ActivityJobRun | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  const status: JobRunStatus = value.state === "PAUSED" ? "PAUSED" : "QUEUED";
+  const waitingFor =
+    optionalString(value.waitingFor) ?? optionalString(value.reason);
+  const queuedAt = typeof value.queuedAt === "string" ? value.queuedAt : "";
+  return {
+    id: waitingTranscodeJobRowId(value.id),
+    jobKey: "TRANSCODE",
+    customJobId: null,
+    displayName: "TRANSCODE",
+    status,
+    // A job queued with nothing named started it is the system's, as its
+    // run will say.
+    triggerSource: normalizeTriggerSource(value.startedBy ?? "SYSTEM_INTERNAL"),
+    startedAt: queuedAt,
+    completedAt: null,
+    summaryText: null,
+    errorText: null,
+    outcomeReason: null,
+    worker: null,
+    progress: {
+      done: null,
+      total: null,
+      unit: null,
+      estimatedFinishAt: null,
+      phase: null,
+    },
+    queue: waitingFor === null ? null : { position: null, waitingFor },
+    sourceRead: null,
+    controls: { cancellable: true, pausable: true },
+    servicePass: false,
+    transcodeJobId: value.id,
+  };
+}
+
+export function normalizeWaitingTranscodeJobs(
+  value: unknown,
+): ActivityJobRun[] {
+  return (Array.isArray(value) ? (value as unknown[]) : [])
+    .map(normalizeWaitingTranscodeJob)
+    .filter((run): run is ActivityJobRun => run !== null);
+}
+
+/**
+ * The running list: the active runs, oldest first, then the transcode jobs no
+ * run shows yet in queue order. A row id shows once, the run's first.
+ */
+export function mergeActivityJobRuns(
+  runs: readonly ActivityJobRun[],
+  waiting: readonly ActivityJobRun[],
+): ActivityJobRun[] {
+  const seen = new Set(runs.map((run) => run.id));
+  return [...runs, ...waiting.filter((job) => !seen.has(job.id))];
+}
+
+/**
+ * Fold a page of waiting transcode jobs into what is shown. The first page
+ * replaces the list; a later page is appended, without a job the list
+ * already holds.
+ */
+export function applyWaitingTranscodePage(
+  current: readonly ActivityJobRun[],
+  page: readonly ActivityJobRun[],
+  offset: number,
+): ActivityJobRun[] {
+  if (offset === 0) return [...page];
+  const kept = current.slice(0, offset);
+  const seen = new Set(kept.map((job) => job.id));
+  return [...kept, ...page.filter((job) => !seen.has(job.id))];
 }
 
 export function normalizeActivityJobRuns(value: unknown): ActivityJobRun[] {
@@ -497,7 +588,10 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
  * cancel one, the user who started it included; the server refuses anyone
  * else with `JOB_RUN_SHARED_CANCEL_DENIED`.
  */
-const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set(["LIST_SYNC"]);
+const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set([
+  "LIST_SYNC",
+  "TRANSCODE",
+]);
 
 /** Whether the viewer is offered cancel for a run that declares it. */
 export function jobRunCancelOffered(

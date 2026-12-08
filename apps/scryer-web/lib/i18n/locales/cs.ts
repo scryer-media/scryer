@@ -2592,6 +2592,7 @@ const cs: LocaleDictionary = {
   "jobs.nextRunPrefix": "Příští běh: {{value}}",
   "jobs.nothingToDo": "Nic k provedení, zkontrolováno {{value}}",
   "jobs.startedAt": "Spuštěno {{value}}",
+  "activity.jobs.queuedAt": "Ve frontě od {{value}}",
   "jobs.completedAt": "Dokončeno {{value}}",
   "jobs.failedToTrigger": "Spuštění úlohy se nezdařilo",
   "jobs.column.name": "Název",

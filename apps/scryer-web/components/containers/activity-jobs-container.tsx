@@ -9,14 +9,19 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  activityCancelTranscodeJobMutation,
   cancelJobRunMutation,
   pauseJobRunMutation,
+  pauseTranscodeJobMutation,
   resumeJobRunMutation,
+  resumeTranscodeJobMutation,
 } from "@/lib/graphql/mutations";
 import {
   activityActiveJobRunsQuery,
   activityJobRunEventsSubscription,
   activityJobRunHistoryQuery,
+  activityWaitingTranscodeJobsChangedSubscription,
+  activityWaitingTranscodeJobsQuery,
 } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useServiceStatuses } from "@/lib/hooks/use-service-statuses";
@@ -25,11 +30,14 @@ import {
   activityJobHistoryFilter,
   activityJobRunEnded,
   applyActivityJobEvent,
+  applyWaitingTranscodePage,
   EMPTY_ACTIVITY_JOB_FILTERS,
   jobRunErrorMessage,
   matchesActivityJobFilters,
+  mergeActivityJobRuns,
   normalizeActivityJobRun,
   normalizeActivityJobRuns,
+  normalizeWaitingTranscodeJobs,
   type ActivityJobFilters,
   type ActivityJobRun,
   type ActivityJobsState,
@@ -37,6 +45,9 @@ import {
 } from "@/lib/utils/activity-jobs";
 
 const HISTORY_PAGE_SIZE = 25;
+const WAITING_PAGE_SIZE = 25;
+/** The server's most waiting transcode jobs in one read. */
+const WAITING_MAX_PAGE = 500;
 
 const CONTROL_MUTATIONS: Record<
   JobRunControl,
@@ -47,12 +58,30 @@ const CONTROL_MUTATIONS: Record<
   resume: { mutation: resumeJobRunMutation, field: "resumeJobRun" },
 };
 
+/** The controls of a transcode job no run shows yet. */
+const WAITING_TRANSCODE_MUTATIONS: Record<JobRunControl, string> = {
+  cancel: activityCancelTranscodeJobMutation,
+  pause: pauseTranscodeJobMutation,
+  resume: resumeTranscodeJobMutation,
+};
+
+function pageVisible(): boolean {
+  return (
+    typeof document === "undefined" || document.visibilityState === "visible"
+  );
+}
+
 /**
  * Jobs in Activity: the background services and what each is doing, the runs
  * going on now with their controls, and ended runs newest first. Runs follow
  * the job-run event stream and services the service event stream; nothing
  * polls. History and services are listed only for callers who manage system
  * settings, as the server requires.
+ *
+ * A transcode job is a run from its first start. Before that it is read a
+ * page at a time from the transcode queue and listed after the runs. The
+ * page is read again when the queue says its waiting jobs changed, and once
+ * on return to a hidden tab, whose change stream is closed meanwhile.
  */
 export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   showHistory,
@@ -84,6 +113,26 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
     [filters, showHistory],
   );
   const historyShown = historyFilter !== null;
+  const [visible, setVisible] = useState(pageVisible);
+  const [waiting, setWaiting] = useState<ActivityJobRun[]>([]);
+  const [waitingHasMore, setWaitingHasMore] = useState(false);
+  const [waitingLoading, setWaitingLoading] = useState(false);
+  const waitingShown = filters.kind === null || filters.kind === "TRANSCODE";
+  // How many waiting jobs are shown, so a refresh reads them all back in one
+  // page; only the newest waiting read may land; a change while one is read
+  // reads again once it lands.
+  const waitingCountRef = useRef(0);
+  const waitingRequestRef = useRef(0);
+  const waitingInFlightRef = useRef(false);
+  const waitingAgainRef = useRef(false);
+  useEffect(() => {
+    waitingCountRef.current = waiting.length;
+  }, [waiting]);
+  useEffect(() => {
+    const onVisibility = () => setVisible(pageVisible());
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   // The event stream reads the filters as they are when an event lands.
   const filtersRef = useRef({ filters, historyShown });
   useEffect(() => {
@@ -183,6 +232,94 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
     void loadHistory(activityJobHistoryCursor(runs.history));
   }, [loadHistory, runs.history]);
 
+  const loadWaiting = useCallback(
+    async (offset: number, limit: number) => {
+      const request = ++waitingRequestRef.current;
+      waitingInFlightRef.current = true;
+      setWaitingLoading(true);
+      try {
+        const { data, error } = await client
+          .query(
+            activityWaitingTranscodeJobsQuery,
+            { limit, offset },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (request !== waitingRequestRef.current) return;
+        setWaitingLoading(false);
+        if (error) {
+          reportError(error);
+          return;
+        }
+        const page = data?.waitingTranscodeJobs;
+        const jobs = normalizeWaitingTranscodeJobs(page?.jobs);
+        setWaitingHasMore(page?.hasMore === true);
+        setWaiting((current) =>
+          applyWaitingTranscodePage(current, jobs, offset),
+        );
+      } finally {
+        if (request === waitingRequestRef.current) {
+          waitingInFlightRef.current = false;
+        }
+      }
+    },
+    [client, reportError],
+  );
+
+  // Read back every waiting job shown, in one page.
+  const refreshWaiting = useCallback(async () => {
+    if (waitingInFlightRef.current) {
+      waitingAgainRef.current = true;
+      return;
+    }
+    do {
+      waitingAgainRef.current = false;
+      await loadWaiting(
+        0,
+        Math.min(
+          WAITING_MAX_PAGE,
+          Math.max(WAITING_PAGE_SIZE, waitingCountRef.current),
+        ),
+      );
+    } while (waitingAgainRef.current);
+  }, [loadWaiting]);
+
+  useEffect(() => {
+    if (waitingShown) return;
+    // Nothing waiting is shown: drop it and any read on its way.
+    waitingRequestRef.current += 1;
+    waitingInFlightRef.current = false;
+    waitingAgainRef.current = false;
+    setWaiting([]);
+    setWaitingHasMore(false);
+    setWaitingLoading(false);
+  }, [waitingShown]);
+
+  // Open while the tab is shown; each start, the first included, and each
+  // reconnect reads the page, which covers what changed while it was closed.
+  useDeferredWsSubscription<{
+    data?: { waitingTranscodeJobsChanged?: unknown };
+  }>({
+    enabled: waitingShown && visible,
+    requestKey: "waitingTranscodeJobsChanged.activityJobs",
+    request: { query: activityWaitingTranscodeJobsChangedSubscription },
+    startDelayMs: 0,
+    onStart() {
+      void refreshWaiting();
+    },
+    onNext() {
+      void refreshWaiting();
+    },
+    onError(error) {
+      console.error("[activity-jobs] waiting transcode subscription error:", error);
+    },
+  });
+
+  const onLoadMoreWaiting = useCallback(() => {
+    if (waitingInFlightRef.current) return;
+    void loadWaiting(waitingCountRef.current, WAITING_PAGE_SIZE);
+  }, [loadWaiting]);
+
   const applyRun = useCallback((run: ActivityJobRun) => {
     const { filters: current, historyShown: shown } = filtersRef.current;
     setRuns((state) => applyActivityJobEvent(state, run, current, shown));
@@ -202,9 +339,25 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
 
   const onControl = useCallback(
     async (run: ActivityJobRun, control: JobRunControl) => {
-      const { mutation, field } = CONTROL_MUTATIONS[control];
       setBusyRunIds((current) => new Set(current).add(run.id));
       try {
+        if (run.transcodeJobId !== null) {
+          // A job no run shows yet: its own controls. The queue says its
+          // waiting jobs changed, and the page is read again.
+          const { error } = await client
+            .mutation(WAITING_TRANSCODE_MUTATIONS[control], {
+              id: run.transcodeJobId,
+            })
+            .toPromise();
+          if (error) {
+            setGlobalStatus(
+              jobRunErrorMessage(error, t, t("activity.jobs.controlFailed")),
+              { level: "ERROR" },
+            );
+          }
+          return;
+        }
+        const { mutation, field } = CONTROL_MUTATIONS[control];
         const { data, error } = await client
           .mutation(mutation, { id: run.id })
           .toPromise();
@@ -232,17 +385,20 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
 
   const activeRuns = useMemo(
     () =>
-      runs.active.filter(
+      mergeActivityJobRuns(runs.active, waiting).filter(
         (run) =>
           !activityJobRunEnded(run) && matchesActivityJobFilters(run, filters),
       ),
-    [filters, runs.active],
+    [filters, runs.active, waiting],
   );
 
   const state: ActivityJobsViewState = {
     services: showHistory ? (services ?? []) : null,
     activeRuns,
     activeLoading,
+    waitingHasMore: waitingShown && waitingHasMore,
+    waitingLoading,
+    onLoadMoreWaiting,
     history: historyShown ? runs.history : null,
     historyLoading,
     historyHasMore,

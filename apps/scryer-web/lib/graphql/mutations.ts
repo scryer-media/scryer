@@ -986,6 +986,20 @@ ${ACTIVITY_JOB_RUN_FIELDS}
   }
 }`;
 
+export const activityCancelTranscodeJobMutation = `mutation ActivityCancelTranscodeJob($id: ID!) {
+  cancelTranscodeJob(id: $id) {
+    id
+  }
+}`;
+
+export const pauseTranscodeJobMutation = `mutation PauseTranscodeJob($id: ID!) {
+  pauseTranscodeJob(id: $id)
+}`;
+
+export const resumeTranscodeJobMutation = `mutation ResumeTranscodeJob($id: ID!) {
+  resumeTranscodeJob(id: $id)
+}`;
+
 export const updateSubtitleSettingsMutation = `mutation UpdateSubtitleSettings($input: UpdateSubtitleSettingsInput!) {
   updateSubtitleSettings(input: $input) {${SUBTITLE_SETTINGS_FIELDS}
   }

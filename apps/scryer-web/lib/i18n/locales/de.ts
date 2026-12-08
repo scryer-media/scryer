@@ -5484,6 +5484,7 @@ const de: LocaleDictionary = {
   "jobs.nextRunPrefix": "Nächste Ausführung: {{value}}",
   "jobs.nothingToDo": "Nichts zu tun, {{value}} geprüft",
   "jobs.startedAt": "Gestartet {{value}}",
+  "activity.jobs.queuedAt": "In Warteschlange seit {{value}}",
   "jobs.completedAt": "Abgeschlossen {{value}}",
   "jobs.failedToTrigger": "Job konnte nicht gestartet werden",
   "jobs.column.name": "Name",

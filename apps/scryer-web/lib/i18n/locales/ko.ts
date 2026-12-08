@@ -5363,6 +5363,7 @@ const ko: LocaleDictionary = {
   "jobs.nextRunPrefix": "다음 실행: {{value}}",
   "jobs.nothingToDo": "할 일 없음, {{value}} 확인함",
   "jobs.startedAt": "시작 {{value}}",
+  "activity.jobs.queuedAt": "대기열 추가 {{value}}",
   "jobs.completedAt": "완료 {{value}}",
   "jobs.failedToTrigger": "작업을 실행하지 못했습니다",
   "jobs.column.name": "이름",

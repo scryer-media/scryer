@@ -5424,6 +5424,7 @@ const nl: LocaleDictionary = {
   "jobs.nextRunPrefix": "Volgende run: {{value}}",
   "jobs.nothingToDo": "Niets te doen, gecontroleerd {{value}}",
   "jobs.startedAt": "Gestart {{value}}",
+  "activity.jobs.queuedAt": "In wachtrij sinds {{value}}",
   "jobs.completedAt": "Voltooid {{value}}",
   "jobs.failedToTrigger": "Taak starten mislukt",
   "jobs.column.name": "Naam",

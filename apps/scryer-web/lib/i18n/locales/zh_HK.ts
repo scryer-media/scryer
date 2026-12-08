@@ -2211,6 +2211,7 @@ const zh_HK: LocaleDictionary = {
   "jobs.nextRunPrefix": "下次運行：{{value}}",
   "jobs.nothingToDo": "沒有需要處理的項目，已檢查 {{value}}",
   "jobs.startedAt": "開始於 {{value}}",
+  "activity.jobs.queuedAt": "加入隊列於 {{value}}",
   "jobs.completedAt": "完成於 {{value}}",
   "jobs.failedToTrigger": "觸發任務失敗",
   "jobs.column.name": "名稱",

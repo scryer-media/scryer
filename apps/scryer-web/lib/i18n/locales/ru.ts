@@ -884,6 +884,7 @@ const ru: LocaleDictionary = {
   "jobs.nextRunPrefix": "Следующий запуск: {{value}}",
   "jobs.nothingToDo": "Нечего делать, проверено {{value}}",
   "jobs.startedAt": "Запущено {{value}}",
+  "activity.jobs.queuedAt": "В очереди с {{value}}",
   "jobs.completedAt": "Завершено {{value}}",
   "jobs.failedToTrigger": "Не удалось запустить задание",
   "jobs.column.name": "Название",

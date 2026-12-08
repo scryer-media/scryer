@@ -5461,6 +5461,7 @@ const ja: LocaleDictionary = {
   "jobs.nextRunPrefix": "次回実行: {{value}}",
   "jobs.nothingToDo": "処理対象なし（{{value}} を確認）",
   "jobs.startedAt": "開始 {{value}}",
+  "activity.jobs.queuedAt": "キュー追加 {{value}}",
   "jobs.completedAt": "完了 {{value}}",
   "jobs.failedToTrigger": "ジョブを実行できませんでした",
   "jobs.column.name": "名前",

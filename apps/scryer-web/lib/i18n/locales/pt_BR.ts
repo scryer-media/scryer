@@ -5479,6 +5479,7 @@ const pt_BR: LocaleDictionary = {
   "jobs.nextRunPrefix": "Próxima execução: {{value}}",
   "jobs.nothingToDo": "Nada a fazer, verificado {{value}}",
   "jobs.startedAt": "Iniciado {{value}}",
+  "activity.jobs.queuedAt": "Na fila desde {{value}}",
   "jobs.completedAt": "Concluído {{value}}",
   "jobs.failedToTrigger": "Falha ao iniciar o job",
   "jobs.column.name": "Nome",

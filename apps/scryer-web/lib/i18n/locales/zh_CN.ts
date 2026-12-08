@@ -5172,6 +5172,7 @@ const zh_CN: LocaleDictionary = {
   "jobs.nextRunPrefix": "下次运行：{{value}}",
   "jobs.nothingToDo": "没有需要处理的项目，已检查 {{value}}",
   "jobs.startedAt": "开始于 {{value}}",
+  "activity.jobs.queuedAt": "加入队列于 {{value}}",
   "jobs.completedAt": "完成于 {{value}}",
   "jobs.failedToTrigger": "触发任务失败",
   "jobs.column.name": "名称",
