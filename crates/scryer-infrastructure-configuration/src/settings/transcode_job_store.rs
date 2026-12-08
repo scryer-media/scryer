@@ -208,6 +208,35 @@ impl TranscodeJobRepository for TranscodeJobStore {
         Ok(())
     }
 
+    async fn update_many(&self, jobs: &[TranscodeJob]) -> AppResult<()> {
+        if jobs.is_empty() {
+            return Ok(());
+        }
+        let rows: Vec<(String, Vec<SqlArg>)> = jobs
+            .iter()
+            .map(|job| {
+                let mut args = mutable_args(job)?;
+                args.push(SqlArg::Text(job.id.clone()));
+                Ok((job.id.clone(), args))
+            })
+            .collect::<AppResult<_>>()?;
+        let rows = std::sync::Arc::new(rows);
+        SqlRuntime::run_in_transaction(&self.datastore, "update_transcode_jobs", move |tx| {
+            let rows = std::sync::Arc::clone(&rows);
+            Box::pin(async move {
+                // One row's columns per statement, so no statement nears the
+                // bind limit however many jobs there are.
+                for (id, args) in rows.iter() {
+                    if SqlRuntime::execute(SqlExec::Tx(tx), UPDATE_TEMPLATE, args).await? == 0 {
+                        return Err(not_found(id));
+                    }
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
         let rows = SqlRuntime::execute_write(
             &self.datastore,

@@ -486,6 +486,14 @@ pub trait TranscodeJobRepository: Send + Sync {
         job: &TranscodeJob,
         run_record: Option<&TranscodeRecord>,
     ) -> AppResult<()>;
+    /// [`Self::update`] for each job, with no record, in one write: every
+    /// job is written or none is.
+    async fn update_many(&self, jobs: &[TranscodeJob]) -> AppResult<()> {
+        for job in jobs {
+            self.update(job, None).await?;
+        }
+        Ok(())
+    }
     /// Write only the job's ledger, its confirmed segment count and its
     /// update time: what keeping an output piece changes.
     async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()>;

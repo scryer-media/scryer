@@ -148,6 +148,11 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.update(job, run_record).await
     }
 
+    async fn update_many(&self, jobs: &[TranscodeJob]) -> AppResult<()> {
+        self.wrote();
+        self.inner.update_many(jobs).await
+    }
+
     async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
         self.wrote();
         self.ledger_writes.fetch_add(1, AtomicOrdering::SeqCst);
@@ -847,6 +852,59 @@ async fn a_job_paused_and_resumed_while_queued_needs_no_run() {
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
     assert_eq!(f.transcode_runs().await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_pause_that_meets_the_first_start_pauses_through_the_new_run() {
+    use crate::transcoding::jobs::ProofGate;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.worker("Only", software_worker()).await;
+    let gate = Arc::new(ProofGate::default());
+    f.app.hold_transcode_job_controls(gate.clone());
+
+    let pause = {
+        let app = f.app.clone();
+        let admin = f.admin.clone();
+        let id = job.id.clone();
+        tokio::spawn(async move { app.pause_transcode_job(&admin, &id).await })
+    };
+    // The pause has read its permission and not yet taken the queue lock.
+    tokio::time::timeout(std::time::Duration::from_secs(30), gate.entered.acquire())
+        .await
+        .expect("the pause reaches the gate")
+        .expect("gate open")
+        .forget();
+    // The job starts in between and gets its first run.
+    f.pass().await;
+    let run_id = f.job(&job.id).await.job_run_id.expect("started");
+    gate.release.add_permits(1);
+    let paused = tokio::time::timeout(std::time::Duration::from_secs(30), pause)
+        .await
+        .expect("the pause ends")
+        .expect("joined")
+        .expect("paused");
+    assert_eq!(paused.state, TranscodeJobState::Paused);
+    let run = f.run(&job).await.expect("active");
+    assert_eq!(run.id, run_id);
+    assert_eq!(
+        run.status,
+        JobRunStatus::Paused,
+        "the pause went through the run the start made"
+    );
+
+    gate.release.add_permits(1);
+    let resumed = f
+        .app
+        .resume_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("the run resumes");
+    assert_eq!(resumed.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.run(&job).await.expect("active").status,
+        JobRunStatus::Queued
+    );
 }
 
 #[tokio::test]
@@ -4413,6 +4471,37 @@ async fn a_rule_batch_refuses_only_the_files_of_a_facet_turned_off() {
         )]
     );
     assert!(outcome.already_open.is_empty());
+}
+
+/// The queued jobs of a facet turned off end in one write, however many.
+#[tokio::test]
+async fn a_facet_s_queued_jobs_end_in_one_write() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut frozen = Vec::new();
+    for index in 0..4 {
+        let file = faceted_file(&f, &format!("synthetic-anime-{index}"), MediaFacet::Anime).await;
+        frozen.push(f.queue(&file, &profile).await);
+    }
+    let other = faceted_file(&f, "synthetic-movie", MediaFacet::Movie).await;
+    let other = f.queue(&other, &profile).await;
+    f.pass().await;
+
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+    let writes = f.jobs.writes();
+    f.pass().await;
+    assert_eq!(f.jobs.writes(), writes + 1, "one write ends them all");
+    for job in &frozen {
+        let ended = f.job(&job.id).await;
+        assert_eq!(ended.state, TranscodeJobState::Cancelled);
+        assert_eq!(
+            ended.reason.as_deref(),
+            Some(crate::error_reasons::settings::FACET_DISABLED)
+        );
+        assert!(ended.finished_at.is_some());
+        assert!(f.run(job).await.is_none(), "none had a run");
+    }
+    assert_eq!(f.job(&other.id).await.state, TranscodeJobState::Queued);
 }
 
 /// Turning a facet off cancels its queued jobs at the next pass, with the

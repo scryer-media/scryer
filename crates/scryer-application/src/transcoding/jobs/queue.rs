@@ -73,6 +73,22 @@ pub(crate) struct RuleTranscodeQueueing {
     pub(crate) refused: Vec<(String, &'static str)>,
 }
 
+/// An operator's control of a job that has no run yet.
+#[derive(Clone, Copy, Debug)]
+enum WaitingControl {
+    Pause,
+    Resume,
+}
+
+/// A job ended but not yet stored, with what its end does after the write.
+struct TranscodeJobEnd {
+    job: TranscodeJob,
+    worker: Option<String>,
+    outcome_reason: Option<String>,
+    end: TranscodeJobState,
+    reason: Option<&'static str>,
+}
+
 fn new_transcode_job(
     file: &crate::TitleMediaFile,
     facet: Option<MediaFacet>,
@@ -170,6 +186,10 @@ pub struct TranscodeQueue {
     /// Holds each placement, once it has begun, until a test lets it go.
     #[cfg(test)]
     placement_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
+    /// Holds each operator control of a job, once its permission is read
+    /// and before it takes the queue lock, until a test lets it go.
+    #[cfg(test)]
+    control_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
     /// The scratch volume's free bytes as a test sets them, in place of a
     /// read of the volume.
     #[cfg(test)]
@@ -1318,33 +1338,35 @@ impl AppUseCase {
     }
 
     /// Cancel a job. A job with a run is cancelled through the run's common
-    /// cancel; one without (its pieces wait for a join) directly.
+    /// cancel; one without, not started yet, directly under the same hold of
+    /// the queue lock that found it has none.
     pub async fn cancel_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
         self.require_transcode_job_admin(actor).await?;
+        #[cfg(test)]
+        self.pass_transcode_control_gate().await;
         let run_id = {
             let queue = self.transcode_queue();
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
             match state.jobs.get(id) {
                 Some(job) if state.placing.contains(id) => return Err(state_conflict(job)),
-                Some(_) => state.runs.get(id).map(|run| run.id().to_string()),
+                Some(_) => match state.runs.get(id) {
+                    Some(run) => Some(run.id().to_string()),
+                    None => {
+                        self.cancel_transcode_job_in(&mut state, id).await?;
+                        None
+                    }
+                },
                 None => {
-                    let job = self
-                        .services
-                        .config
-                        .transcode_jobs
-                        .get(id)
-                        .await?
-                        .ok_or_else(|| not_found(id))?;
+                    drop(state);
+                    let job = self.stored_transcode_job(id).await?;
                     return Err(state_conflict(&job));
                 }
             }
         };
-        let cancelled = match run_id {
-            Some(run_id) => self.request_job_run_cancel(&run_id).await?,
-            None => false,
-        };
-        if !cancelled {
+        if let Some(run_id) = run_id
+            && !self.request_job_run_cancel(&run_id).await?
+        {
             self.cancel_transcode_job_now(id).await?;
         }
         self.services
@@ -1383,12 +1405,14 @@ impl AppUseCase {
             .await?;
         let has_more = jobs.len() > limit;
         jobs.truncate(limit);
-        let waiting_for = self.transcode_queue().waiting_for().clone();
+        let queue = self.transcode_queue();
+        let waiting_for = queue.waiting_for();
         for job in &mut jobs {
             if job.state == TranscodeJobState::Queued {
                 job.waiting_for = waiting_for.get(&job.id).map(|code| (*code).to_string());
             }
         }
+        drop(waiting_for);
         Ok(WaitingTranscodeJobList { jobs, has_more })
     }
 
@@ -1401,11 +1425,11 @@ impl AppUseCase {
     /// Pause a job for its owner or a system settings manager. A started job
     /// is paused through its run, one that has not started directly.
     pub async fn pause_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
-        match self.controllable_transcode_job(actor, id).await? {
-            Some(run_id) => {
-                self.pause_job_run(actor, &run_id).await?;
-            }
-            None => self.pause_transcode_job_now(id).await?,
+        if let Some(run_id) = self
+            .control_transcode_job(actor, id, WaitingControl::Pause)
+            .await?
+        {
+            self.pause_job_run(actor, &run_id).await?;
         }
         self.stored_transcode_job(id).await
     }
@@ -1413,50 +1437,62 @@ impl AppUseCase {
     /// Resume a paused job for its owner or a system settings manager, the
     /// way [`Self::pause_transcode_job`] paused it.
     pub async fn resume_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
-        match self.controllable_transcode_job(actor, id).await? {
-            Some(run_id) => {
-                self.resume_job_run(actor, &run_id).await?;
-            }
-            None => self.resume_transcode_job_now(id).await?,
+        if let Some(run_id) = self
+            .control_transcode_job(actor, id, WaitingControl::Resume)
+            .await?
+        {
+            self.resume_job_run(actor, &run_id).await?;
         }
         self.stored_transcode_job(id).await
     }
 
-    /// The run of an open job the actor may pause and resume, if it has
-    /// one: the job's owner and a system settings manager may.
-    async fn controllable_transcode_job(
+    /// Control an open job for its owner or a system settings manager. A
+    /// job with no run is controlled here, under the same hold of the queue
+    /// lock that found it has none, so a start cannot slip in between.
+    /// Returns the run of a started job, to control through it once the
+    /// lock is released.
+    async fn control_transcode_job(
         &self,
         actor: &User,
         id: &str,
+        control: WaitingControl,
     ) -> AppResult<Option<String>> {
-        let (queued_by, run_id) = {
-            let queue = self.transcode_queue();
-            let mut state = queue.state.lock().await;
-            self.load_transcode_queue(&mut state).await?;
-            match state.jobs.get(id) {
-                Some(job) => (
-                    job.queued_by.clone(),
-                    state.runs.get(id).map(|run| run.id().to_string()),
-                ),
-                None => {
-                    drop(state);
-                    let job = self.stored_transcode_job(id).await?;
-                    return Err(state_conflict(&job));
-                }
-            }
+        let manager = self
+            .has_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        #[cfg(test)]
+        self.pass_transcode_control_gate().await;
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(job) = state.jobs.get(id) else {
+            drop(state);
+            let job = self.stored_transcode_job(id).await?;
+            return Err(state_conflict(&job));
         };
-        let owner = queued_by.as_deref().is_some_and(|owner| owner == actor.id);
-        if !owner
-            && !self
-                .has_app_permission(actor, AppPermission::ManageSystemSettings)
-                .await?
-        {
+        let owner = job
+            .queued_by
+            .as_deref()
+            .is_some_and(|owner| owner == actor.id);
+        if !owner && !manager {
             return Err(AppError::unauthorized_reason(
                 crate::error_reasons::jobs::RUN_CONTROL_DENIED,
                 "only the job's owner or a system settings manager may control it",
             ));
         }
-        Ok(run_id)
+        if let Some(run) = state.runs.get(id) {
+            return Ok(Some(run.id().to_string()));
+        }
+        match control {
+            WaitingControl::Pause => self.pause_transcode_job_in(&mut state, id).await?,
+            WaitingControl::Resume => {
+                if self.resume_transcode_job_in(&mut state, id).await? {
+                    drop(state);
+                    queue.ring();
+                }
+            }
+        }
+        Ok(None)
     }
 
     async fn stored_transcode_job(&self, id: &str) -> AppResult<TranscodeJob> {
@@ -1822,6 +1858,33 @@ impl AppUseCase {
             .transcode_jobs
             .update(&job, run_record)
             .await?;
+        self.put_stored_transcode_job(state, job);
+        Ok(())
+    }
+
+    /// Several jobs' changes in one write to the store, then to the queue.
+    async fn store_transcode_jobs(
+        &self,
+        state: &mut QueueState,
+        mut jobs: Vec<TranscodeJob>,
+    ) -> AppResult<Vec<TranscodeJob>> {
+        let now = Utc::now();
+        for job in &mut jobs {
+            job.updated_at = now;
+        }
+        self.services
+            .config
+            .transcode_jobs
+            .update_many(&jobs)
+            .await?;
+        for job in &jobs {
+            self.put_stored_transcode_job(state, job.clone());
+        }
+        Ok(jobs)
+    }
+
+    /// The queue's half of storing a job, once the store holds it.
+    fn put_stored_transcode_job(&self, state: &mut QueueState, job: TranscodeJob) {
         let queue = self.transcode_queue();
         let waiting = !state.runs.contains_key(&job.id);
         if job.state.is_open() {
@@ -1836,7 +1899,6 @@ impl AppUseCase {
         if waiting {
             queue.note_waiting_changed();
         }
-        Ok(())
     }
 
     async fn set_transcode_run_status(
@@ -1987,9 +2049,28 @@ impl AppUseCase {
         detail: Option<String>,
         message: &str,
     ) -> AppResult<()> {
-        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+        let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
+        let ending = self
+            .prepare_transcode_job_end(job, end, reason, facts, detail)
+            .await;
+        self.store_transcode_job(state, ending.job.clone()).await?;
+        self.finish_transcode_job_end(state, ending, message).await;
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// The first half of a job's end, before it is stored: the worker is
+    /// told to drop it, its pieces and output go, and the job is ended.
+    async fn prepare_transcode_job_end(
+        &self,
+        mut job: TranscodeJob,
+        end: TranscodeJobState,
+        reason: Option<&'static str>,
+        facts: Vec<RefusalFact>,
+        detail: Option<String>,
+    ) -> TranscodeJobEnd {
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
@@ -2006,7 +2087,31 @@ impl AppUseCase {
             job.detail = detail;
         }
         job.finished_at = Some(Utc::now());
-        self.store_transcode_job(state, job).await?;
+        TranscodeJobEnd {
+            job,
+            worker,
+            outcome_reason,
+            end,
+            reason,
+        }
+    }
+
+    /// The second half of a job's end, once it is stored: its worker is
+    /// free and its run ends.
+    async fn finish_transcode_job_end(
+        &self,
+        state: &mut QueueState,
+        ending: TranscodeJobEnd,
+        message: &str,
+    ) {
+        let TranscodeJobEnd {
+            job,
+            worker,
+            outcome_reason,
+            end,
+            reason,
+        } = ending;
+        let job_id = job.id.as_str();
         Self::transcode_worker_freed(state, worker.as_deref());
         if let Some(mut run) = state.runs.remove(job_id) {
             run.update_activity(|activity| {
@@ -2033,8 +2138,6 @@ impl AppUseCase {
             reason = reason.unwrap_or(""),
             "a transcode job ended"
         );
-        self.transcode_queue().ring();
-        Ok(())
     }
 
     /// Keep how the pass that fails a job ended with the job; the job's end,
@@ -2050,11 +2153,15 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        self.cancel_transcode_job_in(&mut state, job_id).await
+    }
+
+    async fn cancel_transcode_job_in(&self, state: &mut QueueState, job_id: &str) -> AppResult<()> {
         if !state.jobs.contains_key(job_id) || state.placing.contains(job_id) {
             return Ok(());
         }
         self.end_transcode_job(
-            &mut state,
+            state,
             job_id,
             TranscodeJobState::Cancelled,
             None,
@@ -2071,6 +2178,10 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        self.pause_transcode_job_in(&mut state, job_id).await
+    }
+
+    async fn pause_transcode_job_in(&self, state: &mut QueueState, job_id: &str) -> AppResult<()> {
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Err(not_found(job_id));
         };
@@ -2081,12 +2192,12 @@ impl AppUseCase {
                     // pause switch's.
                     let mut job = job;
                     job.reason = Some(refusal::PAUSED_BY_OPERATOR.to_string());
-                    self.store_transcode_job(&mut state, job).await?;
+                    self.store_transcode_job(state, job).await?;
                 }
                 Ok(())
             }
             TranscodeJobState::Queued | TranscodeJobState::Running => {
-                self.pause_transcode_job_with(&mut state, job, refusal::PAUSED_BY_OPERATOR)
+                self.pause_transcode_job_with(state, job, refusal::PAUSED_BY_OPERATOR)
                     .await
             }
             _ => Err(state_conflict(&job)),
@@ -2134,25 +2245,36 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
+        if self.resume_transcode_job_in(&mut state, job_id).await? {
+            drop(state);
+            queue.ring();
+        }
+        Ok(())
+    }
+
+    /// Put a paused job back in the queue; whether it went back.
+    async fn resume_transcode_job_in(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+    ) -> AppResult<bool> {
         if state
             .runs
             .get(job_id)
             .is_some_and(JobRunHandle::is_cancel_requested)
         {
-            return Ok(());
+            return Ok(false);
         }
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Err(not_found(job_id));
         };
         if job.state != TranscodeJobState::Paused {
-            return Ok(());
+            return Ok(false);
         }
         job.state = TranscodeJobState::Queued;
         job.reason = None;
-        self.store_transcode_job(&mut state, job).await?;
-        drop(state);
-        queue.ring();
-        Ok(())
+        self.store_transcode_job(state, job).await?;
+        Ok(true)
     }
 
     /// After a resume set the run running: show it queued until it starts.
@@ -2231,7 +2353,7 @@ impl AppUseCase {
         if disabled.is_empty() {
             return Ok(());
         }
-        let frozen: Vec<String> = state
+        let frozen: Vec<TranscodeJob> = state
             .order
             .iter()
             .filter_map(|id| state.jobs.get(id))
@@ -2242,21 +2364,42 @@ impl AppUseCase {
                         .as_ref()
                         .is_some_and(|facet| disabled.contains(facet))
             })
-            .map(|job| job.id.clone())
+            .cloned()
             .collect();
-        for job_id in frozen {
-            info!(job_id = %job_id, "a queued transcode job's facet is turned off; it is cancelled");
-            self.end_transcode_job(
+        if frozen.is_empty() {
+            return Ok(());
+        }
+        // Every frozen job ends in one write, then leaves the queue.
+        let mut endings = Vec::with_capacity(frozen.len());
+        for job in frozen {
+            info!(job_id = %job.id, "a queued transcode job's facet is turned off; it is cancelled");
+            endings.push(
+                self.prepare_transcode_job_end(
+                    job,
+                    TranscodeJobState::Cancelled,
+                    Some(crate::error_reasons::settings::FACET_DISABLED),
+                    Vec::new(),
+                    None,
+                )
+                .await,
+            );
+        }
+        let stored = self
+            .store_transcode_jobs(
                 state,
-                &job_id,
-                TranscodeJobState::Cancelled,
-                Some(crate::error_reasons::settings::FACET_DISABLED),
-                Vec::new(),
-                None,
-                "the transcode job was cancelled because its facet is turned off",
+                endings.iter().map(|ending| ending.job.clone()).collect(),
             )
             .await?;
+        for (mut ending, job) in endings.into_iter().zip(stored) {
+            ending.job = job;
+            self.finish_transcode_job_end(
+                state,
+                ending,
+                "the transcode job was cancelled because its facet is turned off",
+            )
+            .await;
         }
+        self.transcode_queue().ring();
         Ok(())
     }
 
@@ -2540,6 +2683,33 @@ impl AppUseCase {
             .proof_gate
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
+    /// Hold every operator control of a job at `gate` from now on, before it
+    /// takes the queue lock.
+    #[cfg(test)]
+    pub(crate) fn hold_transcode_job_controls(&self, gate: Arc<ProofGate>) {
+        *self
+            .transcode_queue()
+            .control_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
+    #[cfg(test)]
+    async fn pass_transcode_control_gate(&self) {
+        let gate = self
+            .transcode_queue()
+            .control_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone();
+        if let Some(gate) = gate {
+            gate.entered.add_permits(1);
+            if let Ok(permit) = gate.release.acquire().await {
+                permit.forget();
+            }
+        }
     }
 
     /// Hold every placement at `gate` from now on, once it has begun.
