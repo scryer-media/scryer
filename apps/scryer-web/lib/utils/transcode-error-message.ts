@@ -242,6 +242,7 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   "video.bitDepth": "transcoding.field.bitDepth",
   "video.effort": "transcoding.field.effort",
   "video.hardware": "transcoding.field.hardware",
+  "video.byContent": "transcoding.field.byContent",
   "video.ffmpeg": "transcoding.field.ffmpegVideo",
   "video.rav1e": "transcoding.field.rav1e",
   "audio.format": "transcoding.field.format",

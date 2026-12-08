@@ -656,6 +656,7 @@ fn profile(
                     bit_depth: TranscodeBitDepth::Ten,
                     effort,
                     hardware: TranscodeHardware::CpuOnly,
+                    by_content: true,
                     ffmpeg: None,
                     rav1e: None,
                 }),

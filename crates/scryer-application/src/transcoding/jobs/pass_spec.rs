@@ -10,6 +10,7 @@ use super::plan::{
     PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
     X265Preset,
 };
+use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
 
 /// How far ffmpeg reads into an MPEG-TS source to find its streams.
 const MPEGTS_PROBE_US: u64 = 600_000_000;
@@ -54,7 +55,8 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 },
                 PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
             }),
-            tune: None,
+            tune: video_tune(&video.tuning),
+            tuning: encoder_tuning(&video.tuning),
             film_grain: video.film_grain,
             key_interval: video.key_interval,
             colour: video.colour.map(|colour| command::Colour {
@@ -160,6 +162,35 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     }
 }
 
+/// The tune the tuning table chose, when it chose one.
+fn video_tune(tuning: &[TunedSetting]) -> Option<command::Tune> {
+    tuning.iter().find_map(|setting| match setting {
+        TunedSetting::X265Tune {
+            value: X265TuneValue::Animation,
+        } => Some(command::Tune::X265 {
+            tune: command::X265Tune::Animation,
+        }),
+        TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
+    })
+}
+
+/// The encoder parameters the tuning table chose; `None` when it chose
+/// none, so the encoder keeps its own defaults.
+fn encoder_tuning(tuning: &[TunedSetting]) -> Option<command::Tuning> {
+    let mut svt = command::SvtAv1Tuning::default();
+    let mut any = false;
+    for setting in tuning {
+        if let TunedSetting::SvtAv1VarianceBoostStrength { value } = setting {
+            svt.variance_boost = Some(command::VarianceBoost {
+                strength: Some(*value),
+                ..Default::default()
+            });
+            any = true;
+        }
+    }
+    any.then_some(command::Tuning::SvtAv1(svt))
+}
+
 fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
     match flag {
         None => command::DefaultFlag::Keep,
@@ -245,6 +276,7 @@ mod tests {
                 stream: Some(0),
                 rate_cap: None,
                 pad_even: false,
+                tuning: Vec::new(),
             }),
             tracks: vec![
                 PlannedTrack::copy(2),
@@ -333,6 +365,20 @@ mod tests {
         }
         passes.push(plain);
         passes.push(full_pass());
+        let mut tuned = full_pass();
+        if let Some(video) = &mut tuned.video {
+            video.tuning = vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }];
+        }
+        passes.push(tuned);
+        let mut x265 = pass(PlannedEncoder::X265);
+        if let Some(video) = &mut x265.video {
+            video.preset = None;
+            video.film_grain = None;
+            video.tuning = vec![TunedSetting::X265Tune {
+                value: X265TuneValue::Animation,
+            }];
+        }
+        passes.push(x265);
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();

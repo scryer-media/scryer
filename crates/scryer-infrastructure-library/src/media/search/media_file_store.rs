@@ -2931,6 +2931,24 @@ impl MediaFileRepository for MediaFileStore {
         Ok(recorded > 0)
     }
 
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<scryer_application::transcoding::record::TranscodeRecord>> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT transcode_record FROM media_file_sources WHERE media_file_id = {}",
+            &[SqlArg::Text(media_file_id.to_string())],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        row.opt_text("transcode_record")?
+            .map(|stored| serde_json::from_str(&stored).map_err(repo_err))
+            .transpose()
+    }
+
     async fn list_media_file_sources(
         &self,
         file_ids: &[String],
@@ -4924,7 +4942,8 @@ const MEDIA_FILE_SOURCE_COLUMNS: &str = "media_file_id, kind, file_path, origina
     encoder_version, started_at, finished_at, recorded_at";
 
 /// Records a source while its media file row exists; a file that already has
-/// one keeps it.
+/// one keeps it, transcode record and all. The transcode record is written
+/// only here, with the row it belongs to.
 const INSERT_MEDIA_FILE_SOURCE_SQL: &str = "INSERT INTO media_file_sources (
     media_file_id, kind, file_path, original_file_path,
     size_bytes, announced_size_bytes, scan_status, analysis, video_width, video_height,
@@ -4934,9 +4953,9 @@ const INSERT_MEDIA_FILE_SOURCE_SQL: &str = "INSERT INTO media_file_sources (
     grabbed_release_title, grabbed_at, indexer_source, release_hash,
     release_listing_json, arr_file_evidence, acquisition_score,
     transcode_profile_id, transcode_profile_revision, executor, encoder_name,
-    encoder_version, started_at, finished_at, recorded_at)
+    encoder_version, started_at, finished_at, recorded_at, transcode_record)
  SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
   WHERE EXISTS (SELECT 1 FROM media_files WHERE id = {})
  ON CONFLICT (media_file_id) DO NOTHING";
 
@@ -5012,6 +5031,14 @@ fn media_file_source_insert_args(
         SqlArg::OptTimestamp(source.started_at),
         SqlArg::OptTimestamp(source.finished_at),
         SqlArg::Timestamp(source.recorded_at),
+        SqlArg::OptText(
+            source
+                .transcode_record
+                .as_deref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(repo_err)?,
+        ),
         SqlArg::Text(source.media_file_id.clone()),
     ])
 }
@@ -5033,6 +5060,8 @@ fn row_to_media_file_source(row: &SqlRow) -> AppResult<scryer_application::Media
         started_at: row.opt_timestamp("started_at")?,
         finished_at: row.opt_timestamp("finished_at")?,
         recorded_at: row.timestamp("recorded_at")?,
+        // Read only by itself (`media_file_transcode_record`).
+        transcode_record: None,
     })
 }
 
@@ -6369,6 +6398,80 @@ mod tests {
             stored.recorded_at.timestamp(),
             source.recorded_at.timestamp()
         );
+    }
+
+    /// A transcode record is written only with the source row its own insert
+    /// writes: a file that already has a source keeps it without one, and
+    /// source reads leave the record out.
+    #[tokio::test]
+    async fn a_transcode_record_rides_only_on_the_row_it_inserts() {
+        use scryer_application::MediaFileSource;
+        use scryer_application::transcoding::record::{
+            ProfileSnapshot, RecordChoices, TranscodeRecord,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("records.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("record-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let record = TranscodeRecord {
+            run: 3,
+            profile: ProfileSnapshot {
+                profile_id: "profile-synthetic".into(),
+                name: "Synthetic".into(),
+                level: scryer_application::transcode_profiles::TranscodeLevel::Simple,
+                encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
+                video: None,
+                audio: None,
+                revision: 1,
+            },
+            choices: RecordChoices::default(),
+            input: None,
+            tool: None,
+        };
+        let insert = |name: &str| InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: format!("/data/series/{name}.mkv"),
+            size_bytes: 10_000,
+            ..Default::default()
+        };
+
+        let held = store
+            .insert_media_file(&insert("Sample.Show.S01E02"))
+            .await
+            .unwrap();
+        let file = store.get_media_file_by_id(&held).await.unwrap().unwrap();
+        let first = MediaFileSource::external_encode_of(&file, Utc::now());
+        assert!(store.record_media_file_source(&first).await.unwrap());
+        let mut stamped = first.clone();
+        stamped.transcode_record = Some(Box::new(record.clone()));
+        assert!(!store.record_media_file_source(&stamped).await.unwrap());
+        assert_eq!(
+            store.media_file_transcode_record(&held).await.unwrap(),
+            None
+        );
+
+        let placed = store
+            .insert_media_file(&insert("Sample.Show.S01E03"))
+            .await
+            .unwrap();
+        let file = store.get_media_file_by_id(&placed).await.unwrap().unwrap();
+        let mut source = MediaFileSource::external_encode_of(&file, Utc::now());
+        source.transcode_record = Some(Box::new(record.clone()));
+        assert!(store.record_media_file_source(&source).await.unwrap());
+        assert_eq!(
+            store.media_file_transcode_record(&placed).await.unwrap(),
+            Some(record)
+        );
+        let sources = store
+            .list_media_file_sources(std::slice::from_ref(&placed))
+            .await
+            .unwrap();
+        assert_eq!(sources.len(), 1);
+        assert!(sources[0].transcode_record.is_none());
     }
 
     /// The ranking reads reach a file's source through the source table's

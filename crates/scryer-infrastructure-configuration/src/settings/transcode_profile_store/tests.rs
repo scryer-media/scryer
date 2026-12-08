@@ -54,6 +54,7 @@ fn profile(id: &str, name: &str) -> TranscodeProfile {
             bit_depth: TranscodeBitDepth::Ten,
             effort: TranscodeEffort::Normal,
             hardware: TranscodeHardware::PreferGpu,
+            by_content: false,
             ffmpeg: None,
             rav1e: Some(Rav1eSettings {
                 speed: Some(6),

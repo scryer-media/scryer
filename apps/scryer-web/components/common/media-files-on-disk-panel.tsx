@@ -23,6 +23,7 @@ import {
   type MediaInfoFile,
 } from "@/components/common/media-info-badges";
 import { MediaInfoButton } from "@/components/common/media-info-dialog";
+import { TranscodeInfoButton } from "@/components/common/transcode-info-dialog";
 import {
   audioStreamsForFile,
   formatMediaFileSize,
@@ -463,6 +464,13 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   file={file}
                   presentation="selected-title"
                 />
+                {file.source?.kind === "TRANSCODE" ? (
+                  <TranscodeInfoButton
+                    id={selectorId(`${mediaInfoIdPrefix}-transcode`, file.id)}
+                    mediaFileId={file.id}
+                    presentation="selected-title"
+                  />
+                ) : null}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1">
@@ -471,6 +479,12 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   id={selectorId(mediaInfoIdPrefix, file.id)}
                   file={file}
                 />
+                {file.source?.kind === "TRANSCODE" ? (
+                  <TranscodeInfoButton
+                    id={selectorId(`${mediaInfoIdPrefix}-transcode`, file.id)}
+                    mediaFileId={file.id}
+                  />
+                ) : null}
               </div>
             )}
             <ExternalSubtitleSection

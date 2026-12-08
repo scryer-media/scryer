@@ -1888,6 +1888,7 @@ libx265 AVOptions:\n\
                     stream: Some(0),
                     rate_cap: None,
                     pad_even: false,
+                    tuning: Vec::new(),
                 }),
                 tracks: vec![PlannedTrack::copy(1)],
                 attachments: false,

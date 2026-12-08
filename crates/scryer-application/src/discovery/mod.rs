@@ -239,6 +239,7 @@ struct DiscoverySubjectParts {
 
 mod affinity_cache;
 mod catalog;
+pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
 mod home;
 mod language;

@@ -49,6 +49,7 @@ pub use queue::{
 };
 
 use crate::transcode_profiles::TranscodeOriginal;
+use crate::transcoding::record::{RunArguments, TranscodeRecord};
 use crate::{AppError, AppResult, JobTriggerSource, RefusalFact};
 
 /// How many runs a job may start before a pass that keeps failing fails it.
@@ -467,6 +468,21 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Delete placed, failed, refused and cancelled jobs that ended before
     /// `before`. Assembled jobs are kept: their output is not yet placed.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
+    /// Write the job's transcode record in place of the one it had, and
+    /// drop the arguments kept for an earlier run, only while the job's
+    /// stored run is the record's. `false` when it is not, or the job no
+    /// longer exists: a later run has superseded this one.
+    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<bool>;
+    /// Keep the arguments a run Scryer drives started with, in one write,
+    /// only while the job's stored run is theirs. `false` when it is not.
+    async fn set_record_arguments(&self, id: &str, arguments: &RunArguments) -> AppResult<bool>;
+    /// Drop the job's record and its kept arguments.
+    async fn clear_record(&self, id: &str) -> AppResult<()>;
+    /// The job's transcode record, once a run has written one, with the
+    /// arguments its run kept; a job that has ended reads as
+    /// [`TranscodeRecord::ended`]. Read only by itself: job reads and lists
+    /// leave it out.
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>>;
 }
 
 /// The most jobs that may wait or run at once; also the most read back at
@@ -635,6 +651,7 @@ impl TranscodeAssembler for UnavailableTranscodeAssembler {
 #[derive(Default)]
 pub struct InMemoryTranscodeJobRepository {
     jobs: Mutex<HashMap<String, TranscodeJob>>,
+    records: Mutex<HashMap<String, (TranscodeRecord, Option<RunArguments>)>>,
 }
 
 #[async_trait]
@@ -771,6 +788,58 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
                     | TranscodeJobState::Cancelled
             ) && job.finished_at.is_some_and(|at| at < before))
         });
+        self.records
+            .lock()
+            .await
+            .retain(|id, _| jobs.contains_key(id));
         Ok((held - jobs.len()) as u64)
+    }
+
+    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<bool> {
+        let jobs = self.jobs.lock().await;
+        if !jobs.get(id).is_some_and(|job| job.run == record.run) {
+            return Ok(false);
+        }
+        self.records
+            .lock()
+            .await
+            .insert(id.to_string(), (record.clone(), None));
+        Ok(true)
+    }
+
+    async fn set_record_arguments(&self, id: &str, arguments: &RunArguments) -> AppResult<bool> {
+        let jobs = self.jobs.lock().await;
+        if !jobs.get(id).is_some_and(|job| job.run == arguments.run) {
+            return Ok(false);
+        }
+        match self.records.lock().await.get_mut(id) {
+            Some((_, kept)) => {
+                *kept = Some(arguments.clone());
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn clear_record(&self, id: &str) -> AppResult<()> {
+        self.records.lock().await.remove(id);
+        Ok(())
+    }
+
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>> {
+        let jobs = self.jobs.lock().await;
+        let ended = jobs.get(id).is_some_and(|job| !job.state.is_open());
+        Ok(self
+            .records
+            .lock()
+            .await
+            .get(id)
+            .cloned()
+            .map(|(mut record, arguments)| {
+                if let Some(arguments) = arguments {
+                    record.with_run_arguments(arguments);
+                }
+                if ended { record.ended() } else { record }
+            }))
     }
 }

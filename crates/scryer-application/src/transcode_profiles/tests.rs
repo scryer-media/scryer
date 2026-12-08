@@ -10,6 +10,7 @@ pub(crate) fn simple_video() -> TranscodeVideo {
         bit_depth: TranscodeBitDepth::Ten,
         effort: TranscodeEffort::Slow,
         hardware: TranscodeHardware::PreferGpu,
+        by_content: true,
         ffmpeg: None,
         rav1e: None,
     }
@@ -56,10 +57,12 @@ fn intermediate_draft(encoder: TranscodeEncoder) -> TranscodeProfileDraft {
 }
 
 fn expert_draft(encoder: TranscodeEncoder) -> TranscodeProfileDraft {
-    TranscodeProfileDraft {
+    let mut draft = TranscodeProfileDraft {
         level: TranscodeLevel::Expert,
         ..intermediate_draft(encoder)
-    }
+    };
+    draft.video.as_mut().unwrap().by_content = false;
+    draft
 }
 
 /// The reason and `field` fact a refusal carries.
@@ -206,6 +209,11 @@ fn simple_offers_only_its_own_choices() {
             "video.rav1e",
         ),
         (
+            |d| d.video.as_mut().unwrap().by_content = false,
+            refusal::SETTING_NOT_AT_LEVEL,
+            "video.byContent",
+        ),
+        (
             |d| d.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(64),
             refusal::SETTING_NOT_AT_LEVEL,
             "audio.bitratePerChannelKbps",
@@ -243,6 +251,7 @@ fn intermediate_and_expert_take_a_bounded_scale_and_an_offered_bitrate() {
         for (scale, accepted) in [(0, false), (1, true), (10, true), (11, false)] {
             let mut draft = intermediate_draft(TranscodeEncoder::RemoteWorker);
             draft.level = level;
+            draft.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
             draft.video.as_mut().unwrap().quality_scale = Some(scale);
             if accepted {
                 draft.validate().expect("in range");
@@ -258,6 +267,7 @@ fn intermediate_and_expert_take_a_bounded_scale_and_an_offered_bitrate() {
         }
         let mut no_scale = intermediate_draft(TranscodeEncoder::RemoteWorker);
         no_scale.level = level;
+        no_scale.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
         no_scale.video.as_mut().unwrap().quality_scale = None;
         assert_eq!(
             refusal_of(&no_scale),
@@ -268,6 +278,7 @@ fn intermediate_and_expert_take_a_bounded_scale_and_an_offered_bitrate() {
         );
         let mut automatic = intermediate_draft(TranscodeEncoder::RemoteWorker);
         automatic.level = level;
+        automatic.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
         automatic.video.as_mut().unwrap().hdr = TranscodeHdr::Automatic;
         assert_eq!(
             refusal_of(&automatic),
@@ -275,6 +286,7 @@ fn intermediate_and_expert_take_a_bounded_scale_and_an_offered_bitrate() {
         );
         let mut odd_bitrate = intermediate_draft(TranscodeEncoder::RemoteWorker);
         odd_bitrate.level = level;
+        odd_bitrate.video.as_mut().unwrap().by_content = level != TranscodeLevel::Expert;
         odd_bitrate.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(65);
         assert_eq!(
             refusal_of(&odd_bitrate),
@@ -575,4 +587,25 @@ fn a_small_host_refuses_a_profile_that_newly_encodes_in_scryer() {
     assert_eq!(reason(in_scryer, Some(in_scryer), HostTier::Small), None);
     assert_eq!(reason(remote, None, HostTier::Small), None);
     assert_eq!(reason(in_scryer, None, HostTier::Standard), None);
+}
+
+#[test]
+fn content_tuning_is_on_for_simple_a_choice_for_intermediate_and_off_for_expert() {
+    let mut off = intermediate_draft(TranscodeEncoder::RemoteWorker);
+    off.video.as_mut().unwrap().by_content = false;
+    off.validate().expect("Intermediate may turn it off");
+    intermediate_draft(TranscodeEncoder::RemoteWorker)
+        .validate()
+        .expect("Intermediate may leave it on");
+    let mut expert = intermediate_draft(TranscodeEncoder::RemoteWorker);
+    expert.level = TranscodeLevel::Expert;
+    assert_eq!(
+        refusal_of(&expert),
+        (
+            refusal::SETTING_NOT_AT_LEVEL,
+            Some("video.byContent".to_string())
+        )
+    );
+    expert.video.as_mut().unwrap().by_content = false;
+    expert.validate().expect("Expert takes its own settings");
 }

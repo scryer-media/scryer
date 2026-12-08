@@ -30798,6 +30798,26 @@ type QueryRoot {
 		id: ID!
 	): TranscodeJob!
 	"""
+	What a transcode job is made with: the record its current run wrote,
+	or the profile and plan before a run starts.
+	"""
+	transcodeJobRecord(
+		"""
+		The job whose record to read.
+		"""
+		id: ID!
+	): TranscodeRecord!
+	"""
+	What a placed transcode was made with; null for a file that keeps no
+	transcode record.
+	"""
+	mediaFileTranscodeRecord(
+		"""
+		The transcoded media file.
+		"""
+		mediaFileId: ID!
+	): TranscodeRecord
+	"""
 	Every SSH transcode host, by name.
 	"""
 	transcodeSshHosts: [TranscodeSshHost!]!
@@ -41250,6 +41270,9 @@ type TranscodeManagedFfmpeg {
 	Scryer's ffmpeg is made.
 	"""
 	target: String
+	"""
+	The installed release; null when none is.
+	"""
 	installedVersion: String
 	"""
 	The installed binary.
@@ -41276,8 +41299,17 @@ type TranscodeManagedFfmpeg {
 	Whether newer releases are installed without being asked.
 	"""
 	autoUpdate: Boolean!
+	"""
+	The install or update running; null when none is.
+	"""
 	progress: TranscodeManagedFfmpegProgress
+	"""
+	When the published releases were last looked up.
+	"""
 	lastCheckedAt: DateTime
+	"""
+	The last install, update or check that failed.
+	"""
 	lastFailure: TranscodeManagedFfmpegFailure
 }
 
@@ -41289,7 +41321,13 @@ type TranscodeManagedFfmpegFailure {
 	A `TRANSCODE_LOCAL_FFMPEG_` reason code.
 	"""
 	code: String!
+	"""
+	For people.
+	"""
 	message: String!
+	"""
+	When it failed.
+	"""
 	at: DateTime!
 	"""
 	The host's glibc version, beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
@@ -41328,7 +41366,13 @@ type TranscodeManagedFfmpegProgress {
 	The release being installed.
 	"""
 	version: String!
+	"""
+	What the install is doing.
+	"""
 	phase: TranscodeManagedFfmpegPhaseValue!
+	"""
+	Bytes of the archive downloaded so far.
+	"""
 	downloadedBytes: Int!
 	"""
 	The archive's size; 0 until the manifest is read.
@@ -41435,6 +41479,460 @@ enum TranscodeQualityPresetValue {
 	Smaller files at some cost to quality.
 	"""
 	SMALL_FILE
+}
+
+"""
+What a transcode was made with: the profile as it was queued, the
+choices Scryer made, the encoder's input and the tools that ran it.
+"""
+type TranscodeRecord {
+	"""
+	The job's run the record was written for; 0 before the first.
+	"""
+	run: Long!
+	"""
+	The profile as it was queued.
+	"""
+	profile: TranscodeRecordProfile!
+	"""
+	The choices Scryer made.
+	"""
+	choices: TranscodeRecordChoices!
+	"""
+	Null until a run starts.
+	"""
+	input: TranscodeRecordInput
+	"""
+	Null until a run starts.
+	"""
+	tool: TranscodeRecordTool
+}
+
+"""
+Where the recorded arguments come from.
+"""
+enum TranscodeRecordArgumentsOrigin {
+	"""
+	Scryer built them and ran ffmpeg with them.
+	"""
+	RUN_BY_SCRYER
+	"""
+	A remote worker builds its own command and has not reported it yet.
+	"""
+	AWAITING_REPORT
+	"""
+	The worker reported the arguments it ran.
+	"""
+	REPORTED_BY_WORKER
+	"""
+	The run ended and the worker reported no arguments; its ffmpeg is
+	not known.
+	"""
+	NOT_REPORTED
+}
+
+"""
+The depth an encode writes.
+"""
+enum TranscodeRecordBitDepth {
+	"""
+	The source's own depth.
+	"""
+	SOURCE
+	"""
+	8 bits.
+	"""
+	EIGHT
+	"""
+	10 bits.
+	"""
+	TEN
+}
+
+"""
+The choices Scryer made that the profile did not spell out.
+"""
+type TranscodeRecordChoices {
+	"""
+	ffmpeg's name for the encoder chosen for the run, as `libsvtav1`;
+	null before a run starts or when the video is copied.
+	"""
+	encoder: String
+	"""
+	The quality the profile asked for.
+	"""
+	quality: TranscodeRecordQuality
+	"""
+	That quality in the chosen encoder's rate control.
+	"""
+	rate: TranscodeRecordRate
+	"""
+	The speed preset in the encoder's own words, as `4` or `slow`.
+	"""
+	preset: String
+	"""
+	Where the preset came from.
+	"""
+	presetSource: TranscodeRecordPresetSource
+	"""
+	What became of the source's HDR.
+	"""
+	hdr: TranscodeRecordHdr
+	"""
+	The depth the encode writes.
+	"""
+	bitDepth: TranscodeRecordBitDepth
+	"""
+	The source's depth, when the analysis read it.
+	"""
+	sourceBitDepth: Int
+	"""
+	What the output will not carry from the source.
+	"""
+	notices: [TranscodeJobNotice!]!
+	"""
+	The title's content type; null when its title was not found.
+	"""
+	content: TranscodeRecordContent
+	"""
+	The encoder settings chosen for the content type.
+	"""
+	tuning: [TranscodeRecordTuningChange!]!
+	"""
+	The code saying why no setting was chosen for the content type, as
+	`TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
+	run starts.
+	"""
+	tuningNone: String
+	"""
+	Settings chosen for the content type but left out of the run, each
+	with the code saying why.
+	"""
+	tuningSkipped: [TranscodeRecordTuningSkip!]!
+}
+
+"""
+The title's content type, read when the transcode was queued.
+"""
+type TranscodeRecordContent {
+	"""
+	The content type.
+	"""
+	contentType: TranscodeRecordContentType!
+	"""
+	The codes of what decided it, as `TRANSCODE_CONTENT_FACET_ANIME`.
+	"""
+	evidence: [String!]!
+}
+
+"""
+The kind of picture a title was classified as, for choosing encoder
+settings.
+"""
+enum TranscodeRecordContentType {
+	"""
+	Japanese-style 2D animation.
+	"""
+	ANIME
+	"""
+	Other animation, mostly 3D rendered.
+	"""
+	ANIMATION
+	"""
+	Live action with fast motion.
+	"""
+	ACTION
+	"""
+	Everything else.
+	"""
+	STANDARD
+}
+
+"""
+Which kind of executor ran the pass.
+"""
+enum TranscodeRecordExecutor {
+	"""
+	Scryer's own managed ffmpeg.
+	"""
+	SCRYER_FFMPEG
+	"""
+	An SSH host Scryer runs ffmpeg on.
+	"""
+	SSH_HOST
+	"""
+	A remote transcode worker.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Which ffmpeg build ran the pass.
+"""
+enum TranscodeRecordFfmpegDistribution {
+	"""
+	The scryer-ffmpeg release Scryer installed and manages.
+	"""
+	SCRYER_MANAGED
+	"""
+	A scryer-ffmpeg build on a worker or host.
+	"""
+	SCRYER_FORK
+	"""
+	Shipped in the worker's container.
+	"""
+	BUNDLED
+	"""
+	A binary the operator named.
+	"""
+	OPERATOR
+	"""
+	Found on the executor's search path.
+	"""
+	PATH
+	"""
+	Jellyfin's ffmpeg build.
+	"""
+	JELLYFIN
+	"""
+	The executor did not say.
+	"""
+	UNKNOWN
+}
+
+"""
+What became of the source's HDR.
+"""
+enum TranscodeRecordHdr {
+	"""
+	The source is not HDR.
+	"""
+	SDR
+	"""
+	The HDR picture and its metadata are written.
+	"""
+	KEPT
+	"""
+	The HDR picture is kept; the encoder does not write the source's
+	mastering metadata.
+	"""
+	KEPT_WITHOUT_METADATA
+}
+
+"""
+What the encoder was given.
+"""
+type TranscodeRecordInput {
+	"""
+	Where the arguments come from.
+	"""
+	origin: TranscodeRecordArgumentsOrigin!
+	"""
+	ffmpeg's arguments without the program name, with `<source>` for the
+	source and devices by id; null until the run's arguments are known,
+	or when none could be built.
+	"""
+	arguments: [String!]
+	"""
+	The command builder's code when it refused the pass.
+	"""
+	refused: String
+	"""
+	Arguments or the pass were left out or shortened past the link's
+	bounds.
+	"""
+	cut: Boolean!
+	"""
+	The pass the executor was sent, as JSON; null when it was too large
+	to keep.
+	"""
+	passJson: String
+}
+
+"""
+Where a speed preset came from.
+"""
+enum TranscodeRecordPresetSource {
+	"""
+	The Expert profile named it.
+	"""
+	PROFILE
+	"""
+	The encoder's default for the profile's effort.
+	"""
+	EFFORT_DEFAULT
+}
+
+"""
+The profile a transcode was planned from, as it stood when it was queued.
+"""
+type TranscodeRecordProfile {
+	"""
+	The profile's id.
+	"""
+	profileId: ID!
+	"""
+	Its name then.
+	"""
+	name: String!
+	"""
+	Where its encode runs.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings it exposed.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Null when the video is copied unchanged.
+	"""
+	video: TranscodeVideoPayload
+	"""
+	Null when every audio track is copied unchanged.
+	"""
+	audio: TranscodeAudioPayload
+	"""
+	Its revision then.
+	"""
+	revision: Long!
+}
+
+"""
+The quality the profile asked for.
+"""
+type TranscodeRecordQuality {
+	"""
+	How the quality was given.
+	"""
+	kind: TranscodeRecordQualityKind!
+	"""
+	With `PRESET`.
+	"""
+	preset: TranscodeQualityPresetValue
+	"""
+	With `SCALE` and `FACTOR`.
+	"""
+	value: Int
+}
+
+"""
+How the profile's quality was given.
+"""
+enum TranscodeRecordQualityKind {
+	"""
+	Simple's quality preset.
+	"""
+	PRESET
+	"""
+	Intermediate's and Expert's 1 to 10 scale.
+	"""
+	SCALE
+	"""
+	An Expert rate factor, used as the encoder's own.
+	"""
+	FACTOR
+}
+
+"""
+The profile's quality in the chosen encoder's own rate control.
+"""
+type TranscodeRecordRate {
+	"""
+	The rate control.
+	"""
+	kind: TranscodeRecordRateKind!
+	"""
+	Its value: the factor, the quantizer, or bits per second.
+	"""
+	value: Long!
+}
+
+"""
+The encoder's rate control.
+"""
+enum TranscodeRecordRateKind {
+	"""
+	A constant rate factor.
+	"""
+	CRF
+	"""
+	A constant quantizer.
+	"""
+	CQ
+	"""
+	A target bit rate, in bits per second.
+	"""
+	BITRATE
+}
+
+"""
+The tools that ran the pass.
+"""
+type TranscodeRecordTool {
+	"""
+	The kind of executor.
+	"""
+	executor: TranscodeRecordExecutor!
+	"""
+	ffmpeg's name for the video encoder library, as `libsvtav1`.
+	"""
+	encoderLibrary: String
+	"""
+	ffmpeg's version line as the executor reported it.
+	"""
+	ffmpegVersion: String
+	"""
+	The ffmpeg release, as `8.1`.
+	"""
+	ffmpegRelease: String
+	"""
+	Which ffmpeg build ran it.
+	"""
+	distribution: TranscodeRecordFfmpegDistribution!
+	"""
+	The scryer-ffmpeg release tag, as `n9.1-scryer.3`.
+	"""
+	forkReleaseTag: String
+	"""
+	The fix level of a scryer-ffmpeg build.
+	"""
+	forkLevel: Int
+}
+
+"""
+An encoder setting chosen for the title's content type.
+"""
+type TranscodeRecordTuningChange {
+	"""
+	The setting's stable name, as `x265.tune`.
+	"""
+	setting: String!
+	"""
+	Its value before; null when the pass left it to the encoder.
+	"""
+	before: String
+	"""
+	Its value as the encoder spells it.
+	"""
+	after: String!
+	"""
+	The version of the table the change came from.
+	"""
+	tableVersion: Int!
+}
+
+"""
+A setting chosen for the content type that the run left out.
+"""
+type TranscodeRecordTuningSkip {
+	"""
+	The setting's stable name, as `svtav1.variance-boost-strength`.
+	"""
+	setting: String!
+	"""
+	Why it was left out, as `TRANSCODE_TUNING_NOT_SCRYER_FFMPEG`.
+	"""
+	reason: String!
 }
 
 """
@@ -41819,6 +42317,11 @@ input TranscodeVideoInput {
 	"""
 	hardware: TranscodeHardwareValue
 	"""
+	Choose encoder settings by the title's content type. Defaults to on,
+	except at Expert, which refuses it; Simple refuses it off.
+	"""
+	byContent: Boolean
+	"""
 	Expert, remote worker only.
 	"""
 	ffmpeg: FfmpegVideoSettingsInput
@@ -41864,6 +42367,10 @@ type TranscodeVideoPayload {
 	Whether a GPU is used.
 	"""
 	hardware: TranscodeHardwareValue!
+	"""
+	Whether encoder settings are chosen by the title's content type.
+	"""
+	byContent: Boolean!
 	"""
 	Expert ffmpeg settings.
 	"""

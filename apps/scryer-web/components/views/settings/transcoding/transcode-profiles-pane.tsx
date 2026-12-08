@@ -674,6 +674,24 @@ function ProfileEditor({
                     onChange={(hardware) => onChangeVideo({ hardware })}
                   />
                 )}
+                {expert ? null : (
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        id={id("video-by-content")}
+                        checked={video.byContent}
+                        disabled={disabled}
+                        onCheckedChange={(checked) =>
+                          onChangeVideo({ byContent: checked === true })
+                        }
+                      />
+                      {t("transcoding.field.byContent")}
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {t("transcoding.help.byContent")}
+                    </p>
+                  </div>
+                )}
               </>
             )}
             {simple ? (

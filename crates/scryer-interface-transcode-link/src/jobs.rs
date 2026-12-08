@@ -37,7 +37,9 @@ use scryer_application::transcoding::jobs::{
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
     decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
+use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
+use scryer_application::transcoding::workers::FfmpegRelease;
 use scryer_application::{AppResult, AppUseCase};
 use scryer_transcode_link::accept::{
     JobGrant, Leases, PassLease, SourceLease, UploadLease, UploadLimits,
@@ -318,6 +320,21 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         guard_stream: report.guard_stream,
         attachments: report.attachments,
         exit_code: report.exit_code,
+        ran: report.ran.map(|ran| {
+            ReportedRun::bounded(
+                ran.argv,
+                ran.cut,
+                ReportedFfmpeg {
+                    version: ran.ffmpeg.version,
+                    release: ran.ffmpeg.release.map(|release| FfmpegRelease {
+                        major: release.major,
+                        minor: release.minor,
+                    }),
+                    fork_level: ran.ffmpeg.fork.map(|level| level.0),
+                    source: convert::ffmpeg_source(ran.ffmpeg.source),
+                },
+            )
+        }),
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
             mode: match source.mode {

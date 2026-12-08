@@ -284,6 +284,9 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
     /// How many grouped path writes were attempted.
     pub(super) grouped_path_writes: Arc<std::sync::atomic::AtomicUsize>,
+    /// Each placed transcode's record, by file id, as its source row keeps it.
+    pub(super) transcode_records:
+        Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
 }
 
 impl MockMediaFileRepo {
@@ -747,7 +750,25 @@ impl MediaFileRepository for MockMediaFileRepo {
             return Ok(false);
         }
         file.source = Some(Box::new(source.facts.clone()));
+        if let Some(record) = source.transcode_record.as_deref() {
+            self.transcode_records
+                .lock()
+                .await
+                .insert(source.media_file_id.clone(), record.clone());
+        }
         Ok(true)
+    }
+
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        Ok(self
+            .transcode_records
+            .lock()
+            .await
+            .get(media_file_id)
+            .cloned())
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {

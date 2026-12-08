@@ -241,6 +241,7 @@ mod scripts {
                 stream: Some(0),
                 rate_cap: None,
                 pad_even: false,
+                tuning: Vec::new(),
             }),
             tracks: vec![PlannedTrack::copy(1)],
             attachments: false,

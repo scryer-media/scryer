@@ -1015,3 +1015,21 @@ ALTER TABLE transcode_jobs ADD COLUMN failure_exit_code INTEGER;
 ALTER TABLE transcode_jobs ADD COLUMN original_choice text;
 ALTER TABLE transcode_jobs ADD COLUMN started_by text;
 ALTER TABLE transcode_jobs ADD COLUMN started_by_ref_id text;
+
+-- section: transcode_job_records
+
+-- What a transcode was made with: the profile as it was queued, the choices
+-- Scryer made, the encoder input and the tools that ran it, as one JSON
+-- document. Written when each run starts, it goes with the job row. NULL
+-- for a job not yet started.
+ALTER TABLE transcode_jobs ADD COLUMN record_json text;
+-- The arguments a run Scryer drives started ffmpeg with, kept apart from
+-- the record so the run writes them in one statement. Cleared whenever a
+-- run's record is written.
+ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json text;
+
+-- section: media_file_source_transcode_records
+
+-- The placed transcode's copy of its job's record. It goes with the source
+-- row, which goes with the file. NULL for an external encode.
+ALTER TABLE media_file_sources ADD COLUMN transcode_record text;

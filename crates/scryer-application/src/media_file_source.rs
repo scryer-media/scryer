@@ -167,6 +167,9 @@ pub struct MediaFileSource {
     pub started_at: Option<DateTime<Utc>>,
     pub finished_at: Option<DateTime<Utc>>,
     pub recorded_at: DateTime<Utc>,
+    /// What a transcode Scryer placed was made with, written with the row
+    /// it inserts. Reads of the row leave it out; it has its own read.
+    pub transcode_record: Option<Box<crate::transcoding::record::TranscodeRecord>>,
 }
 
 impl MediaFileSource {
@@ -194,20 +197,23 @@ impl MediaFileSource {
             started_at: None,
             finished_at: None,
             recorded_at,
+            transcode_record: None,
         }
     }
 }
 
 impl MediaFileSource {
     /// `original` recorded as the source of a transcode Scryer ran and placed
-    /// as the media file `transcode_id`. An original that is itself an encode
-    /// passes on its own source, so a chain stays judged by the first file.
+    /// as the media file `transcode_id`, with the record of the run that made
+    /// it. An original that is itself an encode passes on its own source, so
+    /// a chain stays judged by the first file.
     pub(crate) fn transcode_of(
         original: &TitleMediaFile,
         transcode_id: &str,
         job: &crate::transcoding::jobs::PlacementRequest,
         original_kept: bool,
         recorded_at: DateTime<Utc>,
+        transcode_record: Option<crate::transcoding::record::TranscodeRecord>,
     ) -> Self {
         let carried = original.source.is_some();
         let kind = if original_kept {
@@ -233,6 +239,7 @@ impl MediaFileSource {
             started_at: job.started_at,
             finished_at: Some(recorded_at),
             recorded_at,
+            transcode_record: transcode_record.map(Box::new),
         }
     }
 }

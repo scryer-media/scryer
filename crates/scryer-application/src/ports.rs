@@ -3177,6 +3177,20 @@ pub trait TitleRepository: Send + Sync {
             .map(|id| (id.clone(), by_id.remove(id).unwrap_or_default()))
             .collect())
     }
+    /// What each listed title's content type is read from: its facet, tags,
+    /// external ids and genre tags. A missing title is left out. The default
+    /// reads the whole titles; a store answers it with narrow, bounded reads.
+    async fn list_title_content_signals(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::transcoding::content::TitleContentSignals>> {
+        Ok(self
+            .get_by_ids(title_ids)
+            .await?
+            .iter()
+            .map(crate::transcoding::content::TitleContentSignals::of)
+            .collect())
+    }
     /// The episode-list shape of each listed show, as of `today`, in one
     /// grouped read per bounded chunk of ids. A title with no regular episode
     /// is left out. A store that cannot answer it refuses, so the facts built
@@ -11528,6 +11542,18 @@ pub trait MediaFileRepository: Send + Sync {
         file_ids: &[String],
     ) -> AppResult<Vec<crate::MediaFileSource>> {
         let _ = file_ids;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// A placed transcode's record, when its source row keeps one. Read only
+    /// by itself: file reads and source reads leave it out.
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        let _ = media_file_id;
         Err(AppError::Repository(
             "media file sources are unavailable".into(),
         ))

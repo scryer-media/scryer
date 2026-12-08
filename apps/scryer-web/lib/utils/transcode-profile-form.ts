@@ -169,6 +169,7 @@ export type VideoDraft = {
   bitDepth: TranscodeBitDepth;
   effort: TranscodeEffort;
   hardware: TranscodeHardware;
+  byContent: boolean;
   ffmpeg: Record<FfmpegVideoField, string>;
   deinterlace: boolean;
   rav1e: Record<Rav1eNumberField, string>;
@@ -226,6 +227,7 @@ export function emptyTranscodeProfileDraft(): TranscodeProfileDraft {
       bitDepth: "TEN",
       effort: "SLOW",
       hardware: "PREFER_GPU",
+      byContent: true,
       ffmpeg: blankRecord(FFMPEG_VIDEO_FIELDS),
       deinterlace: false,
       rav1e: blankRecord(RAV1E_NUMBER_FIELDS),
@@ -269,6 +271,7 @@ export function draftFromTranscodeProfile(
       bitDepth: video.bitDepth,
       effort: video.effort,
       hardware: video.hardware,
+      byContent: video.byContent,
     };
     if (video.ffmpeg) {
       const ffmpeg = video.ffmpeg;
@@ -331,6 +334,8 @@ export function normalizeTranscodeProfileDraft(
     hardware: pick(draft.video.hardware, hardwareChoicesFor(encoder, level)),
     bitDepth: simple ? "TEN" : draft.video.bitDepth,
     effort: simple ? "SLOW" : draft.video.effort,
+    byContent:
+      simple || (level !== "EXPERT" && draft.video.byContent),
   };
   const audio: AudioDraft = simple
     ? {
@@ -424,6 +429,7 @@ export function transcodeProfileInput(
       bitDepth: v.bitDepth,
       effort: v.effort,
       hardware: v.hardware,
+      byContent: v.byContent,
       ffmpeg: null,
       rav1E: null,
     };

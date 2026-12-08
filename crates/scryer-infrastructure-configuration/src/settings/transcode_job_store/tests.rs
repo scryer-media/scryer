@@ -19,6 +19,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_jobs"),
         crate::release_migration::section("transcode_job_failure"),
         crate::release_migration::section("transcode_job_rule_choice"),
+        crate::release_migration::section("transcode_job_records"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -55,6 +56,15 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         failed_runs: 0,
         confirmed_segments: 0,
         plan: TranscodePlan {
+            profile: scryer_application::transcoding::record::ProfileSnapshot {
+                profile_id: "profile-synthetic".to_string(),
+                name: "Synthetic".to_string(),
+                level: scryer_application::transcode_profiles::TranscodeLevel::Simple,
+                encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
+                video: None,
+                audio: None,
+                revision: 2,
+            },
             source_format: PlannedSourceFormat::Matroska,
             video: None,
             tracks: vec![PlannedTrack::copy(0)],
@@ -63,6 +73,9 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             covers_convertible: false,
             carry_covers: false,
             videotoolbox_hdr: false,
+            variance_boost: false,
+            scryer_ffmpeg: false,
+            content: None,
             stream_ids: Default::default(),
             notices: Vec::new(),
             duration_us: None,
@@ -537,4 +550,182 @@ async fn subjects_of_a_page_of_jobs_are_read_in_chunks() {
     assert_eq!(subjects[500].title_id, "title-500");
     assert_eq!(subjects[499].episode_id.as_deref(), Some("episode-499"));
     assert!(store.subjects(&[]).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_record_is_kept_beside_the_job_and_goes_with_it() {
+    use scryer_application::transcoding::record::TranscodeRecord;
+
+    let (store, _pool) = store().await;
+    let mut held = job("job-record", "file-record", 1);
+    held.run = 1;
+    assert!(store.insert_if_none_open(&held).await.unwrap());
+    assert_eq!(store.record("job-record").await.unwrap(), None);
+
+    let mut record = TranscodeRecord::planned(&held.plan);
+    record.run = 1;
+    assert!(store.set_record("job-record", &record).await.unwrap());
+    assert_eq!(
+        store.record("job-record").await.unwrap(),
+        Some(record.clone())
+    );
+    // A job's own read is unchanged by its record.
+    assert_eq!(store.get("job-record").await.unwrap(), Some(held.clone()));
+
+    // A record for a job that does not exist is not kept.
+    assert!(!store.set_record("job-missing", &record).await.unwrap());
+    assert_eq!(store.record("job-missing").await.unwrap(), None);
+
+    // Clearing drops it.
+    store.clear_record("job-record").await.unwrap();
+    assert_eq!(store.record("job-record").await.unwrap(), None);
+    assert!(store.set_record("job-record", &record).await.unwrap());
+
+    let mut ended = held;
+    ended.state = TranscodeJobState::Failed;
+    ended.finished_at = Some(Utc.with_ymd_and_hms(2026, 3, 1, 13, 0, 0).unwrap());
+    store.update(&ended).await.unwrap();
+    store
+        .delete_ended_before(Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(store.record("job-record").await.unwrap(), None);
+}
+
+/// Records and arguments are written only for the run the job is on: a
+/// late write for an earlier run leaves the later run's record as it is.
+#[tokio::test]
+async fn record_writes_for_a_superseded_run_change_nothing() {
+    use scryer_application::transcoding::jobs::plan::TranscodePass;
+    use scryer_application::transcoding::record::{
+        EncoderInput, RecordExecutor, RunArguments, ToolIdentity, TranscodeRecord,
+    };
+
+    let (store, _pool) = store().await;
+    let mut held = job("job-runs", "file-runs", 1);
+    held.run = 1;
+    held.state = TranscodeJobState::Running;
+    assert!(store.insert_if_none_open(&held).await.unwrap());
+    let pass = TranscodePass {
+        source_format: PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: Default::default(),
+        threads: None,
+    };
+    let record_of = |run: u32| {
+        TranscodeRecord::of_run(
+            &held.plan,
+            run,
+            &pass,
+            EncoderInput::run_by_scryer(&pass),
+            ToolIdentity::of(RecordExecutor::SshHost, None, None),
+        )
+    };
+    let first = record_of(1);
+    assert!(store.set_record("job-runs", &first).await.unwrap());
+    assert!(
+        store
+            .set_record_arguments(
+                "job-runs",
+                &RunArguments::bounded(1, vec!["-one".to_string()])
+            )
+            .await
+            .unwrap()
+    );
+    let read = store.record("job-runs").await.unwrap().unwrap();
+    assert_eq!(
+        read.input.unwrap().arguments,
+        Some(vec!["-one".to_string()])
+    );
+
+    // Run 2 starts: the job's run moves on, then its record is written.
+    let mut next = held.clone();
+    next.run = 2;
+    store.update(&next).await.unwrap();
+    let second = record_of(2);
+    assert!(store.set_record("job-runs", &second).await.unwrap());
+    assert_eq!(
+        store.record("job-runs").await.unwrap(),
+        Some(second.clone())
+    );
+
+    // Run 1's late writes are superseded, not errors.
+    assert!(
+        !store
+            .set_record_arguments(
+                "job-runs",
+                &RunArguments::bounded(1, vec!["-late".to_string()])
+            )
+            .await
+            .unwrap()
+    );
+    assert!(!store.set_record("job-runs", &first).await.unwrap());
+    assert_eq!(store.record("job-runs").await.unwrap(), Some(second));
+
+    // Run 2's own arguments are kept.
+    assert!(
+        store
+            .set_record_arguments(
+                "job-runs",
+                &RunArguments::bounded(2, vec!["-two".to_string()])
+            )
+            .await
+            .unwrap()
+    );
+    let read = store.record("job-runs").await.unwrap().unwrap();
+    assert_eq!(read.run, 2);
+    assert_eq!(
+        read.input.unwrap().arguments,
+        Some(vec!["-two".to_string()])
+    );
+}
+
+/// A worker's record that never got a report reads as awaiting one while
+/// its job is open, and as not reported once the job has ended.
+#[tokio::test]
+async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
+    use scryer_application::transcoding::jobs::plan::TranscodePass;
+    use scryer_application::transcoding::record::{
+        ArgumentsOrigin, EncoderInput, RecordExecutor, ToolIdentity, TranscodeRecord,
+    };
+
+    let (store, _pool) = store().await;
+    let mut held = job("job-unreported", "file-unreported", 1);
+    held.run = 1;
+    held.state = TranscodeJobState::Running;
+    assert!(store.insert_if_none_open(&held).await.unwrap());
+    let pass = TranscodePass {
+        source_format: PlannedSourceFormat::Matroska,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: Default::default(),
+        threads: None,
+    };
+    let record = TranscodeRecord::of_run(
+        &held.plan,
+        1,
+        &pass,
+        EncoderInput::awaiting_report(&pass),
+        ToolIdentity::of(RecordExecutor::RemoteWorker, None, None),
+    );
+    assert!(store.set_record("job-unreported", &record).await.unwrap());
+    let origin =
+        |read: Option<TranscodeRecord>| read.and_then(|read| read.input).map(|input| input.origin);
+    assert_eq!(
+        origin(store.record("job-unreported").await.unwrap()),
+        Some(ArgumentsOrigin::AwaitingReport)
+    );
+
+    let mut failed = held.clone();
+    failed.state = TranscodeJobState::Failed;
+    store.update(&failed).await.unwrap();
+    assert_eq!(
+        origin(store.record("job-unreported").await.unwrap()),
+        Some(ArgumentsOrigin::NotReported)
+    );
 }

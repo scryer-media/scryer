@@ -1007,6 +1007,46 @@ type WrapImportSnapshotStore = Box<
         + Send,
 >;
 
+/// Where [`KeepJoinedCopy`] keeps its copies, under the test's app data dir.
+const JOINED_COPIES_DIR: &str = "joined-copies";
+
+/// The real Matroska join, keeping a copy of each joined file and the path
+/// it was written to, per job, before the job goes on to placement.
+struct KeepJoinedCopy {
+    copies: std::path::PathBuf,
+}
+
+#[async_trait]
+impl scryer_application::transcoding::jobs::TranscodeAssembler for KeepJoinedCopy {
+    fn available(&self) -> bool {
+        scryer_interface_transcode_link::MatroskaJoinAssembler.available()
+    }
+
+    async fn assemble(
+        &self,
+        request: scryer_application::transcoding::jobs::AssemblyRequest,
+    ) -> Result<
+        scryer_application::transcoding::jobs::AssembledFile,
+        scryer_application::transcoding::jobs::AssemblyFailure,
+    > {
+        let dir = self.copies.join(&request.job_id);
+        let output = request.output.clone();
+        let joined = scryer_interface_transcode_link::MatroskaJoinAssembler
+            .assemble(request)
+            .await?;
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .expect("joined copies dir");
+        tokio::fs::copy(&output, dir.join("joined.mkv"))
+            .await
+            .expect("copy of the joined file");
+        tokio::fs::write(dir.join("output-path"), output.to_string_lossy().as_bytes())
+            .await
+            .expect("joined output path");
+        Ok(joined)
+    }
+}
+
 impl TestContext {
     pub async fn new() -> Self {
         Self::new_with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
@@ -1316,9 +1356,9 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
-        .with_transcode_assembler(Arc::new(
-            scryer_interface_transcode_link::MatroskaJoinAssembler,
-        ))
+        .with_transcode_assembler(Arc::new(KeepJoinedCopy {
+            copies: app_data_dir.path().join(JOINED_COPIES_DIR),
+        }))
         .with_transcode_jobs(Arc::new(
             scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
                 datastore.clone(),
@@ -1464,6 +1504,20 @@ impl TestContext {
         self.media_files
             .set_media_file_roles_for_episode(title_id, episode_id, file_id, &[])
             .await
+    }
+
+    /// The copy of a transcode job's joined file the test assembler kept, and
+    /// the scratch path the join wrote it to. The scratch file is placed or
+    /// deleted as the job ends, so tests read the join through this copy.
+    pub fn transcode_joined_copy(&self, job_id: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = self
+            .app_data_dir
+            .path()
+            .join(JOINED_COPIES_DIR)
+            .join(job_id);
+        let output = std::fs::read_to_string(dir.join("output-path"))
+            .expect("the test assembler recorded the join's output path");
+        (dir.join("joined.mkv"), std::path::PathBuf::from(output))
     }
 
     /// URL for the GraphQL endpoint.

@@ -574,6 +574,7 @@ impl AppUseCase {
         let not_held = |reason: &'static str, detail: &str, until_probe: bool| {
             (
                 TranscodePassEnd {
+                    ran: None,
                     outcome: TranscodePassOutcome::NotHeld,
                     code: reason.to_string(),
                     facts: Vec::new(),

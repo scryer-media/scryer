@@ -199,6 +199,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         Ok(command) => command,
         Err(refused) => return plain(refused_end(refused).end),
     };
+    sink.command_built(&command.shown).await;
 
     let stop = CancellationToken::new();
     let watching = stop.clone();
@@ -434,6 +435,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
 
     LocalPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome,
             code,
             facts: Vec::new(),
