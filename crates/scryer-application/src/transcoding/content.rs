@@ -89,6 +89,18 @@ impl<'a> ContentSignals<'a> {
     }
 }
 
+/// The key prefix of a canonical genre tag: `canonical:genre:<genre>`.
+/// Lowercase; keys match it without regard to ASCII case.
+pub const GENRE_TAG_KEY_PREFIX: &str = "canonical:genre:";
+
+/// Whether the classification can read `tag`: its key is a canonical genre
+/// key, whatever its category says. A narrow read keeps exactly these tags.
+pub fn is_genre_tag(tag: &CanonicalMediaTag) -> bool {
+    tag.key
+        .get(..GENRE_TAG_KEY_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(GENRE_TAG_KEY_PREFIX))
+}
+
 /// The parts of one title the classification reads, owned, as a narrow
 /// read of many titles returns them. Only genre tags are kept: they are the
 /// only canonical tags the classification reads.
@@ -98,7 +110,7 @@ pub struct TitleContentSignals {
     pub facet: MediaFacet,
     pub tags: Vec<String>,
     pub external_ids: Vec<ExternalId>,
-    /// The title's canonical tags in the genre category.
+    /// The title's canonical tags whose key is a genre key ([`is_genre_tag`]).
     pub genre_tags: Vec<CanonicalMediaTag>,
 }
 
@@ -113,7 +125,7 @@ impl TitleContentSignals {
             genre_tags: title
                 .canonical_tags
                 .iter()
-                .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
+                .filter(|tag| is_genre_tag(tag))
                 .cloned()
                 .collect(),
         }
@@ -138,7 +150,7 @@ fn is_anime_id_source(source: &str) -> bool {
 }
 
 fn corroborated_genre(tags: &[CanonicalMediaTag], genre: &str) -> bool {
-    let key = format!("canonical:genre:{genre}");
+    let key = format!("{GENRE_TAG_KEY_PREFIX}{genre}");
     tags.iter().any(|tag| {
         tag.key.eq_ignore_ascii_case(&key)
             && crate::discovery::canonical_genre_tag_is_corroborated(tag)
@@ -327,6 +339,57 @@ mod tests {
             classify(owned.signals()),
             classify(ContentSignals::of(&title))
         );
+    }
+
+    /// The narrow read keeps a tag by its key, which is what the
+    /// classification reads, not by its category.
+    #[test]
+    fn a_genre_key_in_another_category_is_kept_and_decides() {
+        let mut filed_elsewhere = genre("anime");
+        filed_elsewhere.category = "keyword".to_string();
+        let mut genre_category_other_key = genre("action");
+        genre_category_other_key.key = "canonical:keyword:action".to_string();
+        let mut shouting = genre("animation");
+        shouting.key = "CANONICAL:GENRE:ANIMATION".to_string();
+        let mut title = crate::lifecycle_rules::facts::tests::title(None);
+        title.facet = MediaFacet::Movie;
+        title.tags = Vec::new();
+        title.external_ids = Vec::new();
+        title.canonical_tags = vec![
+            filed_elsewhere.clone(),
+            genre_category_other_key.clone(),
+            shouting.clone(),
+        ];
+
+        let owned = TitleContentSignals::of(&title);
+        let keys = owned
+            .genre_tags
+            .iter()
+            .map(|tag| tag.key.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            keys,
+            vec!["canonical:genre:anime", "CANONICAL:GENRE:ANIMATION"]
+        );
+        assert!(is_genre_tag(&filed_elsewhere));
+        assert!(!is_genre_tag(&genre_category_other_key));
+        assert!(is_genre_tag(&shouting));
+
+        let narrow = classify(owned.signals());
+        assert_eq!(narrow.content_type, ContentType::Anime);
+        assert_eq!(narrow.evidence, vec![evidence::GENRE_ANIME]);
+        assert_eq!(narrow, classify(ContentSignals::of(&title)));
+    }
+
+    #[test]
+    fn a_short_or_unrelated_key_is_not_a_genre_key() {
+        let mut tag = genre("x");
+        for key in ["", "canonical:genre", "canonical:genr:x", "genre:anime"] {
+            tag.key = key.to_string();
+            assert!(!is_genre_tag(&tag), "{key}");
+        }
+        tag.key = "canonical:genre:".to_string();
+        assert!(is_genre_tag(&tag));
     }
 
     #[test]
