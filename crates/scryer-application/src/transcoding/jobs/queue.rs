@@ -1444,7 +1444,14 @@ impl AppUseCase {
             let languages = keep_languages
                 .get(&file.title_id)
                 .map_or(&[][..], Vec::as_slice);
-            match plan::compose(profile, &file.analysis_details, languages) {
+            // As for one file: a file made from another is planned with what
+            // its source had, which the files' read already carries.
+            let produced_from = file
+                .source
+                .as_deref()
+                .and_then(|source| source.analysis.as_ref())
+                .map(|analysis| &analysis.details);
+            match plan::compose_from(profile, &file.analysis_details, produced_from, languages) {
                 Ok(mut plan) => {
                     plan.content = content.get(&file.title_id).cloned();
                     jobs.push(new_transcode_job(file, profile, plan, &origin, now));

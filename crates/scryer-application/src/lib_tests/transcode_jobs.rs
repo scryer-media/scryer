@@ -3733,3 +3733,111 @@ async fn keep_languages_for_a_batch_match_each_title_on_its_own() {
         assert_eq!(single, expected[&title.id], "{}", title.id);
     }
 }
+
+/// A rule plans a file the way queueing it by hand does: a stereo track an
+/// earlier encode added is known from what the file was made from, so the
+/// rule does not add a second one.
+#[tokio::test]
+async fn a_rule_plans_with_what_the_file_was_made_from() {
+    use crate::transcode_profiles::TranscodeAudioAction;
+    use crate::transcoding::jobs::plan::PlannedTrack;
+    let f = fixture();
+    let profile_id = f.profile("Stereo", TranscodeHardware::PreferGpu).await;
+    let mut profile = f
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .get(&profile_id)
+        .await
+        .expect("profile read")
+        .expect("profile");
+    profile.audio.as_mut().expect("audio").action = TranscodeAudioAction::AddStereoTrack;
+
+    // A surround main track, and an Opus track whose channel count the
+    // analysis left out, so the file's own streams cannot say it is stereo.
+    let main = StreamDetail {
+        kind: StreamKind::Audio,
+        codec: Some("ac3".into()),
+        language: Some("eng".into()),
+        channels: Some(6),
+        ..Default::default()
+    };
+    let added = StreamDetail {
+        kind: StreamKind::Audio,
+        codec: Some("opus".into()),
+        language: Some("eng".into()),
+        channels: None,
+        ..Default::default()
+    };
+    let mut details = analysed_source();
+    details.streams.truncate(1);
+    let mut source_details = details.clone();
+    details.streams.extend([main.clone(), added]);
+    source_details.streams.push(main);
+    let file_of = |id: &str| TitleMediaFile {
+        id: id.to_string(),
+        title_id: format!("title-of-{id}"),
+        file_path: format!("/synthetic-library/{id}.mkv"),
+        size_bytes: 4_000_000,
+        analysis_details: details.clone(),
+        ..Default::default()
+    };
+    let unknown = file_of("synthetic-no-provenance");
+    let mut encoded = file_of("synthetic-encoded");
+    let mut facts = crate::MediaFileSourceFacts::of(
+        &file_of("synthetic-source"),
+        crate::MediaFileSourceKind::Transcode,
+    );
+    facts.analysis = Some(crate::MediaFileAnalysis {
+        details: source_details,
+        ..Default::default()
+    });
+    encoded.source = Some(Box::new(facts));
+
+    let queued = f
+        .app
+        .queue_rule_transcode_jobs(
+            &[unknown.clone(), encoded.clone()],
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: None,
+                trigger: JobTriggerSource::Rule,
+                trigger_ref_id: Some("synthetic-rule".to_string()),
+            },
+        )
+        .await
+        .expect("queued");
+    assert_eq!(queued.queued.len(), 2, "{:?}", queued.refused);
+
+    let added_tracks = |file: &TitleMediaFile| {
+        let f = &f;
+        let id = file.id.clone();
+        async move {
+            let jobs = f
+                .app
+                .list_transcode_jobs(
+                    &f.admin,
+                    TranscodeJobQuery {
+                        media_file_id: Some(id),
+                        ..TranscodeJobQuery::default()
+                    },
+                )
+                .await
+                .expect("jobs listed")
+                .jobs;
+            assert_eq!(jobs.len(), 1);
+            jobs[0]
+                .plan
+                .tracks
+                .iter()
+                .filter(|track| matches!(track, PlannedTrack::Opus { added: true, .. }))
+                .count()
+        }
+    };
+    // Without provenance the Opus track is not known for stereo.
+    assert_eq!(added_tracks(&unknown).await, 1);
+    // Its source had only the surround track: the encode added it already.
+    assert_eq!(added_tracks(&encoded).await, 0);
+}
