@@ -308,11 +308,13 @@ function applyFilters(
 }
 
 function PluginFilters({
+  officialOnlyId,
   filters,
   categories,
   leadingContent,
   onChange,
 }: {
+  officialOnlyId: string;
   filters: FilterState;
   categories: string[];
   leadingContent?: React.ReactNode;
@@ -340,7 +342,7 @@ function PluginFilters({
         ]}
       />
       <CheckboxField
-        id="settings-plugins-official-only"
+        id={officialOnlyId}
         checked={filters.officialOnly}
         onCheckedChange={(checked) =>
           onChange({ ...filters, officialOnly: !!checked })
@@ -1159,6 +1161,7 @@ export function SettingsPluginsSection({
                 </span>
               </div>
               <PluginFilters
+                officialOnlyId="settings-plugins-installed-official-only"
                 filters={installedFilters}
                 categories={allCategories}
                 onChange={setInstalledFilters}
@@ -1188,6 +1191,7 @@ export function SettingsPluginsSection({
                 {t("settings.pluginsAvailable")}
               </h2>
               <PluginFilters
+                officialOnlyId="settings-plugins-available-official-only"
                 filters={availableFilters}
                 categories={allCategories}
                 onChange={setAvailableFilters}
