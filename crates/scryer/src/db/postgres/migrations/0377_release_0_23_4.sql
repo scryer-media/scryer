@@ -884,9 +884,9 @@ CREATE TABLE transcode_worker_capabilities (
 
 -- Transcode jobs: one media file encoded with one transcode profile. A job
 -- that has not ended (queued, running, paused or assembling) stays until it
--- ends, and at most one such job exists per media file. Failed, refused and
--- cancelled jobs are deleted by housekeeping under history retention.
--- Assembled jobs are kept, as their output still waits in Scryer's scratch.
+-- ends, and at most one such job exists per media file. Placed, failed,
+-- refused and cancelled jobs are deleted by housekeeping under history
+-- retention.
 -- No foreign key to the media file, as a job outlives the file's row.
 CREATE TABLE transcode_jobs (
     id text PRIMARY KEY NOT NULL,

@@ -94,9 +94,6 @@ pub enum TranscodeJobState {
     Paused,
     /// Every piece is in Scryer's scratch; they are being joined.
     Assembling,
-    /// The pieces were joined into one file in Scryer's scratch. Jobs from
-    /// before placement existed end here; a join now goes on to placement.
-    Assembled,
     /// The joined file passed verification and is in the library as the
     /// title's file. The `placedMediaFile` and `original` facts say which
     /// file it became and what happened to the original.
@@ -108,12 +105,11 @@ pub enum TranscodeJobState {
 }
 
 impl TranscodeJobState {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 8] = [
         Self::Queued,
         Self::Running,
         Self::Paused,
         Self::Assembling,
-        Self::Assembled,
         Self::Placed,
         Self::Failed,
         Self::Refused,
@@ -126,7 +122,6 @@ impl TranscodeJobState {
             Self::Running => "running",
             Self::Paused => "paused",
             Self::Assembling => "assembling",
-            Self::Assembled => "assembled",
             Self::Placed => "placed",
             Self::Failed => "failed",
             Self::Refused => "refused",
@@ -466,7 +461,7 @@ pub trait TranscodeJobRepository: Send + Sync {
         offset: usize,
     ) -> AppResult<Vec<TranscodeJob>>;
     /// Delete placed, failed, refused and cancelled jobs that ended before
-    /// `before`. Assembled jobs are kept: their output is not yet placed.
+    /// `before`.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
     /// Write the job's transcode record in place of the one it had, and
     /// drop the arguments kept for an earlier run, only while the job's
@@ -783,7 +778,8 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         jobs.retain(|_, job| {
             !(matches!(
                 job.state,
-                TranscodeJobState::Failed
+                TranscodeJobState::Placed
+                    | TranscodeJobState::Failed
                     | TranscodeJobState::Refused
                     | TranscodeJobState::Cancelled
             ) && job.finished_at.is_some_and(|at| at < before))

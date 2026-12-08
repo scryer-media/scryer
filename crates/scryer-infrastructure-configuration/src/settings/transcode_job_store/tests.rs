@@ -310,7 +310,7 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
             .unwrap();
     }
     let mut done = store.get("job-c").await.unwrap().unwrap();
-    done.state = TranscodeJobState::Assembled;
+    done.state = TranscodeJobState::Placed;
     store.update(&done).await.unwrap();
 
     let open: Vec<String> = store
@@ -340,10 +340,10 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
         .collect();
     assert_eq!(page, ["job-b"]);
 
-    let assembled = store
+    let placed = store
         .list(
             &TranscodeJobFilter {
-                states: vec![TranscodeJobState::Assembled],
+                states: vec![TranscodeJobState::Placed],
                 media_file_id: None,
             },
             10,
@@ -351,7 +351,7 @@ async fn open_jobs_read_oldest_first_and_the_list_newest_first() {
         )
         .await
         .unwrap();
-    assert_eq!(assembled.len(), 1);
+    assert_eq!(placed.len(), 1);
     let of_file = store
         .list(
             &TranscodeJobFilter {
@@ -387,8 +387,8 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
             Some(cutoff + Duration::hours(1)),
         ),
         (
-            "old-assembled",
-            TranscodeJobState::Assembled,
+            "old-placed",
+            TranscodeJobState::Placed,
             Some(cutoff - Duration::days(1)),
         ),
         ("open", TranscodeJobState::Queued, None),
@@ -399,7 +399,7 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
         row.finished_at = finished;
         store.update(&row).await.unwrap();
     }
-    assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 2);
+    assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 3);
     assert_eq!(store.delete_ended_before(cutoff).await.unwrap(), 0);
     let mut left: Vec<String> = store
         .list(&TranscodeJobFilter::default(), 10, 0)
@@ -409,7 +409,7 @@ async fn housekeeping_deletes_only_ended_jobs_past_retention() {
         .map(|job| job.id)
         .collect();
     left.sort();
-    assert_eq!(left, ["new-refused", "old-assembled", "open"]);
+    assert_eq!(left, ["new-refused", "open"]);
 }
 
 async fn plan_of(pool: &sqlx::SqlitePool, sql: &str) -> String {
@@ -455,7 +455,7 @@ async fn the_queue_list_and_purge_reads_are_served_by_indexes() {
 async fn open_read_plan(open_every: u32) -> String {
     let (store, pool) = store().await;
     let ended = [
-        TranscodeJobState::Assembled,
+        TranscodeJobState::Placed,
         TranscodeJobState::Failed,
         TranscodeJobState::Cancelled,
         TranscodeJobState::Refused,

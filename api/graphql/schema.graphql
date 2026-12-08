@@ -41184,11 +41184,6 @@ enum TranscodeJobState {
 	"""
 	ASSEMBLING
 	"""
-	The pieces were joined into one file in Scryer's scratch. Jobs from
-	before placement existed end here.
-	"""
-	ASSEMBLED
-	"""
 	The joined file passed verification and is in the library. The
 	`placedMediaFile` and `original` reason facts say which file it
 	became and whether the original was kept or removed.

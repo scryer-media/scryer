@@ -21,9 +21,6 @@ pub enum TranscodeJobStateValue {
     Paused,
     /// Every piece is in Scryer's scratch and they are being joined.
     Assembling,
-    /// The pieces were joined into one file in Scryer's scratch. Jobs from
-    /// before placement existed end here.
-    Assembled,
     /// The joined file passed verification and is in the library. The
     /// `placedMediaFile` and `original` reason facts say which file it
     /// became and whether the original was kept or removed.
@@ -44,7 +41,6 @@ impl From<TranscodeJobState> for TranscodeJobStateValue {
             TranscodeJobState::Running => Self::Running,
             TranscodeJobState::Paused => Self::Paused,
             TranscodeJobState::Assembling => Self::Assembling,
-            TranscodeJobState::Assembled => Self::Assembled,
             TranscodeJobState::Placed => Self::Placed,
             TranscodeJobState::Failed => Self::Failed,
             TranscodeJobState::Refused => Self::Refused,
@@ -60,7 +56,6 @@ impl From<TranscodeJobStateValue> for TranscodeJobState {
             TranscodeJobStateValue::Running => Self::Running,
             TranscodeJobStateValue::Paused => Self::Paused,
             TranscodeJobStateValue::Assembling => Self::Assembling,
-            TranscodeJobStateValue::Assembled => Self::Assembled,
             TranscodeJobStateValue::Placed => Self::Placed,
             TranscodeJobStateValue::Failed => Self::Failed,
             TranscodeJobStateValue::Refused => Self::Refused,
