@@ -20,16 +20,17 @@
 //! reason.
 //!
 //! A badge whose state key is unchanged needs no work and no remote call.
-//! The server's tag is read before every upload or restore: a tag other than
-//! the one recorded at upload, with an image that is not Scryer's, means
-//! someone changed the image on the server. Scryer then drops its own copy
-//! and leaves the image alone.
+//! The server's tag is read before every upload: a tag other than the one
+//! recorded at upload, with an image that is not Scryer's, means someone
+//! changed the image on the server while the date holds. Scryer then drops
+//! its own copy and leaves the image alone.
 //!
 //! An item with no date any more, on a connection still pushed to, gets its
 //! original back; a connection whose push switch is turned off gets every
-//! original back. The row and the captured file go only once the original is
-//! shown again, or once the server is seen showing an image that is not
-//! Scryer's, with the directories the file leaves empty. Deleting a
+//! original back. The captured original is uploaded whatever the server
+//! shows, without reading it first. The row and the captured file go only
+//! once that upload and, on Plex, the unlock are confirmed, with the
+//! directories the file leaves empty. Deleting a
 //! connection removes its whole `item-originals` directory once its images
 //! were put back where they could be.
 //!
@@ -39,7 +40,7 @@
 //! |----------|-----------------------------------|-------------------------|-----------------------------|
 //! | Plex     | item, image, upload, read, lock   | item, upload, read      | item, upload, read, unlock  |
 //! | Jellyfin | tags (batched), image, upload, tags (batched) | tags (batched), upload, tags (batched) | tags (batched), upload |
-//! | Silo     | lookup (batched), image, upload   | image, upload           | image, upload               |
+//! | Silo     | lookup (batched), image, upload   | image, upload           | upload                      |
 //!
 //! Episodes in a library with episode overlays on are drawn on Scryer's own
 //! episode master instead. Such an episode is pushed on every connection
@@ -284,9 +285,9 @@ impl PushRecord for ItemArtworkState {
 #[derive(Default)]
 struct ItemWrites {
     records: RecordWrites<ItemArtworkState>,
-    /// Captured originals whose row is deleted in the same write, after a
-    /// confirmed restore or once the server was seen showing an image that
-    /// is not Scryer's.
+    /// Captured originals whose row is deleted or cleared in the same write,
+    /// after a confirmed restore, or once a badge pass saw the server showing
+    /// an image someone else put there after a confirmed badge.
     files: Vec<ItemKey>,
 }
 
@@ -480,6 +481,8 @@ enum Badged {
 /// What restoring one item did.
 enum Restored {
     Restored,
+    /// An item drawn on an episode master shows an image someone else put
+    /// there; nothing was captured for it.
     Changed,
     /// Nothing of Scryer's was shown: the row and its copy are released.
     Released,
@@ -620,9 +623,9 @@ fn episode_master_unavailable() -> AppError {
     )
 }
 
-/// The server shows an image that is neither Scryer's nor the captured
-/// original after an upload whose outcome is unknown: the copy is kept and
-/// the image is left as it is.
+/// A badge pass finds the server showing an image that is neither Scryer's
+/// nor the captured original after an upload whose outcome is unknown: the
+/// copy is kept and the image is left as it is.
 pub(super) fn original_uncertain() -> AppError {
     AppError::validation_refused(
         reasons::ORIGINAL_UNCERTAIN,
@@ -1833,8 +1836,8 @@ impl AppPosterOverlayServices {
         }))
     }
 
-    /// Put an item's captured original back. Only an image Scryer uploaded
-    /// is replaced; anything else is left as the server shows it.
+    /// Put an item's captured original back, whatever the server shows. A
+    /// failed upload or unlock keeps the row and the captured file.
     async fn restore_item(
         &self,
         server: &ItemServer<'_>,
@@ -1855,47 +1858,9 @@ impl AppPosterOverlayServices {
         let Some(located) = server.locate(connection, &item_id).await? else {
             return Ok(Restored::Gone);
         };
-        let shows_our_tag = state.is_badged()
-            && located.tag_known
-            && state.pushed_tag.is_some()
-            && located.tag == state.pushed_tag;
-        let seen = if shows_our_tag {
-            SeenImage::Ours
-        } else {
-            match server
-                .read(connection, state.entity_kind, &item_id, &located)
-                .await?
-            {
-                ItemArtworkRead::Found(artwork) => {
-                    state.see(&artwork.bytes, engine.has_marker(&artwork.bytes))
-                }
-                _ => SeenImage::Other,
-            }
-        };
-        match seen {
-            SeenImage::Ours => {}
-            // The upload never landed, or the original is already back.
-            SeenImage::Original if !state.is_badged() => return Ok(Restored::Released),
-            // The original is back after a confirmed badge: a restore whose
-            // unlock failed. The unlock is finished before the row goes, so
-            // Plex's own metadata refreshes reach the image again.
-            SeenImage::Original => {
-                server.set_locked(connection, &located, false).await?;
-                return Ok(Restored::Restored);
-            }
-            // Bytes went out with no answer and the server shows something
-            // else: it may be them, so the row and the copy stay.
-            SeenImage::Other if state.sent_unconfirmed() => return Err(original_uncertain()),
-            // The server shows an image Scryer did not put there: a badge
-            // replaced by someone, or a capture never followed by an upload.
-            _ => {
-                return Ok(if state.is_badged() {
-                    Restored::Changed
-                } else {
-                    Restored::Released
-                });
-            }
-        }
+        // The original goes back whatever the server shows now, without
+        // reading it first. That also finishes a restore whose unlock
+        // failed: the original is sent again and the unlock retried.
         let original = engine
             .read_item_original(&connection.id, state.entity_kind, &state.entity_id)
             .await?
@@ -2100,9 +2065,10 @@ impl AppPosterOverlayServices {
             return;
         }
         // Deletion: only item-original files this feature captured, each for
-        // a row this write just removed or cleared after its original was
-        // confirmed back on the server, or after the server was seen showing
-        // an image that is not Scryer's. Nothing else is removed.
+        // a row this write just removed or cleared: after a restore's upload
+        // of the original and unlock were confirmed, or when a badge pass saw
+        // the server showing an image put there by someone else after a
+        // confirmed badge. Nothing else is removed.
         for (connection_id, kind, entity_id) in writes.files {
             if let Err(error) = self
                 .engine

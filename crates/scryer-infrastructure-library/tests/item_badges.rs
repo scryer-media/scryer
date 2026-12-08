@@ -3,7 +3,8 @@
 //! held in memory: the original is captured before the first upload and
 //! never replaced by Scryer's own upload, an unchanged badge makes no call,
 //! a new day redraws, a lost date or a push switched off puts the original
-//! back, and an image changed on the server is left alone.
+//! back whatever the server shows, and an image changed on the server while
+//! the date holds is left alone.
 
 #![cfg(feature = "image-processing")]
 
@@ -1666,8 +1667,8 @@ async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
     assert!(row.is_badged() && row.has_original() && row.last_error.is_some());
     assert_eq!(h.plex_original("season-1"), Some(theirs.clone()));
 
-    // The next pass finds the original shown and finishes the restore with
-    // the unlock alone, without uploading it again.
+    // The next pass sends the original again, without reading what is
+    // shown, and finishes the restore with the unlock.
     h.plex.unlock_fails.store(false, Ordering::SeqCst);
     let counts = h.run(&[TITLE]).await;
     assert_eq!(
@@ -1678,7 +1679,7 @@ async fn a_restore_whose_plex_unlock_failed_is_unlocked_on_the_next_pass() {
     let shown = h.plex.shown("px-season-1");
     assert_eq!(shown.bytes, theirs);
     assert!(!shown.locked);
-    assert_eq!(h.plex.uploads.load(Ordering::SeqCst), 2);
+    assert_eq!(h.plex.uploads.load(Ordering::SeqCst), 3);
     assert_eq!(h.plex.unlock_calls.load(Ordering::SeqCst), 2);
     assert!(h.plex_row("season-1").await.is_none());
     assert!(h.plex_original("season-1").is_none());
@@ -1702,7 +1703,9 @@ async fn an_image_changed_on_the_server_is_left_alone() {
     h.server.show("jf-season-2", Some(picked_2.clone()));
     let uploads = h.server.calls().2;
 
-    // Season 1 is due a redraw, season 2 a restore; neither is uploaded.
+    // Season 1 is due a redraw and is not uploaded. Season 2 loses its
+    // date, and its original goes back over the image picked: removing a
+    // badge always restores what was captured.
     h.source.set(plan(vec![target(
         TITLE,
         ItemArtworkKind::Season,
@@ -1710,16 +1713,20 @@ async fn an_image_changed_on_the_server_is_left_alone() {
         2,
     )]));
     let counts = h.run(&[TITLE]).await;
-    assert_eq!((counts.changed, counts.badged), (2, 0), "{counts:?}");
-    assert_eq!(h.server.calls().2, uploads);
+    assert_eq!(
+        (counts.changed, counts.restored, counts.badged),
+        (1, 1, 0),
+        "{counts:?}"
+    );
+    assert_eq!(h.server.calls().2, uploads + 1);
     assert_eq!(h.server.shown("jf-season-1"), Some(picked_1.clone()));
-    assert_eq!(h.server.shown("jf-season-2"), Some(picked_2));
-    // Nothing of the user's is kept by Scryer any more.
+    assert_eq!(h.server.shown("jf-season-2"), Some(season_art(50)));
     assert!(h.original("season", "season-1").is_none());
     assert!(h.original("season", "season-2").is_none());
     let row = h.row("season-1").await.unwrap();
     assert!(row.changed_on_server && !row.has_original());
     assert!(h.row("season-2").await.is_none());
+    let uploads = uploads + 1;
 
     // Later days leave season 1 alone too.
     h.source.set(plan(vec![target(
@@ -1732,6 +1739,86 @@ async fn an_image_changed_on_the_server_is_left_alone() {
     assert_eq!(counts.changed, 1, "{counts:?}");
     assert_eq!(h.server.calls().2, uploads);
     assert_eq!(h.server.shown("jf-season-1"), Some(picked_1));
+}
+
+#[tokio::test]
+async fn a_lost_date_puts_the_original_back_over_any_image_without_reading_it() {
+    let h = Harness::new(&[TITLE]).await;
+    let originals = [
+        season_art(40),
+        season_art(50),
+        season_art(60),
+        season_art(70),
+    ];
+    let seasons = ["season-1", "season-2", "season-3", "season-4"];
+    for (season, original) in seasons.iter().zip(&originals) {
+        h.server
+            .show(&format!("jf-{season}"), Some(original.clone()));
+    }
+    h.source.set(plan(
+        seasons
+            .iter()
+            .map(|season| target(TITLE, ItemArtworkKind::Season, season, 3))
+            .collect(),
+    ));
+    assert_eq!(h.run(&[TITLE]).await.badged, 4);
+
+    // Each season then shows something Scryer did not put there: another
+    // image, no image, one too large to read, and one in a format Scryer
+    // cannot read.
+    h.server.show("jf-season-1", Some(season_art(90)));
+    h.server.show("jf-season-2", None);
+    h.server.set("jf-season-3", |item| item.too_large = true);
+    h.server.set("jf-season-4", |item| item.unsupported = true);
+    let (_, reads, uploads) = h.server.calls();
+
+    h.source.set(ItemBadgePlan::default());
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!(
+        (counts.restored, counts.changed, counts.failed),
+        (4, 0, 0),
+        "{counts:?}"
+    );
+    let (_, reads_after, uploads_after) = h.server.calls();
+    assert_eq!(reads_after, reads, "a restore reads no image");
+    assert_eq!(uploads_after, uploads + 4);
+    for (season, original) in seasons.iter().zip(&originals) {
+        assert_eq!(
+            h.server.shown(&format!("jf-{season}")).as_ref(),
+            Some(original)
+        );
+        assert!(h.row(season).await.is_none());
+        assert!(h.original("season", season).is_none());
+    }
+}
+
+#[tokio::test]
+async fn a_lost_date_on_an_item_gone_from_the_server_forgets_the_row() {
+    let h = Harness::new(&[TITLE]).await;
+    let theirs = season_art(40);
+    h.server.show("jf-season-1", Some(theirs.clone()));
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Season,
+        "season-1",
+        3,
+    )]));
+    assert_eq!(h.run(&[TITLE]).await.badged, 1);
+
+    // The item is deleted on the server, then the date goes: nothing is
+    // uploaded, the row goes and the captured file is not removed.
+    h.server.items.lock().unwrap().remove("jf-season-1");
+    let uploads = h.server.calls().2;
+    h.source.set(ItemBadgePlan::default());
+    let counts = h.run(&[TITLE]).await;
+    assert_eq!(
+        (counts.restored, counts.changed, counts.failed),
+        (0, 0, 0),
+        "{counts:?}"
+    );
+    assert_eq!(h.server.calls().2, uploads);
+    assert!(h.row("season-1").await.is_none());
+    assert_eq!(h.original("season", "season-1"), Some(theirs));
 }
 
 #[tokio::test]
