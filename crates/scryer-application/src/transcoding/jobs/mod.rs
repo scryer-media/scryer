@@ -311,6 +311,9 @@ pub struct TranscodeJob {
     pub id: String,
     pub media_file_id: String,
     pub title_id: String,
+    /// The title's facet when the job was queued; `None` when the title was
+    /// not found then.
+    pub facet: Option<scryer_domain::MediaFacet>,
     pub episode_id: Option<String>,
     pub profile_id: String,
     /// The profile's revision the plan was made from.

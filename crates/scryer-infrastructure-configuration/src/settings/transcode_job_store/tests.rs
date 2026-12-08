@@ -46,6 +46,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         id: id.to_string(),
         media_file_id: media_file_id.to_string(),
         title_id: "title-synthetic".to_string(),
+        facet: Some(scryer_domain::MediaFacet::Anime),
         episode_id: None,
         profile_id: "profile-synthetic".to_string(),
         profile_revision: 2,

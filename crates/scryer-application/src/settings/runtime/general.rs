@@ -683,6 +683,14 @@ impl AppUseCase {
                     overlays.request_episode_masters(crate::overlays::EpisodeMasterScope::All);
                 }
             }
+            if facets
+                .iter()
+                .any(|facet| !current.disabled_facets.contains(facet))
+            {
+                // A facet turned off has its queued transcodes cancelled at
+                // the dispatcher's next pass.
+                self.transcode_queue().ring();
+            }
         }
         if input.personalized_discovery_enabled.is_some() {
             self.upsert_system_setting_json(

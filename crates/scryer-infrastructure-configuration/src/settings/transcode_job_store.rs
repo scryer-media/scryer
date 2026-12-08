@@ -8,10 +8,11 @@ use scryer_application::transcoding::jobs::{
 };
 use scryer_application::transcoding::record::{RunArguments, RunReport, TranscodeRecord};
 use scryer_application::{AppResult, JobTriggerSource};
+use scryer_domain::MediaFacet;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
-const JOB_COLUMNS: &str = "id, media_file_id, title_id, episode_id, profile_id, profile_revision, \
+const JOB_COLUMNS: &str = "id, media_file_id, title_id, facet, episode_id, profile_id, profile_revision, \
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
      source_path, source_size, output_path, output_size, output_blake3, reason, \
      reason_facts_json, detail, failure_pass_end, failure_exit_code, job_run_id, queued_by, \
@@ -98,13 +99,13 @@ const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
                  confirmed_segments, plan_json, ledger_json, source_path, source_size,
                  output_path, output_size, output_blake3, reason, reason_facts_json, detail,
                  failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
-                 updated_at, finished_at, original_choice, started_by, started_by_ref_id
+                 updated_at, finished_at, original_choice, started_by, started_by_ref_id, facet
              ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
              ON CONFLICT DO NOTHING";
 
 /// The arguments of [`INSERT_IF_NONE_OPEN`] for a job. The original-file
-/// choice and what queued the job are written once, here.
+/// choice, what queued the job and its title's facet are written once, here.
 fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
     let mut args = vec![
         SqlArg::Text(job.id.clone()),
@@ -119,6 +120,9 @@ fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         job.started_by.map(|source| source.as_str().to_string()),
     ));
     args.push(SqlArg::OptText(job.started_by_ref_id.clone()));
+    args.push(SqlArg::OptText(
+        job.facet.as_ref().map(|facet| facet.as_str().to_string()),
+    ));
     Ok(args)
 }
 
@@ -513,9 +517,17 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
     let executor = row.text("executor")?;
     let state = row.text("state")?;
     let plan = row.text("plan_json")?;
+    let facet = row.opt_text("facet")?;
     Ok(TranscodeJob {
         media_file_id: row.text("media_file_id")?,
         title_id: row.text("title_id")?,
+        facet: facet
+            .map(|facet| {
+                MediaFacet::parse(&facet).ok_or_else(|| {
+                    repo_err(format!("unknown stored transcode job facet {facet:?}"))
+                })
+            })
+            .transpose()?,
         episode_id: row.opt_text("episode_id")?,
         profile_id: row.text("profile_id")?,
         profile_revision: row.i64("profile_revision")?,

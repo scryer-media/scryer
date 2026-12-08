@@ -888,10 +888,14 @@ CREATE TABLE transcode_worker_capabilities (
 -- refused and cancelled jobs are deleted by housekeeping under history
 -- retention.
 -- No foreign key to the media file, as a job outlives the file's row.
+-- `facet` is the title's facet when the job was queued, so the queue can
+-- cancel the queued jobs of a facet turned off without reading titles. NULL
+-- when the title was not found then.
 CREATE TABLE transcode_jobs (
     id text PRIMARY KEY NOT NULL,
     media_file_id text NOT NULL,
     title_id text NOT NULL,
+    facet text,
     episode_id text,
     profile_id text NOT NULL,
     profile_revision bigint NOT NULL,

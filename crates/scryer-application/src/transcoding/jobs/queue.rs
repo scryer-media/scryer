@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
 
 use chrono::{DateTime, Local, Utc};
-use scryer_domain::{AppPermission, User};
+use scryer_domain::{AppPermission, MediaFacet, User};
 use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
@@ -74,6 +74,7 @@ pub(crate) struct RuleTranscodeQueueing {
 
 fn new_transcode_job(
     file: &crate::TitleMediaFile,
+    facet: Option<MediaFacet>,
     profile: &crate::transcode_profiles::TranscodeProfile,
     plan: plan::TranscodePlan,
     origin: &TranscodeJobOrigin,
@@ -83,6 +84,7 @@ fn new_transcode_job(
         id: scryer_domain::Id::new().0,
         media_file_id: file.id.clone(),
         title_id: file.title_id.clone(),
+        facet,
         episode_id: file.episode_id.clone(),
         profile_id: profile.id.clone(),
         profile_revision: profile.revision,
@@ -1202,9 +1204,9 @@ impl AppUseCase {
                 )
             })?;
         // The title is read whole only for the languages a profile that
-        // keeps the user's writes; its content type then comes from that
-        // read, and otherwise from a narrow one.
-        let (keep_languages, content) = if keeps_user_languages(&profile) {
+        // keeps the user's writes; its facet and content type then come from
+        // that read, and otherwise from a narrow one.
+        let (keep_languages, signals) = if keeps_user_languages(&profile) {
             match self
                 .services
                 .catalog
@@ -1214,21 +1216,27 @@ impl AppUseCase {
             {
                 Some(title) => (
                     self.transcode_keep_languages(&title).await?,
-                    Some(classify_title(&TitleContentSignals::of(&title))),
+                    Some(TitleContentSignals::of(&title)),
                 ),
                 None => (Vec::new(), None),
             }
         } else {
-            let content = self
+            let signals = self
                 .services
                 .catalog
                 .titles
                 .list_title_content_signals(std::slice::from_ref(&file.title_id))
                 .await?
-                .first()
-                .map(classify_title);
-            (Vec::new(), content)
+                .into_iter()
+                .next();
+            (Vec::new(), signals)
         };
+        let facet = signals.as_ref().map(|signals| signals.facet.clone());
+        if let Some(facet) = &facet {
+            self.ensure_facet_enabled(facet, "Transcoding a file")
+                .await?;
+        }
+        let content = signals.as_ref().map(classify_title);
         // A file made from another is planned with what its source had, so a
         // stereo track an earlier encode added is not added again.
         let produced_from = file
@@ -1243,7 +1251,7 @@ impl AppUseCase {
             &keep_languages,
         )?;
         plan.content = content;
-        let job = new_transcode_job(&file, &profile, plan, &origin, Utc::now());
+        let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -1422,25 +1430,47 @@ impl AppUseCase {
         title_ids.dedup();
         let titles = &self.services.catalog.titles;
         let mut keep_languages: HashMap<String, Vec<String>> = HashMap::new();
-        let mut content: HashMap<String, crate::transcoding::content::ContentClassification> =
-            HashMap::new();
+        let mut content: HashMap<
+            String,
+            (
+                MediaFacet,
+                crate::transcoding::content::ContentClassification,
+            ),
+        > = HashMap::new();
         if keeps_user_languages(profile) {
             let whole = titles.get_by_ids(&title_ids).await?;
             keep_languages = self.transcode_keep_languages_for(&whole).await?;
             for title in &whole {
                 content.insert(
                     title.id.clone(),
-                    classify_title(&TitleContentSignals::of(title)),
+                    (
+                        title.facet.clone(),
+                        classify_title(&TitleContentSignals::of(title)),
+                    ),
                 );
             }
         } else {
             for signals in titles.list_title_content_signals(&title_ids).await? {
-                content.insert(signals.title_id.clone(), classify_title(&signals));
+                content.insert(
+                    signals.title_id.clone(),
+                    (signals.facet.clone(), classify_title(&signals)),
+                );
             }
         }
+        // A facet turned off for the instance queues nothing new: its files
+        // are refused, and the rest are queued.
+        let disabled = self.disabled_facets().await?;
         let now = Utc::now();
         let mut jobs = Vec::with_capacity(files.len());
         for file in files {
+            let known = content.get(&file.title_id);
+            if known.is_some_and(|(facet, _)| disabled.contains(facet)) {
+                outcome.refused.push((
+                    file.id.clone(),
+                    crate::error_reasons::settings::FACET_DISABLED,
+                ));
+                continue;
+            }
             let languages = keep_languages
                 .get(&file.title_id)
                 .map_or(&[][..], Vec::as_slice);
@@ -1453,8 +1483,9 @@ impl AppUseCase {
                 .map(|analysis| &analysis.details);
             match plan::compose_from(profile, &file.analysis_details, produced_from, languages) {
                 Ok(mut plan) => {
-                    plan.content = content.get(&file.title_id).cloned();
-                    jobs.push(new_transcode_job(file, profile, plan, &origin, now));
+                    plan.content = known.map(|(_, classification)| classification.clone());
+                    let facet = known.map(|(facet, _)| facet.clone());
+                    jobs.push(new_transcode_job(file, facet, profile, plan, &origin, now));
                 }
                 Err(error) => match error.validation_reason() {
                     Some(reason) => outcome.refused.push((file.id.clone(), reason)),
@@ -1594,7 +1625,12 @@ impl AppUseCase {
             }
             state.insert(job);
         }
-        // Every run in one write, and every job's new run id in one more.
+        // Every run in one write, and every job's new run id in one more:
+        // none when no job is open.
+        if registrations.is_empty() {
+            state.loaded = true;
+            return Ok(());
+        }
         match self.register_job_runs(registrations).await {
             Ok(handles) => {
                 let mut run_ids = Vec::with_capacity(handles.len());
@@ -2010,6 +2046,46 @@ impl AppUseCase {
         }
     }
 
+    /// Cancel the queued jobs of facets turned off for the instance, as a
+    /// cancel by hand ends them, with the facet's reason. A job that already
+    /// runs or waits for its join is left to finish.
+    async fn cancel_transcode_jobs_of_disabled_facets(
+        &self,
+        state: &mut QueueState,
+    ) -> AppResult<()> {
+        let disabled = self.disabled_facets().await?;
+        if disabled.is_empty() {
+            return Ok(());
+        }
+        let frozen: Vec<String> = state
+            .order
+            .iter()
+            .filter_map(|id| state.jobs.get(id))
+            .filter(|job| {
+                job.state == TranscodeJobState::Queued
+                    && job
+                        .facet
+                        .as_ref()
+                        .is_some_and(|facet| disabled.contains(facet))
+            })
+            .map(|job| job.id.clone())
+            .collect();
+        for job_id in frozen {
+            info!(job_id = %job_id, "a queued transcode job's facet is turned off; it is cancelled");
+            self.end_transcode_job(
+                state,
+                &job_id,
+                TranscodeJobState::Cancelled,
+                Some(crate::error_reasons::settings::FACET_DISABLED),
+                Vec::new(),
+                None,
+                "the transcode job was cancelled because its facet is turned off",
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     /// One locked round of a pass, and the proofs its starts still need.
     async fn transcode_dispatch_round(
         &self,
@@ -2018,6 +2094,12 @@ impl AppUseCase {
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
         queue.prune_proofs(&state.jobs);
+        // Only a queued job can belong to a facet turned off, as running
+        // ones finish: the setting is read only while one waits.
+        if state.order.len() > state.active.len() {
+            self.cancel_transcode_jobs_of_disabled_facets(&mut state)
+                .await?;
+        }
         if state.order.is_empty() {
             return Ok((None, Vec::new()));
         }

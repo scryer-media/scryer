@@ -4046,3 +4046,158 @@ async fn job_worker(f: &Fixture, job: &TranscodeJob) -> String {
         .worker_id
         .expect("the job runs on a worker")
 }
+
+/// A file whose title is in the catalog under `facet`.
+async fn faceted_file(f: &Fixture, id: &str, facet: MediaFacet) -> String {
+    f.app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(&format!("title-of-{id}"), facet, &[]))
+        .await
+        .expect("title stored");
+    f.media_file(id).await
+}
+
+/// A file of a facet turned off for the instance is not queued by hand,
+/// with the facet's reason, and nothing is written.
+#[tokio::test]
+async fn a_file_of_a_facet_turned_off_is_not_queued_by_hand() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = faceted_file(&f, "synthetic-anime", MediaFacet::Anime).await;
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+    let writes = f.jobs.writes();
+
+    let refused = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::settings::FACET_DISABLED)
+    );
+    assert_eq!(f.jobs.writes(), writes, "nothing is written");
+
+    // Another facet's file is queued as before, with its facet kept.
+    let movie = faceted_file(&f, "synthetic-movie", MediaFacet::Movie).await;
+    let job = f.queue(&movie, &profile).await;
+    assert_eq!(job.facet, Some(MediaFacet::Movie));
+}
+
+/// A rule's batch refuses only the files of a facet turned off, with the
+/// facet's reason, and queues the rest.
+#[tokio::test]
+async fn a_rule_batch_refuses_only_the_files_of_a_facet_turned_off() {
+    let f = fixture();
+    let profile_id = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let profile = f
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .get(&profile_id)
+        .await
+        .expect("profile read")
+        .expect("profile");
+    faceted_file(&f, "synthetic-anime", MediaFacet::Anime).await;
+    faceted_file(&f, "synthetic-series", MediaFacet::Series).await;
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+    let files: Vec<TitleMediaFile> = f.files.store.lock().await.clone();
+
+    let outcome = f
+        .app
+        .queue_rule_transcode_jobs(
+            &files,
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: None,
+                trigger: JobTriggerSource::Rule,
+                trigger_ref_id: Some("synthetic-rule".to_string()),
+            },
+        )
+        .await
+        .expect("queued");
+    assert_eq!(outcome.queued, vec!["synthetic-series".to_string()]);
+    assert_eq!(
+        outcome.refused,
+        vec![(
+            "synthetic-anime".to_string(),
+            crate::error_reasons::settings::FACET_DISABLED
+        )]
+    );
+    assert!(outcome.already_open.is_empty());
+}
+
+/// Turning a facet off cancels its queued jobs at the next pass, with the
+/// facet's reason. Another facet's queued job waits on, and the facet's job
+/// that already runs is left to finish.
+#[tokio::test]
+async fn turning_a_facet_off_cancels_its_queued_jobs_at_the_next_pass() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let running = faceted_file(&f, "synthetic-anime-running", MediaFacet::Anime).await;
+    let running = f.queue(&running, &profile).await;
+    let frozen = faceted_file(&f, "synthetic-anime-queued", MediaFacet::Anime).await;
+    let frozen = f.queue(&frozen, &profile).await;
+    let other = faceted_file(&f, "synthetic-movie-queued", MediaFacet::Movie).await;
+    let other = f.queue(&other, &profile).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&running.id).await.state,
+        TranscodeJobState::Running,
+        "the oldest job runs"
+    );
+
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+    f.pass().await;
+
+    let cancelled = f.job(&frozen.id).await;
+    assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
+    assert_eq!(
+        cancelled.reason.as_deref(),
+        Some(crate::error_reasons::settings::FACET_DISABLED)
+    );
+    assert!(f.run(&frozen).await.is_none(), "its run ended");
+    let still_running = f.job(&running.id).await;
+    assert_eq!(still_running.state, TranscodeJobState::Running);
+    assert_eq!(still_running.worker_id.as_deref(), Some(worker.as_str()));
+    assert!(!f.link.was_stopped(&worker, &running.id));
+    assert_eq!(f.job(&other.id).await.state, TranscodeJobState::Queued);
+}
+
+/// A pass with nothing queued does not read the facet setting and writes
+/// nothing: not with no job at all, and not with only a running one.
+#[tokio::test]
+async fn a_pass_with_nothing_queued_reads_no_facet_setting_and_writes_nothing() {
+    let mut f = fixture();
+    let settings = Arc::new(StoredSettingsRepo::default());
+    f.app.services.config.settings = settings.clone();
+    let writes = f.jobs.writes();
+    f.pass().await;
+    assert!(settings.read_log().is_empty(), "{:?}", settings.read_log());
+    assert_eq!(f.jobs.writes(), writes);
+
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let file = faceted_file(&f, "synthetic-anime", MediaFacet::Anime).await;
+    let job = f.queue(&file, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+
+    settings.reset_read_log();
+    let writes = f.jobs.writes();
+    f.pass().await;
+    assert!(
+        !settings
+            .read_log()
+            .iter()
+            .any(|key| key == crate::DISABLED_FACETS_KEY),
+        "{:?}",
+        settings.read_log()
+    );
+    assert_eq!(f.jobs.writes(), writes);
+}

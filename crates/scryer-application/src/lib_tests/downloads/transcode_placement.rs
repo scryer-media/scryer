@@ -141,6 +141,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
         id: request.job_id.clone(),
         media_file_id: request.media_file_id.clone(),
         title_id: request.title_id.clone(),
+        facet: None,
         episode_id: None,
         profile_id: request.profile_id.clone(),
         profile_revision: request.profile_revision,
