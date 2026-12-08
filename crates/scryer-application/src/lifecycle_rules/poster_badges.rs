@@ -292,6 +292,52 @@ impl ItemBadgeSource for LifecycleItemBadges {
         )
         .await
     }
+
+    async fn item_dates(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<ItemBadgeDate>> {
+        item_dates_in(&Local, self.candidates.as_ref(), title_ids, rows, now).await
+    }
+}
+
+/// [`LifecycleItemBadges::item_dates`] in `tz`: one read whatever the number
+/// of titles, or none when `read` holds the dates of at least `title_ids`.
+/// No server item is read.
+pub(crate) async fn item_dates_in<Tz: TimeZone + Sync>(
+    tz: &Tz,
+    candidates: &dyn crate::ports::LifecycleEvaluationRepository,
+    title_ids: &[String],
+    read: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+    now: DateTime<Utc>,
+) -> AppResult<Vec<ItemBadgeDate>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = item_rows(candidates, title_ids, read).await?;
+    let dates = deletion_dates_from_rows(rows);
+    Ok(item_badge_dates_in(tz, &dates, now))
+}
+
+/// The season and episode date rows of `title_ids`: taken from `read` when
+/// given, read otherwise.
+async fn item_rows(
+    candidates: &dyn crate::ports::LifecycleEvaluationRepository,
+    title_ids: &[String],
+    read: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+) -> AppResult<Vec<crate::ports::LifecyclePosterDeletionDateRow>> {
+    Ok(match read {
+        Some(read) => {
+            let wanted = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
+            read.iter()
+                .filter(|row| row.subject_kind != "title" && wanted.contains(row.title_id.as_str()))
+                .cloned()
+                .collect()
+        }
+        None => candidates.list_poster_deletion_dates(title_ids).await?,
+    })
 }
 
 /// [`LifecycleItemBadges::item_badges`] in `tz`: two reads whatever the
@@ -308,16 +354,7 @@ pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
     if title_ids.is_empty() {
         return Ok(ItemBadgePlan::default());
     }
-    let rows = match read {
-        Some(read) => {
-            let wanted = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
-            read.iter()
-                .filter(|row| row.subject_kind != "title" && wanted.contains(row.title_id.as_str()))
-                .cloned()
-                .collect()
-        }
-        None => candidates.list_poster_deletion_dates(title_ids).await?,
-    };
+    let rows = item_rows(candidates, title_ids, read).await?;
     let dates = deletion_dates_from_rows(rows)
         .into_iter()
         .filter(|date| date.subject != LifecycleDeletionSubject::Title)
@@ -357,7 +394,7 @@ pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
 /// What each season poster and episode card of `dates` shows, counted in
 /// `tz` at `now`: the earliest date of each subject. Title dates are left
 /// out. Ordered by title, kind and subject. Pushed badges and the countdowns
-/// Scryer's own UI draws both come from here, so they agree.
+/// on Scryer's stored episode images both come from here, so they agree.
 pub(crate) fn item_badge_dates_in<Tz: TimeZone>(
     tz: &Tz,
     dates: &[LifecycleDeletionDate],

@@ -4146,152 +4146,8 @@ async fn an_overlay_page_reads_its_dates_once_for_titles_and_item_badges() {
 }
 
 #[tokio::test]
-async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden() {
-    use std::sync::atomic::Ordering;
-
-    let mut fixture = evaluation_app();
-    open_lifecycle(&fixture.app).await;
-    *fixture
-        .evaluation
-        .poster_dates
-        .lock()
-        .expect("poster dates") = vec![
-        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
-        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
-        // A season's date is its own poster's, not the title's.
-        poster_date_row(
-            "title-2",
-            "season",
-            "season-1",
-            Some("1"),
-            "2026-03-05T15:00:00Z",
-        ),
-    ];
-    let evaluation = fixture.evaluation.clone();
-    // (whole-title reads, full reads)
-    let reads = move || {
-        (
-            evaluation.poster_title_date_reads.load(Ordering::SeqCst),
-            evaluation.poster_date_reads.load(Ordering::SeqCst),
-        )
-    };
-    let page = (1..=50).map(|n| format!("title-{n}")).collect::<Vec<_>>();
-    let now = DateTime::parse_from_rfc3339("2026-03-06T12:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-    let items_in_new_york = |app: &AppUseCase| {
-        let page = page.clone();
-        let app = app.clone();
-        async move {
-            app.item_poster_countdowns_in(&chrono_tz::America::New_York, &page, now)
-                .await
-                .expect("item countdowns")
-        }
-    };
-
-    // The setting is off: nothing, and no candidate read.
-    let none = fixture
-        .app
-        .title_poster_countdowns_at(&page, now)
-        .await
-        .expect("countdowns");
-    assert!(none.is_empty());
-    assert!(items_in_new_york(&fixture.app).await.is_empty());
-    assert_eq!(reads(), (0, 0));
-
-    fixture.show_poster_dates();
-    // A title list reads whole-title dates once, and never the season and
-    // episode rows.
-    let countdowns = fixture
-        .app
-        .title_poster_countdowns_at(&page, now)
-        .await
-        .expect("countdowns");
-    assert_eq!(reads(), (1, 0), "one narrow read for the whole page");
-    assert_eq!(countdowns.len(), 1, "a season's date is not the title's");
-    let due = DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-    let expected = crate::overlays::OverlayCountdown::until(due, now);
-    let countdown = countdowns["title-1"];
-    assert_eq!(countdown.due_date, expected.date);
-    assert_eq!(countdown.days_left, expected.days_left);
-    assert_eq!(
-        countdown.rollover_at,
-        crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(now)
-    );
-
-    // Seasons and episodes read every row once, and not the narrow read.
-    let items = items_in_new_york(&fixture.app).await;
-    assert_eq!(reads(), (1, 1), "one full read for the whole page");
-    assert_eq!(items.len(), 1, "{items:?}");
-    assert!(items["title-2"].seasons.contains_key("season-1"));
-
-    // Lifecycle off: nothing, and no read.
-    super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
-    assert!(
-        fixture
-            .app
-            .title_poster_countdowns_at(&page, now)
-            .await
-            .expect("countdowns")
-            .is_empty()
-    );
-    assert!(items_in_new_york(&fixture.app).await.is_empty());
-    assert_eq!(reads(), (1, 1));
-}
-
-#[tokio::test]
-async fn title_countdowns_count_whole_title_dates_in_the_server_zone() {
-    use chrono_tz::America::Denver;
-
-    let mut fixture = evaluation_app();
-    fixture.show_poster_dates();
-    open_lifecycle(&fixture.app).await;
-    *fixture
-        .evaluation
-        .poster_dates
-        .lock()
-        .expect("poster dates") = vec![
-        poster_date_row("title-1", "title", "title-1", None, "2026-03-10T15:00:00Z"),
-        // 23:30 MDT on Sunday 8 March, the spring-forward day.
-        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T05:30:00Z"),
-        poster_date_row(
-            "title-1",
-            "episode",
-            "episode-1",
-            None,
-            "2026-03-07T15:00:00Z",
-        ),
-    ];
-    // Saturday 7 March, 20:00 MST.
-    let now = DateTime::parse_from_rfc3339("2026-03-08T03:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-    let countdowns = fixture
-        .app
-        .title_poster_countdowns_in(&Denver, &["title-1".to_string()], now)
-        .await
-        .expect("countdowns");
-    let countdown = countdowns["title-1"];
-    assert_eq!(
-        countdown.due_date,
-        chrono::NaiveDate::from_ymd_opt(2026, 3, 8).unwrap(),
-        "the earliest whole-title date; an episode's is not the title's"
-    );
-    assert_eq!(countdown.days_left, 1);
-    assert_eq!(
-        countdown.rollover_at,
-        DateTime::parse_from_rfc3339("2026-03-08T07:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc),
-        "the next local midnight"
-    );
-}
-
-#[tokio::test]
-async fn season_and_episode_countdowns_match_the_pushed_badges() {
-    use crate::lifecycle_rules::poster_badges::{item_badges_in, next_lifecycle_badge_rollover_in};
+async fn stored_episode_dates_match_the_pushed_badges() {
+    use crate::lifecycle_rules::poster_badges::{item_badges_in, item_dates_in};
     use crate::lifecycle_rules::poster_dates::LifecycleDeletionSubject;
     use crate::overlays::ItemArtworkKind;
     use chrono_tz::America::New_York;
@@ -4371,10 +4227,10 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
         .unwrap()
         .with_timezone(&Utc);
 
-    let countdowns = app
-        .item_poster_countdowns_in(&New_York, &titles, now)
+    // What Scryer's own season and episode images are dated with.
+    let dates = item_dates_in(&New_York, fixture.evaluation.as_ref(), &titles, None, now)
         .await
-        .expect("countdowns");
+        .expect("item dates");
     let pushed = app
         .lifecycle_poster_badge_targets_for_titles_in(&New_York, &titles, None, now)
         .await
@@ -4390,20 +4246,17 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
     .await
     .expect("item badge plan");
 
-    let rollover_at = next_lifecycle_badge_rollover_in(&New_York, now);
     let drawn = |title_id: &str, kind: ItemArtworkKind, entity_id: &str| {
-        let countdowns = &countdowns[title_id];
-        let countdown = match kind {
-            ItemArtworkKind::Season => countdowns.seasons.get(entity_id),
-            ItemArtworkKind::Episode => countdowns.episodes.get(entity_id),
-        }
-        .copied()
-        .unwrap_or_else(|| panic!("no countdown for {entity_id}: {countdowns:?}"));
-        assert_eq!(countdown.rollover_at, rollover_at);
-        (countdown.due_date, countdown.days_left)
+        let date = dates
+            .iter()
+            .find(|date| {
+                date.title_id == title_id && date.kind == kind && date.entity_id == entity_id
+            })
+            .unwrap_or_else(|| panic!("no date for {entity_id}: {dates:?}"));
+        (date.countdown.date, date.countdown.days_left)
     };
 
-    // Every pushed season and episode badge shows what the UI draws.
+    // Every pushed season and episode badge shows what Scryer draws.
     let mut pushed_items = 0;
     for target in &pushed.targets {
         let (kind, entity_id) = match &target.subject {
@@ -4437,11 +4290,7 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
     assert_eq!(plan.targets.len(), 5);
     // And the other way: nothing is drawn that no badge shows.
     assert_eq!(plan.dated.len(), 4);
-    let drawn_items: usize = countdowns
-        .values()
-        .map(|countdowns| countdowns.seasons.len() + countdowns.episodes.len())
-        .sum();
-    assert_eq!(drawn_items, plan.dated.len());
+    assert_eq!(dates, plan.dated);
     for date in &plan.dated {
         assert_eq!(
             drawn(&date.title_id, date.kind, &date.entity_id),
@@ -4464,16 +4313,4 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
         drawn("title-2", ItemArtworkKind::Episode, "episode-7"),
         (day("2026-03-07"), 1)
     );
-    // The title posters show the titles' own dates, not their items'.
-    let titles_drawn = app
-        .title_poster_countdowns_in(&New_York, &titles, now)
-        .await
-        .expect("title countdowns");
-    assert_eq!(
-        titles_drawn
-            .get("title-1")
-            .map(|countdown| countdown.due_date),
-        Some(day("2026-03-20"))
-    );
-    assert!(!titles_drawn.contains_key("title-2"));
 }

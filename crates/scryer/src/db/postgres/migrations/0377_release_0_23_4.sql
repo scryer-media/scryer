@@ -1033,3 +1033,25 @@ ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json text;
 -- The placed transcode's copy of its job's record. It goes with the source
 -- row, which goes with the file. NULL for an external encode.
 ALTER TABLE media_file_sources ADD COLUMN transcode_record text;
+
+-- section: poster_overlay_served_countdown
+
+-- Whether the poster copies Scryer serves for a title carry a deletion
+-- countdown, which the day's rollover redraws, or takes off once the date
+-- goes. Copies written before this carried none.
+ALTER TABLE poster_overlay_state ADD COLUMN served_countdown boolean NOT NULL DEFAULT false;
+-- Pages through the titles whose served copies show a countdown, in title
+-- order.
+CREATE INDEX idx_poster_overlay_state_served_countdown
+    ON poster_overlay_state(served_countdown, title_id);
+
+-- section: poster_overlay_episode_render_countdown
+
+-- Whether the episode overlay Scryer serves carries a deletion countdown,
+-- which the day's rollover redraws, or takes off once the date goes.
+-- Overlays drawn before this carried none.
+ALTER TABLE poster_overlay_episode_masters ADD COLUMN render_countdown boolean NOT NULL DEFAULT false;
+-- Pages through the titles with an episode overlay showing a countdown, in
+-- title order.
+CREATE INDEX idx_poster_overlay_episode_masters_render_countdown
+    ON poster_overlay_episode_masters(render_countdown, title_id);

@@ -208,6 +208,18 @@ pub trait ItemBadgeSource: Send + Sync {
         let _ = rows;
         self.item_badges(title_ids, now).await
     }
+
+    /// The dated seasons and episodes of `title_ids` alone, from `rows` when
+    /// they hold the dates of at least `title_ids`: what Scryer's own
+    /// episode images are drawn with, without the server items badges go to.
+    async fn item_dates(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<ItemBadgeDate>> {
+        Ok(self.item_badges_from(title_ids, rows, now).await?.dated)
+    }
 }
 
 /// What a pass does with season and episode badges.

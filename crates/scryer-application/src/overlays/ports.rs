@@ -537,6 +537,25 @@ pub trait PosterOverlayRepository: Send + Sync {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>>;
+    /// Titles of `library_id` whose served copies show a deletion countdown,
+    /// keyset-paged by id, leaving out titles of `excluded_facets`.
+    async fn list_countdown_served_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>>;
+    /// Titles of `library_id` with an episode overlay that shows a deletion
+    /// countdown, keyset-paged by id, leaving out titles of
+    /// `excluded_facets`.
+    async fn list_countdown_episode_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>>;
     /// Titles of `library_id` with a pushed copy that shows a lifecycle
     /// countdown, keyset-paged by id.
     async fn list_countdown_pushed_title_ids(
@@ -923,12 +942,17 @@ impl PosterOverlayVariant {
     pub const ALL: [Self; 3] = [Self::Full, Self::W250, Self::W70];
 }
 
-/// The copies Scryer serves for one title. `values` never carry a countdown:
-/// the web client draws it.
+/// The copies Scryer serves for one title: `template_svg` drawn with
+/// `values`, which carry the countdown when the title has one, and
+/// `countdown_svg` over it when the template does not draw the lifecycle
+/// fields itself. The same image a media server is sent.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayRenderRequest {
     pub original: Vec<u8>,
     pub template_svg: String,
+    /// The countdown template the overlay settings choose, as the pass
+    /// resolved it.
+    pub countdown_svg: Arc<str>,
     pub values: std::collections::BTreeMap<&'static str, String>,
     /// Also return the composite fitted for pushing, so a push in the same
     /// pass neither decodes the original nor draws the template again.
@@ -941,9 +965,8 @@ pub struct PosterOverlayRendered {
     pub variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     /// Identity of the composed poster's pixels.
     pub output_hash: String,
-    /// The composite fitted within the portrait push bounds, when asked for
-    /// and when a pushed copy can be made from it: the template does not
-    /// draw the lifecycle fields itself, so only the countdown differs.
+    /// The composite fitted within the portrait push bounds, countdown
+    /// included, when asked for: the pushed copy is made from it as it is.
     pub push_base: Option<PushPixels>,
 }
 
@@ -968,7 +991,7 @@ pub enum PushComposeSource {
     /// The stored original: decoded, then the template drawn over it.
     Original(Vec<u8>),
     /// The title's own overlay as the same pass composed it for Scryer,
-    /// already fitted; only the countdown is drawn over it.
+    /// already fitted and with its countdown: pushed as it is.
     Overlay(PushPixels),
 }
 
@@ -1386,25 +1409,6 @@ pub trait PosterOverlayEngine: Send + Sync {
     /// on a small card. Portrait images get the countdown the overlay
     /// settings choose.
     fn landscape_countdown_template(&self) -> &'static str;
-    /// CPU work off the artwork pool, for a request: a dated title poster as
-    /// Scryer shows it, which is the pushed copy made `variant`'s width.
-    /// Never written to disk.
-    async fn render_dated_poster(
-        &self,
-        request: PushComposeRequest,
-        variant: PosterOverlayVariant,
-    ) -> AppResult<PosterOverlayLayerImage>;
-    /// CPU work off the artwork pool, for a request: `countdown_svg`, the
-    /// countdown a badge of `shape` gets, alone on a transparent PNG for an
-    /// image of `width` x `height`. Never written to disk.
-    async fn render_countdown_layer(
-        &self,
-        countdown: OverlayCountdown,
-        shape: PushShape,
-        width: u32,
-        height: u32,
-        countdown_svg: Arc<str>,
-    ) -> AppResult<PosterOverlayLayerImage>;
 }
 
 /// A title's poster master as stored.
@@ -1414,13 +1418,6 @@ pub struct StoredOriginal {
     pub path: String,
     /// The master's bytes.
     pub master: Vec<u8>,
-}
-
-/// An image drawn for one request.
-#[derive(Clone, Debug)]
-pub struct PosterOverlayLayerImage {
-    pub bytes: Vec<u8>,
-    pub content_type: &'static str,
 }
 
 /// A countdown badge to draw over a season or episode image. With no

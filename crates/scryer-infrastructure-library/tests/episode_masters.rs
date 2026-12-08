@@ -3139,6 +3139,156 @@ async fn episode_overlays_are_drawn_served_and_drawn_again_only_when_badges_chan
     );
 }
 
+/// Episode dates as the test sets them.
+#[derive(Default)]
+struct ScriptedEpisodeDates {
+    dated: Mutex<Vec<scryer_application::overlays::ItemBadgeDate>>,
+}
+
+#[async_trait]
+impl scryer_application::overlays::ItemBadgeSource for ScriptedEpisodeDates {
+    async fn item_badges(
+        &self,
+        title_ids: &[String],
+        _now: chrono::DateTime<Utc>,
+    ) -> AppResult<scryer_application::overlays::ItemBadgePlan> {
+        Ok(scryer_application::overlays::ItemBadgePlan {
+            targets: Vec::new(),
+            dated: self
+                .dated
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|date| title_ids.contains(&date.title_id))
+                .cloned()
+                .collect(),
+        })
+    }
+}
+
+fn episode_dated_pass(
+    source: &Arc<ScriptedEpisodeDates>,
+) -> scryer_application::overlays::OverlayPass {
+    scryer_application::overlays::OverlayPass {
+        excluded_facets: Vec::new(),
+        deletion_dates: None,
+        now: Some(Utc::now()),
+        item_badges: scryer_application::overlays::ItemBadges::On(source.clone()),
+        countdown: Arc::from(""),
+    }
+}
+
+/// The series titles of a library with an episode overlay that shows a
+/// countdown, as the day's rollover walks them.
+async fn countdown_episode_titles(datastore: &StoreDatastore) -> Vec<String> {
+    PosterOverlayStore::new(datastore.clone())
+        .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &[])
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_dated_episode_is_drawn_with_its_countdown_and_drawn_again_without_it() {
+    use scryer_application::overlays::{
+        EpisodeMasterContext, ItemArtworkKind, ItemBadgeDate, OverlayCountdown,
+    };
+    let (dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    file_resolution(&datastore, "ep-ready", Some((3840, 2160))).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    *fetch.still.lock().unwrap() = still(1920, 1080);
+    let overlays = overlays(dir.path(), store, fetch.clone());
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    let files = dir.path().join("overlays/episodes/series-a");
+    let (undated_hash, undated_digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    let undated_digest = undated_digest.expect("the badge is drawn");
+    let undated = std::fs::read(files.join("ep-ready.overlay.webp")).unwrap();
+    assert!(countdown_episode_titles(&datastore).await.is_empty());
+
+    // The episode gets a date: its stored image is drawn again with the
+    // landscape countdown, and that is what the route serves.
+    let source = Arc::new(ScriptedEpisodeDates::default());
+    let date = |days_left: u32| ItemBadgeDate {
+        title_id: "series-a".into(),
+        kind: ItemArtworkKind::Episode,
+        entity_id: "ep-ready".into(),
+        season_number: Some(1),
+        countdown: OverlayCountdown {
+            date: chrono::NaiveDate::from_ymd_opt(2031, 1, 10).unwrap(),
+            days_left,
+        },
+        state_key: format!("ep-ready.{days_left}"),
+    };
+    *source.dated.lock().unwrap() = vec![date(5)];
+    let context = EpisodeMasterContext::of(&episode_dated_pass(&source));
+    overlays
+        .fetch_episode_masters_in(EpisodeMasterScope::Renders, &context)
+        .await
+        .unwrap();
+    let (dated_hash, dated_digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    let dated_digest = dated_digest.expect("an overlay is named");
+    assert_ne!(dated_hash, undated_hash);
+    assert_ne!(dated_digest, undated_digest);
+    let dated = std::fs::read(files.join("ep-ready.overlay.webp")).unwrap();
+    assert_ne!(dated, undated, "the countdown is drawn");
+    assert_eq!(webp_size(&dated), (1280, 720));
+    let (_, etag, bytes) = served(&overlays, "ep-ready", "original").await.unwrap();
+    assert_eq!(etag, format!("episode-overlay:{dated_digest}:full"));
+    assert_eq!(bytes, dated);
+    assert_eq!(countdown_episode_titles(&datastore).await, vec!["series-a"]);
+    // A frozen facet's titles are left off the walk.
+    assert!(
+        PosterOverlayStore::new(datastore.clone())
+            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &["series".to_string()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        PosterOverlayStore::new(datastore.clone())
+            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &["anime".to_string()])
+            .await
+            .unwrap(),
+        vec!["series-a"]
+    );
+
+    // An episode with no stored image is left as it is: it has no master.
+    assert!(!files.join("ep-no-still.overlay.webp").exists());
+
+    // The same day again draws and writes nothing.
+    count_master_writes(&datastore).await;
+    overlays
+        .fetch_episode_masters_in(EpisodeMasterScope::Renders, &context)
+        .await
+        .unwrap();
+    assert_eq!(master_writes(&datastore).await, 0);
+
+    // A new day draws it again with the new count.
+    *source.dated.lock().unwrap() = vec![date(4)];
+    overlays
+        .fetch_episode_masters_in(EpisodeMasterScope::Renders, &context)
+        .await
+        .unwrap();
+    let (_, next_digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_ne!(next_digest.as_deref(), Some(dated_digest.as_str()));
+
+    // The date goes: the countdown comes off and the walk no longer lists
+    // the title.
+    source.dated.lock().unwrap().clear();
+    overlays
+        .fetch_episode_masters_in(EpisodeMasterScope::Renders, &context)
+        .await
+        .unwrap();
+    let (hash, digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_eq!(hash, undated_hash);
+    assert!(digest.is_some());
+    assert_ne!(digest.as_deref(), Some(dated_digest.as_str()));
+    assert!(countdown_episode_titles(&datastore).await.is_empty());
+}
+
 /// An episode template that draws one red bar, unlike the built-in.
 fn red_bar_template(id: &str) -> PosterOverlayTemplate {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-scryer-version="1"><rect x="40" y="40" width="600" height="160" fill="#d0021b"/></svg>"##;

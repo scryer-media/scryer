@@ -887,6 +887,28 @@ impl PosterOverlayRepository for CountingStore {
             .list_countdown_only_title_ids(library_id, after_title_id, limit)
             .await
     }
+    async fn list_countdown_served_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_countdown_served_title_ids(library_id, after_title_id, limit, excluded_facets)
+            .await
+    }
+    async fn list_countdown_episode_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_countdown_episode_title_ids(library_id, after_title_id, limit, excluded_facets)
+            .await
+    }
     async fn list_countdown_pushed_title_ids(
         &self,
         library_id: &str,

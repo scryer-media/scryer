@@ -225,6 +225,70 @@ impl EpisodeTemplates {
     }
 }
 
+/// Where dated episodes get their countdown, and the moment it counts from:
+/// the season and episode dates an overlay pass reads.
+#[derive(Clone)]
+pub(crate) struct EpisodeDating {
+    pub(crate) source: std::sync::Arc<dyn super::ItemBadgeSource>,
+    /// The time of each read when `None`.
+    pub(crate) now: Option<DateTime<Utc>>,
+}
+
+impl EpisodeDating {
+    /// The countdown of each dated episode of `title_ids`, by episode id,
+    /// from `rows` when they hold the titles' dates, read otherwise.
+    async fn episode_countdowns(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+    ) -> AppResult<std::collections::HashMap<String, super::OverlayCountdown>> {
+        let now = self.now.unwrap_or_else(Utc::now);
+        Ok(self
+            .source
+            .item_dates(title_ids, rows, now)
+            .await?
+            .into_iter()
+            .filter(|date| date.kind == super::ItemArtworkKind::Episode)
+            .map(|date| (date.entity_id, date.countdown))
+            .collect())
+    }
+}
+
+/// What an episode master run reads once before it starts: the facets
+/// turned off for the instance, whose titles are left alone, and where
+/// episode countdowns come from. Without dating no episode is dated.
+#[derive(Clone, Default)]
+pub struct EpisodeMasterContext {
+    pub excluded_facets: Vec<String>,
+    pub(crate) dating: Option<EpisodeDating>,
+}
+
+impl From<Vec<String>> for EpisodeMasterContext {
+    fn from(excluded_facets: Vec<String>) -> Self {
+        Self {
+            excluded_facets,
+            dating: None,
+        }
+    }
+}
+
+impl EpisodeMasterContext {
+    /// The context of an overlay pass: its excluded facets, and its season
+    /// and episode dates while badges follow them.
+    pub fn of(pass: &super::OverlayPass) -> Self {
+        Self {
+            excluded_facets: pass.excluded_facets.clone(),
+            dating: match &pass.item_badges {
+                super::ItemBadges::On(source) => Some(EpisodeDating {
+                    source: source.clone(),
+                    now: pass.now,
+                }),
+                super::ItemBadges::Off => None,
+            },
+        }
+    }
+}
+
 impl EpisodeOverlayCandidate {
     /// The stored image a media server is sent for this episode, with its
     /// digest: the overlay when one is drawn, the plain master otherwise.
@@ -809,20 +873,21 @@ impl super::AppPosterOverlayServices {
     /// fetches them, one request at a time. Requests made meanwhile are
     /// merged and run next. Only this loop fetches masters, so no two
     /// fetches of one episode overlap. With nothing asked it does nothing.
-    /// `excluded_facets` reads the facets turned off for the instance
-    /// before each request; while it fails, the request is kept for the
-    /// next wake. The cleanups and sweeps of a request that fails are held
+    /// `context` reads the facets turned off for the instance, and where
+    /// episode countdowns come from, before each request; while it fails,
+    /// the request is kept for the next wake. The cleanups and sweeps of a request that fails are held
     /// in memory and run again with the next request, up to
     /// `CLEANUP_ATTEMPTS` failed runs in a row; then they are dropped and
     /// left to the next sweep. Returns once `stop` completes, mid-fetch
     /// included.
-    pub async fn run_episode_master_loop<F, Fut>(
+    pub async fn run_episode_master_loop<F, Fut, C>(
         &self,
-        excluded_facets: F,
+        context: F,
         stop: impl std::future::Future<Output = ()>,
     ) where
         F: Fn() -> Fut,
-        Fut: std::future::Future<Output = AppResult<Vec<String>>>,
+        Fut: std::future::Future<Output = AppResult<C>>,
+        C: Into<EpisodeMasterContext>,
     {
         let mut stop = std::pin::pin!(stop);
         // Cleanups of the last failed request, and how many requests in a
@@ -837,8 +902,8 @@ impl super::AppPosterOverlayServices {
             loop {
                 // Read before the request is taken, so a failed read keeps
                 // it for the next wake.
-                let excluded_facets = match excluded_facets().await {
-                    Ok(facets) => facets,
+                let context: EpisodeMasterContext = match context().await {
+                    Ok(context) => context.into(),
                     Err(error) => {
                         tracing::warn!(%error, "episode masters held: facets unreadable");
                         break;
@@ -854,7 +919,7 @@ impl super::AppPosterOverlayServices {
                 request.merge_cleanups(std::mem::take(&mut held));
                 tokio::select! {
                     _ = &mut stop => return,
-                    result = self.run_episode_master_request(&request, &excluded_facets) => {
+                    result = self.run_episode_master_request_in(&request, &context) => {
                         match result {
                             Ok(masters) if masters.fetched + masters.failed > 0 => tracing::info!(
                                 fetched = masters.fetched,
@@ -1016,11 +1081,25 @@ impl super::AppPosterOverlayServices {
     /// library, the named titles, then the due retries), then the sweep.
     /// The sweep runs last, after every fetch of the request has saved its
     /// rows, so it never sees a master whose row is still to be written.
+    /// No episode is dated: an overlay drawn with a countdown is drawn
+    /// again without it.
     pub async fn run_episode_master_request(
         &self,
         request: &EpisodeMasterRequest,
         excluded_facets: &[String],
     ) -> AppResult<EpisodeMasterPassCounts> {
+        self.run_episode_master_request_in(request, &excluded_facets.to_vec().into())
+            .await
+    }
+
+    /// [`Self::run_episode_master_request`] with the episode countdowns
+    /// `context` gives.
+    pub(crate) async fn run_episode_master_request_in(
+        &self,
+        request: &EpisodeMasterRequest,
+        context: &EpisodeMasterContext,
+    ) -> AppResult<EpisodeMasterPassCounts> {
+        let excluded_facets = context.excluded_facets.as_slice();
         let Some(files) = self.episode_masters.clone() else {
             return Ok(EpisodeMasterPassCounts::default());
         };
@@ -1029,11 +1108,9 @@ impl super::AppPosterOverlayServices {
             self.remove_masters_without_file(&titles, excluded_facets)
                 .await?;
         }
-        let mut counts = self
-            .run_episode_master_fetches(request, excluded_facets)
-            .await?;
+        let mut counts = self.run_episode_master_fetches(request, context).await?;
         if request.sweep_all {
-            self.sweep_episode_masters(&files, None, excluded_facets, &mut counts)
+            self.sweep_episode_masters(&files, None, context, &mut counts)
                 .await?;
         } else if !request.cleanup_titles.is_empty() || !request.sweep_titles.is_empty() {
             let titles = request
@@ -1041,7 +1118,7 @@ impl super::AppPosterOverlayServices {
                 .union(&request.sweep_titles)
                 .cloned()
                 .collect::<Vec<_>>();
-            self.sweep_episode_masters(&files, Some(titles), excluded_facets, &mut counts)
+            self.sweep_episode_masters(&files, Some(titles), context, &mut counts)
                 .await?;
         }
         Ok(counts)
@@ -1089,9 +1166,10 @@ impl super::AppPosterOverlayServices {
         &self,
         files: &std::sync::Arc<dyn EpisodeMasterFiles>,
         title_ids: Option<Vec<String>>,
-        excluded_facets: &[String],
+        context: &EpisodeMasterContext,
         counts: &mut EpisodeMasterPassCounts,
     ) -> AppResult<()> {
+        let excluded_facets = context.excluded_facets.as_slice();
         let full = title_ids.is_none();
         let mut sweep = files.sweep(title_ids);
         let mut totals = EpisodeMasterSweepTotals::default();
@@ -1173,10 +1251,7 @@ impl super::AppPosterOverlayServices {
             tokio::task::yield_now().await;
             let fetches = self.take_episode_master_fetches();
             if !fetches.is_empty() {
-                match self
-                    .run_episode_master_fetches(&fetches, excluded_facets)
-                    .await
-                {
+                match self.run_episode_master_fetches(&fetches, context).await {
                     Ok(fetched) => counts.add(fetched),
                     Err(error) => tracing::warn!(%error, "episode master fetch failed"),
                 }
@@ -1220,39 +1295,36 @@ impl super::AppPosterOverlayServices {
     async fn run_episode_master_fetches(
         &self,
         request: &EpisodeMasterRequest,
-        excluded_facets: &[String],
+        context: &EpisodeMasterContext,
     ) -> AppResult<EpisodeMasterPassCounts> {
         if request.all {
             return self
-                .fetch_episode_masters(EpisodeMasterScope::All, excluded_facets)
+                .fetch_episode_masters_in(EpisodeMasterScope::All, context)
                 .await;
         }
         let mut counts = EpisodeMasterPassCounts::default();
         for library_id in &request.libraries {
             counts.add(
-                self.fetch_episode_masters(
-                    EpisodeMasterScope::Library(library_id),
-                    excluded_facets,
-                )
-                .await?,
+                self.fetch_episode_masters_in(EpisodeMasterScope::Library(library_id), context)
+                    .await?,
             );
         }
         if !request.titles.is_empty() {
             let titles = request.titles.iter().cloned().collect::<Vec<_>>();
             counts.add(
-                self.fetch_episode_masters(EpisodeMasterScope::Titles(&titles), excluded_facets)
+                self.fetch_episode_masters_in(EpisodeMasterScope::Titles(&titles), context)
                     .await?,
             );
         }
         if request.due_retries {
             counts.add(
-                self.fetch_episode_masters(EpisodeMasterScope::DueRetries, excluded_facets)
+                self.fetch_episode_masters_in(EpisodeMasterScope::DueRetries, context)
                     .await?,
             );
         }
         if request.renders {
             counts.add(
-                self.fetch_episode_masters(EpisodeMasterScope::Renders, excluded_facets)
+                self.fetch_episode_masters_in(EpisodeMasterScope::Renders, context)
                     .await?,
             );
         }
@@ -1263,11 +1335,25 @@ impl super::AppPosterOverlayServices {
     /// libraries with episode overlays on, then bring the episode overlays
     /// of the same titles up to date. Titles of `excluded_facets` are left
     /// alone. A pass that finds nothing to fetch or draw writes nothing.
+    /// No episode is dated: an overlay drawn with a countdown is drawn again
+    /// without it.
     pub async fn fetch_episode_masters(
         &self,
         scope: EpisodeMasterScope<'_>,
         excluded_facets: &[String],
     ) -> AppResult<EpisodeMasterPassCounts> {
+        self.fetch_episode_masters_in(scope, &excluded_facets.to_vec().into())
+            .await
+    }
+
+    /// [`Self::fetch_episode_masters`] with the episode countdowns `context`
+    /// gives.
+    pub async fn fetch_episode_masters_in(
+        &self,
+        scope: EpisodeMasterScope<'_>,
+        context: &EpisodeMasterContext,
+    ) -> AppResult<EpisodeMasterPassCounts> {
+        let excluded_facets = context.excluded_facets.as_slice();
         let mut counts = EpisodeMasterPassCounts::default();
         let Some(files) = self.episode_masters.clone() else {
             return Ok(counts);
@@ -1275,14 +1361,13 @@ impl super::AppPosterOverlayServices {
         let (library_id, fetch) = match scope {
             EpisodeMasterScope::Titles(title_ids) => {
                 for page in title_ids.chunks(MASTER_TITLE_PAGE) {
-                    self.fetch_masters_of(&files, page, excluded_facets, &mut counts)
+                    self.fetch_masters_of(&files, page, context, &mut counts)
                         .await?;
                 }
                 return Ok(counts);
             }
             EpisodeMasterScope::DueRetries => {
-                self.retry_due_masters(&files, excluded_facets, &mut counts)
-                    .await?;
+                self.retry_due_masters(&files, context, &mut counts).await?;
                 return Ok(counts);
             }
             EpisodeMasterScope::Library(library_id) => (Some(library_id), true),
@@ -1304,10 +1389,10 @@ impl super::AppPosterOverlayServices {
                 break;
             };
             if fetch {
-                self.fetch_masters_of(&files, &page, excluded_facets, &mut counts)
+                self.fetch_masters_of(&files, &page, context, &mut counts)
                     .await?;
             } else {
-                self.render_episode_overlays(&files, &page, excluded_facets)
+                self.render_episode_overlays(&files, &page, context, None, None)
                     .await?;
             }
             if page.len() < MASTER_TITLE_PAGE {
@@ -1324,9 +1409,10 @@ impl super::AppPosterOverlayServices {
     async fn retry_due_masters(
         &self,
         files: &std::sync::Arc<dyn EpisodeMasterFiles>,
-        excluded_facets: &[String],
+        context: &EpisodeMasterContext,
         counts: &mut EpisodeMasterPassCounts,
     ) -> AppResult<()> {
+        let excluded_facets = context.excluded_facets.as_slice();
         let now = Utc::now();
         let mut after: Option<(DateTime<Utc>, String)> = None;
         loop {
@@ -1350,7 +1436,7 @@ impl super::AppPosterOverlayServices {
             self.fetch_and_save(files, batch, counts).await?;
             // Masters that are ready now get their overlays.
             if counts.fetched > fetched {
-                self.render_episode_overlays(files, &titles, excluded_facets)
+                self.render_episode_overlays(files, &titles, context, None, None)
                     .await?;
             }
             if !full {
@@ -1390,9 +1476,10 @@ impl super::AppPosterOverlayServices {
         &self,
         files: &std::sync::Arc<dyn EpisodeMasterFiles>,
         title_ids: &[String],
-        excluded_facets: &[String],
+        context: &EpisodeMasterContext,
         counts: &mut EpisodeMasterPassCounts,
     ) -> AppResult<()> {
+        let excluded_facets = context.excluded_facets.as_slice();
         loop {
             let now = Utc::now();
             let batch = self
@@ -1408,30 +1495,41 @@ impl super::AppPosterOverlayServices {
                 break;
             }
         }
-        self.render_episode_overlays(files, title_ids, excluded_facets)
+        self.render_episode_overlays(files, title_ids, context, None, None)
             .await
     }
 
     /// Bring the episode overlays of `title_ids` up to date: each ready
     /// master in a library with the episode switch on, whose episode has a
-    /// file, is drawn over again when the master, the template or the
-    /// episode's badge fields changed since its overlay was drawn. A few
-    /// titles are read at a time: their masters in one statement and their
-    /// episodes' files in another. The draws of a batch run on the artwork
+    /// file, is drawn over again when the master, the template, the
+    /// episode's badge fields or its countdown changed since its overlay was
+    /// drawn. A dated episode gets the landscape countdown on top, as its
+    /// pushed image does, and its key carries the countdown's day and
+    /// template, so a new day draws it again. A few titles are read at a
+    /// time: their masters in one statement, their episodes' files in
+    /// another, and, where `context` dates episodes, their dates in a third
+    /// unless `rows` holds them. The draws of a batch run on the artwork
     /// pool and are recorded in one write. A draw that fails is logged and
     /// tried again on the next check; nothing is written for it, so a title
     /// with nothing to draw writes nothing. An episode no badge applies to
     /// is recorded without an overlay, so its plain master is served.
+    /// `held` is the file work the caller already holds, which is not taken
+    /// again; a caller holding none asks for a pass once something changed,
+    /// so media servers get the new images.
     pub(crate) async fn render_episode_overlays(
         &self,
         files: &std::sync::Arc<dyn EpisodeMasterFiles>,
         title_ids: &[String],
-        excluded_facets: &[String],
+        context: &EpisodeMasterContext,
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        held: Option<&super::service::FileWorkGuard<'_>>,
     ) -> AppResult<()> {
         use futures_util::StreamExt;
         if files.overlay_template().is_none() {
             return Ok(());
         }
+        let excluded_facets = context.excluded_facets.as_slice();
+        let countdown_key = super::countdown_version(self.engine.landscape_countdown_template());
         let mut rendered = 0usize;
         let mut failed = 0usize;
         // Episodes whose overlay went because no badge applies any more.
@@ -1460,6 +1558,10 @@ impl super::AppPosterOverlayServices {
                 .repository
                 .load_episode_media_facts_for_titles(&titles)
                 .await?;
+            let countdowns = match &context.dating {
+                Some(dating) => dating.episode_countdowns(&titles, rows).await?,
+                None => std::collections::HashMap::new(),
+            };
             let mut work = Vec::new();
             // Episodes no badge applies to: the plain master is served, and
             // an overlay drawn before is no longer named.
@@ -1473,7 +1575,14 @@ impl super::AppPosterOverlayServices {
                     continue;
                 };
                 let template = template.clone();
-                let hash = super::input_hash(&candidate.master_digest, version, &fields);
+                let countdown = countdowns.get(&candidate.episode_id).copied();
+                // Undated, the key is the one drawn before countdowns were.
+                let hash = super::push_change_key(
+                    &super::input_hash(&candidate.master_digest, version, &fields),
+                    countdown,
+                    &countdown_key,
+                );
+                let fields = fields.with_countdown(countdown);
                 if candidate.render_input_hash.as_deref() == Some(hash.as_str()) {
                     continue;
                 }
@@ -1499,7 +1608,10 @@ impl super::AppPosterOverlayServices {
                 let batch = work.by_ref().take(MASTER_BATCH).collect::<Vec<_>>();
                 // Held while files are written and their rows recorded, so
                 // housekeeping never removes a master's files in between.
-                let _file_work = self.purge_gate.file_work().await;
+                let _file_work = match held {
+                    Some(_) => None,
+                    None => Some(self.purge_gate.file_work().await),
+                };
                 let files = files.clone();
                 let draws = futures_util::stream::iter(batch)
                     .map(move |item| draw_one(files.clone(), item))
@@ -1537,8 +1649,12 @@ impl super::AppPosterOverlayServices {
         if rendered + failed > 0 {
             tracing::info!(rendered, failed, "episode overlays drawn");
         }
-        // Media servers show the new images after the pass this asks for.
-        if rendered + changed > 0 && self.push_targets().await.is_ok_and(|t| !t.is_empty()) {
+        // Media servers show the new images after the pass this asks for;
+        // a pass drawing them pushes them itself.
+        if held.is_none()
+            && rendered + changed > 0
+            && self.push_targets().await.is_ok_and(|t| !t.is_empty())
+        {
             self.request_pass();
         }
         Ok(())

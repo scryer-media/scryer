@@ -113,6 +113,36 @@ fn bind_placeholders(count: usize) -> String {
         .join(", ")
 }
 
+/// ` AND t.facet NOT IN (...)` for `excluded_facets`, or nothing.
+fn excluded_facet_filter(excluded_facets: &[String]) -> String {
+    if excluded_facets.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " AND t.facet NOT IN ({})",
+            bind_placeholders(excluded_facets.len())
+        )
+    }
+}
+
+/// The binds of a countdown walk of one library: the flag, the cursor, the
+/// library, the excluded facets and the limit, in that order.
+fn countdown_walk_args(
+    library_id: &str,
+    after_title_id: Option<&str>,
+    limit: usize,
+    excluded_facets: &[String],
+) -> Vec<SqlArg> {
+    let mut args = vec![
+        SqlArg::Bool(true),
+        SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+        SqlArg::Text(library_id.to_string()),
+    ];
+    args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+    args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+    args
+}
+
 /// A marked poster row of `table` whose library does not have overlays on.
 /// Binds `true`.
 fn library_off(table: &str) -> String {
@@ -138,10 +168,12 @@ fn removable(table: &str) -> String {
 
 /// A marked countdown row that still holds an overlay drawn before its
 /// library was turned off: its copies go and its master stays, since the
-/// countdown is drawn from it. Binds `true`, `true`.
+/// countdown is drawn from it. The countdown copies such a row is served
+/// while dated are not that overlay and stay. Binds `true`, `true`, `false`.
 fn clearable(table: &str) -> String {
     format!(
-        "{} AND {table}.countdown_only = {{}} AND {table}.output_hash IS NOT NULL",
+        "{} AND {table}.countdown_only = {{}} AND {table}.output_hash IS NOT NULL
+         AND {table}.served_countdown = {{}}",
         library_off(table)
     )
 }
@@ -220,6 +252,17 @@ fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
+}
+
+/// Whether the copies Scryer serves for `state` show a deletion countdown:
+/// it has copies, and their change key carries one. A title of a library
+/// with overlays off has copies only while it is dated, and they always do.
+fn serves_countdown(state: &PosterOverlayState) -> bool {
+    state.output_hash.is_some()
+        && state
+            .input_hash
+            .as_deref()
+            .is_some_and(|key| scryer_application::overlays::change_key_countdown(key).is_some())
 }
 
 fn state_from_row(row: &SqlRow) -> AppResult<PosterOverlayState> {
@@ -906,6 +949,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
               WHERE s.title_id > {}
                 AND s.output_hash IS NOT NULL
                 AND (pol.enabled IS NULL OR pol.enabled = {})
+                AND NOT (s.countdown_only = {} AND s.served_countdown = {})
                 AND t.poster_local_path = '/images/titles/' || s.title_id
                         || '/poster/w250?v=' || substr(s.output_hash, 1, 16)
               ORDER BY s.title_id
@@ -913,6 +957,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &[
                 SqlArg::Text(after_title_id.unwrap_or("").to_string()),
                 SqlArg::Bool(false),
+                SqlArg::Bool(true),
+                SqlArg::Bool(true),
                 SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
             ],
         )
@@ -953,6 +999,69 @@ impl PosterOverlayRepository for PosterOverlayStore {
             args.push(SqlArg::Text(library_id.to_string()));
         }
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
+    async fn list_countdown_served_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        // Walks idx_poster_overlay_state_served_countdown (served_countdown,
+        // title_id); the library and facet checks are a primary-key lookup
+        // per row. The CROSS JOIN keeps SQLite on that index, as for pushed
+        // copies.
+        let sql = format!(
+            "SELECT s.title_id
+               FROM poster_overlay_state s
+              CROSS JOIN titles t
+              WHERE t.id = s.title_id
+                AND s.served_countdown = {{}}
+                AND s.title_id > {{}}
+                AND t.library_id = {{}}{}
+              ORDER BY s.title_id
+              LIMIT {{}}",
+            excluded_facet_filter(excluded_facets)
+        );
+        let args = countdown_walk_args(library_id, after_title_id, limit, excluded_facets);
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
+    async fn list_countdown_episode_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<String>> {
+        // Walks idx_poster_overlay_episode_masters_render_countdown
+        // (render_countdown, title_id); the GROUP BY folds a title's episodes
+        // on that order without a sort, and the library and facet checks are
+        // a primary-key lookup per row, as for pushed copies.
+        let sql = format!(
+            "SELECT m.title_id
+               FROM poster_overlay_episode_masters m
+              CROSS JOIN titles t
+              WHERE t.id = m.title_id
+                AND m.render_countdown = {{}}
+                AND m.title_id > {{}}
+                AND t.library_id = {{}}{}
+              GROUP BY m.title_id
+              ORDER BY m.title_id
+              LIMIT {{}}",
+            excluded_facet_filter(excluded_facets)
+        );
+        let args = countdown_walk_args(library_id, after_title_id, limit, excluded_facets);
         SqlRuntime::fetch_all(self.read(), &sql, &args)
             .await?
             .iter()
@@ -1243,8 +1352,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     "INSERT INTO poster_overlay_state
                         (title_id, original_path, original_hash, source_identity, input_hash,
                          output_hash, template_version, fields_json, rendered_at, last_error,
-                         countdown_only, updated_at, purge_marked_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                         countdown_only, served_countdown, updated_at, purge_marked_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                             CASE WHEN EXISTS (
                                 SELECT 1 FROM titles t
                                   JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
@@ -1262,6 +1371,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         rendered_at = excluded.rendered_at,
                         last_error = excluded.last_error,
                         countdown_only = excluded.countdown_only,
+                        served_countdown = excluded.served_countdown,
                         updated_at = excluded.updated_at"
                         .to_string(),
                     vec![
@@ -1276,6 +1386,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         SqlArg::OptTimestamp(state.rendered_at),
                         SqlArg::OptText(state.last_error.clone()),
                         SqlArg::Bool(state.countdown_only),
+                        SqlArg::Bool(serves_countdown(state)),
                         SqlArg::Timestamp(now),
                         SqlArg::Text(state.title_id.clone()),
                         SqlArg::Bool(true),
@@ -1337,7 +1448,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
-        self.list_marked(clearable("s"), &[true, true], after_title_id, limit)
+        self.list_marked(clearable("s"), &[true, true, false], after_title_id, limit)
             .await
     }
 
@@ -1348,14 +1459,15 @@ impl PosterOverlayRepository for PosterOverlayStore {
         self.returning_ids(
             "clear_marked_countdown_overlays",
             title_ids,
-            &[SqlArg::Timestamp(Utc::now())],
+            &[SqlArg::Bool(false), SqlArg::Timestamp(Utc::now())],
             "UPDATE poster_overlay_state
                 SET input_hash = NULL, output_hash = NULL, template_version = NULL,
-                    fields_json = NULL, rendered_at = NULL, updated_at = {}
+                    fields_json = NULL, rendered_at = NULL, served_countdown = {},
+                    updated_at = {}
               WHERE title_id IN ({ids}) AND {filter}
               RETURNING title_id",
             clearable("poster_overlay_state"),
-            &[true, true],
+            &[true, true, false],
         )
         .await
     }
@@ -1675,6 +1787,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
                             WHEN poster_overlay_episode_masters.master_digest
                                  = excluded.master_digest
                             THEN poster_overlay_episode_masters.rendered_at END,
+                        render_countdown = CASE
+                            WHEN poster_overlay_episode_masters.master_digest
+                                 = excluded.master_digest
+                            THEN poster_overlay_episode_masters.render_countdown
+                            ELSE {} END,
                         purge_marked_at = CASE
                             WHEN excluded.purge_marked_at IS NULL THEN NULL
                             ELSE COALESCE(poster_overlay_episode_masters.purge_marked_at,
@@ -1719,6 +1836,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         SqlArg::Bool(true),
                         SqlArg::Timestamp(fetch.at),
                         SqlArg::Text(fetch.episode_id.clone()),
+                        SqlArg::Bool(false),
                     ],
                 )
             })
@@ -1866,13 +1984,22 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 (
                     "UPDATE poster_overlay_episode_masters
                         SET render_input_hash = {}, render_output_digest = {},
-                            rendered_at = {}, updated_at = {}
+                            render_countdown = {}, rendered_at = {}, updated_at = {}
                       WHERE episode_id = {} AND master_state = 'ready'
                         AND master_digest = {}"
                         .to_string(),
                     vec![
                         SqlArg::Text(render.input_hash.clone()),
                         SqlArg::OptText(render.output_digest.clone()),
+                        // An overlay drawn with a countdown; a plain master
+                        // shows none.
+                        SqlArg::Bool(
+                            render.output_digest.is_some()
+                                && scryer_application::overlays::change_key_countdown(
+                                    &render.input_hash,
+                                )
+                                .is_some(),
+                        ),
                         SqlArg::Timestamp(render.at),
                         SqlArg::Timestamp(render.at),
                         SqlArg::Text(render.episode_id.clone()),
@@ -2644,8 +2771,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
                JOIN titles t ON t.id = s.title_id
                LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
               WHERE s.title_id = {} AND s.output_hash IS NOT NULL
-                AND pol.enabled = {}",
-            &[SqlArg::Text(title_id.to_string()), SqlArg::Bool(true)],
+                AND (pol.enabled = {}
+                     OR (s.countdown_only = {} AND s.served_countdown = {}))",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Bool(true),
+                SqlArg::Bool(true),
+                SqlArg::Bool(true),
+            ],
         )
         .await?
         .map(|row| row.text("output_hash"))

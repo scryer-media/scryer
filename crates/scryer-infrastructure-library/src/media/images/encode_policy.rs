@@ -43,9 +43,6 @@ pub(crate) const EPISODE_MASTER_WEBP_QUALITY: f32 = 90.0;
 /// Chroma conversion of an episode master and its small copy.
 pub(crate) const EPISODE_MASTER_WEBP_CHROMA: WebpChroma = WebpChroma::Standard;
 
-/// PNG for a countdown layer drawn for one request and not kept.
-pub(crate) const COUNTDOWN_LAYER_PNG_COMPRESSION: PngCompression = PngCompression::Fast;
-
 /// PNG for an uploaded collection logo as stored.
 pub(crate) const COLLECTION_LOGO_PNG_COMPRESSION: PngCompression = PngCompression::Balanced;
 
@@ -81,7 +78,6 @@ mod tests {
         assert_eq!(TEMPLATE_PREVIEW_WEBP_CHROMA, WebpChroma::Standard);
         assert_eq!(EPISODE_MASTER_WEBP_QUALITY, 90.0);
         assert_eq!(EPISODE_MASTER_WEBP_CHROMA, WebpChroma::Standard);
-        assert_eq!(COUNTDOWN_LAYER_PNG_COMPRESSION, PngCompression::Fast);
         assert_eq!(COLLECTION_LOGO_PNG_COMPRESSION, PngCompression::Balanced);
         assert_eq!(PROXY_WEBP_QUALITY, 70.0);
         assert_eq!(PROXY_WEBP_CHROMA, WebpChroma::Sharp);
