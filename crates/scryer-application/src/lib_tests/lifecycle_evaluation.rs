@@ -3527,6 +3527,49 @@ async fn the_poster_date_setting_announces_only_a_change() {
 }
 
 #[tokio::test]
+async fn a_countdown_style_change_announces_while_posters_show_dates() {
+    use crate::overlays::PosterCountdownStyle;
+
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    let style = |style: PosterCountdownStyle| {
+        fixture.app.update_poster_overlay_settings(
+            &fixture.user,
+            crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
+            None,
+            None,
+            Some(style),
+        )
+    };
+    let everything = scryer_domain::LifecycleDeletionDatesChangedEventData {
+        library_id: None,
+        title_ids: Vec::new(),
+    };
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    // Dates shown: a new style sends the dated titles to be drawn again.
+    style(PosterCountdownStyle::Flag).await.expect("style");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await[before..],
+        [everything]
+    );
+    // The same style again changes nothing.
+    style(PosterCountdownStyle::Flag).await.expect("style");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        before + 1
+    );
+
+    // Dates hidden: no copy shows a countdown, so nothing is said.
+    store.settings.lock().expect("settings").show_deletion_dates = false;
+    style(PosterCountdownStyle::Badge).await.expect("style");
+    assert_eq!(
+        deletion_date_announcements(&fixture).await.len(),
+        before + 1
+    );
+}
+
+#[tokio::test]
 async fn a_global_exclusion_announces_only_while_posters_show_dates() {
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates();

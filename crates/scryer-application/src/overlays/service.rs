@@ -2163,6 +2163,7 @@ impl AppUseCase {
         }
         let before = overlays.repository.get_settings().await?;
         let shown_before = before.show_deletion_dates;
+        let countdown_before = (before.countdown_template_id.clone(), before.countdown_style);
         let countdown_template_id = match countdown_template_id {
             Some(Some(id)) => {
                 let id = id.trim().to_string();
@@ -2191,7 +2192,17 @@ impl AppUseCase {
         };
         overlays.repository.save_settings(&settings).await?;
         overlays.forget_countdown_template();
-        if settings.show_deletion_dates != shown_before {
+        // A new countdown changes the key of every dated copy, so the dated
+        // titles are visited again while dates are shown; undated copies
+        // keep their keys and are left alone.
+        let countdown_changed = countdown_before
+            != (
+                settings.countdown_template_id.clone(),
+                settings.countdown_style,
+            );
+        if settings.show_deletion_dates != shown_before
+            || (settings.show_deletion_dates && countdown_changed)
+        {
             self.announce_every_lifecycle_deletion_date_changed(actor)
                 .await;
         }
