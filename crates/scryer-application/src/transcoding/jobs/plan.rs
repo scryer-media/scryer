@@ -2848,7 +2848,13 @@ mod tests {
         };
         let base = of("base");
         let all_fields: Vec<String> = fields::ALL.iter().map(|field| field.to_string()).collect();
-        let listed = EncoderDepths::default();
+        // Every encoder lists the 10 bits the base keeps, so only the field
+        // under test decides.
+        let listed = depths(&[
+            ("libx265", &[8, 10]),
+            ("hevc_vaapi", &[8, 10]),
+            ("libsvtav1", &[8, 10]),
+        ]);
 
         // x265 runs an odd-sized picture only where the pad is read.
         let odd = of("odd size");
