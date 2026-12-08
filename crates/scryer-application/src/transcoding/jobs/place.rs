@@ -343,19 +343,21 @@ pub(crate) async fn place_transcode_output(
     })?;
     verify_against_original(&original, &prepared)?;
 
-    // Every episode the original serves, so a multi-episode file keeps all
-    // of its links.
-    let mut target_episode_ids = app
+    // Every episode the original serves now, so a multi-episode file keeps
+    // all of its links and an episode unlinked while the job was open stays
+    // unlinked.
+    let target_episode_ids = app
         .services
         .library
         .media_files
         .score_evaluation_episode_ids(&original)
         .await
         .map_err(PlacementFailure::placement)?;
-    if let Some(episode_id) = &job.episode_id
-        && !target_episode_ids.contains(episode_id)
-    {
-        target_episode_ids.push(episode_id.clone());
+    if job.episode_id.is_some() && target_episode_ids.is_empty() {
+        return Err(PlacementFailure::new(
+            refusal::EPISODE_UNLINKED,
+            "the file is no longer linked to any episode, so its transcode was not placed; the original was left as it was",
+        ));
     }
     let recycle_context = crate::upgrade::resolve_old_file_recycle_context(app, &title, &original)
         .await

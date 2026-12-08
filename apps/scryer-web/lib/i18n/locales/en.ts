@@ -7267,6 +7267,8 @@ const en: LocaleDictionary = {
     "Another file is already where the transcode would go. Nothing was overwritten.",
   "transcoding.job.reason.originalNotChosen":
     "The quality profile has no keep or delete choice for the original, so the original was left as it was.",
+  "transcoding.job.reason.episodeUnlinked":
+    "The file is no longer linked to any episode, so its transcode was not placed and the original was left as it was.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",

@@ -2200,6 +2200,8 @@ const ru: LocaleDictionary = {
     "На месте перекодированного файла уже находится другой файл. Ничего не перезаписано.",
   "transcoding.job.reason.originalNotChosen":
     "В профиле качества не выбрано, сохранять или удалять оригинал, поэтому оригинал остался без изменений.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",

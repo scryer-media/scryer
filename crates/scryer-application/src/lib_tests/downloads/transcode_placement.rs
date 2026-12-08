@@ -714,6 +714,60 @@ async fn a_two_episode_original_hands_both_links_to_its_transcode() {
     }
 }
 
+/// The transcode takes the original's links as they are when it is placed:
+/// an episode unlinked while the job was open is not linked again.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_episode_unlinked_while_the_job_was_open_stays_unlinked() {
+    for (name, choice) in [
+        ("Synthetic Unlinked Keep", TranscodeOriginal::Keep),
+        ("Synthetic Unlinked Delete", TranscodeOriginal::Delete),
+    ] {
+        let mut placement = scenario(name, Some(choice)).await;
+        placement
+            .fixture
+            .app
+            .services
+            .library
+            .media_files
+            .link_file_to_episode(&placement.original_id, "synthetic-episode-2")
+            .await
+            .expect("link episode");
+        // The job was queued for episode 1, which the file no longer serves.
+        placement.request.episode_id = Some("synthetic-episode-1".to_string());
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let placed = place(&placement).await.expect("placed");
+
+        assert_eq!(
+            episode_links_of(&placement, &placed.media_file_id).await,
+            vec!["synthetic-episode-2"],
+            "{name}"
+        );
+    }
+}
+
+/// An episode job whose file is linked to no episode any more is refused
+/// before anything is placed, and the original is left as it was.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_episode_job_whose_file_lost_every_link_is_not_placed() {
+    let mut placement =
+        scenario("Synthetic Linkless Delete", Some(TranscodeOriginal::Delete)).await;
+    placement.request.episode_id = Some("synthetic-episode-1".to_string());
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let failure = place(&placement).await.expect_err("kept out");
+
+    assert_eq!(failure.code, job_refusal::EPISODE_UNLINKED);
+    assert_nothing_placed(&placement).await;
+    assert!(
+        episode_links_of(&placement, &placement.original_id)
+            .await
+            .is_empty()
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_placement_run_again_after_a_crash_finishes_without_a_second_copy() {

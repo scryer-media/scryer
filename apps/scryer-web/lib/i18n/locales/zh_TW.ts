@@ -4252,6 +4252,8 @@ const zh_TW: LocaleDictionary = {
     "轉碼結果的目標位置已有其他檔案。未覆寫任何檔案。",
   "transcoding.job.reason.originalNotChosen":
     "品質設定檔未選擇保留或刪除原始檔案，因此原始檔案維持不變。",
+  "transcoding.job.reason.episodeUnlinked":
+    "此檔案已不再連結任何單集，因此未放置轉碼檔案，原始檔案維持不變。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",

@@ -7800,6 +7800,8 @@ const fr: LocaleDictionary = {
     "Un autre fichier occupe déjà l'emplacement du transcodage. Rien n'a été écrasé.",
   "transcoding.job.reason.originalNotChosen":
     "Le profil de qualité n'indique pas si l'original est conservé ou supprimé ; l'original est donc resté tel quel.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Le fichier n'est plus lié à aucun épisode ; le transcodage n'a donc pas été placé et l'original est resté tel quel.",
   "transcoding.job.phase.encoding": "Encodage",
   "transcoding.job.phase.assembling": "Réunion des parties",
   "transcoding.job.phase.placing": "Vérification et mise en place",

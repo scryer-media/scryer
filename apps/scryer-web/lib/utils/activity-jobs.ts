@@ -615,6 +615,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
   TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
   TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
+  TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
 };
 
 /** Why a transcode run reads its source over the link, by its code. */

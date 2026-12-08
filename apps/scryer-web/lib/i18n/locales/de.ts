@@ -7742,6 +7742,8 @@ const de: LocaleDictionary = {
     "Am Zielort der transkodierten Datei liegt bereits eine andere Datei. Es wurde nichts überschrieben.",
   "transcoding.job.reason.originalNotChosen":
     "Das Qualitätsprofil legt nicht fest, ob das Original behalten oder gelöscht wird; das Original blieb daher unverändert.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Die Datei ist mit keiner Episode mehr verknüpft; die Transkodierung wurde daher nicht abgelegt und das Original blieb unverändert.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "transcoding.job.phase.placing": "Wird geprüft und abgelegt",

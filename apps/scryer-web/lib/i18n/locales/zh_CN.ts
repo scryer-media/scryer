@@ -7186,6 +7186,8 @@ const zh_CN: LocaleDictionary = {
     "转码结果的目标位置已有其他文件。未覆盖任何文件。",
   "transcoding.job.reason.originalNotChosen":
     "质量配置文件未选择保留还是删除原文件，因此原文件保持不变。",
+  "transcoding.job.reason.episodeUnlinked":
+    "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",

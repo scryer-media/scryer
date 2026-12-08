@@ -7684,6 +7684,8 @@ const ja: LocaleDictionary = {
     "トランスコード結果の配置先に別のファイルがあります。何も上書きしていません。",
   "transcoding.job.reason.originalNotChosen":
     "品質プロファイルで元のファイルを残すか削除するかが選ばれていないため、元のファイルはそのままです。",
+  "transcoding.job.reason.episodeUnlinked":
+    "ファイルがどのエピソードにもリンクされていないため、トランスコードは配置されず、元のファイルはそのままです。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
