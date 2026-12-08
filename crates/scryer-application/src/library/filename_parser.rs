@@ -902,6 +902,35 @@ fn resolve_episodes_from_identity_with_season(
         lanes.push(absolute_lane);
     }
 
+    // `Title - 01 - OVA`: the number beside an OVA marker is the OVA's own. A
+    // catalog that does not place it on the absolute track files it as a
+    // season 0 special of that number, as import does.
+    if resolved.is_empty()
+        && ep_meta.season.is_none()
+        && ep_meta.episode_numbers.is_empty()
+        && matches!(
+            ep_meta.special_kind,
+            Some(crate::ParsedSpecialKind::Ova | crate::ParsedSpecialKind::Oad)
+        )
+    {
+        let special_numbers = distinct_numbers(&ep_meta.absolute_episode_numbers);
+        let mut special_lane = LaneOutcome {
+            named: special_numbers.len(),
+            ..LaneOutcome::default()
+        };
+        for special_number in &special_numbers {
+            let key = ("0".to_string(), special_number.to_string());
+            if let Some(episode) = lookup.by_collection_episode.get(&key) {
+                special_lane.resolved += 1;
+                special_lane.ambiguous |= lookup.ambiguous_collection_episodes.contains(&key);
+                if seen.insert(episode.id.clone()) {
+                    resolved.push(episode.clone());
+                }
+            }
+        }
+        lanes.push(special_lane);
+    }
+
     ResolvedEpisodes {
         exact: lanes.iter().all(LaneOutcome::keeps_resolution_exact),
         episodes: resolved,
@@ -2715,6 +2744,33 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["ep-2-3"]
         );
+    }
+
+    #[test]
+    fn title_scan_files_a_numbered_ova_as_its_season_zero_special() {
+        let title = title("Special Scan Show", MediaFacet::Series);
+        let episodes = vec![episode("sp-1", "0", "1")];
+        let input = LibraryFilenameParseInput {
+            path: Path::new(
+                "/library/Special Scan Show/Specials/Special Scan Show - 01 - OVA 1080p WEB-DL.mkv",
+            ),
+            display_name: None,
+            library_root: Some(Path::new("/library")),
+            title: Some(&title),
+            facet: Some(&title.facet),
+            collections: &[],
+            series_movie_links: &[],
+            episodes: &episodes,
+            existing_record: None,
+            anime_numbering_bridge: None,
+            mode: LibraryFilenameParseMode::TitleScan,
+            fallback_policy: LibraryFilenameFallbackPolicy::NeedReleaseMetadata,
+        };
+
+        let parse = parse_library_filename(&input);
+
+        assert_eq!(target_ids(&parse), vec!["sp-1".to_string()]);
+        assert_eq!(confident_ids(&parse), Some(vec!["sp-1".to_string()]));
     }
 
     #[test]
