@@ -4523,6 +4523,54 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     );
 }
 
+/// Scryer died while it checked whether a cut-off placement landed: the
+/// next start fails that job in its load, before the first dispatch pass
+/// returns, and the job behind it goes to the freed worker.
+#[tokio::test]
+async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("One", software_worker()).await;
+    let placing = f.queue(&f.media_file("file-a").await, &profile).await;
+    let behind = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.pass().await;
+
+    let mut cut_off = f.job(&placing.id).await;
+    assert_eq!(cut_off.state, TranscodeJobState::Running);
+    let freed_worker = cut_off.worker_id.clone().expect("on a worker");
+    cut_off.state = TranscodeJobState::Assembling;
+    cut_off.worker_id = None;
+    cut_off.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    cut_off.output_size = Some(1024);
+    cut_off.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
+    cut_off.placement_settle = true;
+    f.jobs.inner.update(&cut_off, None).await.expect("stored");
+
+    let app = restarted(&f);
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+
+    let failed = f.job(&placing.id).await;
+    assert_eq!(failed.state, TranscodeJobState::Failed);
+    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    assert_eq!(
+        fact(&failed, refusal::PHASE_FACT),
+        Some(refusal::PHASE_PLACEMENT)
+    );
+    assert!(!failed.placement_settle);
+
+    app.record_transcode_worker_capabilities(
+        &freed_worker,
+        listed_capabilities(&software_worker(), &[8, 10]),
+    )
+    .await
+    .expect("capabilities recorded");
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    assert_eq!(
+        f.link.started_on(&behind.id),
+        vec![(freed_worker.clone(), 1)]
+    );
+}
+
 async fn read_job(app: &AppUseCase, f: &Fixture, id: &str) -> TranscodeJob {
     app.transcode_job(&f.admin, id).await.expect("job read")
 }

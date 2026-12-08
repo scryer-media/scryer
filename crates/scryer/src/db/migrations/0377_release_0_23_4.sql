@@ -1177,6 +1177,11 @@ ALTER TABLE transcode_jobs ADD COLUMN record_report_json TEXT;
 -- the queue is next read. A job found mid-way through such a part with no
 -- mark was stopped by Scryer dying, so it fails instead of starting again.
 ALTER TABLE transcode_jobs ADD COLUMN clean_stop INTEGER NOT NULL DEFAULT 0;
+-- Set on a job Scryer died under while it placed its file, in the write
+-- that keeps the job open at the next start: the check of whether that
+-- placement landed has begun. A start that finds it set fails the job at
+-- once, so the check itself cannot take Scryer down twice.
+ALTER TABLE transcode_jobs ADD COLUMN placement_settle INTEGER NOT NULL DEFAULT 0;
 
 -- section: media_file_source_transcode_records
 

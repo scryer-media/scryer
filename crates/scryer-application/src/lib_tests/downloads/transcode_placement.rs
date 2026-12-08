@@ -193,6 +193,7 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
         original: None,
         started_by: None,
         started_by_ref_id: None,
+        placement_settle: false,
     }
 }
 
@@ -1025,4 +1026,139 @@ async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
             b"another job"
         );
     }
+}
+
+/// Scryer died again while it checked whether a cut-off placement landed:
+/// the next start fails the job at once without checking again. The
+/// transcode is in the library, so a check would have ended the job placed;
+/// the job fails instead, the placed file and the original stay as they
+/// were, only the job's joined file leaves scratch, and a later start finds
+/// nothing more to do.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again() {
+    use crate::transcoding::jobs::TranscodeJobState;
+    for (name, choice) in [
+        ("Synthetic Recheck Keep", TranscodeOriginal::Keep),
+        ("Synthetic Recheck Delete", TranscodeOriginal::Delete),
+    ] {
+        let placement = scenario(name, Some(choice)).await;
+        let placed = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            place(&placement).await.expect("the earlier run placed it")
+        };
+        let placed_path = movie_files(&placement.fixture)
+            .await
+            .into_iter()
+            .find(|file| file.id == placed.media_file_id)
+            .map(|file| PathBuf::from(file.file_path))
+            .expect("the placed file's row");
+        let placed_digest = digest(&placed_path);
+        let files_after = movie_files(&placement.fixture).await.len();
+        let folder_after = std::fs::read_dir(&placement.fixture.title_folder)
+            .expect("read folder")
+            .count();
+        let output = PathBuf::from(placement.request.output_path.clone().expect("output"));
+        if !output.exists() {
+            std::fs::write(&output, b"joined").expect("joined file in scratch");
+        }
+        let scratch_neighbour = placement._scratch.path().join("another-job.mkv");
+        std::fs::write(&scratch_neighbour, b"another job").expect("scratch neighbour");
+        hold_job_cut_off_in_placement(&placement).await;
+        let jobs = &placement.fixture.app.services.config.transcode_jobs;
+        let mut held = jobs
+            .get(&placement.request.job_id)
+            .await
+            .expect("job read")
+            .expect("job held");
+        held.placement_settle = true;
+        jobs.update(&held, None).await.expect("check recorded");
+
+        let app = restarted_over(&placement);
+        app.transcode_dispatch_pass().await.expect("dispatch pass");
+
+        // Ended by the start itself, before any check could run.
+        let job = jobs
+            .get(&placement.request.job_id)
+            .await
+            .expect("job read")
+            .expect("job kept");
+        assert_eq!(
+            job.state,
+            TranscodeJobState::Failed,
+            "{name}: {:?}",
+            job.detail
+        );
+        assert_eq!(
+            job.reason.as_deref(),
+            Some(job_refusal::DIED_WITH_SCRYER),
+            "{name}"
+        );
+        assert_eq!(
+            job_fact(&job, job_refusal::PHASE_FACT),
+            Some(job_refusal::PHASE_PLACEMENT),
+            "{name}"
+        );
+        assert_eq!(job_fact(&job, job_refusal::PLACED_MEDIA_FILE_FACT), None);
+        assert!(!job.placement_settle, "{name}: the end clears the record");
+        assert!(
+            !output.exists(),
+            "the job's joined file left scratch: {name}"
+        );
+        assert_eq!(
+            std::fs::read(&scratch_neighbour).expect("scratch neighbour kept"),
+            b"another job"
+        );
+        assert_eq!(digest(&placed_path), placed_digest, "{name}");
+        assert_eq!(movie_files(&placement.fixture).await.len(), files_after);
+        assert_eq!(
+            std::fs::read_dir(&placement.fixture.title_folder)
+                .expect("read folder")
+                .count(),
+            folder_after,
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read(&placement.neighbour).expect("neighbour kept"),
+            b"unrelated neighbour"
+        );
+
+        // The next start finds the job ended and leaves it so.
+        let again = restarted_over(&placement);
+        again
+            .transcode_dispatch_pass()
+            .await
+            .expect("dispatch pass");
+        let after = jobs
+            .get(&placement.request.job_id)
+            .await
+            .expect("job read")
+            .expect("job kept");
+        assert_eq!(after.state, TranscodeJobState::Failed, "{name}");
+        assert_eq!(after.updated_at, job.updated_at, "{name}");
+    }
+}
+
+/// A placement check that finishes clears the record that it began, in the
+/// job's end write.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_finished_placement_check_clears_its_record() {
+    let placement = scenario("Synthetic Check Cleared", Some(TranscodeOriginal::Keep)).await;
+    {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        place(&placement).await.expect("the earlier run placed it");
+    }
+    hold_job_cut_off_in_placement(&placement).await;
+
+    let app = restarted_over(&placement);
+    let job = settled_job(&app, &placement).await;
+
+    assert_eq!(
+        job.state,
+        crate::transcoding::jobs::TranscodeJobState::Placed,
+        "{:?}",
+        job.detail
+    );
+    assert!(!job.placement_settle);
 }

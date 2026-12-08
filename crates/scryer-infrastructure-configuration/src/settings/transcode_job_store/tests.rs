@@ -101,6 +101,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         original: None,
         started_by: None,
         started_by_ref_id: None,
+        placement_settle: false,
     }
 }
 
@@ -233,6 +234,7 @@ async fn every_column_reads_back_as_written() {
     written.started_at = Some(written.queued_at + Duration::minutes(1));
     written.updated_at = written.queued_at + Duration::minutes(5);
     written.finished_at = Some(written.updated_at);
+    written.placement_settle = true;
     store.update(&written, None).await.unwrap();
 
     let mut read = store.get("job-a").await.unwrap().unwrap();
@@ -650,13 +652,44 @@ async fn clean_stop_marks_survive_job_updates_and_are_taken_once() {
     store.update(&ended, None).await.unwrap();
 
     let taken = store.take_clean_stops().await.unwrap();
-    assert_eq!(taken.len(), count as usize, "every open marked job, no ended one");
+    assert_eq!(
+        taken.len(),
+        count as usize,
+        "every open marked job, no ended one"
+    );
     assert!(taken.contains("job-0000") && taken.contains("job-0500"));
     assert!(!taken.contains("job-ended"));
     assert!(
         store.take_clean_stops().await.unwrap().is_empty(),
         "the marks were cleared"
     );
+}
+
+#[tokio::test]
+async fn a_placement_check_record_is_set_and_cleared_by_the_jobs_own_writes() {
+    let (store, _pool) = store().await;
+    let mut checked = job("job-a", "file-1", 0);
+    let other = job("job-b", "file-2", 1);
+    store.insert_if_none_open(&checked).await.unwrap();
+    store.insert_if_none_open(&other).await.unwrap();
+
+    checked.state = TranscodeJobState::Assembling;
+    checked.placement_settle = true;
+    store
+        .update_many(std::slice::from_ref(&checked))
+        .await
+        .unwrap();
+    let open = store.list_open(10).await.unwrap();
+    let flags: Vec<(&str, bool)> = open
+        .iter()
+        .map(|job| (job.id.as_str(), job.placement_settle))
+        .collect();
+    assert_eq!(flags, vec![("job-a", true), ("job-b", false)]);
+
+    checked.state = TranscodeJobState::Failed;
+    checked.placement_settle = false;
+    store.update(&checked, None).await.unwrap();
+    assert!(!store.get("job-a").await.unwrap().unwrap().placement_settle);
 }
 
 #[tokio::test]

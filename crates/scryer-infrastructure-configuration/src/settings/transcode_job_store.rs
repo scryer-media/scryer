@@ -18,7 +18,7 @@ const JOB_COLUMNS: &str = "id, media_file_id, title_id, facet, episode_id, profi
      source_path, source_size, output_path, output_size, output_blake3, reason, \
      reason_facts_json, detail, failure_pass_end, failure_exit_code, job_run_id, queued_by, \
      queued_at, started_at, updated_at, finished_at, original_choice, started_by, \
-     started_by_ref_id";
+     started_by_ref_id, placement_settle";
 
 /// The states of a job that has not ended, as the open-job indexes name
 /// them. Kept literal so each statement matches the partial indexes.
@@ -92,6 +92,7 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptTimestamp(job.started_at),
         SqlArg::Timestamp(job.updated_at),
         SqlArg::OptTimestamp(job.finished_at),
+        SqlArg::Bool(job.placement_settle),
     ])
 }
 
@@ -104,9 +105,9 @@ const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
                  confirmed_segments, plan_json, ledger_json, source_path, source_size,
                  output_path, output_size, output_blake3, reason, reason_facts_json, detail,
                  failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
-                 updated_at, finished_at, original_choice, started_by, started_by_ref_id, facet
+                 updated_at, finished_at, placement_settle, original_choice, started_by, started_by_ref_id, facet
              ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                       {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
              ON CONFLICT DO NOTHING";
 
 /// The arguments of [`INSERT_IF_NONE_OPEN`] for a job. The original-file
@@ -136,7 +137,7 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
      plan_json = {}, ledger_json = {}, source_path = {}, source_size = {}, output_path = {},
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
-     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}
+     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}, placement_settle = {}
      WHERE id = {}";
 
 /// [`UPDATE_TEMPLATE`] for a run that starts: the run's record is written
@@ -146,7 +147,7 @@ const UPDATE_WITH_RECORD_TEMPLATE: &str = "UPDATE transcode_jobs SET
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
      plan_json = {}, ledger_json = {}, source_path = {}, source_size = {}, output_path = {},
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
-     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {},
+     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}, placement_settle = {},
      record_json = {}, record_arguments_json = NULL, record_report_json = NULL
      WHERE id = {}";
 
@@ -414,7 +415,9 @@ impl TranscodeJobRepository for TranscodeJobStore {
                     args.extend(chunk.iter().map(|id| SqlArg::Text(id.clone())));
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        &format!("UPDATE transcode_jobs SET clean_stop = {{}} WHERE id IN ({marks})"),
+                        &format!(
+                            "UPDATE transcode_jobs SET clean_stop = {{}} WHERE id IN ({marks})"
+                        ),
                         &args,
                     )
                     .await?;
@@ -747,6 +750,7 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
             .as_deref()
             .and_then(JobTriggerSource::parse),
         started_by_ref_id: row.opt_text("started_by_ref_id")?,
+        placement_settle: row.bool("placement_settle")?,
         id,
     })
 }

@@ -369,6 +369,11 @@ pub struct TranscodeJob {
     pub started_by: Option<JobTriggerSource>,
     /// The rule or quality profile that queued the job.
     pub started_by_ref_id: Option<String>,
+    /// Scryer died while it placed this job's file, and a start has begun
+    /// checking whether that placement landed. Written with the load's one
+    /// write for the jobs Scryer died under; a start that finds it set fails
+    /// the job without checking again.
+    pub placement_settle: bool,
 }
 
 /// The original-file choice a job was queued with: keep the source, or

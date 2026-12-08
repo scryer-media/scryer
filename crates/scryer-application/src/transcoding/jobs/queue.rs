@@ -132,6 +132,7 @@ fn new_transcode_job(
         original: origin.original,
         started_by: Some(origin.trigger),
         started_by_ref_id: origin.trigger_ref_id.clone(),
+        placement_settle: false,
     }
 }
 
@@ -1811,7 +1812,10 @@ impl AppUseCase {
     /// cannot take Scryer down at every start. A placement Scryer died under
     /// is first checked for having landed: the job stays open, is not placed
     /// again, and ends placed when its file is found in the library and
-    /// failed otherwise (see [`PlacementMode::SettleDead`]).
+    /// failed otherwise (see [`PlacementMode::SettleDead`]). The same write
+    /// that ends the others records on it that its check has begun, and a
+    /// later start that finds that record fails it at once: no job, and no
+    /// check of one, can take Scryer down twice.
     async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
         if state.loaded {
             return Ok(());
@@ -1821,19 +1825,30 @@ impl AppUseCase {
         let clean_stops = store.take_clean_stops().await?;
         let mut endings = Vec::new();
         let mut settle = HashSet::new();
+        let mut settle_at = Vec::new();
         for (index, job) in jobs.iter().enumerate() {
-            if clean_stops.contains(&job.id) {
+            let phase = in_process_phase(job);
+            // A check of whether a placement landed began at an earlier start
+            // and never finished: the check may be what took Scryer down, so
+            // the job fails without it, clean-stop mark or not.
+            let settle_died = job.placement_settle && phase == Some(refusal::PHASE_PLACEMENT);
+            if !settle_died && clean_stops.contains(&job.id) {
                 continue;
             }
-            let Some(phase) = in_process_phase(job) else {
+            let Some(phase) = phase else {
                 continue;
             };
-            if phase == refusal::PHASE_PLACEMENT {
+            if phase == refusal::PHASE_PLACEMENT && !settle_died {
                 warn!(job_id = %job.id, "Scryer stopped while it placed this transcode; the job ends placed if its file is in the library, and failed otherwise");
                 settle.insert(job.id.clone());
+                settle_at.push(index);
                 continue;
             }
-            warn!(job_id = %job.id, phase, "Scryer stopped while it ran part of this transcode job itself; the job fails instead of starting again");
+            if settle_died {
+                warn!(job_id = %job.id, "Scryer stopped while it checked whether this transcode's placement landed; the job fails without checking again");
+            } else {
+                warn!(job_id = %job.id, phase, "Scryer stopped while it ran part of this transcode job itself; the job fails instead of starting again");
+            }
             let ending = self
                 .prepare_transcode_job_end(
                     job.clone(),
@@ -1845,17 +1860,24 @@ impl AppUseCase {
                 .await;
             endings.push((index, ending));
         }
-        if !endings.is_empty() {
+        if !endings.is_empty() || !settle_at.is_empty() {
             let now = Utc::now();
             for (index, ending) in &mut endings {
                 ending.job.updated_at = now;
                 jobs[*index] = ending.job.clone();
             }
-            let ended: Vec<TranscodeJob> = endings
+            // Each placement about to be checked records that its check has
+            // begun, in the same write as the endings.
+            for index in &settle_at {
+                jobs[*index].placement_settle = true;
+                jobs[*index].updated_at = now;
+            }
+            let written: Vec<TranscodeJob> = endings
                 .iter()
                 .map(|(_, ending)| ending.job.clone())
+                .chain(settle_at.iter().map(|index| jobs[*index].clone()))
                 .collect();
-            store.update_many(&ended).await?;
+            store.update_many(&written).await?;
         }
         let runs = self.take_back_transcode_runs(&mut jobs).await?;
         let assembler = self.services.config.transcode_assembler.clone();
@@ -2214,6 +2236,7 @@ impl AppUseCase {
             remove_scratch_file(self.transcode_scratch(), &job.id, &output).await;
         }
         let outcome_reason = run_outcome_reason(reason, &facts);
+        job.placement_settle = false;
         job.state = end;
         job.reason = reason.map(str::to_string);
         job.reason_facts = facts;
@@ -4420,6 +4443,7 @@ impl AppUseCase {
                     remove_scratch_file(self.transcode_scratch(), job_id, &output).await;
                 }
                 job.state = TranscodeJobState::Placed;
+                job.placement_settle = false;
                 job.reason = None;
                 job.reason_facts = placed.facts();
                 job.finished_at = Some(Utc::now());
