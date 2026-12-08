@@ -19,11 +19,13 @@ use scryer_matroska_join::reasons::{
     TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation, join,
+    InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation,
+    join_without_digests,
 };
 
-/// Bytes the join reads from an input at a time.
-const INPUT_BUFFER: usize = 128 * 1024;
+/// Bytes read or written at a time: by the join from an input, and into the
+/// output.
+const IO_BUFFER: usize = 128 * 1024;
 
 /// A piece or source the join reads, opened through the disk service.
 struct DiskInput(PathBuf);
@@ -31,7 +33,7 @@ struct DiskInput(PathBuf);
 impl InputSource for DiskInput {
     fn open(&self) -> io::Result<Box<dyn Read + '_>> {
         let file = Disk::process().open_blocking(&self.0, Open::read().sequentially())?;
-        Ok(Box::new(BufReader::with_capacity(INPUT_BUFFER, file)))
+        Ok(Box::new(BufReader::with_capacity(IO_BUFFER, file)))
     }
 }
 
@@ -76,7 +78,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
                 &error.into(),
             )
         })?;
-    let mut sink = BufWriter::new(file);
+    let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
     if request.video_segments.is_empty() {
         // The video was copied: the side stream is the whole file.
         let side = request.side.as_ref().ok_or_else(|| AssemblyFailure {
@@ -130,7 +132,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             }),
             limits: JoinLimits::default(),
         };
-        join(&job, &mut sink).map_err(|error| AssemblyFailure {
+        join_without_digests(&job, &mut sink).map_err(|error| AssemblyFailure {
             code: Some(error.reason().to_string()),
             detail: error.to_string(),
         })?;
@@ -258,6 +260,36 @@ mod tests {
                 .windows(font.len())
                 .any(|window| window == font.as_slice()),
             "the side piece's attachment is carried"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn with_the_video_copied_the_side_stream_is_the_file() {
+        let dir = scratch("copied");
+        let side = dir.join("r1-side.mkv");
+        let side_bytes: Vec<u8> = (0..IO_BUFFER * 3 + 17).map(|i| (i * 7) as u8).collect();
+        std::fs::write(&side, &side_bytes).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let file = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                job_id: "synthetic-job".into(),
+                video_segments: vec![],
+                side: Some(side.clone()),
+                side_tracks: 1,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        assert_eq!(std::fs::read(&output).unwrap(), side_bytes);
+        assert_eq!(file.size, side_bytes.len() as u64);
+        assert_eq!(file.blake3, blake3::hash(&side_bytes).to_hex().to_string());
+        assert_eq!(
+            std::fs::read(&side).unwrap(),
+            side_bytes,
+            "the side stream is read, not moved"
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

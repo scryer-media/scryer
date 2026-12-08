@@ -12,14 +12,45 @@
 //! the candidate holds as a conflict instead.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
 use super::action_execution::execution_reason;
 use super::scoped_deletion::candidate_deletion_profile;
-use crate::transcode_profiles::{QualityProfileTranscoding, TranscodeOriginal, TranscodeProfile};
+use crate::transcode_profiles::{
+    QualityProfileTranscoding, TranscodeOriginal, TranscodeProfile, TranscodeProfileRepository,
+};
 use crate::transcoding::jobs::TranscodeJobOrigin;
 use crate::{AppResult, AppUseCase, JobTriggerSource, TitleMediaFile};
+
+/// The transcode profiles and the quality profiles' transcode choices, as a
+/// transcode step reads them.
+#[derive(Debug)]
+pub(super) struct LifecycleTranscodeProfiles {
+    profiles: Vec<TranscodeProfile>,
+    transcodings: Vec<QualityProfileTranscoding>,
+}
+
+/// [`LifecycleTranscodeProfiles`], read once per execution pass on the first
+/// transcode step that needs them. A read that fails is not kept: the next
+/// step reads again.
+pub(super) type LifecycleTranscodeProfilesOnce =
+    Arc<tokio::sync::OnceCell<LifecycleTranscodeProfiles>>;
+
+/// The pass's transcode profiles, read on the first call.
+pub(super) async fn pass_transcode_profiles<'a>(
+    once: &'a LifecycleTranscodeProfilesOnce,
+    repository: &dyn TranscodeProfileRepository,
+) -> AppResult<&'a LifecycleTranscodeProfiles> {
+    once.get_or_try_init(|| async {
+        Ok(LifecycleTranscodeProfiles {
+            profiles: repository.list().await?,
+            transcodings: repository.list_quality_profile_transcodings().await?,
+        })
+    })
+    .await
+}
 
 /// What the selection reads of a job that has not ended.
 #[derive(Clone, Copy, Debug)]
@@ -138,9 +169,10 @@ pub(super) struct TranscodeSelection<'a> {
 
 impl AppUseCase {
     /// Queue the transcodes `candidate`'s rule decided, with `profile_name`
-    /// and the keep or replace choice. Reads the profiles, the quality
-    /// profiles' choices, the subject's files (with what produced each) and
-    /// their open jobs once each; the jobs are written in one transaction.
+    /// and the keep or replace choice. The profiles and the quality
+    /// profiles' choices are read once per pass, in `profiles`; the
+    /// subject's files (with what produced each) and their open jobs once
+    /// each; the jobs are written in one transaction.
     pub(super) async fn lifecycle_queue_transcodes(
         &self,
         candidate: &LifecycleCandidate,
@@ -148,28 +180,27 @@ impl AppUseCase {
         quality_profile_id: Option<&str>,
         profile_name: &str,
         replace: bool,
+        profiles: &LifecycleTranscodeProfilesOnce,
     ) -> AppResult<LifecycleTranscodeOutcome> {
         let original = original_for(replace);
-        let Some(profile) = self
-            .services
-            .config
-            .transcode_profiles
-            .list()
-            .await?
-            .into_iter()
+        let pass_profiles =
+            pass_transcode_profiles(profiles, self.services.config.transcode_profiles.as_ref())
+                .await?;
+        let Some(profile) = pass_profiles
+            .profiles
+            .iter()
             .find(|profile| profile.name == profile_name)
         else {
             return Ok(LifecycleTranscodeOutcome::Held(
                 execution_reason::TRANSCODE_PROFILE_UNRESOLVED,
             ));
         };
-        let transcodings = self
-            .services
-            .config
-            .transcode_profiles
-            .list_quality_profile_transcodings()
-            .await?;
-        if quality_profile_disagrees(&transcodings, quality_profile_id, &profile.id, original) {
+        if quality_profile_disagrees(
+            &pass_profiles.transcodings,
+            quality_profile_id,
+            &profile.id,
+            original,
+        ) {
             return Ok(LifecycleTranscodeOutcome::Held(
                 execution_reason::ACTIONS_CONFLICT,
             ));
@@ -205,7 +236,7 @@ impl AppUseCase {
             .services
             .config
             .transcode_jobs
-            .list_open_for_media_files(&file_ids)
+            .open_choices_for_media_files(&file_ids)
             .await?;
         let open: Vec<OpenTranscode<'_>> = open
             .iter()
@@ -215,7 +246,7 @@ impl AppUseCase {
                 original: job.original,
             })
             .collect();
-        let Ok(selection) = files_to_transcode(&files, &profile, original, &open) else {
+        let Ok(selection) = files_to_transcode(&files, profile, original, &open) else {
             return Ok(LifecycleTranscodeOutcome::Held(
                 execution_reason::ACTIONS_CONFLICT,
             ));
@@ -225,7 +256,7 @@ impl AppUseCase {
         let queued = self
             .queue_rule_transcode_jobs(
                 &to_queue,
-                &profile,
+                profile,
                 TranscodeJobOrigin {
                     queued_by: None,
                     original: Some(original),
@@ -434,6 +465,112 @@ mod tests {
         assert_eq!(
             queued_outcome(false, &[], provenance.clone()),
             LifecycleTranscodeOutcome::AlreadySatisfied(provenance)
+        );
+    }
+
+    /// The in-memory profiles, counting the reads a transcode step makes.
+    #[derive(Default)]
+    struct CountingProfiles {
+        inner: crate::transcode_profiles::InMemoryTranscodeProfileRepository,
+        lists: std::sync::atomic::AtomicUsize,
+        transcoding_lists: std::sync::atomic::AtomicUsize,
+        /// Makes the next read of the profiles fail.
+        fail_next: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait::async_trait]
+    impl TranscodeProfileRepository for CountingProfiles {
+        async fn list(&self) -> AppResult<Vec<TranscodeProfile>> {
+            self.lists.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if self
+                .fail_next
+                .swap(false, std::sync::atomic::Ordering::SeqCst)
+            {
+                return Err(crate::AppError::Repository("synthetic".into()));
+            }
+            self.inner.list().await
+        }
+        async fn get(&self, id: &str) -> AppResult<Option<TranscodeProfile>> {
+            self.inner.get(id).await
+        }
+        async fn create(&self, profile: TranscodeProfile) -> AppResult<TranscodeProfile> {
+            self.inner.create(profile).await
+        }
+        async fn update(&self, profile: TranscodeProfile) -> AppResult<TranscodeProfile> {
+            self.inner.update(profile).await
+        }
+        async fn delete(&self, id: &str) -> AppResult<()> {
+            self.inner.delete(id).await
+        }
+        async fn list_quality_profile_transcodings(
+            &self,
+        ) -> AppResult<Vec<QualityProfileTranscoding>> {
+            self.transcoding_lists
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.list_quality_profile_transcodings().await
+        }
+        async fn set_quality_profile_transcoding(
+            &self,
+            transcoding: QualityProfileTranscoding,
+        ) -> AppResult<()> {
+            self.inner
+                .set_quality_profile_transcoding(transcoding)
+                .await
+        }
+        async fn clear_quality_profile_transcoding(
+            &self,
+            quality_profile_id: &str,
+        ) -> AppResult<()> {
+            self.inner
+                .clear_quality_profile_transcoding(quality_profile_id)
+                .await
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pass_reads_the_transcode_profiles_once_for_every_step() {
+        let repository = CountingProfiles::default();
+        repository
+            .create(profile("p-arch", 3))
+            .await
+            .expect("created");
+        let once = LifecycleTranscodeProfilesOnce::default();
+        // A failed read is not kept: the next step reads again.
+        repository
+            .fail_next
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(pass_transcode_profiles(&once, &repository).await.is_err());
+        assert!(once.get().is_none());
+        assert_eq!(
+            repository.lists.load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
+        for _ in 0..3 {
+            let read = pass_transcode_profiles(&once, &repository)
+                .await
+                .expect("read");
+            assert_eq!(read.profiles.len(), 1);
+            assert_eq!(read.profiles[0].id, "p-arch");
+            assert!(read.transcodings.is_empty());
+        }
+        assert_eq!(
+            repository.lists.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "the failed read and the one kept"
+        );
+        assert_eq!(
+            repository
+                .transcoding_lists
+                .load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
+        // The next pass reads again.
+        pass_transcode_profiles(&LifecycleTranscodeProfilesOnce::default(), &repository)
+            .await
+            .expect("read");
+        assert_eq!(
+            repository.lists.load(std::sync::atomic::Ordering::SeqCst),
+            3
         );
     }
 

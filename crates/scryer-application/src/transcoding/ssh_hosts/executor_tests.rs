@@ -2132,7 +2132,7 @@ libx265 AVOptions:\n\
                 assert_eq!(piece.segment, segment);
                 assert_eq!(piece.run, 1);
                 assert_eq!(piece.size, bytes.len() as u64);
-                assert_eq!(piece.crc, crc64(bytes));
+                assert_eq!(piece.crc, Some(crc64(bytes)));
                 assert_eq!(std::fs::read(&piece.path).expect("piece"), bytes);
             }
             case.pieces_are_the_recorded_ones(&sink);

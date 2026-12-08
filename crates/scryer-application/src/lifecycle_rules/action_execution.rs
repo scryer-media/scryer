@@ -632,17 +632,21 @@ pub(super) struct LifecycleRecheckShared {
     pub(super) source_reads: LifecycleRuleSourceReads,
     pub(super) storage_roots: super::storage::LifecycleStorageRootsOnce,
     pub(super) quality_profiles: LifecycleQualityProfilesOnce,
+    /// The pass's transcode profiles, for transcode steps.
+    pub(super) transcode_profiles: super::transcode_step::LifecycleTranscodeProfilesOnce,
 }
 
 impl LifecycleRecheckShared {
     pub(super) fn new(
         source_reads: LifecycleRuleSourceReads,
         quality_profiles: LifecycleQualityProfilesOnce,
+        transcode_profiles: super::transcode_step::LifecycleTranscodeProfilesOnce,
     ) -> Self {
         Self {
             source_reads,
             storage_roots: super::storage::LifecycleStorageRootsOnce::new(),
             quality_profiles,
+            transcode_profiles,
         }
     }
 }
@@ -1234,6 +1238,7 @@ impl AppUseCase {
             eligible_rules.push((detail, action, high_risk));
         }
         let quality_profiles = LifecycleQualityProfilesOnce::default();
+        let transcode_profiles = super::transcode_step::LifecycleTranscodeProfilesOnce::default();
 
         // A candidate an earlier pass held waits for its rule's next
         // evaluation: when each eligible rule's latest one began, read once
@@ -1435,8 +1440,11 @@ impl AppUseCase {
                             }
                         }
                         Ok(sequence) => {
-                            let recheck_shared =
-                                LifecycleRecheckShared::new(source_reads, quality_profiles.clone());
+                            let recheck_shared = LifecycleRecheckShared::new(
+                                source_reads,
+                                quality_profiles.clone(),
+                                transcode_profiles.clone(),
+                            );
                             let budget = sequence_budget
                                 .as_mut()
                                 .expect("sequence actions always have a step budget");

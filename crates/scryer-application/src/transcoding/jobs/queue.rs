@@ -139,6 +139,16 @@ pub struct TranscodeQueue {
     /// Each worker's failed passes since its last good one, by worker id.
     /// Kept in memory: a restart, a new check-in or a good pass clears it.
     failing: std::sync::Mutex<HashMap<String, FailStreak>>,
+    /// Joins that wait for room in Scryer's scratch, and the room the joins
+    /// under way have taken. One task rechecks the waiting joins; it runs
+    /// only while a join waits.
+    scratch_waits: std::sync::Mutex<ScratchWaits>,
+    /// Rung when scratch may have room again: the waiting joins are checked
+    /// at once instead of at the next [`SCRATCH_RECHECK`].
+    scratch_recheck: Notify,
+    /// Held by a join from its space check until it has taken its room, so
+    /// two joins never count the same free bytes.
+    scratch_check: tokio::sync::Mutex<()>,
     /// The SSH hosts' runs, holds and probes.
     pub(crate) ssh: crate::transcoding::ssh_hosts::dispatch::SshRuns,
     /// The local ffmpeg's run, hold and probe.
@@ -149,6 +159,13 @@ pub struct TranscodeQueue {
     /// Holds each placement, once it has begun, until a test lets it go.
     #[cfg(test)]
     placement_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
+    /// The scratch volume's free bytes as a test sets them, in place of a
+    /// read of the volume.
+    #[cfg(test)]
+    scratch_free: std::sync::Mutex<Option<u64>>,
+    /// The time between rechecks of waiting joins as a test sets it.
+    #[cfg(test)]
+    scratch_recheck_every: std::sync::Mutex<Option<StdDuration>>,
 }
 
 /// A test's hold on proof reads: each read adds a permit to `entered`, then
@@ -172,6 +189,56 @@ impl Default for ProofGate {
 /// A job and the worker its proof is for.
 type ProofKey = (String, String);
 
+/// The joins waiting for scratch space, the task that rechecks them, and
+/// the room the joins under way have taken.
+#[derive(Default)]
+struct ScratchWaits {
+    /// Jobs whose join is tried again at the next recheck.
+    jobs: std::collections::BTreeSet<String>,
+    /// Whether the recheck task is running. Set and cleared under this
+    /// lock, together with `jobs`, so a waiting join always has one.
+    waiter: bool,
+    /// Counts the times scratch may have gained room. A join that found too
+    /// little room reads it before its check; if it changed by the time the
+    /// join waits, the join is rechecked at once.
+    freed: u64,
+    /// The bytes each join under way may still write, by job: taken when
+    /// its space check passes and given back when its join ends. A space
+    /// check counts them as used.
+    reserved: HashMap<String, u64>,
+    #[cfg(test)]
+    waiters_started: u64,
+    #[cfg(test)]
+    rounds: u64,
+}
+
+/// A join's room in scratch: held from its space check until the join ends.
+/// Giving it back rechecks the joins that wait.
+struct ScratchReservation {
+    queue: Arc<TranscodeQueue>,
+    job_id: String,
+}
+
+impl ScratchReservation {
+    fn take(queue: &Arc<TranscodeQueue>, job_id: &str, bytes: u64) -> Self {
+        queue
+            .scratch_waits()
+            .reserved
+            .insert(job_id.to_string(), bytes);
+        Self {
+            queue: queue.clone(),
+            job_id: job_id.to_string(),
+        }
+    }
+}
+
+impl Drop for ScratchReservation {
+    fn drop(&mut self) {
+        self.queue.scratch_waits().reserved.remove(&self.job_id);
+        self.queue.recheck_scratch();
+    }
+}
+
 /// A proof a start needs and does not have: taken after the lock is
 /// released.
 struct ProofWanted {
@@ -193,6 +260,84 @@ impl TranscodeQueue {
         tokio::time::timeout(StdDuration::ZERO, self.wake.notified())
             .await
             .is_ok()
+    }
+
+    fn scratch_waits(&self) -> std::sync::MutexGuard<'_, ScratchWaits> {
+        self.scratch_waits
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// Scratch may have room again: check the joins that wait for it now. A
+    /// join whose check found too little room before this call and that
+    /// starts waiting after it is checked again at once too.
+    pub(crate) fn recheck_scratch(&self) {
+        let mut waits = self.scratch_waits();
+        waits.freed = waits.freed.wrapping_add(1);
+        if waits.waiter {
+            self.scratch_recheck.notify_one();
+        }
+    }
+
+    /// The bytes the joins under way may still write.
+    fn scratch_reserved(&self) -> u64 {
+        self.scratch_waits()
+            .reserved
+            .values()
+            .fold(0u64, |sum, bytes| sum.saturating_add(*bytes))
+    }
+
+    /// The time between rechecks of joins that wait for scratch space.
+    fn scratch_recheck_every(&self) -> StdDuration {
+        #[cfg(test)]
+        if let Some(every) = *self
+            .scratch_recheck_every
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+        {
+            return every;
+        }
+        SCRATCH_RECHECK
+    }
+
+    /// Recheck waiting joins only every `every` from now on.
+    #[cfg(test)]
+    pub(crate) fn set_scratch_recheck_every(&self, every: StdDuration) {
+        *self
+            .scratch_recheck_every
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(every);
+    }
+
+    /// Report `free` bytes free in scratch from now on, without reading the
+    /// volume.
+    #[cfg(test)]
+    pub(crate) fn set_scratch_free(&self, free: u64) {
+        *self
+            .scratch_free
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(free);
+    }
+
+    /// The jobs whose joins hold room in scratch.
+    #[cfg(test)]
+    pub(crate) fn scratch_reserved_by(&self) -> Vec<String> {
+        let mut jobs: Vec<String> = self.scratch_waits().reserved.keys().cloned().collect();
+        jobs.sort();
+        jobs
+    }
+
+    /// The joins waiting for scratch space, whether the recheck task runs,
+    /// how many recheck tasks were started, and how many rechecks ran.
+    #[cfg(test)]
+    pub(crate) fn scratch_waiting(&self) -> (Vec<String>, bool, u64, u64) {
+        let waits = self.scratch_waits();
+        (
+            waits.jobs.iter().cloned().collect(),
+            waits.waiter,
+            waits.waiters_started,
+            waits.rounds,
+        )
     }
 
     fn proof_cell(&self, key: &ProofKey) -> Arc<tokio::sync::OnceCell<TranscodeMappedChoice>> {
@@ -827,19 +972,32 @@ struct Capable {
     lacks_only_fields: bool,
 }
 
-/// The part of a plan that decides which workers can run it.
-fn capability_key(plan: &super::TranscodePlan) -> String {
+/// The part of a plan that decides which workers can run it. Plans with the
+/// same key have the same capable workers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum CapabilityKey {
+    Copy,
+    Video {
+        pinned_encoder: Option<PlannedEncoder>,
+        format: crate::transcode_profiles::TranscodeVideoFormat,
+        hardware: crate::transcode_profiles::TranscodeHardware,
+        film_grain: bool,
+        eight_bit: bool,
+        deep_depth: Option<u8>,
+    },
+}
+
+fn capability_key(plan: &super::TranscodePlan) -> CapabilityKey {
     match &plan.video {
-        None => "copy".to_string(),
-        Some(video) => format!(
-            "{:?}|{:?}|{:?}|{}|{}|{:?}",
-            video.pinned_encoder,
-            video.format,
-            video.hardware,
-            video.film_grain.is_some(),
-            video.bit_depth == plan::PlannedBitDepth::Eight,
-            plan::deep_depth_needed(video),
-        ),
+        None => CapabilityKey::Copy,
+        Some(video) => CapabilityKey::Video {
+            pinned_encoder: video.pinned_encoder,
+            format: video.format,
+            hardware: video.hardware,
+            film_grain: video.film_grain.is_some(),
+            eight_bit: video.bit_depth == plan::PlannedBitDepth::Eight,
+            deep_depth: plan::deep_depth_needed(video),
+        },
     }
 }
 
@@ -887,22 +1045,34 @@ impl AppUseCase {
     }
 
     /// `(available, required)` when the scratch volume has fewer than `need`
-    /// bytes free beyond the floor; one read of the volume. A read that
-    /// fails lets the work go on, and the write itself reports.
+    /// bytes free beyond the floor and the room joins under way hold; one
+    /// read of the volume. A read that fails lets the work go on, and the
+    /// write itself reports.
     async fn transcode_scratch_short(&self, scratch: &Path, need: u64) -> Option<(u64, u64)> {
         let required = need.saturating_add(self.services.config.transcode_scratch_floor);
-        match crate::disk::capacity::StorageCapacity::process()
-            .refresh(scratch.to_path_buf(), SCRATCH_SPACE_READ_TIMEOUT)
-            .await
-        {
-            Ok(space) => {
-                (space.available_bytes < required).then_some((space.available_bytes, required))
-            }
-            Err(error) => {
-                warn!(error = %error, "could not read the transcode scratch's free space");
-                None
-            }
-        }
+        let queue = self.transcode_queue();
+        #[cfg(test)]
+        let free = *queue
+            .scratch_free
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        #[cfg(not(test))]
+        let free: Option<u64> = None;
+        let free = match free {
+            Some(free) => free,
+            None => match crate::disk::capacity::StorageCapacity::process()
+                .refresh(scratch.to_path_buf(), SCRATCH_SPACE_READ_TIMEOUT)
+                .await
+            {
+                Ok(space) => space.available_bytes,
+                Err(error) => {
+                    warn!(error = %error, "could not read the transcode scratch's free space");
+                    return None;
+                }
+            },
+        };
+        let available = free.saturating_sub(queue.scratch_reserved());
+        (available < required).then_some((available, required))
     }
 
     /// Whether Scryer's scratch has room for a new upload of a running job.
@@ -1421,6 +1591,9 @@ impl AppUseCase {
             state.put(job);
         } else {
             state.remove(&job.id);
+            // An ended job's pieces are gone from scratch: a join waiting
+            // for room may have it now.
+            self.transcode_queue().recheck_scratch();
         }
         Ok(())
     }
@@ -1897,7 +2070,7 @@ impl AppUseCase {
             .filter_map(|worker| Some((worker.id.clone(), worker.depths.clone()?)))
             .collect();
         let no_depths = plan::EncoderDepths::default();
-        let mut capable_by_key: HashMap<String, Capable> = HashMap::new();
+        let mut capable_by_key: HashMap<CapabilityKey, Capable> = HashMap::new();
         let mut position = 0u32;
         let mut waiting_before = false;
         let mut index = 0;
@@ -2474,7 +2647,13 @@ impl AppUseCase {
             job.ledger.pieces.push(piece);
         }
         job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
-        self.store_transcode_job(&mut state, job).await?;
+        job.updated_at = Utc::now();
+        self.services
+            .config
+            .transcode_jobs
+            .update_ledger(&job)
+            .await?;
+        state.put(job);
         Ok(true)
     }
 
@@ -2947,6 +3126,65 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Try a join again once scratch may have room: at the next recheck, or
+    /// at once when scratch was freed after `freed` was read. One task
+    /// rechecks every waiting join.
+    fn wait_for_transcode_scratch(&self, job_id: String, freed: u64) {
+        let queue = self.transcode_queue();
+        let (start, now) = {
+            let mut waits = queue.scratch_waits();
+            waits.jobs.insert(job_id);
+            let start = !waits.waiter;
+            waits.waiter = true;
+            #[cfg(test)]
+            if start {
+                waits.waiters_started += 1;
+            }
+            (start, waits.freed != freed)
+        };
+        if now {
+            // Kept until the recheck task waits, so it is not lost.
+            queue.scratch_recheck.notify_one();
+        }
+        if start {
+            let app = self.clone();
+            tokio::spawn(async move { app.recheck_transcode_scratch_waits().await });
+        }
+    }
+
+    /// The recheck task: each [`SCRATCH_RECHECK`], or on a ring, tries every
+    /// waiting join again. The joins check their space one at a time, and
+    /// each that finds room holds it until its join ends, so the same free
+    /// bytes let one join through, not several. A join still short waits
+    /// again and writes nothing. Ends when a recheck finds no join waiting.
+    async fn recheck_transcode_scratch_waits(&self) {
+        let queue = self.transcode_queue();
+        loop {
+            tokio::select! {
+                () = tokio::time::sleep(queue.scratch_recheck_every()) => {}
+                () = queue.scratch_recheck.notified() => {}
+            }
+            let due = {
+                let mut waits = queue.scratch_waits();
+                #[cfg(test)]
+                {
+                    waits.rounds += 1;
+                }
+                let due = std::mem::take(&mut waits.jobs);
+                if due.is_empty() {
+                    waits.waiter = false;
+                }
+                due
+            };
+            if due.is_empty() {
+                return;
+            }
+            for job_id in due {
+                self.spawn_transcode_assembly(job_id);
+            }
+        }
+    }
+
     fn spawn_transcode_assembly(&self, job_id: String) {
         let app = self.clone();
         tokio::spawn(async move {
@@ -2975,6 +3213,8 @@ impl AppUseCase {
         if joined {
             return self.place_transcode_job(job_id).await;
         }
+        // The room this join holds in scratch until it ends.
+        let mut reservation = None;
         if assembler.available()
             && let Some(scratch) = self.transcode_scratch()
         {
@@ -2994,7 +3234,15 @@ impl AppUseCase {
                     .chain(job.ledger.side(job.run))
                     .fold(0u64, |sum, piece| sum.saturating_add(piece.size))
             };
-            let short = self.transcode_scratch_short(scratch, need).await;
+            let (short, freed) = {
+                let _check = queue.scratch_check.lock().await;
+                let freed = queue.scratch_waits().freed;
+                let short = self.transcode_scratch_short(scratch, need).await;
+                if short.is_none() {
+                    reservation = Some(ScratchReservation::take(&queue, job_id, need));
+                }
+                (short, freed)
+            };
             let mut state = queue.state.lock().await;
             let Some(job) = state
                 .jobs
@@ -3008,12 +3256,7 @@ impl AppUseCase {
                 .await?;
             if short.is_some() {
                 drop(state);
-                let app = self.clone();
-                let job_id = job_id.to_string();
-                tokio::spawn(async move {
-                    tokio::time::sleep(SCRATCH_RECHECK).await;
-                    app.spawn_transcode_assembly(job_id);
-                });
+                self.wait_for_transcode_scratch(job_id.to_string(), freed);
                 return Ok(());
             }
         }
@@ -3096,6 +3339,8 @@ impl AppUseCase {
         };
         let output = request.output.clone();
         let result = assembler.assemble(request).await;
+        // The join has written what it will: scratch's free space shows it.
+        drop(reservation);
         let mut state = queue.state.lock().await;
         let Some(mut job) = state
             .jobs
@@ -3302,6 +3547,95 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plans_share_a_capability_key_exactly_when_the_keyed_fields_match() {
+        use crate::transcode_profiles::{
+            TranscodeEffort, TranscodeHardware, TranscodeQualityPreset, TranscodeVideoFormat,
+        };
+        use plan::{PlannedBitDepth, PlannedQuality, PlannedVideo};
+        let video = PlannedVideo {
+            stream: 0,
+            format: TranscodeVideoFormat::Hevc,
+            hardware: TranscodeHardware::GpuOnly,
+            pinned_encoder: None,
+            quality: PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::SmallFile,
+            },
+            effort: TranscodeEffort::Normal,
+            preset: None,
+            film_grain: None,
+            key_interval: None,
+            source_bits_per_second: None,
+            source_pixels: None,
+            colour: None,
+            hdr: None,
+            bit_depth: PlannedBitDepth::Source,
+            source_bit_depth: Some(10),
+            odd_size: false,
+            rate_cap: None,
+        };
+        let key = |video: Option<PlannedVideo>| {
+            capability_key(&super::super::TranscodePlan {
+                source_format: plan::PlannedSourceFormat::Matroska,
+                video,
+                tracks: Vec::new(),
+                attachments: 0,
+                covers: 0,
+                covers_convertible: false,
+                carry_covers: false,
+                videotoolbox_hdr: false,
+                stream_ids: Default::default(),
+                notices: Vec::new(),
+                duration_us: None,
+            })
+        };
+        assert_eq!(key(None), CapabilityKey::Copy);
+        assert_eq!(
+            key(Some(video.clone())),
+            CapabilityKey::Video {
+                pinned_encoder: None,
+                format: TranscodeVideoFormat::Hevc,
+                hardware: TranscodeHardware::GpuOnly,
+                film_grain: false,
+                eight_bit: false,
+                deep_depth: Some(10),
+            }
+        );
+        // Fields outside the key leave it as it is.
+        let mut other = video.clone();
+        other.stream = 3;
+        other.key_interval = Some(240);
+        other.source_bits_per_second = Some(8_000_000);
+        assert_eq!(key(Some(other)), key(Some(video.clone())));
+        // Each keyed field splits it.
+        let mut split = Vec::new();
+        let mut changed = video.clone();
+        changed.pinned_encoder = Some(PlannedEncoder::X265);
+        split.push(changed);
+        let mut changed = video.clone();
+        changed.format = TranscodeVideoFormat::Av1;
+        split.push(changed);
+        let mut changed = video.clone();
+        changed.hardware = TranscodeHardware::PreferGpu;
+        split.push(changed);
+        let mut changed = video.clone();
+        changed.film_grain = Some(8);
+        split.push(changed);
+        let mut changed = video.clone();
+        changed.bit_depth = PlannedBitDepth::Eight;
+        split.push(changed);
+        let mut changed = video.clone();
+        changed.source_bit_depth = Some(8);
+        split.push(changed);
+        for changed in split {
+            assert_ne!(
+                key(Some(changed.clone())),
+                key(Some(video.clone())),
+                "{changed:?}"
+            );
+        }
+    }
 
     #[test]
     fn progress_is_encoded_time_over_the_source_duration() {

@@ -1794,6 +1794,7 @@ impl AppUseCase {
                         input.quality_profile.id.as_deref(),
                         profile,
                         replace,
+                        &recheck_shared.transcode_profiles,
                     )
                     .await?
                 {

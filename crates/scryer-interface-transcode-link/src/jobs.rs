@@ -912,7 +912,7 @@ impl LinkJobs {
             },
             path: piece_path.to_string_lossy().into_owned(),
             size,
-            crc: expected,
+            crc: Some(expected),
         };
         {
             let mut inner = self.lock();

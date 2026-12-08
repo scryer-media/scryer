@@ -159,7 +159,9 @@ pub struct TranscodePiece {
     pub path: String,
     pub size: u64,
     /// CRC64-NVMe of the piece, as the worker sent and Scryer checked it.
-    pub crc: u64,
+    /// `None` when Scryer's own ffmpeg wrote it into the job's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crc: Option<u64>,
 }
 
 /// Where a pass read its source.
@@ -400,6 +402,15 @@ pub struct TranscodeJobSubjectIds {
     pub episode_id: Option<String>,
 }
 
+/// What a job that has not ended holds for its media file: the profile and
+/// the original-file choice it was queued with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeOpenChoice {
+    pub media_file_id: String,
+    pub profile_id: String,
+    pub original: Option<crate::transcode_profiles::TranscodeOriginal>,
+}
+
 /// What a job transcodes, as people name it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJobSubject {
@@ -426,6 +437,9 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Write every column of the job but its id, media file, queue time,
     /// original-file choice and what queued it.
     async fn update(&self, job: &TranscodeJob) -> AppResult<()>;
+    /// Write only the job's ledger, its confirmed segment count and its
+    /// update time: what keeping an output piece changes.
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()>;
     /// Point each job at the activity run that shows it now, `(job id, run
     /// id)`, in one write. Jobs that no longer exist are skipped.
     async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()>;
@@ -436,12 +450,13 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Jobs that have not ended, oldest queued first and then by id; at
     /// most `limit`.
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>>;
-    /// The jobs that have not ended for any of the listed media files, in no
-    /// particular order. At most one per file.
-    async fn list_open_for_media_files(
+    /// The profile and original-file choice of each job that has not ended
+    /// for any of the listed media files, in no particular order. At most
+    /// one per file.
+    async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],
-    ) -> AppResult<Vec<TranscodeJob>>;
+    ) -> AppResult<Vec<TranscodeOpenChoice>>;
     /// A page of jobs, newest queued first and then by id descending.
     async fn list(
         &self,
@@ -651,6 +666,15 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         Ok(())
     }
 
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
+        let mut jobs = self.jobs.lock().await;
+        let held = jobs.get_mut(&job.id).ok_or_else(|| not_found(&job.id))?;
+        held.ledger = job.ledger.clone();
+        held.confirmed_segments = job.confirmed_segments;
+        held.updated_at = job.updated_at;
+        Ok(())
+    }
+
     async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
         let mut jobs = self.jobs.lock().await;
         for (job_id, run_id) in runs {
@@ -692,10 +716,10 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         Ok(open)
     }
 
-    async fn list_open_for_media_files(
+    async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],
-    ) -> AppResult<Vec<TranscodeJob>> {
+    ) -> AppResult<Vec<TranscodeOpenChoice>> {
         let wanted: std::collections::HashSet<&str> =
             media_file_ids.iter().map(String::as_str).collect();
         Ok(self
@@ -704,7 +728,11 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .await
             .values()
             .filter(|job| job.state.is_open() && wanted.contains(job.media_file_id.as_str()))
-            .cloned()
+            .map(|job| TranscodeOpenChoice {
+                media_file_id: job.media_file_id.clone(),
+                profile_id: job.profile_id.clone(),
+                original: job.original,
+            })
             .collect())
     }
 

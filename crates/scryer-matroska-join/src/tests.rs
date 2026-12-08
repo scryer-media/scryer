@@ -985,6 +985,62 @@ fn large_blocks_and_unknown_size_clusters_are_read() {
     assert_eq!(synth::read_packets(&bytes).unwrap().len(), 50);
 }
 
+#[test]
+fn a_join_without_digests_writes_the_same_file_and_hashes_nothing() {
+    let (job, video, side) = plain_job();
+    let started = crate::digest::digests_started();
+    let mut out = Cursor::new(vec![]);
+    let report = crate::join_without_digests(&job, &mut out).unwrap();
+    assert_eq!(
+        crate::digest::digests_started(),
+        started,
+        "no packet digest is started"
+    );
+    let out = out.into_inner();
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&1], expect(video));
+    for (t, out_t) in [(1u64, 2u64), (2, 3), (3, 4)] {
+        assert_eq!(
+            got[&out_t],
+            expect(side.iter().filter(|p| p.track == t).cloned())
+        );
+    }
+    assert_eq!(
+        report.tracks.iter().map(|t| t.packets).collect::<Vec<_>>(),
+        vec![96, 200, 400, 8]
+    );
+    assert_eq!(report.bytes, out.len() as u64);
+    let (digested, _) = run(&job).unwrap();
+    assert_eq!(
+        out, digested,
+        "byte for byte what the digesting join writes"
+    );
+}
+
+#[test]
+fn a_join_without_digests_still_refuses_a_block_whose_lacing_does_not_fit() {
+    let mut side = side_packets(0..200, 0, 0..400, 0..8);
+    let bad = side
+        .iter_mut()
+        .find(|p| p.track == 1 && p.ts == 13)
+        .unwrap();
+    // Fixed lacing of four frames over 39 bytes.
+    bad.data[0] = 3;
+    bad.lacing = 2;
+    let job = job_with_side(&side);
+    let expected = JoinError::Malformed {
+        input: InputRef::SidePiece(0),
+        at: 13,
+        what: Malformation::BadLacing,
+    };
+    let mut out = Cursor::new(vec![]);
+    assert_eq!(
+        crate::join_without_digests(&job, &mut out).unwrap_err(),
+        expected
+    );
+    assert_eq!(refuse(&job), expected);
+}
+
 // ---------------------------------------------------------------- refusals
 
 fn refuse(job: &JoinJob<Vec<u8>>) -> JoinError {

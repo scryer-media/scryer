@@ -4,7 +4,7 @@ use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
-    facts_from_stored, facts_to_stored, not_found,
+    TranscodeOpenChoice, facts_from_stored, facts_to_stored, not_found,
 };
 use scryer_application::{AppResult, JobTriggerSource};
 
@@ -179,6 +179,26 @@ impl TranscodeJobRepository for TranscodeJobStore {
         Ok(())
     }
 
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "update_transcode_job_ledger",
+            "UPDATE transcode_jobs SET confirmed_segments = {}, ledger_json = {}, updated_at = {}
+             WHERE id = {}",
+            vec![
+                SqlArg::I64(i64::from(job.confirmed_segments)),
+                SqlArg::Text(json(&job.ledger, "a transcode ledger")?),
+                SqlArg::Timestamp(job.updated_at),
+                SqlArg::Text(job.id.clone()),
+            ],
+        )
+        .await?;
+        if rows == 0 {
+            return Err(not_found(&job.id));
+        }
+        Ok(())
+    }
+
     async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
         if runs.is_empty() {
             return Ok(());
@@ -270,10 +290,10 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .collect()
     }
 
-    async fn list_open_for_media_files(
+    async fn open_choices_for_media_files(
         &self,
         media_file_ids: &[String],
-    ) -> AppResult<Vec<TranscodeJob>> {
+    ) -> AppResult<Vec<TranscodeOpenChoice>> {
         let mut found = Vec::new();
         for chunk in media_file_ids.chunks(SUBJECT_CHUNK) {
             let marks = std::iter::repeat_n("{}", chunk.len())
@@ -283,14 +303,22 @@ impl TranscodeJobRepository for TranscodeJobStore {
             for row in SqlRuntime::fetch_all(
                 self.datastore.read_exec(),
                 &format!(
-                    "SELECT {JOB_COLUMNS} FROM transcode_jobs
+                    "SELECT media_file_id, profile_id, original_choice FROM transcode_jobs
                      WHERE media_file_id IN ({marks}) AND state IN {OPEN_STATES}"
                 ),
                 &args,
             )
             .await?
             {
-                found.push(row_to_job(&row)?);
+                found.push(TranscodeOpenChoice {
+                    media_file_id: row.text("media_file_id")?,
+                    profile_id: row.text("profile_id")?,
+                    // A token this build does not write reads as no choice.
+                    original: row
+                        .opt_text("original_choice")?
+                        .as_deref()
+                        .and_then(TranscodeOriginal::from_stored),
+                });
             }
         }
         Ok(found)
