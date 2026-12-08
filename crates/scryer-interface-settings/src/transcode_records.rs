@@ -1,6 +1,7 @@
 //! The transcode record: what a transcode was made with.
 
 use async_graphql::{Enum, ID, SimpleObject};
+use scryer_application::transcoding::content::{ContentClassification, ContentType};
 use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedQuality,
 };
@@ -8,6 +9,7 @@ use scryer_application::transcoding::record::{
     ArgumentsOrigin, EncoderInput, FfmpegDistribution, HdrOutcome, PresetSource, ProfileSnapshot,
     RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
 };
+use scryer_application::transcoding::tuning::TuningChange;
 use scryer_interface_media::types::Long;
 
 use crate::transcode_jobs::TranscodeJobNoticePayload;
@@ -198,6 +200,76 @@ impl From<PlannedBitDepth> for TranscodeRecordBitDepth {
     }
 }
 
+/// The kind of picture a title was classified as, for choosing encoder
+/// settings.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordContentType")]
+pub enum TranscodeRecordContentType {
+    /// Japanese-style 2D animation.
+    Anime,
+    /// Other animation, mostly 3D rendered.
+    Animation,
+    /// Live action with fast motion.
+    Action,
+    /// Everything else.
+    Standard,
+}
+
+impl From<ContentType> for TranscodeRecordContentType {
+    fn from(value: ContentType) -> Self {
+        match value {
+            ContentType::Anime => Self::Anime,
+            ContentType::Animation => Self::Animation,
+            ContentType::Action => Self::Action,
+            ContentType::Standard => Self::Standard,
+        }
+    }
+}
+
+/// The title's content type, read when the transcode was queued.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordContent")]
+pub struct TranscodeRecordContentPayload {
+    /// The content type.
+    content_type: TranscodeRecordContentType,
+    /// The codes of what decided it, as `TRANSCODE_CONTENT_FACET_ANIME`.
+    evidence: Vec<String>,
+}
+
+impl From<ContentClassification> for TranscodeRecordContentPayload {
+    fn from(value: ContentClassification) -> Self {
+        Self {
+            content_type: value.content_type.into(),
+            evidence: value.evidence,
+        }
+    }
+}
+
+/// An encoder setting chosen for the title's content type.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordTuningChange")]
+pub struct TranscodeRecordTuningChangePayload {
+    /// The setting's stable name, as `x265.tune`.
+    setting: String,
+    /// Its value before; null when the pass left it to the encoder.
+    before: Option<String>,
+    /// Its value as the encoder spells it.
+    after: String,
+    /// The version of the table the change came from.
+    table_version: i32,
+}
+
+impl From<TuningChange> for TranscodeRecordTuningChangePayload {
+    fn from(value: TuningChange) -> Self {
+        Self {
+            setting: value.setting,
+            before: value.before,
+            after: value.after,
+            table_version: i32::try_from(value.table_version).unwrap_or(i32::MAX),
+        }
+    }
+}
+
 /// The choices Scryer made that the profile did not spell out.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordChoices")]
@@ -221,6 +293,17 @@ pub struct TranscodeRecordChoicesPayload {
     source_bit_depth: Option<i32>,
     /// What the output will not carry from the source.
     notices: Vec<TranscodeJobNoticePayload>,
+    /// The title's content type; null when its title was not found.
+    content: Option<TranscodeRecordContentPayload>,
+    /// The encoder settings chosen for the content type.
+    tuning: Vec<TranscodeRecordTuningChangePayload>,
+    /// The code saying why no setting was chosen for the content type, as
+    /// `TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
+    /// run starts.
+    tuning_none: Option<String>,
+    /// Settings chosen for the content type but left out because the
+    /// executor does not read them, by name.
+    tuning_skipped: Vec<String>,
 }
 
 fn preset_words(preset: PassPreset) -> String {
@@ -249,6 +332,10 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             bit_depth: value.bit_depth.map(Into::into),
             source_bit_depth: value.source_bit_depth.map(i32::from),
             notices: value.notices.into_iter().map(Into::into).collect(),
+            content: value.content.map(Into::into),
+            tuning: value.tuning.into_iter().map(Into::into).collect(),
+            tuning_none: value.tuning_none,
+            tuning_skipped: value.tuning_skipped,
         }
     }
 }
@@ -288,6 +375,8 @@ pub struct TranscodeRecordInputPayload {
     arguments: Option<Vec<String>>,
     /// The command builder's code when it refused the pass.
     refused: Option<String>,
+    /// The worker left out or shortened arguments past the link's bounds.
+    cut: bool,
     /// The pass the executor was sent, as JSON.
     pass_json: String,
 }
@@ -298,6 +387,7 @@ impl From<EncoderInput> for TranscodeRecordInputPayload {
             origin: value.origin.into(),
             arguments: value.arguments,
             refused: value.refused,
+            cut: value.cut,
             pass_json: serde_json::to_string_pretty(&value.pass).unwrap_or_default(),
         }
     }

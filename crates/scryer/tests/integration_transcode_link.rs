@@ -914,6 +914,7 @@ async fn seed_profile(ctx: &TestContext, admin: &scryer_domain::User) -> String 
                     bit_depth: TranscodeBitDepth::Ten,
                     effort: TranscodeEffort::Slow,
                     hardware: TranscodeHardware::CpuOnly,
+                    by_content: true,
                     ffmpeg: None,
                     rav1e: None,
                 }),
@@ -1001,6 +1002,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         guard_stream: None,
         source,
         attachments,
+        ran: None,
     }
     .encode()
     .expect("report")

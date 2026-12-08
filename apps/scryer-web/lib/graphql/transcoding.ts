@@ -72,6 +72,7 @@ export type TranscodeVideo = {
   bitDepth: TranscodeBitDepth;
   effort: TranscodeEffort;
   hardware: TranscodeHardware;
+  byContent: boolean;
   ffmpeg: FfmpegVideoSettings | null;
   rav1E: Rav1eSettings | null;
 };
@@ -357,6 +358,7 @@ const PROFILE_FIELDS = `
     level
     video {
       format resolution qualityPreset qualityScale hdr bitDepth effort hardware
+      byContent
       ffmpeg {
         encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
         scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
@@ -420,6 +422,8 @@ export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "BUILT_BY_SCRYER" | "REPORTED_BY_WORKER";
 export type TranscodeRecordExecutor =
   "SCRYER_FFMPEG" | "SSH_HOST" | "REMOTE_WORKER";
+export type TranscodeRecordContentType =
+  "ANIME" | "ANIMATION" | "ACTION" | "STANDARD";
 export type TranscodeRecordFfmpegDistribution =
   | "SCRYER_MANAGED"
   | "SCRYER_FORK"
@@ -461,11 +465,24 @@ export type TranscodeRecord = {
         values: string[];
       }>;
     }>;
+    content: {
+      contentType: TranscodeRecordContentType;
+      evidence: string[];
+    } | null;
+    tuning: Array<{
+      setting: string;
+      before: string | null;
+      after: string;
+      tableVersion: number;
+    }>;
+    tuningNone: string | null;
+    tuningSkipped: string[];
   };
   input: {
     origin: TranscodeRecordArgumentsOrigin;
     arguments: string[] | null;
     refused: string | null;
+    cut: boolean;
   } | null;
   tool: {
     executor: TranscodeRecordExecutor;
@@ -489,6 +506,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       revision
       video {
         format resolution qualityPreset qualityScale hdr bitDepth effort hardware
+        byContent
         ffmpeg {
           encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
           scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
@@ -516,8 +534,12 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       bitDepth
       sourceBitDepth
       notices { code facts { key value values } }
+      content { contentType evidence }
+      tuning { setting before after tableVersion }
+      tuningNone
+      tuningSkipped
     }
-    input { origin arguments refused }
+    input { origin arguments refused cut }
     tool {
       executor encoderLibrary ffmpegVersion ffmpegRelease distribution
       forkReleaseTag forkLevel

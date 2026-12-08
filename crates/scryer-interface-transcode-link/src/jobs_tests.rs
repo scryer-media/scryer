@@ -232,6 +232,7 @@ fn report(end: PassEnd) -> PassReport {
         guard_stream: None,
         source: None,
         attachments: None,
+        ran: None,
     }
 }
 
@@ -865,4 +866,37 @@ fn upload_files_outside_the_scratch_folder_are_never_deleted() {
         inside.exists(),
         "nothing is deleted without a scratch folder"
     );
+}
+
+#[test]
+fn what_a_worker_ran_is_carried_to_the_queue() {
+    use scryer_application::transcoding::workers::FfmpegSource as Source;
+    use scryer_transcode_link::checkin::{FfmpegRelease as LinkRelease, FfmpegSource, ForkLevel};
+    use scryer_transcode_link::messages::{FfmpegIdentity, Ran};
+    let mut done = report(PassEnd::PassDone);
+    done.ran = Some(Ran {
+        argv: vec!["-i".to_string(), "<source>".to_string()],
+        cut: true,
+        ffmpeg: FfmpegIdentity {
+            version: Some("ffmpeg version n9.1-scryer.4".to_string()),
+            release: Some(LinkRelease { major: 9, minor: 1 }),
+            fork: Some(ForkLevel(4)),
+            source: FfmpegSource::Bundled,
+        },
+    });
+    let ran = pass_end(done).ran.expect("the run is carried");
+    assert_eq!(
+        ran.arguments,
+        vec!["-i".to_string(), "<source>".to_string()]
+    );
+    assert!(ran.cut);
+    assert_eq!(ran.ffmpeg.fork_level, Some(4));
+    assert_eq!(ran.ffmpeg.source, Source::Bundled);
+    assert_eq!(
+        ran.ffmpeg
+            .release
+            .map(|release| (release.major, release.minor)),
+        Some((9, 1))
+    );
+    assert_eq!(pass_end(report(PassEnd::PassRefused)).ran, None);
 }

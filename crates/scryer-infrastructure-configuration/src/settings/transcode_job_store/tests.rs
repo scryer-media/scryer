@@ -73,6 +73,8 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
             covers_convertible: false,
             carry_covers: false,
             videotoolbox_hdr: false,
+            variance_boost: false,
+            content: None,
             stream_ids: Default::default(),
             notices: Vec::new(),
             duration_us: None,

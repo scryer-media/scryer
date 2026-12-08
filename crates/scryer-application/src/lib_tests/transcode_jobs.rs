@@ -480,6 +480,7 @@ fn hardware_only_worker() -> WorkerCheckIn {
 
 fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
+        ran: None,
         outcome,
         code: code.to_string(),
         facts: Vec::new(),
@@ -982,6 +983,7 @@ async fn a_run_that_did_not_hold_leaves_its_reason_on_the_waiting_job_until_the_
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
 
     let end = TranscodePassEnd {
+        ran: None,
         facts: vec![
             RefusalFact::new(ssh::FREE_BYTES_FACT, "1024"),
             RefusalFact::new(ssh::FLOOR_BYTES_FACT, "4096"),
@@ -1136,6 +1138,7 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
             &job.id,
             MAX_RUNS,
             TranscodePassEnd {
+                ran: None,
                 exit_code: Some(187),
                 ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
             },
@@ -1427,6 +1430,7 @@ async fn a_mapped_source_is_offered_and_a_failed_mapped_read_is_no_strike() {
                 &job.id,
                 run,
                 TranscodePassEnd {
+                    ran: None,
                     source: Some(used(
                         TranscodeSourceMode::Mapped,
                         Some("MAPPED_READ_FAILED"),
@@ -1465,6 +1469,7 @@ async fn a_mapped_source_is_offered_and_a_failed_mapped_read_is_no_strike() {
             &job.id,
             job.run,
             TranscodePassEnd {
+                ran: None,
                 source: Some(used(TranscodeSourceMode::Link, None)),
                 ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
             },
@@ -1516,6 +1521,7 @@ async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     f.pass().await;
     let end = TranscodePassEnd {
+        ran: None,
         guard: Some("SYNTHETIC_GUARD".to_string()),
         ..pass_end(TranscodePassOutcome::Refused, "PASS_REFUSED")
     };
@@ -3531,4 +3537,88 @@ mod local_ffmpeg {
             Some(local_refusal::NO_STORAGE_MAPPINGS)
         );
     }
+}
+
+/// A title in the catalog, as the queue reads it for its content type.
+fn catalog_title(
+    id: &str,
+    facet: scryer_domain::MediaFacet,
+    ids: &[(&str, &str)],
+) -> scryer_domain::Title {
+    scryer_domain::Title {
+        id: id.to_string(),
+        library_id: "synthetic-library".to_string(),
+        name: "Synthetic Lantern".to_string(),
+        facet,
+        monitored: true,
+        tags: Vec::new(),
+        canonical_tags: Vec::new(),
+        external_ids: ids
+            .iter()
+            .map(|(source, value)| {
+                scryer_domain::ExternalId::new(source.to_string(), value.to_string())
+            })
+            .collect(),
+        root_folder_id: "synthetic-root".to_string(),
+        created_by: None,
+        created_at: Utc::now(),
+        year: None,
+        overview: None,
+        poster_url: None,
+        poster_source_url: None,
+        background_url: None,
+        background_source_url: None,
+        sort_title: None,
+        catalog_sort_key: String::new(),
+        slug: None,
+        imdb_id: None,
+        runtime_minutes: None,
+        popularity: None,
+        content_status: None,
+        language: None,
+        first_aired: None,
+        network: None,
+        studio: None,
+        country: None,
+        aliases: Vec::new(),
+        tagged_aliases: Vec::new(),
+        metadata_language: None,
+        metadata_fetched_at: None,
+        min_availability: None,
+        digital_release_date: None,
+        movie_release_dates: None,
+        folder_path: None,
+    }
+}
+
+#[tokio::test]
+async fn a_queued_job_plans_with_its_titles_content_type() {
+    use crate::transcoding::content::{ContentType, evidence};
+    let f = fixture();
+    // An anime film in the Movies facet, known by its anime id.
+    f.app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(
+            "title-of-anime-film",
+            scryer_domain::MediaFacet::Movie,
+            &[("anidb", "4242")],
+        ))
+        .await
+        .expect("title stored");
+    let file = f.media_file("anime-film").await;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&file, &profile).await;
+    let content = job.plan.content.as_ref().expect("the content type is read");
+    assert_eq!(content.content_type, ContentType::Anime);
+    assert_eq!(
+        content.evidence,
+        vec![evidence::ANIME_EXTERNAL_ID.to_string()]
+    );
+
+    // A file whose title is not in the catalog has no content type.
+    let orphan = f.media_file("no-title").await;
+    let job = f.queue(&orphan, &profile).await;
+    assert_eq!(job.plan.content, None);
 }

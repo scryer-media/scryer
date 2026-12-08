@@ -230,6 +230,11 @@ function EncoderInput({
       </p>
       {commandLine ? (
         <div className="space-y-1">
+          {input.cut ? (
+            <p className="text-xs text-muted-foreground">
+              {t("transcoding.record.argumentsCut")}
+            </p>
+          ) : null}
           <pre
             id="transcode-info-command"
             aria-label={t("transcoding.record.commandLine")}
@@ -346,6 +351,10 @@ function videoRows(
       label: t("transcoding.field.hardware"),
       value: t(`transcoding.hardware.${video.hardware}`),
     },
+    {
+      label: t("transcoding.field.byContent"),
+      value: video.byContent ? t("label.yes") : t("label.no"),
+    },
     ...expertRows(video.ffmpeg, t),
     ...expertRows(video.rav1E, t, { tune: "transcoding.rav1eTune" }),
   );
@@ -448,6 +457,47 @@ function choiceRows(
       value: t("transcoding.record.bits", { count: choices.sourceBitDepth }),
     });
   }
+  if (choices.content) {
+    const evidence = choices.content.evidence.map((code) =>
+      codeMessage(CONTENT_EVIDENCE_KEYS, code, t),
+    );
+    rows.push({
+      label: t("transcoding.record.contentType"),
+      value: [
+        t(`transcoding.record.contentType.${choices.content.contentType}`),
+        ...(evidence.length > 0 ? [`(${evidence.join("; ")})`] : []),
+      ].join(" "),
+    });
+  }
+  if (choices.tuning.length > 0 || choices.tuningNone) {
+    rows.push({
+      label: t("transcoding.record.tuning"),
+      value:
+        choices.tuning.length > 0 ? (
+          <ul className="space-y-1">
+            {choices.tuning.map((change) => (
+              <li key={change.setting}>
+                {t("transcoding.record.tuningChange", {
+                  setting: change.setting,
+                  after: change.after,
+                  version: change.tableVersion,
+                })}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          codeMessage(TUNING_NONE_KEYS, choices.tuningNone ?? "", t)
+        ),
+    });
+  }
+  if (choices.tuningSkipped.length > 0) {
+    rows.push({
+      label: t("transcoding.record.tuning"),
+      value: t("transcoding.record.tuningSkipped", {
+        settings: choices.tuningSkipped.join(", "),
+      }),
+    });
+  }
   if (choices.notices.length > 0) {
     rows.push({
       label: t("transcoding.record.notices"),
@@ -463,6 +513,49 @@ function choiceRows(
     });
   }
   return rows;
+}
+
+/** What decided a title's content type, by the server's evidence code. */
+const CONTENT_EVIDENCE_KEYS: Record<string, string> = {
+  TRANSCODE_CONTENT_FACET_ANIME:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME",
+  TRANSCODE_CONTENT_ANIME_EXTERNAL_ID:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID",
+  TRANSCODE_CONTENT_ANIME_TAG:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG",
+  TRANSCODE_CONTENT_GENRE_ANIME:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME",
+  TRANSCODE_CONTENT_GENRE_ANIMATION:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION",
+  TRANSCODE_CONTENT_GENRE_ACTION:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION",
+  TRANSCODE_CONTENT_NO_SIGNAL:
+    "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL",
+};
+
+/** Why no setting was chosen for the content type, by the server's code. */
+const TUNING_NONE_KEYS: Record<string, string> = {
+  TRANSCODE_TUNING_EXPERT_PROFILE:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE",
+  TRANSCODE_TUNING_NONE_FOR_ENCODER:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER",
+  TRANSCODE_TUNING_NONE_FOR_CONTENT:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT",
+  TRANSCODE_TUNING_BY_CONTENT_OFF:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF",
+  TRANSCODE_TUNING_NO_VIDEO_ENCODE:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE",
+  TRANSCODE_TUNING_CONTENT_UNKNOWN:
+    "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN",
+};
+
+/** A code in the viewer's language; one this client does not know as sent. */
+function codeMessage(
+  keys: Record<string, string>,
+  code: string,
+  t: Translate,
+): string {
+  return Object.hasOwn(keys, code) ? t(keys[code]) : code;
 }
 
 const FORK_DISTRIBUTIONS = new Set(["SCRYER_MANAGED", "SCRYER_FORK"]);

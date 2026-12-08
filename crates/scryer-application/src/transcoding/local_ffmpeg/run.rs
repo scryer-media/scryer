@@ -435,6 +435,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
 
     LocalPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome,
             code,
             facts: Vec::new(),

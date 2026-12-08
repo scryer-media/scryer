@@ -722,6 +722,8 @@ pub struct TranscodePassEnd {
     pub guard_stream: Option<u32>,
     /// ffmpeg's exit status, when it exited with one.
     pub exit_code: Option<i32>,
+    /// The ffmpeg command the worker reported it ran, when it reported one.
+    pub ran: Option<crate::transcoding::record::ReportedRun>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -1144,10 +1146,10 @@ impl AppUseCase {
     /// The audio languages a profile that keeps the original and preferred
     /// languages writes for a title: its original language and its
     /// preferred, optional and required languages, normalized.
-    async fn transcode_keep_languages(&self, title_id: &str) -> AppResult<Vec<String>> {
-        let Some(title) = self.services.catalog.titles.get_by_id(title_id).await? else {
-            return Ok(Vec::new());
-        };
+    async fn transcode_keep_languages(
+        &self,
+        title: &scryer_domain::Title,
+    ) -> AppResult<Vec<String>> {
         let mut keep: Vec<String> = Vec::new();
         let mut push = |language: String| {
             if !keep.contains(&language) {
@@ -1161,7 +1163,7 @@ impl AppUseCase {
             push(original);
         }
         let preferences = self
-            .resolve_audio_language_preferences_for_title(&title)
+            .resolve_audio_language_preferences_for_title(title)
             .await?;
         for language in preferences
             .preferred
@@ -1171,7 +1173,7 @@ impl AppUseCase {
             push(language);
         }
         for language in self
-            .resolve_required_audio_languages_for_title(&title)
+            .resolve_required_audio_languages_for_title(title)
             .await?
         {
             push(language);
@@ -1232,10 +1234,16 @@ impl AppUseCase {
                     format!("transcode profile {profile_id}"),
                 )
             })?;
-        let keep_languages = match profile.audio.as_ref().map(|audio| audio.languages) {
-            Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser) => {
-                self.transcode_keep_languages(&file.title_id).await?
-            }
+        // The title is read once, for its content type and the languages
+        // a profile that keeps the user's writes.
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&file.title_id)
+            .await?;
+        let keep_languages = match (keeps_user_languages(&profile), title.as_ref()) {
+            (true, Some(title)) => self.transcode_keep_languages(title).await?,
             _ => Vec::new(),
         };
         // A file made from another is planned with what its source had, so a
@@ -1245,12 +1253,13 @@ impl AppUseCase {
             .as_deref()
             .and_then(|source| source.analysis.as_ref())
             .map(|analysis| &analysis.details);
-        let plan = plan::compose_from(
+        let mut plan = plan::compose_from(
             &profile,
             &file.analysis_details,
             produced_from,
             &keep_languages,
         )?;
+        plan.content = title.as_ref().map(classify_title);
         let job = new_transcode_job(&file, &profile, plan, &origin, Utc::now());
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
@@ -1422,25 +1431,41 @@ impl AppUseCase {
         if files.is_empty() {
             return Ok(outcome);
         }
-        let keeps_user_languages = matches!(
-            profile.audio.as_ref().map(|audio| audio.languages),
-            Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser)
-        );
+        let keeps_user_languages = keeps_user_languages(profile);
+        // The files' titles in one read, for their content types and the
+        // languages a profile that keeps the user's writes.
+        let mut title_ids: Vec<String> = files.iter().map(|file| file.title_id.clone()).collect();
+        title_ids.sort_unstable();
+        title_ids.dedup();
+        let titles: HashMap<String, scryer_domain::Title> = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&title_ids)
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect();
         let mut keep_languages: HashMap<String, Vec<String>> = HashMap::new();
+        let mut content: HashMap<String, crate::transcoding::content::ContentClassification> =
+            HashMap::new();
+        for (id, title) in &titles {
+            if keeps_user_languages {
+                keep_languages.insert(id.clone(), self.transcode_keep_languages(title).await?);
+            }
+            content.insert(id.clone(), classify_title(title));
+        }
         let now = Utc::now();
         let mut jobs = Vec::with_capacity(files.len());
         for file in files {
-            let languages = if keeps_user_languages {
-                if !keep_languages.contains_key(&file.title_id) {
-                    let languages = self.transcode_keep_languages(&file.title_id).await?;
-                    keep_languages.insert(file.title_id.clone(), languages);
-                }
-                keep_languages[&file.title_id].as_slice()
-            } else {
-                &[]
-            };
+            let languages = keep_languages
+                .get(&file.title_id)
+                .map_or(&[][..], Vec::as_slice);
             match plan::compose(profile, &file.analysis_details, languages) {
-                Ok(plan) => jobs.push(new_transcode_job(file, profile, plan, &origin, now)),
+                Ok(mut plan) => {
+                    plan.content = content.get(&file.title_id).cloned();
+                    jobs.push(new_transcode_job(file, profile, plan, &origin, now));
+                }
                 Err(error) => match error.validation_reason() {
                     Some(reason) => outcome.refused.push((file.id.clone(), reason)),
                     None => return Err(error),
@@ -2518,6 +2543,30 @@ impl AppUseCase {
         }
     }
 
+    /// Keep what a worker reported running for `run` in the record of that
+    /// run: its arguments and its ffmpeg.
+    async fn record_transcode_reported(
+        &self,
+        job_id: &str,
+        run: u32,
+        reported: crate::transcoding::record::ReportedRun,
+    ) {
+        let jobs = &self.services.config.transcode_jobs;
+        let mut record = match jobs.record(job_id).await {
+            Ok(Some(record)) => record,
+            Ok(None) => return,
+            Err(error) => {
+                warn!(job_id, error = %error, "could not read a transcode run's record");
+                return;
+            }
+        };
+        if record.with_reported(run, reported)
+            && let Err(error) = jobs.set_record(job_id, &record).await
+        {
+            warn!(job_id, error = %error, "could not write what a transcode worker ran");
+        }
+    }
+
     /// The pass a worker runs for a job, from its stored check-in, with the
     /// executor's thread setting and the check-in it is given by.
     async fn transcode_pass_for(
@@ -2860,6 +2909,11 @@ impl AppUseCase {
             return Ok(TranscodeRunAnswer::Nothing);
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
+        if let Some(ran) = end.ran.clone() {
+            // Before the output is placed, so the placed file's copy of the
+            // record carries what the worker ran.
+            self.record_transcode_reported(job_id, run, ran).await;
+        }
         let detail = bounded_detail(&end.detail);
         let job = match &end.source {
             Some(used) => {
@@ -3712,6 +3766,8 @@ mod tests {
                 covers_convertible: false,
                 carry_covers: false,
                 videotoolbox_hdr: false,
+                variance_boost: false,
+                content: None,
                 stream_ids: Default::default(),
                 notices: Vec::new(),
                 duration_us: None,
@@ -4100,4 +4156,21 @@ fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> b
         .as_ref()
         .is_some_and(|choice| choice.worker_id == worker_id);
     !kept && !queue.has_proof(&(job.id.clone(), worker_id.to_string()))
+}
+
+/// Whether `profile` keeps the original and the user's audio languages, so
+/// a plan needs them for the file's title.
+fn keeps_user_languages(profile: &crate::transcode_profiles::TranscodeProfile) -> bool {
+    matches!(
+        profile.audio.as_ref().map(|audio| audio.languages),
+        Some(crate::transcode_profiles::TranscodeAudioLanguages::OriginalAndUser)
+    )
+}
+
+/// A title's content type, for the tuning table.
+fn classify_title(
+    title: &scryer_domain::Title,
+) -> crate::transcoding::content::ContentClassification {
+    use crate::transcoding::content::{ContentSignals, classify};
+    classify(ContentSignals::of(title))
 }

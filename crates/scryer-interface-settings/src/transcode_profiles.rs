@@ -412,6 +412,9 @@ pub struct TranscodeVideoInput {
     effort: Option<TranscodeEffortValue>,
     /// Defaults to a GPU when one is offered.
     hardware: Option<TranscodeHardwareValue>,
+    /// Choose encoder settings by the title's content type. Defaults to on,
+    /// except at Expert, which refuses it; Simple refuses it off.
+    by_content: Option<bool>,
     /// Expert, remote worker only.
     ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert, in Scryer only.
@@ -445,6 +448,9 @@ impl TranscodeVideoInput {
             hardware: self
                 .hardware
                 .map_or(domain::TranscodeHardware::PreferGpu, Into::into),
+            by_content: self
+                .by_content
+                .unwrap_or(level != domain::TranscodeLevel::Expert),
             ffmpeg: self.ffmpeg.map(Into::into),
             rav1e: self.rav1e.map(Into::into),
         }
@@ -553,6 +559,8 @@ pub struct TranscodeVideoPayload {
     effort: TranscodeEffortValue,
     /// Whether a GPU is used.
     hardware: TranscodeHardwareValue,
+    /// Whether encoder settings are chosen by the title's content type.
+    by_content: bool,
     /// Expert ffmpeg settings.
     ffmpeg: Option<FfmpegVideoSettings>,
     /// Expert rav1e settings.
@@ -571,6 +579,7 @@ impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
             bit_depth: value.bit_depth.into(),
             effort: value.effort.into(),
             hardware: value.hardware.into(),
+            by_content: value.by_content,
             ffmpeg: value.ffmpeg.map(Into::into),
             rav1e: value.rav1e.map(Into::into),
         }

@@ -131,6 +131,7 @@ test("a saved profile round-trips through the draft", () => {
       bitDepth: "TEN",
       effort: "NORMAL",
       hardware: "PREFER_GPU",
+      byContent: false,
       ffmpeg: null,
       rav1E: {
         speed: 6,
@@ -162,4 +163,25 @@ test("a saved profile round-trips through the draft", () => {
     lowLatency: false,
   });
   assert.equal(input.audio, null);
+});
+
+test("content tuning is always on for Simple, a choice for Intermediate and off for Expert", () => {
+  const base = emptyTranscodeProfileDraft();
+  const send = (
+    level: "SIMPLE" | "INTERMEDIATE" | "EXPERT",
+    byContent: boolean,
+  ) =>
+    (
+      transcodeProfileInput({
+        ...base,
+        name: "Ember",
+        level,
+        video: { ...base.video, byContent },
+      }).video as Record<string, unknown>
+    ).byContent;
+  assert.equal(base.video.byContent, true);
+  assert.equal(send("SIMPLE", false), true);
+  assert.equal(send("INTERMEDIATE", true), true);
+  assert.equal(send("INTERMEDIATE", false), false);
+  assert.equal(send("EXPERT", true), false);
 });

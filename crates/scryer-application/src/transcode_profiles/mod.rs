@@ -305,6 +305,10 @@ pub struct TranscodeVideo {
     pub bit_depth: TranscodeBitDepth,
     pub effort: TranscodeEffort,
     pub hardware: TranscodeHardware,
+    /// Choose encoder settings by the title's content type
+    /// ([`crate::transcoding::tuning`]). Always on at Simple, a choice at
+    /// Intermediate, and never at Expert.
+    pub by_content: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ffmpeg: Option<FfmpegVideoSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -494,6 +498,7 @@ impl TranscodeProfileDraft {
                 video.hardware != TranscodeHardware::PreferGpu,
                 "video.hardware",
             )?;
+            not_at_level(!video.by_content, "video.byContent")?;
         } else {
             not_at_level(video.quality_preset.is_some(), "video.qualityPreset")?;
             let scale = video
@@ -513,6 +518,7 @@ impl TranscodeProfileDraft {
             not_at_level(video.rav1e.is_some(), "video.rav1e")?;
             return Ok(());
         }
+        not_at_level(video.by_content, "video.byContent")?;
         match (in_scryer, &video.ffmpeg, &video.rav1e) {
             (true, Some(_), _) => Err(other_encoder("video.ffmpeg")),
             (false, _, Some(_)) => Err(other_encoder("video.rav1e")),

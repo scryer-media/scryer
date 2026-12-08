@@ -229,6 +229,7 @@ pub(crate) fn source_use(mode: TranscodeSourceMode, fallback: Option<&str>) -> T
 fn not_held(reason: &'static str, detail: String, hold: HostHold) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome: TranscodePassOutcome::NotHeld,
             code: reason.to_string(),
             facts: hold.facts.clone(),
@@ -275,6 +276,7 @@ pub(crate) fn simple_end(
 ) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome,
             code: code.to_string(),
             facts: Vec::new(),
@@ -811,6 +813,7 @@ pub async fn run_ssh_pass(
 
     SshPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome,
             code,
             facts: hold
@@ -848,6 +851,7 @@ fn host_gone(end: &RemoteFfmpegEnd) -> bool {
 pub(crate) fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome: TranscodePassOutcome::Refused,
             code: PassEnd::PassRefused.code().to_string(),
             facts: Vec::new(),
@@ -867,6 +871,7 @@ pub(crate) fn refused_end(refused: scryer_transcode_command::Refusal) -> SshPass
 pub(crate) fn cancelled_end(used: TranscodeSourceUse, detail: String) -> SshPassResult {
     SshPassResult {
         end: TranscodePassEnd {
+            ran: None,
             outcome: TranscodePassOutcome::Cancelled,
             code: PassEnd::PassCancelled.code().to_string(),
             facts: Vec::new(),

@@ -61,13 +61,7 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
                 major: release.major,
                 minor: release.minor,
             }),
-            source: match value.ffmpeg.source {
-                checkin::FfmpegSource::Bundled => FfmpegSource::Bundled,
-                checkin::FfmpegSource::Operator => FfmpegSource::Operator,
-                checkin::FfmpegSource::Path => FfmpegSource::Path,
-                checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
-                checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
-            },
+            source: ffmpeg_source(value.ffmpeg.source),
             encoders: value.ffmpeg.encoders.clone(),
             fork_level: value.ffmpeg.fork.map(|level| level.0),
         },
@@ -267,3 +261,14 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
 /// A pass as the worker runs it; the application crate owns the conversion,
 /// which an SSH host's run uses too.
 pub use scryer_application::transcoding::jobs::pass_spec::pass_spec;
+
+/// Where a worker's ffmpeg came from, as the application names it.
+pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
+    match source {
+        checkin::FfmpegSource::Bundled => FfmpegSource::Bundled,
+        checkin::FfmpegSource::Operator => FfmpegSource::Operator,
+        checkin::FfmpegSource::Path => FfmpegSource::Path,
+        checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
+        checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
+    }
+}

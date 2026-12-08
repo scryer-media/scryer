@@ -505,6 +505,15 @@ pub struct TranscodePlan {
     /// [`note_encoder`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub videotoolbox_hdr: bool,
+    /// Whether the current run's executor reads the SVT-AV1 variance boost
+    /// the tuning table may set: chosen for the run's executor by
+    /// [`note_encoder`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub variance_boost: bool,
+    /// The title's content type, read when the job was queued; `None` when
+    /// the file's title was not found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<crate::transcoding::content::ContentClassification>,
     /// The container id of each source stream the plan uses, by its index,
     /// for a source a pass addresses streams in by id (MP4/MOV, MPEG-TS);
     /// empty for others.
@@ -592,6 +601,9 @@ pub struct PassVideo {
     /// the output gains one row or column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pad_even: bool,
+    /// The settings the tuning table chose for the title's content type.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tuning: Vec<crate::transcoding::tuning::TunedSetting>,
 }
 
 /// One pass of a job, as the link sends it to a worker: one ffmpeg reading
@@ -692,6 +704,12 @@ impl TranscodePass {
             video.encoder == PlannedEncoder::HevcVideotoolbox && video.hdr.is_some()
         }) {
             used.push(fields::VIDEOTOOLBOX_HDR);
+        }
+        let tuned = self.video.iter().flat_map(|video| &video.tuning);
+        for field in tuned.filter_map(|setting| setting.pass_field()) {
+            if !used.contains(&field) {
+                used.push(field);
+            }
         }
         used
     }
@@ -881,6 +899,8 @@ pub fn compose_from(
         covers_convertible: covers.convertible && !cover_streams,
         carry_covers: false,
         videotoolbox_hdr: false,
+        variance_boost: false,
+        content: None,
         stream_ids,
         notices,
         duration_us: duration_us(source),
@@ -1075,6 +1095,7 @@ pub fn note_encoder(
     let choices = RunChoices::on(plan, check_in);
     plan.carry_covers = choices.carry_covers;
     plan.videotoolbox_hdr = choices.videotoolbox_hdr;
+    plan.variance_boost = choices.variance_boost;
     // The note a cover known only as a stream left at planning names it,
     // and stays.
     plan.notices.retain(|held| {
@@ -1862,6 +1883,9 @@ pub struct RunChoices {
     pub carry_covers: bool,
     /// hevc_videotoolbox writes the source's HDR metadata.
     pub videotoolbox_hdr: bool,
+    /// The executor reads the SVT-AV1 variance boost the tuning table may
+    /// set.
+    pub variance_boost: bool,
 }
 
 impl RunChoices {
@@ -1870,6 +1894,7 @@ impl RunChoices {
         Self {
             carry_covers: plan.carry_covers,
             videotoolbox_hdr: plan.videotoolbox_hdr,
+            variance_boost: plan.variance_boost,
         }
     }
 
@@ -1892,6 +1917,9 @@ impl RunChoices {
                 && !plan.tracks.is_empty()
                 && has(ForkLevel::COVER_ATTACHMENTS, fields::COVERS),
             videotoolbox_hdr: has(ForkLevel::VIDEOTOOLBOX_HDR, fields::VIDEOTOOLBOX_HDR),
+            // An encoder parameter, not a fix of Scryer's build: any
+            // executor that reads the field passes it to SVT-AV1.
+            variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
         }
     }
 }
@@ -1953,6 +1981,7 @@ fn resolve_with(
                 ..cap
             }),
             pad_even: video.odd_size && encoder == PlannedEncoder::X265,
+            tuning: crate::transcoding::tuning::for_pass(plan, encoder, choices).settings,
         });
     TranscodePass {
         source_format: plan.source_format,
@@ -2267,6 +2296,8 @@ mod tests {
                 covers_convertible: false,
                 carry_covers: false,
                 videotoolbox_hdr: false,
+                variance_boost: false,
+                content: None,
                 stream_ids: BTreeMap::new(),
                 notices: Vec::new(),
                 duration_us: None,
@@ -2359,6 +2390,8 @@ mod tests {
             covers_convertible: false,
             carry_covers: false,
             videotoolbox_hdr: false,
+            variance_boost: false,
+            content: None,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
@@ -3172,6 +3205,8 @@ mod tests {
             covers_convertible: false,
             carry_covers: false,
             videotoolbox_hdr: false,
+            variance_boost: false,
+            content: None,
             stream_ids: BTreeMap::new(),
             notices: Vec::new(),
             duration_us: None,
@@ -3621,6 +3656,137 @@ mod tests {
         assert!(pass.attachments && !pass.covers);
         let json = serde_json::to_string(&pass).unwrap();
         assert!(!json.contains("covers"), "{json}");
+    }
+
+    /// Every content type on every encoder, at every effort, from SDR and
+    /// PQ sources at 8 and 10 bits, gives a spec the worker accepts that
+    /// names the fields the pass sets, and carries exactly the table's
+    /// settings.
+    #[test]
+    fn every_tuned_pass_gives_a_valid_spec() {
+        use crate::transcoding::content::{ContentClassification, ContentType};
+        use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+        let mut checked = 0;
+        for content in ContentType::ALL {
+            for encoder in PlannedEncoder::ALL {
+                for effort in [
+                    TranscodeEffort::Slow,
+                    TranscodeEffort::Normal,
+                    TranscodeEffort::Fast,
+                ] {
+                    for pq in [false, true] {
+                        for depth in [8, 10] {
+                            let mut video = intermediate_video();
+                            video.format = encoder.format();
+                            video.effort = effort;
+                            let mut picture = video_stream(Some(depth));
+                            if pq {
+                                picture.metadata.hdr.pq = Some(true);
+                                picture.metadata.hdr.hdr10 = Some(true);
+                                picture.metadata.color.primaries = Some(9);
+                                picture.metadata.color.transfer = Some(16);
+                                picture.metadata.color.matrix = Some(9);
+                                picture.metadata.color.content_light =
+                                    Some(scryer_media_types::ContentLight {
+                                        max_cll: Some(1000),
+                                        max_fall: Some(400),
+                                    });
+                            } else {
+                                picture.metadata.color.transfer = Some(1);
+                            }
+                            let case =
+                                format!("{content:?} {encoder:?} {effort:?} pq={pq} {depth}");
+                            let mut plan = compose(
+                                &profile(video, crate::transcode_profiles::tests::simple_audio()),
+                                &source(vec![picture, audio_stream(None)]),
+                                &[],
+                            )
+                            .unwrap_or_else(|error| panic!("{case}: {error:?}"));
+                            plan.content = Some(ContentClassification {
+                                content_type: content,
+                                evidence: Vec::new(),
+                            });
+                            let choices = RunChoices {
+                                variance_boost: true,
+                                ..RunChoices::default()
+                            };
+                            let pass = resolve_with(&plan, Some(encoder), choices);
+                            let expected = match (encoder, content) {
+                                (PlannedEncoder::SvtAv1, ContentType::Anime) => {
+                                    vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }]
+                                }
+                                (
+                                    PlannedEncoder::X265,
+                                    ContentType::Anime | ContentType::Animation,
+                                ) => vec![TunedSetting::X265Tune {
+                                    value: X265TuneValue::Animation,
+                                }],
+                                _ => Vec::new(),
+                            };
+                            assert_eq!(
+                                pass.video.as_ref().map(|video| video.tuning.clone()),
+                                Some(expected),
+                                "{case}"
+                            );
+                            let spec = super::super::pass_spec::pass_spec(&pass);
+                            spec.validate()
+                                .unwrap_or_else(|error| panic!("{case}: {error:?}"));
+                            let mut planned = pass.fields_used();
+                            let mut named = spec.fields_used();
+                            planned.sort_unstable();
+                            named.sort_unstable();
+                            assert_eq!(planned, named, "{case}");
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 4 * 14 * 3 * 2 * 2);
+    }
+
+    /// An executor that does not read the variance boost is given the pass
+    /// without it, and the run's record names what was left out.
+    #[test]
+    fn a_tuned_setting_the_executor_does_not_read_is_left_out() {
+        use crate::transcoding::content::{ContentClassification, ContentType};
+        let mut plan = plan_with(vec![video_stream(Some(10)), audio_stream(None)]).unwrap();
+        plan.content = Some(ContentClassification {
+            content_type: ContentType::Anime,
+            evidence: Vec::new(),
+        });
+        let unread = RunChoices::default();
+        let pass = resolve_with(&plan, Some(PlannedEncoder::SvtAv1), unread);
+        assert!(pass.video.unwrap().tuning.is_empty());
+        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, unread);
+        assert!(tuning.changes.is_empty());
+        assert_eq!(
+            tuning.skipped,
+            vec!["svtav1.variance-boost-strength".to_string()]
+        );
+        // The profile's setting turned off leaves every encoder untuned.
+        if let Some(video) = plan.profile.video.as_mut() {
+            video.by_content = false;
+        }
+        let read = RunChoices {
+            variance_boost: true,
+            ..RunChoices::default()
+        };
+        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, read);
+        assert_eq!(
+            tuning.none_reason.as_deref(),
+            Some(crate::transcoding::tuning::reason::BY_CONTENT_OFF)
+        );
+        // A title not found when the job was queued is not guessed at.
+        if let Some(video) = plan.profile.video.as_mut() {
+            video.by_content = true;
+        }
+        plan.content = None;
+        let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::X265, read);
+        assert_eq!(
+            tuning.none_reason.as_deref(),
+            Some(crate::transcoding::tuning::reason::CONTENT_UNKNOWN)
+        );
     }
 }
 
