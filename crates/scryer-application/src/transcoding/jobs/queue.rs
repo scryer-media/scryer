@@ -3451,10 +3451,19 @@ impl AppUseCase {
                     )
                     .await;
             };
+            // A join this run began before a restart, and that never stored
+            // its file's digest, left at most a partial file at this path:
+            // the join's own output, removed before it is written again.
+            let output_text = output.to_string_lossy().into_owned();
+            let leftover = job.output_blake3.is_none()
+                && job.output_path.as_deref() == Some(output_text.as_str());
+            if leftover {
+                remove_scratch_file(self.transcode_scratch(), job_id, &output_text).await;
+            }
             // Recorded before the join writes it, so a cancel meanwhile
             // deletes it by this exact path.
             let mut job = job;
-            job.output_path = Some(output.to_string_lossy().into_owned());
+            job.output_path = Some(output_text);
             let request = AssemblyRequest {
                 job_id: job.id.clone(),
                 video_segments: segments,
@@ -3488,12 +3497,17 @@ impl AppUseCase {
         };
         match result {
             Ok(file) => {
-                discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
                 // Still open: the joined file is verified and placed next.
+                // Its digest is stored before any piece is deleted, so a stop
+                // between the two leaves a job with its output recorded.
                 job.output_size = Some(file.size);
                 job.output_blake3 = Some(file.blake3);
                 job.reason = None;
-                self.store_transcode_job(&mut state, job).await?;
+                self.store_transcode_job(&mut state, job.clone()).await?;
+                if !job.ledger.pieces.is_empty() {
+                    discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                    self.store_transcode_job(&mut state, job).await?;
+                }
                 drop(state);
                 info!(job_id, "assembled a transcode job");
                 self.place_transcode_job(job_id).await

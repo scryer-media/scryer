@@ -105,6 +105,10 @@ struct CountingJobs {
     inner: InMemoryTranscodeJobRepository,
     writes: AtomicUsize,
     ledger_writes: AtomicUsize,
+    /// Each job update as it was written: whether it held the joined file's
+    /// digest, how many pieces its ledger held, and whether every one of
+    /// those pieces was still on disk at that moment.
+    updates: StdMutex<Vec<(String, bool, usize, bool)>>,
 }
 
 impl CountingJobs {
@@ -130,6 +134,15 @@ impl TranscodeJobRepository for CountingJobs {
         run_record: Option<&crate::transcoding::record::TranscodeRecord>,
     ) -> AppResult<()> {
         self.wrote();
+        self.updates.lock().unwrap().push((
+            job.id.clone(),
+            job.output_blake3.is_some(),
+            job.ledger.pieces.len(),
+            job.ledger
+                .pieces
+                .iter()
+                .all(|piece| std::path::Path::new(&piece.path).exists()),
+        ));
         self.inner.update(job, run_record).await
     }
 
@@ -3840,4 +3853,196 @@ async fn a_rule_plans_with_what_the_file_was_made_from() {
     assert_eq!(added_tracks(&unknown).await, 1);
     // Its source had only the surround track: the encode added it already.
     assert_eq!(added_tracks(&encoded).await, 0);
+}
+
+/// A join that writes its output the way the real one does: only to a path
+/// that holds nothing yet.
+#[derive(Default)]
+struct CreateNewAssembler {
+    calls: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        use std::io::Write;
+        self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&request.output)
+            .map_err(|error| crate::transcoding::jobs::AssemblyFailure {
+                code: Some("TRANSCODE_JOIN_OUTPUT_UNWRITABLE".to_string()),
+                detail: error.to_string(),
+            })?;
+        file.write_all(b"synthetic joined").expect("joined");
+        Ok(crate::transcoding::jobs::AssembledFile {
+            size: 16,
+            blake3: blake3::hash(b"synthetic joined").to_hex().to_string(),
+        })
+    }
+}
+
+/// A job, its run's pieces recorded in `scratch`, that finished its pass.
+/// The pieces' paths come back with it.
+async fn job_with_pieces(f: &Fixture, scratch: &std::path::Path) -> (TranscodeJob, Vec<PathBuf>) {
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let mut paths = Vec::new();
+    for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
+        let path = scratch.join(name);
+        std::fs::write(&path, b"synthetic piece").expect("written");
+        f.app
+            .record_transcode_piece(
+                &worker,
+                &job.id,
+                TranscodePiece {
+                    run: 1,
+                    segment,
+                    path: path.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: Some(7),
+                },
+            )
+            .await
+            .expect("recorded");
+        paths.push(path);
+    }
+    (job, paths)
+}
+
+/// A restart in the middle of a join leaves a partial joined file and a job
+/// that recorded the file's path but not its digest. The join runs again
+/// over the leftover, and the job goes on to placement with its pieces.
+#[tokio::test]
+async fn a_join_cut_off_by_a_restart_runs_again_over_its_leftover() {
+    use crate::transcoding::jobs::ProofGate;
+
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let (job, pieces) = job_with_pieces(&f, scratch.path()).await;
+    let neighbour = scratch.path().join("r1-joined.mkv.unrelated");
+    std::fs::write(&neighbour, b"unrelated").expect("neighbour");
+
+    // What the stopped process left: the job assembling, with the join's
+    // output path recorded and a partial file there.
+    let output = scratch.path().join("r1-joined.mkv");
+    std::fs::write(&output, b"partial").expect("leftover");
+    let mut stopped = f.job(&job.id).await;
+    stopped.state = TranscodeJobState::Assembling;
+    stopped.worker_id = None;
+    stopped.output_path = Some(output.to_string_lossy().into_owned());
+    stopped.output_blake3 = None;
+    f.jobs.inner.update(&stopped, None).await.expect("stored");
+
+    // A new process reads the queue again and resumes the join.
+    let assembler = Arc::new(CreateNewAssembler::default());
+    let mut app = f.app.clone();
+    app.services.config.transcode_queue = Arc::default();
+    app.services.config.transcode_assembler = assembler.clone();
+    let gate = Arc::new(ProofGate::default());
+    app.hold_transcode_placements(gate.clone());
+    app.transcode_dispatch_pass().await.expect("dispatch pass");
+    tokio::time::timeout(std::time::Duration::from_secs(60), gate.entered.acquire())
+        .await
+        .expect("placement began")
+        .expect("gate open")
+        .forget();
+
+    assert_eq!(assembler.calls.load(AtomicOrdering::SeqCst), 1);
+    assert_eq!(std::fs::read(&output).expect("joined"), b"synthetic joined");
+    let joined = f.job(&job.id).await;
+    assert_eq!(joined.state, TranscodeJobState::Assembling);
+    assert_eq!(
+        joined.output_blake3.as_deref(),
+        Some(blake3::hash(b"synthetic joined").to_hex().as_str())
+    );
+    assert!(
+        joined.ledger.pieces.is_empty(),
+        "{:?}",
+        joined.ledger.pieces
+    );
+    for piece in &pieces {
+        assert!(!piece.exists(), "the joined pieces are discarded");
+    }
+    assert_eq!(std::fs::read(&neighbour).expect("kept"), b"unrelated");
+    gate.release.add_permits(1);
+}
+
+/// The joined file's digest is stored while every piece is still on disk;
+/// the pieces go only after.
+#[tokio::test]
+async fn a_joins_pieces_are_discarded_only_after_its_digest_is_stored() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_assembler = Arc::new(CreateNewAssembler::default());
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let gate = Arc::new(crate::transcoding::jobs::ProofGate::default());
+    f.app.hold_transcode_placements(gate.clone());
+    let (job, _pieces) = job_with_pieces(&f, scratch.path()).await;
+    let worker = job_worker(&f, &job).await;
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+    tokio::time::timeout(std::time::Duration::from_secs(60), gate.entered.acquire())
+        .await
+        .expect("placement began")
+        .expect("gate open")
+        .forget();
+
+    let updates: Vec<(bool, usize, bool)> = f
+        .jobs
+        .updates
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(id, ..)| *id == job.id)
+        .map(|(_, digest, pieces, on_disk)| (*digest, *pieces, *on_disk))
+        .collect();
+    let first_digest = updates
+        .iter()
+        .position(|(digest, ..)| *digest)
+        .expect("the digest is stored");
+    assert_eq!(
+        updates[first_digest],
+        (true, 2, true),
+        "the digest is stored with both pieces still on disk: {updates:?}"
+    );
+    assert!(
+        updates[..first_digest]
+            .iter()
+            .all(|(_, _, on_disk)| *on_disk),
+        "no piece goes before the digest is stored: {updates:?}"
+    );
+    assert!(
+        updates[first_digest..].contains(&(true, 0, true)),
+        "the pieces leave the ledger after: {updates:?}"
+    );
+    gate.release.add_permits(1);
+}
+
+async fn job_worker(f: &Fixture, job: &TranscodeJob) -> String {
+    f.job(&job.id)
+        .await
+        .worker_id
+        .expect("the job runs on a worker")
 }
