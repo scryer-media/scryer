@@ -238,14 +238,20 @@ pub const ORIGINAL_REMOVED: &str = "REMOVED";
 /// The part of a job Scryer runs itself that panicked or was running when
 /// Scryer stopped: [`PHASE_PASS`], [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
 pub const PHASE_FACT: &str = "phase";
-/// [`PHASE_FACT`]: a pass of Scryer's own ffmpeg.
+/// [`PHASE_FACT`]: a pass Scryer drives itself, with its own ffmpeg or on
+/// an SSH host.
 pub const PHASE_PASS: &str = "PASS";
 /// [`PHASE_FACT`]: the join of the job's pieces.
 pub const PHASE_JOIN: &str = "JOIN";
 /// [`PHASE_FACT`]: the verification and placement of the joined file.
 pub const PHASE_PLACEMENT: &str = "PLACEMENT";
-/// The signal that ended ffmpeg, by its number.
+/// The signal that ended ffmpeg, by its name without `SIG`: one of
+/// [`CRASH_SIGNALS`].
 pub const SIGNAL_FACT: &str = "signal";
+/// The signals that mean ffmpeg crashed, as opposed to being stopped: a
+/// fault, an abort or a trap. A job whose ffmpeg one of these ends fails
+/// with [`FFMPEG_CRASHED`]; any other signal is an ordinary failed pass.
+pub const CRASH_SIGNALS: &[&str] = &["SEGV", "ILL", "ABRT", "BUS", "FPE", "SYS", "TRAP"];
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[

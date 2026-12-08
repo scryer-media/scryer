@@ -558,6 +558,11 @@ struct QueueState {
     /// the point of no return: a cancel or pause does not end such a job,
     /// which ends placed or failed.
     placing: HashSet<String>,
+    /// Jobs Scryer died under while it placed them, until the check of
+    /// whether that placement landed ends them placed or failed. A clean
+    /// shutdown does not mark them, so a later start never places them in
+    /// full.
+    settling: HashSet<String>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -862,6 +867,19 @@ fn bounded_detail(detail: &str) -> Option<String> {
     Some(detail[from..].to_string())
 }
 
+/// How a joined job's placement goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PlacementMode {
+    /// Verify the joined file and place it.
+    Place,
+    /// Scryer died while it placed the file. Only the checks for a file an
+    /// earlier run already placed are made: the job ends placed when one
+    /// finds it in the library, and fails with [`refusal::DIED_WITH_SCRYER`]
+    /// otherwise. The joined file is never read as media, so a file that
+    /// took Scryer down cannot do it again.
+    SettleDead,
+}
+
 fn state_conflict(job: &TranscodeJob) -> AppError {
     AppError::validation_refused_with_facts(
         refusal::STATE_CONFLICT,
@@ -872,14 +890,17 @@ fn state_conflict(job: &TranscodeJob) -> AppError {
 
 /// The part of the job Scryer runs in its own process that the job's
 /// stored state shows under way, as [`refusal::PHASE_FACT`] names it. The
-/// write that starts each part records it: a pass of Scryer's own ffmpeg
-/// runs on [`local_ffmpeg::LOCAL_EXECUTOR_ID`], a join has its output path
-/// stored and no digest yet, and a placement follows the digest's write.
-/// Passes on SSH hosts and workers are not counted here.
+/// write that starts each part records it: a pass Scryer drives itself runs
+/// on [`local_ffmpeg::LOCAL_EXECUTOR_ID`] or on an SSH host, whose side
+/// stream Scryer reads in this process; a join has its output path stored
+/// and no digest yet; and a placement follows the digest's write. Passes on
+/// standalone workers run and are read there, and are not counted.
 pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
     match job.state {
         TranscodeJobState::Running
-            if job.worker_id.as_deref().is_some_and(local_ffmpeg::is_local) =>
+            if job.worker_id.as_deref().is_some_and(|executor| {
+                local_ffmpeg::is_local(executor) || ssh_dispatch::host_of(executor).is_some()
+            }) =>
         {
             Some(refusal::PHASE_PASS)
         }
@@ -1787,7 +1808,10 @@ impl AppUseCase {
     /// marked it. Without the mark Scryer died under that part, and the part
     /// may be what killed it: the job fails with
     /// [`refusal::DIED_WITH_SCRYER`] and nothing of it starts, so one job
-    /// cannot take Scryer down at every start.
+    /// cannot take Scryer down at every start. A placement Scryer died under
+    /// is first checked for having landed: the job stays open, is not placed
+    /// again, and ends placed when its file is found in the library and
+    /// failed otherwise (see [`PlacementMode::SettleDead`]).
     async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
         if state.loaded {
             return Ok(());
@@ -1796,6 +1820,7 @@ impl AppUseCase {
         let mut jobs = store.list_open(MAX_OPEN_JOBS).await?;
         let clean_stops = store.take_clean_stops().await?;
         let mut endings = Vec::new();
+        let mut settle = HashSet::new();
         for (index, job) in jobs.iter().enumerate() {
             if clean_stops.contains(&job.id) {
                 continue;
@@ -1803,6 +1828,11 @@ impl AppUseCase {
             let Some(phase) = in_process_phase(job) else {
                 continue;
             };
+            if phase == refusal::PHASE_PLACEMENT {
+                warn!(job_id = %job.id, "Scryer stopped while it placed this transcode; the job ends placed if its file is in the library, and failed otherwise");
+                settle.insert(job.id.clone());
+                continue;
+            }
             warn!(job_id = %job.id, phase, "Scryer stopped while it ran part of this transcode job itself; the job fails instead of starting again");
             let ending = self
                 .prepare_transcode_job_end(
@@ -1839,13 +1869,21 @@ impl AppUseCase {
                 next_end += 1;
                 continue;
             }
-            if job.state == TranscodeJobState::Assembling && assembler.available() {
+            if job.state == TranscodeJobState::Assembling
+                && assembler.available()
+                && !settle.contains(&job.id)
+            {
                 assemble.push(job.id.clone());
             }
             state.insert(job);
         }
         state.runs.extend(runs);
         state.loaded = true;
+        state.placing.extend(settle.iter().cloned());
+        state.settling.extend(settle.iter().cloned());
+        for job_id in settle {
+            self.spawn_transcode_settle(job_id);
+        }
         for (_, ending) in endings {
             self.finish_transcode_job_end(
                 state,
@@ -3896,11 +3934,27 @@ impl AppUseCase {
     /// never gets here: its next start fails the job through
     /// [`in_process_phase`].)
     fn spawn_transcode_assembly(&self, job_id: String) {
+        self.spawn_transcode_placement_task(job_id, false);
+    }
+
+    /// Settle a placement Scryer died under, in a task of its own: see
+    /// [`PlacementMode::SettleDead`].
+    fn spawn_transcode_settle(&self, job_id: String) {
+        self.spawn_transcode_placement_task(job_id, true);
+    }
+
+    fn spawn_transcode_placement_task(&self, job_id: String, settle: bool) {
         let app = self.clone();
         tokio::spawn(async move {
-            let assembled = std::panic::AssertUnwindSafe(app.assemble_transcode_job(&job_id))
-                .catch_unwind()
-                .await;
+            let work = async {
+                if settle {
+                    app.place_transcode_job(&job_id, PlacementMode::SettleDead)
+                        .await
+                } else {
+                    app.assemble_transcode_job(&job_id).await
+                }
+            };
+            let assembled = std::panic::AssertUnwindSafe(work).catch_unwind().await;
             match assembled {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => {
@@ -3921,6 +3975,7 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         state.placing.remove(job_id);
+        state.settling.remove(job_id);
         let Some(phase) = state
             .jobs
             .get(job_id)
@@ -3951,16 +4006,22 @@ impl AppUseCase {
         }
     }
 
-    /// A pass of Scryer's own ffmpeg panicked in this process: the job
-    /// fails, once, if it still runs here.
-    pub(crate) async fn local_transcode_run_panicked(&self, job_id: &str, detail: String) {
-        warn!(job_id, panic = %detail, "a transcode pass of Scryer's own ffmpeg panicked; the job fails");
+    /// A pass Scryer drives itself on `executor` (its own ffmpeg or an SSH
+    /// host) panicked in this process: the job fails, once, if it still runs
+    /// there.
+    pub(crate) async fn driven_transcode_run_panicked(
+        &self,
+        executor: &str,
+        job_id: &str,
+        detail: String,
+    ) {
+        warn!(job_id, executor, panic = %detail, "a transcode pass Scryer drives itself panicked; the job fails");
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
-        let runs_here = state
-            .jobs
-            .get(job_id)
-            .is_some_and(|job| in_process_phase(job) == Some(refusal::PHASE_PASS));
+        let runs_here = state.jobs.get(job_id).is_some_and(|job| {
+            job.worker_id.as_deref() == Some(executor)
+                && in_process_phase(job) == Some(refusal::PHASE_PASS)
+        });
         if runs_here
             && let Err(error) = self
                 .end_transcode_job(
@@ -3999,7 +4060,9 @@ impl AppUseCase {
                 let mut ids: Vec<String> = state
                     .jobs
                     .values()
-                    .filter(|job| in_process_phase(job).is_some())
+                    .filter(|job| {
+                        in_process_phase(job).is_some() && !state.settling.contains(&job.id)
+                    })
                     .map(|job| job.id.clone())
                     .collect();
                 if ids.is_empty() {
@@ -4043,7 +4106,7 @@ impl AppUseCase {
                 job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
             });
         if joined {
-            return self.place_transcode_job(job_id).await;
+            return self.place_transcode_job(job_id, PlacementMode::Place).await;
         }
         // The room this join holds in scratch until it ends.
         let mut reservation = None;
@@ -4213,7 +4276,7 @@ impl AppUseCase {
                 }
                 drop(state);
                 info!(job_id, "assembled a transcode job");
-                self.place_transcode_job(job_id).await
+                self.place_transcode_job(job_id, PlacementMode::Place).await
             }
             Err(failure) => {
                 let facts = failure
@@ -4271,13 +4334,17 @@ impl AppUseCase {
     /// Verify a joined job's file and place it in the library. The job stays
     /// open while it is placed; it ends placed, or failed with the original
     /// left as it was. A job that ended meanwhile is left as it ended.
-    async fn place_transcode_job(&self, job_id: &str) -> AppResult<()> {
+    async fn place_transcode_job(&self, job_id: &str, mode: PlacementMode) -> AppResult<()> {
         let queue = self.transcode_queue();
         let job = {
             let mut state = queue.state.lock().await;
             let Some(job) = state.jobs.get(job_id).cloned().filter(|job| {
                 job.state == TranscodeJobState::Assembling && job.output_blake3.is_some()
             }) else {
+                if mode == PlacementMode::SettleDead {
+                    state.placing.remove(job_id);
+                    state.settling.remove(job_id);
+                }
                 return Ok(());
             };
             state.placing.insert(job_id.to_string());
@@ -4307,11 +4374,35 @@ impl AppUseCase {
                 }
             }
         }
-        let result =
-            super::place::place_transcode_output(self, &super::place::PlacementRequest::of(&job))
-                .await;
+        let request = super::place::PlacementRequest::of(&job);
+        let result = match mode {
+            PlacementMode::Place => super::place::place_transcode_output(self, &request).await,
+            PlacementMode::SettleDead => {
+                // A check that could not be made counts as not found; why
+                // it could not stays in the job's detail.
+                let found = match super::place::earlier_run_placed(self, &request).await {
+                    Ok(Some(placed)) => Ok(placed),
+                    Ok(None) => Err(None),
+                    Err(failure) => Err(Some(
+                        failure
+                            .detail
+                            .unwrap_or_else(|| failure.message.to_string()),
+                    )),
+                };
+                found.map_err(|detail| super::place::PlacementFailure {
+                    code: refusal::DIED_WITH_SCRYER,
+                    facts: vec![RefusalFact::new(
+                        refusal::PHASE_FACT,
+                        refusal::PHASE_PLACEMENT,
+                    )],
+                    detail,
+                    message: "Scryer stopped while it placed this transcode, and its file was not found in the library",
+                })
+            }
+        };
         let mut state = queue.state.lock().await;
         state.placing.remove(job_id);
+        state.settling.remove(job_id);
         let Some(mut job) = state
             .jobs
             .get(job_id)

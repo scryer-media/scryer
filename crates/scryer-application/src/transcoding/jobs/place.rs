@@ -227,14 +227,44 @@ async fn unchanged_original(
     Ok(original)
 }
 
-/// Verify the job's joined output and place it. On success the output is in
-/// the library and, only when the operator chose *delete*, the original went
-/// the way a replaced file goes. On failure the original is untouched; the
-/// joined output stays in scratch for the caller to remove with the job.
-pub(crate) async fn place_transcode_output(
+/// Where a placement stands before anything is read or written for it: an
+/// earlier run already placed the file, or it is still to place.
+enum PlacementStart {
+    Placed(PlacedTranscode),
+    ToPlace(ToPlace),
+}
+
+/// What placing a transcode that is not in the library yet goes on with.
+struct ToPlace {
+    output: PathBuf,
+    output_size: u64,
+    original: TitleMediaFile,
+    title: scryer_domain::Title,
+    quality_profile: crate::QualityProfile,
+    remove: bool,
+}
+
+/// Whether an earlier run of this job already placed its file and stopped
+/// before the job was stored as placed. Only the catalog and the
+/// destination's bytes are read: no media file is parsed and nothing is
+/// copied. `Ok(None)` and every failure mean it was not found placed.
+pub(crate) async fn earlier_run_placed(
     app: &AppUseCase,
     job: &PlacementRequest,
-) -> Result<PlacedTranscode, PlacementFailure> {
+) -> Result<Option<PlacedTranscode>, PlacementFailure> {
+    Ok(match placement_start(app, job).await? {
+        PlacementStart::Placed(placed) => Some(placed),
+        PlacementStart::ToPlace(_) => None,
+    })
+}
+
+/// The checks placement makes before it reads the joined file: the output
+/// is recorded and worth placing, the original is unchanged, and the
+/// original's choice. A run that already placed the file is found here.
+async fn placement_start(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+) -> Result<PlacementStart, PlacementFailure> {
     let output = job
         .output_path
         .as_deref()
@@ -268,7 +298,7 @@ pub(crate) async fn place_transcode_output(
         // A run that replaced the original and stopped before the job was
         // stored as placed finds its own file where the original was.
         Err(failure) => match already_replaced_original(app, job).await? {
-            Some(placed) => return Ok(placed),
+            Some(placed) => return Ok(PlacementStart::Placed(placed)),
             None => return Err(failure),
         },
     };
@@ -299,8 +329,37 @@ pub(crate) async fn place_transcode_output(
     // A run that placed this file beside its original and stopped before the
     // job was stored as placed: finish it without probing or copying again.
     if !remove && let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
-        return Ok(placed);
+        return Ok(PlacementStart::Placed(placed));
     }
+    Ok(PlacementStart::ToPlace(ToPlace {
+        output,
+        output_size,
+        original,
+        title,
+        quality_profile,
+        remove,
+    }))
+}
+
+/// Verify the job's joined output and place it. On success the output is in
+/// the library and, only when the operator chose *delete*, the original went
+/// the way a replaced file goes. On failure the original is untouched; the
+/// joined output stays in scratch for the caller to remove with the job.
+pub(crate) async fn place_transcode_output(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+) -> Result<PlacedTranscode, PlacementFailure> {
+    let ToPlace {
+        output,
+        output_size,
+        original,
+        title,
+        quality_profile,
+        remove,
+    } = match placement_start(app, job).await? {
+        PlacementStart::Placed(placed) => return Ok(placed),
+        PlacementStart::ToPlace(to_place) => to_place,
+    };
 
     // The import's own checks: mediaprobe reads the file, and the gate judges
     // it for this title and quality profile exactly as an imported file.

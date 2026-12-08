@@ -487,19 +487,26 @@ impl PassProcess for Watched {
     }
 }
 
-/// The facts of a crash, when a signal or a crash status ended ffmpeg
-/// rather than an exit: the signal on Unix, and nothing more than the exit
-/// status already carried on Windows.
+/// The facts of a crash, when one of [`jobs_refusal::CRASH_SIGNALS`] or a
+/// crash status ended ffmpeg: the signal's name on Unix, and nothing more
+/// than the exit status already carried on Windows. A kill from outside is
+/// not a crash.
 fn crash_of(status: &ExitStatus) -> Option<Vec<RefusalFact>> {
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
-        status.signal().map(|signal| {
-            vec![RefusalFact::new(
-                jobs_refusal::SIGNAL_FACT,
-                signal.to_string(),
-            )]
-        })
+        let name = match status.signal()? {
+            libc::SIGSEGV => "SEGV",
+            libc::SIGILL => "ILL",
+            libc::SIGABRT => "ABRT",
+            libc::SIGBUS => "BUS",
+            libc::SIGFPE => "FPE",
+            libc::SIGSYS => "SYS",
+            libc::SIGTRAP => "TRAP",
+            _ => return None,
+        };
+        debug_assert!(jobs_refusal::CRASH_SIGNALS.contains(&name));
+        Some(vec![RefusalFact::new(jobs_refusal::SIGNAL_FACT, name)])
     }
     #[cfg(windows)]
     {

@@ -69,6 +69,9 @@ pub struct SshRuns {
     hosts: std::sync::Mutex<HashMap<String, HostState>>,
     /// A floor set in place of [`host_ops::HOST_SCRATCH_FLOOR`].
     scratch_floor: std::sync::Mutex<Option<u64>>,
+    /// Set by a test: the next run panics before it connects.
+    #[cfg(test)]
+    panic_next_run: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Default)]
@@ -104,6 +107,13 @@ impl SshRuns {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         f(hosts.entry(host_id.to_string()).or_default())
+    }
+
+    /// Make the next run panic before it connects, for tests.
+    #[cfg(test)]
+    pub(crate) fn panic_next_run(&self) {
+        self.panic_next_run
+            .store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// The free space below which a host's scratch takes no run, and a
@@ -692,8 +702,35 @@ impl AppUseCase {
         let app = self.clone();
         let host_id = host_id.to_string();
         tokio::spawn(async move {
-            app.drive_ssh_transcode_job(&host_id, start, cancelled)
-                .await;
+            use futures_util::FutureExt;
+            let job_id = start.job_id.clone();
+            // A panic anywhere in the run is caught here, as for Scryer's own
+            // ffmpeg: the job fails while it is still held as running on the
+            // host, then the host is free for the next job. Dropping the run
+            // closes its channel, which makes the host's supervisor end
+            // ffmpeg. (A build that aborts on panic fails the job at its next
+            // start instead.)
+            let driven = std::panic::AssertUnwindSafe(
+                app.drive_ssh_transcode_job(&host_id, start, cancelled),
+            )
+            .catch_unwind()
+            .await;
+            if let Err(panic) = driven {
+                let detail = crate::transcoding::jobs::panic_text(&*panic);
+                drop(panic);
+                app.driven_transcode_run_panicked(&executor_id(&host_id), &job_id, detail)
+                    .await;
+                app.transcode_queue().ssh.with(&host_id, |state| {
+                    if state
+                        .running
+                        .as_ref()
+                        .is_some_and(|(running, _)| *running == job_id)
+                    {
+                        state.running = None;
+                    }
+                });
+                app.ring_transcode_queue();
+            }
         });
     }
 
@@ -784,6 +821,15 @@ impl AppUseCase {
                 None,
             )
         };
+        #[cfg(test)]
+        if self
+            .transcode_queue()
+            .ssh
+            .panic_next_run
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            panic!("a synthetic panic in an SSH transcode run");
+        }
         let host = match self.transcode_ssh_host(host_id).await {
             Ok(host) => host,
             Err(error) => return not_held(refusal::NOT_FOUND, error.to_string()),

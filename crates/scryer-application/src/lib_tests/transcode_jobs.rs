@@ -3725,6 +3725,125 @@ mod ssh_hosts {
             assert!(!lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id));
         }
     }
+
+    #[tokio::test]
+    async fn a_panicking_ssh_run_fails_its_job_and_frees_the_host() {
+        let lab = Lab::new("panic", FINISHING).await;
+        let job = lab.job().await;
+        lab.f.app.transcode_queue().ssh.panic_next_run();
+
+        lab.f.pass().await;
+        wait_until("the panicking run to fail its job", || async {
+            lab.f.job(&job.id).await.state != TranscodeJobState::Running
+                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+        })
+        .await;
+        let failed = lab.f.job(&job.id).await;
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
+        assert_eq!(failed.reason.as_deref(), Some(refusal::RUN_PANICKED));
+        assert_eq!(
+            fact(&failed, refusal::PHASE_FACT),
+            Some(refusal::PHASE_PASS)
+        );
+        assert!(
+            failed
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains("synthetic panic")),
+            "{:?}",
+            failed.detail
+        );
+        assert_eq!(failed.run, 1, "no second run of a panicked job");
+        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
+    }
+
+    #[tokio::test]
+    async fn an_ssh_ffmpeg_killed_by_a_signal_fails_its_job_at_once() {
+        let body = "printf 'frame=1\\nout_time_us=1000000\\nprogress=continue\\n' >&2\n\
+             printf 'segment zero' > v0000.mkv\n\
+             printf 'v0000.mkv,0.0,6.0\\n' >> v.csv\n\
+             kill -ABRT $$";
+        // ABRT: the test SSH server names only some signals on the channel
+        // (OpenSSH names every one); ABRT is among them.
+        let lab = Lab::new("crash", body).await;
+        let job = lab.job().await;
+
+        lab.f.pass().await;
+        wait_until("the crashed run to fail its job", || async {
+            lab.f.job(&job.id).await.state != TranscodeJobState::Running
+                && !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+        })
+        .await;
+        let failed = lab.f.job(&job.id).await;
+        assert_eq!(
+            failed.state,
+            TranscodeJobState::Failed,
+            "{:?}",
+            failed.detail
+        );
+        assert_eq!(
+            failed.reason.as_deref(),
+            Some(refusal::FFMPEG_CRASHED),
+            "{:?} {:?}",
+            failed.failure,
+            failed.detail
+        );
+        assert_eq!(fact(&failed, refusal::SIGNAL_FACT), Some("ABRT"));
+        assert_eq!(failed.run, 1, "no second run of a crashed job");
+        assert!(lab.f.run(&failed).await.is_none(), "its run ended");
+        assert_eq!(lab.assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    }
+
+    /// Scryer died while it drove a pass on an SSH host: the next start
+    /// fails the job and starts nothing of it. After a clean shutdown the
+    /// same job is taken up again instead.
+    #[tokio::test]
+    async fn a_restart_fails_an_ssh_run_scryer_died_under_and_resumes_a_cleanly_stopped_one() {
+        for clean in [false, true] {
+            let lab = Lab::new(if clean { "stop-clean" } else { "stop-dead" }, WAITING).await;
+            let job = lab.job().await;
+            lab.f.pass().await;
+            wait_until("the first segment to be kept", || async {
+                lab.f.job(&job.id).await.ledger.pieces.len() == 1
+            })
+            .await;
+            if clean {
+                lab.f.app.stop_transcoding_for_shutdown().await;
+            }
+            // The new process probes the host before its next job; that probe
+            // runs outside any run folder, so its ffmpeg writes nothing.
+            std::fs::write(&lab.host.ffmpeg_path, "#!/bin/sh\nexit 0\n").expect("ffmpeg");
+
+            let app = restarted(&lab.f);
+            app.transcode_dispatch_pass().await.expect("dispatch pass");
+            let after = read_job(&app, &lab.f, &job.id).await;
+            if clean {
+                assert_ne!(after.state, TranscodeJobState::Failed, "{:?}", after.reason);
+                assert_ne!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+            } else {
+                assert_eq!(after.state, TranscodeJobState::Failed);
+                assert_eq!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+                assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_PASS));
+                assert_eq!(after.run, 1, "nothing of it starts again");
+            }
+
+            // The run the first process left is ended by hand here.
+            lab.f
+                .app
+                .cancel_transcode_job(&lab.f.admin, &job.id)
+                .await
+                .expect("cancelled");
+            wait_until("the first process's SSH run to end", || async {
+                !lab.f.app.transcode_queue().ssh.runs(&lab.host.id, &job.id)
+            })
+            .await;
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -4196,7 +4315,7 @@ mod local_ffmpeg {
             failed.detail
         );
         assert_eq!(failed.reason.as_deref(), Some(refusal::FFMPEG_CRASHED));
-        assert_eq!(fact(&failed, refusal::SIGNAL_FACT), Some("11"));
+        assert_eq!(fact(&failed, refusal::SIGNAL_FACT), Some("SEGV"));
         assert_eq!(failed.run, 1, "no second run of a crashed job");
         assert!(lab.f.run(&failed).await.is_none(), "its run ended");
         assert!(
@@ -4310,11 +4429,6 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
 
     let app = restarted(&f);
     app.transcode_dispatch_pass().await.expect("dispatch pass");
-    let read = |id: String| {
-        let app = app.clone();
-        let admin = f.admin.clone();
-        async move { app.transcode_job(&admin, &id).await.expect("read") }
-    };
 
     let failed = read_job(&app, &f, &local.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);

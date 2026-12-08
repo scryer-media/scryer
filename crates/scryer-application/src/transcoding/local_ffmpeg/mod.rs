@@ -537,7 +537,8 @@ impl AppUseCase {
             if let Err(panic) = driven {
                 let detail = crate::transcoding::jobs::panic_text(&*panic);
                 drop(panic);
-                app.local_transcode_run_panicked(&job_id, detail).await;
+                app.driven_transcode_run_panicked(LOCAL_EXECUTOR_ID, &job_id, detail)
+                    .await;
                 app.transcode_queue().local.with(|state| {
                     if state
                         .running
