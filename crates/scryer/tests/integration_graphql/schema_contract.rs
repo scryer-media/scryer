@@ -1867,9 +1867,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TrackedRulePackTagFilterInput, and a remembered catalog sort adds
     // UiCatalogSortInput and UiCatalogSortPayload: public types 1119->1122,
     // OBJECT 608->609, INPUT_OBJECT 268->270.
+    // Countdowns drawn into Scryer's stored images take
+    // TitlePosterCountdownPayload away again.
     for name in [
         "PosterItemBadgeCounts",
-        "TitlePosterCountdownPayload",
         "PosterItemKind",
         "TrackedRulePackTagFilterInput",
         "UiCatalogSortInput",
@@ -1966,9 +1967,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 1283, and the transcode record adds nine objects and nine enums
     // (listed with the OBJECT and ENUM counts below): 1283 + 18 = 1301.
     // A tuning skip with its reason adds TranscodeRecordTuningSkip: 1302.
+    // Countdowns drawn into Scryer's stored images remove
+    // TitlePosterCountdownPayload: 1301.
+    assert!(!public_type_names.contains(&"TitlePosterCountdownPayload"));
     assert_eq!(
         public_types.len(),
-        1302,
+        1301,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2071,7 +2075,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert!(query_field_names.contains(&"transcodeJobRecord"));
     assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
-    assert_eq!(kind_count("OBJECT"), 682);
+    // TitlePosterCountdownPayload goes: 682->681.
+    assert_eq!(kind_count("OBJECT"), 681);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

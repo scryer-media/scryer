@@ -81,7 +81,6 @@ mod metrics_setup;
 mod middleware;
 mod nab_api;
 mod oauth_routes;
-mod poster_countdown_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
@@ -2841,10 +2840,6 @@ async fn bootstrap_application(
             }),
         )
         .route(
-            poster_countdown_routes::COUNTDOWN_LAYER_PATH,
-            get(poster_countdown_routes::countdown_layer_handler).with_state(app_use_case.clone()),
-        )
-        .route(
             "/backups/{filename}/download",
             get(download_backup_handler).with_state(backup_route_state),
         )
@@ -2923,37 +2918,10 @@ struct MediaImageRouteState {
 
 async fn media_image_route_handler(
     State(state): State<MediaImageRouteState>,
-    query: Query<std::collections::HashMap<String, String>>,
     headers: HeaderMap,
     path: AxumPath<(String, String)>,
 ) -> Response {
     let AxumPath((token, variant)) = &path;
-    // A dated poster is asked for with `countdown`; the value only tells
-    // one day's image from the next, the server decides what is drawn.
-    if query.contains_key(poster_countdown_routes::COUNTDOWN_QUERY) {
-        match state
-            .app
-            .poster_overlay_dated_image_for_media_token(token, variant, |etag| {
-                title_image_not_modified(etag, None, &headers)
-            })
-            .await
-        {
-            Ok(PosterOverlayImageRead::Answered(response)) => return response,
-            Ok(PosterOverlayImageRead::Image(image)) => {
-                return title_image_response(
-                    image.bytes,
-                    image.content_type,
-                    &image.etag,
-                    None,
-                    &headers,
-                );
-            }
-            Ok(PosterOverlayImageRead::Original) => {}
-            Err(error) => {
-                tracing::warn!(error = %error, "failed to draw a dated poster; serving it undated");
-            }
-        }
-    }
     // Overlays change when media does, so unlike proxied originals they are
     // revalidated on every load: an unchanged poster costs a 304, answered
     // from its ETag without reading the image.
@@ -3086,36 +3054,6 @@ async fn title_image_route_handler(
     path: AxumPath<(String, String, String)>,
 ) -> Response {
     let AxumPath((title_id, kind, variant)) = &path;
-    if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster)
-        && query.contains_key(poster_countdown_routes::COUNTDOWN_QUERY)
-    {
-        match state
-            .app
-            .poster_overlay_dated_image(title_id, variant, |etag| {
-                title_image_not_modified(etag, None, &headers)
-            })
-            .await
-        {
-            Ok(PosterOverlayImageRead::Answered(response)) => return response,
-            Ok(PosterOverlayImageRead::Image(image)) => {
-                return title_image_response(
-                    image.bytes,
-                    image.content_type,
-                    &image.etag,
-                    None,
-                    &headers,
-                );
-            }
-            Ok(PosterOverlayImageRead::Original) => {}
-            Err(error) => {
-                tracing::warn!(
-                    error = %error,
-                    title_id = %title_id,
-                    "failed to draw a dated poster; serving it undated"
-                );
-            }
-        }
-    }
     if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
         let version = query.get("v").map(String::as_str);
         // A revalidation of the current overlay is answered from its ETag,
@@ -5710,6 +5648,47 @@ mod tests {
                 "public, max-age=0, must-revalidate"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn title_image_route_ignores_a_countdown_parameter() {
+        let repo: Arc<dyn TitleImageRepository> = Arc::new(MockTitleImageRepository {
+            blob: Some(TitleImageBlob {
+                content_type: "image/avif".to_string(),
+                etag: "blake3:abc123def4567890abc123def4567890".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            }),
+        });
+        let app = Router::new().route(
+            "/images/titles/{title_id}/{kind}/{variant}",
+            get(title_image_handler).with_state(repo),
+        );
+
+        let mut answers = Vec::new();
+        for uri in [
+            "/images/titles/title-1/poster/w500?v=abc123def4567890",
+            "/images/titles/title-1/poster/w500?v=abc123def4567890&countdown=2031-01-01",
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .body(Body::empty())
+                        .expect("request"),
+                )
+                .await
+                .expect("response");
+            let status = response.status();
+            let headers = response.headers().clone();
+            let body = to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("read title image response");
+            answers.push((status, headers, body));
+        }
+        assert_eq!(answers[0].0, StatusCode::OK);
+        assert_eq!(answers[0].2.as_ref(), &[1, 2, 3, 4]);
+        assert_eq!(answers[0], answers[1], "the stored image, as without it");
     }
 
     #[tokio::test]
