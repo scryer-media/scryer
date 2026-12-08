@@ -41586,6 +41586,62 @@ type TranscodeRecordChoices {
 	What the output will not carry from the source.
 	"""
 	notices: [TranscodeJobNotice!]!
+	"""
+	The title's content type; null when its title was not found.
+	"""
+	content: TranscodeRecordContent
+	"""
+	The encoder settings chosen for the content type.
+	"""
+	tuning: [TranscodeRecordTuningChange!]!
+	"""
+	The code saying why no setting was chosen for the content type, as
+	`TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
+	run starts.
+	"""
+	tuningNone: String
+	"""
+	Settings chosen for the content type but left out because the
+	executor does not read them, by name.
+	"""
+	tuningSkipped: [String!]!
+}
+
+"""
+The title's content type, read when the transcode was queued.
+"""
+type TranscodeRecordContent {
+	"""
+	The content type.
+	"""
+	contentType: TranscodeRecordContentType!
+	"""
+	The codes of what decided it, as `TRANSCODE_CONTENT_FACET_ANIME`.
+	"""
+	evidence: [String!]!
+}
+
+"""
+The kind of picture a title was classified as, for choosing encoder
+settings.
+"""
+enum TranscodeRecordContentType {
+	"""
+	Japanese-style 2D animation.
+	"""
+	ANIME
+	"""
+	Other animation, mostly 3D rendered.
+	"""
+	ANIMATION
+	"""
+	Live action with fast motion.
+	"""
+	ACTION
+	"""
+	Everything else.
+	"""
+	STANDARD
 }
 
 """
@@ -41677,6 +41733,10 @@ type TranscodeRecordInput {
 	The command builder's code when it refused the pass.
 	"""
 	refused: String
+	"""
+	The worker left out or shortened arguments past the link's bounds.
+	"""
+	cut: Boolean!
 	"""
 	The pass the executor was sent, as JSON.
 	"""
@@ -41831,6 +41891,28 @@ type TranscodeRecordTool {
 	The fix level of a scryer-ffmpeg build.
 	"""
 	forkLevel: Int
+}
+
+"""
+An encoder setting chosen for the title's content type.
+"""
+type TranscodeRecordTuningChange {
+	"""
+	The setting's stable name, as `x265.tune`.
+	"""
+	setting: String!
+	"""
+	Its value before; null when the pass left it to the encoder.
+	"""
+	before: String
+	"""
+	Its value as the encoder spells it.
+	"""
+	after: String!
+	"""
+	The version of the table the change came from.
+	"""
+	tableVersion: Int!
 }
 
 """
@@ -42215,6 +42297,11 @@ input TranscodeVideoInput {
 	"""
 	hardware: TranscodeHardwareValue
 	"""
+	Choose encoder settings by the title's content type. Defaults to on,
+	except at Expert, which refuses it; Simple refuses it off.
+	"""
+	byContent: Boolean
+	"""
 	Expert, remote worker only.
 	"""
 	ffmpeg: FfmpegVideoSettingsInput
@@ -42260,6 +42347,10 @@ type TranscodeVideoPayload {
 	Whether a GPU is used.
 	"""
 	hardware: TranscodeHardwareValue!
+	"""
+	Whether encoder settings are chosen by the title's content type.
+	"""
+	byContent: Boolean!
 	"""
 	Expert ffmpeg settings.
 	"""
