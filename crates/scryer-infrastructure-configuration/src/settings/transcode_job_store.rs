@@ -4,9 +4,9 @@ use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
-    TranscodeOpenChoice, facts_from_stored, facts_to_stored, not_found,
+    TranscodeOpenChoice, facts_from_stored, facts_to_stored, not_found, run_record_matches,
 };
-use scryer_application::transcoding::record::{RunArguments, TranscodeRecord};
+use scryer_application::transcoding::record::{RunArguments, RunReport, TranscodeRecord};
 use scryer_application::{AppResult, JobTriggerSource};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
@@ -130,6 +130,17 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}
      WHERE id = {}";
 
+/// [`UPDATE_TEMPLATE`] for a run that starts: the run's record is written
+/// with the job, and what an earlier run kept beside its record is dropped.
+const UPDATE_WITH_RECORD_TEMPLATE: &str = "UPDATE transcode_jobs SET
+     title_id = {}, episode_id = {}, profile_id = {}, profile_revision = {}, executor = {},
+     state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
+     plan_json = {}, ledger_json = {}, source_path = {}, source_size = {}, output_path = {},
+     output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
+     failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {},
+     record_json = {}, record_arguments_json = NULL, record_report_json = NULL
+     WHERE id = {}";
+
 #[async_trait]
 impl TranscodeJobRepository for TranscodeJobStore {
     async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
@@ -164,16 +175,24 @@ impl TranscodeJobRepository for TranscodeJobStore {
         .await
     }
 
-    async fn update(&self, job: &TranscodeJob) -> AppResult<()> {
+    async fn update(
+        &self,
+        job: &TranscodeJob,
+        run_record: Option<&TranscodeRecord>,
+    ) -> AppResult<()> {
         let mut args = mutable_args(job)?;
+        let template = match run_record {
+            Some(record) => {
+                run_record_matches(job, record)?;
+                args.push(SqlArg::Text(json(record, "a transcode record")?));
+                UPDATE_WITH_RECORD_TEMPLATE
+            }
+            None => UPDATE_TEMPLATE,
+        };
         args.push(SqlArg::Text(job.id.clone()));
-        let rows = SqlRuntime::execute_write(
-            &self.datastore,
-            "update_transcode_job",
-            UPDATE_TEMPLATE,
-            args,
-        )
-        .await?;
+        let rows =
+            SqlRuntime::execute_write(&self.datastore, "update_transcode_job", template, args)
+                .await?;
         if rows == 0 {
             return Err(not_found(&job.id));
         }
@@ -409,22 +428,6 @@ impl TranscodeJobRepository for TranscodeJobStore {
         }
     }
 
-    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<bool> {
-        let rows = SqlRuntime::execute_write(
-            &self.datastore,
-            "set_transcode_job_record",
-            "UPDATE transcode_jobs SET record_json = {}, record_arguments_json = NULL
-             WHERE id = {} AND run = {}",
-            vec![
-                SqlArg::Text(json(record, "a transcode record")?),
-                SqlArg::Text(id.to_string()),
-                SqlArg::I64(i64::from(record.run)),
-            ],
-        )
-        .await?;
-        Ok(rows > 0)
-    }
-
     async fn set_record_arguments(&self, id: &str, arguments: &RunArguments) -> AppResult<bool> {
         let rows = SqlRuntime::execute_write(
             &self.datastore,
@@ -441,22 +444,27 @@ impl TranscodeJobRepository for TranscodeJobStore {
         Ok(rows > 0)
     }
 
-    async fn clear_record(&self, id: &str) -> AppResult<()> {
-        SqlRuntime::execute_write(
+    async fn set_record_report(&self, id: &str, report: &RunReport) -> AppResult<bool> {
+        let rows = SqlRuntime::execute_write(
             &self.datastore,
-            "clear_transcode_job_record",
-            "UPDATE transcode_jobs SET record_json = NULL, record_arguments_json = NULL
-             WHERE id = {} AND (record_json IS NOT NULL OR record_arguments_json IS NOT NULL)",
-            vec![SqlArg::Text(id.to_string())],
+            "set_transcode_job_record_report",
+            "UPDATE transcode_jobs SET record_report_json = {}
+             WHERE id = {} AND run = {} AND record_json IS NOT NULL",
+            vec![
+                SqlArg::Text(json(report, "a transcode worker's report")?),
+                SqlArg::Text(id.to_string()),
+                SqlArg::I64(i64::from(report.run)),
+            ],
         )
         .await?;
-        Ok(())
+        Ok(rows > 0)
     }
 
     async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>> {
         let Some(row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT state, record_json, record_arguments_json FROM transcode_jobs WHERE id = {}",
+            "SELECT state, record_json, record_arguments_json, record_report_json
+             FROM transcode_jobs WHERE id = {}",
             &[SqlArg::Text(id.to_string())],
         )
         .await?
@@ -466,20 +474,32 @@ impl TranscodeJobRepository for TranscodeJobStore {
         let Some(stored) = row.opt_text("record_json")? else {
             return Ok(None);
         };
-        let mut record: TranscodeRecord = serde_json::from_str(&stored)
+        let record: TranscodeRecord = serde_json::from_str(&stored)
             .map_err(|error| repo_err(format!("could not decode a transcode record: {error}")))?;
-        if let Some(kept) = row.opt_text("record_arguments_json")? {
-            let arguments: RunArguments = serde_json::from_str(&kept).map_err(|error| {
-                repo_err(format!(
-                    "could not decode a transcode run's arguments: {error}"
-                ))
-            })?;
-            record.with_run_arguments(arguments);
-        }
+        let arguments = row
+            .opt_text("record_arguments_json")?
+            .map(|kept| {
+                serde_json::from_str::<RunArguments>(&kept).map_err(|error| {
+                    repo_err(format!(
+                        "could not decode a transcode run's arguments: {error}"
+                    ))
+                })
+            })
+            .transpose()?;
+        let report = row
+            .opt_text("record_report_json")?
+            .map(|kept| {
+                serde_json::from_str::<RunReport>(&kept).map_err(|error| {
+                    repo_err(format!(
+                        "could not decode a transcode worker's report: {error}"
+                    ))
+                })
+            })
+            .transpose()?;
         // A run of a job that has ended will not report any more.
         let ended = TranscodeJobState::from_stored(&row.text("state")?)
             .is_some_and(|state| !state.is_open());
-        Ok(Some(if ended { record.ended() } else { record }))
+        Ok(Some(record.merged(arguments, report, ended)))
     }
 }
 

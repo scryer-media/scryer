@@ -1027,6 +1027,10 @@ ALTER TABLE transcode_jobs ADD COLUMN record_json text;
 -- the record so the run writes them in one statement. Cleared whenever a
 -- run's record is written.
 ALTER TABLE transcode_jobs ADD COLUMN record_arguments_json text;
+-- What a worker reported running, with the run it reported for, kept apart
+-- from the record so the report is one statement. Cleared whenever a run's
+-- record is written, and read into the record only when its run matches.
+ALTER TABLE transcode_jobs ADD COLUMN record_report_json text;
 
 -- section: media_file_source_transcode_records
 

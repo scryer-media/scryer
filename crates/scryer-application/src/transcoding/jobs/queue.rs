@@ -1628,10 +1628,25 @@ impl AppUseCase {
     async fn store_transcode_job(
         &self,
         state: &mut QueueState,
+        job: TranscodeJob,
+    ) -> AppResult<()> {
+        self.store_transcode_job_with_record(state, job, None).await
+    }
+
+    /// [`Self::store_transcode_job`] for a run that starts: the run's record
+    /// is written in the same statement as the job.
+    async fn store_transcode_job_with_record(
+        &self,
+        state: &mut QueueState,
         mut job: TranscodeJob,
+        run_record: Option<&TranscodeRecord>,
     ) -> AppResult<()> {
         job.updated_at = Utc::now();
-        self.services.config.transcode_jobs.update(&job).await?;
+        self.services
+            .config
+            .transcode_jobs
+            .update(&job, run_record)
+            .await?;
         if job.state.is_open() {
             state.put(job);
         } else {
@@ -2401,8 +2416,8 @@ impl AppUseCase {
             &start.pass,
             view.worker.check_in.as_ref(),
         );
-        self.store_transcode_job(state, job).await?;
-        self.write_transcode_run_record(&job_id, &record).await;
+        self.store_transcode_job_with_record(state, job, Some(&record))
+            .await?;
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
         self.set_transcode_run_status(state, &job_id, JobRunStatus::Running)
@@ -2446,30 +2461,6 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Write the record of the run the job's stored row is on, once that
-    /// row is written. A record that cannot be written is logged and the
-    /// earlier run's record dropped, so it is not taken for this run's; the
-    /// run goes ahead. A run already superseded writes nothing.
-    async fn write_transcode_run_record(&self, job_id: &str, record: &TranscodeRecord) {
-        let jobs = &self.services.config.transcode_jobs;
-        match jobs.set_record(job_id, record).await {
-            Ok(true) => {}
-            Ok(false) => {
-                debug!(
-                    job_id,
-                    run = record.run,
-                    "a later transcode run superseded this run's record"
-                );
-            }
-            Err(error) => {
-                warn!(job_id, run = record.run, error = %error, "could not write a transcode run's record");
-                if let Err(error) = jobs.clear_record(job_id).await {
-                    warn!(job_id, error = %error, "could not drop an earlier transcode run's record");
-                }
-            }
-        }
-    }
-
     /// Keep the arguments a run Scryer drives built, in the record of that
     /// run: one write, kept only while the job is still on that run.
     pub(crate) async fn record_transcode_arguments(
@@ -2499,27 +2490,23 @@ impl AppUseCase {
         }
     }
 
-    /// Keep what a worker reported running for `run` in the record of that
-    /// run: its arguments and its ffmpeg.
+    /// Keep what a worker reported running for `run` beside the record of
+    /// that run: its arguments and its ffmpeg. One write, kept only while
+    /// the job is still on that run.
     async fn record_transcode_reported(
         &self,
         job_id: &str,
         run: u32,
         reported: crate::transcoding::record::ReportedRun,
     ) {
-        let jobs = &self.services.config.transcode_jobs;
-        let mut record = match jobs.record(job_id).await {
-            Ok(Some(record)) => record,
-            Ok(None) => return,
-            Err(error) => {
-                warn!(job_id, error = %error, "could not read a transcode run's record");
-                return;
-            }
-        };
-        if !record.with_reported(run, reported) {
-            return;
-        }
-        match jobs.set_record(job_id, &record).await {
+        let report = crate::transcoding::record::RunReport { run, reported };
+        match self
+            .services
+            .config
+            .transcode_jobs
+            .set_record_report(job_id, &report)
+            .await
+        {
             Ok(true) => {}
             Ok(false) => {
                 debug!(
@@ -2528,7 +2515,7 @@ impl AppUseCase {
                 );
             }
             Err(error) => {
-                warn!(job_id, error = %error, "could not write what a transcode worker ran");
+                warn!(job_id, run, error = %error, "could not write what a transcode worker ran");
             }
         }
     }
@@ -2634,8 +2621,8 @@ impl AppUseCase {
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         let record = transcode_run_record(&job, worker_id, &pass, Some(&check_in));
-        self.store_transcode_job(state, job).await?;
-        self.write_transcode_run_record(job_id, &record).await;
+        self.store_transcode_job_with_record(state, job, Some(&record))
+            .await?;
         state.marks.remove(job_id);
         Ok(TranscodeRunAnswer::Start {
             job_id: job_id.to_string(),

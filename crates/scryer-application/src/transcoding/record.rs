@@ -265,7 +265,7 @@ impl ToolIdentity {
 }
 
 /// The ffmpeg a worker reported running a pass with.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportedFfmpeg {
     /// ffmpeg's version line.
     pub version: Option<String>,
@@ -277,7 +277,7 @@ pub struct ReportedFfmpeg {
 
 /// The ffmpeg command a worker reported it ran for a pass, already scrubbed
 /// of its own paths and bounded by the link.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportedRun {
     /// The arguments after the program.
     pub arguments: Vec<String>,
@@ -300,6 +300,16 @@ impl ReportedRun {
             ffmpeg,
         }
     }
+}
+
+/// What a worker reported running for one of a job's runs. Stored apart
+/// from the record, so the report is one write
+/// ([`TranscodeRecord::with_reported`] when read).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunReport {
+    /// The job's run the worker reported for.
+    pub run: u32,
+    pub reported: ReportedRun,
 }
 
 /// The arguments a run Scryer drives started ffmpeg with, kept within the
@@ -518,6 +528,24 @@ impl TranscodeRecord {
             input.origin = ArgumentsOrigin::NotReported;
         }
         self
+    }
+
+    /// The record as read: with the arguments and the report kept beside
+    /// it, each only when it is for this record's run, and [`Self::ended`]
+    /// when the job has ended.
+    pub fn merged(
+        mut self,
+        arguments: Option<RunArguments>,
+        report: Option<RunReport>,
+        job_ended: bool,
+    ) -> Self {
+        if let Some(arguments) = arguments {
+            self.with_run_arguments(arguments);
+        }
+        if let Some(report) = report {
+            self.with_reported(report.run, report.reported);
+        }
+        if job_ended { self.ended() } else { self }
     }
 
     /// Keep the arguments a run Scryer drove was started with. Only the

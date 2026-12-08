@@ -124,9 +124,13 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.insert_if_none_open(job).await
     }
 
-    async fn update(&self, job: &TranscodeJob) -> AppResult<()> {
+    async fn update(
+        &self,
+        job: &TranscodeJob,
+        run_record: Option<&crate::transcoding::record::TranscodeRecord>,
+    ) -> AppResult<()> {
         self.wrote();
-        self.inner.update(job).await
+        self.inner.update(job, run_record).await
     }
 
     async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
@@ -178,15 +182,6 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.delete_ended_before(before).await
     }
 
-    async fn set_record(
-        &self,
-        id: &str,
-        record: &crate::transcoding::record::TranscodeRecord,
-    ) -> AppResult<bool> {
-        self.wrote();
-        self.inner.set_record(id, record).await
-    }
-
     async fn set_record_arguments(
         &self,
         id: &str,
@@ -196,9 +191,13 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.set_record_arguments(id, arguments).await
     }
 
-    async fn clear_record(&self, id: &str) -> AppResult<()> {
+    async fn set_record_report(
+        &self,
+        id: &str,
+        report: &crate::transcoding::record::RunReport,
+    ) -> AppResult<bool> {
         self.wrote();
-        self.inner.clear_record(id).await
+        self.inner.set_record_report(id, report).await
     }
 
     async fn record(

@@ -187,7 +187,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
     record.input = Some(crate::transcoding::record::EncoderInput::awaiting_report(
         &pass,
     ));
-    assert!(jobs.set_record(&job.id, &record).await.expect("record"));
+    jobs.update(&job, Some(&record)).await.expect("record");
 }
 
 async fn placed_record(
