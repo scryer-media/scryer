@@ -939,6 +939,23 @@ async fn job(ctx: &TestContext, admin: &scryer_domain::User, id: &str) -> Transc
     ctx.app.transcode_job(admin, id).await.expect("job read")
 }
 
+/// Wait until job `id`'s pieces are joined (the join's size and hash are
+/// recorded on the job) and the job has ended, so its placement no longer
+/// runs beside the test's next steps. The job as it ended.
+async fn joined_and_ended(
+    ctx: &TestContext,
+    admin: &scryer_domain::User,
+    id: &str,
+    what: &str,
+) -> TranscodeJob {
+    wait_until(what, || async move {
+        let job = job(ctx, admin, id).await;
+        job.output_blake3.is_some() && !job.state.is_open()
+    })
+    .await;
+    job(ctx, admin, id).await
+}
+
 /// Upload all of `bytes` to `target` in blocks of `block`, then finish it;
 /// the finish's answer.
 async fn upload(
@@ -1283,17 +1300,10 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     assert_eq!(control.next().await, Push::Cancel { job: job_a.clone() });
 
     // The pieces are joined into one file in scratch, and the pieces go.
-    wait_until("job A is assembled", || {
-        let ctx = &ctx;
-        let admin = &admin;
-        let job_a = &job_a;
-        async move { job(ctx, admin, job_a).await.state == TranscodeJobState::Assembled }
-    })
-    .await;
-    let assembled = job(&ctx, &admin, &job_a).await;
-    let output = PathBuf::from(assembled.output_path.as_deref().expect("output recorded"));
+    let assembled = joined_and_ended(&ctx, &admin, &job_a, "job A is joined and has ended").await;
+    let (copy, output) = ctx.transcode_joined_copy(&job_a);
     assert_eq!(output, pieces_a.join("r1-joined.mkv"));
-    let joined = std::fs::read(&output).expect("joined file");
+    let joined = std::fs::read(&copy).expect("joined file");
     assert_eq!(assembled.output_size, Some(joined.len() as u64));
     // The hash itself is checked against the bytes in the assembler's own
     // tests.
@@ -1432,14 +1442,7 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     .await;
     assert_eq!(done.status, 204, "{:?}", done.reason());
     assert_eq!(control.next().await, Push::Cancel { job: job_c.clone() });
-    wait_until("job C is assembled", || {
-        let ctx = &ctx;
-        let admin = &admin;
-        let job_c = &job_c;
-        async move { job(ctx, admin, job_c).await.state == TranscodeJobState::Assembled }
-    })
-    .await;
-    let assembled = job(&ctx, &admin, &job_c).await;
+    let assembled = joined_and_ended(&ctx, &admin, &job_c, "job C is joined and has ended").await;
     assert_eq!(assembled.ledger.sources.len(), 1);
     assert_eq!(
         assembled.ledger.sources[0].used.mode,
@@ -1795,16 +1798,9 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
         }
     );
 
-    wait_until("the job is assembled", || {
-        let ctx = &ctx;
-        let admin = &admin;
-        let job_id = &job_id;
-        async move { job(ctx, admin, job_id).await.state == TranscodeJobState::Assembled }
-    })
-    .await;
-    let assembled = job(&ctx, &admin, &job_id).await;
-    let output = PathBuf::from(assembled.output_path.as_deref().expect("output recorded"));
-    let details = scryer_application::probe_media_file(&output).expect("the joined file reads");
+    joined_and_ended(&ctx, &admin, &job_id, "the job is joined and has ended").await;
+    let (copy, _) = ctx.transcode_joined_copy(&job_id);
+    let details = scryer_application::probe_media_file(&copy).expect("the joined file reads");
     assert_eq!(details.attachments.len(), 1, "{:?}", details.attachments);
     assert_eq!(
         details.attachments[0].name.as_deref(),
