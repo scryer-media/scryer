@@ -1740,33 +1740,30 @@ impl AppUseCase {
 
     /// Read the open jobs once. A job that has started takes back the run
     /// that showed it before the restart; a job that has not has none, and
-    /// nothing is written for it.
+    /// nothing is written for it. Every read and write comes first and the
+    /// queue is filled only once they all landed, so a load that fails
+    /// leaves nothing behind and the next one starts clean.
     async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
         if state.loaded {
             return Ok(());
         }
-        let jobs = self
+        let mut jobs = self
             .services
             .config
             .transcode_jobs
             .list_open(MAX_OPEN_JOBS)
             .await?;
         let assembler = self.services.config.transcode_assembler.clone();
-        let mut assemble = Vec::new();
-        // The job each stored run id shows.
-        let mut started: HashMap<String, String> = HashMap::new();
+        let assemble: Vec<String> = jobs
+            .iter()
+            .filter(|job| job.state == TranscodeJobState::Assembling && assembler.available())
+            .map(|job| job.id.clone())
+            .collect();
+        let runs = self.take_back_transcode_runs(&mut jobs).await?;
         for job in jobs {
-            if job.state == TranscodeJobState::Assembling && assembler.available() {
-                assemble.push(job.id.clone());
-            }
-            if let Some(run_id) = &job.job_run_id {
-                started.insert(run_id.clone(), job.id.clone());
-            }
             state.insert(job);
         }
-        if !started.is_empty() {
-            self.take_back_transcode_runs(state, started).await?;
-        }
+        state.runs.extend(runs);
         state.loaded = true;
         for job_id in assemble {
             self.spawn_transcode_assembly(job_id);
@@ -1777,13 +1774,24 @@ impl AppUseCase {
     /// Take back the runs of started jobs, in one read of the active runs.
     /// A started job whose run is no longer active (a restart that could not
     /// spare it ended it) gets a new one, as its first start gave it one:
-    /// every run in one write, and every new run id in one more.
+    /// every new run id in one write, and every run in one more once that
+    /// write has landed. A run is taken charge of only after every write, so
+    /// a failure drops no handle of a run that is still going.
     async fn take_back_transcode_runs(
         &self,
-        state: &mut QueueState,
-        mut started: HashMap<String, String>,
-    ) -> AppResult<()> {
+        jobs: &mut [TranscodeJob],
+    ) -> AppResult<HashMap<String, JobRunHandle>> {
+        // The job each stored run id shows.
+        let mut started: HashMap<String, String> = jobs
+            .iter()
+            .filter_map(|job| Some((job.job_run_id.clone()?, job.id.clone())))
+            .collect();
+        let mut runs = HashMap::new();
+        if started.is_empty() {
+            return Ok(runs);
+        }
         let active = self.services.events.job_runs.list_active_job_runs().await?;
+        let mut kept = Vec::new();
         for mut record in active {
             if record.job_key != JobKey::Transcode {
                 continue;
@@ -1792,49 +1800,46 @@ impl AppUseCase {
                 continue;
             };
             record.activity.transcode_job_id = Some(job_id.clone());
+            kept.push((job_id, record));
+        }
+        let lost: HashSet<String> = started.into_values().collect();
+        let mut renewed = Vec::new();
+        let mut renewed_jobs = Vec::new();
+        if !lost.is_empty() {
+            let mut run_ids = Vec::with_capacity(lost.len());
+            for job in jobs.iter_mut().filter(|job| lost.contains(&job.id)) {
+                let run_id = scryer_domain::Id::new().0;
+                job.job_run_id = Some(run_id.clone());
+                run_ids.push((job.id.clone(), run_id.clone()));
+                renewed_jobs.push(job.id.clone());
+                renewed.push(self.transcode_run_registration(job).run_id(run_id));
+            }
+            self.services
+                .config
+                .transcode_jobs
+                .set_job_run_ids(&run_ids)
+                .await?;
+        }
+        for (job_id, record) in kept {
             let controls =
                 AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
                     .pause_hooks(Arc::new(TranscodeJobControl {
                         app: self.clone(),
                         job_id: job_id.clone(),
                     }));
-            let handle = self.attach_job_run(record, controls, false).await;
-            state.runs.insert(job_id, handle);
+            runs.insert(job_id, self.attach_job_run(record, controls, false).await);
         }
-        let lost: Vec<String> = started
-            .into_values()
-            .filter(|job_id| state.jobs.contains_key(job_id))
-            .collect();
-        if lost.is_empty() {
-            return Ok(());
-        }
-        let registrations = lost
-            .iter()
-            .filter_map(|job_id| state.jobs.get(job_id))
-            .map(|job| self.transcode_run_registration(job))
-            .collect();
-        match self.register_job_runs(registrations).await {
-            Ok(handles) => {
-                let mut run_ids = Vec::with_capacity(handles.len());
-                for (job_id, handle) in lost.into_iter().zip(handles) {
-                    run_ids.push((job_id.clone(), handle.id().to_string()));
-                    if let Some(job) = state.jobs.get_mut(&job_id) {
-                        job.job_run_id = Some(handle.id().to_string());
-                    }
-                    state.runs.insert(job_id, handle);
+        if !renewed.is_empty() {
+            let count = renewed.len();
+            match self.register_job_runs(renewed).await {
+                Ok(handles) => runs.extend(renewed_jobs.into_iter().zip(handles)),
+                Err(error) => {
+                    // The jobs are kept and run; only their activity is missing.
+                    warn!(error = %error, jobs = count, "could not give started transcode jobs a new run");
                 }
-                self.services
-                    .config
-                    .transcode_jobs
-                    .set_job_run_ids(&run_ids)
-                    .await?;
-            }
-            Err(error) => {
-                // The jobs are kept and run; only their activity is missing.
-                warn!(error = %error, jobs = lost.len(), "could not give started transcode jobs a new run");
             }
         }
-        Ok(())
+        Ok(runs)
     }
 
     /// Write a job's change to the store and to the queue.
@@ -2685,6 +2690,12 @@ impl AppUseCase {
             .proof_gate
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()) = Some(gate);
+    }
+
+    /// The open job ids in queue order, as the queue holds them.
+    #[cfg(test)]
+    pub(crate) async fn transcode_queue_order(&self) -> Vec<String> {
+        self.transcode_queue().state.lock().await.order.clone()
     }
 
     /// Hold every operator control of a job at `gate` from now on, before it

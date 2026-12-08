@@ -4,7 +4,7 @@
 //! nothing races a background dispatcher.
 
 use std::sync::Mutex as StdMutex;
-use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 
 use chrono::Utc;
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
@@ -111,6 +111,11 @@ struct CountingJobs {
     updates: StdMutex<Vec<(String, bool, usize, bool)>>,
     /// The limit of each read of the waiting jobs.
     waiting_limits: StdMutex<Vec<usize>>,
+    /// Set them and the read of the open jobs, the write of run ids, or a
+    /// job update fails, as a store that is locked or unreachable would.
+    fail_list_open: AtomicBool,
+    fail_set_job_run_ids: AtomicBool,
+    fail_update: AtomicBool,
 }
 
 impl CountingJobs {
@@ -120,6 +125,13 @@ impl CountingJobs {
 
     fn wrote(&self) {
         self.writes.fetch_add(1, AtomicOrdering::SeqCst);
+    }
+
+    fn refused(flag: &AtomicBool) -> AppResult<()> {
+        if flag.load(AtomicOrdering::SeqCst) {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
+        Ok(())
     }
 }
 
@@ -135,6 +147,7 @@ impl TranscodeJobRepository for CountingJobs {
         job: &TranscodeJob,
         run_record: Option<&crate::transcoding::record::TranscodeRecord>,
     ) -> AppResult<()> {
+        Self::refused(&self.fail_update)?;
         self.wrote();
         self.updates.lock().unwrap().push((
             job.id.clone(),
@@ -160,6 +173,7 @@ impl TranscodeJobRepository for CountingJobs {
     }
 
     async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
+        Self::refused(&self.fail_set_job_run_ids)?;
         self.wrote();
         self.inner.set_job_run_ids(runs).await
     }
@@ -176,6 +190,7 @@ impl TranscodeJobRepository for CountingJobs {
     }
 
     async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>> {
+        Self::refused(&self.fail_list_open)?;
         self.inner.list_open(limit).await
     }
 
@@ -922,7 +937,11 @@ async fn a_restart_writes_nothing_for_queued_jobs_and_keeps_the_running_jobs_run
     assert_eq!(running.state, TranscodeJobState::Running);
     let run_id = running.job_run_id.clone().expect("started");
     assert_eq!(
-        f.run(&running).await.expect("active").activity.transcode_job_id,
+        f.run(&running)
+            .await
+            .expect("active")
+            .activity
+            .transcode_job_id,
         Some(running.id.clone()),
         "the run names the job it shows"
     );
@@ -979,6 +998,103 @@ async fn a_restart_writes_nothing_for_queued_jobs_and_keeps_the_running_jobs_run
             .status,
         JobRunStatus::Paused
     );
+}
+
+/// A queue load that fails at any of its reads or writes leaves nothing
+/// behind: the next load starts clean, holds each job once, and keeps the
+/// running job's run going.
+#[tokio::test]
+async fn a_failed_queue_load_leaves_nothing_and_the_next_one_starts_clean() {
+    for point in ["list_open", "list_active_job_runs", "set_job_run_ids"] {
+        let f = fixture();
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        f.worker("One", software_worker()).await;
+        f.worker("Two", software_worker()).await;
+        let running = f.queue(&f.media_file("file-a").await, &profile).await;
+        let lost = f.queue(&f.media_file("file-b").await, &profile).await;
+        let queued = f.queue(&f.media_file("file-c").await, &profile).await;
+        f.pass().await;
+        let running = f.job(&running.id).await;
+        let lost = f.job(&lost.id).await;
+        assert_eq!(running.state, TranscodeJobState::Running, "{point}");
+        assert_eq!(lost.state, TranscodeJobState::Running, "{point}");
+        let run_id = running.job_run_id.clone().expect("started");
+        // The restart could not spare the second job's run: it ended.
+        let lost_run = lost.job_run_id.clone().expect("started");
+        for run in f.job_runs.runs.lock().await.iter_mut() {
+            if run.id == lost_run {
+                run.status = JobRunStatus::Failed;
+            }
+        }
+
+        let mut app = f.app.clone();
+        app.services.config.transcode_queue = Arc::default();
+        app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
+        let flag = match point {
+            "list_open" => &f.jobs.fail_list_open,
+            "list_active_job_runs" => &f.job_runs.fail_list_active_job_runs,
+            _ => &f.jobs.fail_set_job_run_ids,
+        };
+        flag.store(true, AtomicOrdering::SeqCst);
+        assert!(app.transcode_dispatch_pass().await.is_err(), "{point}");
+        assert!(app.transcode_queue_order().await.is_empty(), "{point}");
+        assert!(
+            app.runtime
+                .jobs
+                .job_run_tracker
+                .active_run(&run_id)
+                .await
+                .is_none(),
+            "{point}: no run was taken back"
+        );
+
+        flag.store(false, AtomicOrdering::SeqCst);
+        app.transcode_dispatch_pass()
+            .await
+            .expect("the retry loads");
+        let mut order = app.transcode_queue_order().await;
+        order.sort();
+        let mut expected = vec![running.id.clone(), lost.id.clone(), queued.id.clone()];
+        expected.sort();
+        assert_eq!(order, expected, "{point}: each job once");
+        let kept = app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run_id)
+            .await
+            .expect("the running job's run is taken back");
+        assert_eq!(kept.status, JobRunStatus::Running, "{point}");
+        let stored = f
+            .job_runs
+            .runs
+            .lock()
+            .await
+            .iter()
+            .find(|run| run.id == run_id)
+            .expect("run row")
+            .status;
+        assert_eq!(
+            stored,
+            JobRunStatus::Running,
+            "{point}: its run is still open"
+        );
+        // The job whose run ended has a new one, stored with it.
+        let renewed = f.jobs.get(&lost.id).await.unwrap().unwrap().job_run_id;
+        assert!(
+            renewed.is_some() && renewed != Some(lost_run.clone()),
+            "{point}"
+        );
+        assert!(
+            app.runtime
+                .jobs
+                .job_run_tracker
+                .active_run(renewed.as_deref().unwrap())
+                .await
+                .is_some(),
+            "{point}"
+        );
+    }
 }
 
 #[tokio::test]

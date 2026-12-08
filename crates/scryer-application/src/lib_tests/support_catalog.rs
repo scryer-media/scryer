@@ -104,6 +104,8 @@ pub(crate) struct RecordingJobRunRepo {
     /// Set it and every update that ends a run fails, as a store that is
     /// locked or unreachable at that moment would. Other writes still land.
     pub(super) reject_terminal_updates: AtomicBool,
+    /// Set it and the read of the active runs fails.
+    pub(super) fail_list_active_job_runs: AtomicBool,
 }
 
 impl RecordingJobRunRepo {
@@ -265,6 +267,9 @@ impl JobRunRepository for RecordingJobRunRepo {
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {
         self.list_active_job_runs_calls
             .fetch_add(1, Ordering::SeqCst);
+        if self.fail_list_active_job_runs.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
         Ok(self
             .runs
             .lock()
