@@ -6,6 +6,7 @@ use scryer_application::transcoding::jobs::{
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
     TranscodeOpenChoice, facts_from_stored, facts_to_stored, not_found,
 };
+use scryer_application::transcoding::record::TranscodeRecord;
 use scryer_application::{AppResult, JobTriggerSource};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
@@ -406,6 +407,39 @@ impl TranscodeJobRepository for TranscodeJobStore {
                 return Ok(deleted);
             }
         }
+    }
+
+    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_transcode_job_record",
+            "UPDATE transcode_jobs SET record_json = {} WHERE id = {}",
+            vec![
+                SqlArg::Text(json(record, "a transcode record")?),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT record_json FROM transcode_jobs WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        row.opt_text("record_json")?
+            .map(|stored| {
+                serde_json::from_str(&stored).map_err(|error| {
+                    repo_err(format!("could not decode a transcode record: {error}"))
+                })
+            })
+            .transpose()
     }
 }
 

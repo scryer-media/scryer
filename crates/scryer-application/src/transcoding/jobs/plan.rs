@@ -476,6 +476,8 @@ pub enum PlannedSubtitleAction {
 /// What a job encodes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodePlan {
+    /// The profile the plan was composed from, as it stood then.
+    pub profile: crate::transcoding::record::ProfileSnapshot,
     pub source_format: PlannedSourceFormat,
     #[serde(default)]
     pub video: Option<PlannedVideo>,
@@ -868,6 +870,7 @@ pub fn compose_from(
         BTreeMap::new()
     };
     Ok(TranscodePlan {
+        profile: crate::transcoding::record::ProfileSnapshot::of(profile),
         source_format,
         video,
         tracks,
@@ -2255,6 +2258,7 @@ mod tests {
         assert_eq!(video.bit_depth, Out::Eight);
         let pass = resolve(
             &TranscodePlan {
+                profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
                 tracks: Vec::new(),
@@ -2346,6 +2350,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
             tracks: Vec::new(),
@@ -3158,6 +3163,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
             tracks: Vec::new(),
@@ -3599,8 +3605,11 @@ mod tests {
 
     #[test]
     fn a_stored_plan_from_before_covers_were_counted_runs_as_it_did() {
-        let stored = r#"{"source_format":"mov","video":null,"tracks":[{"kind":"copy","stream":1}],"attachments":1}"#;
-        let mut plan: TranscodePlan = serde_json::from_str(stored).unwrap();
+        let stored = format!(
+            r#"{{"profile":{},"source_format":"mov","video":null,"tracks":[{{"kind":"copy","stream":1}}],"attachments":1}}"#,
+            serde_json::to_string(&super::tests_snapshot()).unwrap()
+        );
+        let mut plan: TranscodePlan = serde_json::from_str(&stored).unwrap();
         assert_eq!(
             (plan.covers, plan.carry_covers, plan.videotoolbox_hdr),
             (0, false, false)
@@ -3612,5 +3621,18 @@ mod tests {
         assert!(pass.attachments && !pass.covers);
         let json = serde_json::to_string(&pass).unwrap();
         assert!(!json.contains("covers"), "{json}");
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
+    crate::transcoding::record::ProfileSnapshot {
+        profile_id: "profile-synthetic".to_string(),
+        name: "Synthetic".to_string(),
+        level: crate::transcode_profiles::TranscodeLevel::Simple,
+        encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
+        video: None,
+        audio: None,
+        revision: 1,
     }
 }

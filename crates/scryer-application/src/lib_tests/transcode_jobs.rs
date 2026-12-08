@@ -177,6 +177,22 @@ impl TranscodeJobRepository for CountingJobs {
         self.wrote();
         self.inner.delete_ended_before(before).await
     }
+
+    async fn set_record(
+        &self,
+        id: &str,
+        record: &crate::transcoding::record::TranscodeRecord,
+    ) -> AppResult<()> {
+        self.wrote();
+        self.inner.set_record(id, record).await
+    }
+
+    async fn record(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        self.inner.record(id).await
+    }
 }
 
 struct Fixture {

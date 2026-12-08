@@ -3,6 +3,7 @@ mod mutation;
 mod transcode_executors;
 mod transcode_jobs;
 mod transcode_profiles;
+mod transcode_records;
 mod transcode_worker_capabilities;
 mod transcode_workers;
 

@@ -168,6 +168,11 @@ pub trait SshPassSink: Send + Sync {
     fn scratch_floor(&self) -> Option<u64> {
         None
     }
+    /// The run built ffmpeg's command: its shown arguments, with the source
+    /// and devices replaced by placeholders, for the transcode's record.
+    async fn command_built(&self, arguments: &[String]) {
+        let _ = arguments;
+    }
 }
 
 /// Why a host is given no further job for now.
@@ -527,6 +532,7 @@ pub async fn run_ssh_pass(
         Ok(command) => command,
         Err(refused) => return refused_end(refused),
     };
+    sink.command_built(&command.shown).await;
 
     let stop = CancellationToken::new();
     let watching = stop.clone();

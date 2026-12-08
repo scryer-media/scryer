@@ -2931,6 +2931,43 @@ impl MediaFileRepository for MediaFileStore {
         Ok(recorded > 0)
     }
 
+    async fn record_media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+        record: &scryer_application::transcoding::record::TranscodeRecord,
+    ) -> AppResult<()> {
+        let encoded = serde_json::to_string(record).map_err(repo_err)?;
+        execute_write(
+            &self.datastore,
+            "record_media_file_transcode_record",
+            "UPDATE media_file_sources SET transcode_record = {} WHERE media_file_id = {}",
+            vec![
+                SqlArg::Text(encoded),
+                SqlArg::Text(media_file_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<scryer_application::transcoding::record::TranscodeRecord>> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT transcode_record FROM media_file_sources WHERE media_file_id = {}",
+            &[SqlArg::Text(media_file_id.to_string())],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        row.opt_text("transcode_record")?
+            .map(|stored| serde_json::from_str(&stored).map_err(repo_err))
+            .transpose()
+    }
+
     async fn list_media_file_sources(
         &self,
         file_ids: &[String],

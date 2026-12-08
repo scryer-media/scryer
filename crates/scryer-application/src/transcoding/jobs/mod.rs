@@ -49,6 +49,7 @@ pub use queue::{
 };
 
 use crate::transcode_profiles::TranscodeOriginal;
+use crate::transcoding::record::TranscodeRecord;
 use crate::{AppError, AppResult, JobTriggerSource, RefusalFact};
 
 /// How many runs a job may start before a pass that keeps failing fails it.
@@ -467,6 +468,12 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Delete placed, failed, refused and cancelled jobs that ended before
     /// `before`. Assembled jobs are kept: their output is not yet placed.
     async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
+    /// Write the job's transcode record in place of the one it had. A job
+    /// that no longer exists is skipped.
+    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<()>;
+    /// The job's transcode record, once a run has written one. Read only by
+    /// itself: job reads and lists leave it out.
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>>;
 }
 
 /// The most jobs that may wait or run at once; also the most read back at
@@ -635,6 +642,7 @@ impl TranscodeAssembler for UnavailableTranscodeAssembler {
 #[derive(Default)]
 pub struct InMemoryTranscodeJobRepository {
     jobs: Mutex<HashMap<String, TranscodeJob>>,
+    records: Mutex<HashMap<String, TranscodeRecord>>,
 }
 
 #[async_trait]
@@ -771,6 +779,24 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
                     | TranscodeJobState::Cancelled
             ) && job.finished_at.is_some_and(|at| at < before))
         });
+        self.records
+            .lock()
+            .await
+            .retain(|id, _| jobs.contains_key(id));
         Ok((held - jobs.len()) as u64)
+    }
+
+    async fn set_record(&self, id: &str, record: &TranscodeRecord) -> AppResult<()> {
+        if self.jobs.lock().await.contains_key(id) {
+            self.records
+                .lock()
+                .await
+                .insert(id.to_string(), record.clone());
+        }
+        Ok(())
+    }
+
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>> {
+        Ok(self.records.lock().await.get(id).cloned())
     }
 }

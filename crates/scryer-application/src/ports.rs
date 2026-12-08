@@ -11533,6 +11533,31 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Keep a placed transcode's record beside its source row, in place of
+    /// the one it had. A file with no source row keeps none.
+    async fn record_media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+        record: &crate::transcoding::record::TranscodeRecord,
+    ) -> AppResult<()> {
+        let _ = (media_file_id, record);
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// A placed transcode's record, when its source row keeps one. Read only
+    /// by itself: file reads and source reads leave it out.
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        let _ = media_file_id;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
     /// `(file id, stored path)` of each of the title's files of `size_bytes`
     /// whose recorded source is of `kind` and lived at `source_file_path`.
     /// SQL stores read the title's size-matched rows from the covering

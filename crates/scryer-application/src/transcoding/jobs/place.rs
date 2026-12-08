@@ -456,14 +456,17 @@ pub(crate) async fn place_transcode_output(
     // missing source row is logged, not undone.
     let source =
         crate::MediaFileSource::transcode_of(&original, &new_file_id, job, !remove, Utc::now());
-    if let Err(error) = app
+    match app
         .services
         .library
         .media_files
         .record_media_file_source(&source)
         .await
     {
-        tracing::warn!(job_id = %job.job_id, media_file_id = %new_file_id, error = %error, "could not record a placed transcode's source");
+        Ok(_) => keep_transcode_record(app, &job.job_id, &new_file_id).await,
+        Err(error) => {
+            tracing::warn!(job_id = %job.job_id, media_file_id = %new_file_id, error = %error, "could not record a placed transcode's source");
+        }
     }
     if !remove {
         name_kept_transcode(app, job, &title, &new_file_id).await;
@@ -479,6 +482,28 @@ pub(crate) async fn place_transcode_output(
         media_file_id: new_file_id,
         original_removed: remove,
     })
+}
+
+/// Copy the job's transcode record beside the placed file's source row. A
+/// file is placed either way; a record that cannot be copied is logged.
+async fn keep_transcode_record(app: &AppUseCase, job_id: &str, media_file_id: &str) {
+    let record = match app.services.config.transcode_jobs.record(job_id).await {
+        Ok(Some(record)) => record,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(job_id, media_file_id, error = %error, "could not read a placed transcode's record");
+            return;
+        }
+    };
+    if let Err(error) = app
+        .services
+        .library
+        .media_files
+        .record_media_file_transcode_record(media_file_id, &record)
+        .await
+    {
+        tracing::warn!(job_id, media_file_id, error = %error, "could not keep a placed transcode's record");
+    }
 }
 
 /// What sits where a transcode would be placed.

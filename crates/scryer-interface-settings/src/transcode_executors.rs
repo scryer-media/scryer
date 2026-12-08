@@ -515,7 +515,9 @@ impl From<InstallPhase> for TranscodeManagedFfmpegPhaseValue {
 pub struct TranscodeManagedFfmpegProgressPayload {
     /// The release being installed.
     version: String,
+    /// What the install is doing.
     phase: TranscodeManagedFfmpegPhaseValue,
+    /// Bytes of the archive downloaded so far.
     downloaded_bytes: i64,
     /// The archive's size; 0 until the manifest is read.
     total_bytes: i64,
@@ -538,7 +540,9 @@ impl From<InstallProgress> for TranscodeManagedFfmpegProgressPayload {
 pub struct TranscodeManagedFfmpegFailurePayload {
     /// A `TRANSCODE_LOCAL_FFMPEG_` reason code.
     code: String,
+    /// For people.
     message: String,
+    /// When it failed.
     at: DateTime<Utc>,
     /// The host's glibc version, beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
     host_glibc: Option<String>,
@@ -568,6 +572,7 @@ pub struct TranscodeManagedFfmpegPayload {
     /// The release target of Scryer's platform; null where no build of
     /// Scryer's ffmpeg is made.
     target: Option<String>,
+    /// The installed release; null when none is.
     installed_version: Option<String>,
     /// The installed binary.
     path: Option<String>,
@@ -582,8 +587,11 @@ pub struct TranscodeManagedFfmpegPayload {
     update_version: Option<String>,
     /// Whether newer releases are installed without being asked.
     auto_update: bool,
+    /// The install or update running; null when none is.
     progress: Option<TranscodeManagedFfmpegProgressPayload>,
+    /// When the published releases were last looked up.
     last_checked_at: Option<DateTime<Utc>>,
+    /// The last install, update or check that failed.
     last_failure: Option<TranscodeManagedFfmpegFailurePayload>,
 }
 

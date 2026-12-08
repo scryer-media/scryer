@@ -6,6 +6,8 @@ use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
 
+use crate::transcode_records::TranscodeRecordPayload;
+
 /// Where a transcode job is.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeJobState")]
@@ -302,6 +304,36 @@ impl TranscodeJobQueries {
         app.transcode_job(&actor, id.as_str())
             .await
             .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// What a transcode job is made with: the record its current run wrote,
+    /// or the profile and plan before a run starts.
+    async fn transcode_job_record(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The job whose record to read.")] id: ID,
+    ) -> GqlResult<TranscodeRecordPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_job_record(&actor, id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// What a placed transcode was made with; null for a file that keeps no
+    /// transcode record.
+    async fn media_file_transcode_record(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The transcoded media file.")] media_file_id: ID,
+    ) -> GqlResult<Option<TranscodeRecordPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.media_file_transcode_record(&actor, media_file_id.as_str())
+            .await
+            .map(|record| record.map(Into::into))
             .map_err(to_gql_error)
     }
 }

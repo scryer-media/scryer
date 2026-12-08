@@ -40,9 +40,11 @@ use super::{
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
+use crate::transcoding::record::{EncoderInput, RecordExecutor, ToolIdentity, TranscodeRecord};
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
 use crate::transcoding::storage_mappings::{self, MappedSource};
 use crate::transcoding::threads::ExecutorThreads;
+use crate::transcoding::workers::WorkerCapabilities;
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
@@ -1350,6 +1352,35 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
+    /// A job's transcode record: the one its current run wrote, or what its
+    /// plan holds before a run starts.
+    pub async fn transcode_job_record(&self, actor: &User, id: &str) -> AppResult<TranscodeRecord> {
+        self.require_transcode_job_admin(actor).await?;
+        let jobs = &self.services.config.transcode_jobs;
+        if let Some(record) = jobs.record(id).await? {
+            return Ok(record);
+        }
+        jobs.get(id)
+            .await?
+            .map(|job| TranscodeRecord::planned(&job.plan))
+            .ok_or_else(|| not_found(id))
+    }
+
+    /// The transcode record a placed file keeps; `None` for a file that
+    /// keeps none.
+    pub async fn media_file_transcode_record(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+    ) -> AppResult<Option<TranscodeRecord>> {
+        self.require_transcode_job_admin(actor).await?;
+        self.services
+            .library
+            .media_files
+            .media_file_transcode_record(media_file_id)
+            .await
+    }
+
     /// A page of jobs, newest queued first.
     pub async fn list_transcode_jobs(
         &self,
@@ -2350,6 +2381,13 @@ impl AppUseCase {
         };
         let job_id = job.id.clone();
         let started = encoded_progress(0, job.plan.duration_us);
+        self.record_transcode_run(
+            &job,
+            &view.worker.id,
+            &start.pass,
+            view.worker.check_in.as_ref(),
+        )
+        .await;
         self.store_transcode_job(state, job).await?;
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
@@ -2392,6 +2430,92 @@ impl AppUseCase {
             debug!(job_id = %job_id, worker_id = %view.worker.id, "no control stream took a transcode job");
         }
         Ok(())
+    }
+
+    /// Write the record of the run `job` starts with `pass` on
+    /// `executor_id`. A run Scryer drives adds its arguments once it has
+    /// built them; for a worker they are built here as Scryer would build
+    /// them, from its stored listings. A record that cannot be written is
+    /// logged; the run goes ahead.
+    async fn record_transcode_run(
+        &self,
+        job: &TranscodeJob,
+        executor_id: &str,
+        pass: &TranscodePass,
+        check_in: Option<&WorkerCheckIn>,
+    ) {
+        let executor = RecordExecutor::of(executor_id);
+        let input = if executor == RecordExecutor::RemoteWorker {
+            let stored = match self
+                .services
+                .config
+                .transcode_workers
+                .capabilities_for(&[executor_id.to_string()])
+                .await
+            {
+                Ok(mut stored) => stored.remove(executor_id),
+                Err(error) => {
+                    warn!(job_id = %job.id, worker_id = executor_id, error = %error, "could not read a transcode worker's listings for its run's record");
+                    None
+                }
+            };
+            let (pass, check_in) = (pass.clone(), check_in.cloned());
+            match tokio::task::spawn_blocking(move || {
+                let capabilities = stored.as_deref().and_then(WorkerCapabilities::from_stored);
+                EncoderInput::built_by_scryer(&pass, check_in.as_ref(), capabilities.as_ref())
+            })
+            .await
+            {
+                Ok(input) => input,
+                Err(error) => {
+                    warn!(job_id = %job.id, error = %error, "could not build a transcode run's arguments for its record");
+                    return;
+                }
+            }
+        } else {
+            EncoderInput::run_by_scryer(pass)
+        };
+        let encoder = pass.video.as_ref().map(|video| video.encoder);
+        let record = TranscodeRecord::of_run(
+            &job.plan,
+            job.run,
+            pass,
+            input,
+            ToolIdentity::of(executor, encoder, check_in),
+        );
+        if let Err(error) = self
+            .services
+            .config
+            .transcode_jobs
+            .set_record(&job.id, &record)
+            .await
+        {
+            warn!(job_id = %job.id, error = %error, "could not write a transcode run's record");
+        }
+    }
+
+    /// Keep the arguments a run Scryer drives built, in the record of that
+    /// run.
+    pub(crate) async fn record_transcode_arguments(
+        &self,
+        job_id: &str,
+        run: u32,
+        arguments: Vec<String>,
+    ) {
+        let jobs = &self.services.config.transcode_jobs;
+        let mut record = match jobs.record(job_id).await {
+            Ok(Some(record)) => record,
+            Ok(None) => return,
+            Err(error) => {
+                warn!(job_id, error = %error, "could not read a transcode run's record");
+                return;
+            }
+        };
+        if record.with_arguments(run, arguments)
+            && let Err(error) = jobs.set_record(job_id, &record).await
+        {
+            warn!(job_id, error = %error, "could not write a transcode run's arguments");
+        }
     }
 
     /// The pass a worker runs for a job, from its stored check-in, with the
@@ -2494,6 +2618,8 @@ impl AppUseCase {
         );
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
+        self.record_transcode_run(&job, worker_id, &pass, Some(&check_in))
+            .await;
         self.store_transcode_job(state, job).await?;
         state.marks.remove(job_id);
         Ok(TranscodeRunAnswer::Start {
@@ -3577,6 +3703,7 @@ mod tests {
         };
         let key = |video: Option<PlannedVideo>| {
             capability_key(&super::super::TranscodePlan {
+                profile: plan::tests_snapshot(),
                 source_format: plan::PlannedSourceFormat::Matroska,
                 video,
                 tracks: Vec::new(),

@@ -19,6 +19,7 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_jobs"),
         crate::release_migration::section("transcode_job_failure"),
         crate::release_migration::section("transcode_job_rule_choice"),
+        crate::release_migration::section("transcode_job_records"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -55,6 +56,15 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         failed_runs: 0,
         confirmed_segments: 0,
         plan: TranscodePlan {
+            profile: scryer_application::transcoding::record::ProfileSnapshot {
+                profile_id: "profile-synthetic".to_string(),
+                name: "Synthetic".to_string(),
+                level: scryer_application::transcode_profiles::TranscodeLevel::Simple,
+                encoder: scryer_application::transcode_profiles::TranscodeEncoder::RemoteWorker,
+                video: None,
+                audio: None,
+                revision: 2,
+            },
             source_format: PlannedSourceFormat::Matroska,
             video: None,
             tracks: vec![PlannedTrack::copy(0)],
@@ -537,4 +547,38 @@ async fn subjects_of_a_page_of_jobs_are_read_in_chunks() {
     assert_eq!(subjects[500].title_id, "title-500");
     assert_eq!(subjects[499].episode_id.as_deref(), Some("episode-499"));
     assert!(store.subjects(&[]).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_record_is_kept_beside_the_job_and_goes_with_it() {
+    use scryer_application::transcoding::record::TranscodeRecord;
+
+    let (store, _pool) = store().await;
+    let held = job("job-record", "file-record", 1);
+    assert!(store.insert_if_none_open(&held).await.unwrap());
+    assert_eq!(store.record("job-record").await.unwrap(), None);
+
+    let mut record = TranscodeRecord::planned(&held.plan);
+    record.run = 1;
+    store.set_record("job-record", &record).await.unwrap();
+    assert_eq!(
+        store.record("job-record").await.unwrap(),
+        Some(record.clone())
+    );
+    // A job's own read is unchanged by its record.
+    assert_eq!(store.get("job-record").await.unwrap(), Some(held.clone()));
+
+    // A record for a job that does not exist is not kept.
+    store.set_record("job-missing", &record).await.unwrap();
+    assert_eq!(store.record("job-missing").await.unwrap(), None);
+
+    let mut ended = held;
+    ended.state = TranscodeJobState::Failed;
+    ended.finished_at = Some(Utc.with_ymd_and_hms(2026, 3, 1, 13, 0, 0).unwrap());
+    store.update(&ended).await.unwrap();
+    store
+        .delete_ended_before(Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(store.record("job-record").await.unwrap(), None);
 }

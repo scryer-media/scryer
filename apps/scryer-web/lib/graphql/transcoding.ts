@@ -411,6 +411,120 @@ export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfileEncoders
 }`;
 
+export type TranscodeRecordQualityKind = "PRESET" | "SCALE" | "FACTOR";
+export type TranscodeRecordRateKind = "CRF" | "CQ" | "BITRATE";
+export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
+export type TranscodeRecordHdr = "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA";
+export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
+export type TranscodeRecordArgumentsOrigin =
+  "RUN_BY_SCRYER" | "BUILT_BY_SCRYER" | "REPORTED_BY_WORKER";
+export type TranscodeRecordExecutor =
+  "SCRYER_FFMPEG" | "SSH_HOST" | "REMOTE_WORKER";
+export type TranscodeRecordFfmpegDistribution =
+  | "SCRYER_MANAGED"
+  | "SCRYER_FORK"
+  | "BUNDLED"
+  | "OPERATOR"
+  | "PATH"
+  | "JELLYFIN"
+  | "UNKNOWN";
+
+/** What a transcode was made with (`TranscodeRecord`). */
+export type TranscodeRecord = {
+  run: number;
+  profile: {
+    name: string;
+    encoder: TranscodeEncoder;
+    level: TranscodeLevel;
+    video: TranscodeVideo | null;
+    audio: TranscodeAudio | null;
+    revision: number;
+  };
+  choices: {
+    encoder: string | null;
+    quality: {
+      kind: TranscodeRecordQualityKind;
+      preset: TranscodeQualityPreset | null;
+      value: number | null;
+    } | null;
+    rate: { kind: TranscodeRecordRateKind; value: number } | null;
+    preset: string | null;
+    presetSource: TranscodeRecordPresetSource | null;
+    hdr: TranscodeRecordHdr | null;
+    bitDepth: TranscodeRecordBitDepth | null;
+    sourceBitDepth: number | null;
+    notices: Array<{
+      code: string;
+      facts: Array<{
+        key: string;
+        value: string | null;
+        values: string[];
+      }>;
+    }>;
+  };
+  input: {
+    origin: TranscodeRecordArgumentsOrigin;
+    arguments: string[] | null;
+    refused: string | null;
+  } | null;
+  tool: {
+    executor: TranscodeRecordExecutor;
+    encoderLibrary: string | null;
+    ffmpegVersion: string | null;
+    ffmpegRelease: string | null;
+    distribution: TranscodeRecordFfmpegDistribution;
+    forkReleaseTag: string | null;
+    forkLevel: number | null;
+  } | null;
+};
+
+/** The record of the transcode a library file was placed from. */
+export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($mediaFileId: ID!) {
+  mediaFileTranscodeRecord(mediaFileId: $mediaFileId) {
+    run
+    profile {
+      name
+      encoder
+      level
+      revision
+      video {
+        format resolution qualityPreset qualityScale hdr bitDepth effort hardware
+        ffmpeg {
+          encoder crf preset filmGrain tune keyframeInterval pixelFormat toneMap
+          scaler deinterlace encoderParams extraArgs maxBitrateKbps bufferKbits
+        }
+        rav1E {
+          speed quantizer tiles minKeyframeInterval maxKeyframeInterval tune
+          filmGrain lowLatency
+        }
+      }
+      audio {
+        action format qualityPreset bitratePerChannelKbps channels lossless languages
+        ffmpeg {
+          encoder bitrateKbps vbr frameDuration application downmix loudness
+          trackRule extraArgs
+        }
+      }
+    }
+    choices {
+      encoder
+      quality { kind preset value }
+      rate { kind value }
+      preset
+      presetSource
+      hdr
+      bitDepth
+      sourceBitDepth
+      notices { code facts { key value values } }
+    }
+    input { origin arguments refused }
+    tool {
+      executor encoderLibrary ffmpegVersion ffmpegRelease distribution
+      forkReleaseTag forkLevel
+    }
+  }
+}`;
+
 /** The profile names a rule's transcode action picks from. */
 export const transcodeProfileNamesQuery = `query TranscodeProfileNames {
   transcodeProfiles { name }

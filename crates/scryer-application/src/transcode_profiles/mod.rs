@@ -23,7 +23,8 @@ pub const QUALITY_SCALE: std::ops::RangeInclusive<u8> = 1..=10;
 pub const AUDIO_BITRATES_PER_CHANNEL_KBPS: &[u16] = &[32, 48, 64, 80, 96, 128, 160];
 
 /// Where a profile's encode runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TranscodeEncoder {
     /// rav1e, in the Scryer process. AV1 only.
     InScryer,
@@ -32,7 +33,8 @@ pub enum TranscodeEncoder {
 }
 
 /// How much of the encoder a profile exposes. It belongs to the profile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TranscodeLevel {
     Simple,
     Intermediate,

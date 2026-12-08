@@ -2,6 +2,7 @@
 //! allowed to run in, the remote workers, and the transcode jobs.
 
 pub mod jobs;
+pub mod record;
 pub mod refusal;
 pub mod schedule;
 mod settings;

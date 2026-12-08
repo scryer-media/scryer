@@ -898,9 +898,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // limits through `overlayLimits`: 228->229.
     assert!(query_field_names.contains(&"overlayLimits"));
     // Merged with release 0.23.4: its three overlay queries on top of the
-    // transcode queries, 238 + 3 = 241.
+    // transcode queries, 238 + 3 = 241; later transcode queries made 243.
+    // The transcode record reads through `transcodeJobRecord` and
+    // `mediaFileTranscodeRecord`: 245.
+    assert!(query_field_names.contains(&"transcodeJobRecord"));
+    assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
     assert_eq!(
-        query_field_count, 241,
+        query_field_count, 245,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1145,8 +1149,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Later transcode mutations made 363.
     assert_eq!(
-        mutation_field_count, 359,
+        mutation_field_count, 363,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1957,10 +1962,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // top of the transcode branch's 1270: 1270 + 5 = 1275. Executor CPU
     // threads add TranscodeExecutorThreads, TranscodeExecutorThreadsInput and
     // TranscodeThreadsModeValue, and a rule's output choice adds
-    // RuleBuilderOutputChoice: 1275 + 4 = 1279.
+    // RuleBuilderOutputChoice: 1275 + 4 = 1279. Later transcode types made
+    // 1283, and the transcode record adds seven objects and eight enums
+    // (listed with the OBJECT and ENUM counts below): 1283 + 15 = 1298.
     assert_eq!(
         public_types.len(),
-        1279,
+        1298,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2044,7 +2051,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Episode overlays add three objects: 622->625 on release 0.23.4, and
     // overlay input limits add one: 625->626. Merged: 663 + 4 = 667.
     // TranscodeExecutorThreads and RuleBuilderOutputChoice: 667 + 2 = 669.
-    assert_eq!(kind_count("OBJECT"), 669);
+    // The transcode record, its profile, quality, rate, choices, encoder
+    // input and tool: 672->679 (later transcode objects made 672).
+    for name in [
+        "TranscodeRecord",
+        "TranscodeRecordProfile",
+        "TranscodeRecordQuality",
+        "TranscodeRecordRate",
+        "TranscodeRecordChoices",
+        "TranscodeRecordInput",
+        "TranscodeRecordTool",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert!(query_field_names.contains(&"transcodeJobRecord"));
+    assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
+    assert_eq!(kind_count("OBJECT"), 679);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2114,7 +2136,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OverlayTemplateShape: 251->252 on release 0.23.4. Merged: 293 + 1 =
     // 294. TranscodeThreadsModeValue: 294->295.
     assert!(public_type_names.contains(&"TranscodeThreadsModeValue"));
-    assert_eq!(kind_count("ENUM"), 295);
+    // The transcode record's quality kind, rate kind, preset source, HDR
+    // outcome, bit depth, arguments origin, executor and ffmpeg
+    // distribution: 296->304 (a later transcode enum made 296).
+    for name in [
+        "TranscodeRecordQualityKind",
+        "TranscodeRecordRateKind",
+        "TranscodeRecordPresetSource",
+        "TranscodeRecordHdr",
+        "TranscodeRecordBitDepth",
+        "TranscodeRecordArgumentsOrigin",
+        "TranscodeRecordExecutor",
+        "TranscodeRecordFfmpegDistribution",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("ENUM"), 304);
     assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
