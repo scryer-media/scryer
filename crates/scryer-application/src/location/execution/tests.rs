@@ -5,6 +5,7 @@
 //! what ends up on disk and in the catalog rather than about mock call counts.
 
 use super::*;
+use crate::disk::Depth;
 use crate::location::verify::{VerifiedCopier, VerifiedCopyRequest};
 use std::assert_matches;
 
@@ -286,7 +287,7 @@ async fn no_copy_placement_refuses_a_self_move_without_removing_the_file() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("movie.mkv");
     write_file(&source, b"hello world");
-    stage_same_filesystem_file(&source, &source)
+    stage_same_filesystem_file(&source, &source, Depth::Quick)
         .await
         .expect_err("self move is unsafe");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2765,13 +2766,15 @@ async fn a_real_second_link_is_a_second_link() {
             &source,
             &destination,
             &read_of(&source).await,
-            &read_of(&destination).await
+            &read_of(&destination).await,
+            Depth::Quick
         )
-        .await,
+        .await
+        .expect("told"),
         SharedInode::SecondLink
     );
     assert!(
-        stage_same_filesystem_file(&source, &destination)
+        stage_same_filesystem_file(&source, &destination, Depth::Quick)
             .await
             .expect("an existing second link is a placement")
     );
@@ -2793,13 +2796,15 @@ async fn an_alias_of_the_only_entry_is_never_a_second_link() {
             &source,
             &alias,
             &read_of(&source).await,
-            &read_of(&alias).await
+            &read_of(&alias).await,
+            Depth::Quick
         )
-        .await,
+        .await
+        .expect("told"),
         SharedInode::OneEntry
     );
     // The staging path refuses it (canonicalize already matches here).
-    stage_same_filesystem_file(&source, &alias)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick)
         .await
         .expect_err("an alias of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2821,9 +2826,11 @@ async fn a_linked_file_reached_by_an_unlisted_spelling_is_one_entry() {
             &source,
             &alias,
             &read_of(&source).await,
-            &read_of(&alias).await
+            &read_of(&alias).await,
+            Depth::Quick
         )
-        .await,
+        .await
+        .expect("told"),
         SharedInode::OneEntry
     );
 }
@@ -2845,10 +2852,18 @@ async fn another_case_of_a_linked_name_is_one_entry() {
         return;
     };
     assert_eq!(
-        shared_inode(&source, &alias, &read_of(&source).await, &alias_read).await,
+        shared_inode(
+            &source,
+            &alias,
+            &read_of(&source).await,
+            &alias_read,
+            Depth::Quick
+        )
+        .await
+        .expect("told"),
         SharedInode::OneEntry
     );
-    stage_same_filesystem_file(&source, &alias)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick)
         .await
         .expect_err("another spelling of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2886,9 +2901,9 @@ async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
     assert!(resolved(None, None).one_path());
     assert!(!resolved(Some("/fixture/a/movie.mkv"), Some("/fixture/b/movie.mkv")).one_path());
 
-    // Two real folders, each with its own file under one name: each folder
-    // lists its own name, so the pair goes on as two entries; removing either
-    // still sets the source aside first.
+    // Two real folders, each with its own file under one name: a listing
+    // cannot show them two, since one folder under two spellings lists the
+    // name in both; only setting the source aside can.
     let temp = tempfile::tempdir().unwrap();
     let (first, second) = (temp.path().join("a"), temp.path().join("b"));
     std::fs::create_dir(&first).unwrap();
@@ -2896,7 +2911,11 @@ async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
     write_file(&first.join("movie.mkv"), b"hello world");
     write_file(&second.join("movie.mkv"), b"hello world");
     let (source, destination) = (first.join("movie.mkv"), second.join("movie.mkv"));
-    assert!(distinct_entries_in(Sameness::CannotTell, &source, &destination).await);
+    assert!(!distinct_entries_in(Sameness::CannotTell, &source, &destination).await);
+    // Other names in folders not shown one are two entries as each folder
+    // lists its own name.
+    write_file(&second.join("renamed.mkv"), b"hello world");
+    assert!(distinct_entries_in(Sameness::CannotTell, &source, &second.join("renamed.mkv")).await);
     // A name its folder does not list is no entry of its own.
     let unlisted_elsewhere = second.join("absent.mkv");
     assert!(!distinct_entries_in(Sameness::CannotTell, &source, &unlisted_elsewhere).await);
@@ -2929,11 +2948,14 @@ async fn an_alias_of_the_only_entry_where_the_reads_cannot_tell_is_refused() {
         regular_file_sameness(&unnumbered, &unnumbered),
         Sameness::CannotTell
     );
+    // Reads that do not say one file send the pair to its content.
     assert_eq!(
-        shared_inode(&source, &alias, &unnumbered, &unnumbered).await,
-        SharedInode::OneEntry
+        shared_inode(&source, &alias, &unnumbered, &unnumbered, Depth::Quick)
+            .await
+            .expect("told"),
+        SharedInode::Distinct
     );
-    stage_same_filesystem_file(&source, &alias)
+    stage_same_filesystem_file(&source, &alias, Depth::Quick)
         .await
         .expect_err("an alias of the only entry is refused");
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
@@ -2941,44 +2963,32 @@ async fn an_alias_of_the_only_entry_where_the_reads_cannot_tell_is_refused() {
 
 #[test]
 fn a_shared_inode_needs_a_known_link_count_of_two() {
-    assert_eq!(
-        shared_inode_decision(true, 5, 5, true),
-        SharedInode::SecondLink
-    );
-    assert_eq!(
-        shared_inode_decision(true, 5, 5, false),
-        SharedInode::OneEntry
-    );
+    assert_eq!(shared_inode_decision(true, true), SharedInode::SecondLink);
+    assert_eq!(shared_inode_decision(true, false), SharedInode::OneEntry);
     // A read that gave no link count, as a stored mark carries none, is
     // never taken for two names.
     let uncounted = Mark::from_stored("mark1:f:5:-:-:-:u1:7:-").expect("a stored mark");
     assert!(!uncounted.has_other_names());
     assert_eq!(
-        shared_inode_decision(true, 5, 5, uncounted.has_other_names()),
+        shared_inode_decision(true, uncounted.has_other_names()),
         SharedInode::OneEntry
     );
-    assert_eq!(
-        shared_inode_decision(false, 5, 5, true),
-        SharedInode::Distinct
-    );
+    assert_eq!(shared_inode_decision(false, true), SharedInode::Distinct);
 }
 
 /// Mounts that synthesize inodes (CIFS without serverino, mergerfs, rclone)
-/// can report one dev/ino for two different files. Different lengths prove
-/// they are not one file, so the pair falls through to the content comparison
-/// instead of a no-copy placement or a refusal.
+/// can report one dev/ino for two different files. The disk service does not
+/// say one file for reads of other lengths, so the pair falls through to the
+/// content comparison instead of a no-copy placement or a refusal.
 #[test]
 fn a_shared_inode_with_different_lengths_is_compared_by_content() {
+    let five = Mark::from_stored("mark1:f:5:-:-:-:u1:7:-").expect("a stored mark");
+    let six = Mark::from_stored("mark1:f:6:-:-:-:u1:7:-").expect("a stored mark");
+    assert!(five.numbers_say_one_file(&five));
+    assert!(!five.numbers_say_one_file(&six));
+    assert!(!six.numbers_say_one_file(&five));
     assert_eq!(
-        shared_inode_decision(true, 5, 6, true),
-        SharedInode::Distinct
-    );
-    assert_eq!(
-        shared_inode_decision(true, 6, 5, false),
-        SharedInode::Distinct
-    );
-    assert_eq!(
-        shared_inode_decision(true, 5, 6, false),
+        shared_inode_decision(five.numbers_say_one_file(&six), true),
         SharedInode::Distinct
     );
 }
@@ -4399,4 +4409,24 @@ async fn a_copied_source_is_removed_only_beside_a_second_entry() {
         assert!(!source.exists(), "{depth:?}");
         assert_eq!(std::fs::read(&destination).unwrap(), b"only copy");
     }
+}
+
+/// One folder reached under two spellings, a linked folder here and a
+/// case-folded spelling, holds one entry under one name. Where the reads
+/// cannot tell the folders apart, the listing cannot show the two names two
+/// entries, since the folder lists the name under both spellings.
+#[cfg(unix)]
+#[tokio::test]
+async fn one_folder_under_two_spellings_is_never_two_entries_by_listing() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("Folder");
+    std::fs::create_dir(&folder).unwrap();
+    write_file(&folder.join("movie.mkv"), b"hello world");
+    let linked = temp.path().join("linked");
+    std::os::unix::fs::symlink(&folder, &linked).unwrap();
+    let (source, alias) = (folder.join("movie.mkv"), linked.join("movie.mkv"));
+    assert!(!distinct_entries_in(Sameness::CannotTell, &source, &alias).await);
+    let folded = temp.path().join("folder").join("movie.mkv");
+    assert!(!distinct_entries_in(Sameness::CannotTell, &source, &folded).await);
+    assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
 }

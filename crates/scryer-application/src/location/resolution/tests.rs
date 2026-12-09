@@ -723,7 +723,15 @@ async fn changing_files_never_produce_a_completed_identity_proof() {
             },
         )
         .await;
-    assert!(result.is_err());
+    // The destination now holds other content, which its full hash proves:
+    // the source is placed beside it, never merged into it, and neither file
+    // loses its bytes.
+    let resolved = result.expect("other content is placed beside the destination");
+    assert_ne!(resolved.destination_path, title.files[0].destination_path);
+    assert_eq!(
+        std::fs::read(&title.files[0].destination_path).unwrap(),
+        b"changing data"
+    );
     assert!(title.files[0].source_path.exists());
     assert!(
         resolver
@@ -732,7 +740,8 @@ async fn changing_files_never_produce_a_completed_identity_proof() {
             .await
             .unwrap()
             .iter()
-            .all(|row| !row.completed)
+            .all(|row| row.disposition != ResolutionDisposition::Identical
+                && row.identity_hash.is_none())
     );
 }
 

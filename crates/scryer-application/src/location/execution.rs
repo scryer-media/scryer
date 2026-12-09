@@ -478,7 +478,12 @@ impl TitleFileMover for RootMoveFileMover {
 
         let verified = if !self.force_copies
             && same_filesystem(source, destination).await
-            && stage_same_filesystem_file(source, destination).await?
+            && stage_same_filesystem_file(
+                source,
+                destination,
+                super::verify::disk_depth(request.depth),
+            )
+            .await?
         {
             VerifiedFile::same_filesystem_rename(source.clone(), destination.clone(), request.depth)
         } else if Disk::process().uncached(destination).await.exists() == Some(true) {
@@ -540,7 +545,11 @@ impl TitleFileMover for RootMoveFileMover {
 /// as one entry under two spellings, and otherwise copied. Each name is read
 /// once, links not followed.
 #[allow(clippy::disallowed_methods)] // disk-guard: symlink placement
-async fn stage_same_filesystem_file(source: &Path, destination: &Path) -> AppResult<bool> {
+async fn stage_same_filesystem_file(
+    source: &Path,
+    destination: &Path,
+    depth: crate::disk::Depth,
+) -> AppResult<bool> {
     let seen = Disk::process()
         .fingerprint(source)
         .await
@@ -580,7 +589,7 @@ async fn stage_same_filesystem_file(source: &Path, destination: &Path) -> AppRes
                 "source and destination are the same path",
             ));
         }
-        return match shared_inode(source, destination, &seen, &destination_read).await {
+        return match shared_inode(source, destination, &seen, &destination_read, depth).await? {
             SharedInode::SecondLink => Ok(true),
             SharedInode::OneEntry => Err(one_entry_refusal()),
             SharedInode::Distinct => Ok(false),
@@ -674,24 +683,16 @@ pub(super) enum SharedInode {
     OneEntry,
 }
 
-/// Decide a pair from the facts alone. One file number is not trusted by
-/// itself: mounts that synthesize inodes (CIFS without serverino, mergerfs,
-/// rclone) can report it for two different files, so a length mismatch sends
-/// the pair to the content comparison. A shared file counts as a second link
+/// Decide a pair from the disk service's answer alone. `one_file` is
+/// [`Mark::numbers_say_one_file`]: equal numbers only ever say one file, and
+/// anything else is settled by content. One file counts as a second link
 /// only when the read showed the destination to have another name; a count
 /// the read did not give is never assumed to be two.
-pub(super) fn shared_inode_decision(
-    same_identity: bool,
-    source_len: u64,
-    destination_len: u64,
-    other_names: bool,
-) -> SharedInode {
-    if !same_identity || source_len != destination_len {
-        return SharedInode::Distinct;
-    }
-    match other_names {
-        true => SharedInode::SecondLink,
-        false => SharedInode::OneEntry,
+pub(super) fn shared_inode_decision(one_file: bool, other_names: bool) -> SharedInode {
+    match (one_file, other_names) {
+        (false, _) => SharedInode::Distinct,
+        (true, true) => SharedInode::SecondLink,
+        (true, false) => SharedInode::OneEntry,
     }
 }
 
@@ -699,30 +700,34 @@ pub(super) fn shared_inode_decision(
 /// followed, then prove a claimed second link is really a second directory
 /// entry: two names in one directory must both be listed under their exact
 /// spelling, which a case-folding mount or a case-insensitive volume does not
-/// do.
+/// do. A pair whose numbers do not say one file is [`SharedInode::Distinct`]
+/// and is settled by its content; only a pair whose content matches goes on
+/// to the listing, there.
+///
+/// Where the listings cannot tell, as for one name in folders not shown to
+/// be one, the source is set aside to settle it (see [`entries_apart`]).
+///
+/// Probes: none for a pair the numbers do not join. For one they join and
+/// the destination read shows another name, two follow-reads of the folders
+/// and at most one listing of each; then, only where those do not tell, the
+/// set-aside's two renames, one read and one listing.
 pub(super) async fn shared_inode(
     source: &Path,
     destination: &Path,
     source_read: &Mark,
     destination_read: &Mark,
-) -> SharedInode {
-    let sameness = regular_file_sameness(source_read, destination_read);
+    depth: crate::disk::Depth,
+) -> AppResult<SharedInode> {
     let decision = shared_inode_decision(
-        sameness == Sameness::Same,
-        source_read.len().unwrap_or_default(),
-        destination_read.len().unwrap_or_default(),
+        source_read.numbers_say_one_file(destination_read),
         destination_read.has_other_names(),
     );
-    // A pair the file numbers cannot tell apart is never a second link, and
-    // goes to the content comparison only as two listed entries: one entry
-    // under two spellings would be its own match.
-    let undecided = sameness == Sameness::CannotTell && source_read.len() == destination_read.len();
-    if (decision == SharedInode::SecondLink || undecided)
-        && !distinct_directory_entries(source, destination).await
+    if decision == SharedInode::SecondLink
+        && !entries_apart(source, source_read, destination, destination_read, depth).await?
     {
-        return SharedInode::OneEntry;
+        return Ok(SharedInode::OneEntry);
     }
-    decision
+    Ok(decision)
 }
 
 pub(super) fn one_entry_refusal() -> AppError {
@@ -763,7 +768,7 @@ impl Resolved {
 /// Whether two names are in one folder, as the disk service's reads of the
 /// folders say, or by their spelling with `.` and `..` folded. File numbers
 /// never say two folders, so folders not shown to be one are listed each for
-/// its own name. Folding a `..` past a link can take two folders for one,
+/// its own name, and one name in them is never two entries. Folding a `..` past a link can take two folders for one,
 /// which only sends the pair to the stricter one-folder test. No probe.
 pub(super) fn in_one_folder(parents: Sameness, source: &Path, destination: &Path) -> bool {
     parents == Sameness::Same || folded_parent(source) == folded_parent(destination)
@@ -786,12 +791,13 @@ fn folded_parent(path: &Path) -> Option<PathBuf> {
 }
 
 /// Whether two paths are two directory entries. Names in one folder are only
-/// when they differ and the listing of that folder holds both exactly. Names
-/// in folders not shown to be one are when each folder's listing holds its
-/// own name exactly: a name one folder no longer answers for is no entry of
-/// its own. Neither proves two entries against one folder reached under two
-/// spellings with one name; removal settles that by setting the source aside.
-async fn distinct_directory_entries(source: &Path, destination: &Path) -> bool {
+/// when they differ and the listing of that folder holds both exactly. One
+/// name in folders not shown to be one is never: two mounts of one share, a
+/// linked folder or a case-folded folder spelling list it in both, so only
+/// setting the source aside settles it. Other names in folders not shown to
+/// be one are when each folder's listing holds its own name exactly: a name
+/// a folder no longer answers for is no entry of its own.
+pub(super) async fn distinct_directory_entries(source: &Path, destination: &Path) -> bool {
     let (Some(source_parent), Some(destination_parent)) = (source.parent(), destination.parent())
     else {
         return false;
@@ -836,12 +842,14 @@ pub(super) async fn distinct_entries_in(
         }
         false
     }
+    // One name under folders not shown to be two is never shown two entries
+    // by listing: the same folder lists it under each spelling.
+    if source_name == destination_name {
+        return false;
+    }
     if !in_one_folder(parents, source, destination) {
         return lists(source_parent, source_name).await
             && lists(destination_parent, destination_name).await;
-    }
-    if source_name == destination_name {
-        return false;
     }
     let Ok(mut entries) = tokio::fs::read_dir(source_parent).await else {
         return false;
@@ -856,13 +864,6 @@ pub(super) async fn distinct_entries_in(
         }
     }
     false
-}
-
-/// Whether two reads are one regular file, proven. A pair that cannot be
-/// told apart, such as two names on a filesystem that numbers every file
-/// zero, answers `false`, so no caller treats two files as one on a guess.
-pub(super) fn same_regular_file(left: &Mark, right: &Mark) -> bool {
-    regular_file_sameness(left, right) == Sameness::Same
 }
 
 /// Whether two reads are one regular file, two, or cannot be told apart.
@@ -1434,7 +1435,9 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                         "source and destination are the same path",
                     ));
                 }
-                retire_linked_source(&source, &file.destination(), &file.source_path).await?;
+                let depth = super::verify::disk_depth(operation.verification_depth);
+                retire_linked_source(&source, &file.destination(), &file.source_path, depth)
+                    .await?;
                 continue;
             }
             let source = stored_path_to_path_buf(&file.source_path);
@@ -1708,6 +1711,81 @@ fn set_aside_source_kept(source: &Path, at: &Path) -> AppError {
     }
 }
 
+/// Whether a source and a destination whose content matched are two
+/// directory entries, for a pair whose numbers did not say one file. The
+/// same path is refused; one entry is refused as one entry under two
+/// spellings. See [`entries_apart`].
+///
+/// Probes: two resolutions, then [`entries_apart`]'s.
+pub(super) async fn tell_entries_apart(
+    source: &Path,
+    source_read: &Mark,
+    destination: &Path,
+    destination_read: &Mark,
+    depth: crate::disk::Depth,
+) -> AppResult<()> {
+    if Resolved::of(source, destination).await.one_path() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+            "The source and destination are the same path.",
+        ));
+    }
+    match entries_apart(source, source_read, destination, destination_read, depth).await? {
+        true => Ok(()),
+        false => Err(one_entry_refusal()),
+    }
+}
+
+/// Whether two names are two directory entries. Two names the listings show
+/// apart are. Otherwise the disk service sets the source aside, reads the
+/// destination again and holds it to its read by numbers or else by content
+/// against the set-aside source at `depth`, lists its folder, and puts the
+/// source back: only a destination that stayed is a second entry. A source
+/// that could not be put back is refused with where it is; a read or rename
+/// that failed is an error. Nothing is removed.
+///
+/// Probes: two follow-reads of the folders and at most one listing of each;
+/// where those do not tell, two renames, one read of the destination, one
+/// listing of its folder, and the content check of both where its numbers
+/// moved.
+async fn entries_apart(
+    source: &Path,
+    source_read: &Mark,
+    destination: &Path,
+    destination_read: &Mark,
+    depth: crate::disk::Depth,
+) -> AppResult<bool> {
+    if distinct_directory_entries(source, destination).await {
+        return Ok(true);
+    }
+    use crate::disk::AsideRemoval;
+    let (from, to) = (source.to_path_buf(), destination.to_path_buf());
+    let (from_read, to_read) = (source_read.clone(), destination_read.clone());
+    let answer = tokio::task::spawn_blocking(move || {
+        Disk::process().tell_apart_by_set_aside_checked_blocking(
+            &from, &from_read, &to, &to_read, depth,
+        )
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("telling two entries apart failed: {error}")))?;
+    match answer {
+        AsideRemoval::Apart => Ok(true),
+        AsideRemoval::SameEntry | AsideRemoval::CannotTell => Ok(false),
+        AsideRemoval::PutBackFailed { at, .. } | AsideRemoval::SetAsideMoved { at, .. } => {
+            Err(set_aside_source_kept(source, &at))
+        }
+        AsideRemoval::DestinationChanged => Err(AppError::validation_refused(
+            crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
+            "A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.",
+        )),
+        other => Err(AppError::Repository(format!(
+            "could not tell {} from {}: {other:?}; nothing was removed",
+            source.display(),
+            destination.display()
+        ))),
+    }
+}
+
 /// Remove a copied source once its destination was proven to hold its bytes,
 /// only when the two are separate entries. `source_mark` is the read of the
 /// source itself taken before the comparison. `Ok(false)` when the source was
@@ -1810,6 +1888,7 @@ async fn retire_linked_source(
     source: &Path,
     destination: &Path,
     source_path: &str,
+    depth: crate::disk::Depth,
 ) -> AppResult<()> {
     let source_read = match Disk::process().fingerprint(source).await {
         Ok(read) => read,
@@ -1833,9 +1912,9 @@ async fn retire_linked_source(
     } else {
         false
     };
-    let same_file = same_regular_file(&source_read, &destination_read);
+    let same_file = source_read.numbers_say_one_file(&destination_read);
     if same_file
-        && shared_inode(source, destination, &source_read, &destination_read).await
+        && shared_inode(source, destination, &source_read, &destination_read, depth).await?
             != SharedInode::SecondLink
     {
         // Removing the source would remove the only entry.

@@ -726,8 +726,13 @@ impl ConflictResolver {
             if !verified.permits_source_removal() {
                 return Ok(verified);
             }
-            if record.destination_version.is_some()
-                && record.destination_version != Some(file_version(&destination).await?)
+            // The versions recorded before the comparison or the copy are held
+            // as a put-back source's are: the comparison may have set the
+            // source aside and back, which moves only its change time. Numbers
+            // that no longer say leave it to the content proof just made.
+            if let Some(expected) = record.destination_version.as_deref()
+                && !VersionCheck::SourcePutBack
+                    .may_hold(Some(file_version(&destination).await?.as_str()), expected)
             {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::location::DESTINATION_CHANGED_DURING_COMPARISON,
@@ -779,7 +784,9 @@ impl ConflictResolver {
                         .await;
                 }
                 let source_version = probed?;
-                if record.source_version != Some(source_version) {
+                if !record.source_version.as_deref().is_some_and(|expected| {
+                    VersionCheck::SourcePutBack.may_hold(Some(source_version.as_str()), expected)
+                }) {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::location::SOURCE_CHANGED_DURING_TRANSFER,
                         "The source changed during transfer. It was preserved; try again when the file is no longer changing.",
@@ -1043,7 +1050,22 @@ async fn file_version_from_metadata(
     }
 }
 
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino and link count guard
+/// Compares a source with a file already at its destination, in the order of
+/// evidence. Equal file numbers say one file: the same path or one entry is
+/// refused, and a proven second link is a rename. Otherwise the disk
+/// service checks their content at `depth`; content that differs proves two
+/// files and nothing more is read. Only a pair whose content matches is then
+/// shown to be two directory entries, by listing, or by setting the source
+/// aside where a listing cannot tell; a pair not shown two is refused.
+///
+/// Probes, ordinary case (two files of other content): one read of each
+/// name, and the quick check's open, two handle stats and two sampled
+/// windows of each. Matching content adds, at full depth, each file read
+/// whole (the source's answered from its record while it still fits it),
+/// then two resolutions, two follow-reads of the folders and at most one
+/// listing of each; renamed aside where those do not tell. Numbers that say
+/// one file: two resolutions, and for a second name the folder reads and
+/// listings.
 pub async fn compare_existing(
     source: &Path,
     destination: &Path,
@@ -1051,62 +1073,61 @@ pub async fn compare_existing(
     known: Option<&KnownSourceContent>,
     depth: VerificationDepth,
 ) -> AppResult<VerifiedFile> {
-    let (_, source_metadata) = file_version_and_metadata(source).await?;
-    let (_, destination_metadata) = file_version_and_metadata(destination).await?;
     // A source that is a symbolic link was copied as the file it names, so
     // it is compared as that file: the disk service reads it through the
-    // link, on every platform alike, so that every later read of the source
-    // is held to the same file. The destination is held to its own name.
-    // std's metadata names no file on Windows, so there the disk service
-    // reads each unlinked name once more; on unix the metadata's own mark is
-    // used.
-    let source_read = match source_metadata.file_type().is_symlink() {
-        true => Disk::process().fingerprint_followed(source).await,
-        false => super::execution::mark_beside(source, &source_metadata).await,
+    // link, so that every later read of the source is held to the same
+    // file. The destination is held to its own name.
+    let source_read = match Disk::process().fingerprint(source).await {
+        Ok(read) if read.kind() == Some(EntryKind::Symlink) => {
+            Disk::process().fingerprint_followed(source).await
+        }
+        read => read,
     }
     .map_err(|reading| unread(source, reading))?;
-    let destination_read = super::execution::mark_beside(destination, &destination_metadata)
+    let destination_read = Disk::process()
+        .fingerprint(destination)
         .await
         .map_err(|reading| unread(destination, reading))?;
-    if source_read.kind() != Some(EntryKind::File) || !destination_metadata.is_file() {
+    if source_read.kind() != Some(EntryKind::File)
+        || destination_read.kind() != Some(EntryKind::File)
+    {
         return Err(AppError::validation_refused(
             crate::error_reasons::location::EXISTING_PATH_NOT_REGULAR_FILE,
             "An existing path is not a regular file. Resolve the conflicting path and try again; the source was preserved.",
         ));
     }
     let source_len = source_read.len().unwrap_or_default();
-    // A pair that cannot be told apart is checked as one file would be: the
-    // same path or one entry is refused, and two entries are compared below.
-    if super::execution::regular_file_sameness(&source_read, &destination_read)
-        != crate::disk::Sameness::Different
-    {
-        let resolved = super::execution::Resolved::of(source, destination).await;
-        if resolved.one_path() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
-                "The source and destination are the same path.",
-            ));
-        }
-        match super::execution::shared_inode(source, destination, &source_read, &destination_read)
+    let same_path = || {
+        AppError::validation_refused(
+            crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+            "The source and destination are the same path.",
+        )
+    };
+    let disk_depth = super::verify::disk_depth(depth);
+    if source_read.numbers_say_one_file(&destination_read) {
+        if super::execution::Resolved::of(source, destination)
             .await
+            .one_path()
         {
-            super::execution::SharedInode::SecondLink => {
-                return Ok(VerifiedFile::same_filesystem_rename(
-                    source.to_path_buf(),
-                    destination.to_path_buf(),
-                    VerificationDepth::Full,
-                ));
-            }
-            super::execution::SharedInode::OneEntry => {
-                return Err(super::execution::one_entry_refusal());
-            }
-            // Synthesized inodes: prove the pair by content below.
-            super::execution::SharedInode::Distinct => {}
+            return Err(same_path());
         }
+        return match super::execution::shared_inode(
+            source,
+            destination,
+            &source_read,
+            &destination_read,
+            disk_depth,
+        )
+        .await?
+        {
+            super::execution::SharedInode::SecondLink => Ok(VerifiedFile::same_filesystem_rename(
+                source.to_path_buf(),
+                destination.to_path_buf(),
+                VerificationDepth::Full,
+            )),
+            _ => Err(super::execution::one_entry_refusal()),
+        };
     }
-    // A file read here must still be the one first stat'ed above: a change
-    // between that stat and the read is as much a change while being
-    // compared as one during the read.
     let changed = || {
         AppError::validation_refused(
             crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
@@ -1131,7 +1152,16 @@ pub async fn compare_existing(
         crate::disk::Check::Changed => return Err(changed()),
         crate::disk::Check::Unread(why) => return Err(file_error(destination, why)),
     }
+    // A matched pair is two files only once shown two entries.
     if depth != VerificationDepth::Full {
+        super::execution::tell_entries_apart(
+            source,
+            &source_read,
+            destination,
+            &destination_read,
+            disk_depth,
+        )
+        .await?;
         return Ok(VerifiedFile {
             source_path: source.to_path_buf(),
             destination_path: destination.to_path_buf(),
@@ -1147,7 +1177,8 @@ pub async fn compare_existing(
     // from what its catalog row recorded while the file still fits that
     // record, and then only the destination is read; otherwise both are.
     // Every read is held to the file it began on, and one that saw its file
-    // change refuses the comparison.
+    // change refuses the comparison. The hashes are the evidence; the first
+    // reads of the names only say which names were compared.
     let recorded = match known {
         Some(known) => Disk::process()
             .full_hash(known.ask(source).recorded_only())
@@ -1159,17 +1190,13 @@ pub async fn compare_existing(
         Some(_) => 0,
         None => source_len,
     };
-    let total = source_size.saturating_add(destination_metadata.len());
+    let total = source_size.saturating_add(destination_read.len().unwrap_or_default());
     progress.comparison(0, total);
     let source_hash = match (recorded, known) {
         (Some(recorded), _) => recorded,
         (None, known) => {
             let ask = known.map_or_else(|| HashAsk::new(source), |known| known.ask(source));
-            let read = compared_full_hash(source, ask, progress, 0, total).await?;
-            if !source_read.compare(&read.mark).is_untouched() {
-                return Err(changed());
-            }
-            read
+            compared_full_hash(source, ask, progress, 0, total).await?
         }
     };
     let destination_hash = compared_full_hash(
@@ -1180,12 +1207,6 @@ pub async fn compare_existing(
         total,
     )
     .await?;
-    if !destination_read
-        .compare(&destination_hash.mark)
-        .is_untouched()
-    {
-        return Err(changed());
-    }
     let identical = source_hash.blake3 == destination_hash.blake3
         && source_hash.size_bytes == destination_hash.size_bytes;
     if !identical {
@@ -1194,6 +1215,14 @@ pub async fn compare_existing(
     let hashes = streamed_hashes(&destination_hash)
         .or_else(|| streamed_hashes(&source_hash))
         .ok_or_else(|| file_error(destination, "no whole-file CRC was taken of it"))?;
+    super::execution::tell_entries_apart(
+        source,
+        &source_read,
+        destination,
+        &destination_read,
+        disk_depth,
+    )
+    .await?;
     Ok(VerifiedFile {
         source_path: source.to_path_buf(),
         destination_path: destination.to_path_buf(),

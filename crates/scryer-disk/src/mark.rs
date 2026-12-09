@@ -201,6 +201,78 @@ impl super::Disk {
     }
 }
 
+/// How two names stand, told apart in the order of evidence: their numbers
+/// first, then their content at the operator's depth.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pair {
+    /// Their file numbers say one regular file, of one length and time. No
+    /// content was read.
+    OneFile,
+    /// Their content differs at the depth asked: two separate files. No
+    /// listing or rename is needed to say so.
+    Differs,
+    /// Their numbers do not say, and their content matched at the depth
+    /// asked. Whether they are two directory entries is still open: only a
+    /// listing or setting one aside settles that.
+    Matched,
+    /// Nothing is told: a name did not read, or a file changed while it was
+    /// read. The words say why.
+    Unsettled(String),
+}
+
+impl super::Disk {
+    /// How the names `left` and `right`, just read as `left_read` and
+    /// `right_read` (links not followed), stand. Equal numbers on regular
+    /// files whose length and time agree say one file; anything else is
+    /// settled by [`Self::check_blocking`] at `depth`, the operator's
+    /// setting. A length or time never answers on its own.
+    ///
+    /// Probes: none where the numbers say one file. Otherwise one open of
+    /// each name and two stats of each handle, each read whole at
+    /// [`Depth::Full`] and sampled otherwise.
+    pub fn tell_pair_blocking(
+        &self,
+        left: &Path,
+        left_read: &Mark,
+        right: &Path,
+        right_read: &Mark,
+        depth: Depth,
+    ) -> Pair {
+        if left_read.numbers_say_one_file(right_read) {
+            return Pair::OneFile;
+        }
+        match self.check_blocking(left, right, depth) {
+            Check::Same => Pair::Matched,
+            Check::Differs => Pair::Differs,
+            Check::Changed => Pair::Unsettled(format!(
+                "{} or {} changed while they were compared",
+                left.display(),
+                right.display()
+            )),
+            Check::Unread(said) => Pair::Unsettled(said),
+        }
+    }
+
+    /// [`Self::tell_pair_blocking`] off the async runtime, on a blocking
+    /// thread. Probes as that.
+    pub async fn tell_pair(
+        &self,
+        left: impl Into<PathBuf>,
+        left_read: &Mark,
+        right: impl Into<PathBuf>,
+        right_read: &Mark,
+        depth: Depth,
+    ) -> Pair {
+        let (disk, left, right) = (self.clone(), left.into(), right.into());
+        let (left_read, right_read) = (left_read.clone(), right_read.clone());
+        tokio::task::spawn_blocking(move || {
+            disk.tell_pair_blocking(&left, &left_read, &right, &right_read, depth)
+        })
+        .await
+        .unwrap_or_else(|error| Pair::Unsettled(error.to_string()))
+    }
+}
+
 /// What moved between two reads of one name, numbers aside: never which
 /// file it is. File numbers only ever say two reads are one file, so they
 /// take no part here; whether the name still holds a marked file is
@@ -522,6 +594,14 @@ impl Mark {
     /// only sends the question to a content check. No probe.
     pub(crate) fn numbered_unwritten(&self, now: &Self) -> bool {
         self.still_marks(now) && self.compare(now) != Drift::Rewritten
+    }
+
+    /// Whether this read and `other` are one regular file by their numbers,
+    /// with one length and time: the first step of
+    /// [`super::Disk::tell_pair_blocking`]. `false` says nothing about two
+    /// files; only their content can. No probe.
+    pub fn numbers_say_one_file(&self, other: &Self) -> bool {
+        self.kind() == Some(EntryKind::File) && self.numbered_unwritten(other)
     }
 
     /// The modification time read; `None` where the platform gave none or
