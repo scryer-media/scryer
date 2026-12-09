@@ -1561,6 +1561,16 @@ const pt_BR: LocaleDictionary = {
     "Conflitos de titularidade de pasta não podem ser vinculados nem adotados.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "A pasta vinculada exige uma resolução explícita de titularidade antes da verificação.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "A pasta vinculada aponta para dentro de uma pasta da biblioteca, por isso não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "A pasta vinculada aponta para dentro da pasta de outro título, por isso não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Não é possível ler o destino da pasta vinculada, por isso ela não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "O armazenamento desta biblioteca não suporta links, por isso a pasta vinculada não foi convertida.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Não foi possível converter a pasta vinculada em uma pasta de links.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "O arquivo da exclusão do ciclo de vida mudou; é necessária uma nova avaliação.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

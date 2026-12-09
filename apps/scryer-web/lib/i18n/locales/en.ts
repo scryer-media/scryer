@@ -2045,6 +2045,16 @@ const en: LocaleDictionary = {
     "Folder ownership conflicts cannot be bound or adopted.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Linked folder requires explicit ownership resolution before scanning.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "The linked folder points into a library folder, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "The linked folder points into another title's folder, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "The linked folder's target cannot be read, so it was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "This library's storage cannot hold links, so the linked folder was not converted.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "The linked folder could not be converted into a folder of links.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Lifecycle deletion file changed; re-evaluation required.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":

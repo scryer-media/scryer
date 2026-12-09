@@ -571,6 +571,16 @@ const cs: LocaleDictionary = {
     "Konflikty vlastnictví složek nelze přiřadit ani převzít.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Propojená složka vyžaduje před skenováním výslovné vyřešení vlastnictví.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Propojená složka odkazuje do složky knihovny, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Propojená složka odkazuje do složky jiného titulu, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Cíl propojené složky nelze přečíst, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Úložiště této knihovny nepodporuje odkazy, proto propojená složka nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Propojenou složku se nepodařilo převést na složku odkazů.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
     "Toto stahování nemá ověřenou historii stažení ze Scryeru. Nebylo přidáno na seznam blokovaných ani smazáno a nebylo požádáno o vyhledání náhrady.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":

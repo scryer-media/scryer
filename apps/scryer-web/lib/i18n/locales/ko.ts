@@ -1538,6 +1538,16 @@ const ko: LocaleDictionary = {
     "폴더 소유 충돌은 연결하거나 채택할 수 없습니다.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "연결된 폴더는 스캔하기 전에 소유를 명시적으로 해결해야 합니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "연결된 폴더가 라이브러리 폴더 안을 가리키므로 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "연결된 폴더가 다른 타이틀의 폴더 안을 가리키므로 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "연결된 폴더의 대상을 읽을 수 없어 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "이 라이브러리의 저장소는 링크를 지원하지 않아 연결된 폴더를 변환하지 않았습니다.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "연결된 폴더를 링크로 이루어진 폴더로 변환할 수 없습니다.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "수명 주기 삭제 파일이 변경되었습니다. 다시 평가해야 합니다.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
