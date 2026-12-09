@@ -280,6 +280,7 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_status = Some(tracked.status);
     item.tracked_status_messages.clone_from(&tracked.status_messages);
     item.tracked_match_type = Some(tracked.match_type);
+    item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
     if let Some(source_title) = tracked
         .source_title
         .as_deref()
@@ -855,11 +856,13 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
                     .find(|episode| &episode.id == episode_id)
                     .and_then(|episode| episode.collection_id.as_deref())
             });
-            if !crate::acquisition_workflow::submission_blocks_wanted_item(
-                submission,
-                row,
-                episode_collection_id,
-            ) {
+            if row.profile_slot != submission.profile_slot
+                || !crate::acquisition_workflow::submission_blocks_wanted_item(
+                    submission,
+                    row,
+                    episode_collection_id,
+                )
+            {
                 return false;
             }
             if let Some(recorded_id) = row
@@ -985,6 +988,11 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Runs the download's automatic import now instead of waiting out its
+    /// retry backoff. Refused with
+    /// `INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY` unless the
+    /// queue offers it, and with `IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED`
+    /// while another import holds the download's source.
     pub async fn retry_tracked_download_import(
         &self,
         actor: &User,
@@ -999,6 +1007,12 @@ impl AppUseCase {
             download_client_item_id,
             scryer_domain::LibraryPermission::ResolveImports,
         )
+        .await?;
+        self.require_import_retry_waiting_source(&ClientJobLocator::new(
+            client_id,
+            client_type,
+            download_client_item_id,
+        ))
         .await?;
         let handle = self
             .runtime
@@ -1062,6 +1076,7 @@ impl AppUseCase {
             // Filled from the existing row by the assignment command, like
             // the release name.
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let actor_snapshot = crate::domain_events::DomainEventActor::from(actor)
             .into_download_submission_actor_snapshot();
@@ -2075,6 +2090,8 @@ pub async fn start_download_queue_poller_with_options(
         bridged_client_types = ?bridged_client_types.snapshot(),
         "download queue poller started (tracked downloads enabled)"
     );
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::DownloadQueue);
     let mut interval = tokio::time::interval(options.interval);
     let mut commands_open = true;
     let mut snapshots_open = true;
@@ -2225,11 +2242,14 @@ pub async fn start_download_queue_poller_with_options(
                     let error = collection_error.unwrap_or_else(|| {
                         "all included download clients failed their queue/activity reads".to_string()
                     });
+                    services.failing(crate::ServiceKey::DownloadQueue, &error, None);
                     app.runtime
                         .acquisition
                         .download_queue_snapshot
                         .mark_refresh_failed(error)
                         .await;
+                } else {
+                    services.idle(crate::ServiceKey::DownloadQueue, None);
                 }
                 // Freshness is republished every tick, viewer or not: this is
                 // the age of the snapshot currently being served, sampled at a
@@ -2241,14 +2261,13 @@ pub async fn start_download_queue_poller_with_options(
                         .snapshot()
                         .await
                         .updated_at
-                        .map(|updated_at| {
+                        .map_or_default(|updated_at| {
                             chrono::Utc::now()
                                 .signed_duration_since(updated_at)
                                 .num_milliseconds()
                                 .max(0) as f64
                                 / 1_000.0
-                        })
-                        .unwrap_or(0.0),
+                        }),
                 );
                 let crate::ports::DownloadClientSnapshotOutcome {
                     items,
@@ -3220,6 +3239,11 @@ async fn handle_tracked_download_command(
                 ))));
                 return;
             };
+            if td.state == TrackedDownloadState::ImportPending && td.import_retry_at().is_some() {
+                let result = retry_waiting_tracked_import_now(app, tracker, &td).await;
+                let _ = reply.send(result);
+                return;
+            }
             let app = app.clone();
             let actor = actor.clone();
             // Execute outside the command loop: the common retry path reserves this tracker.
@@ -3267,6 +3291,58 @@ async fn handle_tracked_download_command(
         }
     }
 }
+/// Ends the retry backoff of an automatic import so the next tracker pass
+/// runs it, the way the automatic re-attempt would have once the backoff ran
+/// out. Like the operator's retry of a blocked import, this resets the
+/// stalled-pass count and the backoff delay: an attempt that fails again
+/// starts the backoff from its first step.
+///
+/// Nothing is queued: the pass dispatches the import as it dispatches any
+/// other, taking a preparation permit and then trying the source. While
+/// another import holds the source this refuses, and if one takes it before
+/// the pass runs, that pass is refused by the source permit and goes back
+/// into the backoff.
+async fn retry_waiting_tracked_import_now(
+    app: &AppUseCase,
+    tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    td: &TrackedDownload,
+) -> AppResult<()> {
+    if app
+        .runtime
+        .imports
+        .execution_coordinator
+        .source_is_held(
+            &td.client_id,
+            &td.client_type,
+            &td.client_item.download_client_item_id,
+        )
+        .await
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            "this download is already being imported",
+        ));
+    }
+    let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+            format!("tracked download {}", td.id),
+        ));
+    };
+    let had_stalled_passes = live.stalled_import_passes > 0;
+    live.reset_for_import_retry();
+    // The count survives a restart only through its persisted copy, so the
+    // reset is written too. One write, and only when there was a count.
+    if had_stalled_passes {
+        crate::tracked_downloads::persist_stalled_import_passes(app, live).await;
+    }
+    let item = tracker
+        .get_by_download_id(td.download_id)
+        .map(tracked_download_activity_queue_item);
+    publish_runtime_tracked_download_and_activity_item(app, tracker, item).await;
+    Ok(())
+}
+
 fn prepare_tracked_download_background_work_dispatch(
     tracker: &mut crate::tracked_downloads::TrackedDownloadService,
     download_id: scryer_domain::download_identity::DownloadId,
@@ -4733,6 +4809,7 @@ mod ignored_submission_scope_release_tests {
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -4768,6 +4845,7 @@ mod ignored_submission_scope_release_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-08-29T14:00:00Z".to_string(),
             updated_at: "2026-08-29T14:42:00Z".to_string(),
         }

@@ -1,5 +1,6 @@
 <p align="center">
   <a href="https://github.com/scryer-media/scryer/releases"><img src="https://img.shields.io/github/v/release/scryer-media/scryer" alt="Release" /></a>
+  <a href="https://github.com/scryer-media/scryer/pkgs/container/scryer"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fipitio.github.io%2Fbackage%2Fscryer-media%2Fscryer%2Fscryer.json&query=%24.downloads&label=pulls&logo=docker&logoColor=white" alt="Docker pulls" /></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/scryer-media/scryer"><img src="https://api.scorecard.dev/projects/github.com/scryer-media/scryer/badge" alt="OpenSSF Scorecard" /></a>
   <a href="https://www.bestpractices.dev/projects/14165"><img src="https://www.bestpractices.dev/projects/14165/badge"></a>
 </p>

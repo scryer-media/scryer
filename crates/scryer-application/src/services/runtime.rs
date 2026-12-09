@@ -409,10 +409,17 @@ impl DownloadQueueSnapshotCache {
     pub async fn stage_import_record(
         &self,
         record: &scryer_domain::ImportRecord,
-        error_code: Option<scryer_domain::ImportErrorCode>,
-        error_message: Option<String>,
-        reason_code: Option<String>,
+        overlay: crate::integration::workflow::ImportRecordResultOverlay,
     ) {
+        // An already-imported skip is a finished import: its note is not an
+        // import problem, so the row carries no error for it.
+        let error_message = overlay.queue_error_message();
+        let error_code = error_message.as_ref().and(overlay.error_code);
+        let crate::integration::workflow::ImportRecordResultOverlay {
+            reason_code,
+            declared_extent,
+            ..
+        } = overlay;
         let mut pending = self.pending.lock().await;
         if pending.is_none() {
             let (items, positions) =
@@ -435,13 +442,13 @@ impl DownloadQueueSnapshotCache {
             return;
         };
 
-        if item
-            .attention_reason_code
-            .as_deref()
-            .is_some_and(|code| code.starts_with("IMPORT_"))
-        {
+        if item.attention_reason_code.as_deref().is_some_and(|code| {
+            code.starts_with("IMPORT_")
+                || code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+        }) {
             item.attention_reason = None;
             item.attention_reason_code = None;
+            item.attention_declared_extent = None;
         }
         item.import_status = Some(record.status);
         item.import_type = Some(record.import_type);
@@ -454,6 +461,7 @@ impl DownloadQueueSnapshotCache {
                     .map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
                     .unwrap_or_else(|| "IMPORT_FAILED".to_string())
             }));
+            item.attention_declared_extent = declared_extent;
         }
         item.import_transfer_phase = record.import_transfer_phase;
         item.import_transfer_bytes = record.import_transfer_bytes;
@@ -710,7 +718,9 @@ mod download_queue_snapshot_cache_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -727,9 +737,7 @@ mod download_queue_snapshot_cache_tests {
     async fn cache_handles_zero_to_three_thousand_items() {
         for count in [0, 100, 1_000, 3_000] {
             let cache = DownloadQueueSnapshotCache::default();
-            cache
-                .stage_success((0..count).map(item).collect::<Vec<_>>())
-                .await;
+            cache.stage_success(Vec::from_fn(count, item)).await;
             cache.commit_pending().await;
             let snapshot = cache.snapshot().await;
             assert_eq!(snapshot.items.len(), count);
@@ -789,7 +797,7 @@ mod download_queue_snapshot_cache_tests {
             updated_at: "2026-08-27T01:48:38Z".to_string(),
         };
 
-        cache.stage_import_record(&record, None, None, None).await;
+        cache.stage_import_record(&record, Default::default()).await;
         cache.commit_pending().await;
 
         let snapshot = cache.snapshot().await;
@@ -807,12 +815,10 @@ mod download_queue_snapshot_cache_tests {
     #[tokio::test]
     async fn failed_refresh_retains_last_successful_snapshot_and_marks_it_stale() {
         let cache = DownloadQueueSnapshotCache::default();
-        cache.stage_success((0..100).map(item).collect()).await;
+        cache.stage_success(Vec::from_fn(100, item)).await;
         cache.commit_pending().await;
         cache.mark_refresh_failed("client unavailable").await;
-        cache
-            .stage_partial_success((0..50).map(item).collect())
-            .await;
+        cache.stage_partial_success(Vec::from_fn(50, item)).await;
         cache.commit_pending().await;
 
         let snapshot = cache.snapshot().await;
@@ -829,7 +835,7 @@ mod download_queue_snapshot_cache_tests {
     #[tokio::test]
     async fn identical_polls_and_failures_do_not_advance_revision_but_recovery_does() {
         let cache = DownloadQueueSnapshotCache::default();
-        let items = (0..100).map(item).collect::<Vec<_>>();
+        let items = Vec::from_fn(100, item);
         cache.stage_success(items.clone()).await;
         cache.commit_pending().await;
         assert_eq!(cache.snapshot().await.revision, 1);
@@ -1082,10 +1088,6 @@ pub struct AppRuntimeAcquisitionState {
     /// under `wanted_projection_build_lock`.
     pub(crate) cutoff_unmet_items_cache: Arc<tokio::sync::RwLock<Option<CachedCutoffUnmetItems>>>,
     pub(crate) download_client_category_admission: DownloadClientCategorySnapshotStore,
-    /// Cancellation tokens for in-flight interactive acquisition-search jobs
-    ///, keyed by job-run id — mirrors the library-scan cancel map.
-    pub acquisition_search_cancellation_tokens:
-        Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
     /// In-memory registry of interactive release-search jobs (hotfix 0.17.1),
     /// keyed by job id. Ephemeral by design — see
     /// `catalog::interactive_release_search` for the eviction rules.
@@ -1105,6 +1107,9 @@ pub struct AppRuntimeAcquisitionState {
     /// The background walk's target set, kept between walks and patched on
     /// change. See [`crate::acquisition::target_cache`].
     pub(crate) target_cache: Arc<crate::acquisition::target_cache::AcquisitionTargetCache>,
+    /// The added quality profile keys libraries hold, read once and kept
+    /// until a library's added profiles change.
+    pub(crate) added_profile_keys: Arc<crate::acquisition::targets::AddedProfileKeysCache>,
     /// The intensity the latest background walk runs at, after auto-quiet,
     /// as [`crate::acquisition::walk_intensity::AcquisitionWalkIntensity::to_index`].
     /// Only background searches read it; one walk runs at a time.
@@ -1593,6 +1598,11 @@ const MAX_CONCURRENT_ARCHIVE_EXTRACTIONS: usize = 1;
 const MAX_CONCURRENT_IMPORT_PREPARATIONS: usize = 8;
 const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 
+/// Import permits are taken in one order: source, preparation, destination,
+/// finalization. A path that already holds a preparation permit may only try
+/// the source, never wait for it. An import releases its preparation permit
+/// before it waits for archive extraction and takes it again afterwards, and
+/// no holder of the extraction permit waits for any other import permit.
 #[derive(Clone)]
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
@@ -1639,25 +1649,76 @@ impl ImportExecutionCoordinator {
         &self,
         completed: &scryer_domain::CompletedDownload,
     ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
-        let key = serde_json::to_string(&(
+        self.source_permit(
             &completed.client_id,
             &completed.client_type,
             &completed.download_client_item_id,
+        )
+        .await
+        .try_lock_owned()
+        .ok()
+    }
+
+    /// Waits for the download's source permit, the one an automatic import
+    /// takes, and only then for a preparation permit. Holding nothing while
+    /// it waits for the source keeps it from starving the automatic import
+    /// that holds the source and still needs a preparation permit.
+    pub(crate) async fn acquire_source_then_preparation(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> (
+        tokio::sync::OwnedMutexGuard<()>,
+        tokio::sync::OwnedSemaphorePermit,
+    ) {
+        let source = self
+            .source_permit(client_id, client_type, download_client_item_id)
+            .await
+            .lock_owned()
+            .await;
+        (source, self.acquire_preparation().await)
+    }
+
+    /// Whether an import holds the download's source permit right now. A
+    /// snapshot for refusing early: the import that runs later still takes
+    /// the permit itself.
+    pub(crate) async fn source_is_held(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> bool {
+        self.source_permit(client_id, client_type, download_client_item_id)
+            .await
+            .try_lock()
+            .is_err()
+    }
+
+    /// Both import paths name a download the same way here: the client type
+    /// in lower case, and all three parts without surrounding whitespace.
+    async fn source_permit(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> Arc<tokio::sync::Mutex<()>> {
+        let key = serde_json::to_string(&(
+            client_id.trim(),
+            client_type.trim().to_ascii_lowercase(),
+            download_client_item_id.trim(),
         ))
         .expect("source identity serializes");
-        let permit = {
-            let mut permits = self.source_permits.lock().await;
-            permits.retain(|_, permit| permit.strong_count() > 0);
-            match permits.get(&key).and_then(std::sync::Weak::upgrade) {
-                Some(permit) => permit,
-                None => {
-                    let permit = Arc::new(tokio::sync::Mutex::new(()));
-                    permits.insert(key, Arc::downgrade(&permit));
-                    permit
-                }
+        let mut permits = self.source_permits.lock().await;
+        permits.retain(|_, permit| permit.strong_count() > 0);
+        match permits.get(&key).and_then(std::sync::Weak::upgrade) {
+            Some(permit) => permit,
+            None => {
+                let permit = Arc::new(tokio::sync::Mutex::new(()));
+                permits.insert(key, Arc::downgrade(&permit));
+                permit
             }
-        };
-        permit.try_lock_owned().ok()
+        }
     }
 
     pub(crate) async fn acquire_destination(
@@ -1749,6 +1810,124 @@ mod import_execution_coordinator_tests {
         ($future:expr, $message:expr) => {
             assert!(futures_util::poll!($future.as_mut()).is_pending(), $message)
         };
+    }
+
+    fn completed_download(
+        client_type: &str,
+        client_id: &str,
+        download_client_item_id: &str,
+    ) -> scryer_domain::CompletedDownload {
+        serde_json::from_value(serde_json::json!({
+            "client_type": client_type,
+            "client_id": client_id,
+            "download_client_item_id": download_client_item_id,
+            "name": "Synthetic.Release",
+            "dest_dir": "/downloads/Synthetic.Release",
+            "parameters": [],
+        }))
+        .expect("completed download")
+    }
+
+    #[tokio::test]
+    async fn a_waiting_source_import_and_an_automatic_one_never_overlap() {
+        let coordinator = ImportExecutionCoordinator::default();
+        let mut completed = completed_download("weaver", "client-1", "job-1");
+
+        // An automatic import holds the source: the manual one waits for it.
+        let automatic = coordinator
+            .try_acquire_source(&completed)
+            .await
+            .expect("the source is free");
+        let mut manual = std::pin::pin!(tokio::task::unconstrained(
+            coordinator.acquire_source_then_preparation("client-1", "weaver", "job-1")
+        ));
+        assert_parked!(manual, "a manual import must wait for the automatic one");
+        drop(automatic);
+        let manual = within_deadline("the manual import to take the source", manual).await;
+
+        // While the manual import runs, the automatic re-attempt is refused.
+        assert!(coordinator.try_acquire_source(&completed).await.is_none());
+        completed.download_client_item_id = "job-2".to_string();
+        assert!(
+            coordinator.try_acquire_source(&completed).await.is_some(),
+            "another download's source is not held"
+        );
+        drop(manual);
+        completed.download_client_item_id = "job-1".to_string();
+        assert!(coordinator.try_acquire_source(&completed).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_source_waiter_holds_no_preparation_permit() {
+        let coordinator = ImportExecutionCoordinator::default();
+
+        // Every preparation permit belongs to an automatic import that holds
+        // its own source, the way the automatic path takes them.
+        let mut automatic = Vec::new();
+        for index in 0..MAX_CONCURRENT_IMPORT_PREPARATIONS {
+            let completed = completed_download("weaver", "client-1", &format!("job-{index}"));
+            let source = coordinator
+                .try_acquire_source(&completed)
+                .await
+                .expect("the source is free");
+            automatic.push((source, coordinator.acquire_preparation().await));
+        }
+
+        // A manual import of the first download waits for its source.
+        let mut manual = std::pin::pin!(tokio::task::unconstrained(
+            coordinator.acquire_source_then_preparation("client-1", "weaver", "job-0")
+        ));
+        assert_parked!(manual, "a manual import must wait for the automatic one");
+
+        // A preparation permit another import frees must not be queued for
+        // the manual import while it still waits for the source.
+        let (_last_source, last_preparation) = automatic.pop().expect("an automatic import");
+        drop(last_preparation);
+        assert_parked!(manual, "the manual import still waits for its source");
+        let other = coordinator.try_acquire_preparation();
+        assert!(
+            other.is_some(),
+            "a waiting manual import must not take a preparation permit"
+        );
+
+        // Once the source and a preparation permit are free, it runs.
+        drop(other);
+        let (first_source, first_preparation) = automatic.remove(0);
+        drop(first_source);
+        drop(first_preparation);
+        let _manual = within_deadline("the manual import to take both permits", manual).await;
+    }
+
+    #[tokio::test]
+    async fn source_permits_ignore_client_type_case_and_surrounding_whitespace() {
+        let coordinator = ImportExecutionCoordinator::default();
+        let automatic = coordinator
+            .try_acquire_source(&completed_download("weaver", "client-1", "job-1"))
+            .await
+            .expect("the source is free");
+
+        for (client_type, client_id, item_id) in [
+            ("Weaver", "client-1", "job-1"),
+            (" weaver ", " client-1 ", " job-1 "),
+        ] {
+            assert!(
+                coordinator
+                    .try_acquire_source(&completed_download(client_type, client_id, item_id))
+                    .await
+                    .is_none(),
+                "{client_type:?} must contend for the held source"
+            );
+            let mut manual = std::pin::pin!(tokio::task::unconstrained(
+                coordinator.acquire_source_then_preparation(client_id, client_type, item_id)
+            ));
+            assert_parked!(manual, "a manual import must wait for the same source");
+        }
+        drop(automatic);
+        let _manual = within_deadline(
+            "the manual import to take the source",
+            coordinator.acquire_source_then_preparation("client-1", "Weaver", "job-1"),
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -1874,6 +2053,18 @@ impl ActiveImportStreamPhase {
     pub const fn cancellable(self) -> bool {
         matches!(self, Self::Queued | Self::Copying)
     }
+
+    /// The stable phase code a job run's progress carries.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Queued => "QUEUED",
+            Self::Extracting => "EXTRACTING",
+            Self::Placing => "PLACING",
+            Self::Copying => "COPYING",
+            Self::Verifying => "VERIFYING",
+            Self::Finalizing => "FINALIZING",
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1994,6 +2185,12 @@ impl ActiveImportStreamHandle {
             .await;
     }
 
+    /// Whether the stream ever left its queued point. A stream that never
+    /// did placed nothing, so a cancel leaves nothing of its own to clear.
+    pub async fn started(&self) -> bool {
+        self.tracker.started(&self.id).await
+    }
+
     pub async fn finish(&self) {
         self.tracker.remove(&self.id).await;
     }
@@ -2002,6 +2199,9 @@ impl ActiveImportStreamHandle {
 struct ActiveImportStreamEntry {
     stream: ActiveImportStream,
     cancellation: ImportCancellation,
+    /// Set once the stream reaches any phase past `Queued`, and kept when a
+    /// later wait reports it queued again.
+    started: bool,
 }
 
 #[derive(Default)]
@@ -2010,7 +2210,44 @@ struct ActiveImportStreamState {
     revision: u64,
     last_published_bytes: HashMap<String, u64>,
     last_published_at: HashMap<String, std::time::Instant>,
+    /// The job run of each import that runs as one, by import id.
+    import_runs: HashMap<String, ImportRunLink>,
 }
+
+/// An import's job run, as its streams see it.
+struct ImportRunLink {
+    run_id: String,
+    job_runs: crate::JobRunTracker,
+    /// Set once the run's cancel was accepted: every stream of the import
+    /// still to come starts cancelled, so it stops at its queued point.
+    cancel_requested: bool,
+    /// Bytes done and bytes in total of the import's streams that ended.
+    settled_bytes: u64,
+    settled_total_bytes: u64,
+    /// Phase of the stream that reported last.
+    last_phase: Option<ActiveImportStreamPhase>,
+}
+
+impl ImportRunLink {
+    /// The import's progress: its ended streams with the live ones given.
+    fn progress(&self, live: (u64, u64)) -> crate::JobRunProgress {
+        let to_i64 = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+        let done = self.settled_bytes.saturating_add(live.0);
+        let total = self.settled_total_bytes.saturating_add(live.1);
+        let total = (total > 0).then(|| to_i64(total));
+        crate::JobRunProgress {
+            done: total.map(|_| to_i64(done)),
+            total,
+            unit: total.map(|_| crate::JobProgressUnit::Bytes),
+            phase: self.last_phase.map(|phase| phase.code().to_string()),
+            ..crate::JobRunProgress::default()
+        }
+    }
+}
+
+/// Progress of a stream's import run, taken under the tracker lock and
+/// handed to the run after it is released.
+type ImportRunProgressUpdate = (crate::JobRunTracker, String, crate::JobRunProgress);
 
 #[derive(Clone)]
 pub struct ActiveImportStreamTracker {
@@ -2065,11 +2302,23 @@ impl ActiveImportStreamTracker {
             cancellation_requested: false,
         };
         let mut state = self.state.lock().await;
+        let mut stream = stream;
+        if state
+            .import_runs
+            .get(import_id)
+            .is_some_and(|link| link.cancel_requested)
+        {
+            // The import's run was cancelled: this stream stops at its
+            // queued point, where a cancelled stream already stops.
+            stream.cancellation_requested = true;
+            cancellation.cancel();
+        }
         state.streams.insert(
             id.clone(),
             ActiveImportStreamEntry {
                 stream,
                 cancellation: cancellation.clone(),
+                started: false,
             },
         );
         Self::publish(&mut state, &self.sync_tx);
@@ -2118,11 +2367,21 @@ impl ActiveImportStreamTracker {
         Some(cancellation)
     }
 
+    async fn started(&self, id: &str) -> bool {
+        self.state
+            .lock()
+            .await
+            .streams
+            .get(id)
+            .is_some_and(|entry| entry.started)
+    }
+
     async fn update_phase(&self, id: &str, phase: ActiveImportStreamPhase) {
         let mut state = self.state.lock().await;
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         if stream.phase == phase {
             return;
@@ -2131,6 +2390,9 @@ impl ActiveImportStreamTracker {
         stream.started_at.get_or_insert_with(Utc::now);
         stream.updated_at = Utc::now();
         Self::publish(&mut state, &self.sync_tx);
+        let run_progress = Self::run_progress(&mut state, id);
+        drop(state);
+        Self::report_run_progress(run_progress).await;
     }
 
     async fn update_transfer(
@@ -2144,6 +2406,7 @@ impl ActiveImportStreamTracker {
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         let phase_changed = stream.phase != phase;
         stream.phase = phase;
@@ -2165,13 +2428,126 @@ impl ActiveImportStreamTracker {
             state.last_published_bytes.insert(id.to_string(), bytes);
             state.last_published_at.insert(id.to_string(), now);
             Self::publish(&mut state, &self.sync_tx);
+            // The run hears the stream at the stream's own publish rate.
+            let run_progress = Self::run_progress(&mut state, id);
+            drop(state);
+            Self::report_run_progress(run_progress).await;
+        }
+    }
+
+    /// Link an import to the job run it runs as, so its streams report to
+    /// the run and the run's cancel reaches them.
+    pub(crate) async fn attach_import_run(
+        &self,
+        import_id: &str,
+        run_id: &str,
+        job_runs: crate::JobRunTracker,
+    ) {
+        self.state.lock().await.import_runs.insert(
+            import_id.to_string(),
+            ImportRunLink {
+                run_id: run_id.to_string(),
+                job_runs,
+                cancel_requested: false,
+                settled_bytes: 0,
+                settled_total_bytes: 0,
+                last_phase: None,
+            },
+        );
+    }
+
+    /// Forget the import's run once it has ended, and give back the run's
+    /// last progress, for the run's end to store.
+    pub(crate) async fn detach_import_run(&self, import_id: &str) -> crate::JobRunProgress {
+        let mut state = self.state.lock().await;
+        let live = Self::live_import_bytes(&state, import_id);
+        state
+            .import_runs
+            .remove(import_id)
+            .map(|link| link.progress(live))
+            .unwrap_or_default()
+    }
+
+    /// Bytes done and bytes in total of the import's streams still running.
+    fn live_import_bytes(state: &ActiveImportStreamState, import_id: &str) -> (u64, u64) {
+        state
+            .streams
+            .values()
+            .filter(|entry| entry.stream.import_id == import_id)
+            .fold((0u64, 0u64), |(done, total), entry| {
+                (
+                    done.saturating_add(entry.stream.bytes),
+                    total.saturating_add(entry.stream.total_bytes),
+                )
+            })
+    }
+
+    /// Cancel an import from its run: every stream of the import at a point
+    /// where it can stop is cancelled, as `request_cancel` cancels one, and
+    /// every stream the import starts afterwards begins cancelled. Streams
+    /// past their last stop point finish. Returns how many were cancelled.
+    pub(crate) async fn cancel_import(&self, import_id: &str) -> usize {
+        let mut state = self.state.lock().await;
+        if let Some(link) = state.import_runs.get_mut(import_id) {
+            link.cancel_requested = true;
+        }
+        let now = Utc::now();
+        let mut cancelled = Vec::new();
+        for entry in state.streams.values_mut() {
+            if entry.stream.import_id == import_id && entry.stream.cancellable() {
+                entry.stream.cancellation_requested = true;
+                entry.stream.updated_at = now;
+                cancelled.push(entry.cancellation.clone());
+            }
+        }
+        if !cancelled.is_empty() {
+            Self::publish(&mut state, &self.sync_tx);
+        }
+        drop(state);
+        for cancellation in &cancelled {
+            cancellation.cancel();
+        }
+        cancelled.len()
+    }
+
+    /// The progress of the reporting stream's import run: bytes across all
+    /// of the import's streams, in the phase of the stream that reported.
+    fn run_progress(
+        state: &mut ActiveImportStreamState,
+        stream_id: &str,
+    ) -> Option<ImportRunProgressUpdate> {
+        let stream = &state.streams.get(stream_id)?.stream;
+        let (import_id, phase) = (stream.import_id.clone(), stream.phase);
+        if !state.import_runs.contains_key(&import_id) {
+            return None;
+        }
+        let live = Self::live_import_bytes(state, &import_id);
+        let link = state.import_runs.get_mut(&import_id)?;
+        link.last_phase = Some(phase);
+        Some((
+            link.job_runs.clone(),
+            link.run_id.clone(),
+            link.progress(live),
+        ))
+    }
+
+    async fn report_run_progress(update: Option<ImportRunProgressUpdate>) {
+        if let Some((job_runs, run_id, progress)) = update {
+            job_runs.set_progress(&run_id, progress).await;
         }
     }
 
     async fn remove(&self, id: &str) {
         let mut state = self.state.lock().await;
-        if state.streams.remove(id).is_none() {
+        let Some(entry) = state.streams.remove(id) else {
             return;
+        };
+        // An ended stream's bytes stay in its import run's progress.
+        if let Some(link) = state.import_runs.get_mut(&entry.stream.import_id) {
+            link.settled_bytes = link.settled_bytes.saturating_add(entry.stream.bytes);
+            link.settled_total_bytes = link
+                .settled_total_bytes
+                .saturating_add(entry.stream.total_bytes);
         }
         state.last_published_bytes.remove(id);
         state.last_published_at.remove(id);
@@ -2274,6 +2650,8 @@ pub struct AppRuntimeLibraryState {
 pub struct AppRuntimeJobState {
     pub(crate) score_refresh: Arc<crate::quality::evaluations::ScoreRefreshRuntime>,
     pub job_run_tracker: JobRunTracker,
+    /// The loops that run for the life of the process, in memory.
+    pub service_tracker: crate::ServiceTracker,
     pub(crate) full_hash_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) full_hash_execution_lock: Arc<tokio::sync::Mutex<()>>,
     /// Image maintenance queues FIFO; hash backfill only tries immediate admission.
@@ -2665,11 +3043,11 @@ impl AppRuntimeState {
                 wanted_projection_build_lock: Arc::new(tokio::sync::Mutex::new(())),
                 cutoff_unmet_items_cache: Arc::new(tokio::sync::RwLock::new(None)),
                 download_client_category_admission: DownloadClientCategorySnapshotStore::default(),
-                acquisition_search_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 interactive_release_searches: Arc::new(Mutex::new(HashMap::new())),
                 raw_search_budget: Arc::default(),
                 landed_bar_memo: Arc::default(),
                 target_cache: Arc::default(),
+                added_profile_keys: Arc::default(),
                 walk_intensity: Arc::new(std::sync::atomic::AtomicU8::new(
                     crate::acquisition::walk_intensity::AcquisitionWalkIntensity::default()
                         .to_index(),
@@ -2706,6 +3084,7 @@ impl AppRuntimeState {
             },
             jobs: AppRuntimeJobState {
                 job_run_tracker: JobRunTracker::new(),
+                service_tracker: crate::ServiceTracker::new(),
                 full_hash_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_execution_lock: Arc::new(tokio::sync::Mutex::new(())),
                 background_disk_maintenance: Arc::new(tokio::sync::Mutex::new(())),

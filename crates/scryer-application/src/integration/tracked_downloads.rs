@@ -272,6 +272,9 @@ pub struct TrackedDownloadQueueMetadata {
     pub status_messages: Vec<String>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
+    /// When the next automatic import attempt is due, while one waits out its
+    /// backoff.
+    pub import_retry_at: Option<DateTime<Utc>>,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -292,6 +295,7 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .collect(),
             match_type: value.match_type,
             import_hold: value.import_hold,
+            import_retry_at: value.import_retry_at(),
         }
     }
 }
@@ -367,6 +371,21 @@ impl TrackedDownload {
         self.manual_failure_cleanup = false;
         self.burned_by_import_gate = false;
         self.failed_without_grab_recheck = None;
+    }
+
+    /// When the next automatic import re-attempt is due, while one is
+    /// scheduled: the later of the no-video probe and the execution-failure
+    /// retry, since the attempt waits for both.
+    pub(crate) fn import_retry_at(&self) -> Option<DateTime<Utc>> {
+        let no_video = self
+            .no_video_import_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        let execution = self
+            .import_execution_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        no_video.max(execution)
     }
 
     /// Whether an automatic import re-attempt is still inside its backoff
@@ -1883,6 +1902,7 @@ impl TrackedDownloadService {
                     scope: SubmissionScope::Orphan,
                     // Adopted from the client, so there is no indexer listing.
                     release_listing_json: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
                 .await
             {
@@ -3518,6 +3538,7 @@ mod tests {
         CompletedDownload, DomainEvent, DomainEventFilter, DownloadQueueState, Id, ImportRecord,
         ImportStatus, ImportType, MediaFacet, NewDomainEvent, Title, TitleHistoryEventType,
     };
+    use std::assert_matches;
     use std::sync::Arc;
     use tokio::sync::Mutex;
 
@@ -3649,8 +3670,7 @@ mod tests {
             source_identity
                 .client_id
                 .as_deref()
-                .map(str::trim)
-                .unwrap_or_default(),
+                .map_or_default(str::trim),
             client_type.to_ascii_lowercase(),
             download_id
         ))
@@ -4352,6 +4372,7 @@ mod tests {
             title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
             _include_titleless: bool,
             download_id: Option<&str>,
+            _conditions: &crate::TitleHistoryConditions,
             limit: usize,
             offset: usize,
         ) -> AppResult<Vec<DomainEvent>> {
@@ -4360,6 +4381,9 @@ mod tests {
                 crate::TitleHistoryTitleScope::Titles(title_ids) => title_ids,
                 crate::TitleHistoryTitleScope::Libraries(_) => {
                     unimplemented!("these tests never read history by library")
+                }
+                crate::TitleHistoryTitleScope::Matching(_) => {
+                    unimplemented!("these tests never read history by catalog filter")
                 }
             });
             let events = self.events.lock().await;
@@ -4875,7 +4899,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: vec![],
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -5153,6 +5179,36 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_carries_when_the_next_import_attempt_is_due() {
+        let mut tracked = build_tracked_download("dl-retry-at");
+        let now = Utc::now();
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::seconds(30))
+        );
+
+        // The attempt waits for both retry families, so the later one is due.
+        tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::minutes(5)));
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::minutes(5))
+        );
+
+        // Reaching the retry limit stops the automatic attempts.
+        tracked.block_import_after_retry_limit("stopped");
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
     }
 
     #[test]
@@ -5695,6 +5751,7 @@ mod tests {
             request_signature: Some("canonical-observed-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let app = build_app(
             Arc::new(TestDownloadSubmissionRepo {
@@ -5739,6 +5796,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             canonical_submission: Some(canonical_submission),
@@ -5778,6 +5836,7 @@ mod tests {
                 request_signature: Some("legacy-failure-request".to_string()),
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });
@@ -5813,6 +5872,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let legacy_submission = crate::DownloadSubmission {
             download_id: DownloadId::new(),
@@ -5832,6 +5892,7 @@ mod tests {
             request_signature: Some("legacy-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = TestDownloadSubmissionRepo {
             submission: Some(legacy_submission.clone()),
@@ -5874,6 +5935,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -5974,6 +6036,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let deleted_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6046,6 +6109,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let imported_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6388,6 +6452,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let managed = crate::DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -6407,6 +6472,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             submission: Some(orphan),
@@ -6481,10 +6547,10 @@ mod tests {
         tracker.track(&app, item.clone()).await;
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert!(tracked.title_id.is_none());
-        assert!(matches!(
+        assert_matches!(
             tracked.match_type,
             TitleMatchType::Unmatched | TitleMatchType::IdOnly | TitleMatchType::TitleParse
-        ));
+        );
 
         let tracked = tracker.find_mut(&tracked_id).expect("tracked download mut");
         tracked.state = TrackedDownloadState::ImportBlocked;
@@ -6508,6 +6574,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         });
         *mutable_submission_identity.lock().await = Some(crate::DownloadSubmissionIdentity {
             download_id: Some(download_id.to_string()),
@@ -6618,6 +6685,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -9510,6 +9578,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });

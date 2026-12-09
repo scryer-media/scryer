@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn test_job_run_record(
     id: &str,
@@ -9,6 +10,7 @@ fn test_job_run_record(
 ) -> JobRunRecord {
     let completed_at = status.is_terminal().then_some(started_at);
     JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -196,10 +198,10 @@ async fn create_user_with_app_permission_grants_requires_manage_permissions() {
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -221,10 +223,10 @@ async fn create_user_with_library_permission_grants_requires_manage_permissions(
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -289,12 +291,12 @@ async fn create_user_rejects_recovery_admin_username() {
         )
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -449,6 +451,7 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     .expect("create other manager");
     let now = chrono::Utc::now();
     let make_run = |id: &str, job_key: JobKey, actor_user_id: Option<String>| JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -523,10 +526,10 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     );
 
     let denied = app.list_job_runs(&manager, JobKey::Housekeeping, 10).await;
-    assert!(matches!(
+    assert_matches!(
         denied,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 
     let admin_runs = app
         .list_job_runs(&admin, JobKey::TitleDeletion, 10)
@@ -564,6 +567,7 @@ async fn library_managers_receive_only_their_scoped_interactive_job_events() {
     .expect("create other manager");
     let now = chrono::Utc::now();
     let run = JobRunRecord {
+        activity: Default::default(),
         id: "active-media-file-delete".to_string(),
         job_key: JobKey::MediaFileDeletion,
         operation_type: format!(
@@ -678,6 +682,7 @@ async fn a_search_run_is_seen_by_the_user_who_started_it_and_by_managers_only() 
     .expect("create other user");
     let now = chrono::Utc::now();
     let search_run = |id: &str, actor_user_id: &str, status: JobRunStatus| JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "acquisition_search".to_string(),
@@ -1132,6 +1137,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let terminal_submission = DownloadSubmission {
         download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -1151,6 +1157,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     download_submissions
         .record_submission(active_submission.clone())
@@ -1218,7 +1225,9 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         },
         DownloadQueueItem {
             supports_pause: true,
@@ -1262,7 +1271,9 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         },
         DownloadQueueItem {
             supports_pause: true,
@@ -1306,7 +1317,9 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         },
     ];
 
@@ -1367,6 +1380,7 @@ fn deleted_title_submission(
         request_signature: None,
         release_listing_json: None,
         scope: SubmissionScope::Title,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -2711,6 +2725,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap();
@@ -2833,14 +2848,13 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap_err();
-            assert!(
-                matches!(
-                    error,
-                    AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
                 "unexpected error: {error:?}"
             );
             assert_eq!(registry.download_id_for(&locator).await, Some(id));
@@ -2864,6 +2878,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     locator.client_id.as_deref(),
                     &locator.client_type,
                     &locator.item_id,
+                    false,
                     false,
                 )
                 .await
@@ -3077,13 +3092,13 @@ async fn password_retry_cache_tracks_claim_and_refusal_without_native_revision()
             Some(id.to_wire().as_str())
         );
         release_tx.send(()).unwrap();
-        assert!(matches!(
+        assert_matches!(
             within_deadline("retry refusal completed", retry)
                 .await
                 .unwrap()
                 .unwrap(),
             crate::DownloadClientRetryOutcome::Refused
-        ));
+        );
         assert!(
             app.list_download_import_page(&user, 50, 0, DownloadImportFilter::All)
                 .await

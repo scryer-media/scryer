@@ -11,6 +11,7 @@
 //! from the actual device ids.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::classify::{DestinationRequest, TitleLocationClass};
 use crate::location::model::{
@@ -528,8 +529,7 @@ fn move_items(
     preview
         .plan
         .section(PlanItemKind::Move)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US2.1 ────────────────────────────────────────────────────────────────────
@@ -1898,8 +1898,9 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         )
         .await
         .expect("claim the title and root");
-    assert!(
-        matches!(claimed, crate::ports::LocationOwnershipOutcome::Claimed),
+    assert_matches!(
+        claimed,
+        crate::ports::LocationOwnershipOutcome::Claimed,
         "{claimed:?}"
     );
 
@@ -1917,8 +1918,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
             .abandon_location_operation(&fixture.user, dead_id)
             .await
             .expect_err("a live operation must not be abandoned");
-        assert!(
-            matches!(&refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead")),
+        assert_matches!(
+            &refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead"),
             "{refused:?}"
         );
     }
@@ -1974,8 +1975,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         .abandon_location_operation(&fixture.user, dead_id)
         .await
         .expect("a second abandon is answered, not refused");
-    assert!(
-        matches!(&again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped")),
+    assert_matches!(
+        &again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped"),
         "{again:?}"
     );
     fixture
@@ -2164,7 +2165,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
     }
 
     // A root nobody selected is untouched: there is no global lock.
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2179,7 +2180,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
             .await
             .expect("ask for an unrelated root"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And the same holds for the entry points that are not themselves location
     // operations: retiring any of these roots is refused while they are held.
@@ -2249,7 +2250,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         crate::location::ownership_guard::OwnedEntity::Title(title.id.clone()),
         crate::location::ownership_guard::OwnedEntity::Root(fixture.root_a_id.clone()),
     ];
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2259,7 +2260,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the settled operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And an operation that really is still interrupted, whose claim must
     // survive the same pass.
@@ -2279,7 +2280,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         .create_location_operation(&interrupted, None)
         .await
         .expect("persist the interrupted operation");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2294,7 +2295,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the interrupted operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
     assert_eq!(fixture.operations.open_claim_count(), 3);
 
     // The interrupted operation has no stored plan, so nothing is resumed — the
@@ -2792,6 +2793,81 @@ async fn a_canceled_move_closes_its_activity_run_as_a_warning_rather_than_a_fail
     );
 }
 
+/// A cancel of the run that lands after the run opened and before the
+/// operation row was written still reaches the operation: the move does not
+/// run, and the run ends.
+#[tokio::test]
+async fn a_cancel_before_the_operation_row_is_written_still_stops_the_move() {
+    let fixture = RootMoveFixture::new().await;
+    let title = fixture
+        .seed_title(
+            "Early Cancel",
+            2003,
+            &fixture.root_a_id,
+            &fixture.root_a(),
+            "Early Cancel (2003)",
+            &[("Early.Cancel.2003.mkv", 512)],
+        )
+        .await;
+    let preview = fixture.preview(&[&title.id]).await;
+
+    let cancelled_run = Arc::new(std::sync::Mutex::new(None::<String>));
+    *fixture.operations.before_next_create.lock().unwrap() = Some(Box::new({
+        let app = fixture.app.clone();
+        let user = fixture.user.clone();
+        let cancelled_run = cancelled_run.clone();
+        move |run_id: Option<String>| {
+            Box::pin(async move {
+                let run_id = run_id.expect("the operation names its run");
+                let run = app
+                    .cancel_job_run(&user, &run_id)
+                    .await
+                    .expect("the open run takes the cancel");
+                assert_eq!(run.status, crate::JobRunStatus::Cancelling);
+                *cancelled_run.lock().unwrap() = Some(run_id);
+            })
+        }
+    }));
+
+    let accepted = fixture
+        .app
+        .start_root_move(
+            &fixture.user,
+            StartRootMoveRequest {
+                title_ids: vec![title.id.clone()],
+                destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: preview.plan.fingerprint.clone(),
+                    typed_confirmation: None,
+                },
+            },
+        )
+        .await
+        .expect("start root move");
+    let run_id = accepted
+        .operation
+        .job_run_id
+        .clone()
+        .expect("an accepted operation names its Activity run");
+    assert_eq!(
+        cancelled_run.lock().unwrap().as_deref(),
+        Some(run_id.as_str()),
+        "the cancel landed before the operation row existed"
+    );
+
+    let settled = fixture.settle(&accepted.operation.id).await;
+    assert_eq!(settled.state, LocationOperationState::Canceled);
+    assert!(settled.cancel_requested);
+    assert_eq!(
+        fixture.title(&title.id).await.root_folder_id,
+        fixture.root_a_id,
+        "nothing moved"
+    );
+    let closed = fixture.settled_job_run(&run_id).await;
+    assert!(closed.status.is_terminal());
+    assert_ne!(closed.status, crate::JobRunStatus::Failed);
+}
+
 /// T036 + FR-033: an execution that dies fails its own run, and the resume that
 /// picks the operation back up reports through a *fresh* run. The operation
 /// points at the latest attempt, so Activity shows one row per attempt instead
@@ -3042,13 +3118,11 @@ async fn the_generic_job_trigger_still_refuses_to_start_a_location_operation() {
         .trigger_job(&fixture.user, crate::JobKey::LocationOperation)
         .await
         .expect_err("the generic path refuses");
-    assert!(
-        matches!(
-            error,
-            crate::AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        crate::AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "refusing a manual trigger is a validation error, got {error:?}"
     );
 }
@@ -3610,14 +3684,12 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .start_with(&[&title.id], &previewed.plan.fingerprint)
         .await
         .expect_err("a plan whose facts changed is never executed");
-    assert!(
-        matches!(
-            refused,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Stale,
-                ..
-            }
-        ),
+    assert_matches!(
+        refused,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Stale,
+            ..
+        },
         "expected a stale-plan refusal, got {refused:?}"
     );
     assert!(
@@ -3675,7 +3747,7 @@ mod lifecycle_moves {
         std::fs::write(&loose_destination, b"unrelated").expect("write loose destination file");
 
         // A trailing separator names the same configured root.
-        let root_b = format!("{}/", fixture.root_b().to_string_lossy());
+        let root_b = format!("{}/", fixture.root_b().display());
         let outcome = fixture
             .app
             .lifecycle_move_title(&title, LifecycleMoveTarget::Root(&root_b))

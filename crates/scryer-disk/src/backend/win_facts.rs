@@ -192,7 +192,7 @@ mod tests {
         let ask = |flags: Option<u32>| {
             let asked = &asked;
             move || {
-                asked.set(asked.get() + 1);
+                asked.update(|count| count + 1);
                 flags
             }
         };

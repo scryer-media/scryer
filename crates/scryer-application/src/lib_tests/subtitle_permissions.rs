@@ -1457,7 +1457,7 @@ async fn wait_subtitle_batch(
     receiver: &mut tokio::sync::broadcast::Receiver<crate::JobRun>,
     id: &str,
 ) -> crate::JobRun {
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             let run = receiver.recv().await.expect("job event");
             if run.id == id && run.completed_at.is_some() {
@@ -1893,7 +1893,7 @@ async fn subtitle_batch_and_periodic_cycle_share_file_deduplication() {
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     assert_eq!(done.status, crate::JobRunStatus::Completed);
-    tokio::time::timeout(std::time::Duration::from_secs(60), periodic)
+    tokio::time::timeout(std::time::Duration::from_mins(1), periodic)
         .await
         .unwrap()
         .unwrap()
@@ -2014,7 +2014,7 @@ async fn subtitle_batch_reloads_provider_facets_between_files() {
         .start_episode_subtitle_search(&fixture.admin, &title_id, episodes)
         .await
         .unwrap();
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             let progress = events.recv().await.unwrap();
             if progress.id == run.id

@@ -12,9 +12,9 @@ use crate::location::ownership_guard::{OwnedEntity, OwnershipConflict};
 use crate::types::{
     ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
     IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
-    IndexerSearchStrategyEventSink, LibraryManagedBytes, LoginVerificationChallengeRecord,
-    OAuthClientRegistrationRecord, PendingReleaseObservation, PendingReleaseRole,
-    TitleCatalogFilterCounts,
+    IndexerSearchStrategyEventSink, LibraryManagedBytes, LibraryRootManagedBytes,
+    LoginVerificationChallengeRecord, OAuthClientRegistrationRecord, PendingReleaseObservation,
+    PendingReleaseRole, TitleCatalogFilterCounts,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -566,6 +566,111 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// The filter builder's finer conditions, ANDed with the fields above.
+    pub conditions: DiscoveryConditions,
+}
+
+/// Conditions on the data a discovery title already stores, ANDed together.
+/// They only narrow the rows a read returns; they never change its order.
+///
+/// Within one value condition the included values are any-of and every
+/// excluded value must be absent. Only the ratings may be combined any-of,
+/// through [`Self::ratings_match_any`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DiscoveryConditions {
+    pub exclude_genre_tag_keys: Vec<String>,
+    pub exclude_theme_tag_keys: Vec<String>,
+    pub ratings: Vec<crate::TitleCatalogRatingCondition>,
+    /// `true` keeps a title that passes any rating condition, `false` one that
+    /// passes all of them.
+    pub ratings_match_any: bool,
+    /// Under all-of, a title without a rating from a condition's source passes
+    /// that condition. Under any-of, a title no listed source rates passes.
+    pub ratings_keep_unrated: bool,
+    pub values: Vec<DiscoveryValueCondition>,
+    pub texts: Vec<DiscoveryTextCondition>,
+    pub numbers: Vec<DiscoveryNumberCondition>,
+}
+
+impl DiscoveryConditions {
+    pub fn is_empty(&self) -> bool {
+        let Self {
+            exclude_genre_tag_keys,
+            exclude_theme_tag_keys,
+            ratings,
+            ratings_match_any: _,
+            ratings_keep_unrated: _,
+            values,
+            texts,
+            numbers,
+        } = self;
+        exclude_genre_tag_keys.is_empty()
+            && exclude_theme_tag_keys.is_empty()
+            && ratings.is_empty()
+            && values.is_empty()
+            && texts.is_empty()
+            && numbers.is_empty()
+    }
+}
+
+/// A number a discovery title's content ratings give, as the catalog reads
+/// the same number from a library title's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryNumberField {
+    /// The minimum age: the US rating's, else the first rating giving one.
+    MinimumAge,
+    /// The US certification's level on the certification ladder.
+    CertificationLevel,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiscoveryNumberCondition {
+    pub field: DiscoveryNumberField,
+    /// A title without the number fails it.
+    pub comparison: crate::TitleCatalogNumberComparison,
+}
+
+/// A stored value a discovery title can be included or excluded by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryValueField {
+    /// The original language code SMG reported.
+    OriginalLanguage,
+    /// The country of origin SMG reported.
+    Country,
+    /// A US certification from the title's content ratings.
+    AgeRating,
+}
+
+impl DiscoveryValueField {
+    pub const ALL: [Self; 3] = [Self::OriginalLanguage, Self::Country, Self::AgeRating];
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryValueCondition {
+    pub field: DiscoveryValueField,
+    /// Any-of. Empty keeps every title. A title without the value fails it.
+    pub include: Vec<String>,
+    /// None-of. A title without the value passes it.
+    pub exclude: Vec<String>,
+}
+
+/// A stored text a discovery title can be matched on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryTextField {
+    /// The title shown in the interface language.
+    Title,
+    /// The title in its original language.
+    OriginalTitle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryTextCondition {
+    pub field: DiscoveryTextField,
+    pub operator: crate::TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the titles the operator does not match instead. A missing text
+    /// reads as empty.
+    pub negate: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1300,6 +1405,22 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions>;
+    /// The distinct stored values of `field` over the same titles
+    /// [`Self::list_discovery_home_filter_options`] reads, sorted and at most
+    /// `limit` of them, for a filter picker.
+    #[allow(clippy::too_many_arguments)]
+    async fn list_discovery_value_options(
+        &self,
+        _public_run_id: Option<&str>,
+        _context_run_id: Option<&str>,
+        _readable_library_ids: &[String],
+        _allowed_media_kinds: &[String],
+        _include_unresolved: bool,
+        _field: DiscoveryValueField,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// Enrich only sidebar cards chosen by the application composer.
     /// In-memory repositories already return complete fixture records.
     async fn hydrate_catalog_discovery_items(
@@ -1459,6 +1580,51 @@ pub enum TitleHistoryTitleScope<'a> {
     /// Every title in these libraries, resolved by the store in the same
     /// statement instead of as an id list.
     Libraries(&'a [String]),
+    /// Every title a catalog filter matches, tested by the store in the same
+    /// statement through the title store's own predicate.
+    Matching(&'a TitleSqlPredicate),
+}
+
+/// A catalog filter compiled by the title store into its own query language,
+/// for another store of the same datastore to run inside its statement. Its
+/// content is private to the stores that share it.
+#[derive(Clone)]
+pub struct TitleSqlPredicate(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl TitleSqlPredicate {
+    pub fn new<T: std::any::Any + Send + Sync>(predicate: T) -> Self {
+        Self(std::sync::Arc::new(predicate))
+    }
+
+    pub fn downcast_ref<T: std::any::Any>(&self) -> Option<&T> {
+        self.0.downcast_ref()
+    }
+}
+
+impl std::fmt::Debug for TitleSqlPredicate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TitleSqlPredicate")
+    }
+}
+
+impl PartialEq for TitleSqlPredicate {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for TitleSqlPredicate {}
+
+/// The titles a catalog filter matches, as a title store hands them to a
+/// read of another table.
+#[derive(Clone, Debug)]
+pub enum TitleCatalogMatch {
+    /// Every matching title. A store answers with ids when fewer than two
+    /// titles match, or when it cannot compile the filter.
+    Ids(Vec<String>),
+    /// At least two titles match; the predicate tests a title in the
+    /// reader's statement.
+    Predicate(TitleSqlPredicate),
 }
 
 /// Stored values and related metadata required by a title list consumer.
@@ -1679,6 +1845,11 @@ pub fn title_lookup_forms(title: &Title) -> Vec<String> {
         .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
     {
         let form = scryer_domain::title_spelling::title_lookup_form(name);
+        // An alias that is only `vol 1`
+        // (or the like) names no title; the main name is always kept.
+        if !forms.is_empty() && crate::acquisition_release_search::generic_key(&form) {
+            continue;
+        }
         if !form.is_empty() && seen.insert(form.clone()) {
             forms.push(form);
         }
@@ -2098,6 +2269,16 @@ pub trait TitleRepository: Send + Sync {
         Ok(false)
     }
 
+    /// [`Self::set_library_layout_applied`] for many titles in one write.
+    /// The default fans out per title; SQL stores write every title in one
+    /// transaction.
+    async fn set_library_layout_applied_for_titles(&self, title_ids: &[String]) -> AppResult<()> {
+        for title_id in title_ids {
+            self.set_library_layout_applied(title_id).await?;
+        }
+        Ok(())
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,
@@ -2155,6 +2336,56 @@ pub trait TitleRepository: Send + Sync {
             .take(limit.unwrap_or(usize::MAX))
             .map(|title| title.id)
             .collect())
+    }
+    /// Ids of the titles in `library_ids` that pass `filter`, the same titles
+    /// [`Self::list_for_libraries_catalog`] lists under it, in no set order.
+    /// A store splits a long `filter.title_ids` across statements to stay
+    /// inside its bind limit; pages pick the rows they show from their own
+    /// sets and keep the ones whose title is here.
+    async fn list_title_ids_matching_catalog_filter(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<Vec<String>> {
+        const PAGE: usize = 1000;
+        let mut ids = Vec::new();
+        let mut offset = 0;
+        loop {
+            let page = self
+                .list_for_libraries_catalog(
+                    facet.clone(),
+                    library_ids,
+                    None,
+                    filter.clone(),
+                    TitleCatalogSort::default(),
+                    PAGE,
+                    offset,
+                    TitleListProjection::without_canonical_tags().without_external_ids(),
+                    crate::TitleCatalogAggregates::default(),
+                )
+                .await?;
+            let count = page.items.len();
+            ids.extend(page.items.into_iter().map(|title| title.id));
+            if count < PAGE {
+                return Ok(ids);
+            }
+            offset += count;
+        }
+    }
+    /// The titles in `library_ids` that pass `filter`, for a read of another
+    /// table to keep to. A SQL store answers with its predicate once two
+    /// titles match, so the reader tests titles in its own statement; the
+    /// default lists every id.
+    async fn title_catalog_match(
+        &self,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<TitleCatalogMatch> {
+        Ok(TitleCatalogMatch::Ids(
+            self.list_title_ids_matching_catalog_filter(None, library_ids, filter)
+                .await?,
+        ))
     }
     /// How many titles one library holds, for the request-rule
     /// `library_title_count` fact (spec 0003 §3.2).
@@ -2411,6 +2642,18 @@ pub trait TitleRepository: Send + Sync {
         let _ = library_ids;
         Ok(Vec::new())
     }
+    /// The managed bytes of each library in `library_ids` split by the root
+    /// folder its titles record, read in one pass over the catalog. A
+    /// library's rows add up to its [`Self::list_library_managed_bytes`]
+    /// figure.
+    async fn list_library_root_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<LibraryRootManagedBytes>> {
+        // Non-SQL test repositories do not expose media-file aggregates.
+        let _ = library_ids;
+        Ok(Vec::new())
+    }
     async fn title_catalog_filter_options(
         &self,
         facet: Option<MediaFacet>,
@@ -2476,6 +2719,21 @@ pub trait TitleRepository: Send + Sync {
             minimum_year,
             maximum_year,
         })
+    }
+    /// The distinct stored values of one value field across the titles in
+    /// scope, for a filter picker. Bounded by
+    /// [`TITLE_CATALOG_VALUE_OPTION_LIMIT`].
+    async fn title_catalog_value_options(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        root_folder_ids: &[String],
+        field: TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        // Non-SQL test repositories carry none of the stored values these
+        // options read.
+        let _ = (facet, library_ids, root_folder_ids, field);
+        Ok(Vec::new())
     }
     /// Every title matching any exact `(source, value)` pair. Titles are only
     /// unique within a library, so callers must not treat this as a single-row
@@ -2919,6 +3177,20 @@ pub trait TitleRepository: Send + Sync {
             .map(|id| (id.clone(), by_id.remove(id).unwrap_or_default()))
             .collect())
     }
+    /// What each listed title's content type is read from: its facet, tags,
+    /// external ids and genre tags. A missing title is left out. The default
+    /// reads the whole titles; a store answers it with narrow, bounded reads.
+    async fn list_title_content_signals(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::transcoding::content::TitleContentSignals>> {
+        Ok(self
+            .get_by_ids(title_ids)
+            .await?
+            .iter()
+            .map(crate::transcoding::content::TitleContentSignals::of)
+            .collect())
+    }
     /// The episode-list shape of each listed show, as of `today`, in one
     /// grouped read per bounded chunk of ids. A title with no regular episode
     /// is left out. A store that cannot answer it refuses, so the facts built
@@ -2931,6 +3203,15 @@ pub trait TitleRepository: Send + Sync {
         Err(AppError::Repository(
             "this store does not read episode shapes".into(),
         ))
+    }
+    /// Every episode of each listed title as the RSS title decision reads it
+    /// (season, episode, air date, episode title), in one statement per
+    /// bounded chunk of ids. A store without episodes answers none.
+    async fn list_title_match_episodes(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<(String, crate::TitleMatchEpisode)>> {
+        Ok(Vec::new())
     }
     /// Title-local cache of the credits SMG returned for the title's last successful
     /// hydration, in SMG's order.
@@ -3551,6 +3832,13 @@ fn title_matches_catalog_filter(title: &Title, filter: &TitleCatalogFilter) -> b
         return false;
     }
 
+    // The finer conditions read ratings, content ratings, episodes and files
+    // this surface does not carry. Like presence, they match nothing here; the
+    // production store applies them in SQL.
+    if !filter.conditions.is_empty() {
+        return false;
+    }
+
     if let Some(monitored) = filter.monitored
         && title.monitored != monitored
     {
@@ -3789,6 +4077,17 @@ pub struct NewMediaRequest {
     pub external_ids: Vec<ExternalId>,
     pub created_by_user_id: String,
     pub origin: scryer_domain::MediaRequestOrigin,
+}
+
+/// Which of the library's added quality profiles an approval switches off
+/// on the title it creates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApprovalProfileChoices {
+    /// The ones the request rules switched off, as stamped on the request
+    /// row when the rules judged it.
+    RequestRules,
+    /// These keys, replacing what the rules chose.
+    SwitchedOff(Vec<scryer_domain::ProfileSlot>),
 }
 
 #[derive(Clone, Debug)]
@@ -4080,11 +4379,16 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
+    /// `profile_choices` names the library's added quality profiles switched
+    /// off on the title, stored in the same unit only when the approval
+    /// creates the title: a title already in the library keeps its own. A
+    /// key the library no longer adds when the unit commits is skipped.
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
         _title: Title,
         _options: TitleOptionsPatch,
+        _profile_choices: ApprovalProfileChoices,
         _resolution: MediaRequestResolution,
         _added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -4299,12 +4603,17 @@ pub trait MediaRequestRepository: Send + Sync {
     /// resolve paths carry the same three fields on
     /// [`MediaRequestResolution`]; this is the pending case, which has no
     /// resolution to ride along with.
+    ///
+    /// `switched_off_profiles` are the library's added quality profiles the
+    /// rules switch off on the title an approval creates, which a person's
+    /// approval applies unless they choose otherwise.
     async fn record_decision_on_request(
         &self,
         request_id: &str,
         decision_id: Option<&str>,
         rule_set_ids: &[String],
         tags: &[String],
+        switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()>;
 
     /// Rename `label` to `replacement`, or drop it when `replacement` is
@@ -4443,12 +4752,7 @@ pub trait ImageProxyRepository: Send + Sync {
     async fn delete_image_proxy_cache_entry(&self, token: &str, variant: &str) -> AppResult<()>;
 
     /// [`Self::delete_image_proxy_cache_entry`] for each `(token, variant)`.
-    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()> {
-        for (token, variant) in keys {
-            self.delete_image_proxy_cache_entry(token, variant).await?;
-        }
-        Ok(())
-    }
+    async fn delete_image_proxy_cache_entries(&self, keys: &[(String, String)]) -> AppResult<()>;
 
     async fn list_image_proxy_cache_entries_lru(
         &self,
@@ -4461,14 +4765,14 @@ pub trait ImageProxyRepository: Send + Sync {
         limit: u32,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Keyset pagination keeps both admission and failure retries bounded per run.
+    /// Cached JPEG entries in `(token, variant)` order after `after`, at most
+    /// `limit` of them. Keyset pagination keeps both admission and failure
+    /// retries bounded per run.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
     /// Sums the persisted `byte_size` scalars without reading entry rows.
     async fn image_proxy_cache_usage(&self) -> AppResult<ImageProxyCacheUsage>;
@@ -4490,42 +4794,37 @@ pub trait ImageProxyCacheControl: Send + Sync {
     async fn clear_cache(&self) -> AppResult<()>;
     async fn set_configured_max_bytes(&self, value: u64) -> AppResult<()>;
 
+    /// Cached JPEGs waiting to be re-encoded, in key order after `after`,
+    /// at most `limit` of them.
     async fn list_cached_jpegs(
         &self,
-        _limit: usize,
-        _after: Option<(&str, &str)>,
-    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-        Ok(Vec::new())
-    }
+        limit: usize,
+        after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>>;
 
-    /// Returns false when an entry was evicted or refreshed since admission.
+    /// Re-encodes a cached JPEG through `processor` and swaps it in.
+    /// Returns false when the entry was evicted or refreshed since
+    /// admission.
     async fn optimize_cached_jpeg(
         &self,
-        _entry: ImageProxyCacheEntryRecord,
-        _processor: std::sync::Arc<dyn TitleImageProcessor>,
-    ) -> AppResult<bool> {
-        Ok(false)
-    }
+        entry: ImageProxyCacheEntryRecord,
+        processor: std::sync::Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool>;
 
-    async fn wait_for_cached_jpeg(&self) {
-        std::future::pending::<()>().await;
-    }
+    /// Resolves when a cached JPEG may be waiting to be re-encoded.
+    async fn wait_for_cached_jpeg(&self);
 }
 
 #[async_trait]
 pub trait TitleImageProcessor: Send + Sync {
-    /// A separate fast preset for disposable proxy artwork, on the configured pool.
-    async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
-        Err(AppError::validation_refused(
-            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
-            "cached JPEG encoding is unavailable",
-        ))
-    }
+    /// A cached proxy JPEG as lossy WebP no wider than `width`, encoded on
+    /// the artwork pool.
+    async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>>;
 
-    /// Configure the shared CPU budget before an exclusive artwork run starts.
-    async fn configure_encoding_workers(&self, _workers: usize) -> AppResult<()> {
-        Ok(())
-    }
+    /// Starts the artwork workers when they are not running yet. An artwork
+    /// run calls this before it admits any image, so workers that cannot
+    /// start fail the run instead of every image in it.
+    async fn start_encoding_workers(&self) -> AppResult<()>;
 
     async fn fetch_and_process_image(
         &self,
@@ -4876,12 +5175,14 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<PrimaryCollectionSummary>>;
     /// Episodes of non-movie titles in `library_ids` whose air date falls
     /// between the two dates, both inclusive, in air-date order. An empty
-    /// `library_ids` matches nothing.
+    /// `library_ids` matches nothing. `filter` narrows the episodes by their
+    /// title's catalog conditions, their kind and their own title.
     async fn list_episodes_in_date_range(
         &self,
         start_date: &str,
         end_date: &str,
         library_ids: &[String],
+        filter: &crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>>;
     async fn replace_anibridge_scoped_external_ids_for_title(
         &self,
@@ -5050,6 +5351,42 @@ pub trait UserUiSettingsRepository: Send + Sync {
         tour_ids: &[String],
         outcome: UiTourOutcome,
     ) -> AppResult<UiSettings>;
+    /// The user's saved filters, by name: those saved on one scope, or all of
+    /// them when `scope` is `None`.
+    async fn list_saved_filters(
+        &self,
+        user_id: &str,
+        scope: Option<SavedFilterScope>,
+    ) -> AppResult<Vec<SavedFilter>>;
+    /// How many saved filters the user holds in one scope.
+    async fn count_saved_filters(&self, user_id: &str, scope: SavedFilterScope)
+    -> AppResult<usize>;
+    /// Stores a new saved filter. A default draft becomes the default of its
+    /// scope in the same write, replacing the one before.
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: SavedFilterDraft,
+    ) -> AppResult<SavedFilter>;
+    /// Changes one of the user's saved filters; `None` when the user has no
+    /// filter with that id.
+    async fn update_saved_filter(
+        &self,
+        user_id: &str,
+        id: &str,
+        update: SavedFilterUpdate,
+    ) -> AppResult<Option<SavedFilter>>;
+    /// Removes one of the user's saved filters; `false` when there was none.
+    async fn delete_saved_filter(&self, user_id: &str, id: &str) -> AppResult<bool>;
+    /// Makes one of the user's saved filters, saved on any scope, the default
+    /// of `scope`, or clears that default when `id` is `None`. `false` when
+    /// `id` names no filter of the user's.
+    async fn set_default_saved_filter(
+        &self,
+        user_id: &str,
+        scope: SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool>;
 }
 
 #[async_trait]
@@ -5267,11 +5604,6 @@ pub trait MediaServerConnectionRepository: Send + Sync {
         &self,
         connection: scryer_domain::MediaServerConnection,
     ) -> AppResult<scryer_domain::MediaServerConnection>;
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: scryer_domain::MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
     /// Mappings for provider items, as `(connection id, provider item id)`
     /// pairs: the reverse of [`Self::list_playback_items_for_entities`], used
     /// to place a live session on a Scryer title. A pair with no mapping is
@@ -5283,16 +5615,22 @@ pub trait MediaServerConnectionRepository: Send + Sync {
     ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
         Ok(Vec::new())
     }
+    /// Every connection's mappings for `(kind, id)` pairs, in one batched
+    /// read however many pairs there are.
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>>;
+    /// [`Self::list_playback_items_for_entities`], narrowed to one connection
+    /// when `connection_id` is given.
+    async fn list_playback_items_for_entities_on_connection(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
-        let mut items = Vec::new();
-        for (entity_kind, entity_id) in entities {
-            items.extend(
-                self.list_playback_items_for_entity(*entity_kind, entity_id)
-                    .await?,
-            );
+        let mut items = self.list_playback_items_for_entities(entities).await?;
+        if let Some(connection_id) = connection_id {
+            items.retain(|item| item.connection_id == connection_id);
         }
         Ok(items)
     }
@@ -5549,6 +5887,9 @@ pub struct MediaServerCatalogItem {
     pub provider_item_id: String,
     pub external_ids: Vec<scryer_domain::ExternalId>,
     pub series_provider_item_id: Option<String>,
+    /// The provider's season item that holds an episode, when the payload
+    /// names one.
+    pub season_provider_item_id: Option<String>,
     pub season_number: Option<i32>,
     pub episode_number: Option<i32>,
     pub episode_number_end: Option<i32>,
@@ -5616,6 +5957,12 @@ pub trait ExternalIdentityVerifier: Send + Sync {
     ) -> AppResult<VerifiedExternalIdentity>;
 
     async fn test_jellyfin_connection(&self, base_url: &str) -> AppResult<()>;
+    /// The server identity a Silo server reports at its native API address
+    /// (`GET /api/v2/system/info`, then `/api/v2/system/identity`), or `None`
+    /// when the address does not answer as Silo's v2 API.
+    async fn detect_silo_server(&self, _silo_api_url: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
     async fn test_jellyfin_api_key(&self, base_url: &str, api_key: &str) -> AppResult<()>;
     async fn exchange_jellyfin_admin_api_key(
         &self,
@@ -6107,6 +6454,7 @@ pub trait DomainEventRepository: Send + Sync {
         title_scope: Option<TitleHistoryTitleScope<'_>>,
         include_titleless: bool,
         download_id: Option<&str>,
+        conditions: &crate::TitleHistoryConditions,
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<DomainEvent>>;
@@ -6187,6 +6535,13 @@ pub trait DomainEventRepository: Send + Sync {
     /// subscriptions start here so a new client never replays history.
     async fn latest_sequence(&self) -> AppResult<i64> {
         Ok(0)
+    }
+    /// Whether events become visible in sequence order: once an event is
+    /// committed, every event with a lower sequence is committed or gone.
+    /// True only where writes are serialized. Where concurrent transactions
+    /// draw sequences, a lower one may still be in flight.
+    fn sequences_commit_in_order(&self) -> bool {
+        false
     }
 }
 
@@ -6502,6 +6857,189 @@ pub trait ScopeIndexerCoverageRepository: Send + Sync {
         &self,
         scope_keys: &[String],
     ) -> AppResult<Vec<ScopeCoverageRow>>;
+}
+
+/// Instance-wide counts of titles' added quality profiles, for the
+/// diagnostics bundle. Every figure is a count; no id or name is included.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QualityProfileSlotCounts {
+    /// Titles in a library that adds at least one quality profile.
+    pub titles_in_libraries_with_added: u64,
+    /// Titles that switched at least one added quality profile off.
+    pub titles_with_added_switched_off: u64,
+    /// Active lifecycle candidates of a main quality profile's evaluation,
+    /// which is also the only evaluation of a title with no added quality
+    /// profile.
+    pub active_lifecycle_candidates_main: u64,
+    /// Active lifecycle candidates of the whole-title evaluation of a title
+    /// with added quality profiles.
+    pub active_lifecycle_candidates_whole_title: u64,
+    /// Active lifecycle candidates of an added quality profile's evaluation.
+    pub active_lifecycle_candidates_added: u64,
+}
+
+/// The quality profiles a library adds to its titles, and each title's own
+/// choices for them. The main quality profile is never stored here.
+#[async_trait]
+pub trait QualityProfileSlotRepository: Send + Sync {
+    /// How many libraries add each number of quality profiles, as
+    /// `(added quality profiles, libraries)` in ascending order, for the
+    /// diagnostics bundle. Libraries that add none are not listed.
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// Instance-wide counts of titles' added quality profiles for the
+    /// diagnostics bundle, each a `COUNT` or `GROUP BY` statement.
+    async fn quality_profile_slot_counts(&self) -> AppResult<QualityProfileSlotCounts> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// The library's added quality profiles in `(position, profile_slot)`
+    /// order.
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Add an added quality profile to its library, or change the quality
+    /// profile, position or placement behind its key.
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()>;
+
+    /// Remove an added quality profile from its library, with every title's
+    /// choice for it and, in the same transaction, what acquisition tracked
+    /// under it for the library's titles (as
+    /// [`Self::retire_profile_slot_state`]). Files kept under it are not
+    /// touched. `false` when the library had no such key.
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// The title's own choices, in `profile_slot` order.
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>>;
+
+    /// Store a title's own choice for a key. A choice that switches the key
+    /// off retires what acquisition tracked under it for the title (as
+    /// [`Self::retire_profile_slot_state`]) in the same transaction.
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()>;
+
+    /// Drop the title's own choice, so the library's stands again. `false`
+    /// when there was none.
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// Each title's quality profiles in order, as
+    /// [`scryer_domain::effective_profile_slots`] folds them. Every requested
+    /// id has an entry; a title whose library adds none, or that does not
+    /// exist, has only the main quality profile.
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>;
+
+    /// Each title's library quality profiles and its own choices for them,
+    /// as stored, by title id, for a view that also shows the added quality
+    /// profiles a title switched off. A title whose library adds none, or
+    /// that does not exist, has no entry.
+    async fn title_profile_slot_rows(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, TitleProfileSlotRows>> {
+        Err(crate::AppError::Repository(
+            "reading titles' added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// Switch one added quality profile on or off for many titles, in one
+    /// transaction. Switching off stores the choice for each title, keeping
+    /// any quality profile the title chose for the key, and retires what
+    /// acquisition tracked under the key for those titles (as
+    /// [`Self::retire_profile_slot_state`]). Switching on changes only the
+    /// titles that had switched the key off. Returns how many titles' choices
+    /// changed. No file is touched.
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        _profile_slot: &scryer_domain::ProfileSlot,
+        _title_ids: &[String],
+        _enabled: bool,
+    ) -> AppResult<u64> {
+        Err(crate::AppError::Repository(
+            "switching added quality profiles for many titles is unavailable".to_string(),
+        ))
+    }
+
+    /// Every library's added quality profiles, for a pass that walks many
+    /// libraries at once.
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Retire what acquisition tracks under one added quality profile for a
+    /// library's titles or for one title: its wanted rows (with their release
+    /// decisions), its waiting pending releases, and its indexer coverage.
+    /// Nothing under the main quality profile or any other key is touched, and
+    /// no file is.
+    async fn retire_profile_slot_state(
+        &self,
+        scope: &ProfileSlotRetireScope,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<ProfileSlotRetirement>;
+
+    /// Every quality profile an added profile uses: each library's added
+    /// profiles, and once each, the profiles titles fill a key with. The
+    /// list is bounded by the libraries' keys and the quality profiles that
+    /// exist, not by the number of titles.
+    async fn quality_profile_slot_references(&self) -> AppResult<Vec<QualityProfileSlotReference>>;
+}
+
+/// A quality profile an added profile uses, for refusing its deletion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QualityProfileSlotReference {
+    pub quality_profile_id: String,
+    /// The library that adds it; `None` when only a title's own choice
+    /// names it.
+    pub library_id: Option<String>,
+}
+
+/// Whose state [`QualityProfileSlotRepository::retire_profile_slot_state`]
+/// retires.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProfileSlotRetireScope {
+    Library(String),
+    Title(String),
+}
+
+/// One title's library quality profiles and its own choices for them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleProfileSlotRows {
+    pub library_slots: Vec<scryer_domain::LibraryProfileSlot>,
+    pub title_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
+}
+
+/// What retiring an added quality profile removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProfileSlotRetirement {
+    pub wanted_items: u64,
+    pub pending_releases: u64,
+    pub coverage_rows: u64,
 }
 
 #[async_trait]
@@ -8677,6 +9215,16 @@ pub enum LifecycleSearchJobRunCreation {
 pub trait JobRunRepository: Send + Sync {
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Create many runs in one write, each keeping the id it names. Returned
+    /// in the order given. Stores without a batch path create them one by one.
+    async fn create_job_runs(&self, runs: &[JobRunRecord]) -> AppResult<Vec<JobRunRecord>> {
+        let mut created = Vec::with_capacity(runs.len());
+        for run in runs {
+            created.push(self.create_job_run(run).await?);
+        }
+        Ok(created)
+    }
+
     /// Accept an idempotent job and its encrypted private input atomically.
     async fn accept_private_job(
         &self,
@@ -8737,6 +9285,46 @@ pub trait JobRunRepository: Send + Sync {
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Set the status of a run that has not ended, as a cancel, pause or
+    /// resume does. Returns false, writing nothing, when the run has ended or
+    /// does not exist. A cancelling run stays cancelling: only `Cancelling`
+    /// is written over it.
+    async fn update_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> AppResult<bool> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(false);
+        };
+        if run.status.is_terminal()
+            || (run.status == JobRunStatus::Cancelling && status != JobRunStatus::Cancelling)
+        {
+            return Ok(false);
+        }
+        run.status = status;
+        self.update_job_run(&run).await?;
+        Ok(true)
+    }
+
+    /// Store a run's typed progress, leaving everything else as it is. Does
+    /// nothing once the run has ended.
+    async fn update_job_run_progress(
+        &self,
+        run_id: &str,
+        progress: &crate::JobRunProgress,
+    ) -> AppResult<()> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(());
+        };
+        if run.status.is_terminal() {
+            return Ok(());
+        }
+        run.activity.progress = progress.clone();
+        self.update_job_run(&run).await?;
+        Ok(())
+    }
+
     async fn get_job_run(&self, run_id: &str) -> AppResult<Option<JobRunRecord>>;
 
     async fn list_job_runs(
@@ -8751,6 +9339,27 @@ pub trait JobRunRepository: Send + Sync {
         actor_user_id: &str,
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
+
+    /// One page of job runs, newest first, that `filter` keeps and that
+    /// started before the `before` run (its start time and id). A database
+    /// store pages in SQL; this default is for in-memory stores.
+    async fn list_job_run_history(
+        &self,
+        filter: &crate::JobRunHistoryFilter,
+        before: Option<(DateTime<Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let mut runs = self.list_job_runs(filter.job_key, usize::MAX).await?;
+        runs.retain(|run| {
+            filter.matches(run)
+                && before.as_ref().is_none_or(|(started_at, id)| {
+                    (run.started_at, run.id.as_str()) < (*started_at, id.as_str())
+                })
+        });
+        runs.sort_by(|left, right| (right.started_at, &right.id).cmp(&(left.started_at, &left.id)));
+        runs.truncate(limit);
+        Ok(runs)
+    }
 
     /// Newest runs of `job_key` whose operation type is exactly
     /// `operation_type`, such as one user-defined job's runs.
@@ -10036,18 +10645,23 @@ pub trait ExternalImportSetupSecretDraftRepository: Send + Sync {
 
 #[async_trait]
 pub trait DownloadQueueCommandRepository: Send + Sync {
+    /// Queue a removal. `remove_data` asks the download client to delete the
+    /// download's files too. A removal already pending for the same item is
+    /// returned instead of a new one, and takes `remove_data` when it is set.
     async fn queue_delete_command(
         &self,
         client_id: Option<&str>,
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord>;
 
     /// Persist the already-resolved canonical identity alongside the legacy
     /// queue-command tuple. Implementations that do not yet store it retain
     /// the legacy queue behavior.
+    #[allow(clippy::too_many_arguments)]
     async fn queue_delete_command_for_download(
         &self,
         _canonical_download_id: Option<&DownloadId>,
@@ -10055,6 +10669,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<crate::DownloadQueueCommandRecord> {
         self.queue_delete_command(
@@ -10062,6 +10677,7 @@ pub trait DownloadQueueCommandRepository: Send + Sync {
             client_type,
             download_client_item_id,
             is_history,
+            remove_data,
             requested_by_user_id,
         )
         .await
@@ -10559,8 +11175,9 @@ pub trait MediaFileRepository: Send + Sync {
     /// Make `request.episode_ids` the episodes `request.file_id` serves, in one
     /// transaction. The file becomes primary for every target. Another file that is
     /// primary for a target either refuses the request or, with `replace`,
-    /// stays linked as an additional file. On an episode the file leaves, a
-    /// sole remaining additional file is promoted to primary. Nothing on disk
+    /// stays linked as an additional file. On an episode the file leaves, the
+    /// other files keep their role: no additional file is promoted, so the
+    /// episode may be left with no primary file. Nothing on disk
     /// is touched and no file row is deleted. Every outcome but
     /// [`EpisodeFileReassignOutcome::Reassigned`] wrote nothing.
     async fn reassign_file_episode_links(
@@ -10573,14 +11190,43 @@ pub trait MediaFileRepository: Send + Sync {
     }
 
     /// Undo [`Self::reassign_file_episode_links`]: restore the file's previous
-    /// links and the roles of the files it demoted or promoted, in one
-    /// transaction.
+    /// links and the roles of the files it demoted, in one transaction.
     async fn restore_file_episode_links(
         &self,
         _reassignment: &EpisodeFileReassignment,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "episode file reassignment is unavailable".into(),
+        ))
+    }
+
+    /// Keep `request.file_id` under `request.to_profile_slot`, in one
+    /// transaction. The file and each of its episode links arrive primary
+    /// where the new quality profile has no primary file for that scope, and
+    /// additional where it has one. No other file's role changes: nothing is
+    /// promoted under the profile the file left, and nothing is demoted under
+    /// the one it joins. Nothing on disk is touched and no row is deleted.
+    /// [`MediaFileProfileMoveOutcome::Stale`] wrote nothing.
+    async fn move_media_file_profile_slot(
+        &self,
+        _request: &MediaFileProfileMoveRequest,
+    ) -> AppResult<MediaFileProfileMoveOutcome> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
+        ))
+    }
+
+    /// Undo [`Self::move_media_file_profile_slot`]: the file and its episode
+    /// links go back to the quality profile and roles they had, in one
+    /// transaction. Where that profile gained a primary file for the same
+    /// scope meanwhile, the file comes back additional and the result says so;
+    /// no other file's role changes.
+    async fn restore_media_file_profile_slot(
+        &self,
+        _moved: &MediaFileProfileMove,
+    ) -> AppResult<MediaFileProfileRestore> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
         ))
     }
 
@@ -10664,6 +11310,11 @@ pub trait MediaFileRepository: Send + Sync {
         &self,
         title_id: &str,
     ) -> AppResult<Vec<String>>;
+
+    /// The episodes of `title_id` that a live media file is linked to, each
+    /// once, in no particular order.
+    async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
+    -> AppResult<Vec<String>>;
 
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
@@ -10790,6 +11441,30 @@ pub trait MediaFileRepository: Send + Sync {
         self.list_missing_scope_candidates_for_title(title_id).await
     }
 
+    /// The missing scopes one quality profile key tracks. The main key reads
+    /// as [`Self::list_missing_scope_candidates_for_search`]; an added key
+    /// covers only titles whose library adds it, and a scope is missing when
+    /// no file under that key holds it. The caller drops titles that switch
+    /// the key off.
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        if profile_slot.is_main() {
+            self.list_missing_scope_candidates_for_search(
+                title_id,
+                respect_title_monitoring,
+                follow_linked_movies,
+            )
+            .await
+        } else {
+            Ok(MissingScopeCandidates::default())
+        }
+    }
+
     /// Episode progress per title. An episode counts as aired when its air
     /// date is on or before `aired_through`.
     async fn list_title_episode_progress_summaries(
@@ -10839,6 +11514,81 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<bool> {
         let _ = (expected, analysis);
         Ok(false)
+    }
+
+    /// [`Self::update_media_file_analysis_if_unchanged`] for a file the scan
+    /// found replaced in place by an encode: `source`, the row as it was, is
+    /// recorded in the same write as the new analysis, unless the file already
+    /// has a source.
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        let _ = (expected, analysis, source);
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// Record what a media file was produced from. A file that already has a
+    /// source keeps it, so an encode of an encode stays judged by the
+    /// original; returns whether this call recorded the source.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        let _ = source;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// The recorded sources of the given media files; a file without one is
+    /// left out.
+    async fn list_media_file_sources(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileSource>> {
+        let _ = file_ids;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// A placed transcode's record, when its source row keeps one. Read only
+    /// by itself: file reads and source reads leave it out.
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        let _ = media_file_id;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// `(file id, stored path)` of each of the title's files of `size_bytes`
+    /// whose recorded source is of `kind` and lived at `source_file_path`.
+    /// SQL stores read the title's size-matched rows from the covering
+    /// title index and only their source rows; the default reads the title.
+    async fn list_media_files_produced_from(
+        &self,
+        title_id: &str,
+        kind: crate::MediaFileSourceKind,
+        source_file_path: &str,
+        size_bytes: i64,
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|file| {
+                file.size_bytes == size_bytes
+                    && file.source.as_deref().is_some_and(|source| {
+                        source.kind == kind && source.file_path == source_file_path
+                    })
+            })
+            .map(|file| (file.id, file.file_path))
+            .collect())
     }
 
     /// Keep an unsuccessful attempt separate from the last successful analysis.
@@ -11023,15 +11773,46 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Swap `old_file_id` for `replacement_file_id` and give the replacement
+    /// its final path. The replacement takes the role each replaced file held
+    /// for every episode it is linked to in the same quality profile: the
+    /// old file's, and that of each of `superseded_file_ids`, the other files
+    /// the same upgrade replaces, which step down to additional for those
+    /// episodes. The SQL store does this in the transaction of the swap.
+    /// The default keeps no roles.
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        _superseded_file_ids: &[String],
     ) -> AppResult<()> {
+        // The replacement inherits the replaced file's role; it is recorded
+        // as additional until this swap.
+        let old_file = self.get_media_file_by_id(old_file_id).await?;
         self.delete_media_file(old_file_id).await?;
         self.update_media_file_path(replacement_file_id, replacement_file_path)
-            .await
+            .await?;
+        // An episode file's role is the episode's; a movie file's is the
+        // title's.
+        match old_file {
+            Some(old) if old.role.is_primary() => match old.episode_id.as_deref() {
+                Some(episode_id) => {
+                    self.set_media_file_roles_for_episode(
+                        &old.title_id,
+                        episode_id,
+                        replacement_file_id,
+                        &[],
+                    )
+                    .await
+                }
+                None => {
+                    self.set_media_file_roles_for_title(&old.title_id, replacement_file_id, &[])
+                        .await
+                }
+            },
+            _ => Ok(()),
+        }
     }
 
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()>;
@@ -11124,8 +11905,13 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         item: &AcquisitionScopeState,
     ) -> AppResult<String> {
+        // One row per scope and quality profile key.
         if let Some(existing) = self
-            .get_acquisition_scope_state_for_scope(&item.title_id, AcquisitionScopeKey::of(item))
+            .get_acquisition_scope_state_for_scope_in_slot(
+                &item.title_id,
+                AcquisitionScopeKey::of(item),
+                &item.profile_slot,
+            )
             .await?
         {
             return Ok(existing.id);
@@ -11257,6 +12043,74 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         Ok(true)
     }
 
+    /// [`Self::complete_acquisition_scope_for_key`] for the row one of the
+    /// title's quality profiles keeps for `scope`; main is exactly the plain
+    /// call. Completing one profile's row never completes another's.
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+                .await;
+        }
+        let Some(wanted) = self
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
+            .await?
+        else {
+            return Ok(false);
+        };
+        self.transition_acquisition_scope_to_completed(&AcquisitionScopeCompleteTransition {
+            id: wanted.id,
+            last_search_at: last_search_at.map(str::to_string),
+            grabbed_release: if landed_import {
+                None
+            } else {
+                wanted.grabbed_release
+            },
+        })
+        .await?;
+        Ok(true)
+    }
+
+    /// [`Self::complete_acquisition_scopes_for_episodes`] for the rows one of
+    /// the title's quality profiles keeps; main is exactly the plain call.
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scopes_for_episodes(
+                    title_id,
+                    episode_ids,
+                    last_search_at,
+                    landed_import,
+                )
+                .await;
+        }
+        for episode_id in episode_ids {
+            self.complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                AcquisitionScopeKey::Episode(episode_id),
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     /// `complete_acquisition_scope_for_title` for each episode of one title.
     /// The SQL store writes them in one statement, so on an error nothing is
     /// kept and a caller can replay the episodes one by one. The default runs
@@ -11324,6 +12178,23 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>>;
+
+    /// [`Self::get_acquisition_scope_state_for_scope`] under one of the
+    /// title's quality profiles; the plain read is the main profile's. A
+    /// double that keeps no added profiles finds none.
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        if profile_slot.is_main() {
+            self.get_acquisition_scope_state_for_scope(title_id, scope)
+                .await
+        } else {
+            Ok(None)
+        }
+    }
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()>;
 
@@ -11437,6 +12308,7 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
                 episode_id: state.episode_id,
                 collection_id: state.collection_id,
                 series_movie_link_id: state.series_movie_link_id,
+                profile_slot: state.profile_slot,
             })
             .collect())
     }
@@ -11967,6 +12839,20 @@ pub trait BlocklistRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// One newest-first page across the authorized libraries in a review queue.
+    async fn list_media_issue_queue(
+        &self,
+        _library_ids: &[String],
+        _status: Option<scryer_domain::MediaIssueStatus>,
+        _reporter_user_id: Option<&str>,
+        _limit: usize,
+        _offset: usize,
+    ) -> AppResult<Vec<scryer_domain::MediaIssue>> {
+        Err(AppError::Repository(
+            "media issue review queue is not supported by this repository".into(),
+        ))
+    }
+
     /// Mark the reported file bad: write or extend the title's blocklist
     /// entry, stamp the matching files and approve the report, in one
     /// transaction. `Ok(false)` when the report was no longer pending.
@@ -12129,6 +13015,8 @@ pub trait RuleSetRepository: Send + Sync {
         ))
     }
 
+    /// Removes the pack's rules and installation, and records the pack as
+    /// dismissed, in one transaction. Installing it again clears the record.
     async fn uninstall_rule_pack(
         &self,
         _pack_id: &str,
@@ -12138,6 +13026,11 @@ pub trait RuleSetRepository: Send + Sync {
         Err(AppError::Repository(
             "rule pack persistence is not configured".to_string(),
         ))
+    }
+
+    /// Whether the pack was uninstalled and not installed again since.
+    async fn is_rule_pack_dismissed(&self, _pack_id: &str) -> AppResult<bool> {
+        Ok(false)
     }
 
     async fn copy_rule_pack_rule_set_to_custom(
@@ -12393,14 +13286,18 @@ pub struct LifecycleCandidateMatch {
 /// when an active candidate already exists.
 #[async_trait]
 pub trait LifecycleCandidateRepository: Send + Sync {
+    /// The non-terminal candidate of one subject's evaluation, `profile_slot`
+    /// being the evaluation's stored key.
     async fn get_active_subject_candidate(
         &self,
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleCandidate>>;
 
-    /// The non-terminal candidate of each listed subject that has one, in no
+    /// The non-terminal candidates of the listed subjects, one per subject
+    /// and evaluation, in no
     /// particular order. One read for a whole page of subjects; any number of
     /// ids is accepted.
     async fn list_active_subject_candidates(
@@ -12575,6 +13472,95 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         stale_before: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// For each subject of `title_ids`, the earliest `due_at` of the
+    /// candidates that will delete it. One row per subject, in no particular
+    /// order; any number of ids is accepted.
+    ///
+    /// A candidate counts only while it is observing, pending action, due or
+    /// executing, is neither held nor in conflict, belongs to the revision in
+    /// force of an enabled rule set whose deletion was confirmed for that
+    /// revision, decided to delete files or the title, and no exclusion
+    /// covers its subject.
+    async fn list_poster_deletion_dates(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<LifecyclePosterDeletionDateRow>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+
+    /// The earliest whole-title date [`Self::list_poster_deletion_dates`]
+    /// gives each of `title_ids`, for the titles that have one. Season and
+    /// episode dates are not read.
+    async fn list_poster_title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        Ok(crate::overlays::earliest_title_dates(
+            self.list_poster_deletion_dates(title_ids).await?,
+        ))
+    }
+
+    /// Of `title_ids`, those with any subject (the title, a season or an
+    /// episode) [`Self::list_poster_deletion_dates`] gives a date.
+    async fn list_poster_dated_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(self
+            .list_poster_deletion_dates(title_ids)
+            .await?
+            .into_iter()
+            .map(|row| row.title_id)
+            .collect())
+    }
+
+    /// The libraries with at least one candidate that
+    /// [`Self::list_poster_deletion_dates`] would count, by id, leaving out
+    /// candidates of `excluded_facets`.
+    async fn list_poster_deletion_date_libraries(
+        &self,
+        _excluded_facets: &[scryer_domain::MediaFacet],
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+
+    /// The titles with a subject [`Self::list_poster_deletion_dates`] would
+    /// date, as `(rule set id, title id)` keyset-paged in that order: pass
+    /// the last pair back as `after`. A title dated by several rule sets
+    /// comes once, under the first of them. Only titles of `library_id` when
+    /// given, and never titles of `skip_libraries` or of `excluded_facets`.
+    async fn list_poster_dated_title_ids(
+        &self,
+        _library_id: Option<&str>,
+        _skip_libraries: &[String],
+        _excluded_facets: &[scryer_domain::MediaFacet],
+        _after: Option<(&str, &str)>,
+        _limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(AppError::Repository(
+            "lifecycle poster deletion dates are not configured".into(),
+        ))
+    }
+}
+
+/// One subject's earliest deletion date, as
+/// [`LifecycleCandidateRepository::list_poster_deletion_dates`] returns it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LifecyclePosterDeletionDateRow {
+    pub title_id: String,
+    /// `title`, `season` or `episode`.
+    pub subject_kind: String,
+    /// The title, collection or episode id, according to `subject_kind`.
+    pub subject_id: String,
+    /// The season's stored collection index; `None` for other subjects or
+    /// a season no longer in the catalog.
+    pub season_index: Option<String>,
+    pub due_at: DateTime<Utc>,
 }
 
 /// Append-only record of action-handler attempts.
@@ -12795,6 +13781,7 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleSequenceTerminalMembership>>;
 
     /// Verify the durable per-step evidence and atomically write the terminal
@@ -12811,14 +13798,73 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         finished_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 
+    /// Release the subject's active memberships under any of
+    /// `profile_slots`, the evaluation keys a confirmed no-match ends.
     async fn release_sequence_completion_on_confirmed_non_match(
         &self,
         rule_set_id: &str,
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// The subject's active memberships under any of `profile_slots`, in
+    /// one read.
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        let mut found = Vec::new();
+        for slot in profile_slots {
+            found.extend(
+                self.get_active_sequence_completion(
+                    rule_set_id,
+                    revision_number,
+                    subject_kind,
+                    subject_id,
+                    slot,
+                )
+                .await?,
+            );
+        }
+        Ok(found)
+    }
+
+    /// The active memberships of one revision for many subjects of one
+    /// kind, under every evaluation key, read together. A store that cannot
+    /// read them so answers with an error, and its callers then read each
+    /// subject on its own.
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        _rule_set_id: &str,
+        _revision_number: i64,
+        _subject_kind: &str,
+        _subject_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        Err(AppError::Repository(
+            "this store does not read memberships for many subjects".into(),
+        ))
+    }
+
+    /// Keep an active membership for only `expected_step_ids` (with the
+    /// `completed_step_ids` among them) and file it under `profile_slot`,
+    /// unless another active membership of the subject is already filed
+    /// there. Whether it changed.
+    async fn rehome_sequence_completion(
+        &self,
+        _membership: &scryer_domain::LifecycleSequenceTerminalMembership,
+        _profile_slot: &str,
+        _expected_step_ids: &[String],
+        _completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
 /// Subjects a lifecycle rule must never act on.
@@ -14141,6 +15187,14 @@ pub struct NotificationTitlePayload {
     pub aliases: Vec<String>,
     pub original_language: Option<String>,
     pub original_country: Option<String>,
+    /// Fields below carry the title metadata media-server plugins (Jellyfin in
+    /// particular) need to enrich an item without a second datastore lookup.
+    /// They are absent on event contexts that only carry a title snapshot.
+    pub release_date: Option<String>,
+    pub runtime_minutes: Option<i32>,
+    pub studio: Option<String>,
+    pub network: Option<String>,
+    pub content_status: Option<String>,
     pub external_ids: NotificationExternalIdsPayload,
 }
 
@@ -14332,6 +15386,9 @@ pub struct NotificationPayload {
     pub manual_interaction: Option<NotificationManualInteractionPayload>,
     pub media_request: Option<NotificationMediaRequestPayload>,
     pub title_move: Option<NotificationTitleMovePayload>,
+    /// Name of the added quality profile a grab, import, upgrade or file
+    /// deletion belongs to; `None` for the main quality profile.
+    pub quality_profile_name: Option<String>,
 }
 
 #[async_trait]

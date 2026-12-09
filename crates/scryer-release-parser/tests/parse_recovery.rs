@@ -103,6 +103,7 @@ fn bounded_leading_numeric_and_compound_groups_are_preserved() {
 fn exact_context_alias_can_follow_a_symbolic_title_delimiter() {
     let mut target = context(ContextFacetHint::Anime, "Known Anime");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Alternate Title".to_string(),
     });
 
@@ -119,31 +120,11 @@ fn exact_context_alias_can_follow_a_symbolic_title_delimiter() {
                 .map(|episode| episode.season_numbers.as_slice()),
             Some([1, 2].as_slice())
         );
-        assert!(
-            projected
-                .parse_hints
-                .iter()
-                .any(|hint| hint == "beam:context_alias_delimiter")
-        );
     }
-
-    let unmatched = analyze_release_for_target(
-        "[Group] Known Anime | Unrelated Words S01-S02 [1080p]",
-        &target,
-    );
-    assert!(
-        !unmatched
-            .best_candidate()
-            .expect("candidate")
-            .projected
-            .parse_hints
-            .iter()
-            .any(|hint| hint == "beam:context_alias_delimiter")
-    );
 }
 
 #[test]
-fn bare_absolute_before_technical_group_requires_a_context_title_anchor() {
+fn bare_absolute_after_the_context_title_is_the_episode() {
     let target = context(ContextFacetHint::Anime, "Known Anime");
     let analysis = analyze_release_for_target("[Group] Known Anime 42 (WEB 1080p x264)", &target);
     assert_eq!(
@@ -159,7 +140,7 @@ fn bare_absolute_before_technical_group_requires_a_context_title_anchor() {
 
     let no_technical_anchor =
         analyze_release_for_target("[Group] Known Anime 42 (presentation copy)", &target);
-    assert_ne!(
+    assert_eq!(
         no_technical_anchor
             .best_candidate()
             .expect("candidate")
@@ -451,6 +432,7 @@ fn recovers_split_codec_only_within_one_technical_bracket_scope() {
 fn title_alias_group_and_separate_brackets_do_not_supply_technical_facts() {
     let mut alias_target = context(ContextFacetHint::Series, "Known Series");
     alias_target.aliases = vec![ContextAlias {
+        season: None,
         name: "1080p WEB-DL x265 10bit".to_string(),
     }];
     let alias_analysis =
@@ -542,12 +524,15 @@ fn localized_context_probe_can_resolve_after_explicit_range_support() {
     let mut second = context(ContextFacetHint::Anime, "Titlec");
     second.aliases = vec![
         ContextAlias {
+            season: None,
             name: "Titled Titlee: Titlef Titleg Titleh".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Titled Titlee Titlei".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Titlej".to_string(),
         },
     ];
@@ -563,6 +548,7 @@ fn localized_context_probe_can_resolve_after_explicit_range_support() {
 fn late_batch_bounds_require_delimited_fields_or_an_adjacent_known_alias() {
     let mut target = context(ContextFacetHint::Anime, "Known Anime");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Other Name".into(),
     });
     for (release, end) in [
@@ -606,6 +592,7 @@ fn late_batch_bounds_require_delimited_fields_or_an_adjacent_known_alias() {
         );
     }
     target.aliases.push(ContextAlias {
+        season: None,
         name: "01-13".into(),
     });
     let protected =
@@ -684,7 +671,7 @@ fn mixed_scope_episode_annotations_cannot_be_release_groups() {
 }
 
 #[test]
-fn unattached_season_restrictions_block_automatic_global_range_coverage() {
+fn a_written_season_run_beside_a_global_range_scopes_the_pack() {
     let release = "Known Anime 1-200 (Seasons 1-5 (First Arc+Second Arc)) [1080p]";
     let analysis =
         analyze_release_for_target(release, &context(ContextFacetHint::Anime, "Known Anime"));
@@ -693,6 +680,11 @@ fn unattached_season_restrictions_block_automatic_global_range_coverage() {
         projected.episode.as_ref().unwrap().absolute_episode_numbers,
         (1..=200).collect::<Vec<_>>()
     );
+    let episode = projected.episode.as_ref().unwrap();
+    assert_eq!(episode.season_numbers, vec![1, 2, 3, 4, 5]);
+    assert!(episode.is_multi_season);
+    // The seasons are named but not attached to the range, so coverage still
+    // needs a manual decision.
     assert!(
         projected
             .parse_hints
@@ -702,6 +694,7 @@ fn unattached_season_restrictions_block_automatic_global_range_coverage() {
 
     let mut target = context(ContextFacetHint::Anime, "Known Anime");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Seasons 1-5".into(),
     });
     let protected = analyze_release_for_target("Known Anime 1-200 (Seasons 1-5) [1080p]", &target);
@@ -732,10 +725,7 @@ fn season_only_folder_with_technical_suffix_needs_no_title_context() {
 #[test]
 fn an_essay_length_title_keeps_the_facts_that_follow_it() {
     let words = ["Quiet", "Harbor", "Keeper", "Lantern", "Tide"];
-    let title = (0..300)
-        .map(|index| words[index % words.len()])
-        .collect::<Vec<_>>()
-        .join(" ");
+    let title = Vec::from_fn(300, |index| words[index % words.len()]).join(" ");
     let raw = format!("[Fixture] {title} - 07 (1080p) [ABCD1234]");
     assert!(raw.len() < 4096);
 

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn graphql_scan_title_library() {
@@ -1777,12 +1778,10 @@ async fn title_scan_refuses_a_title_recorded_at_the_library_root() {
         .scan_title_library(&admin, &title.id)
         .await
         .expect_err("a title recorded at the library root is not scanned");
-    assert!(
-        matches!(
-            error,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "unexpected error: {error}"
     );
     let tracked = ctx

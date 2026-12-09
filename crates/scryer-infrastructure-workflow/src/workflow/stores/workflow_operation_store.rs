@@ -3,8 +3,8 @@ use super::*;
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, JobKey, JobRunRecord, JobRunRepository, LifecycleSearchJobRunCreation,
-    WorkflowOperationInfo, WorkflowOperationRepository,
+    AppError, AppResult, JobKey, JobRunProgress, JobRunRecord, JobRunRepository, JobRunStatus,
+    LifecycleSearchJobRunCreation, WorkflowOperationInfo, WorkflowOperationRepository,
 };
 use scryer_domain::{LifecycleActionJobReceipt, LifecycleActionJobReceiptState};
 
@@ -22,6 +22,16 @@ impl WorkflowOperationStore {
             datastore,
             encryption_key: Default::default(),
         }
+    }
+
+    /// The startup reconcile with the spared ids bound at most `chunk` to a
+    /// statement, so a test reaches the long-list path with a short list.
+    pub async fn reconcile_interrupted_job_runs_in_chunks(
+        &self,
+        excluded_run_ids: &[String],
+        chunk: usize,
+    ) -> AppResult<u64> {
+        reconcile_interrupted_job_runs_in_chunks(&self.datastore, excluded_run_ids, chunk).await
     }
 
     pub fn with_encryption_key(
@@ -58,10 +68,28 @@ impl WorkflowOperationRepository for WorkflowOperationStore {
                 error_text: None,
                 started_at,
                 completed_at,
+                activity: Default::default(),
             },
         )
         .await?;
         Ok(workflow_operation_info(record))
+    }
+}
+
+fn new_job_run_operation(run: &JobRunRecord) -> NewWorkflowOperation {
+    NewWorkflowOperation {
+        operation_type: run.operation_type.clone(),
+        status: run.status.as_str().to_string(),
+        job_key: Some(run.job_key.as_str().to_string()),
+        trigger_source: Some(run.trigger_source.as_str().to_string()),
+        actor_user_id: run.actor_user_id.clone(),
+        progress_json: run.progress_json.clone(),
+        summary_json: run.summary_json.clone(),
+        summary_text: run.summary_text.clone(),
+        error_text: run.error_text.clone(),
+        started_at: Some(run.started_at.to_rfc3339()),
+        completed_at: run.completed_at.map(|value| value.to_rfc3339()),
+        activity: run.activity.clone(),
     }
 }
 
@@ -108,6 +136,7 @@ impl JobRunRepository for WorkflowOperationStore {
                     completed_at: SqlArg::OptTimestamp(None),
                     created_at: SqlArg::Timestamp(run.created_at),
                     updated_at: SqlArg::Timestamp(run.updated_at),
+                    activity: run.activity.clone(),
                 }).await?;
                 Ok((run, true))
             })
@@ -149,24 +178,27 @@ impl JobRunRepository for WorkflowOperationStore {
     }
 
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
-        let record = create_workflow_operation(
+        // The run keeps the id it was registered with.
+        let record = create_workflow_operations(
             &self.datastore,
-            NewWorkflowOperation {
-                operation_type: run.operation_type.clone(),
-                status: run.status.as_str().to_string(),
-                job_key: Some(run.job_key.as_str().to_string()),
-                trigger_source: Some(run.trigger_source.as_str().to_string()),
-                actor_user_id: run.actor_user_id.clone(),
-                progress_json: run.progress_json.clone(),
-                summary_json: run.summary_json.clone(),
-                summary_text: run.summary_text.clone(),
-                error_text: run.error_text.clone(),
-                started_at: Some(run.started_at.to_rfc3339()),
-                completed_at: run.completed_at.map(|value| value.to_rfc3339()),
-            },
+            vec![(run.id.clone(), new_job_run_operation(run))],
         )
-        .await?;
+        .await?
+        .pop()
+        .ok_or_else(|| AppError::Repository("failed to reload job run".into()))?;
         job_run_record_from_workflow(record)
+    }
+
+    async fn create_job_runs(&self, runs: &[JobRunRecord]) -> AppResult<Vec<JobRunRecord>> {
+        let operations = runs
+            .iter()
+            .map(|run| (run.id.clone(), new_job_run_operation(run)))
+            .collect();
+        create_workflow_operations(&self.datastore, operations)
+            .await?
+            .into_iter()
+            .map(job_run_record_from_workflow)
+            .collect()
     }
 
     async fn list_unresolved_private_jobs(&self, job_key: JobKey) -> AppResult<Vec<JobRunRecord>> {
@@ -261,6 +293,7 @@ impl JobRunRepository for WorkflowOperationStore {
                             completed_at: SqlArg::OptTimestamp(run.completed_at),
                             created_at: SqlArg::Timestamp(run.created_at),
                             updated_at: SqlArg::Timestamp(run.updated_at),
+                            activity: run.activity.clone(),
                         },
                     )
                     .await?;
@@ -289,6 +322,10 @@ impl JobRunRepository for WorkflowOperationStore {
         let summary_text = run.summary_text.clone();
         let error_text = run.error_text.clone();
         let completed_at = run.completed_at.map(|value| value.to_rfc3339());
+        let outcome_reason = run.activity.outcome_reason.clone();
+        // A write without typed progress leaves the stored progress alone, so
+        // a job's own write never clears what its handle recorded.
+        let progress = (!run.activity.progress.is_empty()).then(|| run.activity.progress.clone());
         let record = SqlRuntime::run_in_transaction(
             &self.datastore,
             "update_job_workflow_operation",
@@ -300,33 +337,46 @@ impl JobRunRepository for WorkflowOperationStore {
                 let summary_text = summary_text.clone();
                 let error_text = error_text.clone();
                 let completed_at = completed_at.clone();
+                let outcome_reason = outcome_reason.clone();
+                let progress = progress.clone();
                 Box::pin(async move {
                     let now = Utc::now();
                     let progress_arg = json_arg_for_tx(tx, progress_json.as_deref())?;
                     let summary_arg = json_arg_for_tx(tx, summary_json.as_deref())?;
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
+                    // A paused or cancelling run stays so until its control or
+                    // its end moves it; a job's own progress write does not.
+                    let mut sql = String::from(
                         "UPDATE workflow_operations
-                         SET status = {},
+                         SET status = CASE
+                                 WHEN status IN ('paused', 'cancelling')
+                                  AND {} IN ('queued', 'discovering', 'running')
+                                 THEN status ELSE {} END,
                              progress_json = {},
                              summary_json = {},
                              summary_text = {},
                              error_text = {},
                              completed_at = {},
-                             updated_at = {}
-                         WHERE id = {}",
-                        &[
-                            SqlArg::Text(status),
-                            progress_arg,
-                            summary_arg,
-                            SqlArg::OptText(summary_text),
-                            SqlArg::OptText(error_text),
-                            opt_timestamp_arg(completed_at.as_deref()),
-                            SqlArg::Timestamp(now),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
+                             outcome_reason = {},
+                             updated_at = {}",
+                    );
+                    let mut args = vec![
+                        SqlArg::Text(status.clone()),
+                        SqlArg::Text(status),
+                        progress_arg,
+                        summary_arg,
+                        SqlArg::OptText(summary_text),
+                        SqlArg::OptText(error_text),
+                        opt_timestamp_arg(completed_at.as_deref()),
+                        SqlArg::OptText(outcome_reason),
+                        SqlArg::Timestamp(now),
+                    ];
+                    if let Some(progress) = progress {
+                        sql.push_str(PROGRESS_SET_SQL);
+                        args.extend(progress_args(progress));
+                    }
+                    sql.push_str(" WHERE id = {}");
+                    args.push(SqlArg::Text(id.clone()));
+                    SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     fetch_optional_workflow_operation(SqlExec::Tx(tx), &id)
                         .await?
                         .ok_or_else(|| {
@@ -459,6 +509,85 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn list_job_run_history(
+        &self,
+        filter: &scryer_application::JobRunHistoryFilter,
+        before: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        // The page must come from an index walked in start-time order, so the
+        // LIMIT bounds the read. A single job_key, status or trigger_source
+        // has an index led by its column and ordered by start time, on both
+        // engines (Postgres has the job_key and status ones from its
+        // baseline); the id tie-break only sorts rows that share a start
+        // time. Several
+        // values of one column would need a sort of every match, so those
+        // terms are written so no index serves them and they filter the walk
+        // instead; with nothing else, that walk is the partial index of job
+        // runs by start time.
+        fn push_one_of(sql: &mut String, args: &mut Vec<SqlArg>, column: &str, values: &[&str]) {
+            match values {
+                [] => {}
+                [value] => {
+                    sql.push_str(&format!(" AND {column} = {{}}"));
+                    args.push(SqlArg::Text((*value).to_owned()));
+                }
+                _ => {
+                    sql.push_str(&format!(" AND ({column} || '') IN ("));
+                    sql.push_str(&vec!["{}"; values.len()].join(", "));
+                    sql.push(')');
+                    args.extend(values.iter().map(|value| SqlArg::Text((*value).to_owned())));
+                }
+            }
+        }
+        let mut sql = "SELECT * FROM workflow_operations WHERE job_key IS NOT NULL".to_owned();
+        let mut args = Vec::new();
+        if let Some(job_key) = filter.job_key {
+            sql.push_str(" AND job_key = {}");
+            args.push(SqlArg::Text(job_key.as_str().to_owned()));
+        }
+        let statuses: Vec<&str> = filter
+            .statuses
+            .iter()
+            .map(|status| status.as_str())
+            .collect();
+        push_one_of(&mut sql, &mut args, "status", &statuses);
+        let sources: Vec<&str> = filter
+            .trigger_sources
+            .iter()
+            .map(|source| source.as_str())
+            .collect();
+        push_one_of(&mut sql, &mut args, "trigger_source", &sources);
+        if filter.excludes_service_passes() {
+            // Written like the several-value terms above: it filters the
+            // start-time walk and never picks an index of its own.
+            let passes: Vec<JobKey> = JobKey::service_passes().collect();
+            sql.push_str(" AND (job_key || '') NOT IN (");
+            sql.push_str(&vec!["{}"; passes.len()].join(", "));
+            sql.push(')');
+            args.extend(
+                passes
+                    .iter()
+                    .map(|key| SqlArg::Text(key.as_str().to_owned())),
+            );
+        }
+        if let Some((started_at, id)) = before {
+            sql.push_str(" AND (started_at < {} OR (started_at = {} AND id < {}))");
+            args.extend([
+                SqlArg::Timestamp(started_at),
+                SqlArg::Timestamp(started_at),
+                SqlArg::Text(id),
+            ]);
+        }
+        sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT {}");
+        args.push(SqlArg::I64(limit.min(i64::MAX as usize) as i64));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
+            .collect()
+    }
+
     async fn list_latest_job_run_per_operation_type(
         &self,
         job_key: JobKey,
@@ -493,17 +622,15 @@ impl JobRunRepository for WorkflowOperationStore {
         }
         // Each arm is the single-key `list_job_runs(Some(key), 1)` read with
         // its own ORDER BY and LIMIT; the arm number keeps the keys' order.
-        let arms = (0..job_keys.len())
-            .map(|arm| {
-                format!(
-                    "SELECT {arm} AS latest_arm, newest.* FROM (
+        let arms = Vec::from_fn(job_keys.len(), |arm| {
+            format!(
+                "SELECT {arm} AS latest_arm, newest.* FROM (
                          SELECT * FROM workflow_operations WHERE job_key = {{}}
                          ORDER BY started_at DESC LIMIT 1
                      ) newest"
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(" UNION ALL ");
+            )
+        })
+        .join(" UNION ALL ");
         let sql = format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm");
         let args = job_keys
             .iter()
@@ -516,13 +643,67 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn update_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> AppResult<bool> {
+        // Once a run is cancelling, no other control status replaces it.
+        let keep_cancelling = if status == JobRunStatus::Cancelling {
+            ""
+        } else {
+            " AND status <> 'cancelling'"
+        };
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "update_job_run_control_status",
+            &format!(
+                "UPDATE workflow_operations SET status = {{}}, updated_at = {{}}
+                 WHERE id = {{}} AND status IN ({}){keep_cancelling}",
+                active_job_run_status_list()
+            ),
+            vec![
+                SqlArg::Text(status.as_str().to_owned()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(run_id.to_owned()),
+            ],
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
+    async fn update_job_run_progress(
+        &self,
+        run_id: &str,
+        progress: &JobRunProgress,
+    ) -> AppResult<()> {
+        let mut args = vec![SqlArg::Timestamp(Utc::now())];
+        args.extend(progress_args(progress.clone()));
+        args.push(SqlArg::Text(run_id.to_owned()));
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "update_job_run_progress",
+            &format!(
+                "UPDATE workflow_operations SET updated_at = {{}}{PROGRESS_SET_SQL}
+                 WHERE id = {{}} AND status IN ({})",
+                active_job_run_status_list()
+            ),
+            args,
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT * FROM workflow_operations
-             WHERE job_key IS NOT NULL
-               AND status IN ('queued', 'running', 'discovering')
-             ORDER BY started_at ASC",
+            &format!(
+                "SELECT * FROM workflow_operations
+                 WHERE job_key IS NOT NULL
+                   AND status IN ({})
+                 ORDER BY started_at ASC",
+                active_job_run_status_list()
+            ),
             &[],
         )
         .await?
@@ -534,6 +715,26 @@ impl JobRunRepository for WorkflowOperationStore {
     async fn reconcile_interrupted_job_runs(&self, excluded_run_ids: &[String]) -> AppResult<u64> {
         reconcile_interrupted_job_runs(&self.datastore, excluded_run_ids).await
     }
+}
+
+/// The typed progress columns, as a `SET` continuation.
+const PROGRESS_SET_SQL: &str = ",
+                             progress_done = {},
+                             progress_total = {},
+                             progress_unit = {},
+                             progress_rate = {},
+                             progress_estimated_finish_at = {},
+                             progress_phase = {}";
+
+fn progress_args(progress: JobRunProgress) -> Vec<SqlArg> {
+    vec![
+        SqlArg::OptI64(progress.done),
+        SqlArg::OptI64(progress.total),
+        SqlArg::OptText(progress.unit.map(|unit| unit.as_str().to_owned())),
+        SqlArg::OptF64(progress.rate),
+        SqlArg::OptTimestamp(progress.estimated_finish_at),
+        SqlArg::OptText(progress.phase),
+    ]
 }
 
 fn lifecycle_search_receipt_args(receipt: &LifecycleActionJobReceipt) -> Vec<SqlArg> {

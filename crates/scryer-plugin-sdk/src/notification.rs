@@ -312,6 +312,9 @@ pub fn to_script_environment(request: &PluginNotificationRequest) -> BTreeMap<St
             serde_json::to_string(&request.media_files).unwrap_or_default(),
         );
     }
+    if let Some(name) = &request.quality_profile_name {
+        env.insert("SCRYER_QUALITY_PROFILE_NAME".to_string(), name.clone());
+    }
 
     env
 }

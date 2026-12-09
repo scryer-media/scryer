@@ -429,7 +429,7 @@ async fn normalize_movie_file_roles_after_scan(
     app: &AppUseCase,
     title: &Title,
     movie_scope: &MovieScanScope,
-    newly_imported_file_count: usize,
+    newly_imported_paths: &HashSet<String>,
 ) -> bool {
     let mut media_files = match app
         .services
@@ -460,8 +460,83 @@ async fn normalize_movie_file_roles_after_scan(
             .then_with(|| left.id.cmp(&right.id))
     });
 
+    // Each quality profile keeps its own primary, so the election runs once
+    // per profile among that profile's files. A main-only title is one group,
+    // the whole folder, exactly as before.
+    let mut groups: std::collections::BTreeMap<&scryer_domain::ProfileSlot, Vec<&TitleMediaFile>> =
+        std::collections::BTreeMap::new();
+    for file in &media_files {
+        groups.entry(&file.profile_slot).or_default().push(file);
+    }
+    let mut title_updated = false;
+    for (profile_slot, files) in groups {
+        let newly_imported_file_count = files
+            .iter()
+            .filter(|file| newly_imported_paths.contains(&file.file_path))
+            .count();
+        title_updated |= normalize_movie_file_roles_in_profile(
+            app,
+            title,
+            profile_slot,
+            &files,
+            newly_imported_file_count,
+        )
+        .await;
+    }
+    title_updated
+}
+
+/// The context a movie scan ranks one quality profile's files with: that
+/// profile, judged under its own key, so rules read the same
+/// `input.profile.main` the import that landed the files read.
+pub(crate) async fn movie_role_scoring_context(
+    app: &AppUseCase,
+    title: &Title,
+    profile_slot: &ProfileSlot,
+) -> crate::quality::canonical_context::ResolvedScoringContext {
+    let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+    let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
+        title_tags: &title.tags,
+        library_id: Some(title.library_id.as_str()),
+        imdb_id: title_external_id(title, "imdb"),
+        tvdb_id: title_external_id(title, "tvdb"),
+        category_hint: Some(category),
+    };
+    let profile = if profile_slot.is_main() {
+        app.resolve_quality_profile(profile_lookup).await
+    } else {
+        app.resolve_quality_profile_for_title_in_slot(title, Some(category), profile_slot)
+            .await
+    };
+    let profile = match profile {
+        Ok(profile) => profile,
+        Err(error) => {
+            // Scan is a bulk pass: one title's dangling profile must not
+            // leave its files unscanned, so role selection degrades to the
+            // canonical built-in default instead of failing the title.
+            warn!(
+                error = %error,
+                title_id = %title.id,
+                "failed to resolve quality profile for movie scan role selection; using the built-in default"
+            );
+            crate::builtin_default_quality_profile()
+        }
+    };
+    app.resolve_canonical_scoring_context(title, &profile)
+        .await
+        .for_profile_slot(profile_slot.clone())
+}
+
+async fn normalize_movie_file_roles_in_profile(
+    app: &AppUseCase,
+    title: &Title,
+    profile_slot: &ProfileSlot,
+    media_files: &[&TitleMediaFile],
+    newly_imported_file_count: usize,
+) -> bool {
     let primary_files = media_files
         .iter()
+        .copied()
         .filter(|file| file.role.is_primary())
         .collect::<Vec<_>>();
     // Two primaries is a contradiction the scan has to resolve, and it must
@@ -482,29 +557,7 @@ async fn normalize_movie_file_roles_after_scan(
     let should_rank_primary =
         newly_imported_file_count == media_files.len() || primary_files.len() > 1;
     let selected_primary_id = if should_rank_primary {
-        let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
-        let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
-            title_tags: &title.tags,
-            library_id: Some(title.library_id.as_str()),
-            imdb_id: title_external_id(title, "imdb"),
-            tvdb_id: title_external_id(title, "tvdb"),
-            category_hint: Some(category),
-        };
-        let profile = match app.resolve_quality_profile(profile_lookup).await {
-            Ok(profile) => profile,
-            Err(error) => {
-                // Scan is a bulk pass: one title's dangling profile must not
-                // leave its files unscanned, so role selection degrades to the
-                // canonical built-in default instead of failing the title.
-                warn!(
-                    error = %error,
-                    title_id = %title.id,
-                    "failed to resolve quality profile for movie scan role selection; using the built-in default"
-                );
-                crate::builtin_default_quality_profile()
-            }
-        };
-        let context = app.resolve_canonical_scoring_context(title, &profile).await;
+        let context = movie_role_scoring_context(app, title, profile_slot).await;
 
         // The election runs among the files recorded Primary. When the scan
         // owns every file that is the whole folder except the alternate cuts
@@ -525,10 +578,9 @@ async fn normalize_movie_file_roles_after_scan(
         ranked.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
         ranked
             .first()
-            .map(|ranked| ranked.file_id.clone())
             // `primary_files` is non-empty above, so this is unreachable; a
             // rejection beats a panic on a bulk scan pass.
-            .unwrap_or_default()
+            .map_or_default(|ranked| ranked.file_id.clone())
     } else {
         // Exactly one primary: `should_rank_primary` covers the empty and the
         // multiple cases above.
@@ -689,59 +741,89 @@ async fn normalize_episodic_file_roles_after_scan(
             continue;
         }
 
-        let Some(selected_primary_id) = select_primary_episodic_media_file(
-            &candidates,
-            &episode_id,
-            previously_linked_file_ids,
-        ) else {
-            continue;
-        };
-        let additional_file_ids = candidates
-            .iter()
-            .filter(|file| file.media_file.id != selected_primary_id)
-            .map(|file| file.media_file.id.clone())
-            .collect::<Vec<_>>();
-        let needs_update = candidates.iter().any(|file| {
-            let is_primary_for_episode = file
-                .primary_episode_ids
-                .iter()
-                .any(|primary_episode_id| primary_episode_id == &episode_id);
-            if file.media_file.id == selected_primary_id {
-                !is_primary_for_episode
-            } else {
-                is_primary_for_episode
-            }
-        });
-        if !needs_update {
-            continue;
+        // Each quality profile keeps its own primary for the episode, so the
+        // election runs once per profile among that profile's files.
+        let mut groups: std::collections::BTreeMap<
+            &scryer_domain::ProfileSlot,
+            Vec<&crate::EpisodeScopedMediaFile>,
+        > = std::collections::BTreeMap::new();
+        for file in candidates {
+            groups
+                .entry(&file.media_file.profile_slot)
+                .or_default()
+                .push(file);
         }
-
-        match app
-            .services
-            .library
-            .media_files
-            .set_media_file_roles_for_episode(
-                &title.id,
+        for candidates in groups.into_values() {
+            title_updated |= normalize_episode_file_roles_in_profile(
+                app,
+                title,
                 &episode_id,
-                &selected_primary_id,
-                &additional_file_ids,
+                &candidates,
+                previously_linked_file_ids,
             )
-            .await
-        {
-            Ok(()) => title_updated = true,
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    title_id = %title.id,
-                    episode_id = %episode_id,
-                    primary_file_id = %selected_primary_id,
-                    "failed to normalize episodic media file roles after scan"
-                );
-            }
+            .await;
         }
     }
 
     title_updated
+}
+
+async fn normalize_episode_file_roles_in_profile(
+    app: &AppUseCase,
+    title: &Title,
+    episode_id: &str,
+    candidates: &[&crate::EpisodeScopedMediaFile],
+    previously_linked_file_ids: &HashSet<String>,
+) -> bool {
+    let Some(selected_primary_id) =
+        select_primary_episodic_media_file(candidates, episode_id, previously_linked_file_ids)
+    else {
+        return false;
+    };
+    let additional_file_ids = candidates
+        .iter()
+        .filter(|file| file.media_file.id != selected_primary_id)
+        .map(|file| file.media_file.id.clone())
+        .collect::<Vec<_>>();
+    let needs_update = candidates.iter().any(|file| {
+        let is_primary_for_episode = file
+            .primary_episode_ids
+            .iter()
+            .any(|primary_episode_id| primary_episode_id == episode_id);
+        if file.media_file.id == selected_primary_id {
+            !is_primary_for_episode
+        } else {
+            is_primary_for_episode
+        }
+    });
+    if !needs_update {
+        return false;
+    }
+
+    match app
+        .services
+        .library
+        .media_files
+        .set_media_file_roles_for_episode(
+            &title.id,
+            episode_id,
+            &selected_primary_id,
+            &additional_file_ids,
+        )
+        .await
+    {
+        Ok(()) => true,
+        Err(error) => {
+            warn!(
+                error = %error,
+                title_id = %title.id,
+                episode_id = %episode_id,
+                primary_file_id = %selected_primary_id,
+                "failed to normalize episodic media file roles after scan"
+            );
+            false
+        }
+    }
 }
 
 /// A monitored item whose imported file was confirmed gone must be searchable
@@ -767,11 +849,13 @@ async fn reopen_lost_file_coverage(
     }
 }
 
-/// Coverage keys for the monitored episodes a lost episodic file covered.
+/// Coverage keys for the monitored episodes a lost episodic file covered,
+/// under the quality profile the file was filed under.
 fn lost_episode_file_scope_keys(
     title: &Title,
     episodes: &[Episode],
     episode_ids: Option<&std::collections::BTreeSet<String>>,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> Vec<String> {
     let Some(episode_ids) = episode_ids.filter(|_| title.monitored) else {
         return Vec::new();
@@ -791,6 +875,7 @@ fn lost_episode_file_scope_keys(
                 &title.id,
             )
         })
+        .map(|scope_key| profile_slot.scope_key(&scope_key))
         .collect()
 }
 
@@ -801,7 +886,8 @@ async fn cleanup_missing_movie_title_records(
     movie_scope: &MovieScanScope,
 ) -> bool {
     let mut title_updated = false;
-    let mut lost_file = false;
+    // The quality profiles that lost a file; each reopens only its own movie.
+    let mut lost_profile_slots = std::collections::BTreeSet::new();
 
     let media_files = match app
         .services
@@ -859,15 +945,22 @@ async fn cleanup_missing_movie_title_records(
             );
         } else {
             title_updated = true;
-            lost_file = true;
+            lost_profile_slots.insert(media_file.profile_slot);
         }
     }
-    if lost_file && title.monitored {
-        let scope_key = crate::acquisition::convergence::convergence_scope_key(
+    if !lost_profile_slots.is_empty() && title.monitored {
+        let scope_keys = crate::acquisition::convergence::convergence_scope_key(
             &SubmissionScope::Title,
             &title.id,
-        );
-        reopen_lost_file_coverage(app, &title.id, scope_key).await;
+        )
+        .map(|scope_key| {
+            lost_profile_slots
+                .iter()
+                .map(|profile_slot| profile_slot.scope_key(&scope_key))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+        reopen_lost_file_coverage(app, &title.id, scope_keys).await;
     }
 
     let collections = match app
@@ -1777,7 +1870,7 @@ async fn hydrate_enumerate_and_walk_title_work(
             .arr_files
             .as_ref()
             .zip(work.discovered_files())
-            .map_or(0, |(snapshot, files)| snapshot.matching_path_count(files));
+            .map_or_default(|(snapshot, files)| snapshot.matching_path_count(files));
         return (known_file_count, conflicts, Err(error));
     }
 
@@ -2629,10 +2722,14 @@ impl AppUseCase {
             .unwrap_or_default();
 
         let mut arr_adoptions = ScannedArrAdoptions::default();
+        // The files this walk catalogued, so each quality profile's election
+        // can tell whether all of its files are new.
+        let mut newly_imported_paths = HashSet::new();
         for file in &discovered_files {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
                 break;
             }
+            let imported_before = summary.imported;
             finalize_movie_scan_file(
                 self,
                 &title,
@@ -2646,6 +2743,9 @@ impl AppUseCase {
                 &mut arr_adoptions,
             )
             .await?;
+            if summary.imported > imported_before {
+                newly_imported_paths.insert(file.path.clone());
+            }
             if let Some(coordinator) = session_coordinator.as_ref() {
                 coordinator.mark_file_completed(1).await;
             }
@@ -2658,9 +2758,13 @@ impl AppUseCase {
             let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
             let cleanup_updated =
                 cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope).await;
-            let roles_updated =
-                normalize_movie_file_roles_after_scan(self, &title, &movie_scope, summary.imported)
-                    .await;
+            let roles_updated = normalize_movie_file_roles_after_scan(
+                self,
+                &title,
+                &movie_scope,
+                &newly_imported_paths,
+            )
+            .await;
             if cleanup_updated || roles_updated || arr_updated {
                 self.emit_title_updated_activity(None, &title).await;
             }
@@ -3492,6 +3596,9 @@ impl AppUseCase {
                             existing, &snapshot,
                         ),
                         replaced_episode_ids,
+                        profile_slot: existing.profile_slot.clone(),
+                        prior: (existing.size_bytes != snapshot.size_bytes)
+                            .then(|| Box::new(existing.clone())),
                     }
                 } else {
                     PlannedTitleScanRecord::New
@@ -3716,6 +3823,7 @@ impl AppUseCase {
                             &title,
                             &title_episodes,
                             stored_episode_ids_by_file.get(&record.id),
+                            &record.profile_slot,
                         ));
                     }
                 }
@@ -4052,6 +4160,28 @@ mod tests {
             monitored: true,
             created_at: Utc::now(),
         }
+    }
+
+    #[test]
+    fn a_lost_file_reopens_coverage_only_under_its_own_quality_profile() {
+        let title = numeric_series_title();
+        let episodes = vec![numeric_series_episode("1", "1")];
+        let lost = std::collections::BTreeSet::from(["episode-1-1".to_string()]);
+        let added = scryer_domain::ProfileSlot::new_added();
+
+        assert_eq!(
+            lost_episode_file_scope_keys(
+                &title,
+                &episodes,
+                Some(&lost),
+                &scryer_domain::ProfileSlot::main()
+            ),
+            vec!["episode:episode-1-1".to_string()],
+        );
+        assert_eq!(
+            lost_episode_file_scope_keys(&title, &episodes, Some(&lost), &added),
+            vec![added.scope_key("episode:episode-1-1")],
+        );
     }
 
     fn ready_queue_test_file(path: &str) -> LibraryFile {

@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_graphql::dataloader::{DataLoader, Loader};
+use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -676,6 +677,25 @@ loader!(
     }
 );
 
+// One read of the quality profiles of every title a request names, shared by
+// the titles, their files, wanted items and decisions. Titles the actor cannot
+// see are absent.
+loader!(
+    TitleQualityProfilesLoader,
+    String,
+    Arc<Vec<scryer_application::TitleQualityProfileView>>,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .title_quality_profiles(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(title_id, profiles)| (title_id, Arc::new(profiles)))
+            .collect())
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -720,6 +740,7 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
+    pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
 }
 
 impl RequestLoaders {
@@ -731,7 +752,12 @@ impl RequestLoaders {
         });
         macro_rules! dl {
             ($loader:ident) => {
-                DataLoader::new($loader(ctx.clone()), tokio::spawn).delay(LOAD_DELAY)
+                DataLoader::new(
+                    $loader(ctx.clone()),
+                    TokioSpawner::current(),
+                    TokioTimer::default(),
+                )
+                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {
@@ -775,6 +801,7 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
+            title_quality_profiles: dl!(TitleQualityProfilesLoader),
         })
     }
 }

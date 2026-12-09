@@ -250,6 +250,16 @@ pub enum MoveOutcome {
     Renamed,
 }
 
+/// How a read at an offset through an open handle ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadAt {
+    /// The whole buffer was filled from the offset.
+    Filled,
+    /// The file ended before the buffer was filled; what the buffer holds
+    /// past the bytes read is unspecified.
+    Short,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
     Hard,
@@ -508,6 +518,80 @@ impl Visited {
     pub fn kind(&self) -> Result<EntryKind, DiskError> {
         (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
     }
+
+    /// The entry's own length, a link's included: a link is never followed.
+    /// Windows answers from the listing; unix makes one probe per call. An
+    /// entry removed since the listing fails on unix.
+    pub fn len(&self) -> Result<u64, DiskError> {
+        (self.raw.len()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
+    }
+}
+
+/// How [`Disk::visit_folder_unfollowed_blocking`] ended.
+#[derive(Debug)]
+pub enum FolderVisit {
+    /// The folder was opened and its entries passed on until `each`
+    /// stopped; an entry the listing failed on was passed as its error.
+    Listed,
+    /// A link is at the name (on Windows, a symbolic link or a junction):
+    /// refused, and nothing behind it was opened or read.
+    Link,
+    /// Something is at the name that is not a folder.
+    NotAFolder,
+    /// Nothing is at the name.
+    NotFound,
+    /// The open failed otherwise: its I/O kind, and the error with its
+    /// reason code.
+    Failed {
+        kind: io::ErrorKind,
+        error: DiskError,
+    },
+}
+
+/// What [`Disk::remove_files_in_folder_unfollowed_blocking`] did.
+#[derive(Debug)]
+pub enum FolderFilesRemoval {
+    /// The folder was held; one outcome per name asked for, in that order.
+    Held(Vec<FileInFolderRemoval>),
+    /// A link is at the folder's name (on Windows, a symbolic link or a
+    /// junction): refused, and nothing behind it was opened or removed.
+    Link,
+    /// Something is at the folder's name that is not a folder.
+    NotAFolder,
+    /// Nothing is at the folder's name.
+    NotFound,
+    /// The open failed otherwise: its I/O kind, and the error with its
+    /// reason code. Nothing was removed.
+    Failed {
+        kind: io::ErrorKind,
+        error: DiskError,
+    },
+}
+
+/// What became of one name of a
+/// [`Disk::remove_files_in_folder_unfollowed_blocking`].
+#[derive(Debug)]
+pub enum FileInFolderRemoval {
+    /// A regular file was there and is removed.
+    Removed,
+    /// Nothing was there.
+    AlreadyAbsent,
+    /// Something not a regular file was there (a link, a folder or another
+    /// kind): kept.
+    Kept(EntryKind),
+    /// The lookup or the removal failed, or the name is not one plain
+    /// file name; whatever is there stays.
+    Failed(DiskError),
+}
+
+/// Whether `name` is exactly one plain path component: no separator, not
+/// `.` or `..`, no root or prefix.
+fn is_plain_name(name: &std::ffi::OsStr) -> bool {
+    let mut components = Path::new(name).components();
+    matches!(
+        (components.next(), components.next()),
+        (Some(std::path::Component::Normal(only)), None) if only == name
+    )
 }
 
 /// Pass each entry of the open directory `dir` to `each` until it stops.
@@ -941,6 +1025,113 @@ impl Disk {
     ) -> Result<(), DiskError> {
         walk(dir, self.open_dir_blocking(dir)?, each);
         Ok(())
+    }
+
+    /// Each entry of the folder `dir` in listing order until `each` stops,
+    /// passed as [`Self::visit_blocking`] passes them, but never through a
+    /// link at `dir` itself: a link there is refused, and nothing behind it
+    /// is opened or read. On Unix the entries are read from the handle the
+    /// open made, so they are that folder's whatever takes its name later;
+    /// on Windows the folder is held against removal and renaming while it
+    /// is read by its path. A link in a parent component of `dir` is
+    /// followed as any lookup follows it: only `dir`'s own name is promised
+    /// not to be one. Kinds are read only when asked, without following a
+    /// link, and nothing is cached. An open that succeeds makes no probe; on
+    /// Unix a refused one makes one read of the name, not following it, to
+    /// tell a link from another kind.
+    pub fn visit_folder_unfollowed_blocking(
+        &self,
+        dir: &Path,
+        each: impl FnMut(Result<Visited, DiskError>) -> ControlFlow<()>,
+    ) -> FolderVisit {
+        let opened = self.call("visit_unfollowed", || {
+            self.inner.backend.open_dir_unfollowed(dir)
+        });
+        match opened {
+            Ok(backend::FolderOpen::Opened(entries)) => {
+                walk(dir, entries, each);
+                FolderVisit::Listed
+            }
+            Ok(backend::FolderOpen::Link) => FolderVisit::Link,
+            Ok(backend::FolderOpen::NotAFolder) => FolderVisit::NotAFolder,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => FolderVisit::NotFound,
+            Err(error) => FolderVisit::Failed {
+                kind: error.kind(),
+                error: DiskError::new(DiskVerb::List, dir, error),
+            },
+        }
+    }
+
+    /// Remove the regular files `names` from the folder `dir`, never
+    /// through a link at `dir` itself. The folder is opened as
+    /// [`Self::visit_folder_unfollowed_blocking`] opens it and held while
+    /// every name is handled, so a folder or link put at `dir`'s name after
+    /// the open cannot redirect a removal: on Unix each lookup and removal
+    /// is relative to the held descriptor; on Windows each is by its path
+    /// under the folder, which the held handle keeps from being removed or
+    /// renamed. Each name is read once without following a link, and only a
+    /// regular file is removed; a link, folder or anything else there is
+    /// kept. A name that is not one plain file name is refused. A link in a
+    /// parent component of `dir` is followed as any lookup follows it.
+    ///
+    /// Probes: the open, then one lookup per name and one removal per
+    /// regular file found. On Unix a refused open makes one more read of
+    /// `dir`'s name, not following it, to tell a link from another kind.
+    pub fn remove_files_in_folder_unfollowed_blocking(
+        &self,
+        dir: &Path,
+        names: &[std::ffi::OsString],
+    ) -> FolderFilesRemoval {
+        let held = self.call("hold_unfollowed", || {
+            self.inner.backend.hold_dir_unfollowed(dir)
+        });
+        let folder = match held {
+            Ok(backend::FolderHold::Held(folder)) => folder,
+            Ok(backend::FolderHold::Link) => return FolderFilesRemoval::Link,
+            Ok(backend::FolderHold::NotAFolder) => return FolderFilesRemoval::NotAFolder,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return FolderFilesRemoval::NotFound;
+            }
+            Err(error) => {
+                return FolderFilesRemoval::Failed {
+                    kind: error.kind(),
+                    error: DiskError::new(DiskVerb::Remove, dir, error),
+                };
+            }
+        };
+        let outcomes = names
+            .iter()
+            .map(|name| {
+                let path = dir.join(name);
+                let failed = |error: io::Error| {
+                    FileInFolderRemoval::Failed(DiskError::new(DiskVerb::Remove, &path, error))
+                };
+                if !is_plain_name(name) {
+                    return failed(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "not one plain file name",
+                    ));
+                }
+                match self.call("kind_in_held", || folder.kind_of(name)) {
+                    Ok(EntryKind::File) => {}
+                    Ok(kind) => return FileInFolderRemoval::Kept(kind),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        return FileInFolderRemoval::AlreadyAbsent;
+                    }
+                    Err(error) => return failed(error),
+                }
+                let removed = self.call("remove_in_held", || folder.remove_file(name));
+                self.inner.cache.evict(&key_of(&path));
+                match removed {
+                    Ok(()) => FileInFolderRemoval::Removed,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        FileInFolderRemoval::AlreadyAbsent
+                    }
+                    Err(error) => failed(error),
+                }
+            })
+            .collect();
+        FolderFilesRemoval::Held(outcomes)
     }
 
     fn open_dir_blocking(&self, dir: &Path) -> Result<backend::DirEntries, DiskError> {
@@ -1535,6 +1726,39 @@ impl Disk {
         file.flush().await.map_err(failed)
     }
 
+    /// Fill `buf` from byte `offset` of `file`, a handle on `path` from
+    /// [`Self::open_blocking`], without moving the handle's own position, so
+    /// one handle can serve reads from several threads at once. A file that
+    /// ends first is [`ReadAt::Short`], not a failure.
+    pub fn read_exact_at_blocking(
+        &self,
+        path: &Path,
+        file: &std::fs::File,
+        buf: &mut [u8],
+        offset: u64,
+    ) -> Result<ReadAt, DiskError> {
+        match self.call("read_at", || backend::read_exact_at(file, buf, offset)) {
+            Ok(()) => Ok(ReadAt::Filled),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(ReadAt::Short),
+            Err(error) => Err(DiskError::new(DiskVerb::Read, path, error)),
+        }
+    }
+
+    /// Write all of `bytes` at byte `offset` of `file`, a handle on `path`
+    /// opened for writing by [`Self::open_blocking`], without moving the
+    /// handle's own position. Neither synced nor evicted: call
+    /// [`Self::finish_blocking`], or sync the handle, when done writing.
+    pub fn write_all_at_blocking(
+        &self,
+        path: &Path,
+        file: &std::fs::File,
+        bytes: &[u8],
+        offset: u64,
+    ) -> Result<(), DiskError> {
+        self.call("write_at", || backend::write_all_at(file, bytes, offset))
+            .map_err(|error| DiskError::new(DiskVerb::Write, path, error))
+    }
+
     /// Sync what was written through `file`, a handle on `path`, close it,
     /// and evict `path` and its parent so no reading taken while it was
     /// written remains.
@@ -1772,10 +1996,7 @@ impl Disk {
     }
 
     fn create_parent(&self, path: &Path) -> Result<(), DiskError> {
-        match path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
+        match path.parent().filter(|parent| !parent.is_empty()) {
             Some(parent) => self.create_dir_blocking(parent, Parents::Create),
             None => Ok(()),
         }

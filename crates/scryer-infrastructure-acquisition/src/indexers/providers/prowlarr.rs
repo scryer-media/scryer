@@ -2068,6 +2068,7 @@ mod tests {
     use chrono::Utc;
     use scryer_domain::IndexerConfig;
     use serde_json::json;
+    use std::assert_matches;
     use std::sync::Mutex;
     use std::time::Instant;
     use wiremock::matchers::{method, path, query_param};
@@ -2245,7 +2246,7 @@ mod tests {
                 ..
             } => {
                 assert_eq!(message, "Prowlarr rate limited the request");
-                assert_eq!(retry_after, Some(Duration::from_secs(120)));
+                assert_eq!(retry_after, Some(Duration::from_mins(2)));
             }
             other => panic!("expected temporary unavailable error, got {other:?}"),
         }
@@ -2778,7 +2779,7 @@ mod tests {
             .fetch_system_status()
             .await
             .expect_err("500 response");
-        assert!(matches!(error, ProwlarrRequestError::Unreachable(_)));
+        assert_matches!(error, ProwlarrRequestError::Unreachable(_));
         let errors = repository.errors.lock().await;
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].operation, IndexerErrorOperation::ConnectionTest);
@@ -2805,7 +2806,7 @@ mod tests {
             .fetch_system_status()
             .await
             .expect_err("invalid JSON response");
-        assert!(matches!(error, ProwlarrRequestError::Unsupported(_)));
+        assert_matches!(error, ProwlarrRequestError::Unsupported(_));
         let errors = repository.errors.lock().await;
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[1].response.as_ref().unwrap().status, 200);
@@ -2913,7 +2914,7 @@ mod tests {
             .await
             .expect_err("response exceeds capture limit");
 
-        assert!(matches!(error, CapturedProwlarrResponseError::TooLarge));
+        assert_matches!(error, CapturedProwlarrResponseError::TooLarge);
         server
             .await
             .expect("oversized response server")
@@ -3870,7 +3871,7 @@ mod tests {
         }
 
         let plan = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             client.enrichment_sync_plan(
                 "parent",
                 &HashSet::from(["7".to_string(), "10".to_string()]),

@@ -56,6 +56,7 @@ export function EpisodeDetailsPanel({
         <div className="flex w-40 shrink-0 flex-col items-start gap-2 sm:w-48">
           {episodeImageUrl && !imageFailed ? (
             <img
+              id={selectorId("series-overview-episode-still", episode.id)}
               src={episodeImageUrl}
               alt={episodeImageAlt}
               loading="lazy"
@@ -75,6 +76,7 @@ export function EpisodeDetailsPanel({
           )}
           <WatchInMediaServerMenu
             links={episode.playbackLinks}
+            idScope={episode.id}
             showLabel
             className="w-full justify-start"
           />

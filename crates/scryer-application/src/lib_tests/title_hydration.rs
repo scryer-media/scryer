@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn hydration_test_movie(tvdb_id: i64, name: &str) -> MovieMetadata {
     MovieMetadata {
@@ -51,18 +52,16 @@ async fn movie_defaults_remain_inherited_and_reject_unassigned_markets() {
     assert_eq!(explicit.min_availability.as_deref(), Some("in_cinemas"));
 
     for market in ["AA", "ZZ", "UK", "USA", "1A"] {
-        assert!(
-            matches!(
-                app.update_media_settings(
-                    &user,
-                    MediaFacet::Movie,
-                    movie_availability_update(None, Some(market), None),
-                )
-                .await,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
+        assert_matches!(
+            app.update_media_settings(
+                &user,
+                MediaFacet::Movie,
+                movie_availability_update(None, Some(market), None),
+            )
+            .await,
+            Err(AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. }),
             "{market}"
         );
     }
@@ -292,7 +291,7 @@ async fn movie_availability_resolves_title_then_library_then_facet() {
 
     let mut series_override = empty_library_settings_override();
     series_override.movie_availability.release_market = Some("GB".into());
-    assert!(matches!(
+    assert_matches!(
         app.update_library_settings(
             &user,
             &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
@@ -302,7 +301,7 @@ async fn movie_availability_resolves_title_then_library_then_facet() {
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 }
 
 fn movie_availability_update(
@@ -653,19 +652,17 @@ async fn movie_smg_identity_backfill_keeps_its_cursor_after_an_unresolved_pass()
     let first =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        first,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary.unresolved == 1
-    ));
+    assert!(
+        matches!(first, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary.unresolved == 1)
+    );
     let second =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        second,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary == &Default::default()
-    ));
+    assert!(
+        matches!(second, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary == &Default::default())
+    );
     assert_eq!(gateway.calls.lock().await.len(), 1);
     assert_eq!(
         titles
@@ -698,19 +695,17 @@ async fn movie_smg_identity_backfill_excludes_a_title_after_the_attempt_cap() {
     let first =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        first,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary.unresolved == 1
-    ));
+    assert!(
+        matches!(first, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary.unresolved == 1)
+    );
     let second =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        second,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary == &Default::default()
-    ));
+    assert!(
+        matches!(second, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary == &Default::default())
+    );
     assert_eq!(gateway.calls.lock().await.len(), 1);
     assert_eq!(
         titles
@@ -741,11 +736,8 @@ async fn movie_smg_identity_backfill_reports_a_gateway_error_as_a_failed_tick() 
             crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
                 .await;
         assert!(
-            matches!(
-                &tick,
-                crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Failed(error)
-                    if error.to_string().contains("fixture title surface failure")
-            ),
+            matches!(&tick, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Failed(error)
+                if error.to_string().contains("fixture title surface failure")),
             "a gateway error must surface as a failed tick"
         );
     }
@@ -865,7 +857,7 @@ async fn movie_smg_identity_backfill_backs_off_while_the_gateway_fails_and_reset
 #[tokio::test]
 async fn movie_smg_identity_backfill_waits_out_a_gateway_retry_after() {
     let gateway = Arc::new(MovieTitleResolutionGateway::default());
-    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_secs(12 * 60)));
+    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_mins(12)));
     let (app, user, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
     app.add_title_with_outcome(&user, hydration_test_title("Retry After", 951_103))
         .await
@@ -1011,6 +1003,107 @@ async fn title_hydration_worker_drains_multiple_pending_batches_without_pacing()
     }
 
     stop_title_hydration_worker(token, handle).await;
+}
+
+#[tokio::test]
+async fn a_hydration_burst_records_one_run_across_its_batches() {
+    let (app, user) = bootstrap();
+    let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE as i64 + 1;
+    let movies = (0..count)
+        .map(|index| {
+            let tvdb_id = 902_100 + index;
+            (
+                tvdb_id,
+                hydration_test_movie(tvdb_id, &format!("Synthetic Burst Movie {index}")),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_metadata_gateway(Arc::new(MockMetadataGateway { movies }))
+            .with_job_runs(job_runs.clone())
+    });
+    for index in 0..count {
+        let name = format!("Synthetic Burst Movie {index}");
+        app.add_title_with_outcome(&user, hydration_test_title(&name, 902_100 + index))
+            .await
+            .expect("add title should succeed");
+    }
+    consume_title_hydration_wake(&app).await;
+
+    let tracker = app.runtime.jobs.service_tracker.clone();
+    let mut changes = tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+
+    // The burst's run is the one the service worked on; the service goes
+    // idle only once that run has ended.
+    let run_id = within_deadline("the hydration burst to end", async {
+        let mut run_id = None;
+        loop {
+            let status = changes.recv().await.expect("service changes");
+            if status.key != ServiceKey::TitleHydration {
+                continue;
+            }
+            match status.state {
+                ServiceState::Working => {
+                    let id = status.active_run_id.clone().expect("the burst has a run");
+                    assert!(run_id.get_or_insert(id.clone()) == &id, "one run per burst");
+                }
+                ServiceState::Idle if run_id.is_some() => break run_id.unwrap(),
+                _ => {}
+            }
+        }
+    })
+    .await;
+    stop_title_hydration_worker(token, handle).await;
+
+    let runs = job_runs.runs.lock().await;
+    let runs = runs
+        .iter()
+        .filter(|run| run.job_key == JobKey::TitleHydration)
+        .collect::<Vec<_>>();
+    assert_eq!(runs.len(), 1, "one run for the whole burst");
+    let run = runs[0];
+    assert_eq!(run.id, run_id);
+    assert_eq!(run.status, JobRunStatus::Completed);
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some(format!("refreshed {count} titles, 0 failed").as_str())
+    );
+    assert_eq!(run.activity.progress.done, Some(count));
+    assert_eq!(run.activity.progress.unit, Some(JobProgressUnit::Titles));
+}
+
+#[tokio::test]
+async fn an_idle_hydration_loop_records_no_run() {
+    let (app, _user) = bootstrap();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let tracker = app.runtime.jobs.service_tracker.clone();
+    let mut changes = tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+    // The loop registers, then always finishes its first look for due titles
+    // before it waits, cancelled or not.
+    let registered = within_deadline("the hydration service to register", changes.recv())
+        .await
+        .expect("registration");
+    assert_eq!(registered.state, ServiceState::Idle);
+    stop_title_hydration_worker(token, handle).await;
+
+    assert!(job_runs.runs.lock().await.is_empty());
+    assert!(
+        changes.try_recv().is_err(),
+        "an idle loop announces nothing"
+    );
 }
 
 #[tokio::test]

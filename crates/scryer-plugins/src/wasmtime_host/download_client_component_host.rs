@@ -506,6 +506,7 @@ fn finish_error(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
 
     use scryer_plugin_sdk::PluginResult;
@@ -937,10 +938,7 @@ pub(crate) mod tests {
                 process_download_client_component(&spec, &test_connection_request(), invocation())
                     .await
                     .expect("each invocation must complete on the shared binding");
-            assert!(matches!(
-                test_connection_result(response),
-                PluginResult::Ok(_)
-            ));
+            assert_matches!(test_connection_result(response), PluginResult::Ok(_));
         }
     }
 
@@ -977,10 +975,10 @@ pub(crate) mod tests {
             .expect("the fixture must self-describe through the world's describe export");
 
         assert_eq!(descriptor.id, "fixture-download-client");
-        assert!(matches!(
+        assert_matches!(
             descriptor.provider,
             scryer_plugin_sdk::ProviderDescriptor::DownloadClient(_)
-        ));
+        );
     }
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
@@ -1020,8 +1018,9 @@ pub(crate) mod tests {
             process_download_client_component(&reader, &test_connection_request(), invocation())
                 .await
                 .expect("a read before any write must still complete the exchange");
-        assert!(
-            matches!(test_connection_result(before), PluginResult::Err(_)),
+        assert_matches!(
+            test_connection_result(before),
+            PluginResult::Err(_),
             "an empty state map must not look like a stored session value",
         );
 
@@ -1033,8 +1032,9 @@ pub(crate) mod tests {
             process_download_client_component(&reader, &test_connection_request(), invocation())
                 .await
                 .expect("the read-back invocation must complete");
-        assert!(
-            matches!(test_connection_result(after), PluginResult::Ok(_)),
+        assert_matches!(
+            test_connection_result(after),
+            PluginResult::Ok(_),
             "state written by an earlier invocation must survive into the next one",
         );
     }
@@ -1074,8 +1074,9 @@ pub(crate) mod tests {
                 .await
                 .expect("a disabled host must not fail the invocation itself");
 
-        assert!(
-            matches!(test_connection_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            test_connection_result(response),
+            PluginResult::Err(_),
             "an unconfigured service must not look like a stored session value",
         );
     }

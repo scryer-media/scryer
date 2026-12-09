@@ -60,10 +60,13 @@ const COMMON_RENAME_TOKENS = [
   "video_codec",
   "audio_codec",
   "audio_channels",
+  "audio_languages",
+  "video_bit_depth",
   "group",
   "ext",
   "title_with_article",
   "title_first_character",
+  "quality_profile",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -162,7 +165,19 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
     { token: "video_codec", labelKey: "settings.renameTokenVideoCodec" },
     { token: "audio_codec", labelKey: "settings.renameTokenAudioCodec" },
     { token: "audio_channels", labelKey: "settings.renameTokenAudioChannels" },
+    {
+      token: "audio_languages",
+      labelKey: "settings.renameTokenAudioLanguages",
+    },
+    {
+      token: "video_bit_depth",
+      labelKey: "settings.renameTokenVideoBitDepth",
+    },
     { token: "group", labelKey: "settings.renameTokenGroup" },
+    {
+      token: "quality_profile",
+      labelKey: "settings.renameTokenQualityProfile",
+    },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -433,6 +448,8 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   video_codec: "x265",
   audio_codec: "DTS-HD MA",
   audio_channels: "5.1",
+  audio_languages: "ENG",
+  video_bit_depth: "10",
   group: "FraMeSToR",
   ext: "mkv",
   imdb_id: "tt0468569",
@@ -460,6 +477,8 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   video_codec: "x264",
   audio_codec: "AAC",
   audio_channels: "2.0",
+  audio_languages: "ENG",
+  video_bit_depth: "8",
   group: "NTb",
   ext: "mkv",
   imdb_id: "tt0108778",
@@ -490,6 +509,8 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   video_codec: "x265",
   audio_codec: "AAC",
   audio_channels: "2.0",
+  audio_languages: "JPN+ENG",
+  video_bit_depth: "10",
   group: "SubsPlease",
   ext: "mkv",
   imdb_id: "tt0388629",
@@ -1105,6 +1126,18 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </code>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameOptionalGroupDescription")}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <p className="text-sm font-medium text-card-foreground">
+            {t("settings.renameFunctionQualityProfileTitle")}
+          </p>
+          <code className="mt-1 block break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+            {"{?quality_profile: - {quality_profile}}"}
+          </code>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {t("settings.renameQualityProfileGroupDescription")}
           </p>
         </div>
 

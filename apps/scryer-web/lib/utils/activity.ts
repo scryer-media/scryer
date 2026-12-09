@@ -152,6 +152,7 @@ export function normalizeActivityEvent(
           .map((episodeId) => episodeId.trim())
           .filter(Boolean)
       : [],
+    releaseName: input.releaseName?.trim() || null,
     message: input.message ?? "",
     occurredAt: input.occurredAt ?? new Date().toISOString(),
   };

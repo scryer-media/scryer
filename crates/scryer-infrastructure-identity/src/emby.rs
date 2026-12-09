@@ -24,7 +24,8 @@ const RECORD_LIMIT: usize = 10_000;
 const CONNECT_DISCOVERY_TIMEOUT: std::time::Duration = scryer_outbound_http::STANDARD_HTTP_TIMEOUT;
 const CONNECT_PROBE_CONCURRENCY: usize = 8;
 const CATALOG_PAGE_SIZE: usize = 500;
-const CATALOG_FIELDS: &str = "ProviderIds,SeriesId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
+const CATALOG_FIELDS: &str =
+    "ProviderIds,SeriesId,SeasonId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
 
 #[derive(Clone)]
 struct ConnectSession {
@@ -180,9 +181,7 @@ fn non_empty(value: Option<String>) -> Option<String> {
 
 pub(super) fn client_authorization(connection_id: &str, user_id: Option<&str>) -> String {
     let connection_id = connection_id.replace(['"', '\\'], "");
-    let user = user_id
-        .map(|id| format!(" UserId=\"{}\",", id.replace(['"', '\\'], "")))
-        .unwrap_or_default();
+    let user = user_id.map_or_default(|id| format!(" UserId=\"{}\",", id.replace(['"', '\\'], "")));
     format!(
         "Emby{user} Client=\"{SCRYER_PRODUCT}\", Device=\"{SCRYER_PRODUCT}\", DeviceId=\"scryer-{connection_id}\", Version=\"{SCRYER_VERSION}\""
     )
@@ -236,8 +235,7 @@ async fn limited_bytes(response: Response, limit: usize, operation: &str) -> App
     let mut bytes = Vec::with_capacity(
         response
             .content_length()
-            .map(|length| length as usize)
-            .unwrap_or_default()
+            .map_or_default(|length| length as usize)
             .min(limit),
     );
     let mut stream = response.bytes_stream();
@@ -483,8 +481,7 @@ async fn authenticate_local(
             .user
             .name
             .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
+            .map_or_default(str::trim)
             .is_empty()
         || non_empty(auth.access_token.clone()).is_none()
         || non_empty(auth.server_id.clone()).is_none()
@@ -1811,6 +1808,12 @@ fn catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
             .get("SeriesId")
             .and_then(Value::as_str)
             .map(str::to_string),
+        season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
+            .then(|| value.get("SeasonId").and_then(Value::as_str))
+            .flatten()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string),
         season_number: value
             .get("ParentIndexNumber")
             .and_then(Value::as_i64)
@@ -1843,6 +1846,7 @@ fn provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1874,7 +1878,10 @@ mod tests {
                 tokio::spawn(async move {
                     let mut request = Vec::new();
                     let mut chunk = [0_u8; 1024];
-                    while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    while !request
+                        .array_windows::<4>()
+                        .any(|window| window == b"\r\n\r\n")
+                    {
                         match stream.read(&mut chunk).await {
                             Ok(0) | Err(_) => return,
                             Ok(read) => request.extend_from_slice(&chunk[..read]),
@@ -1931,7 +1938,7 @@ mod tests {
                 "Items": [
                     {"Type": "Movie", "Id": "movie-1", "ProviderIds": {"Tmdb": "1001"}},
                     {"Type": "Episode", "Id": "episode-1", "SeriesId": "series-1",
-                     "ParentIndexNumber": 2, "IndexNumber": 3}
+                     "SeasonId": "season-1", "ParentIndexNumber": 2, "IndexNumber": 3}
                 ],
                 "TotalRecordCount": 2
             })))
@@ -1972,8 +1979,22 @@ mod tests {
             catalog[1].series_provider_item_id.as_deref(),
             Some("series-1")
         );
+        assert_eq!(
+            catalog[1].season_provider_item_id.as_deref(),
+            Some("season-1")
+        );
         assert_eq!(catalog[2].kind, MediaServerCatalogItemKind::Series);
         assert_eq!(catalog[2].provider_item_id, "series-1");
+    }
+
+    #[test]
+    fn an_emby_episode_without_a_season_item_carries_none() {
+        let item = catalog_item(&serde_json::json!({
+            "Type": "Episode", "Id": "episode-2", "SeriesId": "series-1",
+            "ParentIndexNumber": 1, "IndexNumber": 1
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
     }
 
     /// A full page of synthetic movies whose ids start at `first`.
@@ -2004,7 +2025,7 @@ mod tests {
         )
         .await
         .expect_err("a repeated page is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2042,7 +2063,7 @@ mod tests {
         )
         .await
         .expect_err("a listing with no end is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -2082,7 +2103,7 @@ mod tests {
         )
         .await
         .expect_err("an answer past the limit fails the scan");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     /// FR-088 on the Emby side: one library-update notification carrying
@@ -2260,10 +2281,10 @@ mod tests {
         )
         .await
         .expect_err("an existing emby suffix must not be appended twice");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ));
+        );
         assert!(
             server
                 .received_requests()
@@ -2294,11 +2315,9 @@ mod tests {
             let error = resolve_api_base(&test_client(), "connection-1", &server.uri())
                 .await
                 .expect_err("upstream failure must be returned");
-            assert!(
-                matches!(
-                    error,
-                    AppError::Repository(_) | AppError::RepositoryFailure { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Repository(_) | AppError::RepositoryFailure { .. },
                 "status {status}: {error}"
             );
             let requests = server.received_requests().await.expect("recorded requests");
@@ -3079,10 +3098,10 @@ mod tests {
             Ok(_) => panic!("empty 404 must be invalid credentials"),
             Err(error) => error,
         };
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ));
+        );
         connect.verify().await;
     }
 

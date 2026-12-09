@@ -23,12 +23,24 @@
         {
           "field": "weekday",
           "type": "string",
-          "descKey": "settings.refReqNowWeekday"
+          "descKey": "settings.refReqNowWeekday",
+          "values": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
         },
         {
           "field": "hour_utc",
           "type": "number",
-          "descKey": "settings.refReqNowHourUtc"
+          "descKey": "settings.refReqNowHourUtc",
+          "min": 0,
+          "max": 23,
+          "whole": true
         }
       ]
     },
@@ -49,7 +61,8 @@
         {
           "field": "account_kind",
           "type": "string",
-          "descKey": "settings.refReqRequesterAccountKind"
+          "descKey": "settings.refReqRequesterAccountKind",
+          "values": ["local", "external_auto_provisioned"]
         },
         {
           "field": "app_permissions",
@@ -79,7 +92,8 @@
         {
           "field": "account_age_days",
           "type": "number?",
-          "descKey": "settings.refReqRequesterAccountAgeDays"
+          "descKey": "settings.refReqRequesterAccountAgeDays",
+          "min": 0
         }
       ]
     },
@@ -116,7 +130,8 @@
         {
           "field": "origin",
           "type": "string",
-          "descKey": "settings.refReqRequestOrigin"
+          "descKey": "settings.refReqRequestOrigin",
+          "values": ["manual", "public_list", "personal_list"]
         },
         {
           "field": "title",
@@ -126,7 +141,9 @@
         {
           "field": "year",
           "type": "number?",
-          "descKey": "settings.refReqRequestYear"
+          "descKey": "settings.refReqRequestYear",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "external_ids",
@@ -151,7 +168,9 @@
         {
           "field": "monitor_selection_season_count",
           "type": "number?",
-          "descKey": "settings.refReqRequestMonitorSelectionSeasonCount"
+          "descKey": "settings.refReqRequestMonitorSelectionSeasonCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "monitor_selection_seasons",
@@ -166,7 +185,8 @@
         {
           "field": "lease_days",
           "type": "number?",
-          "descKey": "settings.refReqRequestLeaseDays"
+          "descKey": "settings.refReqRequestLeaseDays",
+          "min": 0
         },
         {
           "field": "required_audio_languages",
@@ -223,12 +243,14 @@
         {
           "field": "scope",
           "type": "string",
-          "descKey": "settings.refReqRequestListScope"
+          "descKey": "settings.refReqRequestListScope",
+          "values": ["public", "personal"]
         },
         {
           "field": "mode",
           "type": "string",
-          "descKey": "settings.refReqRequestListMode"
+          "descKey": "settings.refReqRequestListMode",
+          "values": ["add", "hold", "request", "discover"]
         },
         {
           "field": "provider",
@@ -243,12 +265,15 @@
         {
           "field": "owner_list_policy",
           "type": "string",
-          "descKey": "settings.refReqRequestListOwnerListPolicy"
+          "descKey": "settings.refReqRequestListOwnerListPolicy",
+          "values": ["auto", "approval", "none"]
         },
         {
           "field": "rank",
           "type": "number?",
-          "descKey": "settings.refReqRequestListRank"
+          "descKey": "settings.refReqRequestListRank",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "is_watchlist",
@@ -373,7 +398,8 @@
         {
           "field": "age_rating",
           "type": "number",
-          "descKey": "settings.refReqFactsAgeRating"
+          "descKey": "settings.refReqFactsAgeRating",
+          "min": 0
         },
         {
           "field": "certifications",
@@ -383,12 +409,27 @@
         {
           "field": "certification_label",
           "type": "string",
-          "descKey": "settings.refReqFactsCertificationLabel"
+          "descKey": "settings.refReqFactsCertificationLabel",
+          "values": [
+            "G",
+            "TV-Y",
+            "TV-Y7",
+            "TV-G",
+            "PG",
+            "TV-PG",
+            "PG-13",
+            "TV-14",
+            "R",
+            "NC-17",
+            "TV-MA"
+          ]
         },
         {
           "field": "certification_rank",
           "type": "number",
-          "descKey": "settings.refReqFactsCertificationRank"
+          "descKey": "settings.refReqFactsCertificationRank",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "commonsense_recommended",
@@ -418,7 +459,8 @@
         {
           "field": "rating",
           "type": "number",
-          "descKey": "settings.refReqFactsRating"
+          "descKey": "settings.refReqFactsRating",
+          "min": 0
         },
         {
           "field": "ratings_by_source",
@@ -428,22 +470,27 @@
         {
           "field": "tmdb_vote_average",
           "type": "number",
-          "descKey": "settings.refReqFactsTmdbVoteAverage"
+          "descKey": "settings.refReqFactsTmdbVoteAverage",
+          "min": 0
         },
         {
           "field": "tmdb_vote_count",
           "type": "number",
-          "descKey": "settings.refReqFactsTmdbVoteCount"
+          "descKey": "settings.refReqFactsTmdbVoteCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "popularity",
           "type": "number",
-          "descKey": "settings.refReqFactsPopularity"
+          "descKey": "settings.refReqFactsPopularity",
+          "min": 0
         },
         {
           "field": "runtime_minutes",
           "type": "number",
-          "descKey": "settings.refReqFactsRuntimeMinutes"
+          "descKey": "settings.refReqFactsRuntimeMinutes",
+          "min": 0
         },
         {
           "field": "original_language",
@@ -488,7 +535,9 @@
         {
           "field": "award_count",
           "type": "number",
-          "descKey": "settings.refReqFactsAwardCount"
+          "descKey": "settings.refReqFactsAwardCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "awards",
@@ -503,7 +552,9 @@
         {
           "field": "quality_profile_max_resolution",
           "type": "number",
-          "descKey": "settings.refReqFactsQualityProfileMaxResolution"
+          "descKey": "settings.refReqFactsQualityProfileMaxResolution",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "quality_profile_allows_upgrades",
@@ -518,7 +569,9 @@
         {
           "field": "previous_request_count",
           "type": "number",
-          "descKey": "settings.refReqFactsPreviousRequestCount"
+          "descKey": "settings.refReqFactsPreviousRequestCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "previously_denied",
@@ -533,77 +586,102 @@
         {
           "field": "pending_request_count",
           "type": "number",
-          "descKey": "settings.refReqFactsPendingRequestCount"
+          "descKey": "settings.refReqFactsPendingRequestCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "approved_last_30d",
           "type": "number",
-          "descKey": "settings.refReqFactsApprovedLast30d"
+          "descKey": "settings.refReqFactsApprovedLast30d",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "denied_last_30d",
           "type": "number",
-          "descKey": "settings.refReqFactsDeniedLast30d"
+          "descKey": "settings.refReqFactsDeniedLast30d",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "total_approved",
           "type": "number",
-          "descKey": "settings.refReqFactsTotalApproved"
+          "descKey": "settings.refReqFactsTotalApproved",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "active_lease_count",
           "type": "number",
-          "descKey": "settings.refReqFactsActiveLeaseCount"
+          "descKey": "settings.refReqFactsActiveLeaseCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "days_since_last_request",
           "type": "number",
-          "descKey": "settings.refReqFactsDaysSinceLastRequest"
+          "descKey": "settings.refReqFactsDaysSinceLastRequest",
+          "min": 0
         },
         {
           "field": "library_title_count",
           "type": "number",
-          "descKey": "settings.refReqFactsLibraryTitleCount"
+          "descKey": "settings.refReqFactsLibraryTitleCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "season_count",
           "type": "number",
-          "descKey": "settings.refReqFactsSeasonCount"
+          "descKey": "settings.refReqFactsSeasonCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "episode_count",
           "type": "number",
-          "descKey": "settings.refReqFactsEpisodeCount"
+          "descKey": "settings.refReqFactsEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "aired_episode_count",
           "type": "number",
-          "descKey": "settings.refReqFactsAiredEpisodeCount"
+          "descKey": "settings.refReqFactsAiredEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "unaired_episode_count",
           "type": "number",
-          "descKey": "settings.refReqFactsUnairedEpisodeCount"
+          "descKey": "settings.refReqFactsUnairedEpisodeCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "next_episode_air_date",
           "type": "string",
-          "descKey": "settings.refReqFactsNextEpisodeAirDate"
+          "descKey": "settings.refReqFactsNextEpisodeAirDate",
+          "format": "date"
         },
         {
           "field": "theatrical_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsTheatricalReleaseDate"
+          "descKey": "settings.refReqFactsTheatricalReleaseDate",
+          "format": "date"
         },
         {
           "field": "digital_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsDigitalReleaseDate"
+          "descKey": "settings.refReqFactsDigitalReleaseDate",
+          "format": "date"
         },
         {
           "field": "physical_release_date",
           "type": "string",
-          "descKey": "settings.refReqFactsPhysicalReleaseDate"
+          "descKey": "settings.refReqFactsPhysicalReleaseDate",
+          "format": "date"
         },
         {
           "field": "home_release_available",
@@ -618,7 +696,9 @@
         {
           "field": "other_requester_count",
           "type": "number",
-          "descKey": "settings.refReqFactsOtherRequesterCount"
+          "descKey": "settings.refReqFactsOtherRequesterCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "pending_by_other_requester",
@@ -633,7 +713,8 @@
         {
           "field": "requester_watchlist_days",
           "type": "number",
-          "descKey": "settings.refReqFactsRequesterWatchlistDays"
+          "descKey": "settings.refReqFactsRequesterWatchlistDays",
+          "min": 0
         },
         {
           "field": "list_excluded",
@@ -643,7 +724,9 @@
         {
           "field": "requester_titles_in_library_count",
           "type": "number",
-          "descKey": "settings.refReqFactsRequesterTitlesInLibraryCount"
+          "descKey": "settings.refReqFactsRequesterTitlesInLibraryCount",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "storage_root_id",
@@ -653,17 +736,23 @@
         {
           "field": "storage_available_bytes",
           "type": "number",
-          "descKey": "settings.refReqFactsStorageAvailableBytes"
+          "descKey": "settings.refReqFactsStorageAvailableBytes",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "storage_total_bytes",
           "type": "number",
-          "descKey": "settings.refReqFactsStorageTotalBytes"
+          "descKey": "settings.refReqFactsStorageTotalBytes",
+          "min": 0,
+          "whole": true
         },
         {
           "field": "storage_available_percent",
           "type": "number",
-          "descKey": "settings.refReqFactsStorageAvailablePercent"
+          "descKey": "settings.refReqFactsStorageAvailablePercent",
+          "min": 0,
+          "max": 100
         }
       ]
     },

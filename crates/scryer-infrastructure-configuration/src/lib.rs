@@ -28,3 +28,6 @@ pub mod types {
 }
 
 mod error_reasons;
+
+#[cfg(test)]
+mod release_migration;

@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::sync::mpsc;
@@ -246,6 +247,11 @@ impl RawVisit for RawEntry {
         self.kind
             .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
+    fn len(&self) -> io::Result<u64> {
+        self.stat
+            .map(|stat| stat.len)
+            .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+    }
 }
 
 impl DiskBackend for Scripted {
@@ -288,6 +294,33 @@ impl DiskBackend for Scripted {
                 false => Ok(Box::new(entry) as Box<dyn RawVisit>),
             },
         )))
+    }
+    /// A link, or anything else not a folder, is a path whose scripted stat
+    /// says so; it is refused before its listing is read.
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<super::backend::FolderOpen> {
+        use super::backend::FolderOpen;
+        self.record("visit_unfollowed", path)?;
+        let scripted = self.stats.lock().unwrap().get(path).copied();
+        match scripted {
+            Some(Ok(stat)) if stat.kind == EntryKind::Symlink => return Ok(FolderOpen::Link),
+            Some(Ok(stat)) if stat.kind != EntryKind::Directory => {
+                return Ok(FolderOpen::NotAFolder);
+            }
+            _ => {}
+        }
+        let listing = self.listings.lock().unwrap().get(path).cloned();
+        let listing = listing.ok_or(io::ErrorKind::NotFound)?;
+        Ok(FolderOpen::Opened(Box::new(listing.into_iter().map(
+            |entry| match entry.name.is_empty() {
+                true => Err(io::ErrorKind::InvalidData.into()),
+                false => Ok(Box::new(entry) as Box<dyn RawVisit>),
+            },
+        ))))
+    }
+    /// Not scripted: removals from a held folder are tested on a real one.
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<super::backend::FolderHold> {
+        self.record("hold_unfollowed", path)?;
+        Err(io::ErrorKind::Unsupported.into())
     }
     fn has_entries(&self, path: &Path) -> io::Result<bool> {
         self.record("has_entries", path)?;
@@ -559,12 +592,10 @@ async fn concurrent_fresh_reads_of_one_path_share_one_call() {
     tokio::task::spawn_blocking(move || entered.recv().expect("first probe entered"))
         .await
         .unwrap();
-    let rest: Vec<_> = (0..8)
-        .map(|_| {
-            let disk = disk.clone();
-            tokio::spawn(async move { disk.fresh("/srv/fixture-media/a.mkv").await })
-        })
-        .collect();
+    let rest: Vec<_> = Vec::from_fn(8, |_| {
+        let disk = disk.clone();
+        tokio::spawn(async move { disk.fresh("/srv/fixture-media/a.mkv").await })
+    });
     open.send(()).unwrap();
     drop(open);
     assert_eq!(first.await.unwrap().exists(), Some(true));
@@ -792,10 +823,10 @@ fn a_listing_seeds_its_children_and_forgets_ones_it_no_longer_holds() {
 
     // A listing proves kind, not size: a probing read still probes.
     backend.stat_is("/srv/fixture-media/Show/a.mkv", Ok(file(7)));
-    assert!(matches!(
+    assert_matches!(
         disk.fresh_blocking(&p("/srv/fixture-media/Show/a.mkv")),
         PathReading::Known { len: Some(7), .. }
-    ));
+    );
     assert_eq!(backend.calls_of("lstat"), lstats + 1);
 }
 
@@ -1222,7 +1253,7 @@ fn two_roots_one_held(
 }
 
 async fn time_out_held_probe(disk: &Disk, backend: &Scripted, path: &'static str) -> PathReading {
-    const BOUND: std::time::Duration = std::time::Duration::from_secs(60);
+    const BOUND: std::time::Duration = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(BOUND);
     tokio::time::pause();
     let (entered, reading) = mpsc::channel();
@@ -1258,7 +1289,7 @@ fn lstats_under(backend: &Scripted, root: &str) -> usize {
 /// `path` has answered.
 async fn until_clear(disk: &Disk, path: &str) {
     let learned = read(&disk.inner.volumes).learned(&p(path)).unwrap();
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         while !learned.is_clear() {
             tokio::task::yield_now().await;
         }
@@ -1303,7 +1334,7 @@ async fn a_dead_root_holds_one_probe_and_one_trial_and_answers_the_rest_at_once(
     // further read under the root, of the stuck paths or a new sibling,
     // answers at once without reaching the backend.
     clock.set(at(5));
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     let burst = async {
         for _ in 0..8 {
             for path in [
@@ -1338,7 +1369,7 @@ async fn a_dead_root_holds_one_probe_and_one_trial_and_answers_the_rest_at_once(
             }
         }
     };
-    tokio::time::timeout(std::time::Duration::from_secs(60), burst)
+    tokio::time::timeout(std::time::Duration::from_mins(1), burst)
         .await
         .expect("refused reads do not wait");
     assert_eq!(lstats_under(&backend, ROOT), 2);
@@ -1403,8 +1434,8 @@ async fn a_path_still_out_past_its_bound_is_refused_after_its_root_answers_again
         Some(EntryKind::File)
     );
     clock.set(at(5));
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         for _ in 0..8 {
             assert_eq!(
                 disk.fresh("/srv/fixture-media/a.mkv").await,
@@ -2342,7 +2373,7 @@ async fn reads_under_a_stuck_root_are_refused_but_writes_go_out() {
         );
     }
 
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     for error in [
         disk.read("/srv/fixture-media/c.nfo").await.unwrap_err(),
         disk.read_to_string("/srv/fixture-media/c.nfo")
@@ -2386,7 +2417,7 @@ async fn under_a_root_only_reaching_the_file_is_bounded_not_reading_it() {
     let (disk, backend) = owner(&clock);
     // A bound no correct open reaches on any machine: the open is the bounded
     // step, and the contents read after it must not be.
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     backend.holds("/srv/fixture-media/Show/large.nfo", b"<tvshow/>");
     backend.stat_is("/srv/fixture-media/Show/other.nfo", Ok(file(5)));
     let (release, gate) = mpsc::channel();
@@ -2504,6 +2535,65 @@ async fn a_follow_that_does_not_answer_in_time_reads_timed_out() {
     open.send(()).unwrap();
 }
 
+/// A folder visited without following a link: a scripted link is refused
+/// before anything behind it is read, and no probe is made on the way.
+#[test]
+fn an_unfollowed_visit_refuses_a_link_without_reading_behind_it() {
+    let clock = ManualClock::at(at(0));
+    let (disk, backend) = owner(&clock);
+    let folder = "/srv/fixture-media/fixture-folder";
+    let linked = "/srv/fixture-media/fixture-linked";
+    let file_there = "/srv/fixture-media/fixture-file";
+    backend.lists(folder, &[("a.webp", Some(EntryKind::File)), ("b", None)]);
+    // What a link would list if it were followed.
+    backend.lists(linked, &[("behind.webp", Some(EntryKind::File))]);
+    backend.stat_is(
+        linked,
+        Ok(RawStat {
+            kind: EntryKind::Symlink,
+            ..dir()
+        }),
+    );
+    backend.stat_is(file_there, Ok(file(3)));
+
+    let mut seen = Vec::new();
+    let listed = disk.visit_folder_unfollowed_blocking(&p(folder), |entry| {
+        seen.push(entry.unwrap().name().to_string_lossy().into_owned());
+        ControlFlow::Continue(())
+    });
+    assert_matches!(listed, FolderVisit::Listed);
+    assert_eq!(seen, ["a.webp", "b"]);
+
+    let mut behind = 0;
+    let refused = disk.visit_folder_unfollowed_blocking(&p(linked), |_| {
+        behind += 1;
+        ControlFlow::Continue(())
+    });
+    assert_matches!(refused, FolderVisit::Link);
+    assert_eq!(behind, 0);
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p(file_there), |_| ControlFlow::Continue(())),
+        FolderVisit::NotAFolder
+    );
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p("/srv/fixture-media/fixture-missing"), |_| {
+            ControlFlow::Continue(())
+        }),
+        FolderVisit::NotFound
+    );
+    backend.fails("visit_unfollowed", folder, io::ErrorKind::PermissionDenied);
+    assert_matches!(
+        disk.visit_folder_unfollowed_blocking(&p(folder), |_| ControlFlow::Continue(())),
+        FolderVisit::Failed { kind: io::ErrorKind::PermissionDenied, ref error }
+            if error.reason() == reason::DISK_PERMISSION_DENIED
+    );
+
+    // Only the opens: no stat of any name, no followed listing.
+    assert_eq!(backend.calls_of("visit_unfollowed"), 5);
+    assert_eq!(backend.calls_of("lstat") + backend.calls_of("stat"), 0);
+    assert_eq!(backend.calls_of("visit"), 0);
+}
+
 #[tokio::test]
 async fn a_visit_reads_names_first_stops_when_asked_and_passes_a_bad_entry_on() {
     let clock = ManualClock::at(at(0));
@@ -2575,7 +2665,7 @@ async fn a_visit_reads_names_first_stops_when_asked_and_passes_a_bad_entry_on() 
 async fn under_a_root_only_opening_a_visit_is_bounded_not_walking_it() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(
@@ -2625,7 +2715,7 @@ async fn under_a_root_only_opening_a_visit_is_bounded_not_walking_it() {
 async fn under_a_root_only_opening_a_listing_is_bounded_not_reading_it() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(
@@ -2672,7 +2762,7 @@ async fn under_a_root_only_opening_a_listing_is_bounded_not_reading_it() {
 async fn an_async_visit_whose_open_does_not_answer_is_refused_at_the_bound() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(show, &[("a.mkv", Some(EntryKind::File))]);
@@ -2718,11 +2808,216 @@ mod system {
     //! The owner over the real filesystem, on synthetic files in a temporary
     //! directory.
     use super::*;
+    use std::assert_matches;
 
     fn real(root: &Path) -> Disk {
         let disk = Disk::with_seams(Arc::new(SystemBackend), Arc::new(SystemClock));
         disk.set_volumes([(root.to_path_buf(), VolumeClass::LibraryRoot)]);
         disk
+    }
+
+    /// A visited entry's length is its own: a file's bytes, a link's own
+    /// size rather than its target's, and an error, not a panic, for an
+    /// entry gone since the listing.
+    #[test]
+    fn a_visited_entry_reports_its_own_length() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("Invented Show (2031)");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("invented.mkv"), vec![0u8; 4096]).unwrap();
+        std::fs::write(folder.join("gone.nfo"), b"x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(folder.join("invented.mkv"), folder.join("link.mkv")).unwrap();
+
+        let entries = disk.entries_blocking(&folder, |_| true).unwrap();
+        let entry = |name: &str| entries.iter().find(|entry| entry.name() == name).unwrap();
+        assert_eq!(entry("invented.mkv").len().unwrap(), 4096);
+        #[cfg(unix)]
+        {
+            let own = std::fs::symlink_metadata(folder.join("link.mkv"))
+                .unwrap()
+                .len();
+            assert_ne!(own, 4096);
+            assert_eq!(entry("link.mkv").len().unwrap(), own);
+        }
+        std::fs::remove_file(folder.join("gone.nfo")).unwrap();
+        let gone = entry("gone.nfo").len();
+        #[cfg(unix)]
+        assert_eq!(gone.unwrap_err().reason(), reason::DISK_PATH_MISSING);
+        #[cfg(windows)]
+        let _ = gone;
+    }
+
+    /// The names and kinds an unfollowed visit of `dir` passes on, sorted,
+    /// and how it ended.
+    fn unfollowed(disk: &Disk, dir: &Path) -> (FolderVisit, Vec<(String, EntryKind)>) {
+        let mut seen = Vec::new();
+        let ended = disk.visit_folder_unfollowed_blocking(dir, |entry| {
+            let entry = entry.expect("entry");
+            let kind = entry.kind().expect("kind");
+            seen.push((entry.name().to_string_lossy().into_owned(), kind));
+            ControlFlow::Continue(())
+        });
+        seen.sort_by(|a, b| a.0.cmp(&b.0));
+        (ended, seen)
+    }
+
+    #[test]
+    fn an_unfollowed_visit_lists_a_real_folder_and_refuses_what_is_not_one() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        std::fs::create_dir(folder.join("inner")).unwrap();
+        let (ended, seen) = unfollowed(&disk, &folder);
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(
+            seen,
+            [
+                ("a.webp".to_owned(), EntryKind::File),
+                ("inner".to_owned(), EntryKind::Directory)
+            ]
+        );
+
+        let regular = temp.path().join("fixture-file");
+        std::fs::write(&regular, b"x").unwrap();
+        let (ended, seen) = unfollowed(&disk, &regular);
+        assert_matches!(ended, FolderVisit::NotAFolder);
+        assert!(seen.is_empty());
+
+        let (ended, _) = unfollowed(&disk, &temp.path().join("fixture-missing"));
+        assert_matches!(ended, FolderVisit::NotFound);
+    }
+
+    /// A link to a folder is refused and nothing behind it is passed on; a
+    /// link to a file is refused as a link too. A link inside the folder is
+    /// an entry whose kind is a link, never followed.
+    #[cfg(unix)]
+    #[test]
+    fn an_unfollowed_visit_refuses_links_at_the_name() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let target = temp.path().join("fixture-target");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("behind.webp"), b"behind").unwrap();
+        let regular = temp.path().join("fixture-file");
+        std::fs::write(&regular, b"x").unwrap();
+        let to_folder = temp.path().join("fixture-link-to-folder");
+        let to_file = temp.path().join("fixture-link-to-file");
+        std::os::unix::fs::symlink(&target, &to_folder).unwrap();
+        std::os::unix::fs::symlink(&regular, &to_file).unwrap();
+
+        let (ended, seen) = unfollowed(&disk, &to_folder);
+        assert_matches!(ended, FolderVisit::Link);
+        assert!(seen.is_empty());
+        let (ended, seen) = unfollowed(&disk, &to_file);
+        assert_matches!(ended, FolderVisit::Link);
+        assert!(seen.is_empty());
+
+        let holder = temp.path().join("fixture-holder");
+        std::fs::create_dir(&holder).unwrap();
+        std::os::unix::fs::symlink(&target, holder.join("inner-link")).unwrap();
+        let (ended, seen) = unfollowed(&disk, &holder);
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(seen, [("inner-link".to_owned(), EntryKind::Symlink)]);
+    }
+
+    /// Entries kept past the visit still read their kind: the folder's
+    /// handle stays open while any of them is held, and closes after.
+    #[cfg(unix)]
+    #[test]
+    fn unfollowed_entries_kept_after_the_visit_still_read_their_kind() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        let mut kept = Vec::new();
+        let ended = disk.visit_folder_unfollowed_blocking(&folder, |entry| {
+            kept.push(entry.expect("entry"));
+            ControlFlow::Break(())
+        });
+        assert_matches!(ended, FolderVisit::Listed);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].kind().expect("kind"), EntryKind::File);
+        assert_eq!(kept[0].path(), folder.join("a.webp"));
+    }
+
+    /// Only regular files go; a link, a folder, a missing name and a name
+    /// that is not one plain file name leave everything as it was, and a
+    /// link at the folder's own name is refused before anything is removed.
+    #[cfg(unix)]
+    #[test]
+    fn removals_from_a_held_folder_take_only_regular_files() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("fixture-folder");
+        let outside = temp.path().join("fixture-outside");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("behind.webp"), b"behind").unwrap();
+        std::fs::write(folder.join("a.webp"), b"a").unwrap();
+        std::fs::write(folder.join("keep.webp"), b"keep").unwrap();
+        std::fs::create_dir(folder.join("inner.webp")).unwrap();
+        std::os::unix::fs::symlink(outside.join("behind.webp"), folder.join("link.webp")).unwrap();
+        let names = [
+            "a.webp",
+            "inner.webp",
+            "link.webp",
+            "gone.webp",
+            "../keep.webp",
+            "..",
+        ]
+        .map(std::ffi::OsString::from);
+
+        let FolderFilesRemoval::Held(outcomes) =
+            disk.remove_files_in_folder_unfollowed_blocking(&folder, &names)
+        else {
+            panic!("the folder is held");
+        };
+        assert_matches!(outcomes[0], FileInFolderRemoval::Removed);
+        assert_matches!(outcomes[1], FileInFolderRemoval::Kept(EntryKind::Directory));
+        assert_matches!(outcomes[2], FileInFolderRemoval::Kept(EntryKind::Symlink));
+        assert_matches!(outcomes[3], FileInFolderRemoval::AlreadyAbsent);
+        assert_matches!(outcomes[4], FileInFolderRemoval::Failed(_));
+        assert_matches!(outcomes[5], FileInFolderRemoval::Failed(_));
+        assert!(!folder.join("a.webp").exists());
+        assert!(folder.join("keep.webp").exists());
+        assert!(folder.join("inner.webp").is_dir());
+        assert!(
+            std::fs::symlink_metadata(folder.join("link.webp"))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            std::fs::read(outside.join("behind.webp")).unwrap(),
+            b"behind"
+        );
+
+        // A link at the folder's name: refused, nothing behind it removed.
+        let linked = temp.path().join("fixture-linked");
+        std::os::unix::fs::symlink(&outside, &linked).unwrap();
+        let behind = [std::ffi::OsString::from("behind.webp")];
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(&linked, &behind),
+            FolderFilesRemoval::Link
+        );
+        assert!(outside.join("behind.webp").exists());
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(&outside.join("behind.webp"), &behind),
+            FolderFilesRemoval::NotAFolder
+        );
+        assert_matches!(
+            disk.remove_files_in_folder_unfollowed_blocking(
+                &temp.path().join("fixture-missing"),
+                &behind
+            ),
+            FolderFilesRemoval::NotFound
+        );
+        assert!(outside.join("behind.webp").exists());
     }
 
     #[test]
@@ -2759,14 +3054,14 @@ mod system {
         disk.write_atomic_blocking(&nfo, b"third", Replace::Allowed, Access::Default)
             .unwrap();
         assert_eq!(std::fs::read(&nfo).unwrap(), b"third");
-        assert!(matches!(
+        assert_matches!(
             disk.fresh_blocking(&nfo),
             PathReading::Known {
                 kind: EntryKind::File,
                 len: Some(5),
                 ..
             }
-        ));
+        );
 
         let moved = root.join("Invented Show (2031)").join("show.nfo");
         disk.move_exclusive_blocking(&nfo, &moved).unwrap();
@@ -2933,10 +3228,10 @@ mod system {
         file.write_all(b"3").unwrap();
         disk.finish_blocking(&path, file).unwrap();
         assert_eq!(disk.read_blocking(&path).unwrap(), b"3");
-        assert!(matches!(
+        assert_matches!(
             disk.fresh_blocking(&path),
             PathReading::Known { len: Some(1), .. }
-        ));
+        );
 
         let plain = temp.path().join("invented-plain.txt");
         disk.write_blocking(&plain, b"a", Replace::Never, Access::Default)
@@ -3190,4 +3485,53 @@ async fn a_write_through_a_handle_that_refuses_it_fails_on_the_path() {
     let written = disk.write_through(&path, &mut writable, b"synthetic");
     written.await.expect("a writable handle takes them");
     assert_eq!(std::fs::read(&path).expect("fixture"), b"synthetic");
+}
+
+/// Positioned reads and writes land at their offsets whatever order they
+/// come in, and a read past the end is a short read, not a failure.
+#[test]
+fn positioned_reads_and_writes_through_a_handle() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let path = temp.path().join("fixture.part");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
+    let file = disk
+        .open_blocking(&path, Open::create_or_keep())
+        .expect("handle");
+
+    disk.write_all_at_blocking(&path, &file, b"world", 6)
+        .expect("written");
+    disk.write_all_at_blocking(&path, &file, b"hello ", 0)
+        .expect("written");
+    assert_eq!(std::fs::read(&path).expect("fixture"), b"hello world");
+
+    let mut buf = [0u8; 5];
+    assert_eq!(
+        disk.read_exact_at_blocking(&path, &file, &mut buf, 6)
+            .expect("read"),
+        ReadAt::Filled
+    );
+    assert_eq!(&buf, b"world");
+    let mut past = [0u8; 4];
+    assert_eq!(
+        disk.read_exact_at_blocking(&path, &file, &mut past, 9)
+            .expect("read"),
+        ReadAt::Short
+    );
+}
+
+/// A write the handle refuses is a write failure on the path, and leaves
+/// the file as it was.
+#[test]
+fn a_positioned_write_through_a_read_handle_fails_on_the_path() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let path = temp.path().join("fixture.part");
+    std::fs::write(&path, b"kept").expect("fixture");
+    let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
+    let read_only = disk.open_blocking(&path, Open::read()).expect("handle");
+
+    let error = disk
+        .write_all_at_blocking(&path, &read_only, b"synthetic", 0)
+        .expect_err("a read-only handle takes no bytes");
+    assert_eq!((error.verb(), error.path()), (DiskVerb::Write, &*path));
+    assert_eq!(std::fs::read(&path).expect("fixture"), b"kept");
 }

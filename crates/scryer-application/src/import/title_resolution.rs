@@ -1,6 +1,6 @@
 use crate::ParsedReleaseMetadata;
 use scryer_domain::{MediaFacet, Title, TitleMatchType};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const CONTEXT_CANDIDATE_LIMIT: usize = 8;
@@ -67,6 +67,11 @@ pub(crate) struct ResolvedMonitoredTitle {
 #[derive(Clone)]
 pub(crate) struct MonitoredTitleMatcher {
     titles: TitleSource,
+    /// Where the RSS decision's reference names come from on the
+    /// repository path.
+    reference: Option<Arc<dyn crate::reference_bundle::ReferenceBundleRepository>>,
+    /// A fixed set's facts, derived once from the set when it was built.
+    fixed_facts: Option<Arc<crate::acquisition::match_facts::TitleMatchFacts>>,
 }
 
 /// Where a matcher's candidates come from.
@@ -140,7 +145,19 @@ impl MonitoredTitleMatcher {
     pub(crate) fn new(titles: Arc<dyn crate::ports::TitleRepository>) -> Self {
         Self {
             titles: TitleSource::Repository(titles),
+            reference: None,
+            fixed_facts: None,
         }
+    }
+
+    /// The matcher with the reference bundle the RSS decision reads its
+    /// series' scene and season names from.
+    pub(crate) fn with_reference_names(
+        mut self,
+        reference: Arc<dyn crate::reference_bundle::ReferenceBundleRepository>,
+    ) -> Self {
+        self.reference = Some(reference);
+        self
     }
 
     /// A matcher over an explicitly supplied set of titles.
@@ -157,7 +174,106 @@ impl MonitoredTitleMatcher {
     pub(crate) fn over_titles(titles: Vec<Title>) -> Self {
         Self {
             titles: TitleSource::Fixed(Arc::new(titles)),
+            reference: None,
+            fixed_facts: None,
         }
+    }
+
+    /// A matcher over a supplied catalog with its episodes and reference
+    /// names: the names the reference adds are derived over the whole set,
+    /// and the set's match facts are built once.
+    #[cfg(test)]
+    pub(crate) fn over_catalog(
+        mut titles: Vec<Title>,
+        episodes: &HashMap<String, Vec<crate::acquisition::match_facts::TitleMatchEpisode>>,
+        reference: &crate::acquisition::match_facts::ReferenceNames,
+    ) -> Self {
+        let season_scoped =
+            crate::acquisition::match_facts::derive_catalog_names(&mut titles, reference);
+        let facts = crate::acquisition::match_facts::TitleMatchFacts::build(
+            titles.iter(),
+            episodes,
+            reference,
+            &season_scoped,
+        );
+        Self {
+            titles: TitleSource::Fixed(Arc::new(titles)),
+            reference: None,
+            fixed_facts: Some(Arc::new(facts)),
+        }
+    }
+
+    /// The RSS decision's facts for `titles`: their episodes, read in one
+    /// batched statement per bounded chunk, and their series' reference
+    /// names, read once for the batch.
+    pub(crate) async fn match_facts(
+        &self,
+        titles: &[&Title],
+    ) -> crate::AppResult<crate::acquisition::match_facts::TitleMatchFacts> {
+        use crate::acquisition::match_facts::{ReferenceNames, TitleMatchFacts};
+        let repository = match &self.titles {
+            TitleSource::Fixed(_) => {
+                return Ok(self
+                    .fixed_facts
+                    .as_ref()
+                    .map(|facts| facts.subset(titles.iter().map(|title| title.id.as_str())))
+                    .unwrap_or_default());
+            }
+            TitleSource::Repository(repository) => repository,
+        };
+        let mut ids = Vec::<String>::new();
+        let mut seen = HashSet::<&str>::new();
+        let mut tvdb_ids = Vec::<i64>::new();
+        let mut seen_tvdb = HashSet::<i64>::new();
+        for title in titles {
+            if title.facet == scryer_domain::MediaFacet::Movie || !seen.insert(title.id.as_str()) {
+                continue;
+            }
+            ids.push(title.id.clone());
+            if let Some(tvdb) =
+                crate::acquisition_search_queries::tvdb_id_from_external_ids(&title.external_ids)
+                    .and_then(|id| id.parse::<i64>().ok())
+                && seen_tvdb.insert(tvdb)
+            {
+                tvdb_ids.push(tvdb);
+            }
+        }
+        let mut episodes: HashMap<String, Vec<_>> = HashMap::new();
+        if !ids.is_empty() {
+            for (title_id, episode) in repository.list_title_match_episodes(&ids).await? {
+                episodes.entry(title_id).or_default().push(episode);
+            }
+        }
+        let reference = match (&self.reference, tvdb_ids.is_empty()) {
+            (Some(reference), false) => {
+                ReferenceNames::new(reference.series_reference_names(&tvdb_ids).await?)
+            }
+            _ => ReferenceNames::default(),
+        };
+        // The persisted index holds a season's scene name only when no catalog
+        // name compacts to it, so a key it can name the title by is one of
+        // these.
+        let season_scoped = titles
+            .iter()
+            .filter_map(|title| {
+                let tvdb = crate::acquisition_search_queries::tvdb_id_from_external_ids(
+                    &title.external_ids,
+                )?;
+                let show = reference.scene(&tvdb)?;
+                let own = std::iter::once(title.name.as_str())
+                    .chain(title.aliases.iter().map(String::as_str))
+                    .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
+                    .collect::<Vec<_>>();
+                let keys = crate::acquisition::match_facts::season_scoped_keys(&own, show);
+                (!keys.is_empty()).then(|| (title.id.clone(), keys))
+            })
+            .collect::<HashMap<_, _>>();
+        Ok(TitleMatchFacts::build(
+            titles.iter().copied(),
+            &episodes,
+            &reference,
+            &season_scoped,
+        ))
     }
 
     /// `title` as the index names it: the catalog row plus every name the

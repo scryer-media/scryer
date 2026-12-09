@@ -35,10 +35,12 @@ import {
   Archive,
   Bell,
   BookOpen,
+  CalendarClock,
   Captions,
   Code2,
   ChevronDown,
   Clock,
+  Clapperboard,
   Database,
   Download,
   FileText,
@@ -47,6 +49,7 @@ import {
   Heart,
   Inbox,
   ListChecks,
+  Layers,
   MessagesSquare,
   Palette,
   Network,
@@ -83,11 +86,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 // eslint-disable-next-line no-restricted-imports -- the shell passes topNav already filtered by useFacets()
 import { isMediaView, MEDIA_VIEW_IDS } from "@/lib/facets/registry";
@@ -168,6 +172,11 @@ function isSettingsNavEntryActive(
       settingsSection === "requestRules"
     );
   }
+  if (entryId === "posterOverlays") {
+    return POSTER_OVERLAY_SUB_PAGES.some(
+      (entry) => entry.id === settingsSection,
+    );
+  }
   return entryId === settingsSection;
 }
 
@@ -246,6 +255,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
         icon: SlidersHorizontal,
       },
       { kind: "settings", id: "post-processing", icon: FolderCog },
+      { kind: "settings", id: "transcoding", icon: Clapperboard },
     ],
   },
   {
@@ -256,6 +266,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
       { kind: "settings", id: "downloadClients", icon: Download },
       { kind: "settings", id: "proxies", icon: Network },
       { kind: "settings", id: "mediaServers", icon: Server },
+      { kind: "settings", id: "posterOverlays", icon: Layers },
       { kind: "settings", id: "notifications", icon: Bell },
     ],
   },
@@ -331,11 +342,6 @@ const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "scripts",
   "listProviderApps",
 ];
-
-function sidebarPublicAssetUrl(path: string): string {
-  const basePath = getRuntimeBasePath();
-  return `${basePath === "/" ? "" : basePath}/${path.replace(/^\/+/, "")}`;
-}
 
 type RootSidebarProps = {
   topNav: NavItem[];
@@ -496,6 +502,30 @@ const settingsEntries: Array<{
     icon: Captions,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
+  {
+    id: "transcoding",
+    label: (t) => t("transcoding.title"),
+    icon: Clapperboard,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlays",
+    label: (t) => t("settings.overlays.title"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlayCollections",
+    label: (t) => t("settings.overlays.navCollections"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlaySync",
+    label: (t) => t("settings.overlays.navSync"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
 ];
 
 const SETTINGS_NAV_GROUPS: Array<{
@@ -540,9 +570,23 @@ const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "audit", labelKey: "nav.auditLogs" },
 ];
 
+/// The Poster overlays entry's subpages, each its own settings section.
+const POSTER_OVERLAY_SUB_PAGES: Array<{
+  id: SettingsSection;
+  labelKey: string;
+}> = [
+  { id: "posterOverlays", labelKey: "settings.overlays.navTemplates" },
+  {
+    id: "posterOverlayCollections",
+    labelKey: "settings.overlays.navCollections",
+  },
+  { id: "posterOverlaySync", labelKey: "settings.overlays.navSync" },
+];
+
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
   { id: "import", labelKey: "activity.import" },
   { id: "activity", labelKey: "activity.activity" },
+  { id: "jobs", labelKey: "activity.jobs" },
   { id: "history", labelKey: "activity.history" },
 ];
 
@@ -552,6 +596,7 @@ const WANTED_SUB_PAGES: Array<{
   icon: LucideIcon;
 }> = [
   { id: "wanted", labelKey: "wanted.tabWanted", icon: ListChecks },
+  { id: "waiting", labelKey: "wanted.tabWaiting", icon: CalendarClock },
   { id: "cutoff", labelKey: "wanted.tabCutoff", icon: Gauge },
   { id: "pending", labelKey: "wanted.tabPending", icon: Clock },
 ];
@@ -754,6 +799,7 @@ function RootSidebarContent({
 }: RootSidebarProps) {
   const t = useTranslate();
   const { apiExplorerEnabled } = useInstanceFeatures();
+  const transcodingAvailable = useTranscodingAvailable();
   const { isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
   const { uiSettings } = useUiSettings();
@@ -774,8 +820,8 @@ function RootSidebarContent({
   };
   const brandLogoUrl =
     themeMounted && resolvedTheme === "light"
-      ? `${import.meta.env.BASE_URL}scryer-lockup-dark.webp`
-      : `${import.meta.env.BASE_URL}scryer-lockup-light.webp`;
+      ? publicAssetUrl("scryer-lockup-dark.webp")
+      : publicAssetUrl("scryer-lockup-light.webp");
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
@@ -838,13 +884,14 @@ function RootSidebarContent({
     () =>
       settingsEntries.filter(
         (entry) =>
-          !entry.requiredAnyAppPermission ||
-          hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
-          entry.requiredAnyLibraryPermission?.some((permission) =>
-            hasAnyLibraryPermission(user, permission),
-          ),
+          (entry.id !== "transcoding" || transcodingAvailable) &&
+          (!entry.requiredAnyAppPermission ||
+            hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
+            entry.requiredAnyLibraryPermission?.some((permission) =>
+              hasAnyLibraryPermission(user, permission),
+            )),
       ),
-    [user],
+    [user, transcodingAvailable],
   );
   const groupedSettingsEntries = React.useMemo(() => {
     const entriesById = new Map(
@@ -1377,6 +1424,38 @@ function RootSidebarContent({
                                       </SidebarMenuSubItem>
                                     );
                                   })}
+                                </SidebarMenuSub>
+                              </SidebarGroupContent>
+                            ) : null}
+                            {item.id === "posterOverlays" &&
+                            view === "settings" &&
+                            isSettingsNavEntryActive(
+                              item.id,
+                              settingsSection,
+                            ) ? (
+                              <SidebarGroupContent>
+                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
+                                  {POSTER_OVERLAY_SUB_PAGES.map((entry) => (
+                                    <SidebarMenuSubItem key={entry.id}>
+                                      <SidebarMenuSubButton
+                                        id={selectorId(
+                                          "root-sidebar-poster-overlays",
+                                          entry.id,
+                                        )}
+                                        isActive={settingsSection === entry.id}
+                                        className={SUB_NAV_BUTTON_CLASS}
+                                        onClick={(event) => {
+                                          handleNavigate(
+                                            event,
+                                            "settings",
+                                            entry.id,
+                                          );
+                                        }}
+                                      >
+                                        {t(entry.labelKey)}
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  ))}
                                 </SidebarMenuSub>
                               </SidebarGroupContent>
                             ) : null}
@@ -2023,7 +2102,7 @@ function RootSidebarContent({
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/reddit.svg")}
+                        src={publicAssetUrl("social/reddit.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"
@@ -2038,7 +2117,7 @@ function RootSidebarContent({
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/discord.svg")}
+                        src={publicAssetUrl("social/discord.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"

@@ -124,7 +124,8 @@ impl AppUseCase {
         Ok(Arc::new(
             crate::import_title_resolution::MonitoredTitleMatcher::new(
                 self.services.catalog.titles.clone(),
-            ),
+            )
+            .with_reference_names(self.services.library.reference_bundle.clone()),
         ))
     }
 
@@ -151,12 +152,6 @@ impl AppUseCase {
             Arc::new(probe_runtime_performance_snapshot),
         )
         .await
-    }
-
-    pub(crate) async fn artwork_cpu_performance(&self) -> (RuntimePerformanceClass, Option<u64>) {
-        tokio::task::spawn_blocking(probe_cpu_performance)
-            .await
-            .unwrap_or((RuntimePerformanceClass::Slow, None))
     }
 
     pub fn warm_runtime_performance(&self) {
@@ -376,12 +371,11 @@ impl AppUseCase {
                 return;
             }
         };
-        let (error_code, error_message, reason_code) =
-            crate::integration::workflow::import_record_error_overlay(&record);
+        let overlay = crate::integration::workflow::import_record_result_overlay(&record);
         self.runtime
             .acquisition
             .download_queue_snapshot
-            .stage_import_record(&record, error_code, error_message, reason_code)
+            .stage_import_record(&record, overlay)
             .await;
     }
 

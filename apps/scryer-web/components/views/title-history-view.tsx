@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,8 @@ export function TitleHistoryView({
   onRetry,
   hasPreviousPage,
   hasNextPage,
+  filterControl,
+  focusEventId,
 }: {
   events: TitleHistoryEvent[];
   loading: boolean;
@@ -59,6 +62,8 @@ export function TitleHistoryView({
   onRetry?: (importId: string, password?: string) => Promise<void>;
   hasPreviousPage: boolean;
   hasNextPage: boolean;
+  filterControl?: ReactNode;
+  focusEventId?: string | null;
 }) {
   const t = useTranslate();
   // The page knows its own rows and whether more follow, not how many exist.
@@ -93,6 +98,7 @@ export function TitleHistoryView({
               disabled={librariesLoading}
               triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[200px]"
             />
+            {filterControl}
             <div className="w-full sm:w-auto lg:hidden">
               <HistoryEventTypeMultiSelect
                 id="history-event-types"
@@ -140,6 +146,7 @@ export function TitleHistoryView({
               showActor
               onRetry={onRetry}
               emptyMessage={t("history.empty")}
+              focusEventId={focusEventId}
             />
           </div>
         )}

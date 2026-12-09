@@ -51,5 +51,7 @@ export type ActivityEvent = {
   titleId?: string | null;
   facet?: Facet | null;
   episodeIds?: string[];
+  /** Release the activity is about, such as a grabbed or failed download. */
+  releaseName?: string | null;
   occurredAt?: string | null;
 };

@@ -1364,9 +1364,9 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "SSH 개인 키를 읽을 수 없습니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 개인 키를 사용하세요.",
+    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 또는 ML-DSA 개인 키를 사용하세요.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 터널에는 사용자 이름이 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -1381,6 +1381,8 @@ const ko: LocaleDictionary = {
     "추적 중인 다운로드를 찾을 수 없습니다.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "가져오기가 차단되었거나 실패한 다운로드만 무시할 수 있습니다.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "재시도를 기다리는 가져오기만 지금 재시도할 수 있습니다.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "터널 MTU가 허용 범위를 벗어났습니다.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1433,6 +1435,12 @@ const ko: LocaleDictionary = {
     "라이브러리 삭제 작업은 라이브러리를 삭제해서 시작해야 합니다.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "위치 작업은 위치 작업 뮤테이션에서 시작해야 합니다.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "가져오기는 다운로드가 완료되거나 수동 가져오기가 대기열에 추가될 때 시작됩니다.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "이 작업은 해당 백그라운드 서비스가 실행할 때 시작됩니다.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "이 작업은 작업 목록이 아니라 전용 화면에서 시작합니다.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "미디어 파일 삭제 작업은 미디어 파일 삭제 뮤테이션에서 시작해야 합니다.",
   "error.reason.JOB_NO_LIBRARIES": "이 작업을 실행할 라이브러리가 없습니다.",
@@ -2025,6 +2033,8 @@ const ko: LocaleDictionary = {
     "아트워크 작업자 수는 2 또는 4여야 합니다.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "캐시된 JPEG 인코더가 올바르지 않은 AVIF를 반환했습니다.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "캐시된 JPEG 인코더가 올바르지 않은 WebP를 반환했습니다.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "캐시된 이미지가 JPEG가 아닙니다.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
@@ -2083,6 +2093,8 @@ const ko: LocaleDictionary = {
     "이미지 형식을 감지하지 못했습니다.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "지원되지 않는 이미지 형식입니다.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "이 프로그레시브 JPEG는 Scryer가 디코딩할 수 없는 색상 서브샘플링 방식을 사용합니다.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "이미지에서 인식된 디스크 타이틀이 없습니다.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2095,6 +2107,8 @@ const ko: LocaleDictionary = {
     "승인되지 않은 이미지 프록시 소스입니다.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "이미지 소스가 공개 HTTP URL 검증에 실패했습니다.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "이미지 파일이 불완전합니다. 데이터가 마지막 픽셀 전에 끝납니다.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "라이브러리를 찾을 수 없습니다.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "라이브러리 경로는 디렉터리여야 합니다.",
@@ -3516,11 +3530,22 @@ const ko: LocaleDictionary = {
     "미디어 구조가 잘못되었습니다. 가져오기 전에 원본 파일을 확인하세요.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "미디어가 암호화되어 검증할 수 없습니다.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "파일이 컨테이너에 선언된 것보다 짧아 일부가 없습니다. 가져오기가 검토를 기다립니다.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "컨테이너({{structure}})는 {{declaredEnd}}를 선언하지만 파일은 {{fileLength}}이므로 {{missingBytes}}가 없습니다. 가져오기가 검토를 기다립니다.",
+  "media.extentStructure.matroskaSegment": "Matroska 세그먼트",
+  "media.extentStructure.matroskaSeekEntry": "Matroska 탐색 항목",
+  "media.extentStructure.mp4TopLevelBox": "MP4 최상위 박스",
+  "media.extentStructure.mp4SampleTable": "MP4 샘플 테이블",
+  "media.extentStructure.riffSize": "RIFF 헤더 크기",
+  "media.extentStructure.aviMovi": "AVI movi 목록",
+  "media.extentStructure.aviIndex": "AVI 인덱스",
+  "media.extentStructure.unknown": "알 수 없는 구조",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "이 파일은 해당 타이틀의 불량 파일로 표시되어 있어 가져오지 않았습니다.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "타이틀의 불량 파일을 확인할 수 없어 가져오기가 검토를 기다립니다.",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "시스템 시계가 5분 이상 차이 나서 Scryer가 메타데이터 게이트웨이에 연결할 수 없습니다. 시스템 시계를 동기화한 후 Scryer를 다시 시작하세요.",
   "initialAuth.title": "Scryer 접근 설정",
@@ -3606,6 +3631,12 @@ const ko: LocaleDictionary = {
     "신뢰할 수 있는 프록시 정책이 올바르지 않습니다.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "시딩 프로필이 올바르지 않습니다.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "이 다운로드 클라이언트는 다운로드의 파일을 삭제할 수 없습니다.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "가져오기가 아직 이 다운로드의 파일을 사용 중입니다. 파일 없이 제거하거나 나중에 다시 시도하세요.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "이 다운로드의 파일은 라이브러리 파일이거나 그럴 수 있으므로 함께 삭제할 수 없습니다.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "플러그인 디스크립터가 이 SDK와 호환되지 않습니다.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -4260,6 +4291,7 @@ const ko: LocaleDictionary = {
   "help.seasonInteractiveSearchTooltip":
     "이 시즌 전체를 지금 검색하고 대기열에 넣을 릴리스를 선택합니다.",
   "label.refresh": "새로고침",
+  "label.loadMore": "더 불러오기",
   "label.refreshing": "새로고침 중…",
   "label.retry": "다시 시도",
   "label.save": "저장",
@@ -4627,7 +4659,6 @@ const ko: LocaleDictionary = {
   "nav.group.integrations": "연동",
   "nav.group.system": "시스템",
   "nav.group.more": "더 보기",
-
   "dashboard.commandDescription": "운영 개요",
   "dashboard.greetingMorning": "좋은 아침입니다, {{name}}님",
   "dashboard.greetingAfternoon": "안녕하세요, {{name}}님",
@@ -4690,11 +4721,14 @@ const ko: LocaleDictionary = {
   "dashboard.rootCount": "루트 {{count}}개",
   "dashboard.rootCountOne": "루트 1개",
   "dashboard.storageFree": "{{size}} 사용 가능",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop은 이 폴더에 대해 Mac의 기본 디스크 값을 보고합니다. 실제 여유 공간은 다를 수 있습니다.",
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "이 라이브러리에 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "이 라이브러리는 {{library}}TB를 차지하며, 볼륨에서 {{used}}TB가 사용 중입니다",
+  "dashboard.storageRootSize": "여기에 {{size}}",
+  "dashboard.storageRingHint":
+    "이 폴더는 디스크의 {{folder}}%를 차지합니다. 디스크는 {{disk}}% 찼습니다.",
   "dashboard.tagLow": "부족",
   "dashboard.tagCrit": "위험",
   "dashboard.queueCount": "{{count}}개 활성",
@@ -4803,7 +4837,6 @@ const ko: LocaleDictionary = {
     "동기화에 데이터가 생기면 추천 피드가 여기에 표시됩니다.",
   "discovery.clearAll": "모두 지우기",
   "discovery.releaseYear": "공개 연도",
-  "discovery.minimumRating": "최소 평점",
   "discovery.studio": "스튜디오",
   "discovery.section.newOnStreaming": "스트리밍 신작",
   "discovery.section.newOnPhysical": "블루레이 신작",
@@ -5082,10 +5115,10 @@ const ko: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(비활성화됨)",
   "settings.proxyClearPassword": "저장된 비밀번호 지우기",
   "settings.proxyTunnelAuthHelp":
-    "SSH에는 사용자 이름과 Ed25519 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
+    "SSH에는 사용자 이름과 Ed25519 또는 ML-DSA 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
   "settings.proxyPrivateKey": "개인 키",
   "settings.proxyPrivateKeyHelp":
-    "Ed25519 개인 키만 지원합니다. `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
+    "Ed25519 및 ML-DSA(ssh-mldsa44-ed25519) 개인 키를 지원합니다. `ssh-keygen -t mldsa44-ed25519`(OpenSSH 10.6 이상) 또는 `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
   "settings.proxyPrivateKeyStored": "개인 키 설정됨",
   "settings.proxyPrivateKeyUnchanged":
     "개인 키가 저장되어 있습니다. 교체하려면 새 키를 붙여넣으세요.",
@@ -5103,7 +5136,7 @@ const ko: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "터널에는 사용자 이름이 필요합니다.",
   "settings.proxyValidationTunnelAuth":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "settings.downloadClientProxyHelp":
     "어떤 종류의 프록시든 할당할 수 있습니다. 네이티브 클라이언트의 요청은 플러그인이 보내지 않으므로 챌린지 솔버는 효과가 없습니다.",
   "status.proxyCreated": "프록시를 만들었습니다.",
@@ -5338,6 +5371,7 @@ const ko: LocaleDictionary = {
   "jobs.nextRunPrefix": "다음 실행: {{value}}",
   "jobs.nothingToDo": "할 일 없음, {{value}} 확인함",
   "jobs.startedAt": "시작 {{value}}",
+  "activity.jobs.queuedAt": "대기열 추가 {{value}}",
   "jobs.completedAt": "완료 {{value}}",
   "jobs.failedToTrigger": "작업을 실행하지 못했습니다",
   "jobs.column.name": "이름",
@@ -5363,6 +5397,9 @@ const ko: LocaleDictionary = {
   "jobs.status.completed": "완료됨",
   "jobs.status.warning": "경고",
   "jobs.status.failed": "실패",
+  "jobs.status.paused": "일시 중지됨",
+  "jobs.status.cancelling": "취소 중",
+  "jobs.status.cancelled": "취소됨",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "다운로드 작업 공간 {{workspaces}}개에 압축을 푼 파일 {{bytes}}바이트가 있습니다",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
@@ -5374,6 +5411,8 @@ const ko: LocaleDictionary = {
   "jobs.triggerSource.scheduledInterval": "예약 간격",
   "jobs.triggerSource.scheduledDaily": "매일 예약됨",
   "jobs.triggerSource.systemInternal": "시스템 내부",
+  "jobs.triggerSource.rule": "규칙",
+  "jobs.triggerSource.qualityProfile": "품질 프로필",
   "jobs.builtin.title": "작업 일정",
   "jobs.custom.title": "내 작업",
   "jobs.custom.description":
@@ -5487,6 +5526,7 @@ const ko: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "이 콘텐츠 카테고리의 글로벌 기본값으로 되돌리려면 상속을 사용하세요.",
   "settings.qualityProfileInheritLabel": "글로벌에서 상속",
+  "settings.qualityProfileInheritNamed": "글로벌에서 상속 ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "품질 프로필 카탈로그가 유효한 JSON이 아닙니다.",
   "settings.qualityProfileUnknown": '알 수 없는 품질 프로필 ID "{{id}}".',
@@ -6037,6 +6077,8 @@ const ko: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "비디오 코덱 (예: x265)",
   "settings.renameTokenAudioCodec": "오디오 코덱 (예: DTS)",
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
+  "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",
   "settings.renameTokenSeasonOrder": "시즌 순서 (서사 위치)",
   "settings.renameTokenSeasonName": "커뮤니티 번호 지정의 시즌 이름",
@@ -6314,6 +6356,9 @@ const ko: LocaleDictionary = {
   "settings.languageChangeConfirm": "언어 변경",
   "settings.metadataRehydrationStarted":
     "메타데이터 복원이 시작되었습니다. 제목은 백그라운드에서 업데이트됩니다.",
+  "settings.metadataLanguageMismatch":
+    "제목과 설명을 다음 언어로 가져옵니다: {{current}}",
+  "settings.metadataLanguageApply": "메타데이터에 {{language}} 사용",
   "theme.label": "테마",
   "theme.light": "라이트",
   "theme.dark": "다크",
@@ -6398,6 +6443,7 @@ const ko: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "향후 에피소드",
   "search.monitorType.missingAndFutureEpisodes": "누락 + 향후 에피소드",
   "search.monitorType.allEpisodes": "모든 에피소드",
+  "search.monitorType.firstSeason": "첫 번째 시즌",
   "search.monitorType.pilot": "파일럿 에피소드",
   "search.monitorType.allSeasonPilots": "모든 시즌의 첫 에피소드",
   "search.monitorType.none": "없음",
@@ -6423,13 +6469,12 @@ const ko: LocaleDictionary = {
   "search.facetSeries": "시리즈",
   "search.facetAnime": "애니메이션",
   "search.metadataSearch": "메타데이터 검색",
-
   "toast.catalogAdded": "카탈로그에 추가됨",
   "toast.catalogAddedAutoSearch": "자동 검색이 대기열에 추가되었습니다.",
   "toast.releaseGrabbed": "릴리스를 받았습니다",
   "toast.titleImported": "타이틀을 가져왔습니다",
   "toast.viewInCatalog": "카탈로그에서 보기",
-
+  "toast.viewInActivity": "활동에서 보기",
   "label.back": "뒤로",
   "label.close": "닫기",
   "label.copy": "복사",
@@ -6671,6 +6716,7 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.retry": "필터 옵션 다시 시도",
   "title.defaultRootFolder": "기본값 ({{path}})",
   "title.inheritDefault": "기본값 상속",
+  "title.inheritQualityProfile": "상속 ({{name}})",
   "title.monitoredSection": "모니터링 중인 {{facet}}",
   "title.searchReleasesAction": "릴리스 검색",
   "title.queueLatest": "최신 대기열",
@@ -7319,6 +7365,210 @@ const ko: LocaleDictionary = {
   "activity.import": "가져오기",
   "activity.activity": "활동",
   "activity.history": "기록",
+  "activity.jobs": "작업",
+  "activity.jobs.running": "지금 실행 중",
+  "activity.jobs.noRunning": "실행 중인 작업이 없습니다.",
+  "activity.jobs.noHistory": "이 필터와 일치하는 완료된 실행이 없습니다.",
+  "activity.jobs.runsInScryer": "Scryer에서 실행",
+  "activity.jobs.runsOnWorker": "{{worker}}에서 실행",
+  "activity.jobs.finishesAt": "완료 예상 {{value}}",
+  "activity.jobs.pause": "일시 중지",
+  "activity.jobs.resume": "재개",
+  "activity.jobs.cancel": "취소",
+  "activity.jobs.controlFailed": "작업을 변경하지 못했습니다.",
+  "activity.jobs.services.title": "백그라운드 서비스",
+  "activity.jobs.services.wantedWalk": "찾는 항목 순회",
+  "activity.jobs.services.titleHydration": "타이틀 메타데이터",
+  "activity.jobs.services.posterOverlays": "포스터 오버레이",
+  "activity.jobs.services.mediaServerPlayback": "미디어 서버 매칭",
+  "activity.jobs.services.downloadQueue": "다운로드 대기열",
+  "activity.jobs.services.weaverBridge": "Weaver 브리지",
+  "activity.jobs.services.jobScheduler": "작업 스케줄러",
+  "activity.jobs.services.libraryRefresh": "라이브러리 새로 고침",
+  "activity.jobs.services.artworkSchedule": "아트워크 인코딩",
+  "activity.jobs.services.fullHashBackfill": "전체 해시 보충",
+  "activity.jobs.services.subtitleSchedule": "자막 검색",
+  "activity.jobs.services.autoBackupSchedule": "자동 백업",
+  "activity.jobs.services.customJobSchedule": "예약된 스크립트",
+  "activity.jobs.services.manualImports": "수동 가져오기",
+  "activity.jobs.services.downloadDeletes": "다운로드 제거",
+  "activity.jobs.services.notifications": "알림",
+  "activity.jobs.services.navigationBadges": "탐색 배지",
+  "activity.jobs.services.storageCapacity": "저장 공간",
+  "activity.jobs.services.lifecyclePlaybackWatch": "수명 주기 재생 감시",
+  "activity.jobs.services.runtimeHealth": "런타임 상태",
+  "activity.jobs.services.imageCache": "이미지 캐시",
+  "activity.jobs.services.state.idle": "유휴",
+  "activity.jobs.services.state.working": "작업 중",
+  "activity.jobs.services.state.waiting": "대기 중",
+  "activity.jobs.services.state.failing": "실패 중",
+  "activity.jobs.services.lastActivity": "마지막 활동 {{value}}",
+  "activity.jobs.services.nextWake": "다음 실행 {{value}}",
+  "activity.jobs.services.noActivity": "Scryer 시작 이후 활동 없음",
+  "activity.jobs.filter.kind": "작업",
+  "activity.jobs.filter.allKinds": "모든 작업",
+  "activity.jobs.filter.state": "상태",
+  "activity.jobs.filter.allStates": "모든 상태",
+  "activity.jobs.filter.starter": "시작 주체",
+  "activity.jobs.filter.allStarters": "모두",
+  "activity.jobs.filter.servicePasses": "서비스 정기 작업 표시",
+  "activity.jobs.starter.user": "사용자",
+  "activity.jobs.starter.schedule": "일정",
+  "activity.jobs.starter.system": "Scryer",
+  "activity.jobs.progress.items": "항목 {{done}}/{{total}}개",
+  "activity.jobs.progress.files": "파일 {{done}}/{{total}}개",
+  "activity.jobs.progress.titles": "타이틀 {{done}}/{{total}}개",
+  "activity.jobs.progress.bytes": "{{done}}/{{total}}",
+  "activity.jobs.progress.frames": "프레임 {{done}}/{{total}}개",
+  "activity.jobs.progress.seconds": "{{done}}/{{total}} 인코딩됨",
+  "activity.jobs.progressDone.items": "항목 {{done}}개",
+  "activity.jobs.progressDone.files": "파일 {{done}}개",
+  "activity.jobs.progressDone.titles": "타이틀 {{done}}개",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "프레임 {{done}}개",
+  "activity.jobs.progressDone.seconds": "{{done}} 인코딩됨",
+  "activity.jobs.refusal.notActive": "이 작업은 이미 끝났습니다.",
+  "activity.jobs.refusal.notCancellable": "이 작업은 취소할 수 없습니다.",
+  "activity.jobs.refusal.notPausable": "이 작업은 일시 중지할 수 없습니다.",
+  "activity.jobs.refusal.notPaused": "이 작업은 일시 중지된 상태가 아닙니다.",
+  "activity.jobs.refusal.cancelRequested": "이 작업은 이미 취소 중입니다.",
+  "activity.jobs.refusal.controlDenied":
+    "이 작업을 시작한 사람이나 관리자만 변경할 수 있습니다.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "이 작업은 모든 사용자를 위해 실행되므로 관리자만 취소할 수 있습니다.",
+  "activity.jobs.outcome.cancelled": "취소됨",
+  "activity.jobs.outcome.abandoned": "결과를 알리지 않고 중지됨",
+  "activity.jobs.imagePhase.waitingForScans": "라이브러리 스캔 대기 중",
+  "activity.jobs.imagePhase.encoding": "아트워크 인코딩 중",
+  "activity.jobs.imagePhase.refreshingUrls": "아트워크 링크 새로 고치는 중",
+  "activity.jobs.imagePhase.clearingCache": "이미지 캐시 지우는 중",
+  "activity.jobs.imagePhase.rendering": "포스터 렌더링 중",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "야간 시간대가 끝나 중지됨. 나머지는 다음 시간대를 기다립니다",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "일부 이미지가 실패함. 이후 실행에서 다시 시도합니다",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "포스터는 업데이트했지만 미디어 서버와의 컬렉션 동기화에 실패함",
+  "activity.jobs.queuePosition": "대기열 {{position}}번째 · {{reason}}",
+  "transcoding.job.reason.passFailed": "인코딩이 계속 실패했습니다.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "인코딩이 계속 실패했습니다: ffmpeg가 오류로 종료되었습니다.",
+  "transcoding.job.reason.passEnd.stalled":
+    "인코딩이 계속 실패했습니다: ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "인코딩이 계속 실패했습니다: 워커가 출력을 Scryer로 보내지 못했습니다.",
+  "transcoding.job.reason.passEnd.workerError":
+    "인코딩이 계속 실패했습니다: 워커가 ffmpeg를 시작하거나 감시하지 못했습니다.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "인코딩이 계속 실패했습니다: 인코딩 중 원본 읽기에 실패했습니다.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "인코딩이 계속 실패했습니다: 워커의 임시 공간이 부족했습니다.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "인코딩이 계속 실패했습니다: 실행 중 워커 자체가 실패했습니다.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "인코딩이 계속 실패했습니다: 호스트의 ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "인코딩이 계속 실패했습니다: Scryer의 트랜스코딩 임시 폴더 공간이 부족해졌습니다.",
+  "transcoding.job.reason.passRefused": "워커가 인코딩 실행을 거부했습니다.",
+  "transcoding.job.reason.workerRefused": "워커가 작업을 받지 않았습니다.",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "원본 파일이 워커가 받는 크기보다 크거나 작습니다.",
+  "transcoding.job.reason.sourceUnreadable": "원본 파일을 읽을 수 없습니다.",
+  "transcoding.job.reason.sourceChanged":
+    "작업을 대기열에 넣은 뒤 원본 파일의 크기가 바뀌었습니다.",
+  "transcoding.job.reason.sourceMoved":
+    "작업을 대기열에 넣은 뒤 원본 파일이 교체되거나 이동되거나 삭제되었습니다.",
+  "transcoding.job.reason.assemblyUnavailable":
+    "모든 부분이 준비되었지만 이 Scryer는 아직 하나의 파일로 합칠 수 없습니다.",
+  "transcoding.job.reason.assemblyFailed":
+    "부분을 하나의 파일로 합치지 못했습니다.",
+  "transcoding.job.reason.scratchUnavailable":
+    "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
+  "transcoding.job.reason.pausedByOperator": "관리자가 일시 중지했습니다.",
+  "transcoding.job.reason.pausedBySchedule":
+    "트랜스코딩 일정 밖이라 일시 중지되었습니다.",
+  "transcoding.job.reason.pausedByPauseSwitch":
+    "트랜스코딩이 일시 중지되어 일시 중지되었습니다.",
+  "transcoding.job.reason.waitingForSchedule":
+    "트랜스코딩 일정이 허용할 때까지 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForPauseSwitch":
+    "트랜스코딩이 다시 시작되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForWorker":
+    "워커가 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForFreeWorker":
+    "비어 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "프로필의 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "10비트 영상을 쓸 수 있는 인코더가 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "이 작업을 실행할 만큼 최신인 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.attachmentsLost":
+    "인코딩된 파일에 소스에 있는 첨부 파일이 없습니다.",
+  "transcoding.job.reason.guardBitDepth":
+    "인코더가 이 소스에 대해 프로필의 비트 심도를 쓸 수 없습니다.",
+  "transcoding.job.reason.guardFilter":
+    "워커의 ffmpeg에 인코딩에 필요한 필터가 없습니다.",
+  "transcoding.job.reason.guardSubtitle":
+    "워커의 ffmpeg가 인코딩에 필요한 자막 트랙을 변환할 수 없습니다.",
+  "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "다시 실행되기를 기다리는 중입니다. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "다시 실행되기를 기다리는 중입니다: SSH 호스트에서의 마지막 실행을 시작하지 못했거나 호스트와의 연결이 끊겼습니다.",
+  "transcoding.job.reason.waitingForSourceForward":
+    "소스를 읽을 수 있는 호스트를 기다리는 중입니다. 포워딩을 열 수 없는 SSH 호스트는 소스가 해당 호스트에 매핑된 작업만 실행합니다.",
+  "transcoding.job.reason.notWorthEncoding":
+    "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.outputRejected":
+    "트랜스코딩 결과가 검증에 실패하여 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.placementFailed":
+    "트랜스코딩 결과를 라이브러리에 배치할 수 없습니다. 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.destinationTaken":
+    "트랜스코딩 결과가 들어갈 위치에 이미 다른 파일이 있습니다. 아무것도 덮어쓰지 않았습니다.",
+  "transcoding.job.reason.originalNotChosen":
+    "품질 프로필에 원본을 유지할지 삭제할지 선택되어 있지 않아 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.episodeUnlinked":
+    "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
+  "transcoding.job.reason.runPanicked":
+    "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "인코딩 중 ffmpeg가 비정상 종료되어 트랜스코드를 다시 시도하지 않았고 원본은 그대로 두었습니다.",
+  "transcoding.job.phase.encoding": "인코딩 중",
+  "transcoding.job.phase.assembling": "부분 합치는 중",
+  "transcoding.job.phase.placing": "검증 및 배치 중",
+  "transcoding.job.source.mapped":
+    "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
+  "transcoding.job.source.link": "링크를 통해 소스를 읽습니다.",
+  "transcoding.job.source.linkFallback":
+    "링크를 통해 소스를 읽습니다: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "매핑된 경로를 사용할 수 없습니다",
+  "transcoding.job.sourceFallback.inScratch":
+    "매핑된 경로가 워커의 작업 폴더 안에 있습니다",
+  "transcoding.job.sourceFallback.notFound": "매핑된 파일을 찾을 수 없습니다",
+  "transcoding.job.sourceFallback.notAFile": "매핑된 경로가 파일이 아닙니다",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "워커에 매핑된 파일을 읽을 권한이 없습니다",
+  "transcoding.job.sourceFallback.sizeDiffers": "매핑된 파일의 크기가 다릅니다",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "매핑된 파일의 내용이 다릅니다",
+  "transcoding.job.sourceFallback.ioError": "매핑된 파일을 읽지 못했습니다",
+  "transcoding.job.sourceFallback.timedOut":
+    "매핑된 파일을 읽는 데 너무 오래 걸렸습니다",
+  "transcoding.job.sourceFallback.readFailed":
+    "패스 도중 매핑된 파일을 더 이상 읽을 수 없었습니다",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "매핑된 파일이 이전 패스에서 실패했습니다",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer가 확인을 위해 소스를 읽을 수 없었습니다",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "소스에 저장된 내용 증명이 잘못되었습니다",
   "activity.importFilter.pending": "대기 중",
   "activity.importFilter.blocked": "차단됨",
   "activity.importFilter.failed": "실패",
@@ -7370,6 +7620,9 @@ const ko: LocaleDictionary = {
   "queue.state.failed": "실패",
   "queue.state.ignored": "무시됨",
   "queue.state.unknown": "알 수 없음",
+  "queue.retryImportNow": "지금 가져오기 재시도",
+  "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
+  "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",
   "queue.manualImport": "수동 가져오기",
   "queue.manualImporting": "대기열에 추가 중…",
   "queue.transfer.copying": "복사 중",
@@ -7534,7 +7787,18 @@ const ko: LocaleDictionary = {
   "queue.bulkDeleteFailed": "선택한 다운로드를 삭제하지 못했습니다.",
   "queue.bulkDeleteConfirmTitle": "선택한 항목을 다운로더에서 제거",
   "queue.bulkDeleteConfirmDescription":
-    "선택한 다운로드 {{count}}개를 다운로더에서 제거할까요? 제거에 성공하면 무시됩니다.",
+    "선택한 다운로드 {{count}}개를 다운로더에서 제거할까요? 파일은 디스크에 남습니다. 제거에 성공하면 무시됩니다.",
+  "queue.removeDialog.deleteFiles": "다운로드한 파일 삭제",
+  "queue.removeDialog.filesDeleted":
+    "다운로드 클라이언트가 이 다운로드와 함께 파일도 삭제합니다.",
+  "queue.removeDialog.filesKept":
+    "다운로드의 파일은 디스크에 남습니다. 다운로더의 항목만 제거됩니다.",
+  "queue.seedingWarning.unmet":
+    "이 토렌트는 시드 목표를 달성하지 않았습니다. 제거하면 시드가 바로 중단됩니다.",
+  "queue.seedingWarning.unknown":
+    "Scryer는 이 토렌트가 시드 목표를 달성했는지 알 수 없습니다. 제거하면 시드가 바로 중단됩니다.",
+  "queue.markFailedConfirmDescription":
+    "릴리스가 차단 목록에 추가되고 다운로드 클라이언트가 이 다운로드와 파일을 삭제합니다.",
   "queue.manualUnavailableForResult":
     "이 결과는 수동 대기열 추가를 지원하지 않습니다.",
   "queue.belowMinimumSeeders": "이 인덱서의 최소 시더 수에 못 미칩니다.",
@@ -7722,6 +7986,8 @@ const ko: LocaleDictionary = {
   "settings.rulePackAuthor": "작성자",
   "settings.rulePackInstall": "설치",
   "settings.rulePackInstalling": "설치하는 중…",
+  "settings.rulePackTagFilter": "태그 필터",
+  "settings.rulePackTagFilterAll": "모든 타이틀",
   "settings.ruleLibraryCommunityEmpty":
     "사용 가능한 커뮤니티 규칙 팩이 없습니다. 새 팩이 있는지 확인하려면 플러그인 레지스트리를 새로 고치세요.",
   "settings.arrImportAction": "Arr에서 가져오기",
@@ -8028,6 +8294,8 @@ const ko: LocaleDictionary = {
   "settings.refSectionProfile": "— 활성 품질 프로필 구성",
   "settings.refProfileId": "프로필 고유 식별자",
   "settings.refProfileName": "프로필 표시 이름",
+  "settings.refProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부. 추가된 품질 프로필이면 false",
   "settings.refProfileQualityTiers": "허용되는 품질 티어 목록(순서 있음)",
   "settings.refProfileArchivalQuality": "보관용으로 간주하는 최고 품질 티어",
   "settings.refProfileAllowUnknown": "인식되지 않은 품질의 허용 여부",
@@ -8640,6 +8908,9 @@ const ko: LocaleDictionary = {
   "mediaIssue.reason.other": "기타",
   "mediaFile.submitBadReport": "신고 제출",
   "mediaFile.markBadSubmitted": "불량 미디어 신고를 제출했습니다",
+  "mediaFile.markBadApplied": "파일을 불량으로 표시했습니다",
+  "mediaFile.markBadDeleting":
+    "파일을 불량으로 표시했습니다. 삭제하고 대체 파일을 검색하는 중입니다.",
   "mediaFile.markBadSubmitFailed":
     "신고를 제출할 수 없습니다. 이 버전을 아직 사용할 수 있는지 확인하고 다시 시도하세요.",
   "mediaIssue.reviewTitle": "불량 미디어 검토",
@@ -9240,6 +9511,9 @@ const ko: LocaleDictionary = {
   "wanted.scoreBreakdown": "점수 세부 내역",
   "wanted.tabWanted": "찾는 항목",
   "wanted.tabCutoff": "컷오프 미충족",
+  "wanted.tabWaiting": "공개 대기",
+  "waiting.title": "공개 대기",
+  "waiting.noItems": "공개를 기다리는 모니터링 중인 영화가 없습니다.",
   "cutoff.title": "업그레이드",
   "cutoff.searchAll": "전체 검색",
   "cutoff.searchProgress": "{{total}}개 중 {{current}}개 검색 중…",
@@ -9290,7 +9564,7 @@ const ko: LocaleDictionary = {
   "settings.notificationEvent.download": "다운로드 실패함",
   "settings.notificationEvent.upgrade": "업그레이드 가져옴",
   "settings.notificationEvent.importComplete": "가져오기 완료",
-  "settings.notificationEvent.importRejected": "가져오기가 차단되었습니다.",
+  "settings.notificationEvent.importRejected": "가져오기 거부됨",
   "settings.notificationEvent.rename": "파일 이름이 변경됨",
   "settings.notificationEvent.titleAdded": "제목이 추가되었습니다",
   "settings.notificationEvent.titleDeleted": "제목이 삭제되었습니다.",
@@ -9661,6 +9935,7 @@ const ko: LocaleDictionary = {
   "history.fileRecycled": "휴지통으로 이동됨",
   "history.fileDeleted": "삭제됨",
   "history.fileRestored": "복원됨",
+  "history.markedBad": "불량으로 표시됨",
   "history.fileRenamed": "이름 변경됨",
   "history.titleMoved": "이동됨",
   "history.rematched": "재매칭",
@@ -10002,7 +10277,6 @@ const ko: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "지원 안 됨",
   "appUpgrade.success": "{{version}}(으)로 업그레이드됨",
   "appUpgrade.failed": "업그레이드에 실패했습니다.",
-  // ── Lifecycle rules ──
   "settings.lifecycleRules": "수명 주기 규칙",
   "nav.rules": "규칙",
   "settings.rulesScoring": "점수 규칙",
@@ -10126,12 +10400,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "활성화한 후 편집되었습니다. 후보를 검토하고 다시 활성화하세요.",
   "settings.lifecycleRuleSystemOwned": "기본 제공",
-
-  // ── 수명 주기 규칙 — 인스턴스 상태 ──
-
-  // ── 수명 주기 규칙 — 인스턴스 게이트 ──
-
-  // ── 수명 주기 규칙 — 모드와 무장 ──
   "settings.lifecycleArmDestructiveLoading":
     "이 규칙이 이미 보유한 후보를 세는 중…",
   "settings.lifecycleArmDestructiveCount":
@@ -10146,8 +10414,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleCandidatesTitle": "곧 정리될 항목",
   "settings.lifecycleCandidatesSubtitle":
     "규칙과 일치한 타이틀이며, 기한이 가까운 순으로 표시됩니다. 여기 있는 항목에는 아직 작업이 수행되지 않았습니다.",
-
-  // ── 수명 주기 규칙 — 후보 ──
   "settings.lifecycleCandidatesFilterRule": "규칙",
   "settings.lifecycleCandidatesFilterState": "상태",
   "settings.lifecycleCandidatesFilterLibrary": "라이브러리",
@@ -10177,8 +10443,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}}분 지남",
   "settings.lifecycleCountdownOverdueHours": "{{count}}시간 지남",
   "settings.lifecycleCountdownOverdueDays": "{{count}}일 지남",
-
-  // ── 수명 주기 규칙 — 실행과 기록 ──
   "settings.lifecycleRunScope": "범위",
   "settings.lifecycleRunScopeAll": "모든 규칙",
   "settings.lifecycleRunEvaluationNow": "지금 평가",
@@ -10213,8 +10477,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "이미 충족됨",
   "settings.lifecycleRunStatusSkipped": "건너뜀",
   "settings.lifecycleActionRunColAttempt": "시도",
-
-  // ── 수명 주기 규칙 — 제외 ──
   "settings.lifecycleExclusionsTitle": "제외 목록",
   "settings.lifecycleExclusionsSubtitle":
     "수명 주기 규칙이 절대 건드리면 안 되는 타이틀입니다. 전역 제외는 모든 규칙에 적용됩니다.",
@@ -10289,6 +10551,13 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 대상이 있는 라이브러리",
   "settings.refLifecycleLibraryId": "대상을 보유한 라이브러리의 식별자",
   "settings.refLifecycleLibraryName": "해당 라이브러리의 표시 이름",
+  "settings.refLifecycleSectionQualityProfile": "— 이 평가의 대상 품질 프로필",
+  "settings.refLifecycleQualityProfileId": "품질 프로필 ID(알려진 경우)",
+  "settings.refLifecycleQualityProfileName": "품질 프로필 이름(알려진 경우)",
+  "settings.refLifecycleQualityProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -10921,8 +11190,6 @@ const ko: LocaleDictionary = {
     "이 릴리스는 더 이상 진행 중인 검색에 없습니다. 검색을 다시 실행하세요.",
   "grabDialog.error.additionalScope":
     "{{name}}은(는) 여러 에피소드를 포함하므로 추가 파일로 대기열에 넣을 수 없습니다. 영화나 단일 에피소드만 가능합니다.",
-
-  // ── 요청 규칙 ─────────────────────────────────────────────────────
   "settings.requestRules": "요청 규칙",
   "settings.noRequestRulesFound": "아직 요청 규칙이 없습니다.",
   "settings.requestRulesDefault":
@@ -11469,8 +11736,6 @@ const ko: LocaleDictionary = {
     "같은 샘플의 전체 바이트. unknown은 storage_available_bytes와 같습니다",
   "settings.refReqFactsStorageAvailablePercentValue":
     "같은 샘플에서 여유 바이트에 100을 곱하고 전체 바이트로 나눈 값. unknown은 storage_available_bytes와 같습니다",
-  // Title tags: the administrator-defined registry in Settings, the per-title
-  // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "태그",
   "settings.titleTagsExisting": "정의된 태그",
   "settings.titleTagsHelp":
@@ -11516,6 +11781,11 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
+  "title.bulkAddedQualityProfiles": "추가 품질 프로필",
+  "title.bulkQualityProfileSkipped":
+    "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "이 변경은 해당 타이틀에 적용되지 않습니다.",
   "title.bulkRemoveTags": "태그 제거",
   "title.catalogFilters.themes": "테마",
   "title.catalogFilters.selectThemes": "테마 선택...",
@@ -11534,10 +11804,6 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "확인 필요",
   "title.catalogFilters.needsAttentionHint":
     "스캔에 실패했거나 검토가 필요한 파일이 있어, 사용하기 전에 확인해야 합니다.",
-
-  // Series-movie tags and the lifecycle tag actions (WP4). The long-form
-  // sentences carry the English string where no translation is available yet,
-  // the same way the WP3 block above does.
   "settings.titleTagSeriesMovieCount": "시리즈 영화",
   "settings.lifecycleActionAddTags": "태그 추가",
   "settings.lifecycleActionRemoveTags": "태그 제거",
@@ -11547,7 +11813,6 @@ const ko: LocaleDictionary = {
   "settings.lifecycleTemplateFlagForReviewTitle": "검토 표시",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "1년보다 전에 가져온 모든 항목에 needs-review 태그를 추가하여 사람이 처리 방법을 결정할 수 있게 합니다. 아무것도 삭제하지 않습니다.",
-
   "mediaFile.allInfo": "정보",
   "mediaFile.noAnalysis":
     "이 파일에 대한 네이티브 분석이 아직 기록되지 않았습니다.",
@@ -12363,6 +12628,31 @@ const ko: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "루트 폴더 선택",
   "settings.ruleBuilderTagsPlaceholder": "태그 선택",
   "settings.ruleBuilderNoTags": "아직 만든 태그가 없습니다.",
+  "settings.ruleBuilderActionChoice": "옵션",
+  "settings.ruleBuilderActionChoicePlaceholder": "옵션 선택",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "이 작업의 옵션을 선택하세요.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "트랜스코딩 프로필 선택",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "아직 만든 트랜스코딩 프로필이 없습니다.",
+  "settings.lifecycleSequenceStepTranscodeKeep": "트랜스코딩하고 원본 유지",
+  "settings.lifecycleSequenceStepTranscodeReplace": "트랜스코딩하고 원본 교체",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "보류: 이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "보류: 트랜스코딩 대기열에 추가할 수 없는 파일이 있습니다. 파일은 그대로 있으며 이 단계를 재시도합니다.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
+  "settings.refLifecycleFileTranscoded":
+    "Scryer의 트랜스코딩으로 이 파일을 만들었으면 참",
+  "settings.refLifecycleFileTranscodeProfile":
+    "이 파일을 만든 트랜스코딩 프로필 이름. 트랜스코딩되지 않은 파일에는 없음",
+  "settings.refLifecycleFileSource":
+    "이 파일을 만든 원본 파일의 정보. 트랜스코딩되지 않은 파일은 파일 자체",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files의 각 파일의 원본",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value의 각 파일의 원본",
   "settings.ruleBuilderOpIsTrue": "참임",
   "settings.ruleBuilderOpIsFalse": "거짓임",
   "settings.ruleBuilderOpEquals": "같음",
@@ -12535,7 +12825,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "시즌 1만 모니터링하도록 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
+    "첫 번째 시즌 모니터링 유형으로 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -12840,6 +13130,10 @@ const ko: LocaleDictionary = {
     "보류됨: 이 이동이 지정한 루트 폴더는 타이틀 라이브러리의 루트가 아닙니다.",
   "settings.lifecycleExecutionReason.moveRefused":
     "보류됨: 이동이 거부되었거나 계획이 오래되었습니다. 파일은 그대로 있으며 이동을 재시도합니다.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "작업 안 함: 결정 대상이던 품질 프로필이 더 이상 이 타이틀의 것이 아닙니다. 제거되었거나 꺼졌습니다.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "이동 계획이 시작 전에 바뀌었습니다. 다음 패스에서 다시 계획합니다.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -12862,6 +13156,10 @@ const ko: LocaleDictionary = {
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleQualityProfileAmbiguous":
     "이 이름의 품질 프로필이 둘 이상입니다. 규칙이 하나의 프로필을 지정하도록 하나의 이름을 바꾸세요.",
+  "error.ruleAddedQualityProfileUnknown":
+    "이 규칙이 적용되는 라이브러리 중 이 이름의 품질 프로필을 추가한 곳이 없어 규칙이 이를 끌 수 없습니다.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "이 규칙이 적용되는 라이브러리에 이 이름의 품질 프로필이 둘 이상 추가되어 있습니다. 규칙이 하나의 프로필을 가리키도록 하나의 이름을 바꾸세요.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
   "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",
@@ -13152,6 +13450,13 @@ const ko: LocaleDictionary = {
   "catalog.summary.series": "시리즈 {{formattedCount}}개",
   "catalog.summary.anime": "애니메이션 {{formattedCount}}개",
   "requests.queueTitle": "요청 대기열",
+  "requests.type.label": "요청 유형",
+  "requests.type.all": "모든 유형",
+  "requests.type.title": "작품 요청",
+  "requests.type.reports": "불량 파일 신고",
+  "requests.type.report": "불량 파일 신고",
+  "requests.loadOlderReports": "이전 신고 불러오기",
+  "requests.noMatchingQueueItems": "이 필터와 일치하는 대기열 항목이 없습니다.",
   "requests.myTitle": "내 요청",
   "requests.status.dismissed": "닫힘",
   "label.movie": "영화",
@@ -13352,6 +13657,36 @@ const ko: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "외부 규칙 가져오기",
   "jobs.builtin.ExternalRuleImport.description":
     "Sonarr 또는 Radarr 사용자 지정 형식이나 Maintainerr 규칙 그룹을 비활성화된 규칙으로 가져옵니다.",
+  "jobs.builtin.DownloadImport.name": "다운로드 가져오기",
+  "jobs.builtin.DownloadImport.description":
+    "완료된 다운로드를 라이브러리로 가져옵니다.",
+  "jobs.builtin.ManualImport.name": "수동 가져오기",
+  "jobs.builtin.ManualImport.description":
+    "수동 가져오기에서 선택한 파일을 가져옵니다.",
+  "jobs.builtin.WantedWalk.name": "찾는 항목 순회",
+  "jobs.builtin.WantedWalk.description":
+    "검색할 때가 된 찾는 항목을 인덱서에서 검색합니다.",
+  "jobs.builtin.PosterOverlayReconcile.name": "포스터 오버레이 갱신",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "모든 포스터 오버레이를 해당 타이틀과 라이브러리에 맞게 최신 상태로 만듭니다.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name": "미디어 서버 재생 대조",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "라이브러리의 타이틀과 에피소드를 각 미디어 서버의 항목과 매칭합니다.",
+  "jobs.builtin.TitleHydration.name": "타이틀 메타데이터 새로 고침",
+  "jobs.builtin.TitleHydration.description":
+    "새로 고칠 때가 된 타이틀의 메타데이터를 가져옵니다.",
+  "jobs.builtin.BackupRestore.name": "백업 복원",
+  "jobs.builtin.BackupRestore.description":
+    "업로드한 백업을 확인하거나, 다음 재시작 때 이 인스턴스의 데이터를 대체하도록 준비합니다.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "대화형 검색",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "한 타이틀 또는 입력한 검색어의 릴리스를 인덱서에서 검색합니다.",
+  "jobs.builtin.ExternalImportWarmup.name": "가져오기 원본 읽기",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "가져오기 전에 Sonarr, Radarr 또는 Prowlarr에서 타이틀과 설정을 읽습니다.",
+  "jobs.builtin.Transcode.name": "트랜스코드",
+  "jobs.builtin.Transcode.description":
+    "트랜스코드 프로필로 미디어 파일 하나를 다시 인코딩합니다.",
   "jobs.builtin.CustomJob.name": "사용자 지정 작업",
   "jobs.builtin.CustomJob.description":
     "사용자 정의 스크립트를 자체 일정에 따라 실행합니다.",
@@ -13623,6 +13958,19 @@ const ko: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "에피소드 모니터링 해제",
   "ruleOutput.lifecycle.delete_episode_files": "에피소드 파일 삭제",
   "ruleOutput.lifecycle.notify_episode": "에피소드 알림",
+  "ruleOutput.lifecycle.transcode": "트랜스코딩",
+  "ruleOutput.lifecycle.transcode.keep": "원본 유지",
+  "ruleOutput.lifecycle.transcode.replace": "원본 교체",
+  "ruleOutput.lifecycle.transcode_keep": "트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_replace": "트랜스코딩하고 원본 교체",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "시즌을 트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "시즌을 트랜스코딩하고 원본 교체",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "에피소드를 트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "에피소드를 트랜스코딩하고 원본 교체",
   "ruleSubject.lifecycle.title": "타이틀",
   "ruleSubject.lifecycle.season": "시즌",
   "ruleSubject.lifecycle.episode": "에피소드",
@@ -13639,6 +13987,7 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 시즌 번호",
   "ruleOutput.request.set_required_audio_languages": "필수 오디오 언어",
   "ruleOutput.request.set_preferred_audio_languages": "선호 오디오 언어",
+  "ruleOutput.request.disable_quality_profiles": "품질 프로필 끄기",
   "ruleOutput.request.add_tags": "태그 추가",
   "ruleOutput.request.notify": "알림",
   "ruleOutput.request.mark_bad": "파일 불량 표시",
@@ -13733,6 +14082,1445 @@ const ko: LocaleDictionary = {
     "이 플랫폼에서는 신고된 파일을 삭제할 수 없습니다. 대신 불량으로 표시하세요.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
+  "settings.overlays.pushItemSeasons": "시즌 포스터:",
+  "settings.overlays.pushItemEpisodes": "에피소드 타이틀 카드:",
+  "settings.overlays.pushItemBadged": "Scryer 이미지 표시: {{count}}",
+  "settings.overlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
+  "settings.overlays.pushItemSkipped": "건너뜀: {{count}}",
+  "settings.overlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
+  "settings.overlays.showDeletionDatesHelp":
+    "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API 주소는 자격 증명, 쿼리, 프래그먼트가 없는 HTTP 또는 HTTPS URL이어야 합니다.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API 주소가 Silo로 응답하지 않았습니다.",
+  "settings.mediaServerSiloApiUrl": "Silo API 주소",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
+  "settings.mediaServerSiloDetected": "Silo 감지됨",
+  "settings.overlays.title": "오버레이",
+  "settings.overlays.navTemplates": "라이브러리 템플릿",
+  "settings.overlays.navCollections": "목록 및 컬렉션",
+  "settings.overlays.navSync": "동기화",
+  "settings.overlays.collectionsDescription":
+    "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
+  "settings.overlays.description":
+    "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
+  "settings.overlays.loadError": "오버레이 설정을 불러올 수 없습니다.",
+  "settings.overlays.saveError": "변경 사항을 저장할 수 없습니다.",
+  "settings.overlays.revertError": "포스터를 되돌릴 수 없습니다.",
+  "settings.overlays.validateError": "템플릿을 확인할 수 없습니다.",
+  "settings.overlays.statusTitle": "상태",
+  "settings.overlays.counts":
+    "활성화된 라이브러리의 포스터 {{total}}개 중 {{rendered}}개에 오버레이가 있습니다.",
+  "settings.overlays.failedCount": "{{count}}개를 그리지 못했습니다.",
+  "settings.overlays.noArtworkCount":
+    "{{count}}개는 아직 그릴 포스터 이미지가 없습니다. 메타데이터에서 포스터를 받으면 그려집니다.",
+  "settings.overlays.rebuild": "지금 다시 만들기",
+  "settings.overlays.rebuildQueued":
+    "오버레이 다시 만들기를 시작했습니다. 변경되지 않은 포스터는 건너뜁니다.",
+  "settings.overlays.passRunning":
+    "다시 만드는 중: 타이틀 {{total}}개 중 {{processed}}개 확인, {{rendered}}개 다시 그림.",
+  "settings.overlays.passQueued": "다시 만들기가 대기열에 있습니다.",
+  "settings.overlays.pushTitle": "미디어 서버",
+  "settings.overlays.pushHelp":
+    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
+  "settings.overlays.pushFor": "{{server}}에 포스터 전송",
+  "settings.overlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
+  "settings.overlays.pushOff":
+    "오버레이가 없는 포스터가 {{server}}에 복원됩니다.",
+  "settings.overlays.pushCounts": "최신: {{count}}개",
+  "settings.overlays.pushChangedCount":
+    "서버에서 변경되어 그대로 둠: {{count}}개",
+  "settings.overlays.pushFailedCount": "실패: {{count}}개",
+  "settings.overlays.pushUnavailable":
+    "연결할 수 없음: 연결이 꺼져 있거나 자격 증명이 없습니다.",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "아직 미디어 서버 연결이 없습니다. 미디어 서버에서 추가하세요.",
+  "settings.overlays.pushLoadError": "미디어 서버를 불러올 수 없습니다.",
+  "settings.overlays.refusal.unavailable":
+    "이 서버에서는 오버레이를 사용할 수 없습니다.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "전체 확인 사이의 간격은 15분 이상이어야 합니다.",
+  "settings.overlays.refusal.templateNameEmpty": "템플릿 이름을 입력하세요.",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "미리 보기 포스터는 영화, 시리즈 또는 애니메이션 라이브러리에서 가져옵니다.",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "이 종류의 서버에는 포스터를 전송할 수 없습니다.",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "서버가 이 이미지 형식의 포스터를 받지 않습니다.",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "포스터를 줄인 뒤에도 너무 커서 전송할 수 없습니다.",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "이 서버에서는 Plex 컬렉션을 사용할 수 없습니다.",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "공개 목록만 Plex에서 컬렉션으로 표시할 수 있습니다.",
+  "settings.overlays.refusal.collectionNotShown":
+    "먼저 이 목록을 Plex에서 컬렉션으로 표시하세요.",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "이 제공자의 목록 중 Plex에 표시되는 것이 없습니다.",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "색상은 #rrggbb 형식으로 입력하세요.",
+  "settings.overlays.refusal.collectionTextTooLong":
+    "라벨은 최대 60자까지 입력할 수 있습니다.",
+  "settings.overlays.refusal.collectionLogoTooLarge":
+    "로고는 최대 2 MB까지 가능합니다.",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "로고는 PNG, JPEG 또는 WebP 이미지여야 합니다.",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "에피소드 오버레이는 시리즈와 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "에피소드 이미지를 가져올 수 없습니다. 나중에 다시 시도합니다.",
+  "settings.overlays.revertAll": "모두 원본으로 되돌리기",
+  "settings.overlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
+  "settings.overlays.revertConfirm":
+    "모든 라이브러리에서 오버레이가 꺼지고 각 포스터는 다시 원본에서 제공됩니다. 그려진 오버레이는 삭제되며 원본은 보존됩니다.",
+  "settings.overlays.reverted": "포스터 {{count}}개를 원본으로 되돌렸습니다.",
+  "settings.overlays.librariesTitle": "라이브러리",
+  "settings.overlays.library": "라이브러리",
+  "settings.overlays.template": "템플릿",
+  "settings.overlays.enabled": "사용",
+  "settings.overlays.enableFor": "{{library}}의 포스터 오버레이",
+  "settings.overlays.episodes": "에피소드",
+  "settings.overlays.episodesFor": "{{library}}의 에피소드 오버레이",
+  "settings.overlays.enablePostersTitle": "포스터 오버레이를 켤까요?",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
+  "settings.overlays.enableEpisodesTitle": "에피소드 오버레이를 켤까요?",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. Scryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 Scryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
+  "settings.overlays.diskEstimatePosters":
+    "예상 디스크 공간: {{size}} (타이틀 {{count}}개)",
+  "settings.overlays.diskEstimateEpisodes":
+    "예상 디스크 공간: {{size}} (파일이 있는 에피소드 {{count}}개)",
+  "settings.overlays.diskEstimateLoading": "디스크 공간을 예상하는 중…",
+  "settings.overlays.diskEstimateError": "디스크 공간을 예상할 수 없습니다.",
+  "settings.overlays.episodeStillsTitle": "에피소드 이미지",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
+  "settings.overlays.episodeStillsFailed":
+    "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "가져오기에 실패한 항목이 없습니다.",
+  "settings.overlays.episodeStillsCount": "에피소드 집계",
+  "settings.overlays.episodeStillsCounting": "집계 중…",
+  "settings.overlays.episodeStillsCounts":
+    "파일이 있는 에피소드: {{withFile}}. 보관된 이미지: {{ready}}. 대기 중: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "에피소드 이미지 상태를 불러올 수 없습니다.",
+  "settings.overlays.episodeStillsCountError": "에피소드를 집계할 수 없습니다.",
+  "settings.overlays.turnOn": "켜기",
+  "settings.overlays.builtinTemplate": "기본 제공",
+  "settings.overlays.countdownTitle": "삭제 카운트다운",
+  "settings.overlays.countdownTemplate": "카운트다운 템플릿",
+  "settings.overlays.countdownTemplateHelp":
+    "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.overlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
+  "settings.overlays.countdownStyle.flag": "깃발",
+  "settings.overlays.countdownStyle.bookmark": "책갈피",
+  "settings.overlays.countdownStyle.badge": "배지",
+  "settings.overlays.newCountdownTemplate": "새 카운트다운 템플릿",
+  "settings.overlays.refusal.countdownTemplateUnknown":
+    "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
+  "settings.overlays.renderingTitle": "그리기",
+  "settings.overlays.reconcileHours": "안전 확인 주기(시간)",
+  "settings.overlays.reconcileHelp":
+    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
+  "settings.overlays.settingsSaved": "오버레이 설정을 저장했습니다.",
+  "settings.overlays.settingsInvalid": "두 설정 모두에 숫자를 입력하세요.",
+  "settings.overlays.templatesTitle": "템플릿",
+  "settings.overlays.newTemplate": "새 템플릿",
+  "settings.overlays.noTemplates":
+    "사용자 지정 템플릿이 없습니다. 라이브러리는 기본 제공 템플릿을 사용합니다.",
+  "settings.overlays.templateName": "이름",
+  "settings.overlays.templateNameRequired": "템플릿 이름을 입력하세요.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
+    "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
+  "settings.overlays.validate": "템플릿 확인",
+  "settings.overlays.addBadge": "배지 추가",
+  "settings.overlays.badges": "배지",
+  "settings.overlays.noBadges": "아직 배지가 없습니다. 위에서 추가하세요.",
+  "settings.overlays.removeBadge": "배지 제거",
+  "settings.overlays.badgeKindResolution": "해상도",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "음향",
+  "settings.overlays.badgeKindEdition": "에디션",
+  "settings.overlays.badgeKindStatus": "시리즈 상태",
+  "settings.overlays.badgeKindRatings": "평점",
+  "settings.overlays.ratingSources": "출처",
+  "settings.overlays.ratingSourcesNone": "출처 선택",
+  "settings.overlays.ratingsHelp":
+    "각 출처는 로고와 점수가 담긴 타일 하나를 받습니다. 타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다. 미리 보기에는 미리 보기 타이틀의 점수가 표시됩니다.",
+  "settings.overlays.ratingLayout": "로고",
+  "settings.overlays.ratingLayoutAbove": "점수 위",
+  "settings.overlays.ratingLayoutBeside": "점수 옆",
+  "settings.overlays.stackDirection": "쌓는 방향",
+  "settings.overlays.stackDown": "아래로",
+  "settings.overlays.stackUp": "위로",
+  "settings.overlays.stackRight": "오른쪽으로",
+  "settings.overlays.stackLeft": "왼쪽으로",
+  "settings.overlays.stackGap": "간격",
+  "settings.overlays.textFit": "텍스트 맞춤",
+  "settings.overlays.textFitOff": "고정 크기",
+  "settings.overlays.textFitShrink": "맞도록 축소",
+  "settings.overlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
+  "settings.overlays.formatLogos": "형식 로고 표시",
+  "settings.overlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD, IMAX를 텍스트 크기의 로고로 그립니다. 다른 값은 텍스트로 남습니다.",
+  "settings.overlays.badgeKindCodec": "비디오 코덱",
+  "settings.overlays.badgeKindSource": "소스",
+  "settings.overlays.badgeKindCountdown": "삭제 카운트다운",
+  "settings.overlays.countdownToday": "오늘 삭제",
+  "settings.overlays.countdownTomorrow": "내일 삭제",
+  "settings.overlays.countdownInDays": "{{count}}일 후 삭제",
+  "settings.overlays.previewOn": "미리 볼 포스터",
+  "settings.overlays.episodeCoordinatesHelp":
+    "위치와 크기는 각 에피소드 이미지에 맞게 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.overlays.previewOnEpisodes": "미리 볼 에피소드",
+  "settings.overlays.previewEpisodePlaceholder":
+    "자리 표시자에 표시합니다. 라이브러리의 에피소드 이미지가 아직 저장되지 않았습니다.",
+  "settings.overlays.episodeTemplatesTitle": "에피소드 템플릿",
+  "settings.overlays.newEpisodeTemplate": "새 에피소드 템플릿",
+  "settings.overlays.noEpisodeTemplates":
+    "사용자 지정 에피소드 템플릿이 없습니다. 라이브러리는 기본 제공 에피소드 템플릿을 사용합니다.",
+  "settings.overlays.episodeTemplate": "에피소드 템플릿",
+  "settings.overlays.episodeTemplateFor": "{{library}}의 에피소드 템플릿",
+  "settings.overlays.duplicateTemplate": "복제",
+  "settings.overlays.templateCopyName": "{{name}} (사본)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 에피소드 템플릿으로 전환되고 에피소드 이미지가 다시 그려집니다.',
+  "settings.overlays.refusal.templateShapeMismatch":
+    "이 템플릿은 다른 이미지 모양용입니다. 포스터에는 포스터 템플릿을, 에피소드에는 에피소드 템플릿을 사용하세요.",
+  "settings.overlays.previewOnMovies": "영화",
+  "settings.overlays.previewOnSeries": "시리즈",
+  "settings.overlays.previewOnAnime": "애니메이션",
+  "settings.overlays.previewShuffle": "무작위",
+  "settings.overlays.previewLibraryPosterTitle":
+    "라이브러리의 {{title}}에 표시됨.",
+  "settings.overlays.previewCatalogPosterTitle":
+    "라이브러리의 {{title}} 작은 포스터 위에 표시합니다. 실제 렌더링은 원본 크기 포스터를 사용합니다.",
+  "settings.overlays.badgeKindCustom": "텍스트",
+  "settings.overlays.badgeText": "텍스트",
+  "settings.overlays.badgeTextHelp":
+    "고정 텍스트와 필드 자리 표시자. 예: {{example}}.",
+  "settings.overlays.showWhen": "표시 조건",
+  "settings.overlays.hideWhen": "숨김 조건",
+  "settings.overlays.conditionHelp":
+    "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다. 숨김이 우선합니다.",
+  "settings.overlays.conditionTextOnly":
+    "이 조건은 드롭다운으로 표시할 수 없는 구문을 사용하므로 텍스트로 편집합니다: 필드(값이 있음), 필드=a|b 또는 필드!=a|b, 절 사이에는 ;를 씁니다.",
+  "settings.overlays.conditionField": "표시 대상",
+  "settings.overlays.conditionFieldNone": "항상(조건 없음)",
+  "settings.overlays.conditionAll": "모두",
+  "settings.overlays.conditionNever": "표시 안 함",
+  "settings.overlays.editionValuesHelp":
+    "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "너비",
+  "settings.overlays.height": "높이",
+  "settings.overlays.fontSize": "글꼴 크기",
+  "settings.overlays.letterSpacing": "자간",
+  "settings.overlays.cornerRadius": "모서리 반경",
+  "settings.overlays.backgroundOpacity": "배경 불투명도(%)",
+  "settings.overlays.textColor": "텍스트 색상",
+  "settings.overlays.backgroundColor": "배경 색상",
+  "settings.overlays.textAlign": "텍스트 정렬",
+  "settings.overlays.alignLeft": "왼쪽",
+  "settings.overlays.alignCenter": "가운데",
+  "settings.overlays.alignRight": "오른쪽",
+  "settings.overlays.coordinatesHelp":
+    "위치와 크기는 각 포스터에 맞게 크기가 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.overlays.editAsSvg": "SVG로 편집",
+  "settings.overlays.unsupportedTemplate":
+    "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
+  "settings.overlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
+  "settings.overlays.preview": "미리 보기",
+  "settings.overlays.previewRendering": "미리 보기 그리는 중",
+  "settings.overlays.previewLibraryPoster": "라이브러리의 포스터에 표시됨.",
+  "settings.overlays.previewPlaceholder":
+    "임시 이미지에 표시됨: 이 종류의 라이브러리에는 아직 그려진 포스터가 없습니다.",
+  "settings.overlays.previewError": "미리 보기를 그릴 수 없습니다.",
+  "settings.overlays.sampleTitle": "미리 보기 값",
+  "settings.overlays.sampleChannels": "채널",
+  "settings.overlays.sampleNone": "없음",
+  "settings.overlays.sampleEditionDefault": "감독판",
+  "settings.overlays.templateValid": "템플릿이 유효합니다.",
+  "settings.overlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
+  "settings.overlays.deleteTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
+  "lists.plexCollection.heading": "Plex 컬렉션",
+  "lists.plexCollection.toggle": "이 목록을 Plex에서 컬렉션으로 표시",
+  "lists.plexCollection.help":
+    "컬렉션 이름은 목록 이름을 따릅니다. 타이틀은 목록에 있는 동안 컬렉션에 들어가고 목록에서 빠지면 제외됩니다. Plex에서 직접 만든 컬렉션은 변경되지 않습니다.",
+  "lists.plexCollection.status":
+    "목록의 타이틀 {{titles}}개에서 Plex 항목 {{pushed}}개가 컬렉션에 있습니다.",
+  "lists.plexCollection.failed":
+    "항목 {{count}}개를 업데이트할 수 없습니다: {{error}}",
+  "lists.plexCollection.syncNow": "지금 Plex 컬렉션 동기화",
+  "lists.plexCollection.syncQueued": "Plex 컬렉션 동기화를 시작했습니다.",
+  "lists.plexCollection.saveFailed": "Plex 컬렉션 설정을 변경할 수 없습니다.",
+  "lists.plexCollection.syncFailed": "Plex 컬렉션 동기화를 시작할 수 없습니다.",
+  "lists.plexCollection.sortTitle": "Plex에서 {{sortTitle}}(으)로 정렬됨",
+  "lists.plexCollection.order": "컬렉션 순서",
+  "lists.plexCollection.orderTitle": "Plex 컬렉션 순서",
+  "lists.plexCollection.orderHelp":
+    "각 제공자는 !1000_부터 !9000_까지의 번호 블록을 가지며, 그 목록들은 블록 안에서 정렬됩니다. 목록을 옮겨도 제공자의 블록 안에 머물고, 제공자를 옮기면 블록 전체가 옮겨집니다. Plex에서 바꾼 내용은 다음에 여기서 순서를 바꿀 때 대체됩니다.",
+  "lists.plexCollection.orderEmpty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다.",
+  "lists.plexCollection.moveUp": "위로 이동",
+  "lists.plexCollection.moveDown": "아래로 이동",
+  "lists.plexCollection.moveFailed": "컬렉션 순서를 변경할 수 없습니다.",
+  "settings.collectionPosters.title": "컬렉션 포스터",
+  "settings.collectionPosters.list": "목록",
+  "settings.collectionPosters.poster": "포스터",
+  "settings.collectionPosters.on": "켜짐",
+  "settings.collectionPosters.off": "꺼짐",
+  "settings.collectionPosters.help":
+    "Plex에서 컬렉션으로 표시되는 목록을 위해 Scryer가 그리는 포스터입니다. 원하는 색상 위에 제공자 로고를 놓고 목록 이름이나 더 짧은 라벨을 넣습니다. Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
+  "settings.collectionPosters.empty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다. 목록 페이지의 해당 목록에서 켜세요.",
+  "settings.collectionPosters.enabled": "이 컬렉션의 포스터 그리기",
+  "settings.collectionPosters.background": "배경",
+  "settings.collectionPosters.label": "라벨",
+  "settings.collectionPosters.labelHelp": "비워 두면 목록 이름이 표시됩니다.",
+  "settings.collectionPosters.logoSource": "로고",
+  "settings.collectionPosters.logoSource.provider": "제공자 로고",
+  "settings.collectionPosters.logoSource.custom": "내 이미지",
+  "settings.collectionPosters.logoSource.none": "없음",
+  "settings.collectionPosters.logoUpload": "이미지 업로드",
+  "settings.collectionPosters.logoReplace": "이미지 교체",
+  "settings.collectionPosters.logoHelp":
+    "최대 2 MB의 PNG, JPEG 또는 WebP로, 라벨 위에 맞게 크기가 조정됩니다. 투명한 배경이 가장 보기 좋습니다.",
+  "settings.collectionPosters.logoMissing":
+    "아직 업로드한 이미지가 없습니다(최대 2 MB의 PNG, JPEG 또는 WebP). 그때까지 로고는 그려지지 않습니다.",
+  "settings.collectionPosters.logoTooLarge": "이 이미지는 2 MB를 넘습니다.",
+  "settings.collectionPosters.logoUploaded":
+    "이미지를 업로드했습니다. 사용하려면 포스터를 저장하세요.",
+  "settings.collectionPosters.logoUploadFailed":
+    "이미지를 업로드할 수 없습니다.",
+  "settings.collectionPosters.noLogo": "Scryer에 이 제공자의 로고가 없습니다.",
+  "settings.collectionPosters.resetColour": "제공자 색상",
+  "settings.collectionPosters.save": "포스터 저장",
+  "settings.collectionPosters.saved":
+    "포스터를 저장했습니다. 다음 컬렉션 동기화 때 Plex에 반영됩니다.",
+  "settings.collectionPosters.saveFailed": "포스터를 저장할 수 없습니다.",
+  "settings.collectionPosters.previewAlt": "{{name}}의 포스터 미리 보기",
+  "filterBuilder.matchAria": "평점 조건 결합 방식",
+  "filterBuilder.matchAll": "모두",
+  "filterBuilder.matchAny": "하나라도",
+  "filterBuilder.exclude": "제외",
+  "filterBuilder.not": "제외",
+  "filterBuilder.search": "검색...",
+  "filterBuilder.any": "전체",
+  "filterBuilder.excludeAria": "{{label}} 제외",
+  "filterBuilder.nothingExcluded": "제외 항목 없음",
+  "filterBuilder.chipInclude": "클릭하여 포함",
+  "filterBuilder.chipIncluded": "포함됨. 클릭하여 제외",
+  "filterBuilder.chipExcluded": "제외됨. 클릭하여 해제",
+  "filterBuilder.legendInclude": "포함",
+  "filterBuilder.legendExclude": "제외",
+  "filterBuilder.legendCycle": "다시 클릭하면 전환",
+  "filterBuilder.removeCondition": "조건 삭제",
+  "filterBuilder.atLeast": "이상",
+  "filterBuilder.atMost": "이하",
+  "filterBuilder.exactly": "정확히",
+  "filterBuilder.between": "범위",
+  "filterBuilder.inNext": "앞으로",
+  "filterBuilder.inLast": "지난",
+  "filterBuilder.notInNext": "앞으로 아님",
+  "filterBuilder.notInLast": "지난 기간 아님",
+  "filterBuilder.before": "이전",
+  "filterBuilder.after": "이후",
+  "filterBuilder.contains": "포함",
+  "filterBuilder.doesNotContain": "포함하지 않음",
+  "filterBuilder.startsWith": "다음으로 시작",
+  "filterBuilder.doesNotStartWith": "다음으로 시작하지 않음",
+  "filterBuilder.endsWith": "다음으로 끝남",
+  "filterBuilder.doesNotEndWith": "다음으로 끝나지 않음",
+  "filterBuilder.is": "일치",
+  "filterBuilder.isNot": "일치하지 않음",
+  "filterBuilder.operatorAria": "비교 방식",
+  "filterBuilder.fieldAria": "필드",
+  "filterBuilder.value": "값",
+  "filterBuilder.maximum": "상한",
+  "filterBuilder.to": "~",
+  "filterBuilder.and": "및",
+  "filterBuilder.days": "일",
+  "filterBuilder.dayCount": "일수",
+  "filterBuilder.date": "날짜",
+  "filterBuilder.endDate": "종료 날짜",
+  "filterBuilder.minimumVotes": "최소 투표 수 추가",
+  "filterBuilder.minimumVotesAria": "최소 투표 수",
+  "filterBuilder.votesSuffix": "표 이상",
+  "filterBuilder.removeMinimumVotes": "최소 투표 수 삭제",
+  "filterBuilder.unitMinutes": "분",
+  "filterBuilder.yes": "예",
+  "filterBuilder.no": "아니요",
+  "title.catalogFilters.sectionRatings": "평점",
+  "title.catalogFilters.ratingSource": "평점 출처",
+  "title.catalogFilters.addRating": "평점 추가",
+  "title.catalogFilters.hideUnrated": "이 평점이 없는 타이틀 숨기기",
+  "title.catalogFilters.legacyMinimumRating": "최소 평점 {{value}}",
+  "title.catalogFilters.sectionAbout": "작품 정보",
+  "title.catalogFilters.originalLanguage": "원어",
+  "title.catalogFilters.country": "국가",
+  "title.catalogFilters.studio": "스튜디오",
+  "title.catalogFilters.network": "방송사",
+  "title.catalogFilters.ageRating": "등급",
+  "title.catalogFilters.sectionDates": "날짜",
+  "title.catalogFilters.addDate": "날짜 추가",
+  "title.catalogFilters.dateRelease": "공개일",
+  "title.catalogFilters.dateDigitalRelease": "디지털 공개일",
+  "title.catalogFilters.dateFirstAired": "첫 방송",
+  "title.catalogFilters.dateEpisodeAired": "에피소드 방송일",
+  "title.catalogFilters.dateAdded": "추가일",
+  "title.catalogFilters.sectionFiles": "파일",
+  "title.catalogFilters.resolution": "해상도",
+  "title.catalogFilters.hdrFormat": "HDR 형식",
+  "title.catalogFilters.audioCodec": "오디오 코덱",
+  "title.catalogFilters.sectionLibrary": "내 라이브러리",
+  "title.catalogFilters.qualityProfile": "품질 프로필",
+  "title.catalogFilters.minimumAvailability": "최소 공개 상태",
+  "title.catalogFilters.seasonsMonitored": "모니터링 중인 시즌",
+  "title.catalogFilters.episodesMonitored": "모니터링 중인 에피소드",
+  "title.catalogFilters.monitoredAll": "모두",
+  "title.catalogFilters.monitoredSome": "일부",
+  "title.catalogFilters.monitoredNone": "없음",
+  "title.catalogFilters.hasMissingSeason": "누락된 시즌 있음",
+  "title.catalogFilters.releaseGroup": "릴리스 그룹",
+  "title.catalogFilters.sectionNumbers": "크기 및 개수",
+  "title.catalogFilters.addNumber": "크기 또는 개수 추가",
+  "title.catalogFilters.sizeOnDisk": "디스크 사용량",
+  "title.catalogFilters.averageEpisodeSize": "평균 에피소드 크기",
+  "title.catalogFilters.seasonCount": "시즌 수",
+  "title.catalogFilters.episodeProgress": "디스크에 있는 에피소드",
+  "title.catalogFilters.runtime": "상영 시간",
+  "title.catalogFilters.sectionText": "텍스트",
+  "title.catalogFilters.addText": "텍스트 추가",
+  "title.catalogFilters.textTitle": "제목",
+  "title.catalogFilters.textPath": "경로",
+  "title.catalogFilters.textFileName": "파일 이름",
+  "savedFilters.mine": "저장한 필터",
+  "savedFilters.manage": "관리",
+  "savedFilters.loadFailed": "저장한 필터를 불러올 수 없습니다.",
+  "savedFilters.none": "저장한 필터 없음",
+  "savedFilters.defaultMarker": "기본값",
+  "savedFilters.save": "필터 저장",
+  "savedFilters.saveTitle": "이 필터 저장",
+  "savedFilters.saveHint":
+    "저장한 필터는 나만 볼 수 있으며, 로그인한 모든 기기에서 사용할 수 있습니다.",
+  "savedFilters.namePlaceholder": "필터 이름",
+  "savedFilters.openWithThis": "이 카탈로그를 이 필터로 열기",
+  "savedFilters.keepView": "현재 보기와 정렬 유지",
+  "savedFilters.unsaved": "이 필터에 저장하지 않은 변경 사항이 있습니다.",
+  "savedFilters.update": "업데이트",
+  "savedFilters.saveAsNew": "새로 저장",
+  "savedFilters.revert": "되돌리기",
+  "savedFilters.saveFailed": "필터를 저장할 수 없습니다.",
+  "savedFilters.title": "저장한 필터",
+  "savedFilters.description":
+    "어느 페이지에서든 저장한 필터입니다. 조건을 사용할 수 있는 모든 페이지에서 작동합니다. 나만 볼 수 있습니다.",
+  "savedFilters.restoreLast":
+    "기본 필터가 없는 카탈로그는 마지막으로 사용한 필터와 정렬로 열기",
+  "savedFilters.restoreFailed": "설정을 저장할 수 없습니다.",
+  "savedFilters.conditionCount": "조건: {{count}}",
+  "savedFilters.noConditions": "조건 없음",
+  "savedFilters.keepsView": "보기와 정렬 유지",
+  "savedFilters.rename": "이름 바꾸기",
+  "savedFilters.renameAria": "저장한 필터 이름",
+  "savedFilters.confirmDelete": "필터 삭제",
+  "savedFilters.defaultFailed": "기본 필터를 변경할 수 없습니다.",
+  "savedFilters.deleteFailed": "필터를 삭제할 수 없습니다.",
+  "savedFilters.empty":
+    "아직 저장한 필터가 없습니다. 아무 페이지의 필터 패널에서 저장하세요.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "이 필터의 조건 또는 값이 하나의 필터에 허용된 수를 넘습니다.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "필터 값이 너무 깁니다.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "목록에서 평점 출처를 선택하세요.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "이 필터의 숫자를 확인하세요. 각 항목에 값이 있어야 하고, 음수는 사용할 수 없으며, 범위는 작은 값에서 큰 값 순이어야 합니다.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "이 필터의 날짜를 확인하세요. 각 항목에 올바른 날짜 또는 일수가 있어야 하고, 범위는 이전 날짜에서 이후 날짜 순이어야 합니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "저장할 필터의 이름을 입력하세요.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "저장할 필터 이름이 너무 깁니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "여기에 같은 이름의 저장한 필터가 이미 있습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "여기에 저장할 수 있는 필터 수의 한도에 도달했습니다. 새로 저장하려면 하나를 삭제하세요.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "해당 저장한 필터가 더 이상 없습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "이 필터는 너무 커서 저장할 수 없습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "내용이 올바르지 않아 이 필터를 저장할 수 없습니다.",
+  "filterBuilder.listIncomplete":
+    "이 목록은 불완전합니다. 처음 2,000개의 값만 표시됩니다.",
+  "title.catalogFilters.unknownProfile": "알 수 없는 프로필",
+  "savedFilters.unreadable":
+    "최신 버전의 Scryer에서 저장되어 여기서는 적용할 수 없습니다.",
+  "discovery.originalTitle": "원제",
+  "savedFilters.openDiscoverWithThis": "추천을 이 필터로 열기",
+  "pageFilters.button": "필터",
+  "pageFilters.clearAll": "모두 지우기",
+  "pageFilters.sectionItem": "항목",
+  "pageFilters.itemType": "항목 유형",
+  "pageFilters.itemMovie": "영화",
+  "pageFilters.itemEpisode": "에피소드",
+  "pageFilters.itemSpecial": "특별편",
+  "pageFilters.sectionEntry": "일정",
+  "pageFilters.entryKind": "일정 유형",
+  "pageFilters.kindSeriesPremiere": "시리즈 첫 방송",
+  "pageFilters.kindSeasonPremiere": "시즌 첫 방송",
+  "pageFilters.kindSeasonFinale": "시즌 마지막 회",
+  "pageFilters.kindSpecial": "특별편",
+  "pageFilters.episodeTitle": "에피소드 제목",
+  "pageFilters.sectionEvent": "이벤트",
+  "pageFilters.startedBy": "시작한 주체",
+  "pageFilters.actorUser": "사용자",
+  "pageFilters.actorAnonymous": "익명",
+  "pageFilters.actorSystem": "시스템",
+  "pageFilters.eventTime": "이벤트 시간",
+  "pageFilters.addEventTime": "이벤트 시간 추가",
+  "savedFilters.openPageWithThis": "이 페이지를 이 필터로 열기",
+  "savedFilters.notApplicable":
+    "이 필터는 여기에서 볼 수 없는 미디어 유형만 다룹니다.",
+  "error.reason.INTERFACE_FILTER_BLANK": "필터 항목은 비워 둘 수 없습니다.",
+  "title.catalogFilters.minimumAge": "최소 연령",
+  "title.catalogFilters.certificationLevel": "등급 단계",
+  "unit.years": "세",
+  "filterBuilder.choose": "선택",
+  "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
+  "savedFilters.savedOn": "{{page}}에서 저장됨",
+  "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "파일의 대상 위치가 이미 이 타이틀의 다른 품질 프로필용으로 보관되어 있어, 이 다운로드는 수동 가져오기를 기다립니다.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "교체될 라이브러리 파일이 이 타이틀의 다른 품질 프로필용으로 보관되어 있어 그대로 두었습니다.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "이 항목은 이 타이틀의 다른 품질 프로필에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "이 라이브러리는 품질 프로필을 추가하므로 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 저장하세요.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "이 파일들은 타이틀의 서로 다른 품질 프로필에 속하므로, 그중에서 기본 파일 하나를 고를 수 없습니다.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "병합하면 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필의 파일이 들어옵니다. 먼저 해당 품질 프로필을 대상 라이브러리에 추가하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "해당 품질 프로필에서 이 파일이 갖게 될 이름을 디스크의 다른 파일이 이미 사용하고 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "이동 중에 파일이 바뀌어 아무것도 이동하지 않았습니다. 다시 시도하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "파일 이름을 바꾸지 못했습니다. 파일은 그대로 남아 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "해당 품질 프로필에서 파일 이름을 정할 수 없었습니다. 라이브러리의 이름 변경 템플릿을 확인하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "이 파일은 이미 해당 품질 프로필에 속합니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "해당 품질 프로필은 다른 루트 폴더에 파일을 두며, 그곳으로 파일을 옮기는 기능은 아직 지원되지 않습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유되므로 다른 품질 프로필로 옮길 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "이 라이브러리는 이미 해당 품질 프로필을 추가했습니다.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "해당 품질 프로필을 찾을 수 없습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "라이브러리를 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "기본 품질 프로필은 여기서 바꿀 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "교체 파일이 교체될 파일과 다른 품질 프로필에 속합니다.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "이미 라이브러리의 기본 품질 프로필입니다. 다른 프로필을 선택하세요.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "각 품질 프로필의 파일은 타이틀 폴더에 있으므로, 각자의 이름을 갖도록 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "품질 프로필의 파일을 다른 루트 폴더에 두는 기능은 아직 사용할 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "타이틀을 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "이 타이틀의 라이브러리는 이 품질 프로필을 추가하지 않습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "이 타이틀은 이 품질 프로필 대신 다른 품질 프로필을 사용합니다.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "한 번에 변경하기에는 선택한 타이틀이 너무 많습니다. 타이틀을 줄인 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "해당 품질 프로필은 이 타이틀의 라이브러리에 추가되어 있지 않습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "해당 품질 프로필은 더 이상 존재하지 않습니다.",
+  "qualityProfiles.addedFallback": "추가 품질 프로필",
+  "qualityProfiles.mainFallback": "기본 품질 프로필",
+  "qualityProfiles.wanted": "대기 중",
+  "qualityProfiles.noFileYet": "아직 파일이 없습니다.",
+  "qualityProfiles.moveAction": "다른 품질 프로필로 이동",
+  "qualityProfiles.import.asDownloaded": "다운로드 그대로",
+  "qualityProfiles.import.fileLabel": "{{file}}의 품질 프로필",
+  "qualityProfiles.library.addLabel": "품질 프로필 추가",
+  "qualityProfiles.library.empty":
+    "추가 품질 프로필이 없습니다. 타이틀은 기본 품질 프로필의 파일만 보관합니다.",
+  "qualityProfiles.library.heading": "추가 품질 프로필",
+  "qualityProfiles.library.help":
+    "이 라이브러리의 타이틀은 여기에 추가한 품질 프로필마다 파일을 하나씩 더 보관하며, 타이틀 폴더에서 기본 파일 옆에 둡니다. 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다.",
+  "qualityProfiles.library.loadFailed":
+    "추가 품질 프로필을 불러오지 못했습니다.",
+  "qualityProfiles.library.profileLabel": "품질 프로필",
+  "qualityProfiles.library.remove": "{{name}} 제거",
+  "qualityProfiles.library.removeDescription":
+    "타이틀이 {{name}} 검색을 멈춥니다. 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다. 나중에 다시 추가해도 그 파일은 다시 연결되지 않습니다.",
+  "qualityProfiles.library.removeTitle": "이 품질 프로필을 제거할까요?",
+  "qualityProfiles.library.saveFailed":
+    "추가 품질 프로필을 저장하지 못했습니다.",
+  "qualityProfiles.merge.blockedHeading":
+    "이 파일들은 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다:",
+  "qualityProfiles.merge.planItemBlocked":
+    "대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다.",
+  "qualityProfiles.merge.unnamedFile": "이름 없는 파일",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "해당 품질 프로필에 이미 기본 파일이 있어 이 파일은 추가 파일로 보관됩니다.",
+  "qualityProfiles.move.confirm": "이동",
+  "qualityProfiles.move.description":
+    "{{file}}이(가) 속할 품질 프로필을 선택하세요. 파일 이름이 그에 맞게 바뀝니다.",
+  "qualityProfiles.move.destination": "품질 프로필",
+  "qualityProfiles.move.done": "{{file}}이(가) 이제 {{name}}에 속합니다.",
+  "qualityProfiles.move.failed": "파일을 이동하지 못했습니다.",
+  "qualityProfiles.move.leftPrimary": "{{name}}에 이제 기본 파일이 없습니다.",
+  "qualityProfiles.move.nothingDeleted":
+    "아무것도 삭제되지 않습니다. 이 파일의 품질 프로필과 이름만 바뀝니다.",
+  "qualityProfiles.move.title": "다른 품질 프로필로 이동",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.search.label": "검색할 품질 프로필",
+  "qualityProfiles.title.heading": "품질 프로필",
+  "qualityProfiles.title.help":
+    "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
+  "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
+  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.title.offDescription":
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
+  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+  "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
+  "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
+  "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "이 타이틀의 품질 프로필 이름을 읽을 수 없어 파일 이름을 그대로 유지합니다.",
+  "settings.renameFunctionQualityProfileTitle": "품질 프로필",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile}은(는) 파일이 속한 추가 품질 프로필의 이름이며 기본 프로필에서는 비어 있으므로, 기본 파일 이름에서는 그룹이 빠집니다. 추가 품질 프로필이 있는 라이브러리에는 이 토큰이 필요합니다.",
+  "settings.renameTokenQualityProfile": "품질 프로필 (추가 프로필만)",
+  "wanted.decision.heldForOtherProfile": "다른 품질 프로필을 위해 보류됨",
+  "notifications.title": "알림",
+  "notifications.titleWithCount": "알림 ({{count}})",
+  "notifications.empty": "아직 아무것도 없습니다",
+  "notifications.emptyHint":
+    "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
+  "notifications.background": "백그라운드에서 실행 중",
+  "notifications.recent": "최근",
+  "notifications.clearAll": "모두 지우기",
+  "transcoding.title": "트랜스코딩",
+  "transcoding.unavailable":
+    "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
+  "transcoding.previewNotice":
+    "트랜스코딩은 미리 보기 단계입니다. 이 설정은 저장되지만 아직 파일을 변환하거나 삭제하지 않습니다.",
+  "transcoding.tab.settings": "설정",
+  "transcoding.tab.profiles": "프로필",
+  "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
+  "transcoding.managedFfmpeg.unavailable":
+    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+  "transcoding.managedFfmpeg.notInstalled": "설치되지 않았습니다.",
+  "transcoding.managedFfmpeg.installed": "설치됨: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "버전 {{version}}을(를) 사용할 수 있습니다.",
+  "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
+  "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
+  "transcoding.managedFfmpeg.check": "업데이트 확인",
+  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
+  "transcoding.managedFfmpeg.update": "{{version}}(으)로 업데이트",
+  "transcoding.managedFfmpeg.installStarted":
+    "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "백그라운드에서 Scryer ffmpeg를 업데이트하는 중입니다.",
+  "transcoding.managedFfmpeg.phase.verifying": "릴리스 {{version}} 검증 중…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "{{version}} 압축 해제 중…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "마지막 시도가 실패했습니다({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "Scryer ffmpeg가 설치되어 있지 않습니다.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer ffmpeg 설치 또는 업데이트가 이미 진행 중입니다.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer ffmpeg가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "더 새로운 Scryer ffmpeg 릴리스가 알려져 있지 않습니다.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "ffmpeg 릴리스를 내려받을 수 없습니다. 나중에 다시 시도하세요.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "ffmpeg 릴리스의 서명을 검증할 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer가 ffmpeg 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "내려받은 ffmpeg 아카이브가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg 아카이브에 안전하지 않은 항목이 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "아카이브의 ffmpeg가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "이 컴퓨터에 Scryer ffmpeg를 저장할 수 없습니다.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "이 Scryer 빌드는 ffmpeg 릴리스를 검증할 수 없으므로 아무것도 설치하지 않습니다.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "이 릴리스의 바이너리가 없습니다. Scryer ffmpeg를 다시 사용하려면 다시 설치하세요.",
+  "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.settings.addWindow": "시간대 추가",
+  "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
+  "transcoding.settings.allowedUntil":
+    "{{time}}까지 트랜스코딩을 실행할 수 있습니다.",
+  "transcoding.settings.blockedOutsideWindow":
+    "지금은 트랜스코딩 일정 밖입니다.",
+  "transcoding.settings.blockedPaused": "트랜스코딩이 일시 중지되었습니다.",
+  "transcoding.settings.blockedUntil":
+    "{{time}}까지는 트랜스코딩 일정 밖입니다.",
+  "transcoding.settings.noWindows":
+    "시간대 없음: 트랜스코딩은 언제든 실행할 수 있습니다.",
+  "transcoding.settings.paused": "트랜스코딩 일시 중지",
+  "transcoding.settings.pausedHelp":
+    "이 설정을 끌 때까지 실행 중인 인코딩은 일시 중지되고 대기 중인 인코딩은 기다립니다.",
+  "transcoding.settings.removeWindow": "시간대 제거",
+  "transcoding.settings.saved": "트랜스코딩 설정을 저장했습니다.",
+  "transcoding.settings.schedule": "일정",
+  "transcoding.settings.scheduleHelp":
+    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
+  "transcoding.settings.windowEnd": "종료",
+  "transcoding.settings.windowHelp":
+    "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 하루 종일입니다.",
+  "transcoding.settings.windowStart": "시작",
+  "transcoding.profile.audio": "오디오",
+  "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",
+  "transcoding.profile.deleteHelp":
+    "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
+  "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
+  "transcoding.profile.edit": "편집",
+  "transcoding.profile.empty": "아직 트랜스코딩 프로필이 없습니다.",
+  "transcoding.profile.intro":
+    "트랜스코딩 프로필은 파일을 변환하는 방법을 정합니다. 사용하려면 품질 프로필에서 선택하세요.",
+  "transcoding.profile.mkvNote": "인코딩은 MKV 파일로 저장됩니다.",
+  "transcoding.profile.new": "새 프로필",
+  "transcoding.profile.notWholeNumber": "{{field}}은(는) 정수여야 합니다.",
+  "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
+  "transcoding.profile.video": "비디오",
+  "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
+  "transcoding.qualityProfile.help":
+    "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
+  "transcoding.qualityProfile.noProfiles":
+    "아직 트랜스코딩 프로필이 없습니다. 자동화의 트랜스코딩에서 만드세요.",
+  "transcoding.qualityProfile.noTranscode": "트랜스코딩 안 함",
+  "transcoding.qualityProfile.original": "원본 파일",
+  "transcoding.original.placeholder": "유지 또는 삭제 선택",
+  "transcoding.qualityProfile.profile": "트랜스코딩 프로필",
+  "transcoding.qualityProfile.saved": "트랜스코딩 선택을 저장했습니다.",
+  "transcoding.original.KEEP": "원본 유지",
+  "transcoding.original.DELETE": "원본 삭제",
+  "transcoding.originalHelp.KEEP":
+    "인코딩이 라이브러리에 들어간 뒤에도 원본 파일은 유지됩니다.",
+  "transcoding.originalHelp.DELETE":
+    "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다.",
+  "transcoding.mediaInfo.sectionSource": "인코딩 원본",
+  "transcoding.mediaInfo.kind": "생성 방식",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 밖에서 만든 인코딩",
+  "transcoding.mediaInfo.sourceFile": "원본 파일",
+  "transcoding.mediaInfo.quality": "품질",
+  "transcoding.record.button": "트랜스코딩 정보",
+  "transcoding.record.title": "트랜스코딩 정보",
+  "transcoding.record.description": "Scryer가 이 파일을 만드는 데 사용한 것.",
+  "transcoding.record.none":
+    "이 파일에는 트랜스코딩 기록이 보관되어 있지 않습니다.",
+  "transcoding.record.sectionProfile": "프로필 설정",
+  "transcoding.record.sectionChoices": "자동 선택",
+  "transcoding.record.sectionInput": "인코더 입력",
+  "transcoding.record.sectionTool": "트랜스코더",
+  "transcoding.record.profile": "프로필",
+  "transcoding.record.runsOn": "실행 위치",
+  "transcoding.record.revision": "리비전",
+  "transcoding.record.videoEncoder": "비디오 인코더",
+  "transcoding.record.rate": "전송률 제어",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} kbps",
+  "transcoding.record.preset": "속도 프리셋",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}, 프로필에서 지정",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, 작업 강도에 대한 인코더 기본값",
+  "transcoding.record.hdr.SDR": "HDR 아님",
+  "transcoding.record.hdr.KEPT": "HDR 유지",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR 유지, 마스터링 메타데이터 없음",
+  "transcoding.record.bitDepth.SOURCE": "원본과 동일",
+  "transcoding.record.sourceBitDepth": "원본 비트 심도",
+  "transcoding.record.bits": "{{count}}비트",
+  "transcoding.record.bits.one": "{{count}}비트",
+  "transcoding.record.notices": "유지되지 않는 항목",
+  "transcoding.record.contentType": "콘텐츠 유형",
+  "transcoding.record.contentType.ANIME": "애니메",
+  "transcoding.record.contentType.ANIMATION": "애니메이션",
+  "transcoding.record.contentType.ACTION": "액션",
+  "transcoding.record.contentType.STANDARD": "표준",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "애니메 분류에 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "애니메 카탈로그 ID가 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "애니메 태그가 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "장르: 애니메",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "장르: 애니메이션",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "장르: 액션",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "다른 유형을 가리키는 정보 없음",
+  "transcoding.record.tuning": "콘텐츠 유형별 설정",
+  "transcoding.record.tuningChange":
+    "{{setting}}을(를) {{after}}(으)로 설정 (표 {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "없음: 전문가 프로필의 설정을 그대로 사용합니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "없음: 이 인코더에는 콘텐츠 유형별 설정이 없습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "콘텐츠 유형을 감지했습니다. 이 유형에 대해 바뀐 설정은 없습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "없음: 이 프로필은 콘텐츠 유형에 따라 설정을 고르지 않습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "없음: 영상은 그대로 복사됩니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "없음: 타이틀의 콘텐츠 유형을 알 수 없습니다",
+  "transcoding.record.tuningSkipped": "{{setting}} 제외됨: {{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "실행기의 ffmpeg가 Scryer 빌드가 아닙니다",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "실행기가 이 설정을 읽지 않습니다",
+  "transcoding.record.tuningSetting.x265Tune": "x265 튜닝(tune)",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 variance boost 강도",
+  "transcoding.record.argumentsCutByWorker":
+    "워커가 보고 한도에 맞추려고 이 명령을 줄였습니다.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer는 전체 명령을 실행했습니다. 이 기록은 한도에 맞추려고 줄여서 보관합니다.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer가 실행한 그대로",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "워커가 실행한 인수를 아직 보고하지 않았습니다",
+  "transcoding.record.notReportedYet": "아직 보고되지 않음",
+  "transcoding.record.origin.NOT_REPORTED":
+    "워커가 이 실행의 인수를 보고하지 않았습니다",
+  "transcoding.record.notReported": "보고되지 않음",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "워커가 실행한 그대로",
+  "transcoding.record.commandLine": "명령줄",
+  "transcoding.record.noArguments": "아직 기록된 인수가 없습니다.",
+  "transcoding.record.refused": "Scryer가 인수를 만들지 못했습니다({{code}}).",
+  "transcoding.record.executor": "실행 위치",
+  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer의 ffmpeg",
+  "transcoding.record.executor.SSH_HOST": "SSH 호스트",
+  "transcoding.record.executor.REMOTE_WORKER": "원격 워커",
+  "transcoding.record.encoderLibrary": "인코더 라이브러리",
+  "transcoding.record.ffmpegVersion": "ffmpeg 버전",
+  "transcoding.record.ffmpegRelease": "ffmpeg 릴리스",
+  "transcoding.record.distribution": "ffmpeg 빌드",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "Scryer가 관리하는 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "scryer-ffmpeg 릴리스",
+  "transcoding.record.forkLevel": "포크 수준",
+  "transcoding.field.audioAction": "오디오 트랙",
+  "transcoding.field.bitDepth": "비트 심도",
+  "transcoding.field.bitratePerChannel": "채널당 비트레이트",
+  "transcoding.field.channels": "채널",
+  "transcoding.field.effort": "처리 강도",
+  "transcoding.field.encoder": "인코더",
+  "transcoding.field.ffmpegAudio": "ffmpeg 오디오 설정",
+  "transcoding.field.ffmpegVideo": "ffmpeg 비디오 설정",
+  "transcoding.field.format": "형식",
+  "transcoding.field.hardware": "하드웨어",
+  "transcoding.field.byContent": "콘텐츠 유형에 따라 인코더 설정 선택",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "언어",
+  "transcoding.field.level": "수준",
+  "transcoding.field.lossless": "무손실 오디오",
+  "transcoding.field.quality": "품질",
+  "transcoding.field.qualityScale": "품질(1~10)",
+  "transcoding.field.rav1e": "rav1e 설정",
+  "transcoding.field.resolution": "해상도",
+  "transcoding.help.effort":
+    "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
+  "transcoding.help.byContent":
+    "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
+  "transcoding.help.expertBlank":
+    "필드를 비워 두면 인코더 기본값을 사용합니다.",
+  "transcoding.help.qualityScale":
+    "10이 가장 높은 품질이며 파일도 가장 큽니다.",
+  "transcoding.help.resolution":
+    "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
+  "transcoding.help.simpleVideo":
+    "‘간단’에서는 HDR이 자동으로 처리되며 Scryer가 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+  "transcoding.encoder.REMOTE_WORKER": "원격 워커",
+  "transcoding.encoder.IN_SCRYER": "Scryer 내부",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "다른 컴퓨터에서 실행하는 워커가 ffmpeg로 인코딩하며, 하드웨어 인코더가 있으면 사용합니다.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer가 실행 중인 컴퓨터에서 직접 AV1로 인코딩합니다.",
+  "transcoding.level.SIMPLE": "간단",
+  "transcoding.level.INTERMEDIATE": "중급",
+  "transcoding.level.EXPERT": "전문가",
+  "transcoding.levelHelp.SIMPLE":
+    "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도, 하드웨어를 고릅니다.",
+  "transcoding.levelHelp.EXPERT":
+    "중급의 모든 항목에 인코더 고유 설정이 더해집니다.",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.resolution.SAME_AS_SOURCE": "원본과 동일",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "고품질",
+  "transcoding.qualityPreset.BALANCED": "균형",
+  "transcoding.qualityPreset.SMALL_FILE": "작은 파일",
+  "transcoding.hdr.AUTOMATIC": "자동",
+  "transcoding.hdr.TO_SDR": "SDR로 변환",
+  "transcoding.hdr.KEEP": "HDR 유지",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "HDR 유지, Dolby Vision 제거",
+  "transcoding.bitDepth.TEN": "10비트",
+  "transcoding.bitDepth.EIGHT": "8비트",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "원본과 동일",
+  "transcoding.effort.SLOW": "느림(작은 파일)",
+  "transcoding.effort.NORMAL": "보통",
+  "transcoding.effort.FAST": "빠름(큰 파일)",
+  "transcoding.hardware.PREFER_GPU": "GPU 우선",
+  "transcoding.hardware.GPU_ONLY": "GPU만",
+  "transcoding.hardware.CPU_ONLY": "CPU만",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "모든 트랙 변환",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "스테레오 트랙 추가",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "스테레오",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "원본과 동일",
+  "transcoding.audioChannels.SURROUND_51": "5.1 서라운드",
+  "transcoding.lossless.KEEP": "무손실 트랙 유지",
+  "transcoding.lossless.CONVERT": "무손실 트랙 변환",
+  "transcoding.audioLanguages.ALL": "모든 언어",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER": "원어 및 선호 언어",
+  "transcoding.rav1eTune.PSNR": "PSNR",
+  "transcoding.rav1eTune.PSYCHOVISUAL": "심리시각",
+  "transcoding.expert.encoder": "인코더",
+  "transcoding.expert.crf": "CRF(고정 품질)",
+  "transcoding.expert.preset": "프리셋",
+  "transcoding.expert.filmGrain": "필름 그레인",
+  "transcoding.expert.tune": "튜닝",
+  "transcoding.expert.keyframeInterval": "키프레임 간격",
+  "transcoding.expert.pixelFormat": "픽셀 형식",
+  "transcoding.expert.toneMap": "톤 매핑",
+  "transcoding.expert.scaler": "스케일러",
+  "transcoding.expert.encoderParams": "인코더 매개변수",
+  "transcoding.expert.extraArgs": "추가 ffmpeg 인수",
+  "transcoding.expert.maxBitrateKbps": "최대 비트레이트(kbps)",
+  "transcoding.expert.bufferKbits": "레이트 버퍼(kbit)",
+  "transcoding.expert.deinterlace": "디인터레이스",
+  "transcoding.expert.bitrateKbps": "비트레이트(kbps)",
+  "transcoding.expert.vbr": "VBR 모드",
+  "transcoding.expert.frameDuration": "프레임 길이",
+  "transcoding.expert.application": "애플리케이션",
+  "transcoding.expert.downmix": "다운믹스",
+  "transcoding.expert.loudness": "라우드니스",
+  "transcoding.expert.trackRule": "트랙 규칙",
+  "transcoding.expert.speed": "속도",
+  "transcoding.expert.quantizer": "양자화 값",
+  "transcoding.expert.tiles": "타일",
+  "transcoding.expert.minKeyframeInterval": "최소 키프레임 간격",
+  "transcoding.expert.maxKeyframeInterval": "최대 키프레임 간격",
+  "transcoding.expert.lowLatency": "저지연",
+  "transcoding.expert.encoderDefault": "인코더 기본값",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "해당 오디오 비트레이트는 제공되지 않습니다.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "이 전문가 설정은 다른 인코더용입니다.",
+  "transcoding.refusal.expertValueInvalid":
+    "{{field}}의 값이 허용되지 않습니다.",
+  "transcoding.refusal.formatNotOffered":
+    "해당 형식은 이 인코더에서 제공되지 않습니다.",
+  "transcoding.refusal.hardwareNotOffered":
+    "해당 하드웨어 선택은 이 인코더에서 제공되지 않습니다.",
+  "transcoding.refusal.nameRequired": "이름을 입력하세요.",
+  "transcoding.refusal.nameTooLong": "이름이 너무 깁니다.",
+  "transcoding.refusal.nothingToConvert":
+    "비디오나 오디오를 켜세요. 프로필은 무언가를 변환해야 합니다.",
+  "transcoding.refusal.profileInUse":
+    "품질 프로필이 이 트랜스코딩 프로필을 사용 중입니다. 먼저 그 선택을 해제하세요.",
+  "transcoding.refusal.profileNameTaken":
+    "이 이름의 트랜스코딩 프로필이 이미 있습니다.",
+  "transcoding.refusal.profileNotFound":
+    "이 트랜스코딩 프로필은 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.qualityOutOfRange": "품질은 1~10이어야 합니다.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "이 품질 프로필은 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "트랜스코딩 프로필을 고르기 전에 이 품질 프로필을 저장하세요.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "레이트 버퍼에는 최대 비트레이트가 필요합니다.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "이 인코더는 이 최대 비트레이트를 지킬 수 없습니다. x265, libaom-av1, NVENC는 버퍼와 함께, SVT-AV1은 버퍼 없이만 지킵니다.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "이 컴퓨터는 트랜스코딩하기에 너무 작습니다. 다른 컴퓨터에서 실행되는 인코더를 선택하세요.",
+  "transcoding.refusal.originalNotChosen":
+    "원본 파일을 유지할지 삭제할지 선택하세요.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}}은(는) 이 수준에서 사용할 수 없습니다.",
+  "transcoding.refusal.settingRequired": "{{field}}은(는) 필수입니다.",
+  "transcoding.refusal.tooManyWindows":
+    "일정에는 시간대를 최대 {{max}}개까지 둘 수 있습니다.",
+  "transcoding.refusal.unnamedSetting": "어떤 설정",
+  "transcoding.refusal.windowTimeInvalid":
+    "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
+  "transcoding.refusal.windowWithoutDays":
+    "시간대 {{window}}에 선택된 요일이 없습니다.",
+  "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
+  "transcoding.refusal.workerLimitReached":
+    "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
+  "transcoding.refusal.workerNameTaken": "이 이름의 워커가 이미 있습니다.",
+  "transcoding.refusal.workerNotFound": "이 워커는 더 이상 존재하지 않습니다.",
+  "transcoding.health.scratchNotWritable":
+    "작업 폴더가 쓰기 테스트에 실패했습니다.",
+  "transcoding.health.scratchBelowFloor":
+    "작업 폴더의 여유 공간이 워커에 필요한 양보다 적습니다.",
+  "transcoding.health.ffmpegMissing": "ffmpeg를 찾을 수 없습니다.",
+  "transcoding.health.noUsableEncoder":
+    "워커의 ffmpeg에 Scryer가 사용할 수 있는 인코더가 없습니다.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "워커가 하드웨어만 쓰도록 설정되어 있지만 테스트를 통과한 하드웨어 인코더가 없습니다.",
+  "transcoding.health.clockSkew":
+    "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
+  "transcoding.health.sourceGuardUnavailable":
+    "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
+  "transcoding.health.ffmpegTooOld":
+    "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. Scryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
+  "transcoding.workers.title": "워커",
+  "transcoding.workers.help":
+    "워커는 Scryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
+  "transcoding.workers.empty": "등록된 워커가 없습니다.",
+  "transcoding.workers.register": "워커 등록",
+  "transcoding.workers.registerHelp":
+    "워커 이름을 정하세요. 그러면 Scryer가 연결용 토큰을 한 번만 보여 줍니다.",
+  "transcoding.workers.tokenTitle": "{{name}}의 토큰",
+  "transcoding.workers.tokenHelp":
+    "이 토큰을 워커에 전달해 연결하세요. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+  "transcoding.workers.enrolmentHelp":
+    "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+  "transcoding.workers.linkNotListening":
+    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+  "transcoding.workers.connected": "연결됨",
+  "transcoding.workers.disconnected": "연결 안 됨",
+  "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
+  "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
+  "transcoding.workers.busy": "인코딩 중",
+  "transcoding.workers.idle": "대기 중",
+  "transcoding.workers.takesNoJobs": "작업을 받지 않음",
+  "transcoding.workers.rename": "이름 바꾸기",
+  "transcoding.workers.revoke": "해지",
+  "transcoding.workers.revokeTitle": "{{name}}을(를) 해지할까요?",
+  "transcoding.workers.revokeHelp":
+    "워커는 더 이상 연결할 수 없습니다. 제거할 때까지 이 목록에 남습니다.",
+  "transcoding.workers.removeTitle": "{{name}}을(를) 제거할까요?",
+  "transcoding.workers.removeHelp":
+    "워커가 이 목록에서 사라지며 더 이상 연결할 수 없습니다.",
+  "transcoding.workers.runtime": "실행 방식",
+  "transcoding.workers.runtime.CONTAINER": "컨테이너",
+  "transcoding.workers.runtime.NATIVE": "네이티브",
+  "transcoding.workers.runtime.UNKNOWN": "알 수 없음",
+  "transcoding.workers.status.REVOKED": "해지됨",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "연결 대기 중",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "토큰 만료됨",
+  "transcoding.workers.status.NEVER_CONNECTED": "연결됨, 아직 응답 없음",
+  "transcoding.workers.status.SEEN": "응답함",
+  "transcoding.workers.system": "시스템",
+  "transcoding.workers.cpu": "CPU",
+  "transcoding.workers.cpuWithThreads": "{{model}} ({{threads}}스레드)",
+  "transcoding.workers.memory": "메모리",
+  "transcoding.workers.scratch": "작업 공간",
+  "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegFound": "찾음",
+  "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
+  "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
+  "transcoding.workers.ffmpegSource.BUNDLED": "워커에 포함됨",
+  "transcoding.workers.ffmpegSource.OPERATOR": "워커 설정에서 지정됨",
+  "transcoding.workers.ffmpegSource.PATH": "시스템 경로에서 찾음",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 빌드",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "출처 알 수 없음",
+  "transcoding.workers.encoders": "인코더",
+  "transcoding.workers.hardwareEncoders": "하드웨어 인코더",
+  "transcoding.workers.standing.current": "최신",
+  "transcoding.workers.standing.behind": "업데이트 가능: {{version}}",
+  "transcoding.workers.standing.behindUnknown": "업데이트 가능",
+  "transcoding.workers.standing.refused":
+    "너무 오래되어 연결할 수 없습니다. 업데이트하세요",
+  "transcoding.workers.standing.tooNew":
+    "이 Scryer에는 너무 최신입니다. Scryer를 업데이트하세요",
+  "transcoding.workers.standing.latestUnknown": "최신 버전 알 수 없음",
+  "transcoding.refusal.tooManyParkedJobs":
+    "작업을 받지 않음: 이 워커가 보류된 작업을 너무 많이 가지고 있습니다. 다시 작업을 받으려면 해제하세요.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "작업을 받지 않음: 이 워커가 서로 다른 작업에서 패스를 연속으로 여러 번 실패했습니다. 다음 체크인 후 다시 작업을 받습니다.",
+  "transcoding.refusal.subtitleUnsupported":
+    "이 파일에는 트랜스코딩으로 옮길 수 없는 자막 트랙이 있습니다: TTML, 텔레텍스트 또는 Scryer가 알지 못하는 형식입니다.",
+  "transcoding.notice.losesHdr10Plus":
+    "인코딩 시 소스의 HDR10+ 동적 메타데이터가 빠지고 HDR10만 남습니다.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "인코딩 시 소스 영상에 들어 있는 폐쇄 자막({{standards}})이 빠집니다.",
+  "transcoding.notice.coverNotCarried":
+    "소스의 커버 이미지는 출력에 포함되지 않습니다.",
+  "transcoding.notice.interlacedSource":
+    "소스 영상은 인터레이스({{fieldOrder}})입니다. 인코딩 시 디인터레이스하지 않습니다.",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 소스에 색 정보 일부({{missing}})가 빠져 있습니다. 인코딩 시 소스가 밝힌 내용만 기록합니다.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "이 소스에서는 인코더 {{encoder}}에 HDR 마스터링 정보나 밝기 수준 메타데이터가 전달되지 않습니다.",
+  "transcoding.refusal.parkedJobNotFound":
+    "워커에 더 이상 이 보류된 작업이 없습니다.",
+  "transcoding.workers.parkedBadge": "보류된 작업: {{count}}",
+  "transcoding.workers.parkedJobs": "보류된 작업",
+  "transcoding.workers.parkedTitle": "{{name}}의 보류된 작업",
+  "transcoding.workers.parkedHelp":
+    "워커가 같은 방식으로 계속 실패해서 이 작업들을 보류했습니다. 작업을 해제하면 다시 처리할 수 있습니다.",
+  "transcoding.workers.parkedEmpty": "이 워커에 보류된 작업이 없습니다.",
+  "transcoding.workers.parkedJob": "작업",
+  "transcoding.workers.parkedJobGone": "더 이상 존재하지 않는 작업",
+  "transcoding.workers.parkedRun": "실행",
+  "transcoding.workers.parkedReason": "이유",
+  "transcoding.workers.parkedStrikes": "연속 실패 횟수",
+  "transcoding.workers.parkedAt": "보류 시각",
+  "transcoding.workers.parkedRelease": "해제",
+  "transcoding.workers.parkedReleaseTitle": "이 작업을 해제할까요?",
+  "transcoding.workers.parkedReleaseHelp":
+    "이 작업은 더 이상 {{name}}의 보류 작업으로 세지 않으며, 워커가 다시 처리할 수 있습니다.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "워커가 이 작업에서 반복해서 패닉했습니다.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "워커가 이 작업에서 반복해서 비정상 종료했습니다.",
+  "transcoding.workers.parkedReason.unknown":
+    "이 Scryer가 알지 못하는 이유입니다.",
+  "transcoding.workers.capabilities": "기능",
+  "transcoding.capabilities.title": "{{name}}의 기능",
+  "transcoding.capabilities.help":
+    "이 워커의 ffmpeg와 하드웨어가 마지막 체크인에서 보고한 내용입니다.",
+  "transcoding.capabilities.none": "이 워커는 아직 기능을 보고하지 않았습니다.",
+  "transcoding.capabilities.unavailable":
+    "워커가 다음 ffmpeg 목록을 읽지 못했습니다: {{listings}}",
+  "transcoding.capabilities.build": "ffmpeg 빌드",
+  "transcoding.capabilities.licence": "라이선스",
+  "transcoding.capabilities.compiler": "컴파일러",
+  "transcoding.capabilities.libraries": "라이브러리",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "빌드 {{built}}, 실행 {{linked}}",
+  "transcoding.capabilities.configuration": "configure 플래그 ({{count}})",
+  "transcoding.capabilities.videoEncoders": "비디오 인코더",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "이 ffmpeg에는 Scryer가 사용하는 비디오 인코더가 없습니다.",
+  "transcoding.capabilities.hardware": "하드웨어",
+  "transcoding.capabilities.software": "소프트웨어",
+  "transcoding.capabilities.bitDepths": "비트 심도",
+  "transcoding.capabilities.pixelFormats": "픽셀 형식",
+  "transcoding.capabilities.profiles": "프로필",
+  "transcoding.capabilities.hardwareDevices": "장치 유형",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "GPU를 찾지 못했습니다.",
+  "transcoding.capabilities.driver": "드라이버",
+  "transcoding.capabilities.families": "제품군",
+  "transcoding.capabilities.encodersPassed": "통과한 인코더",
+  "transcoding.capabilities.decodersPassed": "통과한 디코더",
+  "transcoding.capabilities.probes": "하드웨어 테스트",
+  "transcoding.capabilities.probesEmpty": "실행된 하드웨어 테스트가 없습니다.",
+  "transcoding.capabilities.probePassed": "통과",
+  "transcoding.capabilities.probeFailed": "실패",
+  "transcoding.capabilities.probeKind.ENCODE": "인코딩",
+  "transcoding.capabilities.probeKind.DECODE": "디코딩",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "장치를 찾지 못함",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg를 시작하지 못함",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg가 오류로 종료됨",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "시간 초과",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT":
+    "ffmpeg가 아무것도 만들지 않음",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "알 수 없는 이유",
+  "transcoding.capabilities.hwaccels": "하드웨어 디코딩 방식",
+  "transcoding.capabilities.listings": "ffmpeg 목록",
+  "transcoding.capabilities.decoders": "디코더 ({{count}})",
+  "transcoding.capabilities.encoders": "인코더 ({{count}})",
+  "transcoding.capabilities.demuxers": "디먹서 ({{count}})",
+  "transcoding.capabilities.muxers": "먹서 ({{count}})",
+  "transcoding.capabilities.filters": "필터 ({{count}})",
+  "transcoding.capabilities.bitstreamFilters": "비트스트림 필터 ({{count}})",
+  "transcoding.capabilities.inputProtocols": "입력 프로토콜 ({{count}})",
+  "transcoding.capabilities.outputProtocols": "출력 프로토콜 ({{count}})",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 이상",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 이상",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 이상",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 이상",
+  "transcoding.capabilities.licence.NONFREE": "비자유: 재배포할 수 없음",
+  "transcoding.capabilities.listing.DECODERS": "디코더",
+  "transcoding.capabilities.listing.ENCODERS": "인코더",
+  "transcoding.capabilities.listing.ENCODER_HELP": "인코더 세부 정보",
+  "transcoding.capabilities.listing.HWACCELS": "하드웨어 디코딩 방식",
+  "transcoding.capabilities.listing.DEMUXERS": "디먹서",
+  "transcoding.capabilities.listing.MUXERS": "먹서",
+  "transcoding.capabilities.listing.FILTERS": "필터",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "비트스트림 필터",
+  "transcoding.capabilities.listing.PROTOCOLS": "프로토콜",
+  "transcoding.capabilities.listing.BUILD_CONF": "빌드 구성",
+  "transcoding.capabilities.listing.UNKNOWN": "알 수 없는 목록",
+  "transcoding.capabilities.vendor.virtio": "가상 GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "이 프록시를 통해 SSH 트랜스코드 호스트에 연결합니다.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "이 프록시를 통해 활성화된 SSH 트랜스코드 호스트에 연결합니다.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 다른 프록시를 선택하거나 호스트를 제거하세요.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "활성화된 SSH 트랜스코드 호스트 {{name}}은(는) 이 프록시를 통해 연결됩니다. 먼저 호스트를 끄거나 다른 프록시를 선택하세요.",
+  "transcoding.refusal.mappingTooMany":
+    "워커나 SSH 호스트에는 저장소 매핑을 최대 {{max}}개까지 둘 수 있습니다.",
+  "transcoding.refusal.mappingPathRequired":
+    "매핑 {{row}}, {{side}}: 경로를 입력하세요.",
+  "transcoding.refusal.mappingPathTooLong":
+    "매핑 {{row}}, {{side}}: 경로가 {{max}}자를 넘습니다.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "매핑 {{row}}, {{side}}: 드라이브나 공유의 루트부터 시작하는 전체 경로를 입력하세요.",
+  "transcoding.refusal.mappingPathInvalid":
+    "매핑 {{row}}, {{side}}: 이 경로는 매핑할 수 없습니다.",
+  "transcoding.refusal.mappingDuplicate":
+    "매핑 {{row}}이(가) 다른 매핑이 이미 매핑한 Scryer 경로를 매핑합니다.",
+  "transcoding.refusal.sshHostNameTaken":
+    "이 이름의 SSH 호스트가 이미 있습니다.",
+  "transcoding.refusal.sshHostNotFound":
+    "이 SSH 호스트는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.sshHostLimitReached":
+    "SSH 호스트는 최대 {{max}}개까지 추가할 수 있습니다.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "이 호스트에 연결할 SSH 터널 프록시를 선택하세요.",
+  "transcoding.refusal.sshHostProxyNotFound":
+    "해당 프록시는 더 이상 존재하지 않습니다.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 호스트는 SSH 터널 프록시를 통해 연결합니다. 프록시를 선택하세요.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "이 호스트를 켜기 전에 프록시를 켜세요.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "ffmpeg 같은 프로그램 이름이나 최대 {{max}}자의 전체 경로를 입력하세요.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "인코딩 출력을 저장할 호스트의 폴더를 입력하세요.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "작업 폴더는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "이 호스트의 프록시에 Scryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "호스트의 SSH 키가 프록시에 고정된 키와 일치하지 않습니다.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer가 호스트에 연결하지 못했습니다.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
+  "transcoding.refusal.sshHostExecRefused":
+    "호스트가 명령 실행을 거부했습니다.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "호스트가 포트 전달을 거부했습니다.",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "포트 전달이 제시간에 열리지 않았습니다.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "명령이 끝나기 전에 호스트가 닫았습니다.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "호스트와의 연결이 끊어졌습니다.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "설정된 경로에서 ffmpeg를 찾을 수 없습니다.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg 경로는 있지만 실행할 수 없습니다.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg가 종료 상태 {{status}}(으)로 끝났습니다.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg가 신호 {{signal}}(으)로 중지되었습니다.",
+  "transcoding.refusal.sshHostFfmpegNoVersion":
+    "ffmpeg가 버전을 알리지 않았습니다.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "테스트 명령이 {{max}}바이트를 넘게 출력했습니다.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "테스트가 {{seconds}}초 안에 끝나지 않았습니다.",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "호스트에 작업 폴더가 없습니다.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer가 호스트의 작업 폴더에 쓸 수 없습니다.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "작업 폴더에는 %나 제어 문자를 넣을 수 없습니다.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer가 호스트의 작업 폴더에 파일을 만들 수 있는지 확인하지 못했습니다.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "호스트의 ffmpeg가 트랜스코딩에 쓰기에는 너무 오래되었거나 릴리스를 읽을 수 없습니다.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "호스트의 로그인 셸이 테스트 명령을 깔끔하게 실행하지 못했습니다. 시작 파일이 아무것도 출력하지 않는 POSIX 셸이어야 합니다.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH 트랜스코딩은 Linux 및 기타 POSIX 호스트만 지원합니다. Windows 호스트는 아직 지원하지 않습니다.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "호스트의 ffmpeg가 돌려보낸 출력을 Scryer가 쓰지 못해 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "호스트에서 작업의 실행 폴더를 열 수 없습니다.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "실행의 ffmpeg를 호스트 작업 폴더에 기록하지 못해 실행이 시작되기 전에 중지했습니다.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "호스트의 명령이 제시간에 끝나지 않았습니다.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "호스트의 명령이 Scryer가 읽을 수 없는 응답을 돌려주었습니다.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "이전 실행이 기록한 ID로 아직 프로세스가 실행 중이며, Scryer는 그것이 그 실행의 ffmpeg인지 확인할 수 없습니다. 그대로 두었으며, 끝날 때까지 이 호스트에서 실행을 시작하지 않습니다.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "이전 실행의 ffmpeg가 호스트에서 아직 실행 중이며 중지 요청에 따르지 않았습니다.",
+  "transcoding.refusal.sshHostScratchLow":
+    "호스트 작업 폴더의 여유 공간이 실행에 필요한 양보다 적습니다. 공간이 확보될 때까지 작업이 대기합니다.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "실행 중 호스트 작업 폴더의 공간이 부족해져 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostRunStalled":
+    "호스트의 ffmpeg가 너무 오랫동안 진행되지 않아 실행을 중지했습니다.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "호스트가 SSH 연결을 통해 소스를 읽지 못했습니다.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "호스트의 매핑된 소스가 Scryer가 가진 파일과 달라 SSH 연결을 통해 소스를 읽었습니다.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "호스트에서 매핑된 소스를 읽을 수 없어 SSH 연결을 통해 소스를 읽었습니다.",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "이 결과는 준비 상태 확인이 생기기 전에 저장되었습니다. 호스트를 다시 테스트하세요.",
+  "transcoding.mappings.open": "저장소 매핑",
+  "transcoding.mappings.title": "{{name}}의 저장소 매핑",
+  "transcoding.mappings.help":
+    "이 컴퓨터에 Scryer의 미디어 저장소가 마운트되어 있다면, Scryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
+  "transcoding.mappings.checkHelp":
+    "매핑된 파일을 사용하기 전에 컴퓨터가 Scryer에 있는 것과 같은 파일인지 확인합니다. 다르거나 읽을 수 없으면 파일을 연결을 통해 보냅니다.",
+  "transcoding.mappings.empty":
+    "저장소 매핑이 없습니다. 파일은 연결을 통해 보냅니다.",
+  "transcoding.mappings.add": "매핑 추가",
+  "transcoding.mappings.removeRow": "매핑 {{row}} 제거",
+  "transcoding.mappings.scryerPath": "Scryer의 경로",
+  "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
+  "transcoding.mappings.path": "경로",
+  "transcoding.threads.open": "CPU 스레드",
+  "transcoding.threads.openCount": "CPU 스레드: {{count}}",
+  "transcoding.threads.title": "{{name}}의 CPU 스레드",
+  "transcoding.threads.help":
+    "이 컴퓨터가 인코딩의 디코딩, 필터, 소프트웨어 인코딩에 쓰는 CPU 스레드 수입니다. SVT-AV1은 병렬성을 스레드가 아닌 단계로 설정하므로, SVT-AV1에서는 이 수가 대략적입니다.",
+  "transcoding.threads.olderWorker":
+    "이 설정을 읽지 못하는 오래된 워커는 이 설정 없이 인코딩합니다.",
+  "transcoding.threads.automatic":
+    "자동: 인코딩의 각 부분이 이 컴퓨터에 맞게 정합니다",
+  "transcoding.threads.count": "스레드 수 지정",
+  "transcoding.threads.countLabel": "스레드",
+  "transcoding.refusal.threadsOutOfBounds":
+    "스레드 수를 1에서 {{max}} 사이로 입력하세요.",
+  "transcoding.refusal.threadsCountMismatch":
+    "자동을 선택하거나 스레드 수를 정수로 입력하세요.",
+  "transcoding.sshHosts.title": "SSH 호스트",
+  "transcoding.sshHosts.help":
+    "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
+  "transcoding.sshHosts.add": "SSH 호스트 추가",
+  "transcoding.sshHosts.edit": "SSH 호스트 편집",
+  "transcoding.sshHosts.empty": "추가된 SSH 호스트가 없습니다.",
+  "transcoding.sshHosts.noProxies":
+    "SSH 호스트는 SSH 터널 프록시를 통해 연결하는데, 아직 설정된 프록시가 없습니다.",
+  "transcoding.sshHosts.openProxies": "프록시 설정",
+  "transcoding.sshHosts.enabledFor": "{{name}} 사용",
+  "transcoding.sshHosts.through": "{{proxy}} 경유",
+  "transcoding.sshHosts.proxyMissing": "더 이상 존재하지 않는 프록시",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "이 호스트가 사용하던 프록시가 더 이상 존재하지 않습니다. 호스트를 편집해 다른 프록시를 선택하세요.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "이 호스트의 프록시가 꺼져 있어 호스트를 사용하지 않습니다.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer는 프록시의 사용자, 키, 고정된 호스트 키로 연결합니다.",
+  "transcoding.sshHosts.proxy": "SSH 터널 프록시",
+  "transcoding.sshHosts.proxyPlaceholder": "프록시 선택",
+  "transcoding.sshHosts.proxyOffOption": "{{name}} (꺼짐)",
+  "transcoding.sshHosts.proxyHelp": "SSH 터널 프록시만 표시됩니다.",
+  "transcoding.sshHosts.ffmpegPath": "ffmpeg 경로",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "호스트 PATH에 있는 프로그램 이름 또는 전체 경로입니다. ffmpeg를 쓰려면 비워 두세요.",
+  "transcoding.sshHosts.scratchDir": "작업 폴더",
+  "transcoding.sshHosts.scratchDirHelp":
+    "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
+  "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
+  "transcoding.sshHosts.removeHelp":
+    "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
+  "transcoding.sshHosts.test": "테스트",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
+  "transcoding.sshHosts.neverTested": "아직 테스트하지 않았습니다.",
+  "transcoding.sshHosts.forwardUnavailable":
+    "루프백 주소({{address}})에서 포워딩을 열 수 없으므로 소스가 이 호스트에 매핑된 작업만 실행합니다. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "SSH 서버가 포워딩을 거부했습니다. AllowTcpForwarding이 이 사용자에게 원격 포워딩을 허용하는지 확인하세요.",
+  "transcoding.sshHosts.lastTestPassed":
+    "마지막 테스트 통과 {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "마지막 테스트 실패 {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked": "작업 폴더를 확인할 수 없었습니다.",
+  "transcoding.sshHosts.readiness.title": "준비 상태 확인",
+  "transcoding.sshHosts.readiness.notChecked": "확인 안 됨",
+  "transcoding.sshHosts.readiness.connection": "연결",
+  "transcoding.sshHosts.readiness.connected": "연결됨",
+  "transcoding.sshHosts.readiness.notConnected": "연결 안 됨",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "찾을 수 없음",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "목록에 있는 비디오 인코더: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "목록에 비디오 인코더가 없습니다.",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "읽지 못한 목록: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "작업 폴더 여유 공간",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "여유 {{free}}, 하한 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "여유 {{free}}, 하한 {{floor}} 미만",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "읽을 수 없음",
 };
 
 export default ko;

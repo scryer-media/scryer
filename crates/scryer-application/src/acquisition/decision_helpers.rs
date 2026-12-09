@@ -173,6 +173,7 @@ pub(crate) struct CutoffFileFacts<'a> {
     resolution: Option<&'a str>,
     created_at: &'a str,
     primary: bool,
+    profile_slot: &'a scryer_domain::ProfileSlot,
 }
 
 /// The cutoff gate reads the same facts from full records and compact rows.
@@ -180,15 +181,27 @@ pub(crate) trait CutoffFile {
     fn cutoff_facts(&self) -> CutoffFileFacts<'_>;
 }
 
+impl<T: CutoffFile> CutoffFile for &T {
+    fn cutoff_facts(&self) -> CutoffFileFacts<'_> {
+        (*self).cutoff_facts()
+    }
+}
+
 impl CutoffFile for TitleMediaFile {
     fn cutoff_facts(&self) -> CutoffFileFacts<'_> {
+        // A file produced from another meets or misses its cutoff by its source.
+        let (quality_label, resolution) = match self.source.as_deref() {
+            Some(source) => (&source.quality_label, &source.resolution),
+            None => (&self.quality_label, &self.resolution),
+        };
         CutoffFileFacts {
             episode_id: self.episode_id.as_deref(),
             series_movie_link_ids: &self.series_movie_link_ids,
-            quality_label: self.quality_label.as_deref(),
-            resolution: self.resolution.as_deref(),
+            quality_label: quality_label.as_deref(),
+            resolution: resolution.as_deref(),
             created_at: &self.created_at,
             primary: self.role.is_primary(),
+            profile_slot: &self.profile_slot,
         }
     }
 }
@@ -202,6 +215,7 @@ impl CutoffFile for crate::MediaFileCutoffSummary {
             resolution: self.resolution.as_deref(),
             created_at: &self.created_at,
             primary: true,
+            profile_slot: &self.profile_slot,
         }
     }
 }
@@ -274,6 +288,200 @@ impl AppUseCase {
         .await
     }
 
+    /// The quality profile of one of the title's keys: main resolves as
+    /// [`Self::resolve_quality_profile_for_title_with_category`] always has,
+    /// an added key to the profile the title's library or its own choice
+    /// fills it with. A key the title no longer has is refused, so nothing is
+    /// judged against a profile it does not keep files under.
+    pub(crate) async fn resolve_quality_profile_for_title_in_slot(
+        &self,
+        title: &Title,
+        category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<QualityProfile> {
+        self.resolve_quality_profile_for_title_in_slot_with_reads(
+            title,
+            category_hint,
+            profile_slot,
+            None,
+        )
+        .await
+    }
+
+    /// The quality profile a kept file is scored under: the one of the key it
+    /// is kept for, as [`Self::resolve_quality_profile_for_title_in_slot`]
+    /// resolves it. A file kept after its title switched that added quality
+    /// profile off stays scorable: like a library scan's role election, it
+    /// is judged under the built-in default instead of being refused.
+    pub(crate) async fn resolve_quality_profile_for_kept_file(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<QualityProfile> {
+        if profile_slot.is_main() {
+            return self.resolve_quality_profile_for_title(title).await;
+        }
+        let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+        match self
+            .resolve_quality_profile_for_title_in_slot(title, Some(category), profile_slot)
+            .await
+        {
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::error_reasons::profile_slots::UNKNOWN_KEY) =>
+            {
+                Ok(crate::builtin_default_quality_profile())
+            }
+            result => result,
+        }
+    }
+
+    /// [`Self::resolve_quality_profile_for_title_in_slot`] reading the title's
+    /// quality profiles through `reads` when it covers the title, so a walk or
+    /// an RSS visit reads them once per title.
+    pub(crate) async fn resolve_quality_profile_for_title_in_slot_with_reads(
+        &self,
+        title: &Title,
+        category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
+    ) -> AppResult<QualityProfile> {
+        if profile_slot.is_main() {
+            return self
+                .resolve_quality_profile_for_title_with_category(title, category_hint)
+                .await;
+        }
+        let slots = match reads.filter(|reads| reads.covers(&title.id)) {
+            Some(reads) => reads.effective_profile_slots(self).await?,
+            None => std::sync::Arc::new(
+                self.services
+                    .library
+                    .quality_profile_slots
+                    .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+                    .await?
+                    .remove(&title.id)
+                    .unwrap_or_default(),
+            ),
+        };
+        self.added_quality_profile_from_slots(&slots, profile_slot)
+            .await
+    }
+
+    /// The quality profile that fills `profile_slot` among a title's
+    /// effective quality profiles. A key the title no longer has is refused,
+    /// so nothing is judged against a profile it does not keep files under.
+    pub(crate) async fn added_quality_profile_from_slots(
+        &self,
+        slots: &[scryer_domain::EffectiveProfileSlot],
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<QualityProfile> {
+        let profile_id = added_quality_profile_id(slots, profile_slot)?;
+        self.quality_profile_by_catalog_id(&profile_id).await
+    }
+
+    /// Refuse an added key the title does not have (any more), so an
+    /// operator grab is never filed under a profile the title dropped. The
+    /// main key always exists and costs no read.
+    pub(crate) async fn ensure_title_profile_slot_exists(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<()> {
+        if profile_slot.is_main() {
+            return Ok(());
+        }
+        let mut by_title = self
+            .services
+            .library
+            .quality_profile_slots
+            .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+            .await?;
+        let slots = by_title.remove(&title.id).unwrap_or_default();
+        let known = slots.iter().any(|slot| {
+            matches!(
+                slot,
+                scryer_domain::EffectiveProfileSlot::Added { profile_slot: key, .. }
+                    if key == profile_slot
+            )
+        });
+        if known {
+            Ok(())
+        } else {
+            Err(crate::AppError::validation_refused(
+                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                "This title no longer has that added quality profile.",
+            ))
+        }
+    }
+
+    /// One quality profile of the catalog by id, refused with the same code
+    /// as a configured profile that went missing.
+    pub(crate) async fn quality_profile_by_catalog_id(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<QualityProfile> {
+        let catalog = self.load_quality_profiles().await?;
+        quality_profile_in_catalog(&catalog, profile_id)
+    }
+
+    /// [`Self::resolve_upgrade_context_for_scope`] under one of the title's
+    /// keys. `existing_files` are the title's files under every key; only
+    /// those under `profile_slot` decide the cutoff.
+    pub(crate) async fn resolve_upgrade_context_for_scope_in_slot<F: CutoffFile>(
+        &self,
+        title: &Title,
+        category_hint: Option<&str>,
+        existing_files: &[F],
+        scope: &CutoffScope,
+        profile_slot: &scryer_domain::ProfileSlot,
+        reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
+    ) -> AppResult<ResolvedUpgradeContext> {
+        let profile = self
+            .resolve_quality_profile_for_title_in_slot_with_reads(
+                title,
+                category_hint,
+                profile_slot,
+                reads,
+            )
+            .await?;
+        // A file under another quality profile never decides this one's cutoff.
+        let own = existing_files
+            .iter()
+            .filter(|file| file.cutoff_facts().profile_slot == profile_slot)
+            .collect::<Vec<_>>();
+        let analyzed_quality = analyzed_cutoff_quality_for_scope(&own, scope, &profile.criteria);
+        Ok(upgrade_context_for_profile(profile, analyzed_quality))
+    }
+
+    /// [`Self::resolve_upgrade_context_for_title_with_category_and_quality`]
+    /// under one of the title's keys, with no analyzed quality.
+    pub(crate) async fn resolve_upgrade_context_for_title_in_slot(
+        &self,
+        title: &Title,
+        category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    ) -> AppResult<ResolvedUpgradeContext> {
+        if profile_slot.is_main() {
+            return self
+                .resolve_upgrade_context_for_title_with_category_and_quality(
+                    title,
+                    category_hint,
+                    None,
+                )
+                .await;
+        }
+        let profile = self
+            .resolve_quality_profile_for_title_in_slot_with_reads(
+                title,
+                category_hint,
+                profile_slot,
+                Some(reads),
+            )
+            .await?;
+        Ok(upgrade_context_for_profile(profile, None))
+    }
+
     pub(crate) async fn resolve_upgrade_context_for_title_with_category_and_quality(
         &self,
         title: &Title,
@@ -286,25 +494,6 @@ impl AppUseCase {
         let profile = self
             .resolve_quality_profile_for_title_with_category(title, category_hint)
             .await?;
-        Ok(upgrade_context_for_profile(profile, analyzed_quality))
-    }
-
-    /// [`Self::resolve_upgrade_context_for_title_with_category_and_quality`]
-    /// with the scope's cutoff quality taken from `existing_files` under the
-    /// resolved profile's own tier order; see
-    /// [`analyzed_cutoff_quality_for_scope`].
-    pub(crate) async fn resolve_upgrade_context_for_scope<F: CutoffFile>(
-        &self,
-        title: &Title,
-        category_hint: Option<&str>,
-        existing_files: &[F],
-        scope: &CutoffScope,
-    ) -> AppResult<ResolvedUpgradeContext> {
-        let profile = self
-            .resolve_quality_profile_for_title_with_category(title, category_hint)
-            .await?;
-        let analyzed_quality =
-            analyzed_cutoff_quality_for_scope(existing_files, scope, &profile.criteria);
         Ok(upgrade_context_for_profile(profile, analyzed_quality))
     }
 }
@@ -391,6 +580,48 @@ mod tests {
     }
 
     #[test]
+    fn a_file_with_a_source_meets_its_cutoff_by_the_source() {
+        use crate::{MediaFileSourceFacts, MediaFileSourceKind, TitleMediaFile};
+
+        let plain = TitleMediaFile {
+            id: "file-1".into(),
+            quality_label: Some("720p".into()),
+            resolution: Some("720p".into()),
+            ..TitleMediaFile::default()
+        };
+        let facts = plain.cutoff_facts();
+        assert_eq!(
+            (facts.quality_label, facts.resolution),
+            (Some("720p"), Some("720p"))
+        );
+
+        let original = TitleMediaFile {
+            quality_label: Some("2160p".into()),
+            resolution: Some("2160p".into()),
+            ..TitleMediaFile::default()
+        };
+        let encode = TitleMediaFile {
+            source: Some(Box::new(MediaFileSourceFacts::of(
+                &original,
+                MediaFileSourceKind::Transcode,
+            ))),
+            ..plain
+        };
+        let facts = encode.cutoff_facts();
+        assert_eq!(
+            (facts.quality_label, facts.resolution),
+            (Some("2160p"), Some("2160p"))
+        );
+        // The compact row the store reads judges it the same way.
+        let summary = crate::MediaFileCutoffSummary::from(&encode);
+        let row = summary.cutoff_facts();
+        assert_eq!(
+            (row.quality_label, row.resolution),
+            (Some("2160p"), Some("2160p"))
+        );
+    }
+
+    #[test]
     fn upgrade_context_category_prefers_explicit_hint() {
         let title = make_title(MediaFacet::Movie);
         assert_eq!(upgrade_context_category(&title, Some("anime")), "anime");
@@ -401,4 +632,57 @@ mod tests {
         let title = make_title(MediaFacet::Series);
         assert_eq!(upgrade_context_category(&title, Some("  ")), "series");
     }
+}
+
+/// The id of the quality profile that fills `profile_slot` among a title's
+/// effective quality profiles. A key the title no longer has is refused.
+fn added_quality_profile_id(
+    slots: &[scryer_domain::EffectiveProfileSlot],
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> AppResult<String> {
+    slots
+        .iter()
+        .find_map(|slot| match slot {
+            scryer_domain::EffectiveProfileSlot::Added {
+                profile_slot: key,
+                quality_profile_id,
+                ..
+            } if key == profile_slot => Some(quality_profile_id.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            crate::AppError::validation_refused(
+                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                "This title no longer has that added quality profile.",
+            )
+        })
+}
+
+/// One quality profile of a catalog already read, refused with the same code
+/// as a configured profile that went missing.
+fn quality_profile_in_catalog(
+    catalog: &[QualityProfile],
+    profile_id: &str,
+) -> AppResult<QualityProfile> {
+    crate::settings::runtime::quality_profile_by_id(catalog, profile_id)?
+        .cloned()
+        .ok_or_else(|| {
+            crate::AppError::validation_refused(
+                crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG,
+                format!(
+                    "quality profile '{profile_id}' of an added quality profile is missing from the catalog"
+                ),
+            )
+        })
+}
+
+/// [`AppUseCase::added_quality_profile_from_slots`] against a catalog the
+/// caller already read, for a pass that resolves many titles' added quality
+/// profiles at once.
+pub(crate) fn added_quality_profile_in_catalog(
+    slots: &[scryer_domain::EffectiveProfileSlot],
+    profile_slot: &scryer_domain::ProfileSlot,
+    catalog: &[QualityProfile],
+) -> AppResult<QualityProfile> {
+    quality_profile_in_catalog(catalog, &added_quality_profile_id(slots, profile_slot)?)
 }

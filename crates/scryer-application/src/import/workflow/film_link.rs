@@ -54,7 +54,9 @@ pub(crate) fn is_film_file(
     series_movie_link_id: &str,
     file: &TitleMediaFile,
 ) -> bool {
-    if !file.role.is_primary() {
+    // Only the main quality profile's file pairs, follows or is replaced
+    // across titles; an added profile's file stays its own title's.
+    if !file.role.is_primary() || !file.profile_slot.is_main() {
         return false;
     }
     match side {
@@ -106,19 +108,42 @@ pub(crate) async fn following_series_movie_link_ids(
     app: &AppUseCase,
     series_title_id: &str,
 ) -> AppResult<HashSet<String>> {
+    Ok(
+        following_series_movie_link_ids_for_titles(app, &[series_title_id.to_string()])
+            .await?
+            .remove(series_title_id)
+            .unwrap_or_default(),
+    )
+}
+
+/// [`following_series_movie_link_ids`] for many series at once, keyed by
+/// series title id; a series with none is left out. One read of the pairs,
+/// and one of their movie titles only when any pair is linked.
+pub(crate) async fn following_series_movie_link_ids_for_titles(
+    app: &AppUseCase,
+    series_title_ids: &[String],
+) -> AppResult<HashMap<String, HashSet<String>>> {
+    if series_title_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted = series_title_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let records = app
         .services
         .catalog
         .shows
-        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .list_film_file_links_for_titles(series_title_ids)
         .await?
         .into_iter()
         .filter(|record| {
-            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+            wanted.contains(record.series_title_id.as_str())
+                && record.state == FilmFileLinkState::Linked
         })
         .collect::<Vec<_>>();
     if records.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let mut movie_ids = records
         .iter()
@@ -136,11 +161,16 @@ pub(crate) async fn following_series_movie_link_ids(
         .filter(|title| title.monitored)
         .map(|title| title.id)
         .collect::<HashSet<_>>();
-    Ok(records
-        .into_iter()
-        .filter(|record| monitored.contains(&record.movie_title_id))
-        .map(|record| record.series_movie_link_id)
-        .collect())
+    let mut following = HashMap::<String, HashSet<String>>::new();
+    for record in records {
+        if monitored.contains(&record.movie_title_id) {
+            following
+                .entry(record.series_title_id)
+                .or_default()
+                .insert(record.series_movie_link_id);
+        }
+    }
+    Ok(following)
 }
 
 /// Load the series movie and both titles of a pair, without a permission
@@ -411,6 +441,8 @@ pub(crate) fn linked_row_input(
         size_bytes: source.size_bytes,
         announced_size_bytes: source.announced_size_bytes,
         role: source.role,
+        // The other title's main quality profile: its added ones are its own.
+        profile_slot: crate::ProfileSlot::main(),
         // One file under two names: the same length and modification time.
         source_signature_scheme: source.source_signature_scheme.clone(),
         source_signature_value: source.source_signature_value.clone(),
@@ -525,15 +557,23 @@ pub(crate) async fn link_into_other_side(
 
     match target_side {
         FilmSide::Series => {
-            if let Some(episode_id) = linked_episode_id.as_deref()
-                && let Err(error) = app
+            if let Some(episode_id) = linked_episode_id.as_deref() {
+                match app
                     .services
                     .library
                     .media_files
                     .set_media_file_roles_for_episode(&target.id, episode_id, &file_id, &[])
                     .await
-            {
-                tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                {
+                    // The series title's episode now has its primary file;
+                    // the film link event names the other title.
+                    Ok(()) => {
+                        app.request_episode_masters_for_titles(std::slice::from_ref(&target.id))
+                    }
+                    Err(error) => {
+                        tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                    }
+                }
             }
             mark_wanted_completed_for_series_movie_link(app, &target.id, &pair.link.id, true).await;
         }
@@ -927,6 +967,33 @@ async fn follow_inner(
     }
 }
 
+/// Refuses placing `file`, held by `side`, into the other title when that
+/// title's bad files refuse it, the same check a follow makes. Nothing is
+/// retired, so only the file's content is judged.
+async fn refuse_bad_film_file_for_other_side(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    file: &TitleMediaFile,
+    side: FilmSide,
+) -> AppResult<()> {
+    let bad_files =
+        crate::post_download_gate::TitleBadFiles::for_title(&pair.title(side.other()).id);
+    match bad_files
+        .follow_refusal(
+            app,
+            None,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        Some(code) => Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from being linked into it",
+        )),
+        None => Ok(()),
+    }
+}
+
 impl AppUseCase {
     /// Pair a series movie with the movie title of the same film so the two
     /// share one file through a hard link.
@@ -1016,9 +1083,11 @@ impl AppUseCase {
                 }
             }
             (SideFile::One(file), SideFile::None) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Series).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
             }
             (SideFile::None, SideFile::One(file)) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Movie).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
             }
             (SideFile::None, SideFile::None) => {}
@@ -2087,5 +2156,36 @@ impl AppUseCase {
             .shows
             .list_film_file_links_for_titles(title_ids)
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_main_quality_profiles_primary_is_the_film_file() {
+        let movie_side = TitleMediaFile::default();
+        let series_side = TitleMediaFile {
+            series_movie_link_ids: vec!["link-1".to_string()],
+            ..Default::default()
+        };
+        assert!(is_film_file(FilmSide::Movie, "link-1", &movie_side));
+        assert!(is_film_file(FilmSide::Series, "link-1", &series_side));
+
+        let added = scryer_domain::ProfileSlot::new_added();
+        for (side, file) in [
+            (FilmSide::Movie, movie_side),
+            (FilmSide::Series, series_side),
+        ] {
+            let added_file = TitleMediaFile {
+                profile_slot: added.clone(),
+                ..file
+            };
+            assert!(
+                !is_film_file(side, "link-1", &added_file),
+                "an added quality profile's file never pairs across titles"
+            );
+        }
     }
 }

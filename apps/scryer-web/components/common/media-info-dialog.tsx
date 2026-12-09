@@ -120,6 +120,9 @@ export function MediaInfoDialog({
               count: listing.ageDaysAtGrab,
             },
           ),
+    sourceKind: file.source
+      ? t(`transcoding.mediaInfo.kind.${file.source.kind}`)
+      : null,
     yes: t("label.yes"),
     no: t("label.no"),
   };

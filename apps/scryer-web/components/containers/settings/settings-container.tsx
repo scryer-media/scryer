@@ -17,11 +17,13 @@ import {
   Archive,
   Bell,
   Captions,
+  Clapperboard,
   ChevronRight,
   Database,
   Download,
   FolderCog,
   Inbox,
+  Layers,
   Puzzle,
   Rss,
   Server,
@@ -197,6 +199,16 @@ const SettingsSubtitlesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-subtitles-container")
   ).SettingsSubtitlesContainer,
+}));
+const SettingsTranscodingContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-transcoding-container")
+  ).SettingsTranscodingContainer,
+}));
+const SettingsPosterOverlaysContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-poster-overlays-container")
+  ).SettingsPosterOverlaysContainer,
 }));
 const SettingsBackupsContainer = lazy(async () => ({
   default: (
@@ -458,13 +470,30 @@ export const SettingsContainer = memo(function SettingsContainer({
                                     ? t("settings.postProcessing")
                                     : settingsSection === "subtitles"
                                       ? t("settings.subtitles")
-                                      : settingsSection === "delayProfiles"
-                                        ? t("settings.delayProfiles")
-                                        : settingsSection === "titleTags"
-                                          ? t("settings.titleTags")
-                                          : settingsSection === "acquisition"
-                                            ? t("settings.acquisition")
-                                            : t("settings.qualityProfiles");
+                                      : settingsSection === "transcoding"
+                                        ? t("transcoding.title")
+                                        : settingsSection === "posterOverlays"
+                                          ? t("settings.overlays.navTemplates")
+                                          : settingsSection ===
+                                              "posterOverlayCollections"
+                                            ? t(
+                                                "settings.overlays.navCollections",
+                                              )
+                                            : settingsSection ===
+                                                "posterOverlaySync"
+                                              ? t("settings.overlays.navSync")
+                                              : settingsSection ===
+                                                  "delayProfiles"
+                                                ? t("settings.delayProfiles")
+                                                : settingsSection ===
+                                                    "titleTags"
+                                                  ? t("settings.titleTags")
+                                                  : settingsSection ===
+                                                      "acquisition"
+                                                    ? t("settings.acquisition")
+                                                    : t(
+                                                        "settings.qualityProfiles",
+                                                      );
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -523,7 +552,8 @@ export const SettingsContainer = memo(function SettingsContainer({
   const usesAutomationHeader =
     isRulesSection ||
     settingsSection === "subtitles" ||
-    settingsSection === "post-processing";
+    settingsSection === "post-processing" ||
+    settingsSection === "transcoding";
   const usesIntegrationsHeader =
     settingsSection === "downloadClients" ||
     settingsSection === "indexers" ||
@@ -545,6 +575,12 @@ export const SettingsContainer = memo(function SettingsContainer({
         return FolderCog;
       case "subtitles":
         return Captions;
+      case "transcoding":
+        return Clapperboard;
+      case "posterOverlays":
+      case "posterOverlayCollections":
+      case "posterOverlaySync":
+        return Layers;
       case "acquisition":
         return Rss;
       case "indexers":
@@ -812,9 +848,24 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "post-processing" ? (
                     <SettingsPostProcessingContainer />
+                  ) : settingsSection === "transcoding" ? (
+                    <SettingsTranscodingContainer />
                   ) : settingsSection === "subtitles" ? (
                     <SettingsSubtitlesContainer
                       providerCatalogVersion={providerCatalogVersions.SUBTITLE}
+                    />
+                  ) : settingsSection === "posterOverlays" ||
+                    settingsSection === "posterOverlayCollections" ||
+                    settingsSection === "posterOverlaySync" ? (
+                    <SettingsPosterOverlaysContainer
+                      canManageCatalogSettings={canManageCatalogSettings}
+                      pane={
+                        settingsSection === "posterOverlayCollections"
+                          ? "collections"
+                          : settingsSection === "posterOverlaySync"
+                            ? "sync"
+                            : "templates"
+                      }
                     />
                   ) : settingsSection === "delayProfiles" ? (
                     <SettingsDelayProfilesContainer />

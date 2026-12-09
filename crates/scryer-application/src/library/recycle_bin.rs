@@ -131,11 +131,17 @@ pub struct RecycledMediaRowSnapshot {
     /// stored. Manifests written before this was recorded have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_listing_json: Option<String>,
+    /// The quality profile the row was filed under. Main is not written, so
+    /// manifests of main files, and every manifest written before quality
+    /// profiles, read back as main.
+    #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl RecycledMediaRowSnapshot {
     pub fn from_media_file(file: &crate::TitleMediaFile) -> Self {
         Self {
+            profile_slot: file.profile_slot.clone(),
             acquisition_score: file.acquisition_score,
             scoring_log: file.scoring_log.clone(),
             announced_size_bytes: file.announced_size_bytes,
@@ -150,8 +156,14 @@ impl RecycledMediaRowSnapshot {
         }
     }
 
+    /// Whether the snapshot carries no acquisition-time column to put back.
+    /// The quality profile is not one: the restore files the row under it
+    /// before the rescan.
     pub fn is_empty(&self) -> bool {
-        self == &Self::default()
+        self == &Self {
+            profile_slot: self.profile_slot.clone(),
+            ..Self::default()
+        }
     }
 }
 
@@ -1714,8 +1726,7 @@ async fn proven_copy(
     let _ = crate::fs_safety::remove_file_safely_if_exists(destination).await;
     let detail = verified
         .detail
-        .map(|detail| format!(": {detail}"))
-        .unwrap_or_default();
+        .map_or_default(|detail| format!(": {detail}"));
     Err(AppError::Repository(format!(
         "copy verification failed for {} -> {}{detail}",
         source.display(),
@@ -2053,10 +2064,10 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
         })?;
     }
 
-    // A recycled link goes back as a new link with the text it had; the
+    // A recycled link goes back as a new link naming the file it named; the
     // bin's link stays as the rollback source.
-    if let RecycledSource::Link(target) = source {
-        return match place_link(&target, destination).await? {
+    if let RecycledSource::Link(link) = source {
+        return match place_link(&link.text_at(destination), destination).await? {
             LinkPlaced::Placed => Ok(()),
             LinkPlaced::Occupied => Err(occupied()),
         };
@@ -2162,8 +2173,7 @@ async fn proven_replacement(
         let _ = crate::fs_safety::remove_file_safely_if_exists(&staged).await;
         let detail = verified
             .detail
-            .map(|detail| format!(": {detail}"))
-            .unwrap_or_default();
+            .map_or_default(|detail| format!(": {detail}"));
         return Err(AppError::Repository(format!(
             "copy verification failed for {} -> {}{detail}",
             source.display(),
@@ -2214,11 +2224,11 @@ async fn restore_from_recycle_inner(
             })?;
     }
 
-    if let RecycledSource::Link(target) = source {
+    if let RecycledSource::Link(link) = source {
         return restore_recycled_link(
             recycled_path,
             original_path,
-            &target,
+            &link.text_at(original_path),
             overwrite,
             allowed_roots,
         )
@@ -2281,13 +2291,73 @@ enum RecycledSource {
     /// A regular file, with its size when the reading carries it.
     File(Option<u64>),
     /// A recycled link, with the target text it had in the library.
-    Link(PathBuf),
+    Link(RecordedLink),
 }
 
-/// The target text the entry holding `payload` recorded, when that entry
-/// recycled a link and `payload` is where it put it. The manifest is read; the
-/// link and what it names are not.
-async fn recorded_link_target(payload: &Path) -> Option<PathBuf> {
+/// A recycled link as its entry recorded it: the target text it had and the
+/// folder it was in.
+struct RecordedLink {
+    target: PathBuf,
+    original_parent: Option<PathBuf>,
+}
+
+impl RecordedLink {
+    /// The target text a link placed at `destination` needs to name the file
+    /// the recycled link named. An absolute target, or a link going back into
+    /// the folder it came from, keeps its text. A relative target restored
+    /// into another folder is rebased onto that folder, worked out from the
+    /// paths alone; it stays relative when both folders share a root and
+    /// becomes the absolute path it named otherwise.
+    fn text_at(&self, destination: &Path) -> PathBuf {
+        let (Some(original_parent), Some(new_parent)) =
+            (self.original_parent.as_deref(), destination.parent())
+        else {
+            return self.target.clone();
+        };
+        if self.target.is_absolute() || original_parent == new_parent {
+            return self.target.clone();
+        }
+        let named = normalize_path(&original_parent.join(&self.target));
+        relative_path_between(&normalize_path(new_parent), &named).unwrap_or(named)
+    }
+}
+
+/// The relative path from the folder `from` to `to`, both normalized and
+/// absolute; `None` when they do not share a root.
+fn relative_path_between(from: &Path, to: &Path) -> Option<PathBuf> {
+    if !from.is_absolute() || !to.is_absolute() {
+        return None;
+    }
+    let from: Vec<_> = from.components().collect();
+    let to: Vec<_> = to.components().collect();
+    let shared = from
+        .iter()
+        .zip(&to)
+        .take_while(|(left, right)| left == right)
+        .count();
+    let rooted = |component: &std::path::Component<'_>| {
+        matches!(
+            component,
+            std::path::Component::Prefix(_) | std::path::Component::RootDir
+        )
+    };
+    if !from[..shared].iter().any(rooted) {
+        return None;
+    }
+    let mut relative = PathBuf::new();
+    for _ in shared..from.len() {
+        relative.push("..");
+    }
+    for component in &to[shared..] {
+        relative.push(component.as_os_str());
+    }
+    Some(relative)
+}
+
+/// The link the entry holding `payload` recorded, when that entry recycled a
+/// link and `payload` is where it put it. The manifest is read; the link and
+/// what it names are not.
+async fn recorded_link(payload: &Path) -> Option<RecordedLink> {
     let mut entry = payload.parent()?;
     if entry.file_name() == Some(std::ffi::OsStr::new(".scryer-payload")) {
         entry = entry.parent()?;
@@ -2297,7 +2367,11 @@ async fn recorded_link_target(payload: &Path) -> Option<PathBuf> {
     if recorded != payload {
         return None;
     }
-    manifest.link_target_path()
+    let original_path = manifest.original_path_buf();
+    Some(RecordedLink {
+        target: manifest.link_target_path()?,
+        original_parent: original_path.parent().map(Path::to_path_buf),
+    })
 }
 
 async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSource> {
@@ -2313,8 +2387,8 @@ async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSour
         None => return Err(unreadable(recycled_path, reading)),
     }
     if reading.is(EntryKind::Symlink) {
-        if let Some(target) = recorded_link_target(recycled_path).await {
-            return Ok(RecycledSource::Link(target));
+        if let Some(link) = recorded_link(recycled_path).await {
+            return Ok(RecycledSource::Link(link));
         }
         return Err(AppError::validation_refused(
             crate::error_reasons::library::SYMLINK_REFUSED,
@@ -2336,8 +2410,8 @@ async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSour
     Ok(RecycledSource::File(reading.size()))
 }
 
-/// Put a recycled link back as a new link with the target text it had in
-/// the library, then remove the bin's link. Without `overwrite` an occupied
+/// Put a recycled link back as a new link with `target` as its text, then
+/// remove the bin's link. Without `overwrite` an occupied
 /// name gets a `-restored` sibling, as a file's would; with it the new link
 /// is made beside `original_path` and renamed over whatever holds the name.
 /// The file the link names is never looked at.
@@ -3075,8 +3149,7 @@ pub async fn list_entries(
             let entry_id = entry
                 .entry_dir
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
+                .map_or_default(|n| n.to_string_lossy().to_string());
             RecycleEntry {
                 entry_id,
                 manifest: entry.manifest,
@@ -3670,8 +3743,7 @@ async fn copy_entry_tree(
         if !verified.permits_source_removal() || verified.depth.fell_back {
             let detail = verified
                 .detail
-                .map(|detail| format!(": {detail}"))
-                .unwrap_or_default();
+                .map_or_default(|detail| format!(": {detail}"));
             return Err(format!(
                 "verification failed: {} was not proven to match the entry's copy{detail}",
                 target.display()
@@ -3756,6 +3828,7 @@ async fn verify_entry_copy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[cfg(any(unix, windows))]
     #[test]
@@ -4123,6 +4196,33 @@ mod tests {
         let parsed: RecycleManifest = serde_json::from_value(legacy).unwrap();
         assert_eq!(parsed.media_row, None);
         assert_eq!(parsed.schema.as_deref(), Some(RECYCLE_MANIFEST_SCHEMA));
+    }
+
+    #[test]
+    fn recycle_manifest_media_row_keeps_an_added_quality_profile_and_omits_main() {
+        let main = RecycledMediaRowSnapshot {
+            acquisition_score: Some(8),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_value(&main).unwrap();
+        assert!(
+            encoded.get("profile_slot").is_none(),
+            "main is written as before"
+        );
+        let decoded: RecycledMediaRowSnapshot = serde_json::from_value(encoded).unwrap();
+        assert!(decoded.profile_slot.is_main());
+
+        let added = RecycledMediaRowSnapshot {
+            profile_slot: scryer_domain::ProfileSlot::new_added(),
+            ..Default::default()
+        };
+        assert!(
+            added.is_empty(),
+            "a quality profile alone restores no column"
+        );
+        let decoded: RecycledMediaRowSnapshot =
+            serde_json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
+        assert_eq!(decoded, added);
     }
 
     #[test]
@@ -4940,6 +5040,91 @@ mod tests {
             std::fs::read_link(&fixture.link).unwrap(),
             relative,
             "the restored link holds the original text"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_relative_link_restored_into_another_folder_still_names_its_file() {
+        let relative = PathBuf::from("../../mount/synthetic.feature.mkv");
+        let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "library");
+        let result = fixture.recycle().await;
+        let elsewhere = fixture
+            .library
+            .join("Synthetic Feature (2001)")
+            .join("Extras")
+            .join("Synthetic Feature (2001).mkv");
+
+        let restored_to = restore_from_recycle(
+            &result.recycled_path,
+            &elsewhere,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(restored_to, elsewhere);
+        assert_eq!(
+            std::fs::read_link(&elsewhere).unwrap(),
+            PathBuf::from("../../../mount/synthetic.feature.mkv"),
+            "the text is rebased onto the new folder and stays relative"
+        );
+        assert_eq!(
+            std::fs::read(&elsewhere).unwrap(),
+            LinkedLibrary::BYTES,
+            "the restored link names the file the recycled link named"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_exact_restore_of_a_relative_link_into_another_folder_names_its_file() {
+        let relative = PathBuf::from("../../mount/synthetic.feature.mkv");
+        let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "library");
+        let result = fixture.recycle().await;
+        let sibling = fixture
+            .library
+            .join("Synthetic Feature Two (2002)")
+            .join("Synthetic Feature (2001).mkv");
+
+        link_recycled_file_to_exact_destination(
+            &result.recycled_path,
+            &sibling,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            std::fs::read_link(&sibling).unwrap(),
+            relative,
+            "a folder at the same depth needs the same text"
+        );
+        assert_eq!(std::fs::read(&sibling).unwrap(), LinkedLibrary::BYTES);
+
+        let deeper = fixture
+            .library
+            .join("Synthetic Feature Two (2002)")
+            .join("Season 02")
+            .join("Synthetic Feature (2001).mkv");
+        link_recycled_file_to_exact_destination(
+            &result.recycled_path,
+            &deeper,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            std::fs::read_link(&deeper).unwrap(),
+            PathBuf::from("../../../mount/synthetic.feature.mkv")
+        );
+        assert_eq!(std::fs::read(&deeper).unwrap(), LinkedLibrary::BYTES);
+        assert!(
+            std::fs::symlink_metadata(&result.recycled_path).is_ok(),
+            "the bin's link stays as the rollback source"
         );
         assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
     }
@@ -6268,7 +6453,7 @@ mod tests {
         );
 
         let restored = tokio::time::timeout(
-            std::time::Duration::from_secs(120),
+            std::time::Duration::from_mins(2),
             proven_copy(
                 &recycled,
                 &original,
@@ -7345,8 +7530,8 @@ mod tests {
             let after = read_manifest(entry_dir).await;
             assert_eq!(shape(&after), shape(&before), "{}", entry_dir.display());
             match *expected {
-                "valid" => assert!(matches!(after, Ok(Some(_)))),
-                "none" => assert!(matches!(after, Ok(None))),
+                "valid" => assert_matches!(after, Ok(Some(_))),
+                "none" => assert_matches!(after, Ok(None)),
                 "error" => assert!(after.is_err()),
                 _ => {}
             }

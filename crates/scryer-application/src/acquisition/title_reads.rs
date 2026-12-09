@@ -37,6 +37,17 @@ pub(crate) struct TitleCatalogReads {
     collection_external_ids: Mutex<HashMap<String, Arc<Vec<ScopedExternalId>>>>,
     episode_external_ids: OnceCell<Arc<HashMap<String, Vec<ScopedExternalId>>>>,
     scoped_media_files: Mutex<HashMap<Vec<String>, Arc<Vec<EpisodeScopedMediaFile>>>>,
+    effective_profile_slots: OnceCell<Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
+    /// The title's pending releases, read once for the holds other quality
+    /// profiles place, and extended by every release this operation parks
+    /// so a later scope of the same operation sees it.
+    pending_releases: tokio::sync::Mutex<Option<Vec<crate::PendingRelease>>>,
+    /// The releases the title keeps as files under its other quality
+    /// profiles, as holds, built once per quality profile asking.
+    other_profile_file_holds:
+        Mutex<HashMap<scryer_domain::ProfileSlot, Arc<Vec<crate::admission::QueuedRelease>>>>,
+    #[cfg(test)]
+    pub(crate) other_profile_file_hold_builds: std::sync::atomic::AtomicUsize,
 }
 
 impl TitleCatalogReads {
@@ -54,6 +65,11 @@ impl TitleCatalogReads {
             collection_external_ids: Mutex::new(HashMap::new()),
             episode_external_ids: OnceCell::new(),
             scoped_media_files: Mutex::new(HashMap::new()),
+            effective_profile_slots: OnceCell::new(),
+            pending_releases: tokio::sync::Mutex::new(None),
+            other_profile_file_holds: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            other_profile_file_hold_builds: Default::default(),
         }
     }
 
@@ -99,6 +115,36 @@ impl TitleCatalogReads {
             .cloned()
     }
 
+    /// The title's quality profiles (main first), read once per memo.
+    pub(crate) async fn effective_profile_slots(
+        &self,
+        app: &AppUseCase,
+    ) -> AppResult<Arc<Vec<scryer_domain::EffectiveProfileSlot>>> {
+        self.effective_profile_slots
+            .get_or_try_init(|| async {
+                let mut by_title = app
+                    .services
+                    .library
+                    .quality_profile_slots
+                    .effective_profile_slots_for_titles(std::slice::from_ref(&self.title_id))
+                    .await?;
+                Ok(Arc::new(
+                    by_title.remove(&self.title_id).unwrap_or_default(),
+                ))
+            })
+            .await
+            .cloned()
+    }
+
+    /// Seed the title's quality profiles from a batch read that already
+    /// covers it. A memo that already holds them keeps its own.
+    pub(crate) fn seed_effective_profile_slots(
+        &self,
+        slots: Vec<scryer_domain::EffectiveProfileSlot>,
+    ) {
+        let _ = self.effective_profile_slots.set(Arc::new(slots));
+    }
+
     pub(crate) async fn anime_numbering_bridge(
         &self,
         app: &AppUseCase,
@@ -135,6 +181,39 @@ impl TitleCatalogReads {
 
     /// Every live media file of the title, as `list_media_files_for_title`
     /// returns them (one row per file-episode link).
+    /// The title's pending releases, read once per operation. Releases this
+    /// operation parks afterwards are added through
+    /// [`Self::note_pending_release`].
+    pub(crate) async fn pending_releases(
+        &self,
+        app: &AppUseCase,
+    ) -> AppResult<Vec<crate::PendingRelease>> {
+        let mut cached = self.pending_releases.lock().await;
+        if let Some(rows) = cached.as_ref() {
+            return Ok(rows.clone());
+        }
+        let rows = app
+            .services
+            .workflow
+            .pending_releases
+            .list_pending_releases_for_title(&self.title_id)
+            .await?;
+        *cached = Some(rows.clone());
+        Ok(rows)
+    }
+
+    /// Record a release this operation just parked, so the memoized pending
+    /// list stays what the store now holds. Nothing is read when the list
+    /// was never loaded.
+    pub(crate) async fn note_pending_release(&self, release: &crate::PendingRelease) {
+        if release.title_id != self.title_id {
+            return;
+        }
+        if let Some(rows) = self.pending_releases.lock().await.as_mut() {
+            rows.push(release.clone());
+        }
+    }
+
     pub(crate) async fn media_files(
         &self,
         app: &AppUseCase,
@@ -150,6 +229,39 @@ impl TitleCatalogReads {
             })
             .await
             .cloned()
+    }
+
+    /// [`crate::quality::canonical_context::other_profile_file_holds`] for
+    /// `profile_slot`, built from the memoized files once per quality
+    /// profile for the length of the operation.
+    pub(crate) async fn other_profile_file_holds(
+        &self,
+        app: &AppUseCase,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Arc<Vec<crate::admission::QueuedRelease>>> {
+        if let Some(holds) = self
+            .other_profile_file_holds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(profile_slot)
+        {
+            return Ok(holds.clone());
+        }
+        let files = self.media_files(app).await?;
+        let holds = Arc::new(crate::quality::canonical_context::other_profile_file_holds(
+            &files,
+            profile_slot,
+        ));
+        #[cfg(test)]
+        self.other_profile_file_hold_builds
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .other_profile_file_holds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(profile_slot.clone())
+            .or_insert(holds)
+            .clone())
     }
 
     pub(crate) async fn episodes_for_collection(
@@ -297,8 +409,7 @@ impl TitleCatalogReads {
             .await?
             .into_iter()
             .find(|(title_id, _)| *title_id == self.title_id)
-            .map(|(_, files)| files)
-            .unwrap_or_default();
+            .map_or_default(|(_, files)| files);
 
         let mut memo = lock(&self.scoped_media_files);
         for key in pending {

@@ -402,6 +402,26 @@ pub enum HashDomain {
     McpConfirmationToken,
     /// Operation and variables covered by an MCP confirmation.
     McpConfirmationBinding,
+    /// Bytes of an image a poster overlay is drawn from: a title's original
+    /// poster or a collection poster's uploaded logo.
+    PosterOverlaySource,
+    /// Body of a poster overlay template.
+    PosterOverlayTemplate,
+    /// Everything one overlaid title poster is drawn from: its original,
+    /// its template version and the resolved field values.
+    PosterOverlayInput,
+    /// Bytes of a rendered overlay poster the web client is served.
+    PosterOverlayOutput,
+    /// Design of a mirrored list's collection poster.
+    PosterOverlayCollectionPoster,
+    /// Bytes of a poster copy pushed to a media server.
+    PosterOverlayPushedBytes,
+    /// What a lifecycle deletion badge on one poster or card shows.
+    LifecyclePosterBadgeState,
+    /// Upstream URL an episode master was fetched from.
+    EpisodeMasterSource,
+    /// Bytes of a stored episode master or its small copy.
+    EpisodeMasterBytes,
 }
 
 impl HashDomain {
@@ -433,6 +453,15 @@ impl HashDomain {
             Self::GatewayCompatibilityPollPhase => "scryer.metadata-gateway.poll-phase.v1",
             Self::McpConfirmationToken => "scryer.mcp.confirmation-token.v1",
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
+            Self::PosterOverlaySource => "scryer.poster-overlay.source.v1",
+            Self::PosterOverlayTemplate => "scryer.poster-overlay.template.v1",
+            Self::PosterOverlayInput => "scryer.poster-overlay.input.v1",
+            Self::PosterOverlayOutput => "scryer.poster-overlay.output.v1",
+            Self::PosterOverlayCollectionPoster => "scryer.poster-overlay.collection-poster.v1",
+            Self::PosterOverlayPushedBytes => "scryer.poster-overlay.pushed-bytes.v1",
+            Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
+            Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
+            Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
         }
     }
 }
@@ -469,6 +498,12 @@ impl HashDomain {
 /// nobody outside Scryer computes or verifies it — it belongs here. If you think
 /// you need SHA-256 for something first-party, the answer is that you do not.
 pub fn blake3_identity_hex(domain: HashDomain, input: impl AsRef<str>) -> String {
+    blake3_identity_hex_of_bytes(domain, input.as_ref().as_bytes())
+}
+
+/// [`blake3_identity_hex`] over raw bytes, such as an image. A string input
+/// gives the same digest as its UTF-8 bytes.
+pub fn blake3_identity_hex_of_bytes(domain: HashDomain, input: impl AsRef<[u8]>) -> String {
     blake3_identity_hash(domain, input.as_ref())
         .to_hex()
         .to_string()
@@ -476,14 +511,30 @@ pub fn blake3_identity_hex(domain: HashDomain, input: impl AsRef<str>) -> String
 
 /// The domain-separated identity digest as fixed-size bytes.
 pub fn blake3_identity_bytes(domain: HashDomain, input: impl AsRef<str>) -> [u8; 32] {
-    *blake3_identity_hash(domain, input.as_ref()).as_bytes()
+    *blake3_identity_hash(domain, input.as_ref().as_bytes()).as_bytes()
 }
 
-fn blake3_identity_hash(domain: HashDomain, input: &str) -> blake3::Hash {
-    let mut hasher = blake3::Hasher::new();
+fn blake3_identity_hash(domain: HashDomain, input: &[u8]) -> blake3::Hash {
+    blake3_identity_hash_of_parts(domain, &[input])
+}
+
+/// [`blake3_identity_hex_of_bytes`] of `parts` laid end to end, without
+/// first copying them into one buffer.
+pub fn blake3_identity_hex_of_parts(domain: HashDomain, parts: &[&[u8]]) -> String {
+    blake3_identity_hash_of_parts(domain, parts)
+        .to_hex()
+        .to_string()
+}
+
+/// Through `blake3_scryer_media`: the same digest as the blake3 crate, with a
+/// wide NEON kernel on ARM64 for parts of 16 KiB or more.
+fn blake3_identity_hash_of_parts(domain: HashDomain, parts: &[&[u8]]) -> blake3::Hash {
+    let mut hasher = blake3_scryer_media::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
-    hasher.update(input.as_bytes());
+    for part in parts {
+        hasher.update(part);
+    }
     hasher.finalize()
 }
 
@@ -684,6 +735,45 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_digests_are_unchanged_and_bytes_match_strings() {
+        // Reference values from an independent BLAKE3 tool over
+        // `label NUL input`.
+        for (domain, input, expected) in [
+            (
+                HashDomain::ReleaseSelection,
+                "movie:42",
+                "51694ee85e70ae9eb8314d511e1b520c88b146d8f862e5ac3df24624c9799ff1",
+            ),
+            (
+                HashDomain::RenamePlan,
+                "plan",
+                "04be81e2264dad25f0d93fb5bb5f6128cf70d51e5d3a5e4e805fc345b52079f6",
+            ),
+            (
+                HashDomain::McpConfirmationToken,
+                "token-abc",
+                "7b4760370a0bc3e5b29113bf0c67a53fcaf27de9840736e24b9e44376f5d4f1d",
+            ),
+        ] {
+            assert_eq!(blake3_identity_hex(domain, input), expected);
+            assert_eq!(
+                blake3_identity_hex_of_bytes(domain, input.as_bytes()),
+                expected
+            );
+            assert_eq!(
+                blake3::Hash::from(blake3_identity_bytes(domain, input))
+                    .to_hex()
+                    .as_str(),
+                expected
+            );
+        }
+        assert_ne!(
+            blake3_identity_hex_of_bytes(HashDomain::PosterOverlaySource, b"same"),
+            blake3_identity_hex_of_bytes(HashDomain::PosterOverlayOutput, b"same"),
+        );
+    }
 
     #[test]
     fn release_attempt_hint_drops_indexer_and_tracker_credentials() {

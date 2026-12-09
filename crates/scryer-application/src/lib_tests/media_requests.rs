@@ -1,5 +1,6 @@
 use super::*;
 use crate::media_requests::normalize_media_request_external_ids;
+use std::assert_matches;
 
 #[derive(Default)]
 struct MediaRequestMetadataGateway {
@@ -433,8 +434,8 @@ async fn pending_media_request_blocks_profile_removal_after_library_allowlist_ch
         .await
         .expect_err("persisted pending request must remain a deletion reference");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("pending media request"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("pending media request")
     );
 }
 
@@ -657,8 +658,8 @@ async fn submit_media_request_rejects_profiles_outside_library_request_allowlist
         .await
         .expect_err("request profile outside allowlist should fail");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("not allowed")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("not allowed"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1106,8 +1107,8 @@ async fn submit_media_request_checks_existing_titles_against_enriched_ids() {
         .await
         .expect_err("enriched tmdb identity should block existing title request");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1126,8 +1127,8 @@ async fn submit_media_request_rejects_ids_that_cannot_correlate_to_smg_search() 
         .await
         .expect_err("unsupported identity should fail");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("searchable SMG identifier")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("searchable SMG identifier"),
         "unexpected error: {error:?}"
     );
 }
@@ -1196,8 +1197,8 @@ async fn submit_media_request_blocks_existing_title_in_target_library() {
         .await
         .expect_err("existing title identity should block request");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1218,11 +1219,9 @@ async fn submit_media_request_requires_request_permission_and_matching_facet() {
         )
         .await
         .expect_err("request permission should be required");
-    assert!(
-        matches!(
-            permission_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        permission_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected permission error: {permission_error:?}"
     );
 
@@ -1233,8 +1232,8 @@ async fn submit_media_request_requires_request_permission_and_matching_facet() {
         .submit_media_request(&harness.user, mismatched)
         .await
         .expect_err("facet mismatch should fail");
-    assert!(
-        matches!(facet_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("facet")),
+    assert_matches!(
+        facet_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("facet"),
         "unexpected facet error: {facet_error:?}"
     );
 }
@@ -1259,11 +1258,9 @@ async fn submit_media_request_rejects_manage_titles_shadowed_request_permission(
         .await
         .expect_err("manage titles should suppress personal request submission");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1311,11 +1308,9 @@ async fn submit_media_request_allows_mixed_manage_and_request_libraries() {
         .await
         .expect_err("managed library should reject personal submission");
 
-    assert!(
-        matches!(
-            managed_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        managed_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected managed-library error: {managed_error:?}"
     );
     let requests = harness.media_requests.requests.lock().await;
@@ -1724,8 +1719,8 @@ async fn requester_cannot_update_or_cancel_after_manager_resolution() {
         )
         .await
         .expect_err("resolved request cannot be updated");
-    assert!(
-        matches!(update_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending")),
+    assert_matches!(
+        update_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending"),
         "unexpected update error: {update_error:?}"
     );
 
@@ -1734,8 +1729,8 @@ async fn requester_cannot_update_or_cancel_after_manager_resolution() {
         .cancel_my_media_request(&harness.user, &request_id)
         .await
         .expect_err("resolved request cannot be canceled");
-    assert!(
-        matches!(cancel_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending")),
+    assert_matches!(
+        cancel_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending"),
         "unexpected cancel error: {cancel_error:?}"
     );
 }
@@ -1841,8 +1836,8 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.manager, &request_id)
         .await
         .expect_err("a pending request is not reopened");
-    assert!(
-        matches!(pending_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("dismissed")),
+    assert_matches!(
+        pending_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("dismissed"),
         "unexpected error: {pending_error:?}"
     );
 
@@ -1856,11 +1851,9 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.user, &request_id)
         .await
         .expect_err("the requester cannot reopen their dismissed request");
-    assert!(
-        matches!(
-            requester_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        requester_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected error: {requester_error:?}"
     );
     assert_eq!(
@@ -1884,13 +1877,11 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.manager, &canceled_id)
         .await
         .expect_err("a canceled request is not reopened");
-    assert!(
-        matches!(
-            canceled_error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        canceled_error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "unexpected error: {canceled_error:?}"
     );
     assert!(
@@ -2408,8 +2399,8 @@ async fn submit_advanced_series_request_without_a_selection_is_rejected() {
         .submit_media_request(&harness.user, input)
         .await
         .expect_err("advanced without a selection is a validation error");
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("advanced monitoring")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("advanced monitoring"),
         "unexpected error: {error:?}"
     );
 }
@@ -2427,8 +2418,8 @@ async fn submit_movie_request_rejects_the_advanced_monitor_type() {
         .submit_media_request(&harness.user, input)
         .await
         .expect_err("advanced monitoring is series-only");
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("series and anime")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("series and anime"),
         "unexpected error: {error:?}"
     );
 }
@@ -3374,10 +3365,7 @@ async fn staging_requires_request_permission_before_smg_is_asked() {
         )
         .await
         .expect_err("a caller without request permission is refused");
-    assert!(
-        matches!(error, AppError::UnauthorizedReason { .. }),
-        "{error:?}"
-    );
+    assert_matches!(error, AppError::UnauthorizedReason { .. }, "{error:?}");
     assert_eq!(smg_reads(&detail_calls), 0);
     assert_eq!(staged_record_count(&harness), 0);
 }
@@ -3524,10 +3512,10 @@ async fn a_title_manager_sees_and_cancels_their_own_held_request() {
         .cancel_my_media_request(&other_manager, &outcome.request_id)
         .await
         .expect_err("a manager who did not file the request cannot withdraw it");
-    assert!(matches!(
+    assert_matches!(
         refused,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
 
     let canceled = harness
         .app
@@ -3755,6 +3743,7 @@ async fn an_approver_can_replace_or_drop_the_requested_audio_languages() {
                 required: Some(None),
                 preferred: Some(Some(vec!["de".to_string()])),
             },
+            None,
         )
         .await
         .expect("approved");
@@ -3863,6 +3852,7 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
                 required: Some(Some(vec!["zzzzzz".to_string()])),
                 preferred: None,
             },
+            None,
         )
         .await
         .expect_err("refused");

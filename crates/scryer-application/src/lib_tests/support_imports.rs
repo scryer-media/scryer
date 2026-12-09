@@ -138,9 +138,7 @@ impl FileImporter for CopyingFileImporter {
                 scryer_domain::ImportStrategy::Move
             }
         };
-        let size_bytes = std::fs::metadata(dest)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let size_bytes = std::fs::metadata(dest).map_or_default(|metadata| metadata.len());
 
         Ok(scryer_domain::ImportFileResult {
             strategy,
@@ -202,9 +200,7 @@ impl FileImporter for ProgressReportingFileImporter {
         progress: Option<crate::ImportFileTransferProgressSender>,
         _permissions: &crate::ImportFilePermissions,
     ) -> AppResult<scryer_domain::ImportFileResult> {
-        let total_bytes = std::fs::metadata(source)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
         if let Some(progress) = progress.as_ref() {
             for (phase, bytes) in [
                 (scryer_domain::ImportTransferPhase::Copying, 0),
@@ -288,6 +284,9 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
     /// How many grouped path writes were attempted.
     pub(super) grouped_path_writes: Arc<std::sync::atomic::AtomicUsize>,
+    /// Each placed transcode's record, by file id, as its source row keeps it.
+    pub(super) transcode_records:
+        Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
 }
 
 impl MockMediaFileRepo {
@@ -368,6 +367,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         episode_id: None,
         series_movie_link_ids: Vec::new(),
         role: input.role,
+        profile_slot: input.profile_slot.clone(),
         file_path: input.file_path.clone(),
         size_bytes: input.size_bytes,
         announced_size_bytes: input.announced_size_bytes,
@@ -417,6 +417,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         release_hash: input.release_hash.clone(),
         release_listing_json: input.release_listing_json.clone(),
         arr_file_evidence: input.arr_file_evidence.clone(),
+        source: None,
     }
     .with_arr_media_fallback()
 }
@@ -700,110 +701,74 @@ impl MediaFileRepository for MockMediaFileRepo {
     }
 
     async fn list_missing_scope_candidates(&self) -> AppResult<MissingScopeCandidates> {
-        self.missing_scope_sweeps
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if let Some(candidates) = &self.missing_scope_candidates_override {
-            return Ok(candidates.clone());
-        }
-        // Without a real library store, derive the missing-scope
-        // sweep from the seeded acquisition-state rows so the convergence cursor
-        // sees each monitored, fileless `wanted` scope as a target. Synthetic
-        // recency inputs (past air date, current add date) keep the scope inside
-        // its availability window and in the hot lane, matching a freshly wanted
-        // scope.
-        let Some(source) = self.missing_scope_source.as_ref() else {
-            return Ok(MissingScopeCandidates::default());
-        };
-        let now = Utc::now();
-        let past_air = (now - chrono::Duration::days(1)).to_rfc3339();
-        let created = now.to_rfc3339();
-        let mut candidates = MissingScopeCandidates::default();
-        for item in source.store.lock().await.iter() {
-            if item.status != AcquisitionScopeStatus::Wanted {
-                continue;
-            }
-            // Resolve the scope's real facet from the catalog (the thinned state
-            // row does not carry it); fall back to the row's facet, then to the
-            // media-type shape.
-            let facet = match self.missing_scope_titles.as_ref() {
-                Some(titles) => titles
-                    .get_by_id(&item.title_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(|title| title.facet.as_str().to_string()),
-                None => None,
-            }
-            .or_else(|| item.title_facet.clone())
-            .unwrap_or_else(|| {
-                if item.episode_id.is_some() {
-                    scryer_domain::MediaFacet::Series.as_str().to_string()
-                } else {
-                    scryer_domain::MediaFacet::Movie.as_str().to_string()
-                }
-            });
-            let library_id = item.library_id.clone().unwrap_or_default();
-            if let Some(link_id) = item.series_movie_link_id.clone() {
-                candidates
-                    .series_movie_links
-                    .push(MissingSeriesMovieLinkCandidate {
-                        series_movie_link_id: link_id,
-                        title_id: item.title_id.clone(),
-                        library_id,
-                        title_facet: facet,
-                        continuity_status: None,
-                        movie_digital_release_date: None,
-                        link_created_at: created.clone(),
-                    });
-            } else if let Some(episode_id) = item.episode_id.clone() {
-                candidates.episodes.push(MissingEpisodeCandidate {
-                    episode_id,
-                    title_id: item.title_id.clone(),
-                    library_id,
-                    title_facet: facet,
-                    collection_id: item.collection_id.clone(),
-                    season_number: item.season_number.clone(),
-                    episode_number: item.episode_number.clone(),
-                    air_date: Some(past_air.clone()),
-                    title_created_at: created.clone(),
-                });
-            } else {
-                candidates.titles.push(MissingTitleCandidate {
-                    title_id: item.title_id.clone(),
-                    library_id,
-                    title_facet: facet,
-                    // The double carries no title dates, so it holds the
-                    // threshold at announced rather than the instance default.
-                    min_availability: Some("announced".to_string()),
-                    first_aired: None,
-                    digital_release_date: None,
-                    metadata_fetched: false,
-                    movie_release_dates: None,
-                    created_at: created.clone(),
-                });
-            }
-        }
-        // Deterministic season/episode order for the derived episode set, so
-        // per-cycle season-pack grouping and grab ordering are stable in tests.
-        candidates.episodes.sort_by(|left, right| {
-            let key = |candidate: &MissingEpisodeCandidate| {
-                (
-                    candidate
-                        .season_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<i64>().ok())
-                        .unwrap_or(i64::MAX),
-                    candidate
-                        .episode_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<i64>().ok())
-                        .unwrap_or(i64::MAX),
-                    candidate.episode_id.clone(),
+        self.missing_candidates_for_key(&scryer_domain::ProfileSlot::main())
+            .await
+    }
+
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        if profile_slot.is_main() {
+            return self
+                .list_missing_scope_candidates_for_search(
+                    title_id,
+                    respect_title_monitoring,
+                    follow_linked_movies,
                 )
-            };
-            key(left).cmp(&key(right))
-        });
+                .await;
+        }
+        let mut candidates = self.missing_candidates_for_key(profile_slot).await?;
+        if let Some(title_id) = title_id {
+            candidates
+                .titles
+                .retain(|candidate| candidate.title_id == title_id);
+            candidates
+                .episodes
+                .retain(|candidate| candidate.title_id == title_id);
+            candidates
+                .series_movie_links
+                .retain(|candidate| candidate.title_id == title_id);
+        }
         Ok(candidates)
+    }
+
+    /// Kept on the row, as the store reads it back with the row; a file
+    /// that already has a source keeps it.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        let mut store = self.store.lock().await;
+        let Some(file) = store
+            .iter_mut()
+            .find(|file| file.id == source.media_file_id)
+        else {
+            return Ok(false);
+        };
+        if file.source.is_some() {
+            return Ok(false);
+        }
+        file.source = Some(Box::new(source.facts.clone()));
+        if let Some(record) = source.transcode_record.as_deref() {
+            self.transcode_records
+                .lock()
+                .await
+                .insert(source.media_file_id.clone(), record.clone());
+        }
+        Ok(true)
+    }
+
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        Ok(self
+            .transcode_records
+            .lock()
+            .await
+            .get(media_file_id)
+            .cloned())
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
@@ -881,10 +846,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                 .position(|(file, _, _)| file.id == entry.id)
             {
                 Some(index) => &mut spans[index],
-                None => {
-                    spans.push((entry.clone(), Vec::new(), Vec::new()));
-                    spans.last_mut().expect("span just pushed")
-                }
+                None => spans.push_mut((entry.clone(), Vec::new(), Vec::new())),
             };
             if !span.1.contains(&episode_id) {
                 span.1.push(episode_id.clone());
@@ -923,6 +885,22 @@ impl MediaFileRepository for MockMediaFileRepo {
         _title_id: &str,
     ) -> AppResult<Vec<String>> {
         Ok(vec![])
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        let mut episode_ids = Vec::new();
+        for entry in self.store.lock().await.iter() {
+            if entry.title_id == title_id
+                && let Some(episode_id) = &entry.episode_id
+                && !episode_ids.contains(episode_id)
+            {
+                episode_ids.push(episode_id.clone());
+            }
+        }
+        Ok(episode_ids)
     }
 
     async fn list_title_media_size_summaries(
@@ -1015,6 +993,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                     season_number: None,
                     episode_number: None,
                     quality_tier: normalized,
+                    profile_slot: entry.profile_slot.clone(),
                 });
             }
         }
@@ -1124,6 +1103,27 @@ impl MediaFileRepository for MockMediaFileRepo {
         entry.duration_seconds = analysis.duration_seconds;
         entry.num_chapters = analysis.num_chapters;
         entry.container_format = analysis.container_format;
+        Ok(true)
+    }
+
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        if !self
+            .update_media_file_analysis_if_unchanged(expected, analysis)
+            .await?
+        {
+            return Ok(false);
+        }
+        let mut list = self.store.lock().await;
+        if let Some(entry) = list.iter_mut().find(|entry| entry.id == expected.id)
+            && entry.source.is_none()
+        {
+            entry.source = Some(Box::new(source.facts.clone()));
+        }
         Ok(true)
     }
 
@@ -2354,5 +2354,120 @@ impl UserRepository for MockUserRepo {
         users.remove(index);
         self.auth_session_versions.lock().await.remove(id);
         Ok(())
+    }
+}
+
+impl MockMediaFileRepo {
+    /// The missing scopes the seeded acquisition-state rows of one quality
+    /// profile key stand for.
+    async fn missing_candidates_for_key(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        self.missing_scope_sweeps
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if let Some(candidates) = &self.missing_scope_candidates_override {
+            return Ok(candidates.clone());
+        }
+        // Without a real library store, derive the missing-scope
+        // sweep from the seeded acquisition-state rows so the convergence cursor
+        // sees each monitored, fileless `wanted` scope as a target. Synthetic
+        // recency inputs (past air date, current add date) keep the scope inside
+        // its availability window and in the hot lane, matching a freshly wanted
+        // scope.
+        let Some(source) = self.missing_scope_source.as_ref() else {
+            return Ok(MissingScopeCandidates::default());
+        };
+        let now = Utc::now();
+        let past_air = (now - chrono::Duration::days(1)).to_rfc3339();
+        let created = now.to_rfc3339();
+        let mut candidates = MissingScopeCandidates::default();
+        for item in source.store.lock().await.iter() {
+            // Each quality profile key tracks only its own rows.
+            if item.status != AcquisitionScopeStatus::Wanted || item.profile_slot != *profile_slot {
+                continue;
+            }
+            // Resolve the scope's real facet from the catalog (the thinned state
+            // row does not carry it); fall back to the row's facet, then to the
+            // media-type shape.
+            let facet = match self.missing_scope_titles.as_ref() {
+                Some(titles) => titles
+                    .get_by_id(&item.title_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|title| title.facet.as_str().to_string()),
+                None => None,
+            }
+            .or_else(|| item.title_facet.clone())
+            .unwrap_or_else(|| {
+                if item.episode_id.is_some() {
+                    scryer_domain::MediaFacet::Series.as_str().to_string()
+                } else {
+                    scryer_domain::MediaFacet::Movie.as_str().to_string()
+                }
+            });
+            let library_id = item.library_id.clone().unwrap_or_default();
+            if let Some(link_id) = item.series_movie_link_id.clone() {
+                candidates
+                    .series_movie_links
+                    .push(MissingSeriesMovieLinkCandidate {
+                        series_movie_link_id: link_id,
+                        title_id: item.title_id.clone(),
+                        library_id,
+                        title_facet: facet,
+                        continuity_status: None,
+                        movie_digital_release_date: None,
+                        link_created_at: created.clone(),
+                    });
+            } else if let Some(episode_id) = item.episode_id.clone() {
+                candidates.episodes.push(MissingEpisodeCandidate {
+                    episode_id,
+                    title_id: item.title_id.clone(),
+                    library_id,
+                    title_facet: facet,
+                    collection_id: item.collection_id.clone(),
+                    season_number: item.season_number.clone(),
+                    episode_number: item.episode_number.clone(),
+                    air_date: Some(past_air.clone()),
+                    title_created_at: created.clone(),
+                });
+            } else {
+                candidates.titles.push(MissingTitleCandidate {
+                    title_id: item.title_id.clone(),
+                    library_id,
+                    title_facet: facet,
+                    // The double carries no title dates, so it holds the
+                    // threshold at announced rather than the instance default.
+                    min_availability: Some("announced".to_string()),
+                    first_aired: None,
+                    digital_release_date: None,
+                    metadata_fetched: false,
+                    movie_release_dates: None,
+                    created_at: created.clone(),
+                });
+            }
+        }
+        // Deterministic season/episode order for the derived episode set, so
+        // per-cycle season-pack grouping and grab ordering are stable in tests.
+        candidates.episodes.sort_by(|left, right| {
+            let key = |candidate: &MissingEpisodeCandidate| {
+                (
+                    candidate
+                        .season_number
+                        .as_deref()
+                        .and_then(|value| value.parse::<i64>().ok())
+                        .unwrap_or(i64::MAX),
+                    candidate
+                        .episode_number
+                        .as_deref()
+                        .and_then(|value| value.parse::<i64>().ok())
+                        .unwrap_or(i64::MAX),
+                    candidate.episode_id.clone(),
+                )
+            };
+            key(left).cmp(&key(right))
+        });
+        Ok(candidates)
     }
 }

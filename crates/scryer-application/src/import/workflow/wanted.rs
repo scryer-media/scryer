@@ -1,6 +1,7 @@
 async fn reused_episode_destination(
     app: &AppUseCase,
     title_id: &str,
+    profile_slot: &scryer_domain::ProfileSlot,
     code: crate::import_checks::ImportCheckCode,
     destination: &Path,
 ) -> AppResult<Option<(String, String)>> {
@@ -8,14 +9,57 @@ async fn reused_episode_destination(
         return Ok(None);
     }
     let destination = path_to_stored_string(destination);
+    // Only a file kept for this import's quality profile settles its scope;
+    // another profile's file at the same path never completes it.
     Ok(app
         .services
         .library
         .media_files
         .get_media_file_by_path(&destination)
         .await?
-        .filter(|file| file.title_id == title_id)
+        .filter(|file| file.title_id == title_id && file.profile_slot == *profile_slot)
         .map(|file| (destination, file.id)))
+}
+
+/// The catalogued file at `destination` that another quality profile of the
+/// title keeps, read from rows already in hand. An import never lands on, nor
+/// settles as already present against, another profile's file.
+pub(crate) fn destination_kept_for_other_profile<'a>(
+    rows: impl IntoIterator<Item = &'a crate::TitleMediaFile>,
+    destination: &Path,
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> Option<&'a crate::TitleMediaFile> {
+    let destination = path_to_stored_string(destination);
+    rows.into_iter()
+        .find(|file| file.file_path == destination && file.profile_slot != *profile_slot)
+}
+
+/// The refusal for an import whose destination another quality profile
+/// keeps. It is held for an operator: nothing is placed and the scope stays
+/// wanted.
+pub(crate) fn destination_other_profile_message(destination: &Path) -> String {
+    format!(
+        "{} is already kept for another quality profile of this title, so the import is held for manual import. Add the quality profile to the file name template to keep both.",
+        destination.display()
+    )
+}
+
+fn destination_other_profile_outcome(
+    destination: &Path,
+    target_episode_ids: &[String],
+) -> EpisodeImportOutcome {
+    EpisodeImportOutcome::Skipped {
+        refused: false,
+        blocklist: None,
+        message: destination_other_profile_message(destination),
+        reason_code: Some(
+            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE.to_string(),
+        ),
+        skip_reason: Some(ImportSkipReason::PolicyMismatch),
+        episode_ids: target_episode_ids.to_vec(),
+        already_present_destination: None,
+        declared_extent: None,
+    }
 }
 
 pub(crate) fn expected_runtime_seconds_for_episode_import(
@@ -102,6 +146,9 @@ async fn execute_resolved_episode_import(
     placed_files: &DownloadPlacedFiles,
     // The title's bad files, read once for the whole download.
     bad_files: &crate::post_download_gate::TitleBadFiles,
+    // The quality profile of the title the file is imported for. Only files
+    // kept for it are incumbents, replaced or completed.
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
@@ -111,6 +158,8 @@ async fn execute_resolved_episode_import(
     let span =
         crate::library::rename::multi_episode_rename_tokens(target_episodes, &span_collections);
     let span = span.as_ref();
+    let quality_profile_token =
+        crate::library::rename::quality_profile_rename_token(profile_slot, &quality_profile.name);
     let rename_episode_number = span
         .and_then(|span| span.episode.as_deref())
         .unwrap_or(rename_episode_number);
@@ -156,12 +205,17 @@ async fn execute_resolved_episode_import(
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
-    let existing_incumbents = app
+    let all_profile_incumbents = app
         .services
         .library
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
+    // Another quality profile's files are never this import's incumbents.
+    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
+        all_profile_incumbents
+            .into_iter()
+            .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
     let existing_files = existing_incumbents
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
@@ -176,6 +230,7 @@ async fn execute_resolved_episode_import(
                     recycle_reason: "additional_file_multi_episode",
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec!["additional_file_multi_episode".to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some("additional_file_multi_episode".to_string()),
@@ -207,6 +262,7 @@ async fn execute_resolved_episode_import(
                 disc_selection,
                 release_listing_json,
                 bad_files,
+                &profile_slot,
             )
             .await
             {
@@ -245,6 +301,7 @@ async fn execute_resolved_episode_import(
             rename_episode_title,
             effective_quality_label.as_deref(),
             rename_season_name,
+            &quality_profile_token,
         );
         // Same guard as the movie additional path: a retried import of a
         // source this title already holds as an additional copy must resolve
@@ -256,6 +313,7 @@ async fn execute_resolved_episode_import(
             source_video,
             source_size,
             placed_files.placed_from_source(completed, source_video),
+            profile_slot,
         )
         .await?;
         if let Some(prior) = prior_additional_file
@@ -277,6 +335,7 @@ async fn execute_resolved_episode_import(
                     prior.file.file_path.clone(),
                     prior.file.id.clone(),
                 )),
+                declared_extent: None,
             });
         }
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
@@ -292,6 +351,20 @@ async fn execute_resolved_episode_import(
             }
             _ => existing_files.clone(),
         };
+        if destination_kept_for_other_profile(
+            other_profile_incumbents
+                .iter()
+                .map(|incumbent| &incumbent.media_file),
+            &dest_path,
+            profile_slot,
+        )
+        .is_some()
+        {
+            return Ok(destination_other_profile_outcome(
+                &dest_path,
+                &target_episode_ids,
+            ));
+        }
         let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
             app,
             Some(&title.library_id),
@@ -330,14 +403,20 @@ async fn execute_resolved_episode_import(
                 ),
                 episode_ids: target_episode_ids.clone(),
                 already_present_destination: reused_episode_destination(
-                    app, &title.id, code, &dest_path,
+                    app,
+                    &title.id,
+                    profile_slot,
+                    code,
+                    &dest_path,
                 )
                 .await?,
+                declared_extent: None,
             });
         }
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-        let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids);
+        let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
+            .in_profile_slot(profile_slot);
         let file_result = import_file_with_record_progress(
             app,
             import_id,
@@ -422,6 +501,7 @@ async fn execute_resolved_episode_import(
             previous_path: None,
             // An additional file never reaches the gate, so it never earns one.
             blocklist_after_import: None,
+            container_truncation: None,
         });
     }
     let existing_incumbents = existing_incumbents
@@ -469,7 +549,22 @@ async fn execute_resolved_episode_import(
         rename_episode_title,
         precheck_quality_label.as_deref(),
         rename_season_name,
+        &quality_profile_token,
     );
+    if destination_kept_for_other_profile(
+        other_profile_incumbents
+            .iter()
+            .map(|incumbent| &incumbent.media_file),
+        &precheck_dest_path,
+        profile_slot,
+    )
+    .is_some()
+    {
+        return Ok(destination_other_profile_outcome(
+            &precheck_dest_path,
+            &target_episode_ids,
+        ));
+    }
 
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
         app,
@@ -511,10 +606,12 @@ async fn execute_resolved_episode_import(
             already_present_destination: reused_episode_destination(
                 app,
                 &title.id,
+                profile_slot,
                 code,
                 &precheck_dest_path,
             )
             .await?,
+            declared_extent: None,
         });
     }
 
@@ -533,7 +630,8 @@ async fn execute_resolved_episode_import(
     .or_runtime(title.runtime_minutes);
     let scoring_context = app
         .resolve_canonical_scoring_context(title, quality_profile)
-        .await;
+        .await
+        .for_profile_slot(profile_slot.clone());
     let episode_scope = crate::SubmissionScope::EpisodeSet {
         episode_ids: target_episode_ids.clone(),
     };
@@ -559,6 +657,7 @@ async fn execute_resolved_episode_import(
         disc_selection,
         release_listing_json,
         bad_files,
+        &profile_slot,
     )
     .await
     {
@@ -576,6 +675,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: Some(rejection.review_hold_skip_reason()),
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
+                    declared_extent: rejection.declared_extent,
                 });
             }
             // The probe refused the bytes outright. A corrupt container or a
@@ -617,6 +717,7 @@ async fn execute_resolved_episode_import(
             recycle_reason: super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE,
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
+            declared_extent: None,
         };
         let rejection = origin.held_rejection(rejection);
         return Ok(EpisodeImportOutcome::Rejected {
@@ -663,6 +764,7 @@ async fn execute_resolved_episode_import(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             episode_ids: target_episode_ids.clone(),
             already_present_destination: None,
+            declared_extent: None,
         });
     }
 
@@ -704,6 +806,7 @@ async fn execute_resolved_episode_import(
         rename_episode_title,
         effective_quality_label.as_deref(),
         rename_season_name,
+        &quality_profile_token,
     );
     let manual_replacement = matches!(
         runtime_sample_mode,
@@ -775,6 +878,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: covers_every_target
                         .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                    declared_extent: None,
                 });
             }
             tracing::info!(
@@ -801,6 +905,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: rejection.skip_reason,
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
+                    declared_extent: None,
                 });
             }
             return Ok(EpisodeImportOutcome::Rejected {
@@ -863,6 +968,7 @@ async fn execute_resolved_episode_import(
                 already_present_destination: covers_every_target
                     .contains(own.media_file.id.as_str())
                     .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                declared_extent: None,
             });
         }
         match crate::upgrade::superseded_source_identity(
@@ -905,6 +1011,7 @@ async fn execute_resolved_episode_import(
                         existing_file.file_path.clone(),
                         existing_file.id.clone(),
                     )),
+                    declared_extent: None,
                 });
             }
         }
@@ -945,12 +1052,17 @@ async fn execute_resolved_episode_import(
         .await?;
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
+        let superseded_file_ids = additional_superseded
+            .iter()
+            .map(|incumbent| incumbent.media_file.id.clone())
+            .collect::<Vec<_>>();
         match crate::upgrade::execute_upgrade(
             app,
             actor,
             import_id,
             title,
             &primary_incumbent.media_file,
+            profile_slot,
             source_video,
             &dest_path,
             &prepared,
@@ -959,6 +1071,7 @@ async fn execute_resolved_episode_import(
             plan.previous_best_score,
             plan.scoring_log.clone(),
             &target_episode_ids,
+            &superseded_file_ids,
             Some(replacement_media_root),
             Some(old_file_recycle_context.media_root.as_str()),
             &old_file_recycle_context.recycle_config,
@@ -977,6 +1090,7 @@ async fn execute_resolved_episode_import(
                         additional_superseded,
                         &outcome.new_file_id,
                         &dest_path,
+                        profile_slot,
                     )
                     .await;
                 } else if !additional_superseded.is_empty() {
@@ -995,7 +1109,14 @@ async fn execute_resolved_episode_import(
                     "episode file upgraded"
                 );
                 for episode_id in &target_episode_ids {
-                    mark_wanted_completed(app, &title.id, Some(episode_id), true).await;
+                    mark_wanted_completed_in_slot(
+                        app,
+                        &title.id,
+                        Some(episode_id),
+                        profile_slot,
+                        true,
+                    )
+                    .await;
                 }
                 return Ok(EpisodeImportOutcome::Imported {
                     dest_path: path_to_stored_string(&dest_path),
@@ -1010,6 +1131,7 @@ async fn execute_resolved_episode_import(
                     size_bytes: Some(outcome.new_size_bytes),
                     previous_path: outcome.previous_path.clone(),
                     blocklist_after_import,
+                    container_truncation: prepared.accepted.container_truncation,
                 });
             }
             Ok(crate::upgrade::UpgradeResult::Rejected(rejection)) => {
@@ -1031,7 +1153,8 @@ async fn execute_resolved_episode_import(
     }
 
     persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-    let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids);
+    let destination_ownership =
+        ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -1160,16 +1283,18 @@ async fn execute_resolved_episode_import(
             .services
             .workflow
             .acquisition_scope_states
-            .complete_acquisition_scopes_for_episodes(
+            .complete_acquisition_scopes_for_episodes_in_slot(
                 &title.id,
                 &target_episode_ids,
+                profile_slot,
                 Some(&Utc::now().to_rfc3339()),
                 true,
             )
             .await
             .is_ok();
     for episode in target_episodes.iter().filter(|_| !completion_batched) {
-        mark_wanted_completed(app, &title.id, Some(&episode.id), true).await;
+        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true)
+            .await;
     }
 
     Ok(EpisodeImportOutcome::Imported {
@@ -1184,6 +1309,7 @@ async fn execute_resolved_episode_import(
         size_bytes: Some(file_result.size_bytes as i64),
         previous_path: None,
         blocklist_after_import,
+        container_truncation: prepared.accepted.container_truncation,
     })
 }
 /// Mark an existing acquisition-state row completed for a title scope.
@@ -1199,15 +1325,46 @@ pub(crate) async fn mark_wanted_completed(
     episode_id: Option<&str>,
     landed_import: bool,
 ) {
-    let now = Utc::now().to_rfc3339();
+    mark_wanted_completed_in_slot(
+        app,
+        title_id,
+        episode_id,
+        &scryer_domain::ProfileSlot::main(),
+        landed_import,
+    )
+    .await;
+}
 
-    match app
-        .services
-        .workflow
-        .acquisition_scope_states
-        .complete_acquisition_scope_for_title(title_id, episode_id, Some(&now), landed_import)
-        .await
-    {
+/// [`mark_wanted_completed`] for the row one of the title's quality profiles
+/// keeps: a file filed under one profile completes only that profile's scope.
+pub(crate) async fn mark_wanted_completed_in_slot(
+    app: &AppUseCase,
+    title_id: &str,
+    episode_id: Option<&str>,
+    profile_slot: &scryer_domain::ProfileSlot,
+    landed_import: bool,
+) {
+    let now = Utc::now().to_rfc3339();
+    let states = &app.services.workflow.acquisition_scope_states;
+    let completed = if profile_slot.is_main() {
+        states
+            .complete_acquisition_scope_for_title(title_id, episode_id, Some(&now), landed_import)
+            .await
+    } else {
+        let scope = episode_id.map_or(crate::AcquisitionScopeKey::Title, |episode_id| {
+            crate::AcquisitionScopeKey::Episode(episode_id)
+        });
+        states
+            .complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                scope,
+                profile_slot,
+                Some(&now),
+                landed_import,
+            )
+            .await
+    };
+    match completed {
         Ok(true) => {}
         Ok(false) => {}
         Err(err) => {
@@ -1225,17 +1382,26 @@ pub(crate) async fn complete_already_present_episode_scopes(
     app: &AppUseCase,
     title_id: &str,
     episode_ids: &[String],
+    profile_slot: &scryer_domain::ProfileSlot,
     release_title: Option<&str>,
 ) {
     let download_key = release_title.and_then(crate::admission::release_key);
     for episode_id in episode_ids {
-        let row = match app
-            .services
-            .workflow
-            .acquisition_scope_states
-            .get_acquisition_scope_state_for_title(title_id, Some(episode_id))
-            .await
-        {
+        let states = &app.services.workflow.acquisition_scope_states;
+        let row = if profile_slot.is_main() {
+            states
+                .get_acquisition_scope_state_for_title(title_id, Some(episode_id))
+                .await
+        } else {
+            states
+                .get_acquisition_scope_state_for_scope_in_slot(
+                    title_id,
+                    crate::AcquisitionScopeKey::Episode(episode_id),
+                    profile_slot,
+                )
+                .await
+        };
+        let row = match row {
             Ok(Some(row)) => row,
             Ok(None) => continue,
             Err(error) => {
@@ -1259,7 +1425,8 @@ pub(crate) async fn complete_already_present_episode_scopes(
             (None, Some(_)) => false,
         };
         if claimed_by_this_download {
-            mark_wanted_completed(app, title_id, Some(episode_id), true).await;
+            mark_wanted_completed_in_slot(app, title_id, Some(episode_id), profile_slot, true)
+                .await;
         }
     }
 }

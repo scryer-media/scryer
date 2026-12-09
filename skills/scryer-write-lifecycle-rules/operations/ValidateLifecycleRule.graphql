@@ -1,0 +1,21 @@
+# Compile and check a lifecycle rule source without saving it. Read-only.
+# Variables: {"input": {"regoSource": "..."}}
+mutation ValidateLifecycleRule($input: ValidateLifecycleRuleInput!) {
+  validateLifecycleRule(input: $input) {
+    valid
+    diagnostics {
+      code
+      message
+      line
+      column
+    }
+    warnings {
+      code
+      line
+    }
+    declaredActions {
+      heads
+      destructive
+    }
+  }
+}

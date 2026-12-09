@@ -84,7 +84,7 @@ fn trash_pack_matches_native_numeric_golden() {
         profile.criteria.scoring_persona = case.persona.clone();
         profile.criteria.scoring_overrides = case.overrides.clone();
         profile.criteria.allow_unknown_quality = true;
-        profile.criteria.prefer_remux = case.title % 3 == 0;
+        profile.criteria.prefer_remux = case.title.is_multiple_of(3);
         profile.criteria.atmos_preferred = case.title % 3 == 1;
         profile.criteria.prefer_dual_audio = case.title % 3 == 2;
         let basis = match case.title % 3 {
@@ -122,6 +122,7 @@ fn trash_pack_matches_native_numeric_golden() {
                 coverage_member_runtime_minutes: basis.member_runtime_minutes,
                 coverage_member_count: Some(basis.member_count),
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );

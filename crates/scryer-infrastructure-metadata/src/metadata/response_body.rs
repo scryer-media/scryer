@@ -31,9 +31,7 @@ impl ResponseBodyPreview {
         let text = String::from_utf8_lossy(&bytes[..preview_len]).into_owned();
         let truncated = truncated
             || bytes.len() > RESPONSE_BODY_PREVIEW_LIMIT_BYTES
-            || content_length
-                .map(|len| len > preview_len as u64)
-                .unwrap_or(false);
+            || content_length.map_or_default(|len| len > preview_len as u64);
 
         Self {
             text,

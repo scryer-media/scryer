@@ -10,7 +10,12 @@ import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { TitleCard } from "@/components/title-card";
 import { titleDownloadActivityCornerBadge } from "@/components/common/title-download-activity";
-import { titleOverviewOpenButtonId } from "@/lib/utils/dom-ids";
+import {
+  titleOverviewOpenButtonId,
+  titleOverviewSelectId,
+} from "@/lib/utils/dom-ids";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
 import {
   TitleCollectionEmptyState,
   TitleCollectionLoadingState,
@@ -44,6 +49,12 @@ type PosterGridProps = {
   scrollContainer?: boolean;
   /** Titles with live, pending download work — shown as a pulsing card badge. */
   activeDownloadTitleIds?: ReadonlySet<string>;
+  /** Bulk selection shared with the table views; omitted = no selection. */
+  selectedTitleIds?: ReadonlySet<string>;
+  onToggleSelected?: (titleId: string) => void;
+  /** While on, activating a card toggles its selection instead of opening it. */
+  selectionMode?: boolean;
+  bulkActionBusy?: boolean;
 };
 
 export const PosterGrid = React.memo(function PosterGrid({
@@ -67,6 +78,10 @@ export const PosterGrid = React.memo(function PosterGrid({
   scanLibraryNotice,
   scrollContainer = false,
   activeDownloadTitleIds,
+  selectedTitleIds,
+  onToggleSelected,
+  selectionMode = false,
+  bulkActionBusy = false,
 }: PosterGridProps) {
   const t = useTranslate();
   const endSentinelRef = React.useRef<HTMLDivElement | null>(null);
@@ -155,6 +170,10 @@ export const PosterGrid = React.memo(function PosterGrid({
             onSelectTitle={onSelectTitle}
             overviewTargetView={overviewTargetView}
             downloadActive={activeDownloadTitleIds?.has(title.id) ?? false}
+            checked={selectedTitleIds?.has(title.id) ?? false}
+            onToggleSelected={onToggleSelected}
+            selectionMode={selectionMode}
+            selectionDisabled={bulkActionBusy}
           />
         ))}
       </div>
@@ -176,6 +195,10 @@ type PosterCardProps = {
   onSelectTitle?: (title: TitleRecord) => void;
   overviewTargetView: ViewId;
   downloadActive: boolean;
+  checked: boolean;
+  onToggleSelected?: (titleId: string) => void;
+  selectionMode: boolean;
+  selectionDisabled: boolean;
 };
 
 const PosterCard = React.memo(function PosterCard({
@@ -186,6 +209,10 @@ const PosterCard = React.memo(function PosterCard({
   onSelectTitle,
   overviewTargetView,
   downloadActive,
+  checked,
+  onToggleSelected,
+  selectionMode,
+  selectionDisabled,
 }: PosterCardProps) {
   const location = useLocation();
   const t = useTranslate();
@@ -193,6 +220,10 @@ const PosterCard = React.memo(function PosterCard({
   const contextPanelControlsId =
     selected && onSelectTitle ? contextPanelId : undefined;
   const handleActivate = React.useCallback(() => {
+    if (selectionMode && onToggleSelected) {
+      onToggleSelected(title.id);
+      return;
+    }
     if (onSelectTitle) {
       persistOverviewWindowScroll(location.pathname);
       onSelectTitle(title);
@@ -204,7 +235,9 @@ const PosterCard = React.memo(function PosterCard({
     location.pathname,
     onOpenOverview,
     onSelectTitle,
+    onToggleSelected,
     overviewTargetView,
+    selectionMode,
     title,
   ]);
 
@@ -218,6 +251,30 @@ const PosterCard = React.memo(function PosterCard({
         createdAt={title.createdAt}
         monitored={title.monitored}
         selected={selected}
+        className={
+          // Drawn inside the card: the wrapper's content-visibility clips any
+          // outset ring.
+          checked
+            ? "outline-2 -outline-offset-2 outline-[var(--scry-accent-ring)]"
+            : undefined
+        }
+        selectionControl={
+          onToggleSelected ? (
+            <Checkbox
+              id={titleOverviewSelectId(title.id)}
+              checked={checked}
+              onCheckedChange={() => onToggleSelected(title.id)}
+              aria-label={t("title.selectTitle", { name: title.name })}
+              disabled={selectionDisabled}
+              className={cn(
+                "shadow-[0_6px_14px_rgba(0,0,0,0.28)] transition-opacity duration-200 no-hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
+                selectionMode || checked || selected
+                  ? "opacity-100"
+                  : "opacity-0",
+              )}
+            />
+          ) : null
+        }
         cornerBadge={
           downloadActive ? titleDownloadActivityCornerBadge(t) : null
         }

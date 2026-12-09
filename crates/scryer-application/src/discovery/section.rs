@@ -99,7 +99,7 @@ pub(super) const DISCOVERY_MIN_PUBLIC_RAIL_ITEMS: usize = 3;
 
 /// Composed section lists kept so later pages only slice and hydrate.
 const DISCOVERY_SECTION_CACHE_ENTRIES: usize = 8;
-const DISCOVERY_SECTION_CACHE_TTL: Duration = Duration::from_secs(300);
+const DISCOVERY_SECTION_CACHE_TTL: Duration = Duration::from_mins(5);
 
 #[derive(Debug)]
 pub(super) enum DiscoverySectionTarget {

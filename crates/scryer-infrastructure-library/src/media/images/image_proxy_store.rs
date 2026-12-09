@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyRegistration,
-    ImageProxyRepository, ImageProxySourceRecord, image_proxy_source_token,
+    AppError, AppResult, ImageFormat, ImageProxyCacheEntryRecord, ImageProxyCacheUsage,
+    ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord, image_proxy_source_token,
 };
 
 use crate::storage::sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -337,11 +337,12 @@ impl ImageProxyRepository for ImageProxyStore {
             self.datastore.read_exec(),
             "SELECT token, variant, content_type, byte_size, upstream_etag, upstream_last_modified, fetched_at, last_accessed_at
                FROM image_proxy_cache_entries
-              WHERE content_type = 'image/jpeg'
+              WHERE content_type = {}
                 AND (token > {} OR (token = {} AND variant > {}))
               ORDER BY token, variant
               LIMIT {}",
             &[
+                SqlArg::Text(ImageFormat::Jpeg.content_type().to_string()),
                 SqlArg::Text(token.to_string()),
                 SqlArg::Text(token.to_string()),
                 SqlArg::Text(variant.to_string()),
@@ -1308,7 +1309,7 @@ mod tests {
         let mut doomed = all
             .iter()
             .enumerate()
-            .filter(|(index, _)| index % 5 != 0)
+            .filter(|(index, _)| !index.is_multiple_of(5))
             .map(|(_, key)| key.clone())
             .rev()
             .collect::<Vec<_>>();

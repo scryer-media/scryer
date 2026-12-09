@@ -259,6 +259,7 @@ fn the_scan_declares_every_literal_a_rule_can_produce() {
              set_monitor := \"futureEpisodes\"\n\
              set_required_audio_languages := [\"eng\"]\n\
              set_preferred_audio_languages := [\"jpn\", \"eng\"]\n\
+             disable_quality_profiles := [\"Ultra-HD\", \"Remux\", \"Ultra-HD\"]\n\
              add_tags := [\"family\", \"family\"]\n\
              notify := \"Approved for the family\"\n",
         ),
@@ -276,6 +277,7 @@ fn the_scan_declares_every_literal_a_rule_can_produce() {
                 RequestActionHead::SetMonitor,
                 RequestActionHead::SetRequiredAudioLanguages,
                 RequestActionHead::SetPreferredAudioLanguages,
+                RequestActionHead::DisableQualityProfiles,
                 RequestActionHead::AddTags,
                 RequestActionHead::Notify,
             ],
@@ -285,6 +287,7 @@ fn the_scan_declares_every_literal_a_rule_can_produce() {
             monitor_seasons: Vec::new(),
             required_audio_languages: vec!["eng".to_string()],
             preferred_audio_languages: vec!["jpn".to_string(), "eng".to_string()],
+            disabled_quality_profiles: vec!["Ultra-HD".to_string(), "Remux".to_string()],
             add_tags: vec!["family".to_string()],
             notifications: vec!["Approved for the family".to_string()],
         }
@@ -302,6 +305,7 @@ fn a_rule_that_ran_carries_its_shaping_tags_and_notification() {
          set_monitor := \"none\"\n\
          set_required_audio_languages := []\n\
          set_preferred_audio_languages := [\"jpn\"]\n\
+         disable_quality_profiles := [\"Ultra-HD\"]\n\
          add_tags := [\"family\"]\n\
          notify := \"shaped\"\n",
     );
@@ -315,6 +319,7 @@ fn a_rule_that_ran_carries_its_shaping_tags_and_notification() {
             monitor_seasons: None,
             required_audio_languages: Some(Vec::new()),
             preferred_audio_languages: Some(vec!["jpn".to_string()]),
+            disabled_quality_profiles: Some(vec!["Ultra-HD".to_string()]),
         }
     );
     assert_eq!(decision.tags, vec!["family".to_string()]);
@@ -474,6 +479,7 @@ fn the_heads_keep_their_order() {
             SetMonitorSeasons,
             SetRequiredAudioLanguages,
             SetPreferredAudioLanguages,
+            DisableQualityProfiles,
             AddTags,
             Notify,
             MarkBad,
@@ -709,8 +715,7 @@ fn the_output_rules_follow_the_validation_rules() {
 /// The characters of a `[...]+` pattern, for checking it against the engine.
 fn pattern_class(pattern: &str) -> Vec<char> {
     let inner = pattern
-        .strip_prefix('[')
-        .and_then(|rest| rest.strip_suffix("]+"))
+        .strip_circumfix('[', "]+")
         .expect("a single character class");
     let chars: Vec<char> = inner.chars().collect();
     let mut class = Vec::new();

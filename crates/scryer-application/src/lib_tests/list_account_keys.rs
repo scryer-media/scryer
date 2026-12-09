@@ -14,6 +14,7 @@ use scryer_plugin_sdk::{
     ListPluginFetchRequest, ListPluginFetchResponse, ListPluginHealthResponse, PluginDescriptor,
     PluginError, PluginErrorCode, PluginResult,
 };
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 /// A provider whose member key is the credential.
@@ -567,13 +568,13 @@ async fn a_key_refused_when_the_approval_starts_names_the_key() {
         .await
         .err()
         .expect("the server holds no token of its own");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::ValidationRefused {
             reason: refusal::ACCOUNT_KEY_REQUIRED,
             ..
         }
-    ));
+    );
     assert!(matches!(
         fixture.link("tmdb", GOOD_KEY).await,
         Ok(ListAccountKeyLink::Approval(_))

@@ -81,6 +81,9 @@ mod lists;
 
 #[path = "client_list_accounts.rs"]
 mod list_accounts;
+
+#[path = "client_reference_bundle.rs"]
+mod reference_bundle;
 pub use list_accounts::HttpListAccountAuthGateway;
 
 /// SHA-256 of a GraphQL query document, for Automatic Persisted Queries.
@@ -273,7 +276,7 @@ fn canonical_request_path_and_query(url: &reqwest::Url) -> String {
 }
 
 /// Minimum interval between cert-rejection re-enrollment attempts.
-const REENROLLMENT_COOLDOWN: Duration = Duration::from_secs(60);
+const REENROLLMENT_COOLDOWN: Duration = Duration::from_mins(1);
 const METADATA_GATEWAY_MAX_RETRIES: u32 = 3;
 const METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY: Duration = Duration::from_secs(2);
 const METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY: Duration = Duration::from_secs(30);
@@ -290,8 +293,8 @@ const METADATA_GATEWAY_MAX_TITLE_BULK_BATCH: usize = METADATA_GATEWAY_MAX_METADA
 /// per request. Scryer's own search contract accepts 1..=100, so requests above
 /// this cap are served at the cap instead of failing.
 const METADATA_GATEWAY_MAX_TITLE_SEARCH_LIMIT: i32 = 25;
-const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_secs(30 * 60);
+const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_hours(6);
+const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mins(30);
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -2628,6 +2631,7 @@ mod tests {
         DiscoverySubjectInput, MetadataGateway, TitleCredit,
     };
     use serde_json::json;
+    use std::assert_matches;
 
     #[test]
     fn gateway_external_ids_carry_the_entity_kind() {
@@ -3836,11 +3840,11 @@ mod tests {
                 let movie_count = variables
                     .get("movieTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 let series_count = variables
                     .get("seriesTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 request_sizes_for_mock
                     .lock()
                     .expect("request sizes lock")
@@ -3995,12 +3999,12 @@ mod tests {
     #[tokio::test]
     async fn apq_oversized_encoded_variables_use_post_without_losing_refs() {
         let server = MockServer::start().await;
-        let variables = json!({"refs": (0..43).map(|id| json!({
+        let variables = json!({"refs": Vec::from_fn(43, |id| json!({
             "id": id,
             "externalIds": (0..21).map(|external| json!({
                 "source":"mal", "kind":"anime", "id":format!("{id}-{external}")
             })).collect::<Vec<_>>()
-        })).collect::<Vec<_>>(), "kind":"anime", "createMissing":true});
+        })), "kind":"anime", "createMissing":true});
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
         let payload = json!({"operationName": "ResolveTitles", "query":"query ResolveTitles { fixture }",
             "variables":variables, "extensions":{"persistedQuery":{"version":1,"sha256Hash":"fixture-hash"}}});
@@ -4185,11 +4189,11 @@ mod tests {
             })
             .await
             .expect_err("an auth rejection must not fall back to an anonymous request");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "SMG instance auth enrollment failed: SMG enrollment persistence is not implemented for this datastore engine"
-        ));
+        );
 
         let requests = server
             .received_requests()
@@ -4224,11 +4228,11 @@ mod tests {
             })
             .await
             .expect_err("public discovery must require configured instance auth");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "metadata gateway discovery requests require configured instance auth enrollment"
-        ));
+        );
         assert!(
             server
                 .received_requests()
@@ -4970,7 +4974,7 @@ mod tests {
             1,
         );
 
-        assert_eq!(delay, Duration::from_secs(60));
+        assert_eq!(delay, Duration::from_mins(1));
     }
 
     #[test]
@@ -4980,17 +4984,16 @@ mod tests {
         let different = compatibility_poll_phase("instance-b");
 
         assert_eq!(first, second);
-        assert!(first < Duration::from_secs(6 * 60 * 60));
-        assert!(different < Duration::from_secs(6 * 60 * 60));
+        assert!(first < Duration::from_hours(6));
+        assert!(different < Duration::from_hours(6));
     }
 
     #[test]
     fn next_version_compatibility_poll_delay_skips_slots_inside_startup_guard() {
         let now = std::time::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
-        let delay =
-            next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(30 * 60));
+        let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_mins(30));
 
         assert_eq!(delay, Duration::from_secs(6 * 60 * 60 + 5 * 60));
     }
@@ -4998,11 +5001,11 @@ mod tests {
     #[test]
     fn next_version_compatibility_poll_delay_uses_next_ring_slot_without_guard() {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
         let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(0));
 
-        assert_eq!(delay, Duration::from_secs(5 * 60));
+        assert_eq!(delay, Duration::from_mins(5));
     }
 
     #[test]
@@ -5237,8 +5240,7 @@ mod tests {
                         serde_json::from_str::<serde_json::Value>(&value)
                             .expect("variables JSON")["ids"]
                             .as_array()
-                            .map(Vec::len)
-                            .unwrap_or_default()
+                            .map_or_default(Vec::len)
                     })
                 })
                 .expect("titles request carries variables");
@@ -6239,7 +6241,7 @@ struct TitleSearchItem {
 
 fn rich_metadata_from_title_search_item(item: TitleSearchItem) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
-        tvdb_id: item.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+        tvdb_id: item.tvdb_id.map_or_default(|id| id.to_string()),
         smg_id: Some(item.title_id),
         primary_source: Some(item.primary_source),
         external_ids: external_ids_from_gateway(item.external_ids),
@@ -6962,7 +6964,7 @@ fn enrollment_retry_delay(error: &smg_enrollment::EnrollmentError, attempt: u32)
         return retry_after;
     }
 
-    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_secs(300))
+    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_mins(5))
 }
 
 fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
@@ -7791,6 +7793,13 @@ impl MetadataGateway for MetadataGatewayClient {
             .await
     }
 
+    async fn reference_bundle(
+        &self,
+        known_blake3: Option<&str>,
+    ) -> AppResult<scryer_application::reference_bundle::ReferenceBundleFetch> {
+        self.fetch_reference_bundle(known_blake3).await
+    }
+
     async fn canonical_tag_vocabulary(
         &self,
         known_version: Option<&str>,
@@ -7960,7 +7969,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     .results
                     .into_iter()
                     .map(|entry| MetadataSearchItem {
-                        tvdb_id: entry.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+                        tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
                         smg_id: Some(entry.title_id),
                         primary_source: Some(entry.primary_source),
                         external_ids: external_ids_from_gateway(entry.external_ids),

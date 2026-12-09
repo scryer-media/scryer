@@ -1,0 +1,49 @@
+{
+  "schema": "scryer.ffmpeg.release.v1",
+  "version": "9.1-scryer.3",
+  "tag": "n9.1-scryer.3",
+  "commit": "8d93b13655b4d475da62c2988dd78401d2327b79",
+  "version_line": "n9.1-scryer.3-scryer",
+  "artifacts": [
+    {
+      "target": "linux-x86_64",
+      "os": "linux",
+      "arch": "x86_64",
+      "libc": "glibc",
+      "libc_min": "2.28",
+      "archive": "scryer-ffmpeg-9.1-scryer.3-linux-x86_64.tar.zst",
+      "size": 10769125,
+      "blake3": "c9a02bfb8f6e825d9d8174b649a1815e2cec4d82a16d70c3defb7afab304e87e",
+      "sha256": "b86d74e864173cacb0ff3ba00e560fb3f8d605cc105ef89c880e98455aad7e64",
+      "binary": "ffmpeg",
+      "binary_size": 51465120,
+      "binary_blake3": "dbdd621b44813d13f46b939b1e39cf683dfbe2a89d5e41b3bed21aaa70ad61b9"
+    },
+    {
+      "target": "linux-aarch64",
+      "os": "linux",
+      "arch": "aarch64",
+      "libc": "glibc",
+      "libc_min": "2.28",
+      "archive": "scryer-ffmpeg-9.1-scryer.3-linux-aarch64.tar.zst",
+      "size": 9360946,
+      "blake3": "1f756e4d54469cc38321676ac86f5c72713c1f11c2a58f8907cd44861076359b",
+      "sha256": "c0b52f92d38d45bc4fcd7546afae1571b611e60d29657d0a70cc8db989056d91",
+      "binary": "ffmpeg",
+      "binary_size": 29588688,
+      "binary_blake3": "3191505cd78e1d61ee642c677618ac2d5ae92b2e2d9a2742e9782a43cbdc391c"
+    },
+    {
+      "target": "windows-x86_64",
+      "os": "windows",
+      "arch": "x86_64",
+      "archive": "scryer-ffmpeg-9.1-scryer.3-windows-x86_64.tar.zst",
+      "size": 10466208,
+      "blake3": "c9b0454f0fffd7e11194f3b2fed1bfcd7e31a6fed4a6248824303083ba50a0ad",
+      "sha256": "8cd1b345c0dd376306d7377b3630be21a0cfdc26118fdea83cdc1f1da6f45550",
+      "binary": "ffmpeg.exe",
+      "binary_size": 48299520,
+      "binary_blake3": "6dbcd1682a7a4faadb3491f936c9c260d551a7a3fe7b557c239b315de0b02349"
+    }
+  ]
+}

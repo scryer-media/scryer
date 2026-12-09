@@ -38,6 +38,11 @@ scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+# The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
+# capability probe.
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "183495e35844d998f70b2f82639ad25d243a512e" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -76,6 +81,9 @@ unicode-normalization = "0.1"
 whatlang = { version = "0.18.0", optional = true }
 regex = "1"
 blake3 = "1"
+# BLAKE3 through a wide NEON kernel on little-endian ARM64 (the blake3 crate
+# elsewhere); same output, for hashing whole rendered posters.
+blake3-scryer-media = "0.1"
 crc-turbo = { workspace = true }
 rustls-pki-types = "1"
 url = "2"
@@ -110,5 +118,5 @@ bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8" }

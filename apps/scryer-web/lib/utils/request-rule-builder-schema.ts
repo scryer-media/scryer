@@ -58,6 +58,9 @@ export const REQUEST_RULE_BUILDER_BASE: RuleBuilderBaseSchema = {
       // Facts that hold an id are picked by name.
       fields: {
         quality_profile_id: { options: "qualityProfileIds" },
+        monitor_type: { options: "requestedMonitorTypes" },
+        required_audio_languages: { options: "audioLanguages" },
+        preferred_audio_languages: { options: "audioLanguages" },
         origin: {
           kind: "choice",
           choices: [

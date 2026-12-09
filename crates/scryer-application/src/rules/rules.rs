@@ -1017,8 +1017,7 @@ impl AppUseCase {
             .integrations
             .plugin_provider
             .available()
-            .map(|provider| provider.scoring_policies())
-            .unwrap_or_default();
+            .map_or_default(|provider| provider.scoring_policies());
         // Compiling every pack is CPU work; keep it off the async workers, as
         // validation and preview do. A build that never finished is an error,
         // never an empty engine.
@@ -1399,6 +1398,7 @@ pub(crate) mod tests {
     pub(crate) struct TestRuleSetRepo {
         rules: Mutex<Vec<RuleSet>>,
         packs: Mutex<Vec<scryer_domain::RulePackInstallation>>,
+        dismissed_packs: std::sync::Mutex<std::collections::HashSet<String>>,
         fail_pack_apply: std::sync::atomic::AtomicBool,
         builder_models: Mutex<std::collections::HashMap<String, String>>,
         /// A batched write holding a rule set of one of these names fails whole.
@@ -1410,6 +1410,7 @@ pub(crate) mod tests {
             Self {
                 rules: Mutex::new(rules),
                 packs: Mutex::new(Vec::new()),
+                dismissed_packs: std::sync::Mutex::new(std::collections::HashSet::new()),
                 fail_pack_apply: std::sync::atomic::AtomicBool::new(false),
                 builder_models: Mutex::new(std::collections::HashMap::new()),
                 rejected_batch_names: std::sync::Mutex::new(std::collections::HashSet::new()),
@@ -1491,6 +1492,9 @@ pub(crate) mod tests {
             rules.extend_from_slice(changed);
             packs.retain(|old| old.pack_id != pack.pack_id);
             packs.push(pack.clone());
+            if revision.is_none() {
+                self.dismissed_packs.lock().unwrap().remove(&pack.pack_id);
+            }
             Ok(true)
         }
         async fn uninstall_rule_pack(
@@ -1513,7 +1517,11 @@ pub(crate) mod tests {
                     .any(|member| member.rule_set_id == rule.id)
             });
             packs.retain(|pack| pack.pack_id != id);
+            self.dismissed_packs.lock().unwrap().insert(id.to_string());
             Ok(true)
+        }
+        async fn is_rule_pack_dismissed(&self, id: &str) -> AppResult<bool> {
+            Ok(self.dismissed_packs.lock().unwrap().contains(id))
         }
         async fn copy_rule_pack_rule_set_to_custom(
             &self,
@@ -1820,6 +1828,7 @@ pub(crate) mod tests {
             profile: scryer_rules::ProfileDoc {
                 id: profile_id.to_string(),
                 name: "Test Profile".to_string(),
+                main: true,
                 quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
                 archival_quality: Some("2160P".to_string()),
                 allow_unknown_quality: false,

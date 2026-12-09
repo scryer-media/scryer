@@ -175,6 +175,9 @@ pub struct GeneralSettings {
     pub image_cache_max_size_env_override_active: bool,
     pub plugin_http_ca_bundle_pem: String,
     pub plugin_http_trusted_certificates: Vec<GeneralSettingsTrustedCertificate>,
+    /// Instance-wide metadata language (ISO 639-3) that discovery and
+    /// hydration fetch in. Changed only through metadata rehydration.
+    pub metadata_language: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneralSettingsTrustedCertificate {
@@ -289,6 +292,14 @@ fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
 /// The stored disabled facets. Unknown names are dropped, and a list that
 /// would turn off every facet reads as none, so a bad row never stops the
 /// whole instance.
+/// Whether a facet whose libraries can keep episode masters (series or
+/// anime) goes from turned off to on.
+fn episode_facet_turned_on(before: &[MediaFacet], after: &[MediaFacet]) -> bool {
+    before
+        .iter()
+        .any(|facet| matches!(facet, MediaFacet::Series | MediaFacet::Anime) && !after.contains(facet))
+}
+
 fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
     let facets = normalize_disabled_facets(
         &stored
@@ -446,6 +457,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }
@@ -664,6 +676,26 @@ impl AppUseCase {
             // A facet turned back on has work waiting; the walk and title
             // hydration pick it up on their next pass.
             self.runtime.catalog.title_hydration_wake.notify_one();
+            if episode_facet_turned_on(&current.disabled_facets, facets) {
+                // Its episodes were left out of every master request while
+                // it was off.
+                if let Some(overlays) = self.poster_overlays() {
+                    overlays.request_episode_masters(crate::overlays::EpisodeMasterScope::All);
+                }
+            }
+            if facets
+                .iter()
+                .any(|facet| !current.disabled_facets.contains(facet))
+            {
+                // A facet turned off has its queued transcodes cancelled at
+                // the dispatcher's next pass.
+                self.transcode_queue().ring();
+                // Its titles get their originals back on media servers and
+                // lose any countdown Scryer drew, in a library-wide pass.
+                if let Some(overlays) = self.poster_overlays() {
+                    overlays.request_pass();
+                }
+            }
         }
         if input.personalized_discovery_enabled.is_some() {
             self.upsert_system_setting_json(
@@ -752,6 +784,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }
@@ -952,6 +985,17 @@ mod tests {
             disabled_facets_from_stored(&["movie".into(), "series".into(), "anime".into()])
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn only_a_series_or_anime_facet_turning_on_asks_for_masters() {
+        use MediaFacet::{Anime, Movie, Series};
+        assert!(episode_facet_turned_on(&[Anime], &[]));
+        assert!(episode_facet_turned_on(&[Series, Movie], &[Movie]));
+        // Turning one off, or a movie facet on, asks for nothing.
+        assert!(!episode_facet_turned_on(&[], &[Anime]));
+        assert!(!episode_facet_turned_on(&[Movie], &[]));
+        assert!(!episode_facet_turned_on(&[Anime], &[Anime]));
     }
 
     #[test]

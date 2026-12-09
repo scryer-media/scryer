@@ -68,6 +68,10 @@ export type TitleHistoryEvent = {
   /** How each imported file was placed; null for other events and for
    * imports recorded before placements were. */
   filePlacements?: ImportFilePlacement[] | null;
+  /** The added quality profile the event belongs to; null for the main
+   * quality profile. Selected only by views that show it. */
+  qualityProfile?:
+    import("./title-quality-profiles").QualityProfileAssignment | null;
   dataJson: unknown;
   occurredAt: string;
   createdAt: string;

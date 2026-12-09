@@ -94,14 +94,30 @@ export function useCatalogFilterState(activeFacet: Facet) {
     setByFacet((current) => ({ ...current, [activeFacet]: empty }));
     setDebouncedByFacet((current) => ({ ...current, [activeFacet]: empty }));
   }, [activeFacet]);
+  /**
+   * Replaces one facet's whole filter state at once, as applying a saved
+   * filter does. The debounce is skipped: nothing is being typed.
+   */
+  const replaceFilters = useCallback(
+    (facet: Facet, next: CatalogFilterState) => {
+      setByFacet((current) => ({ ...current, [facet]: next }));
+      setDebouncedByFacet((current) => ({ ...current, [facet]: next }));
+    },
+    [],
+  );
   const current = byFacet[activeFacet];
   const debounced = debouncedByFacet[activeFacet];
+  // Typed values wait for the debounce; picks and toggles apply at once.
   const effectiveAdvancedTitleFilters = useMemo(
     () => ({
       ...current.advanced,
       minimumYear: debounced.advanced.minimumYear,
       maximumYear: debounced.advanced.maximumYear,
       minimumRating: debounced.advanced.minimumRating,
+      ratings: debounced.advanced.ratings,
+      dates: debounced.advanced.dates,
+      texts: debounced.advanced.texts,
+      numbers: debounced.advanced.numbers,
     }),
     [current.advanced, debounced.advanced],
   );
@@ -117,5 +133,7 @@ export function useCatalogFilterState(activeFacet: Facet) {
     setAdvancedTitleFilters,
     effectiveAdvancedTitleFilters,
     clearFilters,
+    filterState: current,
+    replaceFilters,
   };
 }

@@ -104,6 +104,10 @@ pub enum JobTriggerSource {
     ScheduledInterval,
     ScheduledDaily,
     SystemInternal,
+    /// Started by a rule; the run's `trigger_ref_id` names the rule.
+    Rule,
+    /// Started by a quality profile; the run's `trigger_ref_id` names it.
+    QualityProfile,
 }
 
 impl JobTriggerSource {
@@ -114,6 +118,8 @@ impl JobTriggerSource {
             Self::ScheduledInterval => "scheduled_interval",
             Self::ScheduledDaily => "scheduled_daily",
             Self::SystemInternal => "system_internal",
+            Self::Rule => "rule",
+            Self::QualityProfile => "quality_profile",
         }
     }
 
@@ -124,6 +130,8 @@ impl JobTriggerSource {
             "scheduled_interval" => Some(Self::ScheduledInterval),
             "scheduled_daily" => Some(Self::ScheduledDaily),
             "system_internal" => Some(Self::SystemInternal),
+            "rule" => Some(Self::Rule),
+            "quality_profile" => Some(Self::QualityProfile),
             _ => None,
         }
     }
@@ -137,6 +145,12 @@ pub enum JobRunStatus {
     Completed,
     Warning,
     Failed,
+    /// Stopped by its pause hook; resumes where it left off.
+    Paused,
+    /// Cancel was asked for; the job stops at its next safe point.
+    Cancelling,
+    /// Ended because it was cancelled.
+    Cancelled,
 }
 
 impl JobRunStatus {
@@ -148,6 +162,9 @@ impl JobRunStatus {
             Self::Completed => "completed",
             Self::Warning => "warning",
             Self::Failed => "failed",
+            Self::Paused => "paused",
+            Self::Cancelling => "cancelling",
+            Self::Cancelled => "cancelled",
         }
     }
 
@@ -159,12 +176,250 @@ impl JobRunStatus {
             "completed" => Some(Self::Completed),
             "warning" => Some(Self::Warning),
             "failed" => Some(Self::Failed),
+            "paused" => Some(Self::Paused),
+            "cancelling" => Some(Self::Cancelling),
+            "cancelled" => Some(Self::Cancelled),
             _ => None,
         }
     }
 
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Completed | Self::Warning | Self::Failed)
+        matches!(
+            self,
+            Self::Completed | Self::Warning | Self::Failed | Self::Cancelled
+        )
+    }
+
+    /// States set by a control (cancel or pause) rather than by the job. A
+    /// job's own progress write does not move a run out of them; only the
+    /// control that set them, or the run ending, does.
+    pub fn is_control_held(self) -> bool {
+        matches!(self, Self::Paused | Self::Cancelling)
+    }
+
+    /// Every status a run can be in before it ends.
+    pub const ACTIVE: [Self; 5] = [
+        Self::Queued,
+        Self::Discovering,
+        Self::Running,
+        Self::Paused,
+        Self::Cancelling,
+    ];
+}
+
+/// Where a job run executes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobRunsOn {
+    /// In the Scryer process itself.
+    #[default]
+    Scryer,
+    /// On the named worker.
+    Worker(String),
+}
+
+impl JobRunsOn {
+    /// The worker name, or `None` for Scryer itself; the stored form.
+    pub fn worker(&self) -> Option<&str> {
+        match self {
+            Self::Scryer => None,
+            Self::Worker(name) => Some(name.as_str()),
+        }
+    }
+
+    pub fn from_worker(worker: Option<String>) -> Self {
+        worker.map_or(Self::Scryer, Self::Worker)
+    }
+}
+
+/// What a run's `done` and `total` count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobProgressUnit {
+    Items,
+    Files,
+    Titles,
+    Bytes,
+    Frames,
+    /// Seconds of media time, such as the time an encode has written.
+    Seconds,
+}
+
+impl JobProgressUnit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Items => "items",
+            Self::Files => "files",
+            Self::Titles => "titles",
+            Self::Bytes => "bytes",
+            Self::Frames => "frames",
+            Self::Seconds => "seconds",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "items" => Some(Self::Items),
+            "files" => Some(Self::Files),
+            "titles" => Some(Self::Titles),
+            "bytes" => Some(Self::Bytes),
+            "frames" => Some(Self::Frames),
+            "seconds" => Some(Self::Seconds),
+            _ => None,
+        }
+    }
+}
+
+/// Progress every run can report in the same shape, so a client can draw it
+/// without knowing the job. A job's own detail stays in `progress_json`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JobRunProgress {
+    pub done: Option<i64>,
+    pub total: Option<i64>,
+    pub unit: Option<JobProgressUnit>,
+    /// Units per second.
+    pub rate: Option<f64>,
+    pub estimated_finish_at: Option<DateTime<Utc>>,
+    /// A stable code for the step the run is on, such as `DISCOVERING`.
+    pub phase: Option<String>,
+}
+
+impl JobRunProgress {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// What a run acts on, in the subject columns runs already have.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobRunSubject {
+    pub title_id: Option<String>,
+    pub collection_id: Option<String>,
+    pub episode_id: Option<String>,
+    pub release_id: Option<String>,
+    pub media_file_id: Option<String>,
+}
+
+/// The common fields of a run beyond its job, status and times.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JobRunActivity {
+    /// The rule or quality profile behind a `Rule` or `QualityProfile`
+    /// trigger.
+    pub trigger_ref_id: Option<String>,
+    pub runs_on: JobRunsOn,
+    pub subject: JobRunSubject,
+    pub progress: JobRunProgress,
+    /// Reason code of how the run ended, when the outcome has one.
+    pub outcome_reason: Option<String>,
+    /// Where a queued run stands in its lane and what it waits for, or why
+    /// a held run is held. Kept in memory for active runs only; never
+    /// stored.
+    #[serde(default, skip)]
+    pub queue: Option<JobRunQueueSlot>,
+    /// How a run's source is read, for a run that reads one on a worker:
+    /// from storage the worker maps, or over the link and why. Kept in
+    /// memory for active runs only; never stored.
+    #[serde(default, skip)]
+    pub source_read: Option<JobRunSourceRead>,
+    /// The transcode job a transcode run shows, so a client can tell the
+    /// run from the job's waiting row. Kept in memory for active runs only;
+    /// never stored.
+    #[serde(default, skip)]
+    pub transcode_job_id: Option<String>,
+}
+
+/// Where a run's source is read from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobRunSourceMode {
+    /// Over the link from Scryer.
+    Link,
+    /// From storage the worker maps.
+    Mapped,
+}
+
+/// How a run's source is read, and the code of why the mapped source was
+/// not used or stopped being used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobRunSourceRead {
+    pub mode: JobRunSourceMode,
+    pub fallback: Option<String>,
+}
+
+/// A queued or held run's place in its lane.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobRunQueueSlot {
+    /// 1 for the next run of the lane to start; `None` for a held run that
+    /// is not waiting in order.
+    pub position: Option<u32>,
+    /// A stable code for what the run waits for.
+    pub waiting_for: String,
+}
+
+/// Which controls a run honours. Held in memory for active runs only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct JobRunControls {
+    pub cancellable: bool,
+    pub pausable: bool,
+}
+
+/// A run's own work for pause, resume and the side of cancel that a token
+/// cannot carry (a durable flag, a remote worker). Registered with the run.
+#[async_trait::async_trait]
+pub trait JobRunControlHooks: Send + Sync {
+    /// Called once a cancel is accepted, after the run's token is cancelled.
+    async fn cancel(&self) -> crate::AppResult<()> {
+        Ok(())
+    }
+    /// Stop the work at its next safe point without ending the run.
+    async fn pause(&self) -> crate::AppResult<()> {
+        Err(crate::AppError::validation_refused(
+            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            "this run cannot be paused",
+        ))
+    }
+    /// Continue work stopped by [`Self::pause`].
+    async fn resume(&self) -> crate::AppResult<()> {
+        Err(crate::AppError::validation_refused(
+            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            "this run cannot be paused",
+        ))
+    }
+    /// Called once a resume has set the run's status back to running, for
+    /// work that waits in a queue and shows its own status from there.
+    async fn resumed(&self) {}
+}
+
+/// What the tracker holds for a registered run while it is active.
+#[derive(Clone)]
+pub(crate) struct JobRunControlEntry {
+    pub(crate) owner_user_id: Option<String>,
+    pub(crate) token: tokio_util::sync::CancellationToken,
+    /// Set when a cancel was asked for through the run's controls, as
+    /// opposed to its token being cancelled by a shutdown it inherits.
+    pub(crate) cancel_requested: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) controls: JobRunControls,
+    pub(crate) hooks: Option<Arc<dyn JobRunControlHooks>>,
+}
+
+impl JobRunControlEntry {
+    /// Controls of a run that honours a cancel through its token alone.
+    pub(crate) fn cancellable(
+        owner_user_id: Option<String>,
+        token: tokio_util::sync::CancellationToken,
+    ) -> Self {
+        Self {
+            owner_user_id,
+            token,
+            cancel_requested: Arc::default(),
+            controls: JobRunControls {
+                cancellable: true,
+                pausable: false,
+            },
+            hooks: None,
+        }
+    }
+
+    pub(crate) fn is_cancel_requested(&self) -> bool {
+        self.cancel_requested
+            .load(std::sync::atomic::Ordering::Acquire)
     }
 }
 
@@ -207,6 +462,29 @@ pub enum JobKey {
     LocationOperation,
     SourceImport,
     ExternalRuleImport,
+    /// One import of a completed download into a library.
+    DownloadImport,
+    /// One pass of a queued manual import of a download's files.
+    ManualImport,
+    /// One background wanted walk that had scopes to search.
+    WantedWalk,
+    /// One library-wide pass of the poster overlay worker.
+    PosterOverlayReconcile,
+    /// One full reconciliation of media-server playback links.
+    MediaServerPlaybackReconcile,
+    /// One burst of background title hydration: from the first batch with
+    /// work until the loop goes idle.
+    TitleHydration,
+    /// One backup restore attempt: checking an uploaded backup, or staging
+    /// it to replace the instance's data at the next restart.
+    BackupRestore,
+    /// One interactive release search, for a title or a typed query.
+    InteractiveReleaseSearch,
+    /// One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+    ExternalImportWarmup,
+    /// One transcode of one media file with one transcode profile, from the
+    /// moment it is queued until it ends.
+    Transcode,
     /// A user-defined scheduled script. Every one shares this key and is told
     /// apart by its operation type, `custom_job:<script id>`; it is never in
     /// [`ALL_JOB_KEYS`] because its definitions come from the scripts table.
@@ -267,6 +545,16 @@ impl JobKey {
             Self::CustomJob => "custom_job",
             Self::SourceImport => "source_import",
             Self::ExternalRuleImport => "external_rule_import",
+            Self::DownloadImport => "download_import",
+            Self::ManualImport => "manual_import",
+            Self::WantedWalk => "wanted_walk",
+            Self::PosterOverlayReconcile => "poster_overlay_reconcile",
+            Self::MediaServerPlaybackReconcile => "media_server_playback_reconcile",
+            Self::TitleHydration => "title_hydration",
+            Self::BackupRestore => "backup_restore",
+            Self::InteractiveReleaseSearch => "interactive_release_search",
+            Self::ExternalImportWarmup => "external_import_warmup",
+            Self::Transcode => "transcode",
         }
     }
 
@@ -308,6 +596,16 @@ impl JobKey {
             "custom_job" => Some(Self::CustomJob),
             "source_import" => Some(Self::SourceImport),
             "external_rule_import" => Some(Self::ExternalRuleImport),
+            "download_import" => Some(Self::DownloadImport),
+            "manual_import" => Some(Self::ManualImport),
+            "wanted_walk" => Some(Self::WantedWalk),
+            "poster_overlay_reconcile" => Some(Self::PosterOverlayReconcile),
+            "media_server_playback_reconcile" => Some(Self::MediaServerPlaybackReconcile),
+            "title_hydration" => Some(Self::TitleHydration),
+            "backup_restore" => Some(Self::BackupRestore),
+            "interactive_release_search" => Some(Self::InteractiveReleaseSearch),
+            "external_import_warmup" => Some(Self::ExternalImportWarmup),
+            "transcode" => Some(Self::Transcode),
             _ => None,
         }
     }
@@ -350,6 +648,16 @@ impl JobKey {
             Self::CustomJob => "Custom Job",
             Self::SourceImport => "Source Import",
             Self::ExternalRuleImport => "External Rule Import",
+            Self::DownloadImport => "Download Import",
+            Self::ManualImport => "Manual Import",
+            Self::WantedWalk => "Wanted Walk",
+            Self::PosterOverlayReconcile => "Poster Overlay Pass",
+            Self::MediaServerPlaybackReconcile => "Media Server Playback Reconciliation",
+            Self::TitleHydration => "Title Metadata Refresh",
+            Self::BackupRestore => "Backup Restore",
+            Self::InteractiveReleaseSearch => "Interactive Search",
+            Self::ExternalImportWarmup => "Import Source Read",
+            Self::Transcode => "Transcode",
         }
     }
 
@@ -427,6 +735,26 @@ impl JobKey {
             Self::ExternalRuleImport => {
                 "Import Sonarr or Radarr custom formats, or Maintainerr rule groups, as disabled rules."
             }
+            Self::DownloadImport => "Import a completed download into its library.",
+            Self::ManualImport => "Import the files chosen in Manual Import.",
+            Self::WantedWalk => "Search indexers for the wanted items that are due.",
+            Self::PosterOverlayReconcile => {
+                "Bring every poster overlay up to date with its title and library."
+            }
+            Self::MediaServerPlaybackReconcile => {
+                "Match library titles and episodes to their items on each media server."
+            }
+            Self::TitleHydration => "Fetch metadata for the titles that are due for it.",
+            Self::BackupRestore => {
+                "Check an uploaded backup, or stage it to replace this instance's data at the next restart."
+            }
+            Self::InteractiveReleaseSearch => {
+                "Search indexers for releases of one title, or for a typed query."
+            }
+            Self::ExternalImportWarmup => {
+                "Read titles and settings from Sonarr, Radarr or Prowlarr ahead of an import."
+            }
+            Self::Transcode => "Re-encode one media file with a transcode profile.",
         }
     }
 
@@ -459,7 +787,16 @@ impl JobKey {
             | Self::LocationOperation
             | Self::CustomJob
             | Self::SourceImport
-            | Self::ExternalRuleImport => JobCategory::System,
+            | Self::ExternalRuleImport
+            | Self::BackupRestore
+            | Self::ExternalImportWarmup => JobCategory::System,
+            Self::Transcode => JobCategory::Library,
+            Self::DownloadImport
+            | Self::ManualImport
+            | Self::PosterOverlayReconcile
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration => JobCategory::Library,
+            Self::WantedWalk | Self::InteractiveReleaseSearch => JobCategory::Acquisition,
             Self::Housekeeping
             | Self::PendingReleaseProcessing
             | Self::StagedNzbPrune
@@ -515,7 +852,17 @@ impl JobKey {
             | Self::LocationOperation
             | Self::CustomJob
             | Self::SourceImport
-            | Self::ExternalRuleImport => JobScheduleKind::Manual,
+            | Self::ExternalRuleImport
+            | Self::DownloadImport
+            | Self::ManualImport
+            | Self::WantedWalk
+            | Self::PosterOverlayReconcile
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration
+            | Self::BackupRestore
+            | Self::InteractiveReleaseSearch
+            | Self::ExternalImportWarmup
+            | Self::Transcode => JobScheduleKind::Manual,
         }
     }
 
@@ -556,6 +903,18 @@ impl JobKey {
             | Self::LocationOperation => "Manual only",
             Self::CustomJob => "User-defined schedule",
             Self::SourceImport | Self::ExternalRuleImport => "Manual only",
+            Self::DownloadImport => "When a download completes",
+            Self::ManualImport => "When a manual import is queued",
+            Self::WantedWalk => "On the wanted walk interval",
+            Self::PosterOverlayReconcile => "Nightly in the artwork window, or when requested",
+            Self::MediaServerPlaybackReconcile => "At startup and every 24 hours",
+            Self::TitleHydration => "When titles are due for a metadata refresh",
+            Self::BackupRestore => "When a backup is restored",
+            Self::InteractiveReleaseSearch => "When someone searches interactively",
+            Self::ExternalImportWarmup => {
+                "When an import from Sonarr, Radarr or Prowlarr is prepared"
+            }
+            Self::Transcode => "When a transcode is queued",
         }
     }
 
@@ -610,7 +969,40 @@ impl JobKey {
                 | Self::LocationOperation
                 | Self::SourceImport
                 | Self::ExternalRuleImport
+                | Self::DownloadImport
+                | Self::ManualImport
+                | Self::WantedWalk
+                | Self::PosterOverlayReconcile
+                | Self::MediaServerPlaybackReconcile
+                | Self::TitleHydration
+                | Self::BackupRestore
+                | Self::InteractiveReleaseSearch
+                | Self::ExternalImportWarmup
+                | Self::Transcode
         )
+    }
+
+    /// A routine pass of a background service. Such passes are frequent, so
+    /// a history read can leave them out.
+    pub fn is_service_pass(self) -> bool {
+        matches!(
+            self,
+            Self::WantedWalk
+                | Self::PosterOverlayReconcile
+                | Self::MediaServerPlaybackReconcile
+                | Self::TitleHydration
+        )
+    }
+
+    /// Every job key that is a routine service pass.
+    pub fn service_passes() -> impl Iterator<Item = JobKey> {
+        [
+            Self::WantedWalk,
+            Self::PosterOverlayReconcile,
+            Self::MediaServerPlaybackReconcile,
+            Self::TitleHydration,
+        ]
+        .into_iter()
     }
 
     pub fn uses_library_scan_progress(self) -> bool {
@@ -728,6 +1120,35 @@ pub struct JobRunRecord {
     pub completed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(default)]
+    pub activity: JobRunActivity,
+}
+
+/// Which runs a history read keeps. An empty list keeps every value of its
+/// field.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobRunHistoryFilter {
+    pub job_key: Option<JobKey>,
+    pub statuses: Vec<JobRunStatus>,
+    pub trigger_sources: Vec<JobTriggerSource>,
+    /// Leave out routine service passes (see [`JobKey::is_service_pass`]),
+    /// unless `job_key` names one.
+    pub exclude_service_passes: bool,
+}
+
+impl JobRunHistoryFilter {
+    /// Whether the read leaves service passes out.
+    pub fn excludes_service_passes(&self) -> bool {
+        self.exclude_service_passes && self.job_key.is_none()
+    }
+
+    pub fn matches(&self, run: &JobRunRecord) -> bool {
+        self.job_key.is_none_or(|key| key == run.job_key)
+            && !(self.excludes_service_passes() && run.job_key.is_service_pass())
+            && (self.statuses.is_empty() || self.statuses.contains(&run.status))
+            && (self.trigger_sources.is_empty()
+                || self.trigger_sources.contains(&run.trigger_source))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -752,6 +1173,9 @@ pub struct JobRun {
     pub error_text: Option<String>,
     pub progress_json: Option<String>,
     pub library_scan_progress: Option<LibraryScanSession>,
+    pub activity: JobRunActivity,
+    /// Controls the run honours; set by the tracker from its registration.
+    pub controls: JobRunControls,
 }
 
 impl JobRun {
@@ -804,6 +1228,8 @@ impl JobRun {
                 record.progress_json.clone()
             },
             library_scan_progress,
+            activity: record.activity.clone(),
+            controls: JobRunControls::default(),
         }
     }
 }
@@ -827,6 +1253,8 @@ struct JobRunTrackerState {
     /// One more run asked for while a run of the job was active, with the
     /// user who asked. Taken when the last active run of that job ends.
     rerun_requests: HashMap<JobKey, scryer_domain::User>,
+    /// Controls of each registered run, dropped when the run ends.
+    controls: HashMap<String, JobRunControlEntry>,
 }
 
 #[derive(Clone)]
@@ -966,10 +1394,14 @@ impl JobRunTracker {
     /// active run of its job, also take that job's pending rerun request, in
     /// the same step, so a request made while the run was active is never
     /// left behind.
-    pub async fn upsert_active_run_taking_rerun(&self, run: JobRun) -> Option<scryer_domain::User> {
+    pub async fn upsert_active_run_taking_rerun(
+        &self,
+        mut run: JobRun,
+    ) -> Option<scryer_domain::User> {
         let rerun = {
             let mut state = self.state.lock().await;
             if run.status.is_terminal() {
+                state.controls.remove(&run.id);
                 state.active_runs.remove(&run.id);
                 let still_active = state
                     .active_runs
@@ -981,12 +1413,157 @@ impl JobRunTracker {
                     state.rerun_requests.remove(&run.job_key)
                 }
             } else {
+                let entry = state.controls.get(&run.id);
+                run.controls = entry.map(|entry| entry.controls).unwrap_or_default();
+                // A cancel asked for holds `Cancelling` over whatever the
+                // work reports, the same rule as `set_control_status`.
+                if entry.is_some_and(JobRunControlEntry::is_cancel_requested) {
+                    run.status = JobRunStatus::Cancelling;
+                }
+                if let Some(existing) = state.active_runs.get(&run.id) {
+                    // A pause or a cancel request holds until a control
+                    // changes it or the run ends; the work's own updates
+                    // still say "running".
+                    if existing.status.is_control_held() && !run.status.is_control_held() {
+                        run.status = existing.status;
+                    }
+                    if run.activity.progress.is_empty() {
+                        run.activity.progress = existing.activity.progress.clone();
+                    }
+                }
                 state.active_runs.insert(run.id.clone(), run.clone());
                 None
             }
         };
         let _ = self.broadcast.send(run);
         rerun
+    }
+
+    /// Hold the controls of a run that is about to become active.
+    pub(crate) async fn register_controls(&self, run_id: &str, entry: JobRunControlEntry) {
+        let mut state = self.state.lock().await;
+        state.controls.insert(run_id.to_string(), entry);
+    }
+
+    /// Enter a run's controls unless the run already has them. Returns
+    /// whether they were entered.
+    pub(crate) async fn reserve_controls(&self, run_id: &str, entry: JobRunControlEntry) -> bool {
+        let mut state = self.state.lock().await;
+        if state.controls.contains_key(run_id) {
+            return false;
+        }
+        state.controls.insert(run_id.to_string(), entry);
+        true
+    }
+
+    /// Forget a run's controls without ending it in the tracker.
+    pub(crate) async fn release_controls(&self, run_id: &str) {
+        let mut state = self.state.lock().await;
+        state.controls.remove(run_id);
+    }
+
+    pub(crate) async fn control_entry(&self, run_id: &str) -> Option<JobRunControlEntry> {
+        let state = self.state.lock().await;
+        state.controls.get(run_id).cloned()
+    }
+
+    /// The status a job's own write of an active run should store: `status`,
+    /// unless a control holds the run. A cancel asked for holds `Cancelling`,
+    /// and a pause or cancel already in effect holds itself, the same rule as
+    /// `set_control_status`. A terminal status is the run's end and passes.
+    pub(crate) async fn status_for_job_write(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> JobRunStatus {
+        if status.is_terminal() || status.is_control_held() {
+            return status;
+        }
+        let state = self.state.lock().await;
+        if state
+            .controls
+            .get(run_id)
+            .is_some_and(JobRunControlEntry::is_cancel_requested)
+        {
+            return JobRunStatus::Cancelling;
+        }
+        match state.active_runs.get(run_id) {
+            Some(existing) if existing.status.is_control_held() => existing.status,
+            _ => status,
+        }
+    }
+
+    /// The active run with this id, from memory.
+    pub async fn active_run(&self, run_id: &str) -> Option<JobRun> {
+        let state = self.state.lock().await;
+        state.active_runs.get(run_id).cloned()
+    }
+
+    /// Move an active run to a status set by its controls (paused,
+    /// cancelling, or back to running), and announce it. Once a cancel was
+    /// asked for, nothing but `Cancelling` is written: the check and the write
+    /// are one step under the tracker lock. Returns the run's status
+    /// afterwards, or `None` when it is not active here.
+    pub(crate) async fn set_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> Option<JobRunStatus> {
+        let run = {
+            let mut state = self.state.lock().await;
+            let cancel_requested = state
+                .controls
+                .get(run_id)
+                .is_some_and(JobRunControlEntry::is_cancel_requested);
+            let run = state.active_runs.get_mut(run_id)?;
+            let held_by_cancel = status != JobRunStatus::Cancelling
+                && (cancel_requested || run.status == JobRunStatus::Cancelling);
+            if held_by_cancel {
+                return Some(run.status);
+            }
+            run.status = status;
+            run.clone()
+        };
+        let _ = self.broadcast.send(run.clone());
+        Some(run.status)
+    }
+
+    /// Change an active run's live activity and announce it when it changed.
+    /// Returns false when no active run has this id.
+    pub(crate) async fn update_activity(
+        &self,
+        run_id: &str,
+        change: impl FnOnce(&mut JobRunActivity),
+    ) -> bool {
+        let run = {
+            let mut state = self.state.lock().await;
+            let Some(run) = state.active_runs.get_mut(run_id) else {
+                return false;
+            };
+            let before = run.activity.clone();
+            change(&mut run.activity);
+            if run.activity == before {
+                return true;
+            }
+            run.clone()
+        };
+        let _ = self.broadcast.send(run);
+        true
+    }
+
+    /// Replace an active run's typed progress and announce it. Pushes are
+    /// coalesced for subscribers like library-scan progress.
+    pub(crate) async fn set_progress(&self, run_id: &str, progress: JobRunProgress) -> bool {
+        let run = {
+            let mut state = self.state.lock().await;
+            let Some(run) = state.active_runs.get_mut(run_id) else {
+                return false;
+            };
+            run.activity.progress = progress;
+            run.clone()
+        };
+        let _ = self.broadcast.send(run);
+        true
     }
 
     /// Ask for one more run of `job_key` once the active one ends. Returns
@@ -1012,6 +1589,7 @@ impl JobRunTracker {
                 return;
             };
             run.library_scan_progress = Some(session.clone());
+            let held = run.status.is_control_held().then_some(run.status);
             run.status = match session.status {
                 LibraryScanStatus::Discovering => JobRunStatus::Discovering,
                 LibraryScanStatus::Running => JobRunStatus::Running,
@@ -1022,6 +1600,8 @@ impl JobRunTracker {
             };
             if run.status.is_terminal() {
                 run.completed_at = Some(session.updated_at);
+            } else if let Some(held) = held {
+                run.status = held;
             }
             run.clone()
         };
@@ -1069,7 +1649,7 @@ impl JobRunTracker {
 }
 
 fn should_coalesce_job_run_event(run: &JobRun) -> bool {
-    run.library_scan_progress.is_some()
+    (run.library_scan_progress.is_some() || !run.activity.progress.is_empty())
         && matches!(
             run.status,
             JobRunStatus::Discovering | JobRunStatus::Running
@@ -1246,6 +1826,8 @@ mod tests {
         let tracker = JobRunTracker::new();
         let now = Utc::now();
         let run = JobRun {
+            activity: Default::default(),
+            controls: Default::default(),
             id: "run-1".to_string(),
             operation_type: "background_library_refresh_series".to_string(),
             actor_user_id: None,
@@ -1313,6 +1895,8 @@ mod tests {
     fn list_sync_run(id: &str, status: JobRunStatus) -> JobRun {
         let now = Utc::now();
         JobRun {
+            activity: Default::default(),
+            controls: Default::default(),
             id: id.to_string(),
             operation_type: JobKey::ListSync.as_str().to_string(),
             actor_user_id: None,

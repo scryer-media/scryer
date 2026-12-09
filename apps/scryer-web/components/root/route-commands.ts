@@ -6,11 +6,13 @@ import {
   Bell,
   CalendarDays,
   Captions,
+  Clapperboard,
   Database,
   Download,
   FileText,
   FolderCog,
   Inbox,
+  Layers,
   LayoutDashboard,
   ListChecks,
   ListPlus,
@@ -74,6 +76,8 @@ type BuildRouteCommandsArgs = {
   facets?: readonly FacetDefinition[];
   /** The member's own lists are not allowed, so Lists offers them nothing. */
   personalListsRefused?: boolean;
+  /** Transcoding is offered on this instance (`useTranscodingAvailable()`). */
+  transcodingAvailable?: boolean;
   activityImportCount?: number;
   /**
    * Navigates to a canonical path. Panes that `onNavigate` has no section
@@ -120,6 +124,7 @@ export function buildRouteCommands({
   user,
   facets = FACET_REGISTRY,
   personalListsRefused = false,
+  transcodingAvailable = false,
   activityImportCount = 0,
   onNavigatePath,
   onNavigate,
@@ -477,6 +482,22 @@ export function buildRouteCommands({
     ...(canViewLibraryInternals
       ? [
           {
+            id: "wanted-waiting",
+            label: `${t("nav.wanted")} / ${t("wanted.tabWaiting")}`,
+            description: t("wanted.tabWaiting"),
+            groupLabel: automationGroupLabel,
+            keywords: ["wanted", "waiting", "availability", "unreleased"],
+            icon: ListChecks,
+            onSelect: buildNavigate(
+              onNavigate,
+              "wanted",
+              undefined,
+              undefined,
+              undefined,
+              "waiting",
+            ),
+          } satisfies RouteCommand,
+          {
             id: "wanted-cutoff",
             label: `${t("nav.wanted")} / ${t("wanted.tabCutoff")}`,
             description: t("wanted.tabCutoff"),
@@ -533,6 +554,23 @@ export function buildRouteCommands({
       : []),
     ...(canAccessActivity && canViewLibraryInternals
       ? [
+          {
+            id: "activity-jobs",
+            label: `${t("nav.activity")} / ${t("activity.jobs")}`,
+            description: t("activity.jobs"),
+            groupLabel: automationGroupLabel,
+            keywords: ["activity", "jobs", "runs", "cancel", "pause", "resume"],
+            icon: ActivitySquare,
+            onSelect: buildNavigate(
+              onNavigate,
+              "activity",
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              "jobs",
+            ),
+          } satisfies RouteCommand,
           {
             id: "activity-history",
             label: `${t("nav.activity")} / ${t("activity.history")}`,
@@ -747,6 +785,47 @@ export function buildRouteCommands({
             ],
             icon: Captions,
             onSelect: buildNavigate(onNavigate, "settings", "subtitles"),
+          } satisfies RouteCommand,
+          ...(transcodingAvailable
+            ? [
+                {
+                  id: "settings-transcoding",
+                  label: `${automationGroupLabel} / ${t("transcoding.title")}`,
+                  description: t("transcoding.title"),
+                  groupLabel: automationGroupLabel,
+                  keywords: [
+                    "settings",
+                    "transcoding",
+                    "transcode",
+                    "encode",
+                    "av1",
+                    "hevc",
+                    "workers",
+                  ],
+                  icon: Clapperboard,
+                  onSelect: buildNavigate(
+                    onNavigate,
+                    "settings",
+                    "transcoding",
+                  ),
+                } satisfies RouteCommand,
+              ]
+            : []),
+          {
+            id: "settings-poster-overlays",
+            label: `${integrationsGroupLabel} / ${t("settings.overlays.title")}`,
+            description: t("settings.overlays.title"),
+            groupLabel: integrationsGroupLabel,
+            keywords: [
+              "settings",
+              "overlays",
+              "posters",
+              "badges",
+              "artwork",
+              "kometa",
+            ],
+            icon: Layers,
+            onSelect: buildNavigate(onNavigate, "settings", "posterOverlays"),
           } satisfies RouteCommand,
         ]
       : []),

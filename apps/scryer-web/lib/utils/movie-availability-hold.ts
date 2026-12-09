@@ -1,5 +1,11 @@
 import type { MovieAvailabilityRecord } from "../types/titles.ts";
 
+/** The part of a movie's availability the hold is formatted from. */
+export type MovieAvailabilityHoldSource = Pick<
+  MovieAvailabilityRecord,
+  "status" | "effectiveDate" | "estimated" | "reason"
+>;
+
 /**
  * What a movie's overview says while automatic search waits for the movie's
  * availability: the state, the effective date, and the reason.
@@ -40,12 +46,22 @@ const MOVIE_AVAILABILITY_REASON_KEYS: Record<string, string> = {
 };
 
 /**
+ * Whether a wanted row is a movie automatic search is waiting on. Such a row
+ * offers no search: nothing is grabbed for it until its availability opens.
+ */
+export function isHeldOnAvailability(
+  availability: MovieAvailabilityHoldSource | null | undefined,
+): boolean {
+  return Boolean(availability) && availability?.status !== "available";
+}
+
+/**
  * Returns null once the movie is available, when its availability is not
  * known to this view, or when automatic search is not waiting on it: an
  * unmonitored movie is not searched, and one with a file is not held.
  */
 export function movieAvailabilityHold(
-  availability: MovieAvailabilityRecord | null | undefined,
+  availability: MovieAvailabilityHoldSource | null | undefined,
   translate: (key: string) => string,
   movie: { monitored: boolean; hasFile: boolean },
 ): MovieAvailabilityHold | null {

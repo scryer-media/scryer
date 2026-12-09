@@ -47,6 +47,7 @@ fn base_episode_wanted_item() -> AcquisitionScopeState {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -75,6 +76,7 @@ fn base_series_movie_wanted_item() -> AcquisitionScopeState {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -848,6 +850,7 @@ fn series_movie_blocking_is_series_movie_link_scoped() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     assert!(submission_blocks_wanted_item(
         &title_submission,
@@ -909,6 +912,7 @@ fn episode_set_submission_blocks_each_covered_episode() {
             episode_ids: vec!["episode-1".to_string(), "episode-2".to_string()],
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     assert!(submission_blocks_wanted_item(&submission, &wanted, None));

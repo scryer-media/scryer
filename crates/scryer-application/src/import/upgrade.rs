@@ -265,6 +265,24 @@ pub(crate) fn incumbent_identity_undecided_error(
     )
 }
 
+/// The refusal for an upgrade whose incumbent is kept for another quality
+/// profile of the title. Nothing about the release was judged, so it is held,
+/// never burned.
+pub(crate) fn incumbent_other_profile_rejection(
+    existing_file: &TitleMediaFile,
+) -> crate::post_download_gate::ImportedFileRejection {
+    crate::post_download_gate::ImportedFileRejection {
+        message: format!(
+            "the library file {} is kept for another quality profile of this title and is not replaced by this import",
+            existing_file.file_path
+        ),
+        recycle_reason: crate::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE,
+        skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+        blocking_rule_codes: Vec::new(),
+        declared_extent: None,
+    }
+}
+
 /// Execute a guarded file upgrade: import and validate replacement, then retire old.
 ///
 /// The old file is not recycled or deleted until the replacement file is on disk,
@@ -279,6 +297,7 @@ pub(crate) async fn execute_upgrade(
     import_id: &str,
     title: &Title,
     existing_file: &TitleMediaFile,
+    import_profile_slot: &scryer_domain::ProfileSlot,
     source_path: &std::path::Path,
     dest_path: &std::path::Path,
     prepared: &crate::post_download_gate::PreparedImportCandidate,
@@ -287,6 +306,7 @@ pub(crate) async fn execute_upgrade(
     old_score: i32,
     post_download_scoring_log: Option<String>,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
     recycle_config: &RecycleBinConfig,
@@ -295,6 +315,14 @@ pub(crate) async fn execute_upgrade(
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    // An import only ever replaces a file kept for its own quality profile.
+    // This is checked before anything touches the disk, so another profile's
+    // file is never recycled, overwritten or demoted by it.
+    if existing_file.profile_slot != *import_profile_slot {
+        return Ok(UpgradeResult::Rejected(incumbent_other_profile_rejection(
+            existing_file,
+        )));
+    }
     // A file marked bad leaves the library only through the operator's
     // confirmed recycle, never as an upgrade's incumbent.
     if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
@@ -334,6 +362,7 @@ pub(crate) async fn execute_upgrade(
         stored_quality_label,
         final_score,
         target_episode_ids,
+        superseded_file_ids,
         replacement_media_root,
         &scoring_log,
         &source_path_string,
@@ -494,6 +523,7 @@ pub(crate) async fn replace_paired_film_file(
         source_cleanup: None,
         destination_permit,
         replaced_episode_ids: replaced_episode_ids(&[], paired_old),
+        superseded_file_ids: Vec::new(),
     };
     let recycled = finalize_prepared_upgrade(
         app,
@@ -572,8 +602,8 @@ pub async fn finalize_upgrade_source_cleanup(
         return Ok(());
     }
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     );
     app.services
         .workflow
@@ -610,6 +640,9 @@ struct PreparedUpgradeReplacement {
     /// The episodes the replaced file covered, as its recycle entry records
     /// them; empty for a movie.
     replaced_episode_ids: Vec<String>,
+    /// The other files the same upgrade replaces, cleaned up after it. The
+    /// replacement takes their role for the episodes it holds in the swap.
+    superseded_file_ids: Vec<String>,
 }
 
 /// The episodes an upgrade replaced: its targets, or the replaced file's own
@@ -917,8 +950,9 @@ async fn reconcile_same_path_upgrade_guards_under_root(
 fn is_same_path_upgrade_guard_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX))
-        .unwrap_or(false)
+        .map_or_default(|name| {
+            is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX)
+        })
 }
 
 fn validate_same_path_upgrade_guard(
@@ -1395,6 +1429,7 @@ async fn prepare_replacement_before_old_removal(
     stored_quality_label: Option<&str>,
     final_score: i32,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     scoring_log: &str,
     source_path_string: &str,
@@ -1456,6 +1491,13 @@ async fn prepare_replacement_before_old_removal(
         acquisition_score: Some(final_score),
         scoring_log: Some(scoring_log.to_string()),
         release_listing_json: prepared.release_listing_json.clone(),
+        // The replacement is kept for the profile of the file it replaces.
+        profile_slot: existing_file.profile_slot.clone(),
+        // Only the operator promotes a file. The new file is additional
+        // until it replaces the existing one: the swap hands it that file's
+        // role in the same transaction, and a file placed beside the
+        // existing one stays additional.
+        role: crate::MediaFileRole::Additional,
         ..Default::default()
     };
     let persistence = match file_result
@@ -1519,6 +1561,98 @@ async fn prepare_replacement_before_old_removal(
         source_cleanup: file_result.source_cleanup.clone(),
         destination_permit: file_result.destination_permit(),
         replaced_episode_ids: replaced_episode_ids(target_episode_ids, existing_file),
+        superseded_file_ids: superseded_file_ids.to_vec(),
+    })
+}
+
+/// A verified file placed next to the file it was made from.
+pub(crate) struct PlacedBesideOriginal {
+    pub new_file_id: String,
+}
+
+/// Place a verified file next to `original` as another file of the title,
+/// through the same import, ownership and validation steps as an upgrade's
+/// replacement, and leave `original`, its row and its episode links as they
+/// are. Nothing is recycled or deleted, so a failure leaves only the
+/// original. `dest_path` must differ from the original's path.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "placement carries the import's candidate and root context"
+)]
+pub(crate) async fn place_beside_original(
+    app: &AppUseCase,
+    import_id: &str,
+    title: &Title,
+    original: &TitleMediaFile,
+    source_path: &Path,
+    dest_path: &Path,
+    prepared: &crate::post_download_gate::PreparedImportCandidate,
+    target_episode_ids: &[String],
+    media_root: Option<&str>,
+    scoring_log: &str,
+) -> AppResult<PlacedBesideOriginal> {
+    if stored_path_to_path_buf(&original.file_path) == dest_path {
+        return Err(AppError::Repository(format!(
+            "refusing to place a file over the original it sits beside: {}",
+            dest_path.display()
+        )));
+    }
+    let score = original.acquisition_score.unwrap_or(0);
+    let replacement = prepare_replacement_before_old_removal(
+        app,
+        import_id,
+        title,
+        original,
+        source_path,
+        dest_path,
+        path_to_stored_string(dest_path),
+        false,
+        prepared,
+        original.quality_label.as_deref(),
+        score,
+        target_episode_ids,
+        // Placed beside the original: no file is superseded.
+        &[],
+        media_root,
+        scoring_log,
+        &path_to_stored_string(source_path),
+        ImportMode::HardlinkOrCopy,
+        None,
+        None,
+    )
+    .await?;
+    // The import linked every target episode when it claimed the
+    // destination, in that one transaction, as it does for an upgrade.
+    // The import's own announcement of a new library file: media servers
+    // refresh and the title's file facts are re-read from it, exactly as
+    // after an import. The file is placed either way.
+    let dest_string = path_to_stored_string(dest_path);
+    let event = new_title_domain_event(
+        DomainEventActor::from(&scryer_domain::User::system_execution_actor()),
+        title,
+        DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
+            title: title_context_snapshot(title),
+            media_updates: vec![created_media_update(dest_string.clone())],
+            imported_count: 1,
+            import_id: Some(import_id.to_string()),
+            source_system: None,
+            source_ref: None,
+            source_title: original.scene_name.clone(),
+            source_path: Some(path_to_stored_string(source_path)),
+            dest_path: Some(dest_string.clone()),
+            quality: prepared.parsed.quality.clone(),
+            episode_ids: target_episode_ids.to_vec(),
+            size_bytes: Some(replacement.new_size_bytes),
+            upgrade: false,
+            file_placements: vec![replacement.placement.clone()],
+            profile_slot: original.profile_slot.clone(),
+        }),
+    );
+    if let Err(error) = app.append_domain_event(event).await {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "a file placed beside its original could not be announced");
+    }
+    Ok(PlacedBesideOriginal {
+        new_file_id: replacement.new_file_id,
     })
 }
 
@@ -1613,6 +1747,7 @@ async fn finalize_distinct_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
@@ -2069,6 +2204,7 @@ async fn finalize_same_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
@@ -2466,17 +2602,17 @@ async fn remove_old_file_after_verified_upgrade(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-struct UpgradeEventDetails<'a> {
-    new_file_id: &'a str,
-    new_size_bytes: i64,
-    dest_path_string: &'a str,
-    old_score: i32,
-    final_score: i32,
-    episode_ids: &'a [String],
+pub(crate) struct UpgradeEventDetails<'a> {
+    pub(crate) new_file_id: &'a str,
+    pub(crate) new_size_bytes: i64,
+    pub(crate) dest_path_string: &'a str,
+    pub(crate) old_score: i32,
+    pub(crate) final_score: i32,
+    pub(crate) episode_ids: &'a [String],
     /// Identity of the import that caused the upgrade, carried onto the event
     /// exactly as the matching import-complete event records it.
-    import_id: &'a str,
-    source_ref: Option<&'a str>,
+    pub(crate) import_id: &'a str,
+    pub(crate) source_ref: Option<&'a str>,
 }
 
 async fn append_upgrade_event(
@@ -2486,6 +2622,21 @@ async fn append_upgrade_event(
     existing_file: &TitleMediaFile,
     details: UpgradeEventDetails<'_>,
 ) -> AppResult<()> {
+    app.append_domain_event(new_title_domain_event(
+        actor,
+        title,
+        media_file_upgraded_payload(title, existing_file, &details),
+    ))
+    .await
+    .map(|_| ())
+}
+
+/// The upgraded event for `existing_file` replaced as `details` describes.
+pub(crate) fn media_file_upgraded_payload(
+    title: &Title,
+    existing_file: &TitleMediaFile,
+    details: &UpgradeEventDetails<'_>,
+) -> DomainEventPayload {
     let media_updates = upgrade_media_updates(
         (existing_file.file_path != details.dest_path_string)
             .then_some(existing_file.file_path.as_str()),
@@ -2499,24 +2650,19 @@ async fn append_upgrade_event(
     }
     episode_ids.sort();
     episode_ids.dedup();
-    app.append_domain_event(new_title_domain_event(
-        actor,
-        title,
-        DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
-            title: title_context_snapshot(title),
-            media_updates,
-            episode_ids,
-            previous_file_id: Some(existing_file.id.clone()),
-            current_file_id: Some(details.new_file_id.to_string()),
-            old_score: Some(details.old_score),
-            new_score: Some(details.final_score),
-            size_bytes: Some(details.new_size_bytes),
-            import_id: Some(details.import_id.to_string()),
-            source_ref: details.source_ref.map(str::to_string),
-        }),
-    ))
-    .await
-    .map(|_| ())
+    DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
+        title: title_context_snapshot(title),
+        media_updates,
+        episode_ids,
+        previous_file_id: Some(existing_file.id.clone()),
+        current_file_id: Some(details.new_file_id.to_string()),
+        old_score: Some(details.old_score),
+        new_score: Some(details.final_score),
+        size_bytes: Some(details.new_size_bytes),
+        import_id: Some(details.import_id.to_string()),
+        source_ref: details.source_ref.map(str::to_string),
+        profile_slot: existing_file.profile_slot.clone(),
+    })
 }
 
 async fn append_upgrade_recycle_event(
@@ -2544,6 +2690,7 @@ async fn append_upgrade_recycle_event(
                 file_id: Some(existing_file.id.clone()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids,
+                profile_slot: existing_file.profile_slot.clone(),
             }),
         ))
         .await

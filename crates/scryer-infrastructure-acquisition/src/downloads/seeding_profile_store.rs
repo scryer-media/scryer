@@ -231,6 +231,7 @@ fn row_to_seeding_profile(row: &SqlRow) -> AppResult<SeedingProfile> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
 
     use chrono::Utc;
@@ -381,8 +382,8 @@ mod tests {
             .create(profile("profile-2", "seedbox"))
             .await
             .expect_err("duplicate name should be rejected");
-        assert!(
-            matches!(conflict, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("already in use"))
+        assert_matches!(
+            conflict, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("already in use")
         );
 
         store
@@ -399,8 +400,8 @@ mod tests {
             .update(rename)
             .await
             .expect_err("rename onto an existing name should be rejected");
-        assert!(
-            matches!(conflict, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("already in use"))
+        assert_matches!(
+            conflict, AppError::Validation(message) | AppError::ValidationRefused { message, .. } if message.contains("already in use")
         );
     }
 

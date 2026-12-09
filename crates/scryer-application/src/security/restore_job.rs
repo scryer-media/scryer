@@ -797,14 +797,14 @@ mod tests {
         let coordinator = RestoreCoordinator::default();
         let task = coordinator.spawn_task(async { panic!("synthetic worker failure") });
         assert!(
-            tokio::time::timeout(std::time::Duration::from_secs(60), task)
+            tokio::time::timeout(std::time::Duration::from_mins(1), task)
                 .await
                 .unwrap()
                 .unwrap_err()
                 .is_panic()
         );
         let error = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             coordinator.drain(&RestoreDeadline::new()),
         )
         .await
@@ -843,7 +843,7 @@ mod tests {
         })
         .await;
         release_parent.send(()).unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(60), started)
+        tokio::time::timeout(std::time::Duration::from_mins(1), started)
             .await
             .unwrap()
             .unwrap();
@@ -854,7 +854,7 @@ mod tests {
         .await;
         assert!(coordinator.admit_request().await.is_err());
         release_child.send(()).unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(60), drain)
+        tokio::time::timeout(std::time::Duration::from_mins(1), drain)
             .await
             .unwrap()
             .unwrap();
@@ -880,7 +880,7 @@ mod tests {
                 .is_err()
         );
         tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             recovered.drain_for_shutdown(),
         )
         .await
@@ -929,7 +929,7 @@ mod tests {
         assert!(coordinator.blocks_application());
         tokio::time::advance(crate::RESTORE_WORK_BUDGET).await;
         assert_eq!(
-            tokio::time::timeout(std::time::Duration::from_secs(60), drain)
+            tokio::time::timeout(std::time::Duration::from_mins(1), drain)
                 .await
                 .unwrap()
                 .unwrap_err()
@@ -949,7 +949,7 @@ mod tests {
         assert!(coordinator.admit_request().await.is_ok());
         // The ignoring task is still alive; the restart waits for it.
         exiting.send(()).unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(60), restart_seen)
+        tokio::time::timeout(std::time::Duration::from_mins(1), restart_seen)
             .await
             .unwrap()
             .unwrap();
@@ -960,7 +960,7 @@ mod tests {
         let coordinator = RestoreCoordinator::default();
         let task = coordinator.spawn_task(std::future::pending::<()>());
         task.abort();
-        let aborted = tokio::time::timeout(std::time::Duration::from_secs(60), task)
+        let aborted = tokio::time::timeout(std::time::Duration::from_mins(1), task)
             .await
             .unwrap()
             .unwrap_err();
@@ -972,13 +972,13 @@ mod tests {
             started.send(()).unwrap();
             std::future::pending::<()>().await;
         });
-        tokio::time::timeout(std::time::Duration::from_secs(60), ready)
+        tokio::time::timeout(std::time::Duration::from_mins(1), ready)
             .await
             .unwrap()
             .unwrap();
         task.abort();
         assert!(
-            tokio::time::timeout(std::time::Duration::from_secs(60), task)
+            tokio::time::timeout(std::time::Duration::from_mins(1), task)
                 .await
                 .unwrap()
                 .unwrap_err()
@@ -988,7 +988,7 @@ mod tests {
 
         let task = coordinator.spawn_task(async { panic!("synthetic worker failure") });
         assert!(
-            tokio::time::timeout(std::time::Duration::from_secs(60), task)
+            tokio::time::timeout(std::time::Duration::from_mins(1), task)
                 .await
                 .unwrap()
                 .unwrap_err()
@@ -1018,7 +1018,7 @@ mod tests {
         })
         .await;
         coordinator.fail(&job.id, &deadline, RestoreDeadline::expired_error());
-        tokio::time::timeout(std::time::Duration::from_secs(60), shutdown)
+        tokio::time::timeout(std::time::Duration::from_mins(1), shutdown)
             .await
             .unwrap();
         let status = read_restore_job(directory.path()).unwrap().unwrap();
@@ -1147,7 +1147,7 @@ mod tests {
         recovered.commit_promoted_restore(true).unwrap();
         // Shutdown during the rest of startup, then a failed bootstrap.
         tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             recovered.drain_for_shutdown(),
         )
         .await

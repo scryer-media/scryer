@@ -7,10 +7,13 @@ import {
 } from "@/lib/utils/download-queue";
 import { downloadImportActions } from "@/lib/utils/manual-import-actions";
 import { isWaitingForDiskSpace } from "@/lib/utils/import-row";
+import { formatByteCount } from "@/lib/utils/byte-size";
+
+export { formatByteCount };
 
 export type TranslateFn = ReturnType<typeof useTranslate>;
 
-export type ActivityTab = Exclude<ActivitySection, "history">;
+export type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 
 export const queueStateClasses: Record<string, string> = {
   queued:
@@ -143,6 +146,7 @@ export type QueueRowPresentation = {
   canIgnore: boolean;
   canDismissImport: boolean;
   canResumeImportTracking: boolean;
+  canRetryImportNow: boolean;
   canMarkFailed: boolean;
   canInteractiveManualImport: boolean;
   canDirectManualImport: boolean;
@@ -264,6 +268,7 @@ export function deriveQueueRowPresentation(
       !!queueItem.downloadId && actions.dismissImportWarning === true,
     canResumeImportTracking:
       !!queueItem.downloadId && actions.resumeImportTracking === true,
+    canRetryImportNow: actions.retryImportNow === true,
     canMarkFailed: actions.markFailed,
     canInteractiveManualImport: actions.manualImportInteractive,
     canDirectManualImport: actions.manualImportDirect,
@@ -306,23 +311,6 @@ export function parseByteCount(
     return null;
   }
   return bytes;
-}
-
-export function formatByteCount(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "—";
-  }
-  if (bytes === 0) {
-    return "0 B";
-  }
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 export function formatBytes(sizeBytes: number | string | null): string {

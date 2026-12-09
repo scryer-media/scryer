@@ -708,7 +708,7 @@ pub(super) fn discovery_item_matches_affinity_label(
 /// it as a genre rather than as a community tag. A lone `anilist:tag:<hash>` is
 /// how "Crime" ends up on a high-school romance, and it is exactly what this
 /// rejects.
-pub(super) fn canonical_genre_tag_is_corroborated(tag: &CanonicalMediaTag) -> bool {
+pub(crate) fn canonical_genre_tag_is_corroborated(tag: &CanonicalMediaTag) -> bool {
     if tag
         .confidence
         .filter(|confidence| confidence.is_finite())
@@ -937,8 +937,7 @@ pub(super) fn display_discovery_affinity_label(value: &str) -> String {
 pub(super) fn discovery_item_comparable_rating(item: &DiscoveryItemRecord) -> f64 {
     item.rating
         .filter(|rating| rating.is_finite())
-        .map(|rating| if rating <= 1.0 { rating * 10.0 } else { rating })
-        .unwrap_or_default()
+        .map_or_default(|rating| if rating <= 1.0 { rating * 10.0 } else { rating })
 }
 
 pub(super) fn normalize_discovery_affinity_key(value: &str) -> String {

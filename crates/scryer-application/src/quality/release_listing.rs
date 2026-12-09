@@ -334,8 +334,8 @@ fn is_bounded_value(value: &Value) -> bool {
 
 /// Compact-JSON length of one `"key":value` map entry.
 fn serialized_entry_len(key: &str, value: &Value) -> usize {
-    let key_len = serde_json::to_string(key).map_or(0, |encoded| encoded.len());
-    let value_len = serde_json::to_string(value).map_or(0, |encoded| encoded.len());
+    let key_len = serde_json::to_string(key).map_or_default(|encoded| encoded.len());
+    let value_len = serde_json::to_string(value).map_or_default(|encoded| encoded.len());
     key_len + 1 + value_len
 }
 
@@ -794,9 +794,9 @@ mod tests {
 
     #[test]
     fn bounding_is_deterministic_across_insertion_orders() {
-        let pairs: Vec<(String, Value)> = (0..90)
-            .map(|index| (format!("key{index}"), json!("v".repeat((index % 7) * 60))))
-            .collect();
+        let pairs: Vec<(String, Value)> = Vec::from_fn(90, |index| {
+            (format!("key{index}"), json!("v".repeat((index % 7) * 60)))
+        });
         let mut forward = HashMap::new();
         for (key, value) in pairs.iter().cloned() {
             forward.insert(key, value);
@@ -816,7 +816,7 @@ mod tests {
 
     #[test]
     fn language_bounding_caps_entry_count_in_original_order() {
-        let raw: Vec<String> = (0..50).map(|index| format!("lang{index}")).collect();
+        let raw: Vec<String> = Vec::from_fn(50, |index| format!("lang{index}"));
         let bounded = bounded_indexer_languages(&raw);
         assert_eq!(bounded.len(), MAX_INDEXER_LANGUAGES);
         assert_eq!(bounded, raw[..MAX_INDEXER_LANGUAGES].to_vec());
@@ -858,7 +858,7 @@ mod tests {
 
     #[test]
     fn language_bounding_is_idempotent_through_capture_and_read() {
-        let mut raw: Vec<String> = (0..40).map(|index| format!(" lang{index} ")).collect();
+        let mut raw: Vec<String> = Vec::from_fn(40, |index| format!(" lang{index} "));
         raw.push("x".repeat(MAX_INDEXER_LANGUAGE_BYTES + 5));
         raw.push("lang3".to_string());
         let once = bounded_indexer_languages(&raw);
@@ -1214,6 +1214,7 @@ mod tests {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

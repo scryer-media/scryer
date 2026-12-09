@@ -10,6 +10,7 @@
 use super::*;
 use crate::ImportRepository;
 use scryer_domain::{ImportDecision, ImportSkipReason};
+use std::assert_matches;
 
 fn import_actor() -> User {
     let mut actor = User::new_admin("admin");
@@ -77,6 +78,7 @@ fn submission_row(
         request_signature: None,
         scope,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -517,7 +519,7 @@ async fn password_retry_requires_and_persists_replacement_before_execution() {
         )
         .await
         .unwrap_err();
-        assert!(matches!(error, AppError::ArchivePasswordRequired { .. }));
+        assert_matches!(error, AppError::ArchivePasswordRequired { .. });
         assert!(imports.retry_claims.lock().await.is_empty());
         assert!(imports.status_updates.lock().await.is_empty());
         assert_eq!(imports.records.lock().await[0].result_json, original);
@@ -533,12 +535,12 @@ async fn password_retry_requires_and_persists_replacement_before_execution() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
             | AppError::RepositoryFailed { .. }
-    ));
+    );
     assert!(imports.retry_claims.lock().await.is_empty());
     assert!(imports.status_updates.lock().await.is_empty());
     submissions
@@ -692,6 +694,7 @@ async fn verified_retry_clears_failed_state_durably() {
         reason_code: None,
         needs_reconciliation: false,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     crate::import_workflow::reconcile_history_retry_result(
         &app, &mut td, &completed, &evidence, &result,
@@ -892,11 +895,9 @@ async fn titleless_retry_is_refused_when_the_resolved_title_is_in_another_librar
         .await
         .expect_err("the resolved movie title is outside the actor's library");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     let recorded = import_repo

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn related_revision_survives_the_search_result_cap() {
@@ -1489,6 +1490,7 @@ async fn wanted_scope_views_report_the_re_derived_landed_bar() {
             Some(MediaFacet::Movie),
             Vec::new(),
             None,
+            Default::default(),
             50,
             0,
         )
@@ -2036,11 +2038,9 @@ async fn a_pack_subject_covers_monitored_members_and_refuses_an_unaired_season()
         )
         .await;
     let verdict = evaluate_admission(&subject, candidate, &policy);
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete),
         "a season with an unaired monitored member cannot be packed: {verdict:?}"
     );
 
@@ -2235,6 +2235,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(episode_ids[0].clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         }])
         .await;
     assert_eq!(
@@ -2315,6 +2316,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(id.clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         })
         .collect();
     let mut expected = Vec::new();
@@ -2452,6 +2454,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
             score: queued_facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let grab_policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2572,6 +2575,7 @@ async fn a_queued_release_the_profile_now_vetoes_still_holds_its_scope() {
             score: facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2695,12 +2699,14 @@ async fn a_landed_bar_follows_the_per_episode_role_not_the_row_order() {
                 episode_id: Some(episode_ids[0].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
             crate::acquisition_workflow::LandedBarScope {
                 title_id: title.id.clone(),
                 episode_id: Some(episode_ids[1].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
         ])
         .await;
@@ -2824,7 +2830,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .expect("list media files");
     let cutoff_scope = app.cutoff_scope_for(&scope).await;
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert_eq!(
@@ -2866,7 +2879,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .await
         .expect("list media files");
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert!(context.cutoff_reached, "every member is at cutoff");
@@ -3016,11 +3036,9 @@ async fn a_batch_that_fills_missing_episodes_is_admitted_over_a_better_member() 
         candidate,
         &AdmissionPolicy::not_a_downgrade(),
     );
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::LowerQualityTier)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::LowerQualityTier),
         "one landed file spanning E01-E05 must not downgrade E05: {verdict:?}"
     );
 }
@@ -3107,11 +3125,9 @@ async fn a_batch_covering_an_unaired_episode_is_refused() {
         )
         .await;
     let verdict = evaluate_admission(&reaching, candidate, &policy);
-    assert!(
-        matches!(
-            verdict.rejection().map(|rejection| &rejection.reason),
-            Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete)
-        ),
+    assert_matches!(
+        verdict.rejection().map(|rejection| &rejection.reason),
+        Some(crate::admission::AdmissionRejectionReason::SeasonIncomplete),
         "a batch claiming an unaired episode is a guaranteed partial fetch: {verdict:?}"
     );
 

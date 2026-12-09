@@ -253,7 +253,7 @@ test("formatters map codecs, containers and resolutions to display labels", () =
   assert.equal(formatDurationSeconds(3723), "1h 02m 03s");
   assert.equal(formatDurationSeconds(75), "1m 15s");
   assert.equal(formatDurationSeconds(null), null);
-  assert.equal(formatMediaFileSize(1024 ** 3), "1.00 GB");
+  assert.equal(formatMediaFileSize(1024 ** 3), "1.00 GiB");
   assert.equal(formatMediaFileSize(0), "-");
   assert.equal(
     mediaFileBaseName(
@@ -544,6 +544,42 @@ test("chapterRows and attachmentRows read straight from the analysis", () => {
     { index: 1, start: "0s", end: "1m 30s", title: "Cold open" },
   ]);
   assert.deepEqual(attachmentRows(file), [
-    { id: "a1", name: "cover.jpg", mediaType: "image/jpeg", size: "2.00 KB" },
+    { id: "a1", name: "cover.jpg", mediaType: "image/jpeg", size: "2.00 KiB" },
   ]);
+});
+
+test("an encode shows what it was made from, by file name", () => {
+  const file = mediaFile({
+    transcoded: true,
+    source: {
+      kind: "TRANSCODE",
+      filePath:
+        "/library/Synthetic Feature Beta (2019)/Synthetic Feature Beta.original.mkv",
+      sizeBytes: 8_000_000_000,
+      qualityLabel: "Bluray-2160p",
+      resolution: "2160p",
+      videoCodecParsed: "x265",
+    },
+  });
+  const source = mediaInfoSections(file, {
+    ...LABELS,
+    sourceKind: "Transcoded by Scryer",
+  }).find((entry) => entry.id === "media-info-source");
+  assert.ok(source);
+  const value = (labelKey: string) =>
+    source.rows.find((entry) => entry.labelKey === labelKey)?.value ?? null;
+  assert.equal(value("transcoding.mediaInfo.kind"), "Transcoded by Scryer");
+  assert.equal(
+    value("transcoding.mediaInfo.sourceFile"),
+    "Synthetic Feature Beta.original.mkv",
+  );
+  assert.equal(value("transcoding.mediaInfo.quality"), "Bluray-2160p");
+  assert.equal(value("mediaInfo.videoCodec"), "x265");
+
+  assert.equal(
+    mediaInfoSections(mediaFile({}), LABELS).some(
+      (entry) => entry.id === "media-info-source",
+    ),
+    false,
+  );
 });

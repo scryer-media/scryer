@@ -9,7 +9,7 @@ use scryer_application::{
 };
 use scryer_domain::{DownloadQueueCommandAction, DownloadQueueDeleteStatus, Id};
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx, StoreDatastore};
 
 /// Sources per delete-command lookup query: far below SQLite's 1000-deep
 /// expression limit, and at four parameters per source below even the legacy
@@ -35,6 +35,7 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         let client_id = client_id.map(str::to_string);
@@ -56,8 +57,8 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "INSERT INTO download_queue_commands
-                         (id, action, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at)
-                         VALUES ({}, {}, {}, {}, {}, {}, {}, NULL, {}, NULL, NULL, {}, {})
+                         (id, action, client_id, client_type, download_client_item_id, is_history, remove_data, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at)
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, NULL, {}, NULL, NULL, {}, {})
                          ON CONFLICT DO NOTHING",
                         &[
                             SqlArg::Text(id),
@@ -66,6 +67,7 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                             SqlArg::Text(client_type.clone()),
                             SqlArg::Text(download_client_item_id.clone()),
                             SqlArg::Bool(is_history),
+                            SqlArg::Bool(remove_data),
                             SqlArg::Text(DownloadQueueDeleteStatus::Queued.as_str().to_string()),
                             SqlArg::OptText(requested_by_user_id),
                             SqlArg::Timestamp(now),
@@ -73,6 +75,16 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                         ],
                     )
                     .await?;
+                    if remove_data {
+                        mark_queued_delete_remove_data(
+                            tx,
+                            &normalized_client_id,
+                            &client_type,
+                            &download_client_item_id,
+                            is_history,
+                        )
+                        .await?;
+                    }
                     fetch_optional_delete_command(
                         SqlExec::Tx(tx),
                         "WHERE action = {}
@@ -106,6 +118,7 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
         requested_by_user_id: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         let canonical_download_id = canonical_download_id.map(ToString::to_string);
@@ -129,8 +142,8 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "INSERT INTO download_queue_commands
-                         (id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at)
-                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, NULL, {}, NULL, NULL, {}, {})
+                         (id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, remove_data, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at)
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, NULL, {}, NULL, NULL, {}, {})
                          ON CONFLICT DO NOTHING",
                         &[
                             SqlArg::Text(id),
@@ -140,6 +153,7 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                             SqlArg::Text(client_type.clone()),
                             SqlArg::Text(download_client_item_id.clone()),
                             SqlArg::Bool(is_history),
+                            SqlArg::Bool(remove_data),
                             SqlArg::Text(DownloadQueueDeleteStatus::Queued.as_str().to_string()),
                             SqlArg::OptText(requested_by_user_id),
                             SqlArg::Timestamp(now),
@@ -166,6 +180,16 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
                                 SqlArg::Text(download_client_item_id.clone()),
                                 SqlArg::Bool(is_history),
                             ],
+                        )
+                        .await?;
+                    }
+                    if remove_data {
+                        mark_queued_delete_remove_data(
+                            tx,
+                            &normalized_client_id,
+                            &client_type,
+                            &download_client_item_id,
+                            is_history,
                         )
                         .await?;
                     }
@@ -334,6 +358,40 @@ impl DownloadQueueCommandRepository for DownloadQueueCommandStore {
     }
 }
 
+/// A removal that asks for the files to go as well takes over a matching one
+/// still waiting to run. One already running has made its client call, so it
+/// keeps what it asked for.
+async fn mark_queued_delete_remove_data(
+    tx: &mut SqlTx<'_>,
+    normalized_client_id: &str,
+    client_type: &str,
+    download_client_item_id: &str,
+    is_history: bool,
+) -> AppResult<()> {
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE download_queue_commands
+         SET remove_data = {}
+         WHERE action = 'delete'
+           AND COALESCE(client_id, '') = {}
+           AND client_type = {}
+           AND download_client_item_id = {}
+           AND is_history = {}
+           AND status = 'queued'
+           AND remove_data = {}",
+        &[
+            SqlArg::Bool(true),
+            SqlArg::Text(normalized_client_id.to_string()),
+            SqlArg::Text(client_type.to_string()),
+            SqlArg::Text(download_client_item_id.to_string()),
+            SqlArg::Bool(is_history),
+            SqlArg::Bool(false),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,6 +414,7 @@ mod tests {
                  client_type TEXT NOT NULL,
                  download_client_item_id TEXT NOT NULL,
                  is_history INTEGER NOT NULL,
+                 remove_data INTEGER NOT NULL DEFAULT 0,
                  status TEXT NOT NULL,
                  error_text TEXT,
                  requested_by_user_id TEXT,
@@ -400,7 +459,7 @@ mod tests {
     async fn stale_delete_recovery_with_nothing_stale_takes_no_writer_transaction() {
         let store = store().await;
         let fresh = store
-            .queue_delete_command(Some("client-1"), "weaver", "fresh-job", false, None)
+            .queue_delete_command(Some("client-1"), "weaver", "fresh-job", false, false, None)
             .await
             .expect("queue fresh command");
         store
@@ -435,7 +494,7 @@ mod tests {
         let mut ids = Vec::new();
         for item in ["stale-running", "fresh-running", "stale-queued"] {
             let command = store
-                .queue_delete_command(Some("client-1"), "weaver", item, false, None)
+                .queue_delete_command(Some("client-1"), "weaver", item, false, false, None)
                 .await
                 .expect("queue command");
             ids.push(command.id);
@@ -504,6 +563,7 @@ mod tests {
                 "nzbget",
                 "job-1",
                 false,
+                false,
                 None,
             )
             .await
@@ -519,7 +579,7 @@ mod tests {
         let other_download_id = scryer_domain::download_identity::DownloadId::new();
 
         let legacy = store
-            .queue_delete_command(None, "nzbget", "legacy-first", false, None)
+            .queue_delete_command(None, "nzbget", "legacy-first", false, false, None)
             .await
             .expect("queue legacy delete command");
         let deduped_canonical = store
@@ -528,6 +588,7 @@ mod tests {
                 None,
                 "nzbget",
                 "legacy-first",
+                false,
                 false,
                 None,
             )
@@ -547,12 +608,20 @@ mod tests {
                 "nzbget",
                 "canonical-first",
                 true,
+                false,
                 None,
             )
             .await
             .expect("queue canonical delete command");
         let deduped_legacy = store
-            .queue_delete_command(Some("client-2"), "nzbget", "canonical-first", true, None)
+            .queue_delete_command(
+                Some("client-2"),
+                "nzbget",
+                "canonical-first",
+                true,
+                false,
+                None,
+            )
             .await
             .expect("dedupe legacy delete command");
         assert_eq!(deduped_legacy.id, canonical.id);
@@ -568,6 +637,7 @@ mod tests {
                 "nzbget",
                 "canonical-first",
                 true,
+                false,
                 None,
             )
             .await
@@ -580,10 +650,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn queued_delete_takes_a_later_request_to_delete_files_but_never_drops_one() {
+        let store = store().await;
+        let kept = store
+            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, false, None)
+            .await
+            .expect("queue delete keeping files");
+        assert!(!kept.remove_data);
+
+        let deleting = store
+            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, true, None)
+            .await
+            .expect("queue delete taking files");
+        assert_eq!(deleting.id, kept.id);
+        assert!(deleting.remove_data);
+
+        let repeated = store
+            .queue_delete_command_for_download(
+                None,
+                Some("client-1"),
+                "weaver",
+                "job-1",
+                false,
+                false,
+                None,
+            )
+            .await
+            .expect("queue delete keeping files again");
+        assert_eq!(repeated.id, kept.id);
+        assert!(repeated.remove_data);
+        let listed = store
+            .list_pending_delete_commands()
+            .await
+            .expect("list pending");
+        assert!(
+            listed
+                .iter()
+                .any(|record| record.id == kept.id && record.remove_data)
+        );
+
+        // A removal already running has made its client call and keeps what
+        // it asked for.
+        let running = store
+            .queue_delete_command(Some("client-1"), "weaver", "job-2", false, false, None)
+            .await
+            .expect("queue second delete");
+        store
+            .mark_delete_command_running(&running.id)
+            .await
+            .expect("mark running");
+        let after = store
+            .queue_delete_command(Some("client-1"), "weaver", "job-2", false, true, None)
+            .await
+            .expect("queue delete taking files while running");
+        assert_eq!(after.id, running.id);
+        assert!(!after.remove_data);
+    }
+
+    #[tokio::test]
     async fn completed_delete_evidence_ignores_newer_noncompleted_commands() {
         let store = store().await;
         let completed = store
-            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, None)
+            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, false, None)
             .await
             .expect("queue completed command");
         store
@@ -591,7 +719,7 @@ mod tests {
             .await
             .expect("complete first command");
         let failed = store
-            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, None)
+            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, false, None)
             .await
             .expect("queue failed command");
         store
@@ -599,7 +727,7 @@ mod tests {
             .await
             .expect("fail second command");
         store
-            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, None)
+            .queue_delete_command(Some("client-1"), "weaver", "job-1", false, false, None)
             .await
             .expect("queue pending command");
 
@@ -664,7 +792,7 @@ mod tests {
 
         // The doubled source is requested again at the end so it is looked up
         // in both the first and the last chunk.
-        let mut sources = (0..SOURCE_COUNT).map(source).collect::<Vec<_>>();
+        let mut sources = Vec::from_fn(SOURCE_COUNT, source);
         sources.push(source(0));
 
         let commands = store

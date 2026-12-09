@@ -375,27 +375,50 @@ pub(super) async fn set_media_issue_rule_decision(
 
 pub(super) async fn list_media_issues(
     datastore: &StoreDatastore,
-    library_id: &str,
+    library_ids: &[String],
     status: Option<MediaIssueStatus>,
+    reporter_user_id: Option<&str>,
     limit: usize,
     offset: usize,
 ) -> AppResult<Vec<MediaIssue>> {
     let limit = limit.clamp(1, MAX_MEDIA_ISSUE_PAGE);
-    let mut args = vec![SqlArg::Text(library_id.to_string())];
+    let (library_filter, library_arg) = match library_ids {
+        [] => return Ok(Vec::new()),
+        [id] => ("library_id = {}", id.clone()),
+        ids => (
+            match datastore {
+                StoreDatastore::Postgres { .. } => {
+                    "library_id IN (SELECT value FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope(value))"
+                }
+                StoreDatastore::Sqlite { .. } => "library_id IN (SELECT value FROM json_each({}))",
+            },
+            canonical_json_text(&ids)?,
+        ),
+    };
+    let mut args = vec![SqlArg::Text(library_arg)];
     let status_filter = if let Some(status) = status {
         args.push(SqlArg::Text(status.as_str().to_string()));
         " AND status = {}"
     } else {
         ""
     };
+    let reporter_filter = if let Some(id) = reporter_user_id {
+        args.push(SqlArg::Text(id.to_owned()));
+        " AND reporter_user_id = {}"
+    } else {
+        ""
+    };
     args.push(SqlArg::I64(limit as i64));
     args.push(SqlArg::I64(i64::try_from(offset).unwrap_or(i64::MAX)));
-    // `idx_media_issues_library_status` serves a status filter and its
-    // order; `idx_media_issues_library_created` serves the unfiltered list.
+    // The library indexes cover the status, reporter, or unfiltered reads;
+    // the final order also merges results when more than one library matches.
+    // A title manager's own mark was decided by them, not requested, so it
+    // is never listed.
     let sql = format!(
         "SELECT {MEDIA_ISSUE_COLUMNS}
            FROM media_issues
-          WHERE library_id = {{}}{status_filter}
+          WHERE {library_filter}{status_filter}{reporter_filter}
+            AND (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> reporter_user_id)
           ORDER BY created_at DESC, id DESC
           LIMIT {{}} OFFSET {{}}"
     );
@@ -411,7 +434,10 @@ pub(super) async fn list_media_issues(
 /// A report whose replacement search ran reads as imported once a file not
 /// marked bad was added for its media after the report last changed: the
 /// report's episodes or series movies, or anything in the title when it names
-/// neither. One read covers the whole page.
+/// neither. Each waiting report is one `EXISTS` probe, driven from the
+/// episode or series-movie map when the report names media and from the
+/// title's files by creation time otherwise; the probes of a page share as
+/// few statements as the bind limit allows.
 async fn mark_replacements_imported(
     datastore: &StoreDatastore,
     issues: &mut [MediaIssue],
@@ -427,91 +453,92 @@ async fn mark_replacements_imported(
         })
         .map(|(index, _)| index)
         .collect();
-    let Some(oldest) = waiting
-        .iter()
-        .map(|index| issues[*index].updated_at.as_str())
-        .min()
-        .map(str::to_string)
-    else {
+    if waiting.is_empty() {
         return Ok(());
-    };
-    let mut title_ids: Vec<String> = waiting
-        .iter()
-        .map(|index| issues[*index].title_id.clone())
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect();
-    title_ids.sort_unstable();
-    // file id -> (title id, created at, episode ids, series movie link ids)
-    let mut files: HashMap<String, (String, String, HashSet<String>, HashSet<String>)> =
-        HashMap::new();
+    }
     let exec = datastore.read_exec();
-    let (title_ids, per_statement) =
-        id_list_statements(&title_ids, 1, 1, max_binds(&exec), ID_CHUNK);
-    for chunk in title_ids.chunks(per_statement) {
-        let sql = format!(
-            "SELECT mf.id AS id, mf.title_id AS title_id, mf.created_at AS created_at,
-                    m.episode_id AS episode_id,
-                    l.series_movie_link_id AS series_movie_link_id
-               FROM media_files mf
-               LEFT JOIN file_episode_map m ON m.file_id = mf.id
-               LEFT JOIN file_series_movie_link_map l ON l.file_id = mf.id
-              WHERE mf.title_id IN ({})
-                AND mf.created_at > {{}}
-                AND mf.bad_file_blocklist_id IS NULL",
-            placeholders(chunk.len())
-        );
-        let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
-        args.push(datastore.timestamp_text_arg(&oldest)?);
-        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
-            let entry = files
-                .entry(row.text("id")?)
-                .or_insert_with(|| (String::new(), String::new(), HashSet::new(), HashSet::new()));
-            entry.0 = row.text("title_id")?;
-            entry.1 = row.timestamp_text("created_at")?;
-            if let Some(episode_id) = row.opt_text("episode_id")? {
-                entry.2.insert(episode_id);
-            }
-            if let Some(link_id) = row.opt_text("series_movie_link_id")? {
-                entry.3.insert(link_id);
-            }
-        }
-    }
-    type Candidate<'a> = (&'a str, &'a str, &'a HashSet<String>, &'a HashSet<String>);
-    let mut by_title: HashMap<&str, Vec<Candidate<'_>>> = HashMap::new();
-    for (file_id, (title_id, created_at, episodes, links)) in &files {
-        by_title.entry(title_id.as_str()).or_default().push((
-            file_id.as_str(),
-            created_at.as_str(),
-            episodes,
-            links,
-        ));
-    }
+    let max_binds = max_binds(&exec);
+    // Binds of one probe besides its ids: title, time and reported file.
+    const PROBE_BINDS: usize = 3;
+    let ids_per_probe = ID_CHUNK.min(max_binds.saturating_sub(PROBE_BINDS)).max(1);
+    let mut probes: Vec<(String, Vec<SqlArg>)> = Vec::new();
     for index in waiting {
         let issue = &issues[index];
-        let Some(candidates) = by_title.get(issue.title_id.as_str()) else {
-            continue;
+        let tail = |args: &mut Vec<SqlArg>| -> AppResult<()> {
+            args.push(SqlArg::Text(issue.title_id.clone()));
+            args.push(datastore.timestamp_text_arg(&issue.updated_at)?);
+            args.push(SqlArg::Text(issue.media_file_id.clone()));
+            Ok(())
         };
-        let title_wide = issue.affected_episode_ids.is_empty()
-            && issue.affected_series_movie_link_ids.is_empty();
-        let replaced = candidates
-            .iter()
-            .any(|(file_id, created_at, episodes, links)| {
-                *file_id != issue.media_file_id
-                    && *created_at > issue.updated_at.as_str()
-                    && (title_wide
-                        || issue
-                            .affected_episode_ids
-                            .iter()
-                            .any(|id| episodes.contains(id))
-                        || issue
-                            .affected_series_movie_link_ids
-                            .iter()
-                            .any(|id| links.contains(id)))
-            });
-        if replaced {
-            issues[index].execution_status = MediaIssueExecutionStatus::ReplacementImported;
+        const FILE_FILTER: &str = "mf.title_id = {} AND mf.created_at > {}
+                    AND mf.bad_file_blocklist_id IS NULL AND mf.id <> {}";
+        if issue.affected_episode_ids.is_empty() && issue.affected_series_movie_link_ids.is_empty()
+        {
+            let mut args = Vec::with_capacity(PROBE_BINDS);
+            tail(&mut args)?;
+            probes.push((
+                format!(
+                    "SELECT CAST({index} AS BIGINT) AS issue_index WHERE EXISTS (
+                       SELECT 1 FROM media_files mf WHERE {FILE_FILTER})"
+                ),
+                args,
+            ));
+            continue;
         }
+        for (ids, map, column) in [
+            (
+                &issue.affected_episode_ids,
+                "file_episode_map",
+                "episode_id",
+            ),
+            (
+                &issue.affected_series_movie_link_ids,
+                "file_series_movie_link_map",
+                "series_movie_link_id",
+            ),
+        ] {
+            for chunk in ids.chunks(ids_per_probe) {
+                let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+                tail(&mut args)?;
+                probes.push((
+                    format!(
+                        "SELECT CAST({index} AS BIGINT) AS issue_index WHERE EXISTS (
+                           SELECT 1 FROM {map} m JOIN media_files mf ON mf.id = m.file_id
+                            WHERE m.{column} IN ({}) AND {FILE_FILTER})",
+                        placeholders(chunk.len())
+                    ),
+                    args,
+                ));
+            }
+        }
+    }
+    // SQLite caps the terms of one compound select.
+    const PROBES_PER_STATEMENT: usize = 100;
+    let mut replaced: HashSet<usize> = HashSet::new();
+    let mut probes = probes.into_iter().peekable();
+    while probes.peek().is_some() {
+        let mut sql: Vec<String> = Vec::new();
+        let mut args: Vec<SqlArg> = Vec::new();
+        while let Some((_, probe_args)) = probes.peek() {
+            if !sql.is_empty()
+                && (sql.len() >= PROBES_PER_STATEMENT || args.len() + probe_args.len() > max_binds)
+            {
+                break;
+            }
+            let (probe_sql, probe_args) = probes.next().expect("peeked");
+            sql.push(probe_sql);
+            args.extend(probe_args);
+        }
+        for row in
+            SqlRuntime::fetch_all(datastore.read_exec(), &sql.join(" UNION ALL "), &args).await?
+        {
+            replaced.insert(usize::try_from(row.i64("issue_index")?).map_err(|_| {
+                AppError::Repository("replacement probe returned a bad index".into())
+            })?);
+        }
+    }
+    for index in replaced {
+        issues[index].execution_status = MediaIssueExecutionStatus::ReplacementImported;
     }
     Ok(())
 }
@@ -1066,6 +1093,441 @@ mod tests {
                 .await
                 .unwrap()
         );
+    }
+
+    /// The replacement check as it read before: every unmarked file added to
+    /// the waiting reports' titles since the oldest of them, decoded with its
+    /// episodes and series movies and matched in Rust. Kept to prove the
+    /// probes answer the same.
+    async fn replacements_by_loading_files(
+        datastore: &StoreDatastore,
+        issues: &mut [scryer_domain::MediaIssue],
+    ) {
+        use std::collections::{HashMap, HashSet};
+
+        use scryer_domain::MediaIssueExecutionStatus;
+
+        use crate::media::id_list_statements::{id_list_statements, max_binds};
+
+        let waiting: Vec<usize> = issues
+            .iter()
+            .enumerate()
+            .filter(|(_, issue)| {
+                matches!(
+                    issue.execution_status,
+                    MediaIssueExecutionStatus::Searching
+                        | MediaIssueExecutionStatus::DownloadQueued
+                )
+            })
+            .map(|(index, _)| index)
+            .collect();
+        let Some(oldest) = waiting
+            .iter()
+            .map(|index| issues[*index].updated_at.clone())
+            .min()
+        else {
+            return;
+        };
+        let mut title_ids: Vec<String> = waiting
+            .iter()
+            .map(|index| issues[*index].title_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        title_ids.sort_unstable();
+        let mut files: HashMap<String, (String, String, HashSet<String>, HashSet<String>)> =
+            HashMap::new();
+        let exec = datastore.read_exec();
+        let (title_ids, per_statement) =
+            id_list_statements(&title_ids, 1, 1, max_binds(&exec), super::ID_CHUNK);
+        for chunk in title_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT mf.id AS id, mf.title_id AS title_id, mf.created_at AS created_at,
+                        m.episode_id AS episode_id,
+                        l.series_movie_link_id AS series_movie_link_id
+                   FROM media_files mf
+                   LEFT JOIN file_episode_map m ON m.file_id = mf.id
+                   LEFT JOIN file_series_movie_link_map l ON l.file_id = mf.id
+                  WHERE mf.title_id IN ({})
+                    AND mf.created_at > {{}}
+                    AND mf.bad_file_blocklist_id IS NULL",
+                super::placeholders(chunk.len())
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.push(datastore.timestamp_text_arg(&oldest).unwrap());
+            for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+                .await
+                .unwrap()
+            {
+                let entry = files.entry(row.text("id").unwrap()).or_default();
+                entry.0 = row.text("title_id").unwrap();
+                entry.1 = row.timestamp_text("created_at").unwrap();
+                if let Some(episode_id) = row.opt_text("episode_id").unwrap() {
+                    entry.2.insert(episode_id);
+                }
+                if let Some(link_id) = row.opt_text("series_movie_link_id").unwrap() {
+                    entry.3.insert(link_id);
+                }
+            }
+        }
+        for index in waiting {
+            let issue = &issues[index];
+            let title_wide = issue.affected_episode_ids.is_empty()
+                && issue.affected_series_movie_link_ids.is_empty();
+            let replaced =
+                files
+                    .iter()
+                    .any(|(file_id, (title_id, created_at, episodes, links))| {
+                        *title_id == issue.title_id
+                            && *file_id != issue.media_file_id
+                            && created_at.as_str() > issue.updated_at.as_str()
+                            && (title_wide
+                                || issue
+                                    .affected_episode_ids
+                                    .iter()
+                                    .any(|id| episodes.contains(id))
+                                || issue
+                                    .affected_series_movie_link_ids
+                                    .iter()
+                                    .any(|id| links.contains(id)))
+                    });
+            if replaced {
+                issues[index].execution_status = MediaIssueExecutionStatus::ReplacementImported;
+            }
+        }
+    }
+
+    async fn seed_file(
+        datastore: &StoreDatastore,
+        id: &str,
+        title_id: &str,
+        created_at: &str,
+        marked_bad: bool,
+        episodes: &[&str],
+        links: &[&str],
+    ) {
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO media_files
+                 (id, title_id, file_path, size_bytes, scan_status, created_at,
+                  bad_file_blocklist_id)
+             VALUES ({}, {}, {}, 4096, 'scanned', {}, {})",
+            &[
+                SqlArg::Text(id.to_string()),
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(format!("/synthetic/{id}.mkv")),
+                SqlArg::Text(created_at.to_string()),
+                SqlArg::OptText(marked_bad.then(|| "blocklist-synthetic".to_string())),
+            ],
+        )
+        .await
+        .unwrap();
+        for episode in episodes {
+            SqlRuntime::execute(
+                datastore.read_exec(),
+                "INSERT INTO file_episode_map (file_id, episode_id) VALUES ({}, {})",
+                &[
+                    SqlArg::Text(id.to_string()),
+                    SqlArg::Text(episode.to_string()),
+                ],
+            )
+            .await
+            .unwrap();
+        }
+        for link in links {
+            SqlRuntime::execute(
+                datastore.read_exec(),
+                "INSERT INTO file_series_movie_link_map (file_id, series_movie_link_id)
+                 VALUES ({}, {})",
+                &[SqlArg::Text(id.to_string()), SqlArg::Text(link.to_string())],
+            )
+            .await
+            .unwrap();
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn seed_report(
+        datastore: &StoreDatastore,
+        id: &str,
+        title_id: &str,
+        media_file_id: &str,
+        execution_status: &str,
+        updated_at: &str,
+        episodes: &[&str],
+        links: &[&str],
+    ) {
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO media_issues
+                 (id, library_id, title_id, media_file_id, file_path_snapshot, file_version,
+                  content_scheme, size_bytes, sample_bytes, sample_blake3, reporter_user_id,
+                  reason, remediation, authorized_remediation, status,
+                  affected_episode_ids_json, affected_series_movie_link_ids_json,
+                  execution_status, created_at, updated_at)
+             VALUES ({}, 'library-a', {}, {}, '/synthetic/reported.mkv', {},
+                     'sample-v1', 4096, 2048, 'synthetic-sample', 'user-1',
+                     'corrupted', 'recycle_and_search', 'recycle_and_search', 'approved',
+                     {}, {}, {}, {}, {})",
+            &[
+                SqlArg::Text(id.to_string()),
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(media_file_id.to_string()),
+                SqlArg::Text(format!("version-{id}")),
+                SqlArg::Text(serde_json::to_string(episodes).unwrap()),
+                SqlArg::Text(serde_json::to_string(links).unwrap()),
+                SqlArg::Text(execution_status.to_string()),
+                SqlArg::Text(updated_at.to_string()),
+                SqlArg::Text(updated_at.to_string()),
+            ],
+        )
+        .await
+        .unwrap();
+    }
+
+    /// The replacement probes mark exactly the reports the old full-file read
+    /// marked, over reports of every scope, with and without a bind limit low
+    /// enough to split a report's ids across probes and statements.
+    #[tokio::test]
+    async fn replacement_probes_match_the_full_file_read() {
+        use scryer_domain::MediaIssueExecutionStatus as Status;
+
+        let (datastore, store) = store().await;
+        const BEFORE: &str = "2026-01-01T00:00:00Z";
+        const REPORTED: &str = "2026-02-01T00:00:00Z";
+        const AFTER: &str = "2026-03-01T00:00:00Z";
+        const LATER: &str = "2026-04-01T00:00:00Z";
+        seed_file(
+            &datastore,
+            "file-reported",
+            "title-a",
+            BEFORE,
+            true,
+            &["ep-1"],
+            &[],
+        )
+        .await;
+        seed_file(
+            &datastore,
+            "file-ep-1",
+            "title-a",
+            AFTER,
+            false,
+            &["ep-1"],
+            &[],
+        )
+        .await;
+        seed_file(
+            &datastore,
+            "file-ep-2-bad",
+            "title-a",
+            AFTER,
+            true,
+            &["ep-2"],
+            &[],
+        )
+        .await;
+        seed_file(
+            &datastore,
+            "file-ep-3-old",
+            "title-a",
+            BEFORE,
+            false,
+            &["ep-3"],
+            &[],
+        )
+        .await;
+        seed_file(&datastore, "file-b-only", "title-b", AFTER, false, &[], &[]).await;
+        seed_file(
+            &datastore,
+            "file-film",
+            "title-c",
+            AFTER,
+            false,
+            &[],
+            &["link-1"],
+        )
+        .await;
+        seed_file(
+            &datastore,
+            "file-other-title",
+            "title-d",
+            AFTER,
+            false,
+            &["ep-9"],
+            &[],
+        )
+        .await;
+
+        let many: Vec<String> = (0..7).map(|n| format!("ep-missing-{n}")).collect();
+        let mut many: Vec<&str> = many.iter().map(String::as_str).collect();
+        many.push("ep-1");
+        let reports: &[(&str, &str, &str, &str, &str, &[&str], &[&str], Status)] = &[
+            (
+                "r-ep-1",
+                "title-a",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &["ep-1"],
+                &[],
+                Status::ReplacementImported,
+            ),
+            (
+                "r-ep-2-bad",
+                "title-a",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &["ep-2"],
+                &[],
+                Status::Searching,
+            ),
+            (
+                "r-ep-3-old",
+                "title-a",
+                "file-reported",
+                "download_queued",
+                REPORTED,
+                &["ep-3"],
+                &[],
+                Status::DownloadQueued,
+            ),
+            (
+                "r-many",
+                "title-a",
+                "file-reported",
+                "download_queued",
+                REPORTED,
+                &many,
+                &[],
+                Status::ReplacementImported,
+            ),
+            (
+                "r-title-wide",
+                "title-a",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &[],
+                &[],
+                Status::ReplacementImported,
+            ),
+            (
+                "r-not-waiting",
+                "title-a",
+                "file-reported",
+                "none",
+                REPORTED,
+                &["ep-1"],
+                &[],
+                Status::None,
+            ),
+            (
+                "r-own-file",
+                "title-b",
+                "file-b-only",
+                "searching",
+                REPORTED,
+                &[],
+                &[],
+                Status::Searching,
+            ),
+            (
+                "r-link",
+                "title-c",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &[],
+                &["link-1"],
+                Status::ReplacementImported,
+            ),
+            (
+                "r-link-other",
+                "title-c",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &[],
+                &["link-2"],
+                Status::Searching,
+            ),
+            (
+                "r-after",
+                "title-a",
+                "file-reported",
+                "searching",
+                LATER,
+                &["ep-1"],
+                &[],
+                Status::Searching,
+            ),
+            (
+                "r-other-title-ep",
+                "title-a",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &["ep-9"],
+                &[],
+                Status::Searching,
+            ),
+            (
+                "r-no-files",
+                "title-e",
+                "file-reported",
+                "searching",
+                REPORTED,
+                &[],
+                &[],
+                Status::Searching,
+            ),
+        ];
+        for (id, title, file, status, updated, episodes, links, _) in reports {
+            seed_report(
+                &datastore, id, title, file, status, updated, episodes, links,
+            )
+            .await;
+        }
+
+        for bind_limit in [None, Some(6)] {
+            let _limit =
+                bind_limit.map(crate::media::id_list_statements::lower_max_binds_for_tests);
+            let probed = store
+                .list_media_issues("library-a", None, 200, 0)
+                .await
+                .unwrap();
+            let mut loaded = SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                &format!(
+                    "SELECT {} FROM media_issues WHERE library_id = 'library-a'
+                      ORDER BY created_at DESC, id DESC",
+                    super::MEDIA_ISSUE_COLUMNS
+                ),
+                &[],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(super::media_issue_row)
+            .collect::<scryer_application::AppResult<Vec<_>>>()
+            .unwrap();
+            replacements_by_loading_files(&datastore, &mut loaded).await;
+            let statuses = |issues: &[scryer_domain::MediaIssue]| {
+                issues
+                    .iter()
+                    .map(|issue| (issue.id.clone(), issue.execution_status))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(statuses(&probed), statuses(&loaded), "{bind_limit:?}");
+            for (id, .., expected) in reports {
+                let issue = probed.iter().find(|issue| issue.id == *id).unwrap();
+                assert_eq!(issue.execution_status, *expected, "{id} at {bind_limit:?}");
+            }
+            let one = store.get_media_issue("r-many").await.unwrap().unwrap();
+            assert_eq!(one.execution_status, Status::ReplacementImported);
+        }
     }
 
     async fn count(datastore: &StoreDatastore, sql: &str, args: &[SqlArg]) -> i64 {

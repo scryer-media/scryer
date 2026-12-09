@@ -30,6 +30,8 @@ pub struct LibraryRootPayload {
     pub is_default: bool,
     /// Titles in this library whose root is this root; removing the root takes them out of the catalog.
     pub title_count: i32,
+    /// Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+    pub available_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -432,6 +434,17 @@ pub struct IgnoreTrackedDownloadInput {
 }
 
 #[derive(InputObject)]
+/// Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+pub struct RetryTrackedDownloadImportInput {
+    /// Download-client ID, or null when the provider identity is sufficient.
+    pub client_id: Option<ID>,
+    /// Download-client provider type.
+    pub client_type: String,
+    /// Provider-issued download item ID.
+    pub download_client_item_id: String,
+}
+
+#[derive(InputObject)]
 /// Marks a tracked download failed and optionally prevents reacquisition.
 pub struct MarkTrackedDownloadFailedInput {
     /// Download-client ID, or null when the provider identity is sufficient.
@@ -552,9 +565,22 @@ pub struct DashboardActivityStatsPayload {
     pub previous: ActivityWindowCountsPayload,
 }
 
+/// A known reason a root folder's usage figures are those of another disk.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum StorageCapacityCaveatValue {
+    /// The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+    /// sharing reports the Mac's main disk for every shared folder, whatever
+    /// disk the folder is on.
+    DockerDesktopFileShare,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Filesystem usage of the volume backing one library root folder.
 pub struct StorageRootUsagePayload {
+    /// The root folder's id, used to attribute `rootBytes`; not exposed.
+    #[graphql(skip)]
+    pub root_id: String,
     /// Configured root-folder path as stored on the library.
     pub path: String,
     /// ID of the library that owns this root folder.
@@ -567,11 +593,19 @@ pub struct StorageRootUsagePayload {
     pub used_bytes: Option<Long>,
     /// Total bytes on the backing filesystem; null when it cannot be inspected.
     pub total_bytes: Option<Long>,
+    /// Why the usage figures may be those of another disk; null when no such
+    /// reason is known.
+    pub capacity_caveat: Option<StorageCapacityCaveatValue>,
     /// Bytes of the tracked media files of the library that owns this root
     /// folder, across all of its root folders: the managed bytes its catalog
     /// reports. Read from the catalog, not the filesystem, and only when
     /// selected.
     pub library_bytes: Option<Long>,
+    /// Bytes of the tracked media files of the owning library's titles that
+    /// live in this root folder: this folder's part of `usedBytes`. A library
+    /// with one root folder reports its whole `libraryBytes` here. Read from
+    /// the catalog, not the filesystem, and only when selected.
+    pub root_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -929,6 +963,8 @@ pub struct LinkedFilmOtherTitlePreviewPayload {
     pub size_bytes: Option<i64>,
     /// Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
     pub preview_fingerprint: Option<String>,
+    /// The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+    pub file_id: Option<ID>,
 }
 
 #[derive(SimpleObject, Clone)]

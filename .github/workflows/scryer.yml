@@ -251,7 +251,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install sccache
         if: steps.scope.outputs.run == 'true'
@@ -266,7 +266,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/x86_64-unknown-linux-gnu/
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/x86_64-unknown-linux-gnu/
 
       - name: Prime sccache server
         if: steps.scope.outputs.run == 'true'
@@ -349,6 +349,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -358,7 +360,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           components: clippy
 
       - name: Install sccache
@@ -375,7 +377,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-unknown-linux-musl/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-unknown-linux-musl/
 
       - name: Configure fork PR sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -536,6 +538,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
         with:
@@ -543,7 +547,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1-x86_64-pc-windows-msvc"
+          toolchain: "1.100.1-x86_64-pc-windows-msvc"
           components: clippy
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         if: steps.scope.outputs.run == 'true'
@@ -557,7 +561,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-pc-windows-msvc/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-pc-windows-msvc/
       - name: Configure compiler and linker
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
@@ -624,7 +628,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - name: Validate and generate target matrix
         id: matrix
         run: |
@@ -656,6 +660,8 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         with:
@@ -677,7 +683,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install sccache
         uses: ./.github/actions/install-ci-sccache
@@ -690,7 +696,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-unknown-linux-gnu/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-unknown-linux-gnu/
 
       - name: Configure fork PR sccache
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -891,7 +897,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install system dependencies
         if: steps.scope.outputs.run == 'true'
@@ -956,7 +962,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
@@ -965,7 +971,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Prime sccache server
         if: steps.scope.outputs.run == 'true'
@@ -1130,6 +1136,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1149,7 +1157,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install system dependencies
         if: steps.scope.outputs.run == 'true'
@@ -1200,7 +1208,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
@@ -1209,7 +1217,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -1452,6 +1460,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1471,7 +1481,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           targets: ${{ matrix.target }}
 
       - name: Restore sccache directory
@@ -1508,7 +1518,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
@@ -1517,7 +1527,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -1910,27 +1920,35 @@ jobs:
             msi_arch: x64
             runner: windows-2025
             release_runner: windows-2025
-            toolchain: 1.99.1-x86_64-pc-windows-msvc
+            toolchain: 1.100.1-x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
             sccache_lane: scryer-windows-x86_64-msvc
             sccache_writer_id: scryer-windows-x86_64
             artifact_name: scryer-windows-x86_64
             release_profile: release
+            # Release builds keep this profile's opt-level and codegen units
+            # and change only its LTO mode.
+            release_lto: thin
             install_nasm: true
             use_clang_cl: false
+            vs_clang_c: false
             use_lld_link: true
           - arch: arm64
             msi_arch: arm64
             runner: windows-11-vs2026-arm
             release_runner: windows-11-vs2026-arm
-            toolchain: 1.99.1-aarch64-pc-windows-msvc
+            toolchain: 1.100.1-aarch64-pc-windows-msvc
             target: aarch64-pc-windows-msvc
             sccache_lane: scryer-windows-arm64-msvc
             sccache_writer_id: scryer-windows-arm64
             artifact_name: scryer-windows-arm64
             release_profile: release-thin
+            release_lto: ""
             install_nasm: false
             use_clang_cl: false
+            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # clang assembles; cl.exe cannot.
+            vs_clang_c: true
             use_lld_link: true
     env:
       CARGO_INCREMENTAL: "0"
@@ -1967,6 +1985,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -2021,7 +2041,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
@@ -2030,7 +2050,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -2057,6 +2077,43 @@ jobs:
           Expand-Archive nasm.zip -DestinationPath C:\nasm
           $dir = (Get-ChildItem C:\nasm -Directory | Select-Object -First 1).FullName
           $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Use Visual Studio's clang-cl for C
+        if: ${{ steps.scope.outputs.run == 'true' && matrix.vs_clang_c }}
+        shell: pwsh
+        run: |
+          # The clang-cl on the runner's PATH is older than the hosted
+          # Visual Studio headers accept. Visual Studio's own Clang
+          # component ships the clang-cl those headers are released with,
+          # so C for this target is compiled with it. C++ stays on cl.exe.
+          $ErrorActionPreference = "Stop"
+          $installerDir = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
+          $vswhere = Join-Path $installerDir "vswhere.exe"
+          $component = "Microsoft.VisualStudio.Component.VC.Llvm.Clang"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $vs) {
+            throw "no Visual Studio with the ARM64 C++ tools"
+          }
+          if (-not (& $vswhere -latest -products * -requires $component -property installationPath)) {
+            $setup = Start-Process (Join-Path $installerDir "setup.exe") -Wait -PassThru -ArgumentList @(
+              "modify", "--installPath", "`"$vs`"", "--add", $component, "--quiet", "--norestart", "--nocache"
+            )
+            if ($setup.ExitCode -notin @(0, 3010)) {
+              throw "Visual Studio installer could not add ${component}: exit $($setup.ExitCode)"
+            }
+          }
+          $clang = @("ARM64", "x64") |
+            ForEach-Object { Join-Path $vs "VC\Tools\Llvm\$_\bin\clang-cl.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $clang) {
+            throw "Visual Studio's clang-cl was not found under $vs"
+          }
+          & $clang --version
+          $targetEnvSuffix = "${{ matrix.target }}".Replace("-", "_")
+          # An exact path is taken whole, spaces and all, and still gets
+          # sccache through RUSTC_WRAPPER where that is set.
+          "CC_$targetEnvSuffix=$clang" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Exclude build dir from Windows Defender
         if: steps.scope.outputs.run == 'true'
@@ -2153,8 +2210,10 @@ jobs:
           }
           $cFlagsValue = (Get-Item -Path "Env:$cFlagsName").Value
           $cxxFlagsValue = (Get-Item -Path "Env:$cxxFlagsName").Value
+          $targetCcName = "CC_$targetEnvSuffix"
           $nativeDiagnostics = @(
             "CC=$env:CC"
+            "${targetCcName}=$((Get-Item -Path "Env:$targetCcName" -ErrorAction SilentlyContinue).Value)"
             "CXX=$env:CXX"
             "${cFlagsName}=$cFlagsValue"
             "${cxxFlagsName}=$cxxFlagsValue"
@@ -2172,6 +2231,11 @@ jobs:
             cargo build --timings -p scryer --bin scryer --bin scryer-tray --bin scryer-setup --profile $env:SCRYER_CARGO_PROFILE --locked --target ${{ matrix.target }} 2>&1 | Tee-Object -FilePath "${{ matrix.artifact_name }}-build.log"
             $cargoExitCode = $LASTEXITCODE
           } else {
+            if ("${{ matrix.release_lto }}" -ne "") {
+              $profileEnv = $env:SCRYER_CARGO_PROFILE.ToUpperInvariant().Replace("-", "_")
+              Set-Item -Path "Env:CARGO_PROFILE_${profileEnv}_LTO" -Value "${{ matrix.release_lto }}"
+              "CARGO_PROFILE_${profileEnv}_LTO=${{ matrix.release_lto }}" | Tee-Object -FilePath "${{ matrix.artifact_name }}-native-build-env.txt" -Append
+            }
             & python .github/scripts/build_heartbeat.py `
               --output "${{ matrix.artifact_name }}-heartbeat.log" `
               --build-log "${{ matrix.artifact_name }}-build.log" `

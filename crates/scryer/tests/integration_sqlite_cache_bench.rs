@@ -298,6 +298,7 @@ fn scope_state(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -349,7 +350,7 @@ async fn seed_release_decisions(ctx: &TestContext, wanted: &[(String, String)]) 
     let mut batch = Vec::with_capacity(5_000);
     for index in 0..RELEASE_DECISIONS {
         let (wanted_id, title_id) = &wanted[index % wanted.len()];
-        let explanation = (index % 10 == 0).then(|| {
+        let explanation = index.is_multiple_of(10).then(|| {
             ReleaseDecisionExplanation::from_value(
                 &json!({ "auto_decision": { "decided_by": "quality_tier" } }),
             )
@@ -361,7 +362,7 @@ async fn seed_release_decisions(ctx: &TestContext, wanted: &[(String, String)]) 
             release_title: format!("Synthetic.Fixture.Release.{index:07}.1080p.WEB-DL-SYN"),
             release_url: None,
             release_size_bytes: Some(4_000_000_000),
-            decision_code: if index % 3 == 0 {
+            decision_code: if index.is_multiple_of(3) {
                 "accepted"
             } else {
                 "rejected"
@@ -429,6 +430,7 @@ fn import_event(
             size_bytes: Some(1_500_000_000),
             upgrade: false,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     }
 }
@@ -439,7 +441,7 @@ async fn seed_history(ctx: &TestContext) {
     let mut batch = Vec::with_capacity(5_000);
     for index in 0..HISTORY_EVENTS {
         let occurred_at = base - chrono::Duration::seconds(index as i64 * 30);
-        let event = if index % 2 == 0 {
+        let event = if index.is_multiple_of(2) {
             let movie = (index as i64 / 2) % MOVIES;
             let id = format!("synthetic-movie-{movie:06}");
             let path = format!("/synthetic/movie/{id}/{id}.mkv");

@@ -10,6 +10,7 @@ members = [
     "crates/scryer-webauthn",
     "crates/scryer-outbound-http",
     "crates/scryer-release-parser",
+    "crates/scryer-image-processing",
     "crates/scryer-infrastructure-sql",
     "crates/scryer-infrastructure-crypto",
     "crates/scryer-infrastructure-library",
@@ -43,6 +44,9 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
+    "crates/scryer-matroska-join",
+    "crates/scryer-interface-transcode-link",
+    "crates/scryer-libwebp-sys",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -51,12 +55,12 @@ resolver = "2"
 edition = "2024"
 
 [workspace.dependencies]
-scryer-tunnel = { package = "proxy-tunnels", git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2", features = ["http3"] }
+scryer-tunnel = { package = "proxy-tunnels", git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.8", features = ["http3"] }
 tokio = { version = "1.54", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 serde = { version = "1.0", features = ["derive"] }
 # Media container and stream facts. Data types only here; the application
 # turns on the parser with its `runtime-media-analysis` feature.
-mediaprobe = { version = "0.1.0", default-features = false }
+mediaprobe = { version = "0.2.1", default-features = false }
 serde_json = { version = "1.0", features = ["float_roundtrip", "preserve_order"] }
 base64 = "0.23"
 dotenvy = "0.15"
@@ -66,7 +70,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json", "tracing-log"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-async-graphql = { version = "7.2", default-features = false, features = ["chrono", "dataloader"] }
+async-graphql = { version = "=8.0.0-rc.5", default-features = false, features = ["chrono", "dataloader", "tokio"] }
+async-graphql-parser = "=8.0.0-rc.5"
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 rand_core = "0.10"
 webauthn-rs = { package = "scryer-webauthn", path = "crates/scryer-webauthn" }
@@ -97,6 +102,8 @@ fixedbitset = "0.5"
 # location-operation copies. `ffi`/`panic-handler` (default) are for the crate's
 # C shared library and are deliberately off.
 crc-turbo = { version = "1.11", default-features = false, features = ["std"] }
+# Content digests of joined and source tracks in transcode verification.
+blake3 = "1.8"
 # The built-in MCP endpoint: a stateless Streamable HTTP server only. Tool
 # definitions are written by hand, so the derive macros are not needed.
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
@@ -114,6 +121,74 @@ split-debuginfo = "off"
 # The library scan parses every file name with the release parser.
 [profile.dev.package.scryer-release-parser]
 opt-level = 1
+
+# Poster images and overlays: AVIF encoding, decoding, resizing and SVG
+# rendering take minutes per poster unoptimized.
+[profile.dev.package.scryer-image-processing]
+opt-level = 3
+
+[profile.dev.package.rav1e]
+opt-level = 3
+
+[profile.dev.package.ravif]
+opt-level = 3
+
+[profile.dev.package.re_rav1d]
+opt-level = 3
+
+[profile.dev.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
+
+[profile.dev.package.resvg]
+opt-level = 3
+
+[profile.dev.package.usvg]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+
+[profile.dev.package.kurbo]
+opt-level = 3
+
+[profile.dev.package.fontdb]
+opt-level = 3
+
+[profile.dev.package.harfrust]
+opt-level = 3
+
+[profile.dev.package.skrifa]
+opt-level = 3
+
+[profile.dev.package.read-fonts]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
 
 [profile.test]
 debug = 0
@@ -203,22 +278,34 @@ opt-level = 3
 [profile.release-lean.package.crc-turbo]
 opt-level = 3
 
-[profile.release-lean.package.fast_image_resize]
-opt-level = 3
-
 [profile.release-lean.package.flate2]
-opt-level = 3
-
-[profile.release-lean.package.image]
 opt-level = 3
 
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
-[profile.release-lean.package.ravif]
+[profile.release-lean.package.rav1e]
 opt-level = 3
 
-[profile.release-lean.package.rav1e]
+[profile.release-lean.package.scryer-image-processing]
+opt-level = 3
+
+[profile.release-lean.package.re_rav1d]
+opt-level = 3
+
+[profile.release-lean.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.release-lean.package.zune-jpeg]
+opt-level = 3
+
+[profile.release-lean.package.zune-core]
+opt-level = 3
+
+[profile.release-lean.package.png]
+opt-level = 3
+
+[profile.release-lean.package.fdeflate]
 opt-level = 3
 
 [profile.release-lean.package.ring]
@@ -288,22 +375,34 @@ opt-level = 3
 [profile.rc.package.crc-turbo]
 opt-level = 3
 
-[profile.rc.package.fast_image_resize]
-opt-level = 3
-
 [profile.rc.package.flate2]
-opt-level = 3
-
-[profile.rc.package.image]
 opt-level = 3
 
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
-[profile.rc.package.ravif]
+[profile.rc.package.rav1e]
 opt-level = 3
 
-[profile.rc.package.rav1e]
+[profile.rc.package.scryer-image-processing]
+opt-level = 3
+
+[profile.rc.package.re_rav1d]
+opt-level = 3
+
+[profile.rc.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.rc.package.zune-jpeg]
+opt-level = 3
+
+[profile.rc.package.zune-core]
+opt-level = 3
+
+[profile.rc.package.png]
+opt-level = 3
+
+[profile.rc.package.fdeflate]
 opt-level = 3
 
 [profile.rc.package.ring]
@@ -325,18 +424,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.rc.package.zstd-sys]
-opt-level = 3
-
-[profile.dev.package.image]
-opt-level = 3
-
-[profile.dev.package.ravif]
-opt-level = 3
-
-[profile.dev.package.rav1e]
-opt-level = 3
-
-[profile.dev.package.fast_image_resize]
 opt-level = 3
 
 # argon2's default parameters (19 MiB, two passes) cost ~200ms per hash when
@@ -381,3 +468,12 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
+
+# Scryer's forks of image crates, pinned to one revision of the forks
+# repository: the JPEG decoder can refuse a truncated image instead of
+# filling in what is missing, and decode row by row; the AV1 encoder holds
+# less memory while it encodes a still picture.
+[patch.crates-io]
+rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

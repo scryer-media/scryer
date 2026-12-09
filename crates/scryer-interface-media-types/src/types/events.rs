@@ -49,6 +49,9 @@ pub struct ActivityEventPayload {
     pub facet: Option<MediaFacetValue>,
     /// Episodes affected by the activity when it originated from an import.
     pub episode_ids: Vec<ID>,
+    /// Name of the release the activity is about, such as a grabbed or failed
+    /// download, or null when it is not about one release.
+    pub release_name: Option<String>,
     /// Human-readable activity message.
     pub message: String,
     /// UTC time when the activity occurred.

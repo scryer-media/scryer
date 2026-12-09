@@ -18,7 +18,18 @@ export type LocaleCode =
   | "jpn"
   | "rus"
   | "nld"
-  | "ces";
+  | "ces"
+  | "dan"
+  | "ell"
+  | "fin"
+  | "hun"
+  | "nor"
+  | "pol"
+  | "ron"
+  | "srp"
+  | "swe"
+  | "tur"
+  | "ukr";
 
 export type LanguageOption = {
   code: LocaleCode;
@@ -55,6 +66,34 @@ const LOCALE_ALIASES: Record<string, LocaleCode> = {
   "nl-be": "nld",
   cs: "ces",
   "cs-cz": "ces",
+  da: "dan",
+  "da-dk": "dan",
+  el: "ell",
+  "el-gr": "ell",
+  fi: "fin",
+  "fi-fi": "fin",
+  hu: "hun",
+  "hu-hu": "hun",
+  nb: "nor",
+  "nb-no": "nor",
+  no: "nor",
+  "no-no": "nor",
+  pl: "pol",
+  "pl-pl": "pol",
+  ro: "ron",
+  "ro-ro": "ron",
+  "ro-md": "ron",
+  sr: "srp",
+  "sr-rs": "srp",
+  "sr-cyrl": "srp",
+  "sr-cyrl-rs": "srp",
+  sv: "swe",
+  "sv-se": "swe",
+  "sv-fi": "swe",
+  tr: "tur",
+  "tr-tr": "tur",
+  uk: "ukr",
+  "uk-ua": "ukr",
 };
 
 const localeLoaders = new Map<DeferredLocaleCode, LocaleLoader>([
@@ -71,6 +110,17 @@ const localeLoaders = new Map<DeferredLocaleCode, LocaleLoader>([
   ["rus", () => import("./locales/ru.ts")],
   ["nld", () => import("./locales/nl.ts")],
   ["ces", () => import("./locales/cs.ts")],
+  ["dan", () => import("./locales/da.ts")],
+  ["ell", () => import("./locales/el.ts")],
+  ["fin", () => import("./locales/fi.ts")],
+  ["hun", () => import("./locales/hu.ts")],
+  ["nor", () => import("./locales/nb.ts")],
+  ["pol", () => import("./locales/pl.ts")],
+  ["ron", () => import("./locales/ro.ts")],
+  ["srp", () => import("./locales/sr.ts")],
+  ["swe", () => import("./locales/sv.ts")],
+  ["tur", () => import("./locales/tr.ts")],
+  ["ukr", () => import("./locales/uk.ts")],
 ]);
 
 const locales = new Map<LocaleCode, LocaleDictionary>([["eng", en]]);
@@ -91,6 +141,17 @@ export const AVAILABLE_LANGUAGES: LanguageOption[] = [
   { code: "rus", label: "Русский" },
   { code: "nld", label: "Nederlands" },
   { code: "ces", label: "Čeština" },
+  { code: "dan", label: "Dansk" },
+  { code: "ell", label: "Ελληνικά" },
+  { code: "fin", label: "Suomi" },
+  { code: "hun", label: "Magyar" },
+  { code: "nor", label: "Norsk bokmål" },
+  { code: "pol", label: "Polski" },
+  { code: "ron", label: "Română" },
+  { code: "srp", label: "Српски" },
+  { code: "swe", label: "Svenska" },
+  { code: "tur", label: "Türkçe" },
+  { code: "ukr", label: "Українська" },
 ];
 
 /**
@@ -114,6 +175,17 @@ const METADATA_LANGUAGE_CODES = new Set([
   "nld",
   "ces",
   "rus",
+  "dan",
+  "ell",
+  "fin",
+  "hun",
+  "nor",
+  "pol",
+  "ron",
+  "srp",
+  "swe",
+  "tur",
+  "ukr",
 ]);
 
 /** {@link AVAILABLE_LANGUAGES}, less the ones metadata cannot be fetched in. */

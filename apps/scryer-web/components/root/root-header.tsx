@@ -1,5 +1,6 @@
 import { useFacets } from "@/lib/facets/use-facets";
 import * as React from "react";
+import { useAuthenticatedAvatarSource } from "@/components/common/authenticated-avatar";
 import {
   ChevronsUpDown,
   Eraser,
@@ -77,6 +78,7 @@ import {
   useIsMobile,
 } from "@/lib/hooks/use-mobile";
 import { MobileSearchOverlay } from "@/components/root/mobile-search-overlay";
+import { NotificationCenterButton } from "@/components/root/notification-center-button";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { useSearchContext } from "@/lib/context/search-context";
@@ -84,6 +86,7 @@ import { cn } from "@/lib/utils";
 import {
   ENABLE_FORM_LOGIN_LOCATION_STATE,
   buildViewPath,
+  overviewTitlePath,
 } from "@/lib/utils/routing";
 import {
   APP_PERMISSIONS,
@@ -529,11 +532,11 @@ export const RootHeader = React.memo(function RootHeader({
     ) => {
       // The panel stays open so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
+      const selectedLibrary = librariesByFacet[facet].find(
+        (library) => library.id === options.libraryId,
+      );
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
-          const selectedLibrary = librariesByFacet[facet].find(
-            (library) => library.id === options.libraryId,
-          );
           resetGlobalSearch();
           globalSearchInputRef.current?.blur();
           onOpenOverview?.(viewFromFacet(facet), {
@@ -543,6 +546,12 @@ export const RootHeader = React.memo(function RootHeader({
             librarySlug: selectedLibrary?.slug ?? null,
           });
         },
+        titlePath: (titleId) =>
+          overviewTitlePath(viewFromFacet(facet), {
+            id: titleId,
+            slug: result.slug ?? null,
+            librarySlug: selectedLibrary?.slug ?? null,
+          }),
       });
     },
     [
@@ -1359,6 +1368,11 @@ export const RootHeader = React.memo(function RootHeader({
     () => selectAccountAvatar(accountLinkedAccounts),
     [accountLinkedAccounts],
   );
+  const accountAvatarSource = useAuthenticatedAvatarSource(
+    accountAvatar?.avatarUrl?.trim() || null,
+  );
+  const [failedAccountAvatarSource, setFailedAccountAvatarSource] =
+    React.useState<string | null>(null);
 
   return (
     <>
@@ -1803,7 +1817,8 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="shrink-0 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+              <NotificationCenterButton />
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>
                   <Button
@@ -1821,12 +1836,16 @@ export const RootHeader = React.memo(function RootHeader({
                     aria-controls="account-menu-content"
                     aria-expanded={accountMenuOpen}
                   >
-                    {accountAvatar?.avatarUrl?.trim() ? (
+                    {accountAvatarSource &&
+                    accountAvatarSource !== failedAccountAvatarSource ? (
                       <img
-                        src={accountAvatar.avatarUrl}
+                        src={accountAvatarSource}
                         alt=""
                         className="h-[30px] w-[30px] shrink-0 rounded-lg border border-white/20 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.24)]"
                         loading="lazy"
+                        onError={() =>
+                          setFailedAccountAvatarSource(accountAvatarSource)
+                        }
                       />
                     ) : (
                       <span

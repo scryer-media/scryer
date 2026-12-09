@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
+    AppError, AppResult, SavedFilter, SavedFilterDraft, SavedFilterScope, SavedFilterUpdate,
+    SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
     UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
     UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
     UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
@@ -608,25 +609,61 @@ impl UserUiSettingsRepository for UserStore {
             let update = update.clone();
             Box::pin(async move {
                 let now = Utc::now();
+                let (sort_key, sort_direction) = match &update.sort {
+                    Some(sort) => (
+                        SqlArg::Text(sort.key.clone()),
+                        SqlArg::Text(sort.direction.as_str().to_string()),
+                    ),
+                    None => (SqlArg::OptText(None), SqlArg::OptText(None)),
+                };
                 if let Some(view_mode) = update.view_mode {
                     tx.execute(
                         "INSERT INTO user_ui_catalog_views (
-                             user_id, device_class, facet, view_mode, created_at, updated_at
+                             user_id, device_class, facet, view_mode, sort_key,
+                             sort_direction, created_at, updated_at
                          )
-                         VALUES ({}, {}, {}, {}, {}, {})
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {})
                          ON CONFLICT(user_id, device_class, facet) DO UPDATE SET
                              view_mode = excluded.view_mode,
+                             sort_key = COALESCE(excluded.sort_key, user_ui_catalog_views.sort_key),
+                             sort_direction = COALESCE(
+                                 excluded.sort_direction, user_ui_catalog_views.sort_direction
+                             ),
                              updated_at = excluded.updated_at",
                         &[
                             SqlArg::Text(user_id.clone()),
                             SqlArg::Text(update.device_class.as_str().to_string()),
                             SqlArg::Text(update.facet.as_str().to_string()),
                             SqlArg::Text(view_mode.as_str().to_string()),
+                            sort_key,
+                            sort_direction,
                             SqlArg::Timestamp(now),
                             SqlArg::Timestamp(now),
                         ],
                     )
                     .await?;
+                } else if update.sort.is_some() {
+                    let updated = tx
+                        .execute(
+                            "UPDATE user_ui_catalog_views
+                                SET sort_key = {}, sort_direction = {}, updated_at = {}
+                              WHERE user_id = {} AND device_class = {} AND facet = {}",
+                            &[
+                                sort_key,
+                                sort_direction,
+                                SqlArg::Timestamp(now),
+                                SqlArg::Text(user_id.clone()),
+                                SqlArg::Text(update.device_class.as_str().to_string()),
+                                SqlArg::Text(update.facet.as_str().to_string()),
+                            ],
+                        )
+                        .await?;
+                    if updated == 0 {
+                        return Err(AppError::validation_refused(
+                            scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED,
+                            "a catalog sort needs a saved layout; save it with a view mode",
+                        ));
+                    }
                 }
                 if let Some(columns) = &update.columns {
                     replace_ui_table_columns_tx(
@@ -787,6 +824,365 @@ impl UserUiSettingsRepository for UserStore {
         })
         .await
     }
+
+    async fn list_saved_filters(
+        &self,
+        user_id: &str,
+        scope: Option<SavedFilterScope>,
+    ) -> AppResult<Vec<SavedFilter>> {
+        let mut args = vec![SqlArg::Text(user_id.to_string())];
+        let scope_test = match scope {
+            Some(scope) => {
+                args.push(SqlArg::Text(scope.as_str().to_string()));
+                " AND scope = {}"
+            }
+            None => "",
+        };
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "{SAVED_FILTER_SELECT}
+                  WHERE user_id = {{}}{scope_test}
+                  ORDER BY name_key, scope
+                  LIMIT {SAVED_FILTER_LIST_LIMIT}"
+            ),
+            &args,
+        )
+        .await?;
+        let defaults = saved_filter_defaults(self.datastore.read_exec(), user_id).await?;
+        rows.iter()
+            .map(|row| row_to_saved_filter(row, &defaults))
+            .collect()
+    }
+
+    async fn count_saved_filters(
+        &self,
+        user_id: &str,
+        scope: SavedFilterScope,
+    ) -> AppResult<usize> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS filter_count
+               FROM user_saved_filters
+              WHERE user_id = {} AND scope = {}",
+            &[
+                SqlArg::Text(user_id.to_string()),
+                SqlArg::Text(scope.as_str().to_string()),
+            ],
+        )
+        .await?;
+        let count = match row {
+            Some(row) => row.i64("filter_count")?,
+            None => 0,
+        };
+        Ok(usize::try_from(count).unwrap_or(0))
+    }
+
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: SavedFilterDraft,
+    ) -> AppResult<SavedFilter> {
+        let user_id = user_id.to_string();
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "create_user_saved_filter",
+            move |tx| {
+                let user_id = user_id.clone();
+                let draft = draft.clone();
+                Box::pin(async move {
+                    let now = Utc::now();
+                    let filter = SavedFilter {
+                        id: scryer_domain::Id::new().0,
+                        user_id: user_id.clone(),
+                        scope: draft.scope,
+                        name: draft.name.clone(),
+                        conditions: draft.conditions.clone(),
+                        view: draft.view.clone(),
+                        default_for: Vec::new(),
+                        created_at: now,
+                        updated_at: now,
+                    };
+                    tx.execute(
+                        "INSERT INTO user_saved_filters (
+                             id, user_id, scope, name, name_key, conditions_json, view_json,
+                             created_at, updated_at
+                         )
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+                        &[
+                            SqlArg::Text(filter.id.clone()),
+                            SqlArg::Text(user_id.clone()),
+                            SqlArg::Text(filter.scope.as_str().to_string()),
+                            SqlArg::Text(filter.name.clone()),
+                            SqlArg::Text(saved_filter_name_key(&filter.name)),
+                            SqlArg::Text(filter.conditions.to_string()),
+                            SqlArg::OptText(filter.view.as_ref().map(|view| view.to_string())),
+                            SqlArg::Timestamp(now),
+                            SqlArg::Timestamp(now),
+                        ],
+                    )
+                    .await?;
+                    if draft.is_default {
+                        set_saved_filter_default_tx(tx, &user_id, draft.scope, &filter.id).await?;
+                    }
+                    let defaults = saved_filter_defaults(SqlExec::Tx(tx), &user_id).await?;
+                    Ok(SavedFilter {
+                        default_for: defaults_for(&defaults, &filter.id),
+                        ..filter
+                    })
+                })
+            },
+        )
+        .await;
+        result.map_err(saved_filter_write_refusal)
+    }
+
+    async fn update_saved_filter(
+        &self,
+        user_id: &str,
+        id: &str,
+        update: SavedFilterUpdate,
+    ) -> AppResult<Option<SavedFilter>> {
+        let user_id = user_id.to_string();
+        let id = id.to_string();
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "update_user_saved_filter",
+            move |tx| {
+                let user_id = user_id.clone();
+                let id = id.clone();
+                let update = update.clone();
+                Box::pin(async move {
+                    let Some(row) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        &format!("{SAVED_FILTER_SELECT} WHERE id = {{}} AND user_id = {{}}"),
+                        &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
+                    )
+                    .await?
+                    else {
+                        return Ok(None);
+                    };
+                    let defaults = saved_filter_defaults(SqlExec::Tx(tx), &user_id).await?;
+                    let mut filter = row_to_saved_filter(&row, &defaults)?;
+                    if let Some(name) = update.name {
+                        filter.name = name;
+                    }
+                    if let Some(conditions) = update.conditions {
+                        filter.conditions = conditions;
+                    }
+                    if let Some(view) = update.view {
+                        filter.view = view;
+                    }
+                    filter.updated_at = Utc::now();
+                    tx.execute(
+                        "UPDATE user_saved_filters
+                            SET name = {}, name_key = {}, conditions_json = {}, view_json = {},
+                                updated_at = {}
+                          WHERE id = {} AND user_id = {}",
+                        &[
+                            SqlArg::Text(filter.name.clone()),
+                            SqlArg::Text(saved_filter_name_key(&filter.name)),
+                            SqlArg::Text(filter.conditions.to_string()),
+                            SqlArg::OptText(filter.view.as_ref().map(|view| view.to_string())),
+                            SqlArg::Timestamp(filter.updated_at),
+                            SqlArg::Text(id.clone()),
+                            SqlArg::Text(user_id.clone()),
+                        ],
+                    )
+                    .await?;
+                    Ok(Some(filter))
+                })
+            },
+        )
+        .await;
+        result.map_err(saved_filter_write_refusal)
+    }
+
+    async fn delete_saved_filter(&self, user_id: &str, id: &str) -> AppResult<bool> {
+        let user_id = user_id.to_string();
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_user_saved_filter", move |tx| {
+            let user_id = user_id.clone();
+            let id = id.clone();
+            Box::pin(async move {
+                // The foreign key cascades too; this keeps the delete whole
+                // where foreign keys are not enforced.
+                tx.execute(
+                    "DELETE FROM user_saved_filter_defaults
+                      WHERE user_id = {} AND saved_filter_id = {}",
+                    &[SqlArg::Text(user_id.clone()), SqlArg::Text(id.clone())],
+                )
+                .await?;
+                let rows = tx
+                    .execute(
+                        "DELETE FROM user_saved_filters WHERE id = {} AND user_id = {}",
+                        &[SqlArg::Text(id), SqlArg::Text(user_id)],
+                    )
+                    .await?;
+                Ok(rows > 0)
+            })
+        })
+        .await
+    }
+
+    async fn set_default_saved_filter(
+        &self,
+        user_id: &str,
+        scope: SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool> {
+        let user_id = user_id.to_string();
+        let id = id.map(str::to_string);
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_default_user_saved_filter",
+            move |tx| {
+                let user_id = user_id.clone();
+                let id = id.clone();
+                Box::pin(async move {
+                    let Some(id) = id else {
+                        tx.execute(
+                            "DELETE FROM user_saved_filter_defaults
+                          WHERE user_id = {} AND surface = {}",
+                            &[
+                                SqlArg::Text(user_id.clone()),
+                                SqlArg::Text(scope.as_str().to_string()),
+                            ],
+                        )
+                        .await?;
+                        return Ok(true);
+                    };
+                    let exists = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT id FROM user_saved_filters WHERE id = {} AND user_id = {}",
+                        &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
+                    )
+                    .await?
+                    .is_some();
+                    if !exists {
+                        return Ok(false);
+                    }
+                    set_saved_filter_default_tx(tx, &user_id, scope, &id).await?;
+                    Ok(true)
+                })
+            },
+        )
+        .await
+    }
+}
+
+/// Most saved filters one list read returns. Far above the per-scope cap
+/// times the scopes the application enforces, so it only bounds a read, never
+/// hides a filter.
+const SAVED_FILTER_LIST_LIMIT: usize = 2000;
+
+const SAVED_FILTER_SELECT: &str = "SELECT id, user_id, scope, name, conditions_json, view_json,
+            created_at, updated_at
+       FROM user_saved_filters";
+
+/// The form of a saved filter name that the uniqueness index compares.
+fn saved_filter_name_key(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+/// Makes `id` the default of `scope` for the user, replacing the one before.
+/// One row per user and scope, so concurrent writes cannot leave two.
+async fn set_saved_filter_default_tx(
+    tx: &mut SqlTx<'_>,
+    user_id: &str,
+    scope: SavedFilterScope,
+    id: &str,
+) -> AppResult<()> {
+    tx.execute(
+        "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
+         VALUES ({}, {}, {})
+         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id",
+        &[
+            SqlArg::Text(user_id.to_string()),
+            SqlArg::Text(scope.as_str().to_string()),
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+/// The user's defaults as (scope, saved filter id), read by the primary key.
+/// At most one row per scope.
+async fn saved_filter_defaults(
+    exec: SqlExec<'_, '_>,
+    user_id: &str,
+) -> AppResult<Vec<(SavedFilterScope, String)>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        "SELECT surface, saved_filter_id FROM user_saved_filter_defaults WHERE user_id = {}",
+        &[SqlArg::Text(user_id.to_string())],
+    )
+    .await?;
+    let mut defaults = Vec::with_capacity(rows.len());
+    for row in rows {
+        // A scope this version does not know opens nothing here.
+        if let Some(scope) = SavedFilterScope::parse(&row.text("surface")?) {
+            defaults.push((scope, row.text("saved_filter_id")?));
+        }
+    }
+    Ok(defaults)
+}
+
+fn defaults_for(defaults: &[(SavedFilterScope, String)], id: &str) -> Vec<SavedFilterScope> {
+    let mut scopes = defaults
+        .iter()
+        .filter(|(_, filter_id)| filter_id == id)
+        .map(|(scope, _)| *scope)
+        .collect::<Vec<_>>();
+    scopes.sort_by_key(|scope| {
+        SavedFilterScope::ALL
+            .iter()
+            .position(|known| known == scope)
+    });
+    scopes
+}
+
+/// A saved filter write's unique violation as a refusal: the per-scope name.
+fn saved_filter_write_refusal(error: AppError) -> AppError {
+    match error.repository_kind() {
+        Some(scryer_application::RepositoryErrorKind::UniqueViolation) => {
+            AppError::validation_refused(
+                scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN,
+                "a saved filter with this name already exists",
+            )
+        }
+        _ => error,
+    }
+}
+
+fn row_to_saved_filter(
+    row: &SqlRow,
+    defaults: &[(SavedFilterScope, String)],
+) -> AppResult<SavedFilter> {
+    let id = row.text("id")?;
+    let scope = SavedFilterScope::parse(&row.text("scope")?)
+        .ok_or_else(|| AppError::Repository("invalid saved filter scope".into()))?;
+    let conditions = serde_json::from_str(&row.text("conditions_json")?).map_err(|error| {
+        AppError::Repository(format!("invalid saved filter conditions: {error}"))
+    })?;
+    let view = match row.opt_text("view_json")? {
+        Some(view) => Some(serde_json::from_str(&view).map_err(|error| {
+            AppError::Repository(format!("invalid saved filter view: {error}"))
+        })?),
+        None => None,
+    };
+    Ok(SavedFilter {
+        default_for: defaults_for(defaults, &id),
+        id,
+        user_id: row.text("user_id")?,
+        scope,
+        name: row.text("name")?,
+        conditions,
+        view,
+        created_at: row.timestamp("created_at")?,
+        updated_at: row.timestamp("updated_at")?,
+    })
 }
 
 #[async_trait]
@@ -1359,8 +1755,8 @@ fn row_to_user(row: &SqlRow) -> AppResult<User> {
 const UI_SETTINGS_SELECT: &str =
     "SELECT user_id, theme, palette, date_time_format, highlight_color, secondary_color, high_contrast_mode,
             reduce_motion, hide_sponsor_button, discovery_grid_hide_owned,
-            discovery_grid_hide_requested, density, sidebar_mode, default_landing_view,
-            hidden_facets,
+            discovery_grid_hide_requested, restore_last_catalog_filters, density, sidebar_mode,
+            default_landing_view, hidden_facets,
             (SELECT locale FROM users WHERE users.id = user_ui_settings.user_id) AS language,
             created_at, updated_at
        FROM user_ui_settings
@@ -1458,10 +1854,11 @@ async fn upsert_ui_settings_tx(
     tx.execute(
         "INSERT INTO user_ui_settings (
              user_id, theme, palette, date_time_format, highlight_color, secondary_color, high_contrast_mode, reduce_motion,
-             hide_sponsor_button, discovery_grid_hide_owned, discovery_grid_hide_requested, density,
-             sidebar_mode, default_landing_view, hidden_facets, created_at, updated_at
+             hide_sponsor_button, discovery_grid_hide_owned, discovery_grid_hide_requested,
+             restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
+             created_at, updated_at
          )
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
          ON CONFLICT(user_id) DO UPDATE SET
              theme = excluded.theme,
              palette = excluded.palette,
@@ -1473,6 +1870,7 @@ async fn upsert_ui_settings_tx(
              hide_sponsor_button = excluded.hide_sponsor_button,
              discovery_grid_hide_owned = excluded.discovery_grid_hide_owned,
              discovery_grid_hide_requested = excluded.discovery_grid_hide_requested,
+             restore_last_catalog_filters = excluded.restore_last_catalog_filters,
              density = excluded.density,
              sidebar_mode = excluded.sidebar_mode,
              default_landing_view = excluded.default_landing_view,
@@ -1490,6 +1888,7 @@ async fn upsert_ui_settings_tx(
             SqlArg::Bool(settings.hide_sponsor_button),
             SqlArg::Bool(settings.discovery_grid_hide_owned),
             SqlArg::Bool(settings.discovery_grid_hide_requested),
+            SqlArg::Bool(settings.restore_last_catalog_filters),
             SqlArg::Text(settings.density.as_str().to_string()),
             SqlArg::Text(settings.sidebar_mode.as_str().to_string()),
             SqlArg::Text(settings.default_landing_view.as_str().to_string()),
@@ -1588,6 +1987,7 @@ fn row_to_ui_settings(row: &SqlRow) -> AppResult<UiSettings> {
         hide_sponsor_button: row.bool("hide_sponsor_button")?,
         discovery_grid_hide_owned: row.bool("discovery_grid_hide_owned")?,
         discovery_grid_hide_requested: row.bool("discovery_grid_hide_requested")?,
+        restore_last_catalog_filters: row.bool("restore_last_catalog_filters")?,
         density: parse_ui_density(row.text("density")?)?,
         sidebar_mode: parse_ui_sidebar_mode(row.text("sidebar_mode")?)?,
         default_landing_view: parse_ui_default_landing_view(row.text("default_landing_view")?)?,
@@ -1661,7 +2061,7 @@ async fn load_ui_catalog_views(
 ) -> AppResult<Vec<UiCatalogViewSetting>> {
     let rows = SqlRuntime::fetch_all(
         exec,
-        "SELECT device_class, facet, view_mode
+        "SELECT device_class, facet, view_mode, sort_key, sort_direction
            FROM user_ui_catalog_views
           WHERE user_id = {}
           ORDER BY device_class, facet",
@@ -1674,6 +2074,13 @@ async fn load_ui_catalog_views(
                 device_class: parse_ui_device_class(row.text("device_class")?)?,
                 facet: parse_ui_settings_facet(row.text("facet")?)?,
                 view_mode: parse_ui_catalog_view_mode(row.text("view_mode")?)?,
+                sort: match (row.opt_text("sort_key")?, row.opt_text("sort_direction")?) {
+                    (Some(key), Some(direction)) => Some(UiCatalogSort {
+                        key,
+                        direction: parse_sort_direction(direction)?,
+                    }),
+                    _ => None,
+                },
             })
         })
         .collect()
@@ -1745,6 +2152,11 @@ fn parse_ui_dashboard_breakpoint(value: String) -> AppResult<UiDashboardBreakpoi
 fn parse_ui_device_class(value: String) -> AppResult<UiDeviceClass> {
     UiDeviceClass::parse(&value)
         .ok_or_else(|| AppError::Repository(format!("invalid UI device class {value:?}")))
+}
+
+fn parse_sort_direction(value: String) -> AppResult<SortDirection> {
+    SortDirection::parse(&value)
+        .ok_or_else(|| AppError::Repository(format!("invalid catalog sort direction {value:?}")))
 }
 
 fn parse_ui_catalog_view_mode(value: String) -> AppResult<UiCatalogViewMode> {
@@ -1940,6 +2352,7 @@ fn row_to_external_account(row: &SqlRow) -> AppResult<UserExternalAccount> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -1952,6 +2365,25 @@ mod tests {
     use tokio::sync::Mutex;
 
     use super::*;
+
+    /// The 0.23.4 migration, one section per schema change in the order made.
+    const RELEASE_0_23_4: &str =
+        include_str!("../../../scryer/src/db/migrations/0377_release_0_23_4.sql");
+
+    /// The SQL of the 0.23.4 migration's section named `name`, up to the
+    /// next section.
+    fn release_migration_section(name: &str) -> &'static str {
+        let marker = format!("\n-- section: {name}\n");
+        let start = RELEASE_0_23_4
+            .find(&marker)
+            .unwrap_or_else(|| panic!("the 0.23.4 migration has no section {name}"))
+            + marker.len();
+        let rest = &RELEASE_0_23_4[start..];
+        let end = rest
+            .find("\n-- section: ")
+            .map_or(rest.len(), |end| end + 1);
+        &rest[..end]
+    }
 
     #[test]
     fn hidden_facets_decode_in_registry_order_and_drop_unknown_ids() {
@@ -2125,6 +2557,14 @@ mod tests {
         .execute(&pool)
         .await
         .expect("create user_ui_settings table");
+        sqlx::raw_sql(release_migration_section("user_saved_filters"))
+            .execute(&pool)
+            .await
+            .expect("create saved filter table");
+        sqlx::raw_sql(release_migration_section("user_saved_filter_defaults"))
+            .execute(&pool)
+            .await
+            .expect("create saved filter defaults table");
         sqlx::query(
             "CREATE TABLE user_ui_table_columns (
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2148,6 +2588,8 @@ mod tests {
                 device_class TEXT NOT NULL,
                 facet TEXT NOT NULL,
                 view_mode TEXT NOT NULL,
+                sort_key TEXT,
+                sort_direction TEXT,
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 updated_at TEXT NOT NULL DEFAULT (datetime('now')),
                 PRIMARY KEY (user_id, device_class, facet)
@@ -2428,9 +2870,9 @@ mod tests {
             if allowed {
                 result.expect("cancel pending invite or unlink with a fallback");
             } else {
-                assert!(
-                    matches!(result, Err(AppError::ValidationRefused { reason, .. })
-                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED),
+                assert_matches!(
+                    result, Err(AppError::ValidationRefused { reason, .. })
+                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
                     "{id}: {result:?}"
                 );
             }
@@ -2556,6 +2998,7 @@ mod tests {
                 hide_sponsor_button: true,
                 discovery_grid_hide_owned: false,
                 discovery_grid_hide_requested: true,
+                restore_last_catalog_filters: false,
                 density: UiDensity::Compact,
                 sidebar_mode: UiSidebarMode::Collapsed,
                 default_landing_view: UiDefaultLandingView::Calendar,
@@ -2590,6 +3033,7 @@ mod tests {
         assert!(stored.hide_sponsor_button);
         assert!(!stored.discovery_grid_hide_owned);
         assert!(stored.discovery_grid_hide_requested);
+        assert!(!stored.restore_last_catalog_filters);
         assert_eq!(stored.hidden_facets, vec![UiSettingsFacet::Anime]);
         assert_eq!(stored.table_columns.len(), 2);
         assert_eq!(stored.table_columns[0].column_id, "name");
@@ -2630,6 +3074,7 @@ mod tests {
                 hide_sponsor_button: false,
                 discovery_grid_hide_owned: true,
                 discovery_grid_hide_requested: false,
+                restore_last_catalog_filters: true,
                 density: UiDensity::Comfortable,
                 sidebar_mode: UiSidebarMode::Expanded,
                 default_landing_view: UiDefaultLandingView::Movies,
@@ -2650,6 +3095,7 @@ mod tests {
         assert_eq!(replaced.theme, UiTheme::System);
         assert_eq!(replaced.date_time_format, UiDateTimeFormat::Locale);
         assert!(!replaced.hide_sponsor_button);
+        assert!(replaced.restore_last_catalog_filters);
         assert_eq!(replaced.table_columns.len(), 1);
         assert_eq!(replaced.table_columns[0].facet, UiSettingsFacet::Anime);
         assert_eq!(replaced.table_columns[0].column_id, "status");
@@ -2700,6 +3146,10 @@ mod tests {
                 "SELECT COUNT(*) FROM user_ui_dashboard_layout_items WHERE user_id = ?"
             }
             "user_ui_tours" => "SELECT COUNT(*) FROM user_ui_tours WHERE user_id = ?",
+            "user_saved_filters" => "SELECT COUNT(*) FROM user_saved_filters WHERE user_id = ?",
+            "user_saved_filter_defaults" => {
+                "SELECT COUNT(*) FROM user_saved_filter_defaults WHERE user_id = ?"
+            }
             other => panic!("unexpected table {other}"),
         };
         sqlx::query_scalar(sql)
@@ -2760,6 +3210,7 @@ mod tests {
                 facet: UiSettingsFacet::Movies,
                 view_mode: Some(UiCatalogViewMode::PosterTable),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -2792,6 +3243,7 @@ mod tests {
             hide_sponsor_button: true,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            restore_last_catalog_filters: true,
             density: loaded.density,
             sidebar_mode: loaded.sidebar_mode,
             default_landing_view: loaded.default_landing_view,
@@ -2806,6 +3258,295 @@ mod tests {
             .await
             .expect("save layout again");
         assert!(saved.hide_sponsor_button);
+    }
+
+    fn saved_filter_draft(
+        scope: SavedFilterScope,
+        name: &str,
+        is_default: bool,
+    ) -> SavedFilterDraft {
+        SavedFilterDraft {
+            scope,
+            name: name.to_string(),
+            conditions: serde_json::json!({ "tags": ["alpha"] }),
+            view: None,
+            is_default,
+        }
+    }
+
+    #[test]
+    fn saved_filter_unique_violations_refuse_by_index() {
+        use scryer_application::RepositoryErrorKind;
+        use scryer_application::error_reasons::settings;
+        let refusal = |kind| {
+            saved_filter_write_refusal(AppError::repository_failure(kind, "driver"))
+                .validation_reason()
+        };
+        assert_eq!(
+            refusal(RepositoryErrorKind::UniqueViolation),
+            Some(settings::SAVED_FILTER_NAME_TAKEN)
+        );
+        assert_eq!(refusal(RepositoryErrorKind::Other), None);
+    }
+
+    #[tokio::test]
+    async fn saved_filters_stay_private_keep_one_default_and_cascade() {
+        let store = test_store().await;
+        let user_a = test_user("filter_a");
+        let user_b = test_user("filter_b");
+        UserRepository::create(&store, user_a.clone())
+            .await
+            .expect("create user a");
+        UserRepository::create(&store, user_b.clone())
+            .await
+            .expect("create user b");
+
+        let movies = SavedFilterScope::Movies;
+        let first = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(movies, "Zulu picks", true),
+        )
+        .await
+        .expect("create first");
+        let second = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            SavedFilterDraft {
+                view: Some(serde_json::json!({ "sortKey": "year" })),
+                ..saved_filter_draft(movies, "alpha night", true)
+            },
+        )
+        .await
+        .expect("create second");
+        UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Series, "Zulu picks", true),
+        )
+        .await
+        .expect("same name in another scope");
+        UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Discover, "Zulu picks", true),
+        )
+        .await
+        .expect("same name on Discover");
+        let discover = UserUiSettingsRepository::list_saved_filters(
+            &store,
+            &user_a.id,
+            Some(SavedFilterScope::Discover),
+        )
+        .await
+        .expect("list discover");
+        assert_eq!(discover.len(), 1);
+        assert_eq!(discover[0].scope, SavedFilterScope::Discover);
+        assert_eq!(discover[0].default_for, [SavedFilterScope::Discover]);
+        UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_b.id,
+            saved_filter_draft(movies, "Zulu picks", false),
+        )
+        .await
+        .expect("same name for another user");
+
+        // Names compare without case or surrounding space within one scope.
+        let taken = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(movies, "ZULU PICKS", false),
+        )
+        .await
+        .expect_err("duplicate name");
+        assert_eq!(
+            taken.validation_reason(),
+            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+        );
+
+        // Ordered by name; the newer default replaced the older one.
+        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
+            .await
+            .expect("list");
+        let summary: Vec<_> = listed
+            .iter()
+            .map(|filter| (filter.name.as_str(), filter.default_for.clone()))
+            .collect();
+        assert_eq!(
+            summary,
+            [("alpha night", vec![movies]), ("Zulu picks", Vec::new())]
+        );
+        assert_eq!(
+            listed[0].view,
+            Some(serde_json::json!({ "sortKey": "year" }))
+        );
+        assert_eq!(
+            listed[1].conditions,
+            serde_json::json!({ "tags": ["alpha"] })
+        );
+        assert_eq!(
+            UserUiSettingsRepository::count_saved_filters(&store, &user_a.id, movies)
+                .await
+                .expect("count"),
+            2
+        );
+
+        assert!(
+            UserUiSettingsRepository::set_default_saved_filter(
+                &store,
+                &user_a.id,
+                movies,
+                Some(&first.id)
+            )
+            .await
+            .expect("set default")
+        );
+        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
+            .await
+            .expect("list after default");
+        assert_eq!(
+            listed
+                .iter()
+                .filter(|filter| filter.default_for.contains(&movies))
+                .count(),
+            1
+        );
+        assert!(
+            listed
+                .iter()
+                .any(|filter| filter.id == first.id && filter.default_for == [movies])
+        );
+
+        // A filter saved on one page can be the default of another, and the
+        // full list holds every page's filters.
+        assert!(
+            UserUiSettingsRepository::set_default_saved_filter(
+                &store,
+                &user_a.id,
+                SavedFilterScope::Wanted,
+                Some(&first.id)
+            )
+            .await
+            .expect("default on another page")
+        );
+        let everything = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, None)
+            .await
+            .expect("list every page");
+        assert_eq!(everything.len(), 4);
+        assert_eq!(
+            everything
+                .iter()
+                .find(|filter| filter.id == first.id)
+                .map(|filter| filter.default_for.clone()),
+            Some(vec![movies, SavedFilterScope::Wanted])
+        );
+
+        // Another user's filter, or one from another scope, cannot be touched.
+        let other_listed =
+            UserUiSettingsRepository::list_saved_filters(&store, &user_b.id, Some(movies))
+                .await
+                .expect("list other");
+        assert!(
+            !UserUiSettingsRepository::set_default_saved_filter(
+                &store,
+                &user_a.id,
+                movies,
+                Some(&other_listed[0].id)
+            )
+            .await
+            .expect("foreign default")
+        );
+        assert!(
+            UserUiSettingsRepository::update_saved_filter(
+                &store,
+                &user_a.id,
+                &other_listed[0].id,
+                SavedFilterUpdate::default()
+            )
+            .await
+            .expect("foreign update")
+            .is_none()
+        );
+        assert!(
+            !UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &other_listed[0].id)
+                .await
+                .expect("foreign delete")
+        );
+
+        // Renaming onto a taken name is refused; clearing a view keeps the rest.
+        let rename = UserUiSettingsRepository::update_saved_filter(
+            &store,
+            &user_a.id,
+            &second.id,
+            SavedFilterUpdate {
+                name: Some("zulu picks".to_string()),
+                ..SavedFilterUpdate::default()
+            },
+        )
+        .await
+        .expect_err("rename onto a taken name");
+        assert_eq!(
+            rename.validation_reason(),
+            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+        );
+        let updated = UserUiSettingsRepository::update_saved_filter(
+            &store,
+            &user_a.id,
+            &second.id,
+            SavedFilterUpdate {
+                name: Some("Bravo night".to_string()),
+                conditions: None,
+                view: Some(None),
+            },
+        )
+        .await
+        .expect("update")
+        .expect("filter exists");
+        assert_eq!(updated.name, "Bravo night");
+        assert_eq!(updated.view, None);
+        assert_eq!(updated.conditions, serde_json::json!({ "tags": ["alpha"] }));
+
+        assert!(
+            UserUiSettingsRepository::set_default_saved_filter(&store, &user_a.id, movies, None)
+                .await
+                .expect("clear default")
+        );
+        assert!(
+            UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
+                .await
+                .expect("list after clear")
+                .iter()
+                .all(|filter| !filter.default_for.contains(&movies))
+        );
+
+        assert!(
+            UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &first.id)
+                .await
+                .expect("delete")
+        );
+        // Deleting a filter takes its defaults with it.
+        assert_eq!(
+            count_user_rows(&store, "user_saved_filter_defaults", &user_a.id).await,
+            2,
+            "the series and Discover defaults remain"
+        );
+        // The renamed movies filter, the series one and the Discover one remain.
+        assert_eq!(
+            count_user_rows(&store, "user_saved_filters", &user_a.id).await,
+            3
+        );
+
+        UserRepository::delete(&store, &user_a.id)
+            .await
+            .expect("delete user");
+        assert_eq!(
+            count_user_rows(&store, "user_saved_filters", &user_a.id).await,
+            0
+        );
+        assert_eq!(
+            count_user_rows(&store, "user_saved_filters", &user_b.id).await,
+            1
+        );
     }
 
     #[tokio::test]
@@ -3035,6 +3776,103 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn catalog_sort_is_kept_with_the_view_mode() {
+        let store = test_store().await;
+        let user = UserRepository::create(&store, test_user("catalog_sort_user"))
+            .await
+            .expect("create user");
+        let layout = |view_mode: Option<UiCatalogViewMode>, sort: Option<(&str, SortDirection)>| {
+            UiCatalogViewUpdate {
+                device_class: UiDeviceClass::Desktop,
+                facet: UiSettingsFacet::Series,
+                view_mode,
+                sort: sort.map(|(key, direction)| UiCatalogSort {
+                    key: key.to_string(),
+                    direction,
+                }),
+                columns: None,
+            }
+        };
+        let saved_sort = |settings: &UiSettings| settings.catalog_views[0].sort.clone();
+
+        // A sort alone cannot create a layout.
+        let refused = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(None, Some(("size", SortDirection::Desc))),
+        )
+        .await
+        .expect_err("sort without a layout");
+        assert_eq!(
+            refused.validation_reason(),
+            Some(scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED)
+        );
+
+        // Saved with the view mode, the sort is returned with it.
+        let saved = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(
+                Some(UiCatalogViewMode::Poster),
+                Some(("size", SortDirection::Desc)),
+            ),
+        )
+        .await
+        .expect("save view mode and sort");
+        assert_eq!(
+            saved.catalog_views,
+            vec![UiCatalogViewSetting {
+                device_class: UiDeviceClass::Desktop,
+                facet: UiSettingsFacet::Series,
+                view_mode: UiCatalogViewMode::Poster,
+                sort: Some(UiCatalogSort {
+                    key: "size".to_string(),
+                    direction: SortDirection::Desc,
+                }),
+            }]
+        );
+
+        // A view mode saved alone keeps the sort.
+        let mode_only = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(Some(UiCatalogViewMode::Compact), None),
+        )
+        .await
+        .expect("save view mode");
+        assert_eq!(
+            mode_only.catalog_views[0].view_mode,
+            UiCatalogViewMode::Compact
+        );
+        assert_eq!(saved_sort(&mode_only), saved_sort(&saved));
+
+        // A sort saved alone replaces the sort and keeps the view mode.
+        let sort_only = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(None, Some(("added", SortDirection::Asc))),
+        )
+        .await
+        .expect("save sort");
+        assert_eq!(
+            sort_only.catalog_views[0].view_mode,
+            UiCatalogViewMode::Compact
+        );
+        assert_eq!(
+            saved_sort(&sort_only),
+            Some(UiCatalogSort {
+                key: "added".to_string(),
+                direction: SortDirection::Asc,
+            })
+        );
+        let loaded = UserUiSettingsRepository::get_by_user_id(&store, &user.id)
+            .await
+            .expect("load settings")
+            .expect("settings exist");
+        assert_eq!(loaded.catalog_views, sort_only.catalog_views);
+    }
+
+    #[tokio::test]
     async fn catalog_graph_view_mode_round_trips() {
         let store = test_store().await;
         let user = UserRepository::create(&store, test_user("catalog_graph_user"))
@@ -3049,6 +3887,7 @@ mod tests {
                 facet: UiSettingsFacet::Anime,
                 view_mode: Some(UiCatalogViewMode::Graph),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -3064,6 +3903,7 @@ mod tests {
                 device_class: UiDeviceClass::Desktop,
                 facet: UiSettingsFacet::Anime,
                 view_mode: UiCatalogViewMode::Graph,
+                sort: None,
             }]
         );
     }
@@ -3092,6 +3932,7 @@ mod tests {
                     "year",
                     true,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3103,6 +3944,7 @@ mod tests {
                 device_class: UiDeviceClass::Desktop,
                 facet: UiSettingsFacet::Movies,
                 view_mode: UiCatalogViewMode::PosterTable,
+                sort: None,
             }]
         );
 
@@ -3119,6 +3961,7 @@ mod tests {
                     "size",
                     false,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3139,6 +3982,7 @@ mod tests {
                     "runtime",
                     true,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3150,11 +3994,13 @@ mod tests {
                     device_class: UiDeviceClass::Desktop,
                     facet: UiSettingsFacet::Movies,
                     view_mode: UiCatalogViewMode::PosterTable,
+                    sort: None,
                 },
                 UiCatalogViewSetting {
                     device_class: UiDeviceClass::Mobile,
                     facet: UiSettingsFacet::Movies,
                     view_mode: UiCatalogViewMode::Poster,
+                    sort: None,
                 },
             ]
         );
@@ -3186,6 +4032,7 @@ mod tests {
                 facet: UiSettingsFacet::Movies,
                 view_mode: Some(UiCatalogViewMode::Compact),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -3205,6 +4052,7 @@ mod tests {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            restore_last_catalog_filters: true,
             density: current.density,
             sidebar_mode: current.sidebar_mode,
             default_landing_view: current.default_landing_view,
@@ -3350,9 +4198,8 @@ mod tests {
 
         // More ids than one statement binds, with the requested users split
         // across statements and one repeated: the answer is the same.
-        let mut split_request: Vec<String> = (0..1_200)
-            .map(|index| format!("absent-{index:04}"))
-            .collect();
+        let mut split_request: Vec<String> =
+            Vec::from_fn(1_200, |index| format!("absent-{index:04}"));
         for (offset, user_id) in requested.iter().enumerate() {
             split_request.insert(offset * 400, user_id.clone());
         }
@@ -3489,11 +4336,11 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(
+        assert_matches!(
             conflict,
             Err(AppError::ValidationRefused { reason, .. })
                 if reason == crate::error_reasons::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3516,11 +4363,11 @@ mod tests {
                 UserExternalAccountRepository::create_or_get_by_provider_identity(&store, account)
                     .await;
 
-            assert!(matches!(
+            assert_matches!(
                 result,
                 Err(AppError::ValidationRefused { reason, .. })
                     if reason == crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED
-            ));
+            );
         }
     }
 

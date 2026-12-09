@@ -371,8 +371,7 @@ impl AppUseCase {
             .or_else(|| profiles.first());
         let global_persona = existing_global_persona.unwrap_or_else(|| {
             selected_global_profile
-                .map(|profile| profile.criteria.scoring_persona.clone())
-                .unwrap_or_default()
+                .map_or_default(|profile| profile.criteria.scoring_persona.clone())
         });
 
         self.upsert_system_setting_json(

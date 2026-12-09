@@ -117,12 +117,13 @@ impl KeyStore for KeyFile {
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn docker_secret_missing_returns_none() {
         // /run/secrets/scryer_encryption_key won't exist in test env
         let store = DockerSecret;
-        assert!(matches!(store.get_key(), Ok(None)));
+        assert_matches!(store.get_key(), Ok(None));
     }
 
     #[test]
@@ -130,7 +131,7 @@ mod tests {
         let dir = std::env::temp_dir().join("scryer-test-keyfile-missing");
         let _ = std::fs::remove_dir_all(&dir);
         let store = KeyFile::new(dir);
-        assert!(matches!(store.get_key(), Ok(None)));
+        assert_matches!(store.get_key(), Ok(None));
     }
 
     #[test]
@@ -154,7 +155,7 @@ mod tests {
         }
 
         store.delete_key().unwrap();
-        assert!(matches!(store.get_key(), Ok(None)));
+        assert_matches!(store.get_key(), Ok(None));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -167,7 +168,7 @@ mod tests {
         std::fs::write(dir.join("encryption.key"), "  \n  ").unwrap();
 
         let store = KeyFile::new(dir.clone());
-        assert!(matches!(store.get_key(), Ok(None)));
+        assert_matches!(store.get_key(), Ok(None));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

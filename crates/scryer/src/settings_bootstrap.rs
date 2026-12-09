@@ -52,6 +52,7 @@ pub(crate) const SETTINGS_CATEGORY_MEDIA: &str = "media";
 pub(crate) const SETTINGS_CATEGORY_ACQUISITION: &str = "acquisition";
 pub(crate) const SETTINGS_CATEGORY_POST_PROCESSING: &str = "post_processing";
 pub(crate) const SETTINGS_CATEGORY_SUBTITLES: &str = "subtitles";
+pub(crate) const SETTINGS_CATEGORY_TRANSCODING: &str = "transcoding";
 pub(crate) const SETTINGS_CATEGORY_GENERAL: &str = "general";
 pub(crate) const SETTINGS_CATEGORY_SECURITY: &str = "security";
 
@@ -1480,6 +1481,57 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             key_name: ENHANCED_SUBSYNC_016_MIGRATION_STATE_KEY,
             data_type: "string",
             default_value_json: "\"none\"",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::TRANSCODE_PAUSED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // No windows: transcoding is allowed at any time.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::TRANSCODE_SCHEDULE_KEY,
+            data_type: "json",
+            default_value_json: "{\"windows\":[]}",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Automatic: each library on Scryer's machine chooses its threads.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_CPU_THREADS_KEY,
+            data_type: "number",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        // No managed ffmpeg until the operator installs one.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_INSTALLED_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_AUTO_UPDATE_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
             is_sensitive: false,
         },
         ServiceSettingSeed {

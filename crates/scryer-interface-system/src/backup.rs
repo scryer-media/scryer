@@ -422,6 +422,11 @@ impl BackupMutations {
         let deadline = scryer_application::RestoreDeadline::resume(status.expires_at);
         tokio::spawn(async move {
             let _guard = guard;
+            let mut run = scryer_application::RestoreRun::start(&worker_app, &id).await;
+            if let Some(run) = run.as_mut() {
+                run.phase(scryer_application::RestoreJobPhase::Inspecting)
+                    .await;
+            }
             let result = inspect_staged_upload(
                 worker_app.restore_coordinator(),
                 &id,
@@ -430,20 +435,26 @@ impl BackupMutations {
                 password,
             )
             .await;
-            match result {
+            let outcome = match result {
                 Ok(summary) => {
                     worker_app.restore_coordinator().set_summary(summary);
-                    if let Err(error) = worker_app.restore_coordinator().transition(
+                    worker_app.restore_coordinator().transition(
                         &id,
                         scryer_application::RestoreJobPhase::Complete,
                         None,
-                    ) {
-                        tracing_restore_error(&worker_app, &id, &deadline, error);
-                    }
+                    )
                 }
-                Err(error) => {
-                    tracing_restore_error(&worker_app, &id, &deadline, error);
+                Err(error) => Err(error),
+            };
+            // The restore's own record moves first; the run follows it.
+            if let Err(error) = outcome {
+                tracing_restore_error(&worker_app, &id, &deadline, error.clone());
+                if let Some(run) = run {
+                    run.failed(&error).await;
                 }
+            } else if let Some(run) = run {
+                run.succeeded(scryer_application::RestoreJobKind::Inspect)
+                    .await;
             }
         });
         job_payload(&app, status)
@@ -547,6 +558,11 @@ impl BackupMutations {
         let worker_app = app.clone();
         tokio::spawn(async move {
             let _guard = maintenance_guard;
+            let mut run = scryer_application::RestoreRun::start(&worker_app, &id).await;
+            if let Some(run) = run.as_mut() {
+                run.phase(scryer_application::RestoreJobPhase::Draining)
+                    .await;
+            }
             let work = async {
                 worker_app.restore_coordinator().shutdown_workers.cancel();
                 worker_app.shutdown_scripts().await;
@@ -556,6 +572,10 @@ impl BackupMutations {
                     scryer_application::RestoreJobPhase::Restoring,
                     None,
                 )?;
+                if let Some(run) = run.as_mut() {
+                    run.phase(scryer_application::RestoreJobPhase::Restoring)
+                        .await;
+                }
                 let worker_deadline = deadline.clone();
                 tokio::task::spawn_blocking(move || {
                     worker_deadline.scope_blocking(|| {
@@ -575,6 +595,9 @@ impl BackupMutations {
                 .restore_coordinator()
                 .supervise(&id, &deadline, work)
                 .await;
+            // A finished or failed apply restarts the process, so the run ends
+            // before the step that can start that restart: its last write
+            // must not race it.
             match result {
                 Ok(summary) => {
                     // The staged copy is no longer needed once the restore is
@@ -586,11 +609,27 @@ impl BackupMutations {
                         scryer_application::RestoreJobPhase::Restarting,
                         None,
                     ) {
-                        Ok(()) => restore.restart.schedule_restart(),
-                        Err(error) => tracing_restore_error(&worker_app, &id, &deadline, error),
+                        Ok(()) => {
+                            if let Some(run) = run {
+                                run.succeeded(scryer_application::RestoreJobKind::Apply)
+                                    .await;
+                            }
+                            restore.restart.schedule_restart();
+                        }
+                        Err(error) => {
+                            if let Some(run) = run {
+                                run.failed(&error).await;
+                            }
+                            tracing_restore_error(&worker_app, &id, &deadline, error);
+                        }
                     }
                 }
-                Err(error) => tracing_restore_error(&worker_app, &id, &deadline, error),
+                Err(error) => {
+                    if let Some(run) = run {
+                        run.failed(&error).await;
+                    }
+                    tracing_restore_error(&worker_app, &id, &deadline, error);
+                }
             }
         });
         job_payload(&app, status)
@@ -835,8 +874,7 @@ async fn prune_stale_restore_uploads(data_dir: &Path) {
 fn next_restore_upload_id() -> String {
     let timestamp_micros = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or(0);
+        .map_or_default(|duration| duration.as_micros());
     format!("restore_{}_{}", timestamp_micros, std::process::id())
 }
 
@@ -854,7 +892,7 @@ async fn write_uploaded_bundle(
                     error.words()
                 ))
             })?;
-        let mut reader = upload.into_read();
+        let mut reader = std::io::Cursor::new(upload.content);
         std::io::copy(&mut reader, &mut output).map_err(|error| {
             AppError::Repository(format!("failed to write restore staging bundle: {error}"))
         })?;
@@ -1081,7 +1119,7 @@ mod tests {
             .unwrap();
         let deadline = scryer_application::RestoreDeadline::resume(job.expires_at);
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             inspect_staged_upload(&coordinator, &job.id, &deadline, upload_dir.clone(), None),
         )
         .await

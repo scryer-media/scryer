@@ -820,7 +820,7 @@ fn sync_folder_best_effort(disk: &Disk, destination: &Path) {
     let Some(parent) = destination.parent() else {
         return;
     };
-    if parent.as_os_str().is_empty() {
+    if parent.is_empty() {
         return;
     }
     if let Err(error) = disk.sync_dir_blocking(parent) {
@@ -1772,7 +1772,7 @@ impl Disk {
         };
         let mut candidate = Some(destination);
         while let Some(current) = candidate {
-            if current.as_os_str().is_empty() {
+            if current.is_empty() {
                 return false;
             }
             if self.fresh_blocking(current).exists() == Some(true) {

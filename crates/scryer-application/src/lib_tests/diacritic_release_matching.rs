@@ -307,3 +307,52 @@ async fn an_undated_series_release_accepts_unique_locale_equivalents() {
         }
     }
 }
+
+/// A release that keeps its umlauts names a catalog title that spells them
+/// out: German phonebook order equates `ö` with `oe`. The lookup key drops the
+/// mark, so the equality is read from the name as the release wrote it.
+#[tokio::test]
+async fn a_marked_release_reaches_a_catalog_name_that_spells_the_mark_out() {
+    let (app, ids) = catalog_with(&[("Die Hoehle der Loewen", MediaFacet::Series, None)]).await;
+    let expected = title_id_for(&ids, "Die Hoehle der Loewen");
+
+    for release in [
+        "Die.Höhle.der.Löwen.S01E01.1080p.WEB-DL.H264-Group",
+        "Die.Hoehle.der.Loewen.S01E01.1080p.WEB-DL.H264-Group",
+    ] {
+        assert_eq!(
+            resolve_episode(&app, release).await.as_deref(),
+            Some(expected),
+            "{release}"
+        );
+    }
+}
+
+/// With both spellings in the catalog as separate titles, a release names the
+/// one it writes letter for letter, and the other is seen as its rival rather
+/// than chosen.
+#[tokio::test]
+async fn each_spelling_of_a_marked_name_reaches_the_title_written_that_way() {
+    let (app, ids) = catalog_with(&[
+        ("Die Höhle der Löwen", MediaFacet::Series, None),
+        ("Die Hoehle der Loewen", MediaFacet::Series, None),
+    ])
+    .await;
+
+    for (release, catalog) in [
+        (
+            "Die.Höhle.der.Löwen.S01E01.1080p.WEB-DL.H264-Group",
+            "Die Höhle der Löwen",
+        ),
+        (
+            "Die.Hoehle.der.Loewen.S01E01.1080p.WEB-DL.H264-Group",
+            "Die Hoehle der Loewen",
+        ),
+    ] {
+        assert_eq!(
+            resolve_episode(&app, release).await.as_deref(),
+            Some(title_id_for(&ids, catalog)),
+            "{release}"
+        );
+    }
+}

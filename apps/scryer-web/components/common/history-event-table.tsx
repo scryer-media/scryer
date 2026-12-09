@@ -43,6 +43,7 @@ import {
 } from "@/lib/utils/history-hover";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { failedLinkPlacements } from "@/lib/utils/history-placements";
+import { qualityProfileRowLabel } from "@/lib/types/title-quality-profiles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import type { ViewId } from "@/components/root/types";
 import { HistoryEventIcon } from "./history-event-icon";
@@ -426,6 +427,7 @@ export function HistoryEventTable({
   titleNameMap,
   emptyMessage,
   onRetry,
+  focusEventId,
 }: {
   events: TitleHistoryEvent[];
   showTitle?: boolean;
@@ -433,6 +435,8 @@ export function HistoryEventTable({
   titleNameMap?: Record<string, string>;
   emptyMessage?: string;
   onRetry?: (importId: string, password?: string) => Promise<void>;
+  /** Row a link opened: expanded, marked and scrolled to once it loads. */
+  focusEventId?: string | null;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -457,6 +461,35 @@ export function HistoryEventTable({
     (showActor ? 1 : 0) +
     1 + // date
     (showActions ? 1 : 0);
+
+  // Each linked row is opened once, so a later collapse or refetch keeps the
+  // user's choice.
+  const focusedEventIdRef = React.useRef<string | null>(null);
+  const focusedRowId = React.useMemo(() => {
+    const event = focusEventId
+      ? events.find((candidate) => candidate.id === focusEventId)
+      : undefined;
+    return event
+      ? selectorId("history-event-row", event.eventType, event.id)
+      : null;
+  }, [events, focusEventId]);
+  React.useEffect(() => {
+    if (
+      !focusEventId ||
+      !focusedRowId ||
+      focusedEventIdRef.current === focusEventId
+    ) {
+      return;
+    }
+    focusedEventIdRef.current = focusEventId;
+    setExpandedRows((current) => ({ ...current, [focusEventId]: true }));
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById(focusedRowId)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusEventId, focusedRowId]);
 
   const toggleExpanded = React.useCallback((eventId: string) => {
     setExpandedRows((current) => ({
@@ -548,6 +581,10 @@ export function HistoryEventTable({
             const meta = getTitleHistoryEventMeta(event.eventType);
             const titleHref = titleHistoryHref(event);
             const releaseName = primarySourceLabel(event);
+            const qualityProfileLabel = qualityProfileRowLabel(
+              event.qualityProfile,
+              t,
+            );
             const source = historySource(event);
             const isExpanded = expandedRows[event.id] ?? false;
             const detail = buildHistoryEventDetail(event);
@@ -567,7 +604,15 @@ export function HistoryEventTable({
                     event.id,
                   )}
                   data-ui="settings-table-row"
-                  className="@max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]"
+                  data-history-event-type={event.eventType}
+                  data-history-source-title={event.sourceTitle ?? undefined}
+                  data-history-quality-profile-key={
+                    event.qualityProfile === undefined
+                      ? undefined
+                      : (event.qualityProfile?.key ?? "")
+                  }
+                  data-focused={event.id === focusEventId || undefined}
+                  className="data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]"
                 >
                   <TableCell className="align-middle text-center @max-[64rem]/history:absolute @max-[64rem]/history:right-3 @max-[64rem]/history:top-3">
                     {hasExpandableContent ? (
@@ -653,6 +698,11 @@ export function HistoryEventTable({
                         {releaseName}
                       </div>
                     </ActionTooltip>
+                    {qualityProfileLabel ? (
+                      <div className="mt-1 truncate text-xs text-muted-foreground">
+                        {qualityProfileLabel}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="align-middle text-center text-sm">
                     <span className="mb-1 hidden text-xs text-muted-foreground @max-[64rem]/history:block">

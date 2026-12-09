@@ -1066,7 +1066,7 @@ mod tests {
             .map(|(k, mut item)| {
                 item.status = PendingImportStatus::Pending;
                 item.reason_code = format!("reason-{}", k % 3);
-                item.size_bytes = (k % 2 == 0).then_some(k as i64);
+                item.size_bytes = k.is_multiple_of(2).then_some(k as i64);
                 item.scan_session_id = "session-batch".to_string();
                 item.updated_at = format!("2026-03-01T00:00:{k:02}+00:00");
                 item

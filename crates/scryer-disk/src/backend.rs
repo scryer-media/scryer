@@ -22,6 +22,7 @@ use super::{Access, Open, OpenMode, OwnerOnly, Replace};
 
 #[cfg(windows)]
 pub(crate) mod by_handle;
+mod unfollowed_dir;
 #[cfg(any(windows, test))]
 pub(crate) mod win_facts;
 
@@ -40,6 +41,65 @@ pub(crate) fn identity_of_handle(file: &std::fs::File) -> Option<FileIdentity> {
             .ok()
             .and_then(|metadata| RawStat::of(&metadata).identity)
     }
+}
+
+/// Fill `buf` from `offset` of an open handle, leaving its position alone.
+/// A file that ends first answers [`io::ErrorKind::UnexpectedEof`].
+#[cfg(unix)]
+pub(crate) fn read_exact_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+    std::os::unix::fs::FileExt::read_exact_at(file, buf, offset)
+}
+
+/// Fill `buf` from `offset` of an open handle. A file that ends first
+/// answers [`io::ErrorKind::UnexpectedEof`].
+#[cfg(windows)]
+pub(crate) fn read_exact_at(
+    file: &std::fs::File,
+    mut buf: &mut [u8],
+    mut offset: u64,
+) -> io::Result<()> {
+    use std::os::windows::fs::FileExt;
+    while !buf.is_empty() {
+        match file.seek_read(buf, offset) {
+            Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+            Ok(read) => {
+                buf = &mut buf[read..];
+                offset += read as u64;
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// Write all of `bytes` at `offset` of an open handle, leaving its position
+/// alone.
+#[cfg(unix)]
+pub(crate) fn write_all_at(file: &std::fs::File, bytes: &[u8], offset: u64) -> io::Result<()> {
+    std::os::unix::fs::FileExt::write_all_at(file, bytes, offset)
+}
+
+/// Write all of `bytes` at `offset` of an open handle.
+#[cfg(windows)]
+pub(crate) fn write_all_at(
+    file: &std::fs::File,
+    mut bytes: &[u8],
+    mut offset: u64,
+) -> io::Result<()> {
+    use std::os::windows::fs::FileExt;
+    while !bytes.is_empty() {
+        match file.seek_write(bytes, offset) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(written) => {
+                bytes = &bytes[written..];
+                offset += written as u64;
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 /// What one stat call said.
@@ -143,6 +203,8 @@ pub(crate) trait RawVisit: Send + Sync {
     /// The listing's own kind where it carries one, else one probe that
     /// does not follow a link.
     fn kind(&self) -> io::Result<EntryKind>;
+    /// The entry's own length; a link is not followed.
+    fn len(&self) -> io::Result<u64>;
 }
 
 impl RawVisit for std::fs::DirEntry {
@@ -162,10 +224,47 @@ impl RawVisit for std::fs::DirEntry {
             EntryKind::Other
         })
     }
+
+    /// On Windows the directory entry carries the length, so this makes no
+    /// call; on unix it is one `fstatat` with `AT_SYMLINK_NOFOLLOW`.
+    fn len(&self) -> io::Result<u64> {
+        self.metadata().map(|metadata| metadata.len())
+    }
 }
 
 /// The entries of an open directory, read one at a time.
 pub(crate) type DirEntries = Box<dyn Iterator<Item = io::Result<Box<dyn RawVisit>>> + Send>;
+
+/// What opening a folder without following a link at its name found.
+pub(crate) enum FolderOpen {
+    /// The folder, its entries read as the iterator is driven.
+    Opened(DirEntries),
+    /// A link at the name, refused; nothing behind it was opened.
+    Link,
+    /// Something at the name that is not a folder.
+    NotAFolder,
+}
+
+/// A folder held open, opened without following a link at its name. Names
+/// are looked up in the folder the handle holds, whatever takes its name
+/// later.
+pub(crate) trait HeldFolder: Send {
+    /// The kind of the entry `name` in the held folder, not following a
+    /// link.
+    fn kind_of(&self, name: &std::ffi::OsStr) -> io::Result<EntryKind>;
+    /// Remove the entry `name` from the held folder. A link there is
+    /// removed itself, never what it points at; a folder is refused.
+    fn remove_file(&self, name: &std::ffi::OsStr) -> io::Result<()>;
+}
+
+/// What holding a folder without following a link at its name found.
+pub(crate) enum FolderHold {
+    Held(Box<dyn HeldFolder>),
+    /// A link at the name, refused; nothing behind it was opened.
+    Link,
+    /// Something at the name that is not a folder.
+    NotAFolder,
+}
 
 /// The entries of a directory opened for a listing, read one at a time.
 pub(crate) type Listing = Box<dyn Iterator<Item = io::Result<RawEntry>> + Send>;
@@ -310,6 +409,14 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
     /// Opens a directory. Its entries are read in listing order as the
     /// iterator is driven, an entry the listing failed on as its error.
     fn open_dir(&self, path: &Path) -> io::Result<DirEntries>;
+    /// Opens a folder as [`Self::open_dir`] does, refusing a link at its own
+    /// name instead of following it, and anything there that is not a
+    /// folder. A link in a parent component is followed as any lookup
+    /// follows it.
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<FolderOpen>;
+    /// Holds a folder open as [`Self::open_dir_unfollowed`] opens it, for
+    /// lookups and removals relative to it.
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<FolderHold>;
     /// Whether a directory holds any entry, reading at most one.
     fn has_entries(&self, path: &Path) -> io::Result<bool>;
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
@@ -544,6 +651,14 @@ impl DiskBackend for SystemBackend {
         Ok(Box::new(entries.map(|entry| {
             entry.map(|entry| Box::new(entry) as Box<dyn RawVisit>)
         })))
+    }
+
+    fn open_dir_unfollowed(&self, path: &Path) -> io::Result<FolderOpen> {
+        unfollowed_dir::open(path)
+    }
+
+    fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<FolderHold> {
+        unfollowed_dir::hold(path)
     }
 
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
@@ -885,6 +1000,13 @@ fn settle_sync(
 
 /// Matched on the errno as well as the kind: std reports macOS `ENOTSUP`
 /// (errno 45) as `Uncategorized`, not `Unsupported`.
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::needless_bool,
+        reason = "the unix errno check sits after the early return and is compiled out here"
+    )
+)]
 fn is_unsupported_sync_error(error: &io::Error) -> bool {
     if error.kind() == io::ErrorKind::Unsupported {
         return true;
@@ -1246,6 +1368,7 @@ fn exclusive_rename(_source: &Path, _dest: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn stat_lstat_and_list_report_kinds_on_synthetic_files() {
@@ -1550,11 +1673,9 @@ mod tests {
         let refused = SystemBackend
             .rename_no_replace(&source, &dest)
             .expect_err("an existing destination is refused");
-        assert!(
-            matches!(
-                refused.kind(),
-                io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported
-            ),
+        assert_matches!(
+            refused.kind(),
+            io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported,
             "{refused:?}"
         );
         // NTFS has an exclusive rename, so this platform never falls back.

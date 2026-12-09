@@ -41,11 +41,11 @@ use crate::{
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
     NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReleaseStore, RequestRuleDecisionStore,
-    RequestRuleSetStore, RuleSetStore, SeedingProfileStore, SettingsStore, ShowStore,
-    SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices, SubtitleDownloadStore,
-    SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore, TitleStore, TotpStore,
-    WantedStore, WebauthnStore, WorkflowOperationStore,
+    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
+    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
+    SubtitleDownloadStore, SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore,
+    TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
 };
 use crate::{LibraryStore, UserStore};
 
@@ -57,7 +57,8 @@ pub enum DatastoreEngine {
 
 #[cfg(feature = "image-processing")]
 fn title_image_processor() -> Arc<dyn TitleImageProcessor> {
-    Arc::new(HttpTitleImageProcessor::new())
+    // The shared processor, so poster overlays render on the same pool.
+    Arc::new(HttpTitleImageProcessor::shared())
 }
 
 #[cfg(not(feature = "image-processing"))]
@@ -155,6 +156,11 @@ impl DatastoreConfig {
 
     pub fn backup_dir(&self) -> PathBuf {
         self.data_dir.join("backups")
+    }
+
+    /// Where transcode jobs keep their pieces and joined output.
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.data_dir.join("transcode-scratch")
     }
 
     pub fn scripts_dir(&self) -> PathBuf {
@@ -543,6 +549,10 @@ impl RuleSetRepository for DatastoreCustomizationStore {
         self.rule_sets
             .uninstall_rule_pack(pack_id, expected_revision, history)
             .await
+    }
+
+    async fn is_rule_pack_dismissed(&self, pack_id: &str) -> AppResult<bool> {
+        self.rule_sets.is_rule_pack_dismissed(pack_id).await
     }
 
     async fn copy_rule_pack_rule_set_to_custom(
@@ -1221,6 +1231,10 @@ impl DatastoreAssembly {
         self.config.backup_dir()
     }
 
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.config.transcode_scratch_dir()
+    }
+
     pub fn scripts_dir(&self) -> PathBuf {
         self.config.scripts_dir()
     }
@@ -1479,6 +1493,52 @@ impl DatastoreAssembly {
         Arc::new(crate::DelayProfileStore::new(self.datastore()))
     }
 
+    pub fn transcode_profiles(
+        &self,
+    ) -> Arc<dyn scryer_application::transcode_profiles::TranscodeProfileRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_profile_store::TranscodeProfileStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_workers(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::workers::TranscodeWorkerRepository> {
+        // The link identity seed is kept under the master key.
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                self.datastore(),
+            )
+            .with_encryption_key(encryption_key),
+        )
+    }
+
+    pub fn transcode_jobs(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::jobs::TranscodeJobRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_executors(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::executors::TranscodeExecutorRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_executor_store::TranscodeExecutorStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
     pub fn seeding_profiles(&self) -> Arc<dyn scryer_application::SeedingProfileRepository> {
         match &self.stores {
             DatastoreStores::Sqlite {
@@ -1637,6 +1697,19 @@ impl DatastoreAssembly {
         }
     }
 
+    fn quality_profile_slot_repository(
+        &self,
+    ) -> Arc<dyn scryer_application::QualityProfileSlotRepository> {
+        match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+            DatastoreStores::Postgres { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+        }
+    }
+
     fn scope_indexer_coverage_repository(&self) -> Arc<dyn ScopeIndexerCoverageRepository> {
         match &self.stores {
             DatastoreStores::Sqlite { db, .. } => {
@@ -1764,6 +1837,11 @@ impl DatastoreAssembly {
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -1774,11 +1852,15 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -1899,6 +1981,11 @@ impl DatastoreAssembly {
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -1909,11 +1996,15 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -2071,9 +2162,7 @@ pub async fn restore_backup_bundle_to_datastore_path(
 }
 
 pub fn datastore_file_path(database_url: &str) -> PathBuf {
-    let raw = database_url
-        .strip_prefix("sqlite://")
-        .unwrap_or(database_url);
+    let raw = database_url.trim_prefix("sqlite://");
     let raw = raw.split('?').next().unwrap_or(raw);
     PathBuf::from(raw)
 }

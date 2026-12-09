@@ -187,6 +187,28 @@ test("changing the sort, filters or toggles resets the cursor", () => {
     { ...QUERY, hideRequested: true },
     { ...QUERY, filters: { genreTagKeys: ["drama"] } },
     { ...QUERY, filters: { minimumYear: 2001 } },
+    { ...QUERY, filters: { excludeGenreTagKeys: ["horror"] } },
+    { ...QUERY, filters: { excludeThemeTagKeys: ["time-travel"] } },
+    {
+      ...QUERY,
+      filters: {
+        ratings: [{ source: "imdb", operator: "AT_LEAST" as const, value: 7 }],
+      },
+    },
+    {
+      ...QUERY,
+      filters: {
+        values: [{ field: "COUNTRY" as const, include: ["XA"] }],
+      },
+    },
+    {
+      ...QUERY,
+      filters: {
+        texts: [
+          { field: "TITLE" as const, operator: "CONTAINS", value: "zulu" },
+        ],
+      },
+    },
     { ...QUERY, sectionId: "top_rated" },
   ]) {
     const changedKey = discoverySectionQueryKey(changed);

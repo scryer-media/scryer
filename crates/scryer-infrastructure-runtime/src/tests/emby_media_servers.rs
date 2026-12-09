@@ -36,6 +36,8 @@ fn emby_connection() -> MediaServerConnection {
         api_key: Some("emby-static-api-key".to_string()),
         emby_server_id: Some("emby-system-id".to_string()),
         emby_connect_enabled: true,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: vec![MediaServerPathMapping {
             source_path: "/downloads".to_string(),
             destination_path: "/media".to_string(),

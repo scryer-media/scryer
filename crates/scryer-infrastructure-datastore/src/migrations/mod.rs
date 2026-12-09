@@ -38,11 +38,15 @@ mod legacy_monitor_snapshot_upgrade_tests;
 #[cfg(test)]
 mod lifecycle_claims_one_operator_keep_upgrade_tests;
 #[cfg(test)]
+mod lifecycle_quality_profile_evaluations_upgrade_tests;
+#[cfg(test)]
 mod lifecycle_rule_state_upgrade_tests;
 #[cfg(test)]
 mod lifecycle_rule_targets_upgrade_tests;
 #[cfg(test)]
 mod list_search_mode_upgrade_tests;
+#[cfg(test)]
+mod media_server_season_items_upgrade_tests;
 #[cfg(test)]
 #[path = "migration_progress_tests.rs"]
 mod migration_progress_tests;
@@ -53,6 +57,10 @@ pub mod notification_targets;
 mod pending_release_http_release_upgrade_tests;
 pub mod post_0_16_6_prerelease;
 pub mod post_processing_output;
+#[cfg(test)]
+mod poster_overlay_push_facts_upgrade_tests;
+#[cfg(test)]
+mod quality_profile_slots_upgrade_tests;
 #[cfg(test)]
 mod query_audit_indexes_upgrade_tests;
 pub mod release_url_scrub;

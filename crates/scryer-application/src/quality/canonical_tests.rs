@@ -10,6 +10,7 @@ use crate::import::post_download_gate::build_stream_pointer_media_file_analysis;
 use crate::quality_profile::{BLOCK_SCORE, CoverageSizeBasis, SIZE_PACK_MEMBER_BASIS_CODE};
 use crate::release_parser::{VideoCodec, parse_release_metadata};
 use crate::{MediaFileAnalysis, ParsedReleaseMetadata, QualityProfile};
+use std::assert_matches;
 
 const GIB: i64 = 1024 * 1024 * 1024;
 
@@ -136,11 +137,9 @@ fn disc_scoring_uses_each_mapped_title_and_ignores_whole_image_size() {
             _ => unreachable!(),
         }
         let unresolved = score_media_file_for_episodes(&changed, &["ep-hd".into()], &context);
-        assert!(
-            matches!(
-                unresolved.truth_verdict,
-                TruthVerdict::ReviewRequired { .. }
-            ),
+        assert_matches!(
+            unresolved.truth_verdict,
+            TruthVerdict::ReviewRequired { .. },
             "{invalid}"
         );
         assert!(
@@ -196,6 +195,7 @@ fn ctx<'a>(profile: &'a QualityProfile, tags: &'a [String]) -> ScoringContext<'a
         original_country: None,
         title_tags: tags,
         is_filler: false,
+        profile_main: true,
     }
 }
 
@@ -368,8 +368,9 @@ fn analyzed_hard_block_is_a_verdict_not_a_number() {
     let evidence = announced(8.0).with_analysis(analyzed(8.0, Some("h265")));
     let scored = score_release(&evidence, &context);
 
-    assert!(
-        matches!(scored.truth_verdict, TruthVerdict::Blocked { .. }),
+    assert_matches!(
+        scored.truth_verdict,
+        TruthVerdict::Blocked { .. },
         "expected Blocked, got {:?}",
         scored.truth_verdict
     );
@@ -534,8 +535,9 @@ fn large_analyzed_swing_is_contradicted_and_clamped() {
     let evidence = announced(8.0).with_analysis(analyzed(1.0, None));
     let scored = score_release(&evidence, &context);
 
-    assert!(
-        matches!(scored.truth_verdict, TruthVerdict::Contradicted { .. }),
+    assert_matches!(
+        scored.truth_verdict,
+        TruthVerdict::Contradicted { .. },
         "expected Contradicted, got {:?}",
         scored.truth_verdict
     );
@@ -661,6 +663,7 @@ fn media_row_as_import_would_write(
         size_bytes: analyzed.actual_size_bytes,
         announced_size_bytes: None,
         role: crate::MediaFileRole::Primary,
+        profile_slot: crate::ProfileSlot::main(),
         source_signature_scheme: None,
         source_signature_value: None,
         content_hashes: None,
@@ -710,6 +713,7 @@ fn media_row_as_import_would_write(
         release_hash: None,
         release_listing_json: None,
         arr_file_evidence: None,
+        source: None,
     }
 }
 
@@ -1207,6 +1211,7 @@ fn episode_ctx<'a>(
         original_country: None,
         title_tags: tags,
         is_filler: false,
+        profile_main: true,
     }
 }
 
@@ -1982,7 +1987,7 @@ score_entry["recovery"] := 20000 if { input.file != null }
             .iter()
             .any(|code| code.starts_with("quality_contradicted:"))
     );
-    assert!(matches!(
+    assert_matches!(
         crate::post_download_gate::resolve_truth_verdict_action_for_origin(
             &scored.truth_verdict,
             &profile.criteria,
@@ -1990,7 +1995,7 @@ score_entry["recovery"] := 20000 if { input.file != null }
             crate::import_decide::ImportOrigin::OperatorQueued,
         ),
         crate::post_download_gate::TruthVerdictAction::Import
-    ));
+    );
 }
 
 #[test]
@@ -2159,8 +2164,8 @@ fn scoring_metrics_count_a_mapped_disc_once_including_episode_scoped_calls() {
                     .any(|label| label.key() == "stage" && label.value() == "scoring_release")
         })
         .unwrap();
-    assert!(
-        matches!(value, DebugValue::Histogram(values) if values.len() == 2),
+    assert_matches!(
+        value, DebugValue::Histogram(values) if values.len() == 2,
         "one observation per whole-disc or episode-scoped call: {value:?}"
     );
 }

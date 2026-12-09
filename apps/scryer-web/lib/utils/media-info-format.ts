@@ -4,8 +4,12 @@ import type {
   MediaStreamDetail,
   MediaStreamMetadata,
 } from "../types/media-analysis.ts";
+import { formatByteCount } from "./byte-size.ts";
 import { hdrFormatPills } from "./media-format-pills.ts";
-import type { MediaFileReleaseListing } from "../types/titles.ts";
+import type {
+  MediaFileReleaseListing,
+  MediaFileSource,
+} from "../types/titles.ts";
 
 export type AudioStreamDetail = {
   metadata?: Pick<
@@ -78,6 +82,8 @@ export type MediaInfoFile = {
   originalFilePath?: string | null;
   releaseHash?: string | null;
   releaseListing?: MediaFileReleaseListing | null;
+  transcoded?: boolean;
+  source?: MediaFileSource | null;
 };
 
 /** A media file as the on-disk panel knows it: the badge facts plus its row identity. */
@@ -290,16 +296,7 @@ export function formatMediaFileSize(
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return "-";
   }
-  if (bytes >= 1024 ** 3) {
-    return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  }
-  if (bytes >= 1024 ** 2) {
-    return `${(bytes / 1024 ** 2).toFixed(2)} MB`;
-  }
-  if (bytes >= 1024) {
-    return `${(bytes / 1024).toFixed(2)} KB`;
-  }
-  return `${bytes.toFixed(0)} B`;
+  return formatByteCount(bytes, { fractionDigits: 2, maxUnit: "GiB" });
 }
 
 /**
@@ -461,9 +458,33 @@ export type MediaInfoLabels = {
   listingPublishedAt?: string | null;
   listingCapturedAt?: string | null;
   listingAgeAtGrab?: string | null;
+  /** How the file was made from its source, already translated. */
+  sourceKind?: string | null;
   yes: string;
   no: string;
 };
+
+/**
+ * What an encode was made from: the source's file name, never its id, and
+ * the facts it had when the encode was recorded. Null for a file that was
+ * not made from another.
+ */
+export function mediaInfoSourceSection(
+  file: MediaInfoFileDetails,
+  labels: MediaInfoLabels,
+): MediaInfoSection | null {
+  const source = file.source;
+  if (!source) return null;
+  const size = formatMediaFileSize(source.sizeBytes);
+  return section("media-info-source", "transcoding.mediaInfo.sectionSource", [
+    row("transcoding.mediaInfo.kind", labels.sourceKind),
+    row("transcoding.mediaInfo.sourceFile", mediaFileBaseName(source.filePath)),
+    row("mediaInfo.size", size === "-" ? null : size),
+    row("transcoding.mediaInfo.quality", source.qualityLabel),
+    row("mediaInfo.resolution", source.resolution),
+    row("mediaInfo.videoCodec", source.videoCodecParsed),
+  ]);
+}
 
 export function mediaInfoFileSection(
   file: MediaInfoFileDetails,
@@ -768,6 +789,7 @@ export function mediaInfoSections(
 ): MediaInfoSection[] {
   return [
     mediaInfoFileSection(file, labels),
+    mediaInfoSourceSection(file, labels),
     mediaInfoVideoSection(file, labels),
     mediaInfoReleaseSection(file, labels),
     mediaInfoReleaseListingSection(file, labels),

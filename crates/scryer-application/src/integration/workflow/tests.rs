@@ -9,6 +9,7 @@ mod tests {
         canonicalize_download_queue_item_clients, classify_download_queue_item,
         collect_download_client_filter_options, dedupe_download_queue_items,
         derive_download_queue_display_state, derive_download_queue_import_actions,
+        download_queue_item_allows_manual_import, download_queue_item_allows_retry_import_now,
         derive_indexer_base_url_from_config_fields, download_queue_client_filter_key,
         import_record_result_overlay, normalize_indexer_config_json,
         prepare_next_tracked_download_background_work_dispatch,
@@ -199,7 +200,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -441,9 +444,7 @@ mod tests {
     #[test]
     fn failed_work_is_capped_at_four_without_blocking_import_dispatch() {
         let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
-        let failed_ids = (0..5)
-            .map(|index| format!("nzbget:failed-{index}"))
-            .collect::<Vec<_>>();
+        let failed_ids = Vec::from_fn(5, |index| format!("nzbget:failed-{index}"));
         let failed_download_ids = failed_ids
             .iter()
             .map(|id| {
@@ -697,6 +698,7 @@ mod tests {
             purpose: DownloadSubmissionPurpose::Standard,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -1487,8 +1489,7 @@ mod tests {
 
     fn automatic_import_record(id: &str, reason_code: Option<&str>) -> ImportRecord {
         let reason = reason_code
-            .map(|code| format!(r#","reason_code":"{code}""#))
-            .unwrap_or_default();
+            .map_or_default(|code| format!(r#","reason_code":"{code}""#));
         let mut record = manual_import_record(
             id,
             ImportStatus::Failed,
@@ -1522,6 +1523,52 @@ mod tests {
         assert_eq!(
             queue_item.attention_reason.as_deref(),
             Some("the existing destination is the source file itself")
+        );
+    }
+
+    /// A skip because the library already holds the file is a finished
+    /// import: the row reports no import problem for it, while the stored
+    /// note stays readable from the record. Any other skip still reports.
+    #[test]
+    fn an_already_imported_skip_is_not_a_queue_row_problem() {
+        let skipped = |id: &str, skip_reason: &str| {
+            let mut record = manual_import_record(
+                id,
+                ImportStatus::Skipped,
+                &format!(
+                    r#"{{"import_id":"import-auto","decision":"skipped","skip_reason":"{skip_reason}","source_path":"/downloads/Synthetic.Title.2001.mkv","episode_ids":[],"error_message":"destination exists with identical contents (1024 bytes)","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                ),
+            );
+            record.import_type = ImportType::MovieDownload;
+            record
+        };
+
+        let record = skipped("job-already-imported", "already_imported");
+        let overlay = import_record_result_overlay(&record);
+        assert!(overlay.is_already_imported());
+        assert_eq!(
+            overlay.error_message.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
+        );
+        assert_eq!(overlay.queue_error_message(), None);
+        let mut queue_item = item("job-already-imported", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &record);
+        assert_eq!(queue_item.import_error_message, None);
+        assert_eq!(queue_item.import_error_code, None);
+        assert_eq!(queue_item.attention_reason, None);
+        assert_eq!(queue_item.attention_reason_code, None);
+
+        let record = skipped("job-duplicate", "duplicate_file");
+        assert!(!import_record_result_overlay(&record).is_already_imported());
+        let mut queue_item = item("job-duplicate", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &record);
+        assert_eq!(
+            queue_item.import_error_message.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
+        );
+        assert_eq!(
+            queue_item.attention_reason.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
         );
     }
 
@@ -1568,6 +1615,53 @@ mod tests {
             Some("/downloads/Harbor.Pals.S01E02.mkv")
         );
         assert_eq!(overlay.title_id.as_deref(), Some("title-1"));
+    }
+
+    /// A download held because a file is shorter than its container declares
+    /// shows that hold's code and the declared extent on its queue row, from
+    /// an automatic or a manual import record alike.
+    #[test]
+    fn a_truncated_container_hold_reaches_the_queue_row_with_its_extent() {
+        let code = crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED;
+        let extent = r#"{"structure":"matroska_segment","declared_end":5000,"file_length":4992}"#;
+        let mut automatic = manual_import_record(
+            "job-truncated-auto",
+            ImportStatus::Skipped,
+            &format!(
+                r#"{{"import_id":"import-auto","decision":"skipped","source_path":"/downloads/Short.Container.2024.mkv","episode_ids":[],"error_message":"held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        automatic.import_type = ImportType::MovieDownload;
+        // A pack whose other members imported still names the held one.
+        let mut mixed_pack = manual_import_record(
+            "job-truncated-pack",
+            ImportStatus::Completed,
+            &format!(
+                r#"{{"import_id":"import-pack","decision":"imported","source_path":"/downloads/Harbor.Pals.S01","episode_ids":["episode-1","episode-2"],"error_message":"1 imported, 1 skipped: held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        mixed_pack.import_type = ImportType::SeriesDownload;
+        let manual = manual_import_record(
+            "job-truncated-manual",
+            ImportStatus::Failed,
+            &format!(
+                r#"{{"import_id":"import-2","client_type":"weaver","download_client_item_id":"job-truncated-manual","title_id":"title-1","status":"failed","error_code":null,"error_message":null,"file_results":[{{"file_path":"/downloads/Short.Container.2024.mkv","success":false,"skipped":false,"dest_path":null,"error_code":"policy_mismatch","error_message":"held: the file is shorter than its container declares","reason_code":"{code}","declared_extent":{extent}}}],"completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        let expected = scryer_media_types::DeclaredExtent {
+            structure: scryer_media_types::ExtentStructure::MatroskaSegment,
+            declared_end: 5000,
+            file_length: 4992,
+        };
+        for record in [automatic, mixed_pack, manual] {
+            let overlay = import_record_result_overlay(&record);
+            assert_eq!(overlay.reason_code.as_deref(), Some(code), "{}", record.id);
+            assert_eq!(overlay.declared_extent, Some(expected), "{}", record.id);
+            let mut queue_item = item(&record.source_ref, DownloadQueueState::Completed);
+            apply_import_record_to_queue_item(&mut queue_item, &record);
+            assert_eq!(queue_item.attention_reason_code.as_deref(), Some(code));
+            assert_eq!(queue_item.attention_declared_extent, Some(expected));
+        }
     }
 
     #[test]
@@ -1644,6 +1738,77 @@ mod tests {
             derive_download_queue_import_actions(&downloading),
             DownloadImportActions::default()
         );
+    }
+
+    #[test]
+    fn an_import_waiting_out_its_retry_backoff_can_be_imported_by_hand() {
+        // The automatic import could not finish; its record went back to
+        // pending and the tracker scheduled the next attempt.
+        let mut waiting = item("job-actions-backoff", DownloadQueueState::Completed);
+        waiting.title_id = Some("title-1".to_string());
+        waiting.facet = Some("series".to_string());
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.tracked_status = Some(TrackedDownloadStatus::Warning);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        assert_eq!(
+            derive_download_queue_display_state(&waiting),
+            DownloadDisplayState::ImportPending
+        );
+        assert!(download_queue_item_allows_manual_import(&waiting));
+        let actions = derive_download_queue_import_actions(&waiting);
+        assert!(actions.manual_import_interactive);
+        assert!(actions.mark_failed);
+        assert!(!actions.assign_title);
+        assert!(!actions.ignore);
+        // The waiting attempt can also run now; the same rule decides both.
+        assert!(actions.retry_import_now);
+        assert!(download_queue_item_allows_retry_import_now(&waiting));
+
+        // A movie imports without the dialog.
+        let mut movie = waiting.clone();
+        movie.facet = Some("movie".to_string());
+        assert!(derive_download_queue_import_actions(&movie).manual_import_direct);
+
+        // A pending import with no backoff is about to run on its own.
+        let mut about_to_run = waiting.clone();
+        about_to_run.tracked_import_retry_at = None;
+        about_to_run.tracked_status = Some(TrackedDownloadStatus::Ok);
+        assert!(!download_queue_item_allows_manual_import(&about_to_run));
+        assert!(!download_queue_item_allows_retry_import_now(&about_to_run));
+
+        // Once the attempt runs, nothing new may start against it.
+        let mut running = waiting.clone();
+        running.tracked_state = Some(TrackedDownloadState::Importing);
+        running.import_status = Some(ImportStatus::Running);
+        assert!(!download_queue_item_allows_manual_import(&running));
+        assert!(!download_queue_item_allows_retry_import_now(&running));
+
+        // A manual import the operator already queued owns the row.
+        let mut manual_queued = waiting.clone();
+        manual_queued.import_type = Some(ImportType::ManualImport);
+        assert!(!download_queue_item_allows_manual_import(&manual_queued));
+        assert!(!download_queue_item_allows_retry_import_now(&manual_queued));
+        manual_queued.import_status = Some(ImportStatus::Processing);
+        assert!(!download_queue_item_allows_manual_import(&manual_queued));
+        assert!(!download_queue_item_allows_retry_import_now(&manual_queued));
+
+        // A row on its way out of the client is left alone.
+        let mut removing = waiting.clone();
+        removing.delete_status = Some(scryer_domain::DownloadQueueDeleteStatus::Queued);
+        assert_eq!(
+            derive_download_queue_display_state(&removing),
+            DownloadDisplayState::Removing
+        );
+        assert!(!download_queue_item_allows_manual_import(&removing));
+        assert!(!download_queue_item_allows_retry_import_now(&removing));
+
+        // A download blocked for the operator is not waiting on a backoff.
+        let mut blocked = waiting.clone();
+        blocked.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+        assert!(!derive_download_queue_import_actions(&blocked).retry_import_now);
     }
 
     #[test]
@@ -2521,6 +2686,101 @@ mod tests {
             assert_eq!(merged.title_id.as_deref(), Some(title.id.as_str()));
             assert_eq!(row_debug(&tracker, settled), settled_before);
         }
+    }
+
+    /// A download waiting out an execution backoff after `passes` stalled
+    /// passes, with its next attempt well in the future.
+    fn waiting_in_backoff(passes: u32) -> crate::tracked_downloads::TrackedDownload {
+        let mut td = tracked_for_dispatch(SHARED_TORRENT_ID);
+        td.stalled_import_passes = passes;
+        td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+            attempts: 3,
+            next_retry_at: Utc::now() + Duration::hours(1),
+        });
+        td
+    }
+
+    async fn send_retry_import(
+        app: &crate::AppUseCase,
+        actor: &scryer_domain::User,
+        tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    ) -> crate::AppResult<()> {
+        let (reply, response) = tokio::sync::oneshot::channel();
+        run_tracked_command(
+            app,
+            actor,
+            tracker,
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport {
+                id: SHARED_TORRENT_ID.to_string(),
+                reply,
+            },
+        )
+        .await;
+        response.await.expect("reply")
+    }
+
+    #[tokio::test]
+    async fn retry_now_ends_the_backoff_so_the_next_pass_dispatches_the_import() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        let download_id = tracker.insert_for_tests(waiting_in_backoff(3));
+        assert!(
+            prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none(),
+            "the backoff holds the import back"
+        );
+
+        send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect("an import waiting out its backoff can run now");
+
+        // Like the operator's retry of a blocked import: the backoff and the
+        // stalled-pass count start again, and nothing is dispatched here.
+        let td = tracker.get_by_download_id(download_id).expect("row");
+        assert_eq!(td.state, TrackedDownloadState::ImportPending);
+        assert_eq!(td.import_retry_at(), None);
+        assert_eq!(td.stalled_import_passes, 0);
+        let (kind, _) = prepare_tracked_download_background_work_dispatch(&mut tracker, download_id)
+            .expect("the next pass dispatches the import");
+        assert_eq!(kind, TrackedDownloadBackgroundWorkKind::Import);
+    }
+
+    #[tokio::test]
+    async fn retry_now_refuses_while_another_import_holds_the_source() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        let td = waiting_in_backoff(2);
+        let (client_id, client_type, item_id) = (
+            td.client_id.clone(),
+            td.client_type.clone(),
+            td.client_item.download_client_item_id.clone(),
+        );
+        let download_id = tracker.insert_for_tests(td);
+        let held = app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_source_then_preparation(&client_id, &client_type, &item_id)
+            .await;
+
+        let error = send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect_err("a manual import holds the source");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED),
+            "{error:?}"
+        );
+        // Nothing changed: the import keeps waiting, so no second run starts.
+        let td = tracker.get_by_download_id(download_id).expect("row");
+        assert!(td.import_retry_at().is_some());
+        assert_eq!(td.stalled_import_passes, 2);
+        assert!(prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none());
+
+        drop(held);
+        send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect("once the source is free the retry runs");
+        assert!(prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_some());
     }
 
     #[tokio::test]

@@ -1,0 +1,8 @@
+# Evaluate one rule now, recording candidates; acts on nothing. Side effect: confirm first.
+# Variables: {"ruleSetId": "<id>"}
+mutation RunLifecycleEvaluationNow($ruleSetId: ID!) {
+  runLifecycleEvaluationNow(ruleSetId: $ruleSetId) {
+    started
+    message
+  }
+}

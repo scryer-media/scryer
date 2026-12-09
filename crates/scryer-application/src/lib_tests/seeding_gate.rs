@@ -510,6 +510,7 @@ async fn record_host_job_ownership(
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -6791,6 +6792,7 @@ async fn delete_title_settles_the_pending_cleanup_of_its_seeding_download() {
         request_signature: None,
         release_listing_json: None,
         scope: SubmissionScope::Title,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let locator = ClientJobLocator::from_submission(&submission);
     repository
@@ -7711,6 +7713,7 @@ async fn record_mixed_job(
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -7764,6 +7767,7 @@ async fn only_a_recorded_usenet_job_on_a_mixed_client_escapes_the_torrent_protec
 fn a_grab_record_names_its_job_protocol_only_from_positive_evidence() {
     use crate::seeding_gate::DownloadJobProtocol;
     let submission = |source_kind, info_hash: Option<&str>| DownloadSubmission {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         download_id: scryer_domain::download_identity::DownloadId::new(),
         title_id: "title-fixture".into(),
         purpose: DownloadSubmissionPurpose::Standard,
@@ -8340,6 +8344,7 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
                 request_signature: None,
                 release_listing_json: None,
                 scope: SubmissionScope::Title,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             });
         let now = chrono::Utc::now();
         let refused = scryer_domain::ImportResult {
@@ -8366,6 +8371,7 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
             reason_code: None,
             needs_reconciliation: false,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         let settled = crate::completed_download_handler::apply_import_result_with_completed(
@@ -8551,6 +8557,7 @@ fn a_grab_record_outranks_the_client_report_of_a_job_protocol() {
     use crate::seeding_gate::{DownloadJobProtocol, resolve_job_protocol};
     use scryer_domain::ClientJobProtocol;
     let submission = |job| DownloadSubmission {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         download_id: scryer_domain::download_identity::DownloadId::new(),
         title_id: "title-fixture".into(),
         purpose: DownloadSubmissionPurpose::Standard,

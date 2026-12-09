@@ -391,6 +391,7 @@ impl AppUseCase {
         }
         if update.is_enabled == Some(false) && config.is_enabled {
             self.refuse_if_solvers_reach_through(id, true).await?;
+            self.refuse_if_transcode_ssh_hosts_use(id, true).await?;
             let assigned_count = self
                 .services
                 .integrations
@@ -486,6 +487,7 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::integration::PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS, "proxy config is assigned to one or more download clients"));
         }
         self.refuse_if_solvers_reach_through(id, false).await?;
+        self.refuse_if_transcode_ssh_hosts_use(id, false).await?;
         self.services.integrations.proxy_configs.delete(id).await?;
         drop(proxy_assignment);
         // Reject retained snapshots as well as closing the current front.
@@ -1319,7 +1321,7 @@ fn normalize_proxy_private_key(raw: Option<String>) -> Option<String> {
 ///
 /// Rejecting something that is plainly not a PEM block first keeps the message
 /// for an obvious paste mistake simple; the engine's parser then decides
-/// whether what was pasted is a usable Ed25519 key.
+/// whether what was pasted is a usable Ed25519 or ML-DSA key.
 fn validate_private_key_pem(pem: &str) -> AppResult<()> {
     let trimmed = pem.trim();
     let malformed = || {
@@ -1407,10 +1409,10 @@ fn validate_ssh_tunnel_auth(fields: &TunnelAuthFields<'_>) -> AppResult<()> {
         return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_USERNAME, "SSH tunnels require a username"));
     }
     if fields.password.is_some() {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS, "SSH tunnels do not accept passwords; use an Ed25519 private key"));
+        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS, "SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key"));
     }
     let Some(private_key) = fields.private_key else {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY, "SSH tunnels require an Ed25519 private key"));
+        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY, "SSH tunnels require an Ed25519 or ML-DSA private key"));
     };
     validate_private_key_pem(private_key)?;
     // Parse with the engine so an unsupported key, unreadable paste or wrong
@@ -2298,6 +2300,44 @@ mod proxy_tests {
                 )
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn ssh_tunnels_accept_an_mldsa_key_where_they_accept_an_ed25519_key() {
+        use scryer_tunnel::test_support::{
+            CLIENT_MLDSA_PEM, CLIENT_MLDSA_PEM_PASSPHRASE, CLIENT_MLDSA_PEM_WITH_PASSPHRASE,
+        };
+
+        validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(Some("operator"), None, Some(CLIENT_MLDSA_PEM.as_str()), None),
+        )
+        .expect("an ML-DSA key is accepted");
+        validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(
+                Some("operator"),
+                None,
+                Some(CLIENT_MLDSA_PEM_WITH_PASSPHRASE.as_str()),
+                Some(CLIENT_MLDSA_PEM_PASSPHRASE),
+            ),
+        )
+        .expect("an ML-DSA key with its passphrase is accepted");
+        // Without its passphrase it is refused, as an Ed25519 key would be.
+        let error = validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(
+                Some("operator"),
+                None,
+                Some(CLIENT_MLDSA_PEM_WITH_PASSPHRASE.as_str()),
+                None,
+            ),
+        )
+        .expect_err("a protected key needs its passphrase");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::SSH_PRIVATE_KEY_INVALID)
         );
     }
 

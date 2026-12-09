@@ -360,7 +360,7 @@ pub fn stored_path_is_lexically_within_folder(folder: &str, path: &str) -> bool 
 }
 
 fn native_path_is_within_folder(folder: &Path, path: &Path) -> bool {
-    if folder.as_os_str().is_empty() {
+    if folder.is_empty() {
         return false;
     }
     if cfg!(windows) {
@@ -372,7 +372,7 @@ fn native_path_is_within_folder(folder: &Path, path: &Path) -> bool {
 
 pub fn folder_path_identity_key_for_platform(path: &str, windows: bool) -> Option<String> {
     let decoded = stored_path_to_path_buf(path);
-    if decoded.as_os_str().is_empty() {
+    if decoded.is_empty() {
         return None;
     }
 

@@ -268,7 +268,7 @@ impl ValidationResult {
 pub(crate) fn character_position(source: &str, byte_offset: usize) -> Option<(usize, usize)> {
     let before = source.get(..byte_offset)?;
     let line = before.matches('\n').count() + 1;
-    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let line_start = before.rfind('\n').map_or_default(|index| index + 1);
     Some((line, before[line_start..].chars().count() + 1))
 }
 
@@ -2186,6 +2186,7 @@ fn synthetic_test_input() -> UserRuleInput {
         profile: ProfileDoc {
             id: "test".to_string(),
             name: "Test".to_string(),
+            main: true,
             quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
             archival_quality: Some("2160P".to_string()),
             allow_unknown_quality: false,
@@ -2629,6 +2630,44 @@ mod tests {
             "crates/scryer-rules/request-input-contract.json and \
              apps/scryer-web/lib/contracts/request-input-contract.json must stay byte-identical"
         );
+    }
+
+    /// The values a contract lists for one field, in the order it lists them.
+    fn contract_values(json: &str, section: &str, field: &str) -> Vec<String> {
+        let contract: serde_json::Value = serde_json::from_str(json).expect("contract parses");
+        contract["sections"]
+            .as_array()
+            .expect("sections")
+            .iter()
+            .find(|entry| entry["path"] == section)
+            .and_then(|entry| {
+                entry["fields"]
+                    .as_array()?
+                    .iter()
+                    .find(|entry| entry["field"] == field)
+            })
+            .and_then(|entry| entry["values"].as_array())
+            .unwrap_or_else(|| panic!("{section}.{field} lists its values"))
+            .iter()
+            .map(|value| value.as_str().expect("a value is text").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn certification_values_in_the_contracts_are_the_ladder() {
+        let ladder: Vec<String> = crate::request::CERTIFICATION_LADDER
+            .iter()
+            .map(|(label, _)| (*label).to_string())
+            .collect();
+        for json in [
+            include_str!("../lifecycle-input-contract.json"),
+            include_str!("../request-input-contract.json"),
+        ] {
+            assert_eq!(
+                contract_values(json, "input.facts", "certification_label"),
+                ladder
+            );
+        }
     }
 
     fn validate_lifecycle_body(id: &str, body: &str) -> ValidationResult {

@@ -61,6 +61,9 @@ pub struct AppLibraryServices {
     pub(crate) library_scanner: Arc<dyn LibraryScanner>,
     pub(crate) library_renamer: Arc<dyn LibraryRenamer>,
     pub(crate) media_files: Arc<dyn MediaFileRepository>,
+    /// The quality profiles libraries add to their titles, and titles' own
+    /// choices for them.
+    pub(crate) quality_profile_slots: Arc<dyn crate::ports::QualityProfileSlotRepository>,
     pub(crate) media_analyzer: Arc<dyn MediaAnalyzer>,
     pub(crate) title_images: Arc<dyn TitleImageRepository>,
     pub(crate) image_proxy: Arc<dyn ImageProxyRepository>,
@@ -74,6 +77,8 @@ pub struct AppLibraryServices {
     /// preview time to plan the merge (FR-066/FR-071) and again at the title
     /// checkpoint to run it (FR-063–FR-067).
     pub(crate) title_merges: Arc<dyn crate::location::merge::engine::TitleMergeRepository>,
+    /// Scene numbering and known release groups fetched from the gateway.
+    pub(crate) reference_bundle: Arc<dyn crate::reference_bundle::ReferenceBundleRepository>,
 }
 
 #[derive(Clone)]
@@ -154,6 +159,26 @@ pub struct AppConfigServices {
     pub(crate) settings: Arc<dyn SettingsRepository>,
     pub(crate) quality_profiles: Arc<dyn QualityProfileRepository>,
     pub(crate) delay_profiles: Arc<dyn crate::ports::DelayProfileRepository>,
+    pub(crate) transcode_profiles: Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>,
+    pub(crate) transcode_workers: Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>,
+    pub(crate) transcode_executors:
+        Arc<dyn crate::transcoding::executors::TranscodeExecutorRepository>,
+    pub(crate) transcode_worker_releases: Arc<crate::transcoding::workers::WorkerReleaseLookup>,
+    pub(crate) transcode_worker_connections:
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>,
+    pub(crate) transcode_worker_logs: Arc<crate::transcoding::worker_logs::WorkerLogIntake>,
+    pub(crate) transcode_worker_metrics: Arc<crate::transcoding::workers::WorkerMetricsHub>,
+    pub(crate) transcode_jobs: Arc<dyn crate::transcoding::jobs::TranscodeJobRepository>,
+    pub(crate) transcode_queue: Arc<crate::transcoding::jobs::TranscodeQueue>,
+    pub(crate) transcode_assembler: Arc<dyn crate::transcoding::jobs::TranscodeAssembler>,
+    /// Scryer's transcode scratch folder; a transcode deletes nothing
+    /// outside it, and nothing at all without it.
+    pub(crate) transcode_scratch: Option<PathBuf>,
+    /// Free bytes the transcode scratch keeps beyond what a job writes
+    /// next; below it the job waits.
+    pub(crate) transcode_scratch_floor: u64,
+    /// The managed ffmpeg the local executor runs.
+    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -299,6 +324,7 @@ pub struct AppServices {
     pub(crate) customization: AppCustomizationServices,
     pub(crate) notifications: AppNotificationServices,
     pub(crate) lists: AppListServices,
+    pub(crate) poster_overlays: Option<crate::overlays::AppPosterOverlayServices>,
 }
 
 impl AppServices {
@@ -381,6 +407,9 @@ impl AppServices {
                 library_scanner: Arc::new(crate::library_scan::NullLibraryScanner),
                 library_renamer: Arc::new(crate::library_rename::NullLibraryRenamer),
                 media_files: Arc::new(NullMediaFileRepository),
+                quality_profile_slots: Arc::new(
+                    null_repositories::NullQualityProfileSlotRepository,
+                ),
                 media_analyzer: Arc::new(NativeMediaAnalyzer),
                 title_images: Arc::new(NullTitleImageRepository),
                 image_proxy: Arc::new(null_repositories::NullImageProxyRepository),
@@ -392,6 +421,7 @@ impl AppServices {
                 ),
                 location_operations: Arc::new(null_repositories::NullLocationOperationRepository),
                 title_merges: Arc::new(null_repositories::NullTitleMergeRepository),
+                reference_bundle: Arc::new(crate::reference_bundle::NullReferenceBundleRepository),
             },
             integrations: AppIntegrationServices {
                 indexer_configs,
@@ -472,6 +502,34 @@ impl AppServices {
                 delay_profiles: Arc::new(
                     null_repositories::InMemoryDelayProfileRepository::default(),
                 ),
+                transcode_profiles: Arc::new(
+                    crate::transcode_profiles::InMemoryTranscodeProfileRepository::default(),
+                ),
+                transcode_workers: Arc::new(
+                    crate::transcoding::workers::InMemoryTranscodeWorkerRepository::default(),
+                ),
+                transcode_executors: Arc::new(
+                    crate::transcoding::executors::InMemoryTranscodeExecutorRepository::new(),
+                ),
+                transcode_worker_releases:
+                    crate::transcoding::workers::github_worker_release_lookup(),
+                transcode_worker_connections: Arc::new(
+                    crate::transcoding::workers::NoTranscodeWorkerConnections,
+                ),
+                transcode_worker_logs: Arc::default(),
+                transcode_worker_metrics: Arc::default(),
+                transcode_jobs: Arc::new(
+                    crate::transcoding::jobs::InMemoryTranscodeJobRepository::default(),
+                ),
+                transcode_queue: Arc::default(),
+                transcode_assembler: Arc::new(
+                    crate::transcoding::jobs::UnavailableTranscodeAssembler,
+                ),
+                transcode_scratch: None,
+                transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
+                managed_ffmpeg: Arc::new(
+                    crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
+                ),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),
@@ -504,6 +562,7 @@ impl AppServices {
             },
             notifications: AppNotificationServices::Disabled,
             lists: AppListServices::disabled(),
+            poster_overlays: None,
         }
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use tokio_util::sync::CancellationToken;
 
 struct GatedJpegCache {
@@ -10,20 +11,16 @@ struct GatedJpegCache {
 impl GatedJpegCache {
     fn new() -> Self {
         Self {
-            pending: Mutex::new(
-                (0..8)
-                    .map(|i| ImageProxyCacheEntryRecord {
-                        token: format!("{i:064}"),
-                        variant: "w250".into(),
-                        content_type: "image/jpeg".into(),
-                        byte_size: 100,
-                        upstream_etag: None,
-                        upstream_last_modified: None,
-                        fetched_at: Utc::now(),
-                        last_accessed_at: Utc::now(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(8, |i| ImageProxyCacheEntryRecord {
+                token: format!("{i:064}"),
+                variant: "w250".into(),
+                content_type: "image/jpeg".into(),
+                byte_size: 100,
+                upstream_etag: None,
+                upstream_last_modified: None,
+                fetched_at: Utc::now(),
+                last_accessed_at: Utc::now(),
+            })),
             started: AtomicUsize::new(0),
             gate: tokio::sync::Semaphore::new(0),
         }
@@ -76,6 +73,17 @@ impl ImageProxyCacheControl for GatedJpegCache {
         self.pending.lock().await.retain(|e| e.token != entry.token);
         Ok(true)
     }
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending().await
+    }
+}
+
+/// What a processor that cannot encode cached JPEGs answers.
+fn cached_jpeg_encoding_unavailable() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+        "cached JPEG encoding is unavailable",
+    )
 }
 
 #[tokio::test]
@@ -256,13 +264,11 @@ async fn clear_title_image_cache_collapses_duplicate_requests_and_waits_for_scan
 
     // The request path spawns exactly this refresh. Driving it directly
     // proves the collapse without racing a detached task against the release.
-    assert!(
-        matches!(
-            app.run_title_image_cache_refresh().await,
-            Err(AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. })
-        ),
+    assert_matches!(
+        app.run_title_image_cache_refresh().await,
+        Err(AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. }),
         "a reset requested while one runs must collapse into it"
     );
     assert_eq!(
@@ -301,6 +307,26 @@ impl ImageProxyCacheControl for RecordingImageProxyCacheControl {
     async fn set_configured_max_bytes(&self, _value: u64) -> AppResult<()> {
         Ok(())
     }
+
+    async fn list_cached_jpegs(
+        &self,
+        _: usize,
+        _: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn optimize_cached_jpeg(
+        &self,
+        _: ImageProxyCacheEntryRecord,
+        _: Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending().await
+    }
 }
 
 struct ChunkedTitleImageRepo {
@@ -312,16 +338,12 @@ struct ChunkedTitleImageRepo {
 impl ChunkedTitleImageRepo {
     fn new(count: usize) -> Self {
         Self {
-            pending: Mutex::new(
-                (0..count)
-                    .map(|index| TitleImageSyncTask {
-                        title_id: format!("title-{index}"),
-                        kind: TitleImageKind::Poster,
-                        source_url: format!("https://example.test/poster-{index}.jpg"),
-                        variants: Vec::new(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(count, |index| TitleImageSyncTask {
+                title_id: format!("title-{index}"),
+                kind: TitleImageKind::Poster,
+                source_url: format!("https://example.test/poster-{index}.jpg"),
+                variants: Vec::new(),
+            })),
             list_failures: AtomicUsize::new(0),
             list_calls: AtomicUsize::new(0),
         }
@@ -414,6 +436,14 @@ impl ChunkGatedTitleImageProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for ChunkGatedTitleImageProcessor {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn fetch_and_process_image(
         &self,
         kind: TitleImageKind,
@@ -551,9 +581,10 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     let running = app.clone();
+    let run_token = app.runtime.catalog.artwork_shutdown.child_token();
     let caller = tokio::spawn(async move {
         running
-            .run_artwork_encoding(&artwork_test_run(JobTriggerSource::Manual))
+            .run_artwork_encoding(&artwork_test_run(JobTriggerSource::Manual), &run_token)
             .await
     });
     wait_for_image_processor_starts(&processor, 2).await;
@@ -584,6 +615,7 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
 fn artwork_test_run(trigger_source: JobTriggerSource) -> JobRunRecord {
     let now = Utc::now();
     JobRunRecord {
+        activity: Default::default(),
         id: uuid::Uuid::new_v4().to_string(),
         job_key: JobKey::ArtworkEncoding,
         operation_type: "artwork_encoding".into(),
@@ -845,9 +877,9 @@ async fn artwork_scheduler_bounds_retries_of_persistent_repository_errors() {
             tokio::task::yield_now().await;
         }
         assert_eq!(images.list_calls.load(Ordering::SeqCst), attempt);
-        tokio::time::advance(Duration::from_secs(60)).await;
+        tokio::time::advance(Duration::from_mins(1)).await;
     }
-    tokio::time::advance(Duration::from_secs(600)).await;
+    tokio::time::advance(Duration::from_mins(10)).await;
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }
@@ -976,7 +1008,7 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
         wait_for_image_processor_starts(&processor, 2).await;
         sleep(Duration::from_millis(25)).await;
         let admitted = processor.started.load(Ordering::SeqCst);
-        assert!(matches!(admitted, 2 | 4));
+        assert_matches!(admitted, 2 | 4);
         token.cancel();
         within_deadline(
             "artwork scheduler shutdown",
@@ -1054,7 +1086,11 @@ struct FailingArtworkProcessor {
 
 #[async_trait]
 impl TitleImageProcessor for FailingArtworkProcessor {
-    async fn configure_encoding_workers(&self, _: usize) -> AppResult<()> {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
         if self.startup_error {
             Err(AppError::Repository("worker priority setup failed".into()))
         } else {
@@ -1071,6 +1107,80 @@ impl TitleImageProcessor for FailingArtworkProcessor {
         self.attempts.fetch_add(1, Ordering::SeqCst);
         Err(AppError::Repository("unavailable artwork".into()))
     }
+}
+
+/// Refuses each source's first download as cut short, the way the pixel
+/// code refuses a truncated JPEG, and processes every later one.
+struct CutShortOnceProcessor {
+    attempts: AtomicUsize,
+}
+
+#[async_trait]
+impl TitleImageProcessor for CutShortOnceProcessor {
+    async fn encode_cached_jpeg(&self, _: Vec<u8>, _: u32) -> AppResult<Vec<u8>> {
+        Err(cached_jpeg_encoding_unavailable())
+    }
+
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn fetch_and_process_image(
+        &self,
+        kind: TitleImageKind,
+        source_url: &str,
+        _: Vec<TitleImageVariantSpec>,
+    ) -> AppResult<TitleImageSourceResult> {
+        if self.attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Err(AppError::validation_refused(
+                "MEDIA_IMAGE_TRUNCATED",
+                "JPEG data ends before the last pixel",
+            ));
+        }
+        Ok(TitleImageSourceResult {
+            kind,
+            requested_source_url: source_url.to_string(),
+            source_url: source_url.to_string(),
+            source_etag: None,
+            source_last_modified: None,
+            source_format: "jpeg".to_string(),
+            source_width: 1,
+            source_height: 1,
+            variants: Vec::new(),
+        })
+    }
+}
+
+/// A source refused as cut short is downloaded once per run: the run that
+/// refuses it leaves it pending without downloading it again, and the next
+/// run downloads it afresh and stores it.
+#[tokio::test]
+async fn artwork_cut_short_is_downloaded_again_by_the_next_run_only() {
+    let (app, _) = bootstrap();
+    let images = Arc::new(ChunkedTitleImageRepo::new(1));
+    let processor = Arc::new(CutShortOnceProcessor {
+        attempts: AtomicUsize::new(0),
+    });
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(images.clone())
+            .with_title_image_processor(processor.clone())
+            .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
+    });
+    let job = artwork_test_run(JobTriggerSource::Manual);
+    let token = CancellationToken::new();
+    let now = || app.runtime.environment.now().with_timezone(&chrono::Local);
+    let run = || app.run_artwork_encoding_with_workers(&job, 2, &token, &now);
+
+    let first = timeout(TEST_WAIT_DEADLINE, run()).await.unwrap().unwrap();
+    assert_eq!((first.processed, first.failed), (0, 1));
+    assert_eq!(processor.attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(images.pending_count().await, 1);
+
+    let second = timeout(TEST_WAIT_DEADLINE, run()).await.unwrap().unwrap();
+    assert_eq!((second.processed, second.failed), (1, 0));
+    assert_eq!(processor.attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(images.pending_count().await, 0);
 }
 
 #[tokio::test]
@@ -1119,4 +1229,161 @@ async fn artwork_failures_remain_pending_and_priority_failure_never_starts_image
             }
         );
     }
+}
+
+async fn ended_run(jobs: &RecordingJobRunRepo, run_id: &str) -> JobRunRecord {
+    wait_for("the run to end", || async {
+        jobs.get_job_run(run_id)
+            .await
+            .unwrap()
+            .filter(|record| record.status.is_terminal())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
+    for startup_error in [false, true] {
+        let (app, admin) = bootstrap();
+        let images = Arc::new(ChunkedTitleImageRepo::new(8));
+        let processor = Arc::new(FailingArtworkProcessor {
+            startup_error,
+            attempts: AtomicUsize::new(0),
+        });
+        let jobs = Arc::new(RecordingJobRunRepo::default());
+        let app = app.with_test_overrides(|services| {
+            services
+                .with_title_images(images.clone())
+                .with_title_image_processor(processor.clone())
+                .with_job_runs(jobs.clone())
+        });
+        let run = app
+            .trigger_job(&admin, JobKey::ArtworkEncoding)
+            .await
+            .unwrap();
+        let record = ended_run(&jobs, &run.id).await;
+        if startup_error {
+            assert_eq!(record.status, JobRunStatus::Failed);
+            assert_eq!(
+                record.activity.outcome_reason.as_deref(),
+                Some(crate::error_reasons::jobs::TASK_FAILED)
+            );
+        } else {
+            assert_eq!(record.status, JobRunStatus::Warning);
+            assert_eq!(
+                record.activity.outcome_reason.as_deref(),
+                Some(crate::error_reasons::image_jobs::IMAGES_FAILED)
+            );
+            let progress = &record.activity.progress;
+            assert_eq!(progress.done, Some(8));
+            assert_eq!(progress.unit, Some(JobProgressUnit::Items));
+            assert_eq!(
+                progress.phase.as_deref(),
+                Some(crate::jobs::image_runs::PHASE_ENCODING)
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
+    let (app, admin) = bootstrap();
+    let images = Arc::new(ChunkedTitleImageRepo::new(8));
+    let processor = Arc::new(ChunkGatedTitleImageProcessor::new());
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(images.clone())
+            .with_title_image_processor(processor.clone())
+            .with_job_runs(jobs.clone())
+    });
+    let run = app
+        .trigger_job(&admin, JobKey::ArtworkEncoding)
+        .await
+        .unwrap();
+    wait_for_image_processor_starts(&processor, 2).await;
+    let shown = wait_for("the run to show it is encoding", || async {
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run.id)
+            .await
+            .map(|active| active.activity.progress)
+            .filter(|progress| {
+                progress.phase.as_deref() == Some(crate::jobs::image_runs::PHASE_ENCODING)
+            })
+    })
+    .await;
+    assert_eq!(shown.done, Some(0));
+    assert_eq!(shown.unit, Some(JobProgressUnit::Items));
+
+    app.cancel_job_run(&admin, &run.id)
+        .await
+        .expect("an admin can cancel the run");
+    // The first group is the only one admitted; it drains, and no other
+    // group starts.
+    processor.first_chunk_gate.add_permits(4);
+    let record = ended_run(&jobs, &run.id).await;
+    let started = processor.started.load(Ordering::SeqCst);
+    assert_eq!(record.status, JobRunStatus::Cancelled);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::jobs::RUN_CANCELLED)
+    );
+    assert!(
+        record
+            .summary_text
+            .as_deref()
+            .is_some_and(|text| text.starts_with("Stopped on request")),
+        "{record:?}"
+    );
+    assert_eq!(record.activity.progress.done, Some(started as i64));
+    assert_eq!(images.pending_count().await, 8 - started);
+    assert!(
+        !app.runtime.catalog.artwork_shutdown.is_cancelled(),
+        "a cancel stops that run, not artwork encoding"
+    );
+}
+
+#[tokio::test]
+async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused() {
+    let (app, admin) = bootstrap();
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(Arc::new(ChunkedTitleImageRepo::new(0)))
+            .with_image_proxy_cache_control(Arc::new(RecordingImageProxyCacheControl::default()))
+            .with_job_runs(jobs.clone())
+    });
+    let run = app
+        .trigger_job(&admin, JobKey::TitleImageCacheRefresh)
+        .await
+        .unwrap();
+    let record = ended_run(&jobs, &run.id).await;
+    assert_eq!(record.status, JobRunStatus::Completed, "{record:?}");
+    assert_eq!(record.activity.outcome_reason, None);
+    let progress = &record.activity.progress;
+    assert_eq!(progress.done, Some(0));
+    assert_eq!(progress.unit, Some(JobProgressUnit::Titles));
+    assert_eq!(
+        progress.phase.as_deref(),
+        Some(crate::jobs::image_runs::PHASE_CLEARING_CACHE)
+    );
+
+    // A refresh that is already running refuses another; the run records
+    // the refusal's code.
+    app.runtime
+        .catalog
+        .title_image_cache_clear_scheduled
+        .store(true, Ordering::SeqCst);
+    let run = app
+        .trigger_job(&admin, JobKey::TitleImageCacheRefresh)
+        .await
+        .unwrap();
+    let record = ended_run(&jobs, &run.id).await;
+    assert_eq!(record.status, JobRunStatus::Failed);
+    assert_eq!(
+        record.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING)
+    );
 }

@@ -350,6 +350,11 @@ type ActivityEventPayload {
 	"""
 	episodeIds: [ID!]!
 	"""
+	Name of the release the activity is about, such as a grabbed or failed
+	download, or null when it is not about one release.
+	"""
+	releaseName: String
+	"""
 	Human-readable activity message.
 	"""
 	message: String!
@@ -963,6 +968,18 @@ input ApproveMediaRequestInput {
 	inherits, and a value replaces the request's.
 	"""
 	preferredAudioLanguages: [String!]
+	"""
+	Keys of the request library's added quality profiles to switch off
+	for the title the approval creates. Omitted or null applies what the
+	request's rules chose; a list, empty included, replaces it and needs
+	Manage Library on the request's library or the catalog settings
+	permission. The main quality profile cannot be switched off: a key the
+	library does not add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and
+	an empty or malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title
+	already in the library keeps its own choices, and its keys are not
+	checked.
+	"""
+	disabledQualityProfileKeys: [String!]
 }
 
 """
@@ -1580,6 +1597,64 @@ type BoolConfigValuePayload {
 }
 
 """
+What switching an added quality profile for many titles did.
+"""
+type BulkQualityProfileSwitchPayload {
+	"""
+	Titles whose choice changed.
+	"""
+	changed: Int!
+	"""
+	Titles that already had the quality profile switched as asked.
+	"""
+	unchanged: Int!
+	"""
+	Titles left alone, counted by reason.
+	"""
+	skipped: [BulkQualityProfileSwitchSkipPayload!]!
+}
+
+"""
+Titles a bulk change left alone for one reason.
+"""
+type BulkQualityProfileSwitchSkipPayload {
+	"""
+	Stable reason code, such as PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY when a
+	title's library does not add the quality profile, or
+	PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE when the title chose another
+	quality profile for that key.
+	"""
+	reason: String!
+	"""
+	How many titles were left alone for this reason.
+	"""
+	count: Int!
+}
+
+"""
+What kind of episode a calendar entry is, from its stored season and episode numbers.
+"""
+enum CalendarEntryKindValue {
+	"""
+	Season 1, episode 1.
+	"""
+	SERIES_PREMIERE
+	"""
+	Episode 1 of a numbered season.
+	"""
+	SEASON_PREMIERE
+	"""
+	The last stored episode of a numbered season, once a later season
+	has an episode or the title has ended.
+	"""
+	SEASON_FINALE
+	"""
+	An episode of season 0.
+	"""
+	SPECIAL
+}
+
+"""
 Calendar episode with title, library, monitoring, and air-date context.
 """
 type CalendarEpisodePayload {
@@ -1660,6 +1735,42 @@ type CalendarEpisodePayload {
 	Provider-native playback links available to the current user.
 	"""
 	playbackLinks: [MediaServerPlaybackLinkPayload!]!
+}
+
+"""
+Optional predicates for narrowing the calendar. They change what the calendar shows, never the calendar feed.
+"""
+input CalendarFilterInput {
+	"""
+	Conditions on each entry's title, the ones the catalog takes. `titleIds` and `rootFolderIds` are accepted as on the catalog.
+	"""
+	titleFilter: TitleCatalogFilterInput
+	"""
+	Keep entries of any of these kinds; null or empty keeps every kind. Movies have no kind, so any kind here leaves them out.
+	"""
+	kinds: [CalendarEntryKindValue!]
+	"""
+	Drop entries of any of these kinds.
+	"""
+	excludeKinds: [CalendarEntryKindValue!]
+	"""
+	Conditions on an episode's own title, ANDed. A movie has no episode title, so it passes only the negated operators.
+	"""
+	episodeTitle: [CalendarTextConditionInput!]
+}
+
+"""
+A text match on an episode's own title. Matching ignores case.
+"""
+input CalendarTextConditionInput {
+	"""
+	How the episode title compares with `value`.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The text compared.
+	"""
+	value: String!
 }
 
 """
@@ -2665,6 +2776,10 @@ input CreateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
 	Emby Connect account name used to authenticate the connection.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -3015,6 +3130,34 @@ input CreateRuleSetInput {
 }
 
 """
+A filter to save for the authenticated user.
+"""
+input CreateSavedFilterInput {
+	"""
+	The page the filter is saved on.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
+	"""
+	name: String!
+	"""
+	The catalog filter, a JSON object of at most 64 KiB when serialized.
+	"""
+	conditions: JSON!
+	"""
+	The sort and layout to restore with the filter, a JSON object of at most
+	8 KiB when serialized. Omitted or null keeps the catalog's view.
+	"""
+	view: JSON
+	"""
+	Whether the page it is saved on opens with this filter; replaces that
+	page's previous default. Omitted means false.
+	"""
+	isDefault: Boolean
+}
+
+"""
 Goals and removal behavior for a new seeding profile.
 """
 input CreateSeedingProfileInput {
@@ -3190,6 +3333,11 @@ type CutoffUnmetItemPayload {
 	Number of indexers selected by routing.
 	"""
 	indexersRouted: Int!
+	"""
+	Quality profile whose cutoff the target falls short of, or null when
+	the title is no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 }
 
 """
@@ -3603,6 +3751,11 @@ input DeleteDownloadInput {
 	Whether deletion should use the provider's history path.
 	"""
 	isHistory: Boolean!
+	"""
+	Whether the download client should delete the download's files along
+	with its entry. Omitted or false keeps the files on disk.
+	"""
+	removeData: Boolean
 }
 
 """
@@ -4499,6 +4652,10 @@ input DiscoveryHomeFilterOptionsInput {
 	Include unresolved items in option generation; defaults to false when omitted.
 	"""
 	includeUnresolved: Boolean
+	"""
+	Facets to list options for; omitted or empty lists every facet the caller can discover.
+	"""
+	contentTypes: [MediaFacetValue!]
 }
 
 """
@@ -4551,6 +4708,38 @@ input DiscoveryHomeFiltersInput {
 	Inclusive rating floor on a finite 0 through 10 scale.
 	"""
 	minimumRating: Float
+	"""
+	Drop titles having any of these canonical genre tag keys.
+	"""
+	excludeGenreTagKeys: [String!]
+	"""
+	Drop titles having any of these canonical theme tag keys.
+	"""
+	excludeThemeTagKeys: [String!]
+	"""
+	Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+	"""
+	ratings: [TitleCatalogRatingConditionInput!]
+	"""
+	Whether a title must pass every rating condition or any one; null means ALL.
+	"""
+	ratingsMatch: TitleCatalogMatchValue
+	"""
+	Under ALL, let a title a condition's source has not rated pass that condition. Under ANY, keep a title none of the sources rates. Null or false keeps neither.
+	"""
+	ratingsIncludeUnrated: Boolean
+	"""
+	Include and exclude lists over stored values such as language, country or age rating. Conditions are ANDed.
+	"""
+	values: [DiscoveryValueConditionInput!]
+	"""
+	Text conditions, ANDed. Matching ignores case.
+	"""
+	texts: [DiscoveryTextConditionInput!]
+	"""
+	Number conditions on the content ratings, ANDed. A title without the number fails its condition.
+	"""
+	numbers: [DiscoveryNumberConditionInput!]
 }
 
 """
@@ -5092,6 +5281,42 @@ type DiscoveryNeighborsPayload {
 }
 
 """
+One number condition.
+"""
+input DiscoveryNumberConditionInput {
+	"""
+	The number compared.
+	"""
+	field: DiscoveryNumberFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound: years for an age, a level for a certification.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`.
+	"""
+	maximum: Float
+}
+
+"""
+A number discovery can compare, read from the title's content ratings.
+"""
+enum DiscoveryNumberFieldValue {
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
+}
+
+"""
 A discovery section containing a title, origin surface, count, and items.
 """
 type DiscoverySectionPayload {
@@ -5227,6 +5452,74 @@ type DiscoverySyncStatusPayload {
 	Number of discovery context changes not yet incorporated into a completed snapshot.
 	"""
 	pendingContextChangeCount: Long!
+}
+
+"""
+One text condition. A missing text reads as empty.
+"""
+input DiscoveryTextConditionInput {
+	"""
+	The text compared.
+	"""
+	field: DiscoveryTextFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The value compared against.
+	"""
+	value: String!
+}
+
+"""
+A stored text discovery can match.
+"""
+enum DiscoveryTextFieldValue {
+	"""
+	The title as shown.
+	"""
+	TITLE
+	"""
+	The title in its original language.
+	"""
+	ORIGINAL_TITLE
+}
+
+"""
+Any-of and none-of lists over one stored value. Matching ignores case. A title without the value fails the include list and passes the exclude list.
+"""
+input DiscoveryValueConditionInput {
+	"""
+	The value compared.
+	"""
+	field: DiscoveryValueFieldValue!
+	"""
+	Keep titles holding any of these; null or empty keeps every title.
+	"""
+	include: [String!]
+	"""
+	Drop titles holding any of these.
+	"""
+	exclude: [String!]
+}
+
+"""
+A stored value discovery can include or exclude titles by.
+"""
+enum DiscoveryValueFieldValue {
+	"""
+	The title's original language code, such as `ja`.
+	"""
+	ORIGINAL_LANGUAGE
+	"""
+	The title's country of origin, such as `JP`.
+	"""
+	COUNTRY
+	"""
+	A US certification, such as `PG-13` or `TV-MA`.
+	"""
+	AGE_RATING
 }
 
 """
@@ -5603,6 +5896,11 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	The dates lifecycle rules will delete titles, seasons or episodes on
+	may have moved, for posters that show them.
+	"""
+	LIFECYCLE_DELETION_DATES_CHANGED
 }
 
 """
@@ -6010,6 +6308,10 @@ type DownloadImportActionsPayload {
 	Whether tracking can be explicitly resumed for this dismissed source.
 	"""
 	resumeImportTracking: Boolean!
+	"""
+	Whether the automatic import can run now instead of waiting out its retry backoff.
+	"""
+	retryImportNow: Boolean!
 }
 
 """
@@ -6126,6 +6428,10 @@ enum DownloadQueueActionKindValue {
 	A tracked download was marked failed.
 	"""
 	MARKED_TRACKED_DOWNLOAD_FAILED
+	"""
+	A tracked download's waiting automatic import was set to run now.
+	"""
+	RETRIED_TRACKED_DOWNLOAD_IMPORT
 	"""
 	A title was assigned to a tracked download.
 	"""
@@ -6320,6 +6626,12 @@ type DownloadQueueItemPayload {
 	Stable condition explaining why attention is needed.
 	"""
 	attentionReasonCode: String
+	"""
+	For an import held with `MEDIA_PROBE_CONTAINER_TRUNCATED`, the
+	structure that declares the file reaches further than it does, with
+	its declared end and the file's length; null otherwise.
+	"""
+	attentionDeclaredExtent: MediaDeclaredExtentPayload
 	"""
 	Stable password-related download failure classification; never contains credentials.
 	"""
@@ -6541,6 +6853,42 @@ type DownloadQueueSyncPayload {
 	Time the queue data was updated, in UTC, or null when no update exists.
 	"""
 	updatedAt: DateTime
+}
+
+"""
+Identity of a download whose removal options are read.
+"""
+input DownloadRemovalOptionsInput {
+	"""
+	Download-client identity, when the item is scoped to a configured client.
+	"""
+	clientId: ID
+	"""
+	Download-client provider type.
+	"""
+	clientType: String!
+	"""
+	Provider-specific download item identity.
+	"""
+	downloadClientItemId: String!
+}
+
+"""
+What removing one download from its client may do with its files.
+"""
+type DownloadRemovalOptionsPayload {
+	"""
+	Whether the download client can be asked to delete the download's files with it.
+	"""
+	deleteFilesAvailable: Boolean!
+	"""
+	Reason code when the files cannot be deleted with the removal, or null.
+	"""
+	deleteFilesUnavailableReason: String
+	"""
+	Whether deleting the files starts selected, from the download client's "remove completed" setting.
+	"""
+	deleteFilesByDefault: Boolean!
 }
 
 """
@@ -8377,6 +8725,218 @@ type FacetScoringPersonaSelectionPayload {
 }
 
 """
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+type FfmpegAudioSettings {
+	"""
+	The ffmpeg audio encoder.
+	"""
+	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
+	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
+	vbr: String
+	"""
+	Opus frame duration.
+	"""
+	frameDuration: String
+	"""
+	Opus application.
+	"""
+	application: String
+	"""
+	How channels are downmixed.
+	"""
+	downmix: String
+	"""
+	Loudness normalisation.
+	"""
+	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
+	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+input FfmpegAudioSettingsInput {
+	"""
+	The ffmpeg audio encoder.
+	"""
+	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
+	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
+	vbr: String
+	"""
+	Opus frame duration.
+	"""
+	frameDuration: String
+	"""
+	Opus application.
+	"""
+	application: String
+	"""
+	How channels are downmixed.
+	"""
+	downmix: String
+	"""
+	Loudness normalisation.
+	"""
+	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
+	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+type FfmpegVideoSettings {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
+	encoder: String
+	"""
+	Constant rate factor.
+	"""
+	crf: Int
+	"""
+	The encoder preset.
+	"""
+	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
+	tune: String
+	"""
+	Frames between keyframes.
+	"""
+	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
+	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
+	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
+	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
+	deinterlace: Boolean!
+	"""
+	Parameters passed to the encoder itself.
+	"""
+	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+input FfmpegVideoSettingsInput {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
+	encoder: String
+	"""
+	Constant rate factor.
+	"""
+	crf: Int
+	"""
+	The encoder preset.
+	"""
+	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
+	tune: String
+	"""
+	Frames between keyframes.
+	"""
+	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
+	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
+	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
+	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
+	deinterlace: Boolean! = false
+	"""
+	Parameters passed to the encoder itself.
+	"""
+	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
+	extraArgs: String
+	"""
+	The most the video may average over the buffer, in kbit/s. Only an
+	encoder that can keep it runs the profile.
+	"""
+	maxBitrateKbps: Int
+	"""
+	The rate-control buffer the maximum is kept over, in kbit. Needs
+	`maxBitrateKbps`.
+	"""
+	bufferKbits: Int
+}
+
+"""
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
 type FileScoreEvaluationPayload {
@@ -8734,6 +9294,10 @@ type GeneralSettingsPayload {
 	Additional trusted plugin HTTP certificates.
 	"""
 	pluginHttpTrustedCertificates: [PluginHttpTrustedCertificatePayload!]!
+	"""
+	Instance-wide metadata language (ISO 639-3) that discovery and title metadata are fetched in. Change it with `rehydrateAllMetadata`.
+	"""
+	metadataLanguage: String!
 }
 
 """
@@ -10899,6 +11463,12 @@ input IssueInteractiveReleaseCandidateTokenInput {
 	Optional episode label or number for an episode target; requires `season`.
 	"""
 	episode: String
+	"""
+	Key of the title's quality profile the release is grabbed for; omitted
+	or empty grabs it for the main quality profile. Pass the key the
+	search was run for.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -11156,10 +11726,135 @@ enum JobKeyValue {
 	"""
 	EXTERNAL_RULE_IMPORT
 	"""
+	One import of a completed download into a library.
+	"""
+	DOWNLOAD_IMPORT
+	"""
+	One pass of a queued manual import of a download's files.
+	"""
+	MANUAL_IMPORT
+	"""
+	One pass of the wanted walk that had items due for a search.
+	"""
+	WANTED_WALK
+	"""
+	One pass that brings poster overlays up to date.
+	"""
+	POSTER_OVERLAY_RECONCILE
+	"""
+	One full match of library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK_RECONCILE
+	"""
+	One burst of background title metadata refresh, from its first batch
+	until nothing is due.
+	"""
+	TITLE_HYDRATION
+	"""
+	One backup restore attempt: checking an uploaded backup, or staging it
+	for the next restart.
+	"""
+	BACKUP_RESTORE
+	"""
+	One interactive release search, for a title or a typed query.
+	"""
+	INTERACTIVE_RELEASE_SEARCH
+	"""
+	One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+	"""
+	EXTERNAL_IMPORT_WARMUP
+	"""
+	One transcode of one media file with a transcode profile.
+	"""
+	TRANSCODE
+	"""
 	A user-defined scheduled script; each script is told apart by its
 	`customJobId`.
 	"""
 	CUSTOM_JOB
+}
+
+"""
+What a run's progress counts.
+"""
+enum JobProgressUnitValue {
+	"""
+	Generic work items.
+	"""
+	ITEMS
+	"""
+	Files.
+	"""
+	FILES
+	"""
+	Titles.
+	"""
+	TITLES
+	"""
+	Bytes.
+	"""
+	BYTES
+	"""
+	Video frames.
+	"""
+	FRAMES
+	"""
+	Seconds of media time.
+	"""
+	SECONDS
+}
+
+"""
+Controls a run honours, so a client offers only what will work.
+"""
+type JobRunControlsPayload {
+	"""
+	Whether `cancelJobRun` can stop the run.
+	"""
+	cancellable: Boolean!
+	"""
+	Whether `pauseJobRun` and `resumeJobRun` apply to the run.
+	"""
+	pausable: Boolean!
+}
+
+"""
+The last run of the previous page; the next page holds the runs that
+started before it.
+"""
+input JobRunCursorInput {
+	"""
+	UTC start time of the last run of the previous page.
+	"""
+	startedAt: DateTime!
+	"""
+	ID of the last run of the previous page.
+	"""
+	id: ID!
+}
+
+"""
+Which runs a page of job-run history keeps. An omitted or empty field
+keeps every value.
+"""
+input JobRunHistoryFilterInput {
+	"""
+	Only runs of this job.
+	"""
+	jobKey: JobKeyValue
+	"""
+	Only runs in one of these states.
+	"""
+	statuses: [JobRunStatusValue!]
+	"""
+	Only runs started by one of these sources.
+	"""
+	triggerSources: [JobTriggerSourceValue!]
+	"""
+	Leave out routine passes of background services (runs whose
+	`servicePass` is true), unless `jobKey` names one. Omitted keeps them.
+	"""
+	excludeServicePasses: Boolean
 }
 
 """
@@ -11227,6 +11922,120 @@ type JobRunPayload {
 	Library-scan progress, or null for jobs without scan progress.
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
+	"""
+	ID of the rule or quality profile that started the run, or null.
+	"""
+	triggerRefId: ID
+	"""
+	Where the run executes.
+	"""
+	runsOn: JobRunsOnPayload!
+	"""
+	Typed progress common to every run.
+	"""
+	progress: JobRunProgressPayload!
+	"""
+	Where the run waits and for what, or null when it is not waiting.
+	"""
+	queue: JobRunQueuePayload
+	"""
+	How a transcode run reads its source, or null when there is nothing
+	to say beyond the usual read over the link.
+	"""
+	sourceRead: JobRunSourceReadPayload
+	"""
+	The transcode job an active transcode run shows, or null for any
+	other run and once the run has ended.
+	"""
+	transcodeJobId: ID
+	"""
+	Reason code of how the run ended, or null when the outcome has none.
+	"""
+	outcomeReason: String
+	"""
+	Controls the run honours. Both are false once the run has ended.
+	"""
+	controls: JobRunControlsPayload!
+	"""
+	Whether the run is a routine pass of a background service, which
+	history can leave out with `excludeServicePasses`.
+	"""
+	servicePass: Boolean!
+}
+
+"""
+Progress every run reports in the same shape. Each field is null when the
+run does not report it.
+"""
+type JobRunProgressPayload {
+	"""
+	Units done so far.
+	"""
+	done: Long
+	"""
+	Units in all, when known.
+	"""
+	total: Long
+	"""
+	What `done` and `total` count.
+	"""
+	unit: JobProgressUnitValue
+	"""
+	Units per second.
+	"""
+	rate: Float
+	"""
+	UTC time the run is expected to finish.
+	"""
+	estimatedFinishAt: DateTime
+	"""
+	Stable code for the step the run is on.
+	"""
+	phase: String
+}
+
+"""
+A waiting or held run's place in its lane.
+"""
+type JobRunQueuePayload {
+	"""
+	1 for the next run of the lane to start; null for a held run that is
+	not waiting in order.
+	"""
+	position: Int
+	"""
+	Stable code for what the run waits for.
+	"""
+	waitingFor: String!
+}
+
+"""
+Where a transcode run's source is read from.
+"""
+enum JobRunSourceModeValue {
+	"""
+	Over the link from Scryer.
+	"""
+	LINK
+	"""
+	From storage the worker's host maps.
+	"""
+	MAPPED
+}
+
+"""
+How a transcode run reads its source.
+"""
+type JobRunSourceReadPayload {
+	"""
+	Where the source is read from.
+	"""
+	mode: JobRunSourceModeValue!
+	"""
+	Stable code for why the mapped source was not used or stopped being
+	used, or null.
+	"""
+	fallback: String
 }
 
 """
@@ -11257,6 +12066,29 @@ enum JobRunStatusValue {
 	Run failed.
 	"""
 	FAILED
+	"""
+	Run is paused and can be resumed.
+	"""
+	PAUSED
+	"""
+	Cancel was asked for; the run stops at its next safe point.
+	"""
+	CANCELLING
+	"""
+	Run ended because it was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+Where a run executes.
+"""
+type JobRunsOnPayload {
+	"""
+	Name of the worker the run executes on, or null when it runs in Scryer
+	itself.
+	"""
+	worker: String
 }
 
 """
@@ -11365,6 +12197,14 @@ enum JobTriggerSourceValue {
 	Started internally by the system.
 	"""
 	SYSTEM_INTERNAL
+	"""
+	Started by a rule; `triggerRefId` names the rule.
+	"""
+	RULE
+	"""
+	Started by a quality profile; `triggerRefId` names the profile.
+	"""
+	QUALITY_PROFILE
 }
 
 """
@@ -11678,6 +12518,34 @@ enum LibraryPermissionValue {
 }
 
 """
+A quality profile a library adds to every title it holds, beside each
+title's main quality profile.
+"""
+type LibraryQualityProfilePayload {
+	"""
+	Opaque key of this added quality profile. Files, searches and imports
+	name it to address this profile.
+	"""
+	key: String!
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Name of the quality profile, or null when it no longer exists.
+	"""
+	qualityProfileName: String
+	"""
+	Where the profile's files are kept.
+	"""
+	placement: QualityProfilePlacementValue!
+	"""
+	Order among the library's added quality profiles, lowest first.
+	"""
+	position: Int!
+}
+
+"""
 Library root-folder identity, path, and default marker.
 """
 type LibraryRootPayload {
@@ -11697,6 +12565,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """
@@ -12314,6 +13186,30 @@ enum LifecycleActionHead {
 	`notify_episode`: send a notification naming the rule and the episode.
 	"""
 	NOTIFY_EPISODE
+	"""
+	`transcode_keep`: encode the subject's files with a transcode profile, by name, and keep the originals.
+	"""
+	TRANSCODE_KEEP
+	"""
+	`transcode_replace`: encode the subject's files with a transcode profile, by name, and replace the originals once the encodes are placed.
+	"""
+	TRANSCODE_REPLACE
+	"""
+	`transcode_season_keep`: encode one season's files and keep the originals.
+	"""
+	TRANSCODE_SEASON_KEEP
+	"""
+	`transcode_season_replace`: encode one season's files and replace the originals.
+	"""
+	TRANSCODE_SEASON_REPLACE
+	"""
+	`transcode_episode_keep`: encode one episode's files and keep the originals.
+	"""
+	TRANSCODE_EPISODE_KEEP
+	"""
+	`transcode_episode_replace`: encode one episode's files and replace the originals.
+	"""
+	TRANSCODE_EPISODE_REPLACE
 }
 
 """
@@ -12525,6 +13421,15 @@ enum LifecycleActionStepKind {
 	Move the selected title to another root folder of its library.
 	"""
 	MOVE_TO_ROOT
+	"""
+	Queue encodes of the selected scope's files and keep the originals.
+	"""
+	TRANSCODE_KEEP
+	"""
+	Queue encodes of the selected scope's files that replace the
+	originals once placed.
+	"""
+	TRANSCODE_REPLACE
 }
 
 """
@@ -12559,6 +13464,10 @@ type LifecycleActionStepParameters {
 	Root folder path a move-to-root step sends the title to.
 	"""
 	targetRoot: String
+	"""
+	Transcode profile name a transcode step encodes with.
+	"""
+	transcodeProfile: String
 }
 
 """
@@ -12917,6 +13826,11 @@ type LifecycleDecidedActions {
 	Notification text to send, or null.
 	"""
 	notification: String
+	"""
+	Transcode profile name to encode the subject's files with, or null.
+	Whether the originals are kept or replaced is in `heads`.
+	"""
+	transcodeProfile: String
 }
 
 """
@@ -12957,6 +13871,10 @@ type LifecycleDeclaredActions {
 	Every notification text written for `notify`.
 	"""
 	notifications: [String!]!
+	"""
+	Every transcode profile name written for a transcode head.
+	"""
+	transcodeProfiles: [String!]!
 }
 
 """
@@ -13685,6 +14603,10 @@ type LinkedFilmOtherTitlePreviewPayload {
 	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
 	previewFingerprint: String
+	"""
+	The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+	"""
+	fileId: ID
 }
 
 """
@@ -15861,6 +16783,34 @@ type LocationMergePreviewPayload {
 	rows retire with it.
 	"""
 	sourceRecordsDropped: Long!
+	"""
+	Files of the merging title kept for an added quality profile the
+	surviving title does not have. Each one blocks the merge.
+	"""
+	qualityProfileBlocks: [LocationMergeQualityProfileBlockPayload!]!
+}
+
+"""
+A file of the merging title kept for an added quality profile the
+surviving title does not have.
+"""
+type LocationMergeQualityProfileBlockPayload {
+	"""
+	The blocking media file.
+	"""
+	fileId: ID!
+	"""
+	The file's name on disk, or null when the catalog could not name it.
+	"""
+	fileName: String
+	"""
+	Key of the merging title's quality profile the file is kept for.
+	"""
+	qualityProfileKey: String!
+	"""
+	Stable reason code: `LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION`.
+	"""
+	reasonCode: String!
 }
 
 """
@@ -17635,6 +18585,12 @@ input ManualImportCandidateMappingInput {
 	Explicit playback title and episode mappings for one intact ISO image.
 	"""
 	discSelection: MediaDiscSelectionInput
+	"""
+	Key of the title's quality profile the file is imported for; omitted
+	keeps the download's own: the profile it was grabbed for, or the main
+	one.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -17791,6 +18747,11 @@ input ManualImportVerdictRequestInput {
 	Episode IDs the candidate is mapped to; IDs outside the selection's title are ignored.
 	"""
 	episodeIds: [ID!]!
+	"""
+	Key of the title's quality profile the candidate would be imported
+	for; omitted keeps the download's own.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -18120,6 +19081,28 @@ type MediaContentLightPayload {
 }
 
 """
+A container structure that declares the file reaches further than it does.
+"""
+type MediaDeclaredExtentPayload {
+	"""
+	The structure that makes the claim.
+	"""
+	structure: MediaExtentStructureValue!
+	"""
+	The byte offset the structure says the file reaches at least.
+	"""
+	declaredEnd: Long!
+	"""
+	The file's length in bytes when it was probed.
+	"""
+	fileLength: Long!
+	"""
+	How many bytes the file lacks to reach the declared end.
+	"""
+	missingBytes: Long!
+}
+
+"""
 Byte range read during structural diagnostics.
 """
 type MediaDiagnosticCoveragePayload {
@@ -18336,6 +19319,44 @@ type MediaDolbyVisionPayload {
 }
 
 """
+The container structure behind a declared extent.
+"""
+enum MediaExtentStructureValue {
+	"""
+	A Matroska or WebM Segment with a known size.
+	"""
+	MATROSKA_SEGMENT
+	"""
+	A Matroska SeekHead entry for Cues, Tags, Attachments or Chapters.
+	"""
+	MATROSKA_SEEK_ENTRY
+	"""
+	An MP4 or QuickTime top-level box, most often `mdat`.
+	"""
+	MP4_TOP_LEVEL_BOX
+	"""
+	An MP4 or QuickTime track's sample table.
+	"""
+	MP4_SAMPLE_TABLE
+	"""
+	The size in an AVI file's RIFF header.
+	"""
+	RIFF_SIZE
+	"""
+	An AVI `movi` list.
+	"""
+	AVI_MOVI
+	"""
+	An AVI `idx1` index.
+	"""
+	AVI_INDEX
+	"""
+	Not recorded, or a structure this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 Media facet used to distinguish movie, series, and anime catalog records.
 """
 enum MediaFacetValue {
@@ -18351,6 +19372,103 @@ enum MediaFacetValue {
 	Anime content.
 	"""
 	ANIME
+}
+
+"""
+How a media file came to be produced from another file.
+"""
+enum MediaFileSourceKindValue {
+	"""
+	An encode Scryer ran from a transcode profile.
+	"""
+	TRANSCODE
+	"""
+	A file a library scan found replaced in place by an encode Scryer did not run.
+	"""
+	EXTERNAL_ENCODE
+}
+
+"""
+The file a media file was produced from, as its row held it when the encode
+was recorded. The upgrade ladder judges the encode by these facts.
+"""
+type MediaFileSourcePayload {
+	"""
+	How the file was produced from this source.
+	"""
+	kind: MediaFileSourceKindValue!
+	"""
+	Where the source file lived.
+	"""
+	filePath: String!
+	"""
+	Source file size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Human-readable quality label of the source, or null when unknown.
+	"""
+	qualityLabel: String
+	"""
+	Parsed resolution label of the source, or null when unavailable.
+	"""
+	resolution: String
+	"""
+	Parsed scene or release name of the source, or null when unavailable.
+	"""
+	sceneName: String
+	"""
+	Parsed release group of the source, or null when unavailable.
+	"""
+	releaseGroup: String
+	"""
+	Parsed source type, such as a disc or web source, or null when unavailable.
+	"""
+	sourceType: String
+	"""
+	Parsed video codec label of the source, or null when unavailable.
+	"""
+	videoCodecParsed: String
+	"""
+	Parsed audio codec label of the source, or null when unavailable.
+	"""
+	audioCodecParsed: String
+	"""
+	Parsed edition label of the source, or null when unavailable.
+	"""
+	edition: String
+	"""
+	Release title that was grabbed for the source, or null when not recorded.
+	"""
+	grabbedReleaseTitle: String
+	"""
+	Indexer or provider that supplied the source's release, or null when unknown.
+	"""
+	indexerSource: String
+	"""
+	Release identity hash of the source, or null when unavailable.
+	"""
+	releaseHash: String
+	"""
+	Acquisition score of the source, or null when not scored.
+	"""
+	acquisitionScore: Int
+	"""
+	Video codec the source's analysis reported, or null when it had no analysis.
+	"""
+	videoCodec: String
+	"""
+	Source video width in pixels, or null when it had no analysis.
+	"""
+	videoWidth: Int
+	"""
+	Source video height in pixels, or null when it had no analysis.
+	"""
+	videoHeight: Int
+	"""
+	Source duration in seconds, or null when it had no analysis.
+	"""
+	durationSeconds: Int
 }
 
 """
@@ -18708,6 +19826,11 @@ type MediaProbeWarningPayload {
 	Byte offset from the start of the inspected source.
 	"""
 	offset: Long
+	"""
+	For a `container_truncated` warning, the structure that declares the
+	file reaches further than it does; null for any other warning.
+	"""
+	declaredExtent: MediaDeclaredExtentPayload
 }
 
 """
@@ -19648,6 +20771,15 @@ type MediaServerConnectionPayload {
 	Whether Emby Connect is enabled.
 	"""
 	embyConnectEnabled: Boolean!
+	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
+	Whether the server answered as Silo at that address when the
+	connection was last saved or tested.
+	"""
+	siloDetected: Boolean!
 	"""
 	Configured external-to-local path mappings.
 	"""
@@ -20810,9 +21942,55 @@ enum MonitorTypeValue {
 	"""
 	ALL_SEASON_PILOTS
 	"""
+	Monitor every episode of season 1 only.
+	"""
+	FIRST_SEASON
+	"""
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE
+}
+
+"""
+Move a file to another of its title's quality profiles.
+"""
+input MoveMediaFileToQualityProfileInput {
+	"""
+	File to move.
+	"""
+	mediaFileId: ID!
+	"""
+	Key of the quality profile to move it to; empty for the main one.
+	"""
+	qualityProfileKey: String!
+}
+
+"""
+A file moved to another of its title's quality profiles.
+"""
+type MoveMediaFileToQualityProfilePayload {
+	"""
+	The file as stored now: its quality profile, role and path.
+	"""
+	file: TitleMediaFilePayload!
+	"""
+	Where the file was before the move.
+	"""
+	previousPath: String!
+	"""
+	Key of the quality profile the file left; empty for the main one.
+	"""
+	previousQualityProfileKey: String!
+	"""
+	Whether the file is a primary file under its new quality profile. It
+	arrives as an additional file where that profile already has one.
+	"""
+	arrivedAsPrimary: Boolean!
+	"""
+	Whether the file was a primary file under the quality profile it left,
+	which then wants a file again.
+	"""
+	leftPrimary: Boolean!
 }
 
 """
@@ -21246,6 +22424,15 @@ type MutationRoot {
 		input: IgnoreTrackedDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
+	Run a tracked download's automatic import now instead of waiting out its retry backoff.
+	"""
+	retryTrackedDownloadImport(
+		"""
+		Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs.
+		"""
+		input: RetryTrackedDownloadImportInput!
+	): DownloadQueueActionPayload!
+	"""
 	Mark a tracked download failed and optionally suppress automatic reacquisition.
 	"""
 	markTrackedDownloadFailed(
@@ -21303,6 +22490,37 @@ type MutationRoot {
 		Scheduled script to run; required with `CUSTOM_JOB` and rejected with any other key.
 		"""
 		customJobId: ID
+	): JobRunPayload!
+	"""
+	Ask an active run to stop. The run moves to `CANCELLING` and ends when its
+	work reaches a safe point. Allowed for the run's owner and for users who
+	manage system settings.
+	"""
+	cancelJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Pause an active run whose controls say it can be paused. Allowed for the
+	run's owner and for users who manage system settings.
+	"""
+	pauseJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Resume a paused run. Allowed for the run's owner and for users who manage
+	system settings.
+	"""
+	resumeJobRun(
+		"""
+		Id of the paused run.
+		"""
+		id: ID!
 	): JobRunPayload!
 	"""
 	Create an indexer configuration with provider, routing, and search defaults.
@@ -21551,7 +22769,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -21591,6 +22809,42 @@ type MutationRoot {
 		"""
 		breakpoint: UiDashboardBreakpoint
 	): UiSettingsPayload!
+	"""
+	Saves a named filter for the authenticated user.
+	"""
+	createMySavedFilter(
+		"""
+		Filter to save.
+		"""
+		input: CreateSavedFilterInput!
+	): SavedFilterPayload!
+	"""
+	Renames one of the authenticated user's saved filters or replaces its conditions or view.
+	"""
+	updateMySavedFilter(
+		"""
+		Changes to apply; omitted fields keep their saved values.
+		"""
+		input: UpdateSavedFilterInput!
+	): SavedFilterPayload!
+	"""
+	Deletes one of the authenticated user's saved filters.
+	"""
+	deleteMySavedFilter(
+		"""
+		Identifier of the saved filter.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
+	"""
+	setMyDefaultSavedFilter(
+		"""
+		Scope and saved filter; a null id clears the default.
+		"""
+		input: SetDefaultSavedFilterInput!
+	): [SavedFilterPayload!]!
 	"""
 	Saves subtitle preferences after checking the catalog-settings permission.
 	"""
@@ -22528,7 +23782,8 @@ type MutationRoot {
 		input: RehydrateAllMetadataInput!
 	): RehydrateAllMetadataPayload!
 	"""
-	Submit a bad-media report for one existing media file.
+	Submit a bad-media report for one existing media file. A title
+	manager's report is applied at once and never waits for review.
 	"""
 	submitMediaIssue(
 		"""
@@ -22959,7 +24214,11 @@ type MutationRoot {
 		"""
 		Current pack revision required for this mutation.
 		"""
-		expectedRevision: Long!
+		expectedRevision: Long!,
+		"""
+		Tag filter for each template whose filter changes; templates left out keep theirs.
+		"""
+		tagFilters: [TrackedRulePackTagFilterInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -23889,6 +25148,299 @@ type MutationRoot {
 		expectedRevision: Long!
 	): IndexerClientPayload!
 	"""
+	Create a transcode profile.
+	"""
+	createTranscodeProfile(
+		"""
+		The profile to create.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
+	"""
+	Replace a transcode profile's name and settings.
+	"""
+	updateTranscodeProfile(
+		"""
+		The profile to replace.
+		"""
+		id: ID!,
+		"""
+		Its new name and settings.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
+	"""
+	Save the transcoding pause switch and schedule.
+	"""
+	updateTranscodeSettings(
+		"""
+		The pause switch and the full list of windows to save.
+		"""
+		input: UpdateTranscodeSettingsInput!
+	): TranscodeSettingsPayload!
+	"""
+	Delete a transcode profile no quality profile names.
+	"""
+	deleteTranscodeProfile(
+		"""
+		The profile to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Set the transcode profile a quality profile names and whether its
+	original is kept, or clear it by leaving out the transcode profile.
+	Keep or delete has no default: naming a transcode profile without
+	`original` is refused with `TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN`.
+	"""
+	setQualityProfileTranscoding(
+		"""
+		The quality profile whose choice is set.
+		"""
+		qualityProfileId: ID!,
+		"""
+		Omit to clear the quality profile's choice.
+		"""
+		transcodeProfileId: ID,
+		"""
+		Required with a transcode profile; there is no default.
+		"""
+		original: TranscodeOriginalValue
+	): QualityProfileTranscodingPayload
+	"""
+	Register a transcode worker and issue its single-use enrolment token.
+	"""
+	registerTranscodeWorker(
+		"""
+		The worker's name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): RegisterTranscodeWorkerPayload!
+	"""
+	Rename a transcode worker.
+	"""
+	renameTranscodeWorker(
+		"""
+		The worker to rename.
+		"""
+		id: ID!,
+		"""
+		The new name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): TranscodeWorker!
+	"""
+	Revoke a transcode worker: its enrolment token stops working and its
+	live connections end. The record is kept until it is removed.
+	"""
+	revokeTranscodeWorker(
+		"""
+		The worker to revoke.
+		"""
+		id: ID!
+	): TranscodeWorker!
+	"""
+	Release a job a transcode worker parked: it no longer counts against
+	the worker, and the worker may take it again. A connected worker is
+	told now, one that is not when it next connects.
+	"""
+	releaseTranscodeWorkerParkedJob(
+		"""
+		The worker holding the job.
+		"""
+		workerId: ID!,
+		"""
+		The parked job to release.
+		"""
+		jobId: String!
+	): TranscodeWorker!
+	"""
+	Remove a transcode worker's record. Its live connections end first.
+	"""
+	removeTranscodeWorker(
+		"""
+		The worker to remove.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Queue a media file to be encoded with a transcode profile. A file
+	holds at most one job that has not ended.
+	"""
+	queueTranscodeJob(
+		"""
+		The media file to encode.
+		"""
+		mediaFileId: ID!,
+		"""
+		The transcode profile to encode it with.
+		"""
+		profileId: ID!
+	): TranscodeJob!
+	"""
+	Cancel a transcode job. A queued job leaves the queue; a running one
+	is stopped on its worker. The source file is never touched.
+	"""
+	cancelTranscodeJob(
+		"""
+		The job to cancel.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	Pause a transcode job, for the user who queued it or a system
+	settings manager. A started job is paused through its job run.
+	Returns true once the job is paused.
+	"""
+	pauseTranscodeJob(
+		"""
+		The job to pause.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Put a paused transcode job back in the queue, for the user who
+	queued it or a system settings manager. Returns true once the job is
+	no longer paused.
+	"""
+	resumeTranscodeJob(
+		"""
+		The job to resume.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Replace all of a transcode executor's storage mappings; an empty list
+	removes them. At most 64, each path absolute and at most 4096
+	characters, and no Scryer prefix twice.
+	"""
+	setTranscodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,
+		"""
+		The mappings, in the order to keep them.
+		"""
+		mappings: [TranscodeStorageMappingInput!]!
+	): [TranscodeStorageMapping!]!
+	"""
+	Set the CPU threads a transcode executor gives a pass's software
+	work. Passes started afterwards carry it; a worker that does not read
+	the setting runs its passes without it.
+	"""
+	setTranscodeExecutorThreads(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!,
+		"""
+		The threads to give it.
+		"""
+		threads: TranscodeExecutorThreadsInput!
+	): TranscodeExecutorThreads!
+	"""
+	Install Scryer's ffmpeg: download the default release of the
+	scryer-ffmpeg fork from its GitHub releases, verify its signature and
+	digests, and keep the binary in Scryer's managed folder. It runs in
+	the background; `progress` and `lastFailure` follow it. Refused when
+	one is installed, one is running, or no build is made for this
+	platform.
+	"""
+	installTranscodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	Look the newest release of Scryer's ffmpeg up now; an answer under a
+	minute old is reused.
+	"""
+	checkTranscodeManagedFfmpegUpdate: TranscodeManagedFfmpeg!
+	"""
+	Update Scryer's ffmpeg to `updateVersion`. It runs in the background;
+	the installed binary stays in use until the new one is verified and
+	in place, and stays installed if the update fails.
+	"""
+	updateTranscodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	Turn auto-update of Scryer's ffmpeg on or off. While on, Scryer looks
+	the newest release up every few hours and installs it when it is
+	newer.
+	"""
+	setTranscodeManagedFfmpegAutoUpdate(
+		"""
+		Whether newer releases are installed without being asked.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedFfmpeg!
+	"""
+	Register an SSH transcode host.
+	"""
+	createTranscodeSshHost(
+		"""
+		The new host's settings.
+		"""
+		input: TranscodeSshHostSettingsInput!
+	): TranscodeSshHost!
+	"""
+	Replace an SSH transcode host's settings.
+	"""
+	updateTranscodeSshHost(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,
+		"""
+		The host's new settings, replacing the old ones.
+		"""
+		input: TranscodeSshHostSettingsInput!
+	): TranscodeSshHost!
+	"""
+	Turn an SSH transcode host on or off. Turning one on needs its proxy on.
+	"""
+	setTranscodeSshHostEnabled(
+		"""
+		The SSH host to change.
+		"""
+		id: ID!,
+		"""
+		Whether jobs may run on the host.
+		"""
+		enabled: Boolean!
+	): TranscodeSshHost!
+	"""
+	Probe an SSH transcode host now: connect through its proxy, run
+	`ffmpeg -version` and its listings, check that the scratch folder
+	takes a file (an empty file the probe creates and removes), then make
+	the check the dispatcher makes before it gives the host a job: the
+	scratch free space against the floor. `ready` and `readyReason` give
+	the verdict. It also tries a port forward on the host's loopback and
+	keeps what it found as the host's `sourceForward`; a host that cannot
+	open one is still ready, for jobs whose source is mapped there. The
+	result is kept as the host's `lastProbe` whatever it found; only an
+	unknown host or an unusable proxy configuration is refused.
+	"""
+	probeTranscodeSshHost(
+		"""
+		The SSH host to probe.
+		"""
+		id: ID!
+	): TranscodeSshHostProbe!
+	"""
+	Remove an SSH transcode host, its storage mappings and its last probe.
+	"""
+	removeTranscodeSshHost(
+		"""
+		The SSH host to remove.
+		"""
+		id: ID!
+	): Boolean!
+	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
 	startListAccountLink(
@@ -24110,6 +25662,253 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Turn poster and episode overlays on or off for a library and choose
+	its template. Enabling starts a render pass; disabling serves
+	originals at once.
+	"""
+	setOverlayLibrary(
+		"""
+		The library, whether overlays are on, and its template.
+		"""
+		input: SetOverlayLibraryInput!
+	): Boolean!
+	"""
+	Change the safety-net reconcile interval, whether lifecycle deletion
+	dates show on posters, and the template or built-in style drawn as
+	the countdown.
+	"""
+	updateOverlaySettings(
+		"""
+		The complete new settings.
+		"""
+		input: UpdateOverlaySettingsInput!
+	): OverlaySettings!
+	"""
+	Turn poster push on or off for one Plex, Jellyfin or Emby connection.
+	Turning it on starts a pass; turning it off puts back the server's
+	own posters on a later pass. Requires catalog settings management.
+	"""
+	setPosterPushConnection(
+		"""
+		The media-server connection.
+		"""
+		connectionId: ID!,
+		"""
+		Whether rendered posters are pushed to it.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Create a poster or episode template, or replace one when `id` is
+	given. Posters or episode images drawn with it are drawn again.
+	"""
+	saveOverlayTemplate(
+		"""
+		The template to create or replace.
+		"""
+		input: SaveOverlayTemplateInput!
+	): OverlayTemplate!
+	"""
+	Delete a template. Libraries using it fall back to the built-in
+	poster or episode template.
+	"""
+	deleteOverlayTemplate(
+		"""
+		The template to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Start a pass over every enabled library. Posters whose inputs are
+	unchanged are skipped.
+	"""
+	rebuildOverlays: Boolean!
+	"""
+	Disable overlays in every library and serve every original poster
+	again. Returns how many posters were reverted.
+	"""
+	revertAllOverlays: Int!
+	"""
+	Mirror a public list into Plex as a collection named after it, or
+	stop. Stopping takes the list's items back out of the collection.
+	Requires list management permission.
+	"""
+	setPlexCollectionList(
+		"""
+		The public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Whether the list is mirrored into Plex.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Move a mirrored list one place up or down inside its provider's block
+	of Plex sort numbers. Requires list management permission.
+	"""
+	movePlexCollectionList(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Up towards the provider's first number, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Move a provider's whole block of collections one block up or down,
+	trading places with the provider there. Requires list management
+	permission.
+	"""
+	movePlexCollectionProvider(
+		"""
+		The list provider, such as `imdb`.
+		"""
+		provider: String!,
+		"""
+		Up towards `!1000_`, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Choose a mirrored list's collection poster, then sync it to Plex.
+	Requires list management permission.
+	"""
+	setPlexCollectionPoster(
+		"""
+		The poster design.
+		"""
+		input: PlexCollectionPosterInput!
+	): Boolean!
+	"""
+	Upload a PNG, JPEG or WebP image (at most
+	`overlayLimits.collectionLogoMaxBytes`) as a mirrored list's
+	collection poster logo, replacing any earlier one, then sync. Choose
+	it with `logoSource: "custom"`. Requires list management permission.
+	"""
+	uploadPlexCollectionLogo(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		The image, base64-encoded.
+		"""
+		imageBase64: String!
+	): Boolean!
+	"""
+	Sync every mirrored list into its Plex collection now. Requires list
+	management permission.
+	"""
+	syncPlexCollections: Boolean!
+	"""
+	Add a quality profile to every title of a library, or change an added
+	one, and return the library's added quality profiles.
+	"""
+	setLibraryAddedQualityProfile(
+		"""
+		Library, optional key of the profile to change, and the quality profile.
+		"""
+		input: SetLibraryAddedQualityProfileInput!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Remove an added quality profile from a library and return the
+	library's remaining added quality profiles. Its files stay on disk and
+	in the catalog; titles stop searching and importing for it.
+	"""
+	removeLibraryAddedQualityProfile(
+		"""
+		Library the quality profile was added to.
+		"""
+		libraryId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Set a title's own choice for one of its added quality profiles: switch
+	it off or on, or fill it with another quality profile. Returns the
+	title's quality profiles.
+	"""
+	setTitleQualityProfileChoice(
+		"""
+		Title, key of the added quality profile, and the choice.
+		"""
+		input: SetTitleQualityProfileChoiceInput!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Switch an added quality profile on or off for many titles in one
+	request. Titles whose library does not add the quality profile, or
+	that a single title's change would refuse, are left alone and counted
+	by reason. Switching off keeps the files; titles stop searching and
+	importing for that profile.
+	"""
+	setTitlesAddedQualityProfileEnabled(
+		"""
+		Titles, the added quality profile, and whether it is on.
+		"""
+		input: SetTitlesAddedQualityProfileEnabledInput!
+	): BulkQualityProfileSwitchPayload!
+	"""
+	Drop a title's own choice for an added quality profile, so the
+	library's stands again. Returns the title's quality profiles.
+	"""
+	clearTitleQualityProfileChoice(
+		"""
+		Title the choice applies to.
+		"""
+		titleId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Move a file to another of its title's quality profiles. The file is
+	renamed for that profile when the naming template asks for it; nothing
+	is deleted.
+	"""
+	moveMediaFileToQualityProfile(
+		"""
+		File and the key of the quality profile to move it to.
+		"""
+		input: MoveMediaFileToQualityProfileInput!
+	): MoveMediaFileToQualityProfilePayload!
+	"""
+	Add a toast that left the screen to the signed-in user's history. The newest 100 are kept until the server restarts.
+	"""
+	recordToast(
+		"""
+		The toast to record.
+		"""
+		input: RecordToastInput!
+	): ToastHistory!
+	"""
+	Mark the named entries of the signed-in user's toast history as seen.
+	"""
+	markToastsSeen(
+		"""
+		Keys of the entries the user has seen; keys no longer listed are ignored.
+		"""
+		keys: [String!]!
+	): ToastHistory!
+	"""
+	Remove one entry from the signed-in user's toast history.
+	"""
+	removeToast(
+		"""
+		Key of the entry to remove.
+		"""
+		key: String!
+	): ToastHistory!
+	"""
+	Remove every entry from the signed-in user's toast history.
+	"""
+	clearToastHistory: ToastHistory!
 }
 
 """
@@ -24396,6 +26195,422 @@ type OrphanScopePayload {
 	Always true when this marker is emitted.
 	"""
 	orphaned: Boolean!
+}
+
+"""
+Progress across overlay-enabled libraries.
+"""
+type OverlayCounts {
+	"""
+	Titles in libraries with overlays enabled.
+	"""
+	enabledTitles: Int!
+	"""
+	Of those, titles with a rendered poster.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose last render failed.
+	"""
+	failed: Int!
+	"""
+	Of those, titles with no poster artwork to draw on yet.
+	"""
+	noArtwork: Int!
+}
+
+"""
+The disk space overlays are estimated to take in one library, shown
+before poster or episode overlays are switched on.
+"""
+type OverlayDiskEstimate {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Poster overlays, one per title.
+	"""
+	posters: OverlayDiskUsage!
+	"""
+	Episode overlays, one per episode with a file. Null for a library
+	that does not take episode overlays.
+	"""
+	episodes: OverlayDiskUsage
+}
+
+"""
+Items overlays are kept for in one library and the disk space they are
+estimated to take.
+"""
+type OverlayDiskUsage {
+	"""
+	Titles for posters; episodes with a file for episode overlays.
+	"""
+	items: Long!
+	"""
+	The estimated disk space in bytes: a fixed average per item built
+	into Scryer, times `items`. Nothing on the instance is measured.
+	"""
+	bytes: Long!
+}
+
+"""
+Episode master progress in one library with episode overlays on: the
+copies of upstream episode stills Scryer keeps to draw episode overlays
+from.
+"""
+type OverlayEpisodeMasters {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Episodes with a file.
+	"""
+	withFile: Long!
+	"""
+	Of those, episodes whose still is kept.
+	"""
+	ready: Long!
+	"""
+	Of those, episodes whose last still fetch failed.
+	"""
+	failed: Long!
+	"""
+	Of those, episodes with an upstream still not fetched yet.
+	"""
+	pending: Long!
+	"""
+	The reason code most failed fetches carry, or null when none failed.
+	"""
+	topFailureReason: String
+}
+
+"""
+Whether a library's posters carry overlays, and with which template.
+"""
+type OverlayLibrary {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	The library's display name.
+	"""
+	libraryName: String!
+	"""
+	The library's media facet: `movie`, `series` or `anime`.
+	"""
+	facet: String!
+	"""
+	Whether posters in this library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Whether every episode with a file carries an overlay of its own.
+	"""
+	episodesEnabled: Boolean!
+	"""
+	Whether the library can switch episode overlays on: true for series
+	and anime libraries.
+	"""
+	episodesOffered: Boolean!
+	"""
+	Null when the library uses the built-in template.
+	"""
+	templateId: ID
+	"""
+	The episode template drawn on the library's episode images; null
+	when it uses the built-in one.
+	"""
+	episodeTemplateId: ID
+}
+
+"""
+Limits the server enforces on overlay input, so a client can bound its
+fields to the same values. Constants: reading them reads nothing else.
+"""
+type OverlayLimits {
+	"""
+	The most characters a collection poster label may have.
+	"""
+	collectionPosterTextMaxChars: Int!
+	"""
+	The most bytes an uploaded collection poster logo may have.
+	"""
+	collectionLogoMaxBytes: Int!
+}
+
+"""
+Everything the overlay settings page shows.
+"""
+type OverlayOverview {
+	"""
+	Render settings shared by every library.
+	"""
+	settings: OverlaySettings!
+	"""
+	Overlay enablement and template for every library.
+	"""
+	libraries: [OverlayLibrary!]!
+	"""
+	Custom templates, by name.
+	"""
+	templates: [OverlayTemplate!]!
+	"""
+	Render progress across enabled libraries.
+	"""
+	counts: OverlayCounts!
+	"""
+	The built-in template, a working example of the format.
+	"""
+	builtinTemplate: String!
+	"""
+	The built-in episode template, drawn on the episode images of a
+	library that chooses none.
+	"""
+	builtinEpisodeTemplate: String!
+	"""
+	Every built-in "leaving in N days" countdown style, the default
+	first.
+	"""
+	countdownStyles: [PosterCountdownStyleOption!]!
+	"""
+	Highest `data-scryer-version` this server accepts.
+	"""
+	templateSpecVersion: Int!
+	"""
+	Every field a template may reference.
+	"""
+	templateFields: [String!]!
+	"""
+	Values the template preview can be set to.
+	"""
+	sampleOptions: OverlaySampleOptions!
+	"""
+	The library-wide pass in progress or queued.
+	"""
+	pass: OverlayPass!
+}
+
+"""
+A library-wide overlay pass, such as a requested rebuild.
+"""
+type OverlayPass {
+	"""
+	A pass was requested and has not started yet.
+	"""
+	queued: Boolean!
+	"""
+	A pass is running now.
+	"""
+	running: Boolean!
+	"""
+	Titles the running pass covers.
+	"""
+	total: Int!
+	"""
+	Of those, titles checked so far.
+	"""
+	processed: Int!
+	"""
+	Of those, titles re-rendered so far; unchanged titles are skipped.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose render failed.
+	"""
+	failed: Int!
+}
+
+"""
+One value of a badge field: the token conditions match and the label
+placeholders show.
+"""
+type OverlaySampleOption {
+	"""
+	The value conditions such as `data-scryer-if="hdr=dv"` match.
+	"""
+	token: String!
+	"""
+	The text the matching `_label` placeholder shows.
+	"""
+	label: String!
+}
+
+"""
+Every value each badge field can take, best first.
+"""
+type OverlaySampleOptions {
+	"""
+	Values of `resolution` and `resolution_label`.
+	"""
+	resolutions: [OverlaySampleOption!]!
+	"""
+	Values of `hdr` and `hdr_label`.
+	"""
+	hdr: [OverlaySampleOption!]!
+	"""
+	Values of `audio_codec` and `audio_label`.
+	"""
+	audio: [OverlaySampleOption!]!
+	"""
+	Common values of `audio_channels`.
+	"""
+	audioChannels: [String!]!
+	"""
+	Values of `series_status` and `series_status_label`.
+	"""
+	seriesStatus: [OverlaySampleOption!]!
+	"""
+	Values of `video_codec` and `video_codec_label`.
+	"""
+	videoCodec: [OverlaySampleOption!]!
+	"""
+	Values of `source` and `source_label`.
+	"""
+	source: [OverlaySampleOption!]!
+}
+
+"""
+Render settings shared by every library.
+"""
+type OverlaySettings {
+	"""
+	Seconds between safety-net passes that pick up missed changes and new
+	upstream artwork.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Titles, seasons and episodes a lifecycle rule is about to delete show
+	a "leaving in N days" badge, in Scryer and on media servers with
+	poster push on, whether or not a library has overlays turned on.
+	"""
+	showDeletionDates: Boolean!
+	"""
+	The custom template drawn as the "leaving in N days" countdown, on
+	posters in Scryer and on the ones pushed to media servers. Null draws
+	`countdownStyle`.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	"""
+	countdownStyle: PosterCountdownStyle!
+}
+
+"""
+A custom overlay template: an SVG document with `{{field}}` placeholders
+and `data-scryer-*` conditions, checked by `validateOverlayTemplate`.
+"""
+type OverlayTemplate {
+	"""
+	The template's identifier.
+	"""
+	id: ID!
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG.
+	"""
+	svg: String!
+	"""
+	blake3 of the SVG; posters rebuild when it changes.
+	"""
+	contentHash: String!
+	"""
+	What the template is drawn on; fixed when it is created.
+	"""
+	shape: OverlayTemplateShape!
+	"""
+	When the template was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the template was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A rendered template preview, or why it could not be rendered.
+"""
+type OverlayTemplatePreview {
+	"""
+	`data:image/webp;base64,...`, the template drawn on a poster; or,
+	when `backgroundUrl` is set, the template alone on a transparent
+	background. Null when the template or sample
+	was rejected.
+	"""
+	image: String
+	"""
+	The title poster to show under `image`, at the same size, when the
+	library has no stored original to draw on. Null when `image` is the
+	whole preview. For an episode template drawn as a layer, a
+	`data:image/webp;base64,...` of the episode's still, null when the
+	request said the browser already shows it.
+	"""
+	backgroundUrl: String
+	"""
+	True when drawn on a poster from the library rather than a neutral
+	placeholder. For an episode template, true when `image` is the
+	template alone over an episode still.
+	"""
+	libraryPoster: Boolean!
+	"""
+	The title whose poster the preview is drawn on; pass it back as
+	`posterTitleId` to keep the same poster while editing.
+	"""
+	posterTitleId: ID
+	"""
+	That title's name.
+	"""
+	posterTitleName: String
+	"""
+	Why the template or sample was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+	null on success.
+	"""
+	errorReason: String
+}
+
+"""
+What a template is drawn on.
+"""
+enum OverlayTemplateShape {
+	"""
+	A portrait title poster, on a 1000x1500 canvas.
+	"""
+	POSTER
+	"""
+	A landscape episode image, on a 1280x720 canvas.
+	"""
+	EPISODE
+}
+
+"""
+Result of checking a template without saving it.
+"""
+type OverlayTemplateValidation {
+	"""
+	Whether the template can be saved.
+	"""
+	valid: Boolean!
+	"""
+	Why the template was rejected; null when valid.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+	null when valid.
+	"""
+	errorReason: String
 }
 
 """
@@ -25155,6 +27370,11 @@ type PendingReleasePayload {
 	"""
 	status: PendingReleaseStatusValue!
 	"""
+	The title's quality profile the release is held for: that of the
+	wanted scope it waits on.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Title associated with this pending release, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -25246,6 +27466,126 @@ type PendingReleasesPayload {
 	Number of matching pending releases across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A public list and its Plex collection, which carries the list's name.
+"""
+type PlexCollectionList {
+	"""
+	The list subscription.
+	"""
+	subscriptionId: ID!
+	"""
+	The list's name, used as the collection's name in Plex.
+	"""
+	name: String!
+	"""
+	Whether the list is mirrored into Plex.
+	"""
+	enabled: Boolean!
+	"""
+	Titles on the list that are in the library.
+	"""
+	titles: Int!
+	"""
+	Plex items currently in the collection.
+	"""
+	pushedItems: Int!
+	"""
+	Plex items whose last collection change failed.
+	"""
+	failedItems: Int!
+	"""
+	One of those failures, if any.
+	"""
+	lastError: String
+	"""
+	The list's provider, whose block of sort numbers it sits in.
+	"""
+	provider: String!
+	"""
+	The provider's block: 1 sorts as `!1000_`, 9 as `!9000_`.
+	"""
+	slot: Int
+	"""
+	Place inside the provider's block, from 0, while mirrored.
+	"""
+	position: Int
+	"""
+	The sort title Plex sorts the collection by, while mirrored.
+	"""
+	sortTitle: String
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	posterEnabled: Boolean!
+	"""
+	The poster's colour as `#rrggbb`: the chosen one, else the provider's.
+	"""
+	posterBackground: String!
+	"""
+	The poster's shortened label; null shows the list's name.
+	"""
+	posterText: String
+	"""
+	Whether Scryer has a logo for the provider.
+	"""
+	posterLogoAvailable: Boolean!
+	"""
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
+	"""
+	posterLogoSource: String!
+	"""
+	Whether an image has been uploaded for the list.
+	"""
+	posterCustomLogo: Boolean!
+}
+
+"""
+A collection poster design. `enabled` is ignored by the preview.
+"""
+input PlexCollectionPosterInput {
+	"""
+	The mirrored public list.
+	"""
+	subscriptionId: ID!
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	enabled: Boolean!
+	"""
+	`#rrggbb`; null or empty uses the provider's colour.
+	"""
+	background: String
+	"""
+	A shorter label; null or empty shows the list's name.
+	"""
+	text: String
+	"""
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
+	"""
+	logoSource: String!
+}
+
+"""
+A collection poster drawn for the editor.
+"""
+type PlexCollectionPosterPreview {
+	"""
+	`data:image/webp;base64,...`; null when the design was rejected.
+	"""
+	image: String
+	"""
+	Why the design was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, when it has one.
+	"""
+	errorReason: String
 }
 
 """
@@ -25893,6 +28233,140 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+A built-in "leaving in N days" countdown.
+"""
+enum PosterCountdownStyle {
+	"""
+	A ribbon across the top-right corner. The default.
+	"""
+	CORNER_RIBBON
+	"""
+	A ribbon across the top-left corner.
+	"""
+	CORNER_RIBBON_LEFT
+	"""
+	A flag flush to the right edge, below the top badges.
+	"""
+	FLAG
+	"""
+	A bookmark hanging from the top edge, on the right.
+	"""
+	BOOKMARK
+	"""
+	A rounded badge, top right, below the top badges.
+	"""
+	BADGE
+}
+
+"""
+A built-in countdown style and its SVG.
+"""
+type PosterCountdownStyleOption {
+	"""
+	The style.
+	"""
+	style: PosterCountdownStyle!
+	"""
+	Its SVG, a starting point for a countdown template of one's own.
+	"""
+	svg: String!
+}
+
+"""
+Countdown badge totals of one kind on one media-server connection.
+"""
+type PosterItemBadgeCounts {
+	"""
+	Season posters or episode title cards.
+	"""
+	kind: PosterItemKind!
+	"""
+	Items showing artwork Scryer uploaded: a countdown badge, an episode overlay, or both.
+	"""
+	badged: Int!
+	"""
+	Items the server takes no image for, such as Silo episodes.
+	"""
+	unsupported: Int!
+	"""
+	Items with no image to draw on, or one too large to put back.
+	"""
+	skipped: Int!
+	"""
+	Items whose image was changed on the server and left alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last badge or restore failed.
+	"""
+	failed: Int!
+}
+
+"""
+The kind of media-server image a countdown badge is drawn on.
+"""
+enum PosterItemKind {
+	"""
+	A season poster.
+	"""
+	SEASON
+	"""
+	An episode title card.
+	"""
+	EPISODE
+}
+
+"""
+A media-server connection rendered posters can be pushed to.
+"""
+type PosterPushTarget {
+	"""
+	The media-server connection.
+	"""
+	connectionId: ID!
+	"""
+	The connection's display name.
+	"""
+	displayName: String!
+	"""
+	The connection's server type.
+	"""
+	provider: MediaServerProviderValue!
+	"""
+	A Jellyfin connection detected as Silo; posters go through Silo's own
+	API.
+	"""
+	silo: Boolean!
+	"""
+	Whether rendered posters are pushed to this connection.
+	"""
+	enabled: Boolean!
+	"""
+	Whether Scryer can reach the connection now: it is enabled and holds
+	a credential, and a Plex connection has a server selected.
+	"""
+	available: Boolean!
+	"""
+	Items whose current overlay is their poster on the server.
+	"""
+	pushed: Int!
+	"""
+	Items whose poster was changed on the server after a push and left
+	alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last push or restore failed.
+	"""
+	failed: Int!
+	"""
+	Countdown badges on season posters and episode title cards, one
+	entry per kind that has any.
+	"""
+	itemBadges: [PosterItemBadgeCounts!]!
+}
+
+"""
 Backup filename to prepare for download.
 """
 input PrepareBackupDownloadInput {
@@ -25962,6 +28436,76 @@ input PreviewLifecycleRuleInput {
 	and is clamped to the preview cap.
 	"""
 	limit: Int
+}
+
+"""
+A draft template and the sample values to preview it with. Empty or
+absent values leave that field unset, as for a title without the data.
+"""
+input PreviewOverlayTemplateInput {
+	"""
+	The draft template SVG.
+	"""
+	svg: String!
+	"""
+	A resolution token from `sampleOptions.resolutions`.
+	"""
+	resolution: String
+	"""
+	An HDR token from `sampleOptions.hdr`.
+	"""
+	hdr: String
+	"""
+	An audio token from `sampleOptions.audio`.
+	"""
+	audio: String
+	"""
+	A layout from `sampleOptions.audioChannels`.
+	"""
+	audioChannels: String
+	"""
+	Free text, as an edition would appear on a release.
+	"""
+	edition: String
+	"""
+	A status token from `sampleOptions.seriesStatus`.
+	"""
+	seriesStatus: String
+	"""
+	A codec token from `sampleOptions.videoCodec`.
+	"""
+	videoCodec: String
+	"""
+	A source token from `sampleOptions.source`.
+	"""
+	source: String
+	"""
+	Days until a lifecycle rule deletes the title, from 0 (today) up to
+	9999. No countdown when null.
+	"""
+	lifecycleDaysLeft: Int
+	"""
+	Draw on a poster from this kind of library: `movie`, `series` or
+	`anime`. Any library when null.
+	"""
+	posterFacet: String
+	"""
+	Keep drawing on this title's poster (from a previous preview's
+	`posterTitleId`); a random one is picked when null. For an episode
+	template, the episode.
+	"""
+	posterTitleId: ID
+	"""
+	The template's shape; `POSTER` when omitted. An episode template is
+	drawn on an episode still from a series or anime library.
+	"""
+	shape: OverlayTemplateShape
+	"""
+	True when the browser already shows the still of the episode in
+	`posterTitleId` from an earlier preview, so only the template layer
+	is sent back.
+	"""
+	stillShown: Boolean
 }
 
 """
@@ -26428,6 +28972,36 @@ enum QualityDecisionGateValue {
 }
 
 """
+The quality profile a file, wanted item or decision belongs to.
+"""
+type QualityProfileAssignmentPayload {
+	"""
+	Opaque key of the quality profile on its title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and for a key the title no longer
+	has.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Whether the title has more than one quality profile, so the profile is
+	worth showing.
+	"""
+	titleHasMultipleQualityProfiles: Boolean!
+}
+
+"""
 Quality constraints and scoring rules for release selection.
 """
 input QualityProfileCriteriaInput {
@@ -26723,6 +29297,20 @@ type QualityProfilePayload {
 }
 
 """
+Where an added quality profile keeps its files.
+"""
+enum QualityProfilePlacementValue {
+	"""
+	In the title's own folder, beside the main quality profile's files.
+	"""
+	SAME_FOLDER
+	"""
+	Under a second root folder. Not available yet; adding one is refused.
+	"""
+	SECOND_ROOT
+}
+
+"""
 Quality profile selection for a content scope.
 """
 input QualityProfileSelectionInput {
@@ -26789,6 +29377,25 @@ type QualityProfileSettingsPayload {
 }
 
 """
+The transcode profile a quality profile names, and what is to happen to
+the original once a transcode of it is verified and placed.
+"""
+type QualityProfileTranscodingPayload {
+	"""
+	The quality profile.
+	"""
+	qualityProfileId: ID!
+	"""
+	The transcode profile it names.
+	"""
+	transcodeProfileId: ID!
+	"""
+	What is to happen to the original.
+	"""
+	original: TranscodeOriginalValue!
+}
+
+"""
 Read-only GraphQL query root for authenticated HTTP requests.
 """
 type QueryRoot {
@@ -26852,6 +29459,51 @@ type QueryRoot {
 		rootFolderIds: [ID!]
 	): TitleCatalogFilterOptionsPayload!
 	"""
+	Return the distinct stored values of one catalog value field in scope, for a filter picker, sorted and capped at 2000. Quality profiles are listed with their names by `titleCatalogQualityProfileOptions`; this field returns none for them.
+	"""
+	titleCatalogValueOptions(
+		"""
+		The value field to list.
+		"""
+		field: TitleCatalogValueFieldValue!,
+		"""
+		Restrict values to one media facet; omitted includes all facets visible to the caller.
+		"""
+		facet: MediaFacetValue,
+		"""
+		Restrict values to these library IDs; omitted or empty uses all libraries visible to the caller.
+		"""
+		libraryIds: [ID!],
+		"""
+		Restrict values to these root-folder IDs; omitted or empty uses all roots.
+		"""
+		rootFolderIds: [ID!]
+	): [String!]!
+	"""
+	List the quality profiles the titles in scope can resolve to (title choice, library, facet or global default), sorted by name, for the catalog quality profile filter. Needs only view access to a library.
+	"""
+	titleCatalogQualityProfileOptions(
+		"""
+		Restrict profiles to one media facet; omitted includes all facets visible to the caller.
+		"""
+		facet: MediaFacetValue,
+		"""
+		Restrict profiles to these library IDs; omitted or empty uses all libraries visible to the caller.
+		"""
+		libraryIds: [ID!]
+	): [TitleCatalogQualityProfileOptionPayload!]!
+	"""
+	The quality profiles a library adds to every title it holds, beside
+	each title's main quality profile. Requires permission to manage the
+	library.
+	"""
+	libraryAddedQualityProfiles(
+		"""
+		Library whose added quality profiles are listed.
+		"""
+		libraryId: ID!
+	): [LibraryQualityProfilePayload!]!
+	"""
 	List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
 	"""
 	libraries(
@@ -26865,7 +29517,7 @@ type QueryRoot {
 		permission: LibraryPermissionValue
 	): [LibraryPayload!]!
 	"""
-	List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size; refuses callers with no such library.
+	List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size and its size in each root folder; refuses callers with no such library.
 	"""
 	storageRoots: [StorageRootUsagePayload!]!
 	"""
@@ -27295,6 +29947,18 @@ type QueryRoot {
 		issueId: ID!
 	): MediaIssueRecyclePreviewPayload!
 	"""
+	Preview the delete a title manager confirms before marking one file
+	bad and deleting it themselves, as `mediaIssueRecyclePreview` does for
+	a report. Changes nothing; `submitMediaIssue` must send this
+	preview's fingerprint.
+	"""
+	mediaFileBadRecyclePreview(
+		"""
+		Library file whose recycle would be previewed.
+		"""
+		mediaFileId: ID!
+	): MediaIssueRecyclePreviewPayload!
+	"""
 	Preview deleting one external subtitle file without changing files.
 	"""
 	deleteExternalSubtitlePreview(
@@ -27314,8 +29978,9 @@ type QueryRoot {
 	): WantedItemPayload
 	"""
 	Search indexers for a title, series movie link, or episode and return at most 200 results.
-	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`;
-	run it with `startInteractiveReleaseSearch` instead.
+	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
+	and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
+	run either with `startInteractiveReleaseSearch` instead.
 	"""
 	searchReleases(
 		"""
@@ -27365,7 +30030,11 @@ type QueryRoot {
 		"""
 		Event, title, library, text, grouping, and pagination filters.
 		"""
-		filter: TitleHistoryFilterInput!
+		filter: TitleHistoryFilterInput!,
+		"""
+		Conditions on each event's title, the ones the catalog takes; null keeps every event. Any condition drops events with no catalog title.
+		"""
+		titleFilter: TitleCatalogFilterInput
 	): TitleHistoryPagePayload!
 	"""
 	List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -27394,6 +30063,31 @@ type QueryRoot {
 		status: MediaIssueStatusValue,
 		"""
 		Maximum entries to return; defaults to 100 and is clamped to 1 through 1000.
+		"""
+		limit: Int,
+		"""
+		Rows to skip in newest-first report order.
+		"""
+		offset: Int
+	): [MediaIssuePayload!]!
+	"""
+	List one page of bad-media reports from the selected libraries the viewer can manage.
+	"""
+	mediaIssueQueue(
+		"""
+		Selected library identities. Libraries the viewer cannot manage are omitted.
+		"""
+		libraryIds: [ID!]!,
+		"""
+		Optional review status filter.
+		"""
+		status: MediaIssueStatusValue,
+		"""
+		Only reports from this user, when supplied.
+		"""
+		reporterUserId: ID,
+		"""
+		Maximum entries to return; defaults to 25 and is clamped to 1 through 200.
 		"""
 		limit: Int,
 		"""
@@ -27568,6 +30262,11 @@ type QueryRoot {
 	"""
 	activeJobRuns: [JobRunPayload!]!
 	"""
+	The background services of this process and what each is doing. Empty
+	for callers without the system-settings permission.
+	"""
+	services: [ServiceStatusPayload!]!
+	"""
 	List recent runs for one job key, or for one scheduled script when the key is
 	`CUSTOM_JOB`; the limit defaults to 10 and is clamped to 1 through 500.
 	"""
@@ -27586,13 +30285,22 @@ type QueryRoot {
 		limit: Int
 	): [JobRunPayload!]!
 	"""
-	List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+	List recent job runs, newest first; the limit defaults to 50 and is
+	clamped to 1 through 500.
 	"""
 	recentJobRuns(
 		"""
 		Maximum runs to return; defaults to 50 and is clamped to 1 through 500.
 		"""
-		limit: Int
+		limit: Int,
+		"""
+		Which runs to keep; omitted keeps every run.
+		"""
+		filter: JobRunHistoryFilterInput,
+		"""
+		The last run of the previous page; omitted starts at the newest run.
+		"""
+		before: JobRunCursorInput
 	): [JobRunPayload!]!
 	"""
 	List the most recent run of each scheduled job; jobs that have never run are absent.
@@ -27625,6 +30333,19 @@ type QueryRoot {
 		"""
 		input: DiscoveryHomeFilterOptionsInput
 	): DiscoveryHomeFilterOptionsPayload!
+	"""
+	Return the distinct stored values of one discovery value field over the titles the caller's discovery shows, for a filter picker, sorted and capped at 2000.
+	"""
+	discoveryValueOptions(
+		"""
+		The value field to list.
+		"""
+		field: DiscoveryValueFieldValue!,
+		"""
+		Public, personalized and unresolved scope; omitted uses defaults.
+		"""
+		input: DiscoveryHomeFilterOptionsInput
+	): [String!]!
 	"""
 	List discovery items using optional filters, sorting, and pagination.
 	"""
@@ -27727,6 +30448,15 @@ type QueryRoot {
 	Return queued and active filesystem import operations. Idle worker capacity is never included.
 	"""
 	activeImportStreams: [ActiveImportStreamPayload!]!
+	"""
+	What removing one download from its client may do with its files.
+	"""
+	downloadRemovalOptions(
+		"""
+		Download client identity of the download being removed.
+		"""
+		input: DownloadRemovalOptionsInput!
+	): DownloadRemovalOptionsPayload!
 	"""
 	Deprecated download activity listing without pagination or queue readiness metadata.
 	"""
@@ -27838,6 +30568,15 @@ type QueryRoot {
 	Returns the current UI settings for the authenticated actor.
 	"""
 	myUiSettings: UiSettingsPayload!
+	"""
+	Returns the authenticated user's saved filters, ordered by name. Every saved filter applies on every page that filters titles.
+	"""
+	mySavedFilters(
+		"""
+		Only the filters saved on this page; omitted returns every saved filter.
+		"""
+		scope: SavedFilterScopeValue
+	): [SavedFilterPayload!]!
 	"""
 	Returns saved security settings together with effective and environment-overridden login state.
 	"""
@@ -28058,6 +30797,151 @@ type QueryRoot {
 	"""
 	indexerClients: [IndexerClientPayload!]!
 	"""
+	Every transcode profile, by name.
+	"""
+	transcodeProfiles: [TranscodeProfilePayload!]!
+	"""
+	The encoders a new profile may name on this host. A host too small to
+	transcode on offers only those that run remotely.
+	"""
+	transcodeProfileEncoders: [TranscodeEncoderValue!]!
+	"""
+	The transcoding settings and whether transcoding is allowed now.
+	"""
+	transcodeSettings: TranscodeSettingsPayload!
+	"""
+	Each quality profile's choice of transcode profile.
+	"""
+	qualityProfileTranscodings: [QualityProfileTranscodingPayload!]!
+	"""
+	Every registered transcode worker and the newest release, as last looked up.
+	"""
+	transcodeWorkers: TranscodeWorkers!
+	"""
+	What one transcode worker's ffmpeg and hardware can do, as it
+	reported at its last check-in. Null before its first check-in that
+	carried them, and for a worker that is not registered.
+	"""
+	transcodeWorkerCapabilities(
+		"""
+		The worker whose capabilities to read.
+		"""
+		workerId: ID!
+	): TranscodeWorkerCapabilities
+	"""
+	A page of a transcode worker's parked jobs, newest first.
+	"""
+	transcodeWorkerParkedJobs(
+		"""
+		The worker whose parked jobs to list.
+		"""
+		workerId: ID!,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): [TranscodeWorkerParkedJob!]!
+	"""
+	A page of transcode jobs, newest queued first.
+	"""
+	transcodeJobs(
+		"""
+		Only jobs in these states; every state when empty or not given.
+		"""
+		states: [TranscodeJobState!],
+		"""
+		Only the jobs of this media file.
+		"""
+		mediaFileId: ID,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): TranscodeJobPage!
+	"""
+	A page of the transcode jobs no run shows yet, queued or paused
+	before their first start, in queue order. A system settings manager
+	reads every user's; anyone else the jobs they queued.
+	"""
+	waitingTranscodeJobs(
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): WaitingTranscodeJobPage!
+	"""
+	One transcode job.
+	"""
+	transcodeJob(
+		"""
+		The job to read.
+		"""
+		id: ID!
+	): TranscodeJob!
+	"""
+	What a transcode job is made with: the record its current run wrote,
+	or the profile and plan before a run starts.
+	"""
+	transcodeJobRecord(
+		"""
+		The job whose record to read.
+		"""
+		id: ID!
+	): TranscodeRecord!
+	"""
+	What a placed transcode was made with; null for a file that keeps no
+	transcode record.
+	"""
+	mediaFileTranscodeRecord(
+		"""
+		The transcoded media file.
+		"""
+		mediaFileId: ID!
+	): TranscodeRecord
+	"""
+	Every SSH transcode host, by name.
+	"""
+	transcodeSshHosts: [TranscodeSshHost!]!
+	"""
+	One SSH transcode host's last probe; null before its first.
+	"""
+	transcodeSshHostProbe(
+		"""
+		The SSH host.
+		"""
+		sshHostId: ID!
+	): TranscodeSshHostProbe
+	"""
+	Scryer's managed ffmpeg. Reads the settings and memory only; it never
+	looks a release up.
+	"""
+	transcodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	A transcode executor's storage mappings, in the order they were saved.
+	"""
+	transcodeStorageMappings(
+		"""
+		Which kind of executor.
+		"""
+		executorKind: TranscodeExecutorKindValue!,
+		"""
+		The worker's or SSH host's id.
+		"""
+		executorId: ID!
+	): [TranscodeStorageMapping!]!
+	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
 	dashboardSummary: DashboardSummaryPayload!
@@ -28172,7 +31056,7 @@ type QueryRoot {
 	"""
 	me: UserPayload
 	"""
-	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
 	"""
 	wantedItems(
 		"""
@@ -28191,6 +31075,18 @@ type QueryRoot {
 		Title search text, when supplied.
 		"""
 		titleSearch: String,
+		"""
+		Conditions on each item's title, the ones the catalog takes; null keeps every item. Narrows the list only, never what is searched.
+		"""
+		titleFilter: TitleCatalogFilterInput,
+		"""
+		Keep items of any of these types; null or empty keeps every type.
+		"""
+		itemTypes: [WantedItemTypeValue!],
+		"""
+		Drop items of any of these types.
+		"""
+		excludeItemTypes: [WantedItemTypeValue!],
 		"""
 		Number of targets to return; defaults to 50.
 		"""
@@ -28657,7 +31553,11 @@ type QueryRoot {
 		"""
 		Optional library IDs; omitted, null, or an empty list includes all accessible libraries.
 		"""
-		libraryIds: [ID!]
+		libraryIds: [ID!],
+		"""
+		Optional conditions narrowing what the calendar shows; null shows every entry. The calendar feed is not affected.
+		"""
+		filter: CalendarFilterInput
 	): [CalendarEpisodePayload!]!
 	"""
 	List notification channels visible to the caller, including provider configuration metadata.
@@ -28915,6 +31815,92 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Overlay settings, libraries, templates and progress. Only the parts
+	selected are read. Requires catalog or library settings access.
+	"""
+	overlays: OverlayOverview!
+	"""
+	The disk space poster and episode overlays are estimated to take in
+	one library: a fixed average per item built into Scryer times the
+	library's titles, or its episodes with a file. Only the parts
+	selected are counted. Requires catalog or library settings access.
+	"""
+	overlayDiskEstimate(
+		"""
+		The library.
+		"""
+		libraryId: ID!
+	): OverlayDiskEstimate!
+	"""
+	Episode master progress in every library with episode overlays on.
+	Selecting `failed` or `topFailureReason` reads the failed masters
+	only. Selecting `withFile`, `ready` or `pending` counts every episode
+	of those libraries, so ask for them only on an operator's request.
+	Requires catalog or library settings access.
+	"""
+	overlayEpisodeMasters: [OverlayEpisodeMasters!]!
+	"""
+	One custom template with its SVG, for editing; null when there is no
+	such template. Requires catalog or library settings access.
+	"""
+	overlayTemplate(
+		"""
+		The template.
+		"""
+		id: ID!
+	): OverlayTemplate
+	"""
+	The library-wide overlay pass in progress or queued. Cheap enough to
+	poll while a rebuild runs. Requires catalog or library settings
+	access.
+	"""
+	overlayPass: OverlayPass!
+	"""
+	Limits the server enforces on overlay and collection poster input.
+	Constants; reads nothing. Requires a signed-in user.
+	"""
+	overlayLimits: OverlayLimits!
+	"""
+	Media-server connections rendered posters can be pushed to, each with
+	its push switch and counts. Requires catalog or library settings
+	access.
+	"""
+	posterPushTargets: [PosterPushTarget!]!
+	"""
+	Public lists and whether each is mirrored into Plex as a collection.
+	Requires list management permission.
+	"""
+	plexCollectionLists: [PlexCollectionList!]!
+	"""
+	Draw a collection poster design without saving or pushing it.
+	Requires list management permission.
+	"""
+	previewPlexCollectionPoster(
+		"""
+		The design to draw.
+		"""
+		input: PlexCollectionPosterInput!
+	): PlexCollectionPosterPreview!
+	"""
+	Check a template against the format without saving it.
+	"""
+	validateOverlayTemplate(
+		"""
+		The template SVG to check.
+		"""
+		svg: String!
+	): OverlayTemplateValidation!
+	"""
+	Render a draft template with sample values for the editor. Nothing
+	is saved. Requires catalog settings management.
+	"""
+	previewOverlayTemplate(
+		"""
+		The draft template and the sample values to show.
+		"""
+		input: PreviewOverlayTemplateInput!
+	): OverlayTemplatePreview!
 }
 
 """
@@ -29188,6 +32174,96 @@ type QueueUnlinkedReleasePayload {
 }
 
 """
+rav1e's settings for an Expert in-Scryer profile.
+"""
+type Rav1ESettings {
+	"""
+	rav1e speed, 0 to 10.
+	"""
+	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
+	quantizer: Int
+	"""
+	Tile count.
+	"""
+	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
+	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
+	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
+	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
+	lowLatency: Boolean!
+}
+
+"""
+What rav1e tunes for.
+"""
+enum Rav1ETuneValue {
+	"""
+	Measured fidelity.
+	"""
+	PSNR
+	"""
+	How the picture looks to a viewer.
+	"""
+	PSYCHOVISUAL
+}
+
+"""
+rav1e's settings for an Expert in-Scryer profile.
+"""
+input Rav1eSettingsInput {
+	"""
+	rav1e speed, 0 to 10.
+	"""
+	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
+	quantizer: Int
+	"""
+	Tile count.
+	"""
+	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
+	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
+	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
+	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
+	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
+	lowLatency: Boolean! = false
+}
+
+"""
 Operator request to assign an imported series file to different episodes of
 its own title. The file is renamed on disk to the new episodes' name.
 """
@@ -29232,7 +32308,8 @@ type ReassignEpisodeFilePayload {
 	"""
 	demotedFileIds: [ID!]!
 	"""
-	Files that became primary on an episode this file left.
+	Always empty: a reassignment promotes no other file. Kept for clients of
+	earlier releases.
 	"""
 	promotedFileIds: [ID!]!
 }
@@ -29277,6 +32354,32 @@ input RecordMyUiToursInput {
 	How the caller left these tours.
 	"""
 	outcome: UiTourOutcomeValue!
+}
+
+"""
+A toast notification to add to the signed-in user's history.
+"""
+input RecordToastInput {
+	"""
+	The client's key for the toast. Recording the same key again replaces its entry; keys longer than 256 characters are cut.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline. A blank title is not recorded; titles longer than 4096 characters are cut.
+	"""
+	title: String!
+	"""
+	The toast's second line; longer than 4096 characters is cut.
+	"""
+	description: String
+	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCardInput
 }
 
 """
@@ -29370,7 +32473,8 @@ type RecycleRestorePreviewItemPayload {
 	"""
 	Path the file is restored to. It differs from `originalPath` only for
 	an episode file of a title laid out by community seasons, which returns
-	to its layout season's folder.
+	to its layout season's folder, named for its layout numbers when they
+	differ from its episodes' official ones.
 	"""
 	destinationPath: String!
 	"""
@@ -29486,6 +32590,27 @@ type RecycledItemsPayload {
 	Total matching entries across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A newly registered worker and its enrolment token.
+"""
+type RegisterTranscodeWorkerPayload {
+	"""
+	The worker, awaiting enrolment.
+	"""
+	worker: TranscodeWorker!
+	"""
+	The single-use enrolment token. Returned only here and never again;
+	Scryer keeps only its hash.
+	"""
+	enrolmentToken: String!
+	"""
+	What the worker is given to enrol: Scryer's link address, the
+	fingerprint of its link key and the token. Null while the worker link
+	is not listening. Returned only here and never again.
+	"""
+	enrolmentString: String
 }
 
 """
@@ -29707,6 +32832,12 @@ type ReleaseDecisionPayload {
 	Time when the decision was recorded, in UTC.
 	"""
 	createdAt: DateTime!
+	"""
+	The title's quality profile the release was judged for: that of the
+	wanted scope it was judged for. Null when that scope is no longer
+	available to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 	"""
 	Title associated with this release decision, or null when it is no longer available to the caller.
 	"""
@@ -29944,6 +33075,11 @@ enum RequestActionHead {
 	"""
 	SET_PREFERRED_AUDIO_LANGUAGES
 	"""
+	Switch these added quality profiles off for the title an approval
+	creates.
+	"""
+	DISABLE_QUALITY_PROFILES
+	"""
 	Stamp these tags on the title an approval creates.
 	"""
 	ADD_TAGS
@@ -30014,6 +33150,10 @@ type RequestDeclaredActions {
 	Audio language codes `set_preferred_audio_languages` can set.
 	"""
 	preferredAudioLanguages: [String!]!
+	"""
+	Added quality profile names `disable_quality_profiles` can switch off.
+	"""
+	disabledQualityProfiles: [String!]!
 	"""
 	Tags `add_tags` can stamp.
 	"""
@@ -30599,6 +33739,11 @@ type RequestShaping {
 	"""
 	preferredAudioLanguages: RequestShapedTextList
 	"""
+	Names of the library's added quality profiles to switch off for the
+	title. The main quality profile is never among them.
+	"""
+	disabledQualityProfiles: RequestShapedTextList
+	"""
 	Texts the rules added to the submission notification, in evaluation
 	order. Always empty on the requester's own surfaces.
 	"""
@@ -30948,6 +34093,24 @@ input RetryImportInput {
 }
 
 """
+Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+"""
+input RetryTrackedDownloadImportInput {
+	"""
+	Download-client ID, or null when the provider identity is sufficient.
+	"""
+	clientId: ID
+	"""
+	Download-client provider type.
+	"""
+	clientType: String!
+	"""
+	Provider-issued download item ID.
+	"""
+	downloadClientItemId: String!
+}
+
+"""
 Revocation result for a user-owned API key.
 """
 type RevokeMyApiKeyPayload {
@@ -31086,6 +34249,27 @@ type RuleBuilderOutput {
 	Outputs that cannot be chosen with this one. Each pair is listed once.
 	"""
 	conflictsWith: [String!]!
+	"""
+	Set when the output is one choice of a single action: the builder
+	offers the action once and asks for the choice, with nothing chosen
+	until the author picks one. Null otherwise.
+	"""
+	choice: RuleBuilderOutputChoice
+}
+
+"""
+One choice of an action the builder offers once.
+"""
+type RuleBuilderOutputChoice {
+	"""
+	Translation key of the action, shared by every choice of it on every
+	subject.
+	"""
+	actionLabelKey: String!
+	"""
+	Translation key of this choice.
+	"""
+	labelKey: String!
 }
 
 """
@@ -31784,6 +34968,30 @@ type SaveExternalImportSetupSecretDraftPayload {
 }
 
 """
+A custom template to create or replace.
+"""
+input SaveOverlayTemplateInput {
+	"""
+	Null creates a new template.
+	"""
+	id: ID
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG; it must pass validation.
+	"""
+	svg: String!
+	"""
+	What a new template is drawn on; `POSTER` when omitted. A saved
+	template keeps its shape: naming another is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	shape: OverlayTemplateShape
+}
+
+"""
 Complete quality-profile and scoring-persona settings replacement.
 """
 input SaveQualityProfileSettingsInput {
@@ -31811,6 +35019,79 @@ input SaveQualityProfileSettingsInput {
 	Whether existing stored profiles and selections are replaced.
 	"""
 	replaceExisting: Boolean!
+}
+
+"""
+A named filter the authenticated user saved. Private to that user.
+"""
+type SavedFilterPayload {
+	"""
+	Identifier of the saved filter.
+	"""
+	id: ID!
+	"""
+	The page the filter was saved on. It applies on every page.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Name the user gave the filter; unique per scope, ignoring case.
+	"""
+	name: String!
+	"""
+	The filter as the web client saved it, a JSON object.
+	"""
+	conditions: JSON!
+	"""
+	The sort and layout saved with the filter, a JSON object, or null when
+	the filter keeps the catalog's current view.
+	"""
+	view: JSON
+	"""
+	The pages that open with this filter. Each page has at most one default.
+	"""
+	defaultFor: [SavedFilterScopeValue!]!
+	"""
+	When the filter was saved.
+	"""
+	createdAt: DateTime!
+	"""
+	When the filter last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A page that filters titles. Saved filters apply on all of them.
+"""
+enum SavedFilterScopeValue {
+	"""
+	The movies catalog.
+	"""
+	MOVIES
+	"""
+	The series catalog.
+	"""
+	SERIES
+	"""
+	The anime catalog.
+	"""
+	ANIME
+	"""
+	The Discover page.
+	"""
+	DISCOVER
+	"""
+	The Wanted page.
+	"""
+	WANTED
+	"""
+	The Calendar.
+	"""
+	CALENDAR
+	"""
+	The History page.
+	"""
+	HISTORY
 }
 
 """
@@ -32226,6 +35507,13 @@ input SearchReleasesInput {
 	Optional newznab categories a `query` search sends as given; none when omitted.
 	"""
 	categories: [String!]
+	"""
+	Key of the title's quality profile to judge releases for; omitted or
+	empty judges them for the main quality profile. Interactive title
+	searches only: `searchReleases` refuses it with
+	`INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -32495,6 +35783,96 @@ type SeriesMovieScopePayload {
 }
 
 """
+A background loop that runs for as long as Scryer does.
+"""
+enum ServiceKeyValue {
+	"""
+	Searches indexers for wanted items that are due.
+	"""
+	WANTED_WALK
+	"""
+	Fetches metadata for titles that need it.
+	"""
+	TITLE_HYDRATION
+	"""
+	Keeps poster overlays up to date.
+	"""
+	POSTER_OVERLAYS
+	"""
+	Matches library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK
+	"""
+	Polls the download clients for queue and history.
+	"""
+	DOWNLOAD_QUEUE
+	"""
+	Keeps the realtime bridge to a primary Weaver client.
+	"""
+	WEAVER_BRIDGE
+	"""
+	Starts the built-in scheduled jobs when they are due.
+	"""
+	JOB_SCHEDULER
+	"""
+	Starts the background library refreshes when they are due.
+	"""
+	LIBRARY_REFRESH
+	"""
+	Starts artwork encoding in its nightly window.
+	"""
+	ARTWORK_SCHEDULE
+	"""
+	Starts the full-hash backfill in its window.
+	"""
+	FULL_HASH_BACKFILL
+	"""
+	Starts the subtitle search when it is due.
+	"""
+	SUBTITLE_SCHEDULE
+	"""
+	Starts the automatic backup when it is due.
+	"""
+	AUTO_BACKUP_SCHEDULE
+	"""
+	Starts scheduled user scripts.
+	"""
+	CUSTOM_JOB_SCHEDULE
+	"""
+	Runs queued manual imports.
+	"""
+	MANUAL_IMPORTS
+	"""
+	Runs queued removals from download clients.
+	"""
+	DOWNLOAD_DELETES
+	"""
+	Delivers notifications for new events.
+	"""
+	NOTIFICATIONS
+	"""
+	Keeps the navigation badge counts current.
+	"""
+	NAVIGATION_BADGES
+	"""
+	Samples free space on the library roots.
+	"""
+	STORAGE_CAPACITY
+	"""
+	Checks playback for lifecycle rules.
+	"""
+	LIFECYCLE_PLAYBACK_WATCH
+	"""
+	Watches the async runtime and the database pool.
+	"""
+	RUNTIME_HEALTH
+	"""
+	Saves image sources and trims the image cache.
+	"""
+	IMAGE_CACHE
+}
+
+"""
 Snapshot of the in-memory service log buffer.
 """
 type ServiceLogsPayload {
@@ -32631,6 +36009,60 @@ type ServiceSettingsPayload {
 }
 
 """
+What a background service is doing.
+"""
+enum ServiceStateValue {
+	"""
+	Nothing to do until its next wake or a signal.
+	"""
+	IDLE
+	"""
+	Working on a pass.
+	"""
+	WORKING
+	"""
+	Has work but is held back until its next wake.
+	"""
+	WAITING
+	"""
+	Its last attempt failed; it retries at its next wake.
+	"""
+	FAILING
+}
+
+"""
+The current state of one background service. Held in memory, so it starts
+over when Scryer restarts.
+"""
+type ServiceStatusPayload {
+	"""
+	Which service.
+	"""
+	key: ServiceKeyValue!
+	"""
+	What it is doing.
+	"""
+	state: ServiceStateValue!
+	"""
+	UTC time it last did work, or null when it has not since Scryer started.
+	"""
+	lastActivityAt: DateTime
+	"""
+	UTC time it next wakes on its own, or null when only a signal wakes it.
+	"""
+	nextWakeAt: DateTime
+	"""
+	The error of its last attempt while it is failing, or null.
+	"""
+	lastError: String
+	"""
+	ID of the job run of the pass it is working on, or null when the pass
+	records no run.
+	"""
+	activeRunId: ID
+}
+
+"""
 Monitoring state change for a collection.
 """
 input SetCollectionMonitoredInput {
@@ -32660,6 +36092,20 @@ type SetCollectionMonitoredPayload {
 	Episodes in the collection after the monitoring change.
 	"""
 	episodes: [EpisodePayload!]!
+}
+
+"""
+Chooses the saved filter a page opens with.
+"""
+input SetDefaultSavedFilterInput {
+	"""
+	The page the default applies to.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Saved filter to open with, saved on any page; null clears the page's default.
+	"""
+	id: ID
 }
 
 """
@@ -32729,6 +36175,33 @@ input SetIndexerSeedingProfileInput {
 }
 
 """
+Add a quality profile to a library's titles, or change an added one.
+"""
+input SetLibraryAddedQualityProfileInput {
+	"""
+	Library whose titles get the quality profile.
+	"""
+	libraryId: ID!
+	"""
+	Key of the added quality profile to change; omit to add a new one.
+	"""
+	key: String
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Order among the library's added quality profiles; omit to keep the
+	current order, or to add after the others.
+	"""
+	position: Int
+	"""
+	Where the profile's files are kept; defaults to the title's own folder.
+	"""
+	placement: QualityProfilePlacementValue
+}
+
+"""
 Turns the background full-hash job on or off for one library.
 """
 input SetLibraryFullHashBackfillInput {
@@ -32789,6 +36262,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -32856,6 +36333,11 @@ input SetMyUiSettingsInput {
 	"""
 	discoveryGridHideRequested: Boolean
 	"""
+	Whether a catalog with no default saved filter reopens with the filters
+	and sort last used; omitted or null preserves the saved value.
+	"""
+	restoreLastCatalogFilters: Boolean
+	"""
 	Selected density.
 	"""
 	density: UiDensityValue!
@@ -32879,6 +36361,38 @@ input SetMyUiSettingsInput {
 	Optional complete table-column setting list; null preserves the saved columns and an empty list clears them.
 	"""
 	tableColumns: [UiTableColumnSettingInput!]
+}
+
+"""
+Overlay enablement and template for one library.
+"""
+input SetOverlayLibraryInput {
+	"""
+	The library to change.
+	"""
+	libraryId: ID!
+	"""
+	Whether posters in the library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Whether every episode with a file carries an overlay of its own.
+	Omitted keeps the current value. Only series and anime libraries can
+	switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
+	"""
+	episodesEnabled: Boolean
+	"""
+	Null selects the built-in template.
+	"""
+	templateId: ID
+	"""
+	The episode template, a template of shape `EPISODE`; null selects
+	the built-in one and omitted keeps the current choice. Only series
+	and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
+	otherwise); a poster template is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	episodeTemplateId: ID
 }
 
 """
@@ -32924,6 +36438,29 @@ input SetTitleMonitoredInput {
 }
 
 """
+A title's own choice for one of its added quality profiles.
+"""
+input SetTitleQualityProfileChoiceInput {
+	"""
+	Title the choice applies to.
+	"""
+	titleId: ID!
+	"""
+	Key of the added quality profile.
+	"""
+	key: String!
+	"""
+	Whether the title keeps files under this quality profile.
+	"""
+	enabled: Boolean!
+	"""
+	Quality profile the title uses in place of the library's; omit to keep
+	the library's.
+	"""
+	qualityProfileId: ID
+}
+
+"""
 Sets a title-level required-audio-language override.
 """
 input SetTitleRequiredAudioInput {
@@ -32963,6 +36500,27 @@ type SetTitleRequiredAudioPayload {
 	Whether the stored value changed.
 	"""
 	updated: Boolean!
+}
+
+"""
+Switch one added quality profile on or off for many titles at once.
+"""
+input SetTitlesAddedQualityProfileEnabledInput {
+	"""
+	Titles to change; at most 100000. Titles may belong to different
+	libraries.
+	"""
+	titleIds: [ID!]!
+	"""
+	The quality profile the titles' libraries add. Each title is changed
+	under the key that holds it for that title; a title that chose another
+	quality profile for that key is left alone.
+	"""
+	qualityProfileId: ID!
+	"""
+	Whether the titles keep files under this quality profile.
+	"""
+	enabled: Boolean!
 }
 
 """
@@ -33395,6 +36953,18 @@ enum StereoSamplingValue {
 }
 
 """
+A known reason a root folder's usage figures are those of another disk.
+"""
+enum StorageCapacityCaveatValue {
+	"""
+	The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+	sharing reports the Mac's main disk for every shared folder, whatever
+	disk the folder is on.
+	"""
+	DOCKER_DESKTOP_FILE_SHARE
+}
+
+"""
 Filesystem usage of the volume backing one library root folder.
 """
 type StorageRootUsagePayload {
@@ -33423,12 +36993,24 @@ type StorageRootUsagePayload {
 	"""
 	totalBytes: Long
 	"""
+	Why the usage figures may be those of another disk; null when no such
+	reason is known.
+	"""
+	capacityCaveat: StorageCapacityCaveatValue
+	"""
 	Bytes of the tracked media files of the library that owns this root
 	folder, across all of its root folders: the managed bytes its catalog
 	reports. Read from the catalog, not the filesystem, and only when
 	selected.
 	"""
 	libraryBytes: Long
+	"""
+	Bytes of the tracked media files of the owning library's titles that
+	live in this root folder: this folder's part of `usedBytes`. A library
+	with one root folder reports its whole `libraryBytes` here. Read from
+	the catalog, not the filesystem, and only when selected.
+	"""
+	rootBytes: Long
 }
 
 """
@@ -33539,6 +37121,18 @@ input SubmitMediaIssueInput {
 	Requested action; reporting does not authorize recycling.
 	"""
 	remediation: MediaIssueRemediationValue!
+	"""
+	A title manager's own delete: the fingerprint of the confirmed
+	`mediaFileBadRecyclePreview`. Required for `RECYCLE_AND_SEARCH` by a
+	title manager, whose mark applies at once instead of waiting for
+	review; refused from anyone else.
+	"""
+	previewFingerprint: String
+	"""
+	Confirms deleting both names when the preview reported the file
+	hard-linked to its download copy.
+	"""
+	recycleBothNames: Boolean! = false
 }
 
 """
@@ -33715,7 +37309,25 @@ type SubscriptionRoot {
 	downloadQueue(includeAllActivity: Boolean, includeHistoryOnly: Boolean, includeImportActivity: Boolean, titleId: ID, activityFilter: DownloadActivityFilterValue): [DownloadQueueItemPayload!]! @deprecated(reason: "use downloadQueueSync")
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
+	"""
+	A count that grows each time the transcode jobs no run shows yet
+	change: one is queued, starts, ends, is paused or resumed, or waits
+	for something else. Changes close together arrive as one. Read
+	`waitingTranscodeJobs` again on each.
+	"""
+	waitingTranscodeJobsChanged: Long!
+	"""
+	Each background service's status as it changes, starting with every
+	service's current status. Carries nothing for callers without the
+	system-settings permission.
+	"""
+	serviceEvents: ServiceStatusPayload!
 	serviceLogLines: String!
+	"""
+	The signed-in user's recent toast notifications: the current list at once, then the
+	whole list again whenever it changes in any browser or device.
+	"""
+	toastHistory: ToastHistory!
 	importHistoryChanged: Boolean!
 	mediaRequestsChanged: MediaRequestChangedPayload!
 	indexersChanged: Boolean!
@@ -34391,6 +38003,92 @@ enum TitleCatalogContentStatusValue {
 }
 
 """
+One date condition.
+"""
+input TitleCatalogDateConditionInput {
+	"""
+	The date compared.
+	"""
+	kind: TitleCatalogDateKindValue!
+	"""
+	How days are picked.
+	"""
+	operator: TitleCatalogDateOperatorValue!
+	"""
+	Day count for the relative operators.
+	"""
+	days: Int
+	"""
+	A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+	"""
+	date: String
+	"""
+	The last `YYYY-MM-DD` day for `BETWEEN`.
+	"""
+	endDate: String
+}
+
+"""
+A stored date a catalog can filter on.
+"""
+enum TitleCatalogDateKindValue {
+	"""
+	Any stored release date: first aired, digital, and the movie release date lists.
+	"""
+	RELEASE
+	"""
+	The digital release date.
+	"""
+	DIGITAL_RELEASE
+	"""
+	The first air date.
+	"""
+	FIRST_AIRED
+	"""
+	Any episode's air date.
+	"""
+	EPISODE_AIRED
+	"""
+	When the title was added to the library.
+	"""
+	ADDED
+}
+
+"""
+How a date condition picks days. Relative operators count whole days from today.
+"""
+enum TitleCatalogDateOperatorValue {
+	"""
+	From today through `days` days from now.
+	"""
+	IN_NEXT
+	"""
+	From `days` days ago through today.
+	"""
+	IN_LAST
+	"""
+	No date from today through `days` days from now.
+	"""
+	NOT_IN_NEXT
+	"""
+	No date from `days` days ago through today.
+	"""
+	NOT_IN_LAST
+	"""
+	Before `date`.
+	"""
+	BEFORE
+	"""
+	After `date`.
+	"""
+	AFTER
+	"""
+	From `date` through `endDate`.
+	"""
+	BETWEEN
+}
+
+"""
 Counts for common title catalog filter facets.
 """
 type TitleCatalogFilterCountsPayload {
@@ -34484,6 +38182,69 @@ input TitleCatalogFilterInput {
 	Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
 	"""
 	titleIds: [ID!]
+	"""
+	Drop titles having any of these canonical genre tag keys.
+	"""
+	excludeGenreTagKeys: [String!]
+	"""
+	Drop titles having any of these canonical theme tag keys.
+	"""
+	excludeThemeTagKeys: [String!]
+	"""
+	Drop titles carrying any of these user-defined tag labels, normalized like `tags`.
+	"""
+	excludeTags: [String!]
+	"""
+	Drop titles in any of these content statuses.
+	"""
+	excludeContentStatuses: [TitleCatalogContentStatusValue!]
+	"""
+	Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+	"""
+	ratings: [TitleCatalogRatingConditionInput!]
+	"""
+	Whether a title must pass every rating condition or any one; null means ALL.
+	"""
+	ratingsMatch: TitleCatalogMatchValue
+	"""
+	Let a title that a condition's source has not rated pass that condition; null or false fails it.
+	"""
+	ratingsIncludeUnrated: Boolean
+	"""
+	Include and exclude lists over stored values such as language, country or release group. Conditions are ANDed.
+	"""
+	values: [TitleCatalogValueConditionInput!]
+	"""
+	Date conditions, ANDed.
+	"""
+	dates: [TitleCatalogDateConditionInput!]
+	"""
+	The viewer's clock offset from UTC in minutes, east positive, less
+	than a day either way. Relative date conditions count from the
+	viewer's today, and the added date is judged by the viewer's days.
+	Null reads UTC.
+	"""
+	utcOffsetMinutes: Int
+	"""
+	Text conditions, ANDed. Matching ignores case.
+	"""
+	texts: [TitleCatalogTextConditionInput!]
+	"""
+	Size and count conditions, ANDed.
+	"""
+	numbers: [TitleCatalogNumberConditionInput!]
+	"""
+	Keep series whose numbered seasons are monitored to any of these extents.
+	"""
+	seasonsMonitored: [TitleCatalogMonitoredShareValue!]
+	"""
+	Keep series whose episodes are monitored to any of these extents.
+	"""
+	episodesMonitored: [TitleCatalogMonitoredShareValue!]
+	"""
+	Keep series with a monitored, numbered season that holds no episode file when true, and the rest when false; null keeps both.
+	"""
+	hasMissingSeason: Boolean
 }
 
 """
@@ -34506,6 +38267,116 @@ type TitleCatalogFilterOptionsPayload {
 	Highest observed release year, or null when no title has a year.
 	"""
 	maximumYear: Int
+}
+
+"""
+How several conditions of one group combine.
+"""
+enum TitleCatalogMatchValue {
+	"""
+	Every condition must pass.
+	"""
+	ALL
+	"""
+	One passing condition is enough.
+	"""
+	ANY
+}
+
+"""
+How much of a series is monitored.
+"""
+enum TitleCatalogMonitoredShareValue {
+	"""
+	Every one is monitored.
+	"""
+	ALL
+	"""
+	Some are monitored and some are not.
+	"""
+	SOME
+	"""
+	None is monitored.
+	"""
+	NONE
+}
+
+"""
+One size or count condition.
+"""
+input TitleCatalogNumberConditionInput {
+	"""
+	The number compared.
+	"""
+	field: TitleCatalogNumberFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound: bytes for sizes, minutes for runtime, a percentage for progress, years for an age, a level for a certification.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`.
+	"""
+	maximum: Float
+}
+
+"""
+A size or count a catalog can compare.
+"""
+enum TitleCatalogNumberFieldValue {
+	"""
+	Bytes of the title's live primary files.
+	"""
+	SIZE_ON_DISK
+	"""
+	Runtime in minutes.
+	"""
+	RUNTIME
+	"""
+	Numbered seasons, specials left out.
+	"""
+	SEASON_COUNT
+	"""
+	Episodes on disk over episodes expected, as a percentage.
+	"""
+	EPISODE_PROGRESS
+	"""
+	Bytes of live primary episode files per episode they cover.
+	"""
+	AVERAGE_EPISODE_SIZE
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
+}
+
+"""
+A numeric comparison. Bounds are inclusive.
+"""
+enum TitleCatalogNumberOperatorValue {
+	"""
+	The value is at least `value`.
+	"""
+	AT_LEAST
+	"""
+	The value is at most `value`.
+	"""
+	AT_MOST
+	"""
+	The value equals `value`.
+	"""
+	EXACTLY
+	"""
+	The value lies between `value` and `maximum`.
+	"""
+	BETWEEN
 }
 
 """
@@ -34550,6 +38421,46 @@ enum TitleCatalogPresenceValue {
 	Everything monitored is on disk.
 	"""
 	COMPLETE
+}
+
+"""
+A quality profile a catalog title in scope can resolve to.
+"""
+type TitleCatalogQualityProfileOptionPayload {
+	"""
+	Quality profile ID, the value the catalog quality profile filter takes.
+	"""
+	id: ID!
+	"""
+	Quality profile display name.
+	"""
+	name: String!
+}
+
+"""
+One rating source compared on its own scale.
+"""
+input TitleCatalogRatingConditionInput {
+	"""
+	Rating source, such as `imdb`, `tomatoes`, `audience`, `metacritic`, `mcuser`, `letterboxd`, `tmdb`, `tvdb`, `trakt`, `mal`, `anilist`, `anidb` or `mdblist`.
+	"""
+	source: String!
+	"""
+	How the rating compares with `value`. `EXACTLY` is not accepted for ratings.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound on the source's own scale, such as 7.5 on IMDb's 10 or 90 on Rotten Tomatoes' 100.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`, on the same scale.
+	"""
+	maximum: Float
+	"""
+	Least number of votes the rating must carry; null imposes none.
+	"""
+	minimumVotes: Int
 }
 
 """
@@ -34690,6 +38601,152 @@ enum TitleCatalogSortKeyValue {
 	Sort by MDBList rating.
 	"""
 	RATING_MDBLIST
+}
+
+"""
+One text condition. A file field matches when any live primary file matches; its negations keep titles where no file matches.
+"""
+input TitleCatalogTextConditionInput {
+	"""
+	The text compared.
+	"""
+	field: TitleCatalogTextFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The value compared against.
+	"""
+	value: String!
+}
+
+"""
+A stored text a catalog can match.
+"""
+enum TitleCatalogTextFieldValue {
+	"""
+	The title's name.
+	"""
+	TITLE
+	"""
+	The title's folder path.
+	"""
+	PATH
+	"""
+	The release group of any live primary file.
+	"""
+	RELEASE_GROUP
+	"""
+	The file name of any live primary file.
+	"""
+	FILE_NAME
+}
+
+"""
+How a text condition compares. Matching ignores case.
+"""
+enum TitleCatalogTextOperatorValue {
+	"""
+	The text contains the value.
+	"""
+	CONTAINS
+	"""
+	The text does not contain the value.
+	"""
+	DOES_NOT_CONTAIN
+	"""
+	The text starts with the value.
+	"""
+	STARTS_WITH
+	"""
+	The text does not start with the value.
+	"""
+	DOES_NOT_START_WITH
+	"""
+	The text ends with the value.
+	"""
+	ENDS_WITH
+	"""
+	The text does not end with the value.
+	"""
+	DOES_NOT_END_WITH
+	"""
+	The text equals the value.
+	"""
+	IS
+	"""
+	The text does not equal the value.
+	"""
+	IS_NOT
+}
+
+"""
+Any-of and none-of lists over one stored value. Matching ignores case.
+"""
+input TitleCatalogValueConditionInput {
+	"""
+	The value compared.
+	"""
+	field: TitleCatalogValueFieldValue!
+	"""
+	Keep titles holding any of these; null or empty keeps every title.
+	"""
+	include: [String!]
+	"""
+	Drop titles holding any of these.
+	"""
+	exclude: [String!]
+}
+
+"""
+A stored value a catalog can include or exclude titles by.
+"""
+enum TitleCatalogValueFieldValue {
+	"""
+	The title's original language code, such as `jpn`.
+	"""
+	ORIGINAL_LANGUAGE
+	"""
+	The title's country of origin.
+	"""
+	COUNTRY
+	"""
+	The movie's studio.
+	"""
+	STUDIO
+	"""
+	The series' network.
+	"""
+	NETWORK
+	"""
+	A US certification, such as `PG-13` or `TV-MA`.
+	"""
+	AGE_RATING
+	"""
+	The movie's minimum availability: `announced`, `in_cinemas` or `released`.
+	"""
+	MINIMUM_AVAILABILITY
+	"""
+	The effective quality profile ID.
+	"""
+	QUALITY_PROFILE
+	"""
+	The release group of any live primary file.
+	"""
+	RELEASE_GROUP
+	"""
+	The resolution of any live primary file, such as `2160P`.
+	"""
+	RESOLUTION
+	"""
+	The HDR format of any live primary file; `SDR` matches a file with none.
+	"""
+	HDR_FORMAT
+	"""
+	The audio codec of any live primary file.
+	"""
+	AUDIO_CODEC
 }
 
 """
@@ -34964,6 +39021,12 @@ type TitleHistoryEventPayload {
 	"""
 	destPath: String
 	"""
+	The quality profile of the title the event belongs to, when that is an
+	added quality profile. Null for the main quality profile, for events
+	with no title, and for a title no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
+	"""
 	Additional event data as JSON, or null when absent.
 	"""
 	dataJson: JSON
@@ -34980,6 +39043,34 @@ type TitleHistoryEventPayload {
 	event types and for imports recorded before placements were.
 	"""
 	filePlacements: [ImportFilePlacementPayload!]
+}
+
+"""
+When a history event happened. Days are whole days on the viewer's clock,
+set by `utcOffsetMinutes`, or UTC days without it.
+"""
+input TitleHistoryEventTimeInput {
+	"""
+	How days are picked.
+	"""
+	operator: TitleCatalogDateOperatorValue!
+	"""
+	Day count for the relative operators.
+	"""
+	days: Int
+	"""
+	A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+	"""
+	date: String
+	"""
+	The last `YYYY-MM-DD` day for `BETWEEN`.
+	"""
+	endDate: String
+	"""
+	Minutes the viewer's clock is ahead of UTC, so today and each day
+	start at the viewer's midnight. Less than a day either way.
+	"""
+	utcOffsetMinutes: Int
 }
 
 """
@@ -35082,6 +39173,10 @@ enum TitleHistoryEventTypeValue {
 	A subtitle was deleted and its provider file blocklisted.
 	"""
 	SUBTITLE_BLOCKLISTED
+	"""
+	A library file was marked bad.
+	"""
+	MARKED_BAD
 }
 
 """
@@ -35120,6 +39215,18 @@ input TitleHistoryFilterInput {
 	Whether equivalent events should be grouped.
 	"""
 	groupByEvent: Boolean
+	"""
+	When the event happened, or null for any time.
+	"""
+	eventTime: TitleHistoryEventTimeInput
+	"""
+	Who started the event: kept when any matches. A record with no recorded actor counts as `SYSTEM`.
+	"""
+	actorKinds: [ActorKindValue!]
+	"""
+	Who started the event: dropped when any matches.
+	"""
+	excludeActorKinds: [ActorKindValue!]
 	"""
 	Maximum number of events to return.
 	"""
@@ -35420,6 +39527,21 @@ type TitleMediaFilePayload {
 	"""
 	releaseListing: ReleaseListingPayload
 	"""
+	Whether the file is an encode produced from another file. An encode is
+	ranked on the upgrade ladder by its source.
+	"""
+	transcoded: Boolean!
+	"""
+	The file this one was produced from, or null when it was not produced
+	from another file. Read with the file's row; selecting it costs no
+	further reads.
+	"""
+	source: MediaFileSourcePayload
+	"""
+	The title's quality profile this file is kept under.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Read saved evidence and its freshness; reading never runs the scorer.
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
@@ -35692,6 +39814,11 @@ type TitlePayload {
 	"""
 	libraryLayoutApplied: Boolean!
 	"""
+	The title's quality profiles: the main one first, then each quality
+	profile its library adds, including those the title switched off.
+	"""
+	qualityProfiles: [TitleQualityProfilePayload!]!
+	"""
 	Effective movie availability for the instance's configured market and delay.
 	"""
 	movieAvailability: MovieAvailabilityPayload
@@ -35942,6 +40069,63 @@ type TitlePayload {
 }
 
 """
+Where a title's quality profile comes from.
+"""
+enum TitleQualityProfileOriginValue {
+	"""
+	The title's main quality profile.
+	"""
+	MAIN
+	"""
+	An added quality profile as the title's library defines it.
+	"""
+	LIBRARY
+	"""
+	An added quality profile the title fills with a quality profile of its
+	own choosing.
+	"""
+	TITLE
+}
+
+"""
+One quality profile a title keeps files under.
+"""
+type TitleQualityProfilePayload {
+	"""
+	Opaque key of this quality profile on the title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and when it cannot be resolved.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Where the quality profile comes from.
+	"""
+	origin: TitleQualityProfileOriginValue!
+	"""
+	Whether the title keeps files under this quality profile now. False
+	when the title switched it off, or when another of its quality
+	profiles already uses the same profile.
+	"""
+	enabled: Boolean!
+	"""
+	Whether the title has its own choice for this added quality profile.
+	"""
+	hasTitleChoice: Boolean!
+}
+
+"""
 Combined title rating and the sources that contributed it.
 """
 type TitleRatingPayload {
@@ -36103,6 +40287,140 @@ type TitleTagRewriteCountsPayload {
 	Request rule sets whose current rule source emits the old label; rule sources are never rewritten, so those rules stop applying the tag.
 	"""
 	requestRuleSets: Int!
+}
+
+"""
+The signed-in user's recent toast notifications, kept in server memory until restart.
+"""
+type ToastHistory {
+	"""
+	Newest first, at most 100.
+	"""
+	entries: [ToastHistoryEntry!]!
+	"""
+	Entries the user has not seen yet.
+	"""
+	unseenCount: Int!
+}
+
+"""
+One toast notification that left the screen.
+"""
+type ToastHistoryEntry {
+	"""
+	The client's key for the toast. Recording the same key again replaces this entry.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline.
+	"""
+	title: String!
+	"""
+	The toast's second line, when it had one.
+	"""
+	description: String
+	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCard
+	"""
+	When the server recorded the toast.
+	"""
+	dismissedAt: DateTime!
+	"""
+	Whether the user has seen the entry in the notification list.
+	"""
+	seen: Boolean!
+}
+
+"""
+The catalog title a toast notification was about, shown as its poster card.
+"""
+type ToastTitleCard {
+	"""
+	The title's name.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported.
+	"""
+	activityPath: String
+}
+
+"""
+The catalog title a toast notification was about.
+"""
+input ToastTitleCardInput {
+	"""
+	The title's name. A card without a name is not kept.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster: an http(s) address or an app path. Anything else is dropped.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page, starting with `/`. Anything else is dropped.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
+	"""
+	activityPath: String
+}
+
+"""
+The kind of a toast notification, which sets its icon.
+"""
+enum ToastTone {
+	"""
+	Something finished as asked.
+	"""
+	SUCCESS
+	"""
+	Something failed.
+	"""
+	ERROR
+	"""
+	Something needs attention.
+	"""
+	WARNING
+	"""
+	Information only.
+	"""
+	INFO
+	"""
+	A plain message with no kind.
+	"""
+	NEUTRAL
 }
 
 """
@@ -36346,6 +40664,16 @@ type TrackedRulePackMemberPayload {
 	Local facet scope; empty when the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Tags the rule is narrowed to, or null when it applies wherever its
+	facts match or the retained rule no longer exists.
+	"""
+	managedTagFilter: [String!]
+	"""
+	Whether the rule's source reads a tag filter. A filter set on a rule
+	that does not is kept but has no effect.
+	"""
+	tagFilterSupported: Boolean!
 }
 
 """
@@ -36447,6 +40775,2740 @@ input TrackedRulePackPriorityInput {
 }
 
 """
+Tag filter to retain for one tracked source template.
+"""
+input TrackedRulePackTagFilterInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Tags the rule is narrowed to. An empty list clears the filter so the
+	rule applies wherever its facts match.
+	"""
+	tags: [String!]!
+}
+
+"""
+Whether audio tracks are converted or a stereo track is added.
+"""
+enum TranscodeAudioActionValue {
+	"""
+	Convert every audio track.
+	"""
+	CONVERT_EVERY_TRACK
+	"""
+	Keep the tracks and add a stereo track.
+	"""
+	ADD_STEREO_TRACK
+}
+
+"""
+The channel layout converted audio gets.
+"""
+enum TranscodeAudioChannelsValue {
+	"""
+	Two channels.
+	"""
+	STEREO
+	"""
+	The source's channels.
+	"""
+	SAME_AS_SOURCE
+	"""
+	At most 5.1.
+	"""
+	SURROUND_51
+}
+
+"""
+The audio format an encode produces.
+"""
+enum TranscodeAudioFormatValue {
+	"""
+	Opus.
+	"""
+	OPUS
+	"""
+	AAC.
+	"""
+	AAC
+}
+
+"""
+How a profile converts audio. A setting left out takes the level's default:
+convert every track to Opus, Balanced at Simple, the source's channels,
+lossless tracks kept, and every language kept.
+"""
+input TranscodeAudioInput {
+	"""
+	Defaults to converting every track.
+	"""
+	action: TranscodeAudioActionValue
+	"""
+	Defaults to Opus.
+	"""
+	format: TranscodeAudioFormatValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s. Required at
+	those levels: 32, 48, 64, 80, 96, 128 or 160.
+	"""
+	bitratePerChannelKbps: Int
+	"""
+	Defaults to the source's channels.
+	"""
+	channels: TranscodeAudioChannelsValue
+	"""
+	Defaults to keeping lossless tracks.
+	"""
+	lossless: TranscodeLosslessAudioValue
+	"""
+	Defaults to every language.
+	"""
+	languages: TranscodeAudioLanguagesValue
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegAudioSettingsInput
+}
+
+"""
+Which audio languages an encode keeps.
+"""
+enum TranscodeAudioLanguagesValue {
+	"""
+	Every language.
+	"""
+	ALL
+	"""
+	The original language and the users' languages.
+	"""
+	ORIGINAL_AND_USER
+}
+
+"""
+How a profile converts audio.
+"""
+type TranscodeAudioPayload {
+	"""
+	Convert every track or add a stereo track.
+	"""
+	action: TranscodeAudioActionValue!
+	"""
+	The audio format.
+	"""
+	format: TranscodeAudioFormatValue!
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s.
+	"""
+	bitratePerChannelKbps: Int
+	"""
+	The channel layout.
+	"""
+	channels: TranscodeAudioChannelsValue!
+	"""
+	What happens to lossless tracks.
+	"""
+	lossless: TranscodeLosslessAudioValue!
+	"""
+	Which languages are kept.
+	"""
+	languages: TranscodeAudioLanguagesValue!
+	"""
+	Expert ffmpeg settings.
+	"""
+	ffmpeg: FfmpegAudioSettings
+}
+
+"""
+The bit depth an encode produces.
+"""
+enum TranscodeBitDepthValue {
+	"""
+	10-bit.
+	"""
+	TEN
+	"""
+	8-bit.
+	"""
+	EIGHT
+	"""
+	The source's bit depth.
+	"""
+	SAME_AS_SOURCE
+}
+
+"""
+Why transcoding is not allowed now.
+"""
+enum TranscodeBlockValue {
+	"""
+	The pause switch is on.
+	"""
+	PAUSED
+	"""
+	Now is outside every window.
+	"""
+	OUTSIDE_WINDOW
+}
+
+"""
+How much time an encode spends for a smaller file.
+"""
+enum TranscodeEffortValue {
+	"""
+	Slower, for the smallest file.
+	"""
+	SLOW
+	"""
+	A middle setting.
+	"""
+	NORMAL
+	"""
+	Faster, for a larger file.
+	"""
+	FAST
+}
+
+"""
+Where a transcode profile's encode runs.
+"""
+enum TranscodeEncoderValue {
+	"""
+	rav1e, in the Scryer process. AV1 only.
+	"""
+	IN_SCRYER
+	"""
+	ffmpeg on a remote worker. AV1 or HEVC.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+What runs a transcode job's ffmpeg.
+"""
+enum TranscodeExecutor {
+	"""
+	An enrolled remote worker, over the worker link.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Which kind of transcode executor.
+"""
+enum TranscodeExecutorKindValue {
+	"""
+	A transcode worker, connected over the worker link.
+	"""
+	WORKER
+	"""
+	An SSH transcode host, reached through an SSH tunnel proxy.
+	"""
+	SSH_HOST
+}
+
+"""
+The CPU threads an executor gives a pass's software work: decoding,
+filters, and a software encoder. SVT-AV1 takes a level of parallelism
+rather than a thread count, so for it the count is approximate.
+"""
+type TranscodeExecutorThreads {
+	"""
+	Whether the count is chosen automatically or set.
+	"""
+	mode: TranscodeThreadsModeValue!
+	"""
+	The count, 1 to 1024; null when automatic.
+	"""
+	count: Int
+}
+
+"""
+The CPU threads to give an executor's software work.
+"""
+input TranscodeExecutorThreadsInput {
+	"""
+	Choose the count automatically, or use `count`.
+	"""
+	mode: TranscodeThreadsModeValue!
+	"""
+	With `COUNT`, the count, 1 to 1024; omitted with `AUTOMATIC`.
+	"""
+	count: Int
+}
+
+"""
+Whether a remote worker encodes on a GPU.
+"""
+enum TranscodeHardwareValue {
+	"""
+	Use a GPU when the worker offers one.
+	"""
+	PREFER_GPU
+	"""
+	Only on a worker with a usable GPU encoder.
+	"""
+	GPU_ONLY
+	"""
+	Never use a GPU.
+	"""
+	CPU_ONLY
+}
+
+"""
+What an encode does with HDR and Dolby Vision.
+"""
+enum TranscodeHdrValue {
+	"""
+	Keep HDR where the output can carry it, otherwise convert to SDR.
+	"""
+	AUTOMATIC
+	"""
+	Convert HDR to SDR.
+	"""
+	TO_SDR
+	"""
+	Keep HDR and Dolby Vision.
+	"""
+	KEEP
+	"""
+	Keep HDR and drop Dolby Vision.
+	"""
+	KEEP_DROP_DOLBY_VISION
+}
+
+"""
+A transcode job: one media file encoded with one transcode profile.
+"""
+type TranscodeJob {
+	"""
+	The job's id.
+	"""
+	id: ID!
+	"""
+	The media file being encoded.
+	"""
+	mediaFileId: ID!
+	"""
+	The title the media file belongs to.
+	"""
+	titleId: ID!
+	"""
+	The episode the media file belongs to; null for a movie.
+	"""
+	episodeId: ID
+	"""
+	The transcode profile the job was planned from.
+	"""
+	profileId: ID!
+	"""
+	The revision of the transcode profile the job was planned from.
+	"""
+	profileRevision: Long!
+	"""
+	The kind of executor the job runs on.
+	"""
+	executor: TranscodeExecutor!
+	"""
+	Where the job is.
+	"""
+	state: TranscodeJobState!
+	"""
+	The worker the job is given to, while it has one.
+	"""
+	workerId: ID
+	"""
+	The current run; 0 until the job first starts.
+	"""
+	run: Long!
+	"""
+	Runs that ended in a failure a new run may get past.
+	"""
+	failedRuns: Int!
+	"""
+	Encoded video segments of the current run Scryer holds.
+	"""
+	confirmedSegments: Int!
+	"""
+	The source file's size in bytes when the job was queued.
+	"""
+	sourceSize: Long!
+	"""
+	The joined file's size in bytes, once assembled.
+	"""
+	outputSize: Long
+	"""
+	BLAKE3 of the joined file, hex, once assembled.
+	"""
+	outputBlake3: String
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
+	refused, is paused or is waiting. A queued job whose last run an SSH
+	host could not start or lost carries that run's code, prefixed
+	`TRANSCODE_SSH_HOST_`, with its facts and detail, until its next run
+	starts.
+	"""
+	reason: String
+	"""
+	The facts behind the reason.
+	"""
+	reasonFacts: [TranscodeJobFact!]!
+	"""
+	What the output will not carry from the source.
+	"""
+	notices: [TranscodeJobNotice!]!
+	"""
+	The last error as ffmpeg or the worker reported it, for people to read.
+	"""
+	detail: String
+	"""
+	How the pass that failed the job ended, when a pass did: the
+	worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
+	or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+	"""
+	failurePassEnd: String
+	"""
+	ffmpeg's exit status in the pass that failed the job, when it exited
+	with one.
+	"""
+	failureExitCode: Int
+	"""
+	The job run Activity shows it under, from its first start; null
+	before, while Activity lists it among the waiting transcode jobs.
+	"""
+	jobRunId: ID
+	"""
+	When the job was queued.
+	"""
+	queuedAt: DateTime!
+	"""
+	When the job first started; null until then.
+	"""
+	startedAt: DateTime
+	"""
+	When the job last changed.
+	"""
+	updatedAt: DateTime!
+	"""
+	When the job reached a final state; null until then.
+	"""
+	finishedAt: DateTime
+}
+
+"""
+One fact behind a transcode job's reason code.
+"""
+type TranscodeJobFact {
+	"""
+	Stable fact name, such as `guard`, `passEnd` or `maxRuns`.
+	"""
+	key: String!
+	"""
+	The value, when the fact holds one.
+	"""
+	value: String
+	"""
+	The values, when the fact holds a list; empty otherwise.
+	"""
+	values: [String!]!
+}
+
+"""
+Something a transcode job's output will not carry from its source. It
+does not stop the job.
+"""
+type TranscodeJobNotice {
+	"""
+	Stable code, prefixed `TRANSCODE_PLAN_`.
+	"""
+	code: String!
+	"""
+	The facts behind it.
+	"""
+	facts: [TranscodeJobFact!]!
+}
+
+"""
+A page of transcode jobs.
+"""
+type TranscodeJobPage {
+	"""
+	The jobs on this page.
+	"""
+	jobs: [TranscodeJob!]!
+	"""
+	Whether more jobs follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+Where a transcode job is.
+"""
+enum TranscodeJobState {
+	"""
+	Waiting for a worker, the schedule or the jobs ahead of it.
+	"""
+	QUEUED
+	"""
+	Given to a worker. A worker that drops off leaves the job waiting for it.
+	"""
+	RUNNING
+	"""
+	Stopped by an administrator, a blocked schedule window or the pause
+	switch; it goes back to the queue when resumed or allowed again.
+	"""
+	PAUSED
+	"""
+	Every piece is in Scryer's scratch and they are being joined.
+	"""
+	ASSEMBLING
+	"""
+	The joined file passed verification and is in the library. The
+	`placedMediaFile` and `original` reason facts say which file it
+	became and whether the original was kept or removed.
+	"""
+	PLACED
+	"""
+	Stopped by a failure; `reason` says why.
+	"""
+	FAILED
+	"""
+	Refused before it ran: the profile or the source cannot be served.
+	"""
+	REFUSED
+	"""
+	Cancelled, by an administrator or because its source file was
+	replaced, moved or deleted.
+	"""
+	CANCELLED
+}
+
+"""
+What a transcode job transcodes, as people name it.
+"""
+type TranscodeJobSubject {
+	"""
+	The title's name.
+	"""
+	titleName: String!
+	"""
+	The episode's season number, for an episode.
+	"""
+	seasonNumber: String
+	"""
+	The episode's number, for an episode.
+	"""
+	episodeNumber: String
+}
+
+"""
+How much of the encoder a profile exposes.
+"""
+enum TranscodeLevelValue {
+	"""
+	A few plain choices.
+	"""
+	SIMPLE
+	"""
+	Adds a quality scale and the main encoder choices.
+	"""
+	INTERMEDIATE
+	"""
+	Every setting, including the encoder's own.
+	"""
+	EXPERT
+}
+
+"""
+Whether lossless audio tracks are kept or converted.
+"""
+enum TranscodeLosslessAudioValue {
+	"""
+	Keep lossless tracks as they are.
+	"""
+	KEEP
+	"""
+	Convert lossless tracks too.
+	"""
+	CONVERT
+}
+
+"""
+Scryer's managed ffmpeg: what is installed, what an install or update
+would take, and how the last one went. Progress, the last check and the
+last failure are kept in memory and forgotten on restart.
+"""
+type TranscodeManagedFfmpeg {
+	"""
+	The release target of Scryer's platform; null where no build of
+	Scryer's ffmpeg is made.
+	"""
+	target: String
+	"""
+	The installed release; null when none is.
+	"""
+	installedVersion: String
+	"""
+	The installed binary.
+	"""
+	path: String
+	"""
+	The installed release's binary is gone from the managed folder; an
+	install or update puts it back.
+	"""
+	binaryMissing: Boolean!
+	"""
+	The release an install takes.
+	"""
+	defaultVersion: String!
+	"""
+	The newest published release, from the last lookup that succeeded.
+	"""
+	latestVersion: String
+	"""
+	The release an update would install; null when none is newer.
+	"""
+	updateVersion: String
+	"""
+	Whether newer releases are installed without being asked.
+	"""
+	autoUpdate: Boolean!
+	"""
+	The install or update running; null when none is.
+	"""
+	progress: TranscodeManagedFfmpegProgress
+	"""
+	When the published releases were last looked up.
+	"""
+	lastCheckedAt: DateTime
+	"""
+	The last install, update or check that failed.
+	"""
+	lastFailure: TranscodeManagedFfmpegFailure
+}
+
+"""
+The last install, update or check of the managed ffmpeg that failed.
+"""
+type TranscodeManagedFfmpegFailure {
+	"""
+	A `TRANSCODE_LOCAL_FFMPEG_` reason code.
+	"""
+	code: String!
+	"""
+	For people.
+	"""
+	message: String!
+	"""
+	When it failed.
+	"""
+	at: DateTime!
+	"""
+	The host's glibc version, beside `TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+	"""
+	hostGlibc: String
+	"""
+	The glibc version the build needs, beside
+	`TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD`.
+	"""
+	requiredGlibc: String
+}
+
+"""
+Where an install or update of the managed ffmpeg is.
+"""
+enum TranscodeManagedFfmpegPhaseValue {
+	"""
+	Fetching and verifying the signed release manifest.
+	"""
+	VERIFYING
+	"""
+	Downloading the archive.
+	"""
+	DOWNLOADING
+	"""
+	Checking the archive and taking the binary out of it.
+	"""
+	UNPACKING
+}
+
+"""
+An install or update of the managed ffmpeg that is running.
+"""
+type TranscodeManagedFfmpegProgress {
+	"""
+	The release being installed.
+	"""
+	version: String!
+	"""
+	What the install is doing.
+	"""
+	phase: TranscodeManagedFfmpegPhaseValue!
+	"""
+	Bytes of the archive downloaded so far.
+	"""
+	downloadedBytes: Int!
+	"""
+	The archive's size; 0 until the manifest is read.
+	"""
+	totalBytes: Int!
+}
+
+"""
+What a quality profile does with the file a transcode was made from,
+once the transcode is verified and placed.
+"""
+enum TranscodeOriginalValue {
+	"""
+	Keep the original next to the transcode.
+	"""
+	KEEP
+	"""
+	Delete the original once the transcode is in place.
+	"""
+	DELETE
+}
+
+"""
+A transcode profile as sent to create or replace one.
+"""
+input TranscodeProfileInput {
+	"""
+	Unique ignoring case.
+	"""
+	name: String!
+	"""
+	Where the encode runs; decides which settings apply.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Omit to copy the video unchanged.
+	"""
+	video: TranscodeVideoInput
+	"""
+	Omit to copy every audio track unchanged.
+	"""
+	audio: TranscodeAudioInput
+}
+
+"""
+A saved transcode profile.
+"""
+type TranscodeProfilePayload {
+	"""
+	The profile's id.
+	"""
+	id: ID!
+	"""
+	The profile's name.
+	"""
+	name: String!
+	"""
+	Where the encode runs.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Null when the video is copied unchanged.
+	"""
+	video: TranscodeVideoPayload
+	"""
+	Null when every audio track is copied unchanged.
+	"""
+	audio: TranscodeAudioPayload
+	"""
+	Rises when what the profile produces changes; a rename leaves it.
+	"""
+	revision: Long!
+	"""
+	When it was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When it was last saved.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+Simple's quality choice.
+"""
+enum TranscodeQualityPresetValue {
+	"""
+	Close to the source, larger files.
+	"""
+	HIGH
+	"""
+	A balance of quality and size.
+	"""
+	BALANCED
+	"""
+	Smaller files at some cost to quality.
+	"""
+	SMALL_FILE
+}
+
+"""
+What a transcode was made with: the profile as it was queued, the
+choices Scryer made, the encoder's input and the tools that ran it.
+"""
+type TranscodeRecord {
+	"""
+	The job's run the record was written for; 0 before the first.
+	"""
+	run: Long!
+	"""
+	The profile as it was queued.
+	"""
+	profile: TranscodeRecordProfile!
+	"""
+	The choices Scryer made.
+	"""
+	choices: TranscodeRecordChoices!
+	"""
+	Null until a run starts.
+	"""
+	input: TranscodeRecordInput
+	"""
+	Null until a run starts.
+	"""
+	tool: TranscodeRecordTool
+}
+
+"""
+Where the recorded arguments come from.
+"""
+enum TranscodeRecordArgumentsOrigin {
+	"""
+	Scryer built them and ran ffmpeg with them.
+	"""
+	RUN_BY_SCRYER
+	"""
+	A remote worker builds its own command and has not reported it yet.
+	"""
+	AWAITING_REPORT
+	"""
+	The worker reported the arguments it ran.
+	"""
+	REPORTED_BY_WORKER
+	"""
+	The run ended and the worker reported no arguments; its ffmpeg is
+	not known.
+	"""
+	NOT_REPORTED
+}
+
+"""
+The depth an encode writes.
+"""
+enum TranscodeRecordBitDepth {
+	"""
+	The source's own depth.
+	"""
+	SOURCE
+	"""
+	8 bits.
+	"""
+	EIGHT
+	"""
+	10 bits.
+	"""
+	TEN
+}
+
+"""
+The choices Scryer made that the profile did not spell out.
+"""
+type TranscodeRecordChoices {
+	"""
+	ffmpeg's name for the encoder chosen for the run, as `libsvtav1`;
+	null before a run starts or when the video is copied.
+	"""
+	encoder: String
+	"""
+	The quality the profile asked for.
+	"""
+	quality: TranscodeRecordQuality
+	"""
+	That quality in the chosen encoder's rate control.
+	"""
+	rate: TranscodeRecordRate
+	"""
+	The speed preset in the encoder's own words, as `4` or `slow`.
+	"""
+	preset: String
+	"""
+	Where the preset came from.
+	"""
+	presetSource: TranscodeRecordPresetSource
+	"""
+	What became of the source's HDR.
+	"""
+	hdr: TranscodeRecordHdr
+	"""
+	The depth the encode writes.
+	"""
+	bitDepth: TranscodeRecordBitDepth
+	"""
+	The source's depth, when the analysis read it.
+	"""
+	sourceBitDepth: Int
+	"""
+	What the output will not carry from the source.
+	"""
+	notices: [TranscodeJobNotice!]!
+	"""
+	The title's content type; null when its title was not found.
+	"""
+	content: TranscodeRecordContent
+	"""
+	The encoder settings chosen for the content type.
+	"""
+	tuning: [TranscodeRecordTuningChange!]!
+	"""
+	The code saying why no setting was chosen for the content type, as
+	`TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
+	run starts.
+	"""
+	tuningNone: String
+	"""
+	Settings chosen for the content type but left out of the run, each
+	with the code saying why.
+	"""
+	tuningSkipped: [TranscodeRecordTuningSkip!]!
+}
+
+"""
+The title's content type, read when the transcode was queued.
+"""
+type TranscodeRecordContent {
+	"""
+	The content type.
+	"""
+	contentType: TranscodeRecordContentType!
+	"""
+	The codes of what decided it, as `TRANSCODE_CONTENT_FACET_ANIME`.
+	"""
+	evidence: [String!]!
+}
+
+"""
+The kind of picture a title was classified as, for choosing encoder
+settings.
+"""
+enum TranscodeRecordContentType {
+	"""
+	Japanese-style 2D animation.
+	"""
+	ANIME
+	"""
+	Other animation, mostly 3D rendered.
+	"""
+	ANIMATION
+	"""
+	Live action with fast motion.
+	"""
+	ACTION
+	"""
+	Everything else.
+	"""
+	STANDARD
+}
+
+"""
+Which kind of executor ran the pass.
+"""
+enum TranscodeRecordExecutor {
+	"""
+	Scryer's own managed ffmpeg.
+	"""
+	SCRYER_FFMPEG
+	"""
+	An SSH host Scryer runs ffmpeg on.
+	"""
+	SSH_HOST
+	"""
+	A remote transcode worker.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Which ffmpeg build ran the pass.
+"""
+enum TranscodeRecordFfmpegDistribution {
+	"""
+	The scryer-ffmpeg release Scryer installed and manages.
+	"""
+	SCRYER_MANAGED
+	"""
+	A scryer-ffmpeg build on a worker or host.
+	"""
+	SCRYER_FORK
+	"""
+	Shipped in the worker's container.
+	"""
+	BUNDLED
+	"""
+	A binary the operator named.
+	"""
+	OPERATOR
+	"""
+	Found on the executor's search path.
+	"""
+	PATH
+	"""
+	Jellyfin's ffmpeg build.
+	"""
+	JELLYFIN
+	"""
+	The executor did not say.
+	"""
+	UNKNOWN
+}
+
+"""
+What became of the source's HDR.
+"""
+enum TranscodeRecordHdr {
+	"""
+	The source is not HDR.
+	"""
+	SDR
+	"""
+	The HDR picture and its metadata are written.
+	"""
+	KEPT
+	"""
+	The HDR picture is kept; the encoder does not write the source's
+	mastering metadata.
+	"""
+	KEPT_WITHOUT_METADATA
+}
+
+"""
+What the encoder was given.
+"""
+type TranscodeRecordInput {
+	"""
+	Where the arguments come from.
+	"""
+	origin: TranscodeRecordArgumentsOrigin!
+	"""
+	ffmpeg's arguments without the program name, with `<source>` for the
+	source and devices by id; null until the run's arguments are known,
+	or when none could be built.
+	"""
+	arguments: [String!]
+	"""
+	The command builder's code when it refused the pass.
+	"""
+	refused: String
+	"""
+	Arguments or the pass were left out or shortened past the link's
+	bounds.
+	"""
+	cut: Boolean!
+	"""
+	The pass the executor was sent, as JSON; null when it was too large
+	to keep.
+	"""
+	passJson: String
+}
+
+"""
+Where a speed preset came from.
+"""
+enum TranscodeRecordPresetSource {
+	"""
+	The Expert profile named it.
+	"""
+	PROFILE
+	"""
+	The encoder's default for the profile's effort.
+	"""
+	EFFORT_DEFAULT
+}
+
+"""
+The profile a transcode was planned from, as it stood when it was queued.
+"""
+type TranscodeRecordProfile {
+	"""
+	The profile's id.
+	"""
+	profileId: ID!
+	"""
+	Its name then.
+	"""
+	name: String!
+	"""
+	Where its encode runs.
+	"""
+	encoder: TranscodeEncoderValue!
+	"""
+	How many settings it exposed.
+	"""
+	level: TranscodeLevelValue!
+	"""
+	Null when the video is copied unchanged.
+	"""
+	video: TranscodeVideoPayload
+	"""
+	Null when every audio track is copied unchanged.
+	"""
+	audio: TranscodeAudioPayload
+	"""
+	Its revision then.
+	"""
+	revision: Long!
+}
+
+"""
+The quality the profile asked for.
+"""
+type TranscodeRecordQuality {
+	"""
+	How the quality was given.
+	"""
+	kind: TranscodeRecordQualityKind!
+	"""
+	With `PRESET`.
+	"""
+	preset: TranscodeQualityPresetValue
+	"""
+	With `SCALE` and `FACTOR`.
+	"""
+	value: Int
+}
+
+"""
+How the profile's quality was given.
+"""
+enum TranscodeRecordQualityKind {
+	"""
+	Simple's quality preset.
+	"""
+	PRESET
+	"""
+	Intermediate's and Expert's 1 to 10 scale.
+	"""
+	SCALE
+	"""
+	An Expert rate factor, used as the encoder's own.
+	"""
+	FACTOR
+}
+
+"""
+The profile's quality in the chosen encoder's own rate control.
+"""
+type TranscodeRecordRate {
+	"""
+	The rate control.
+	"""
+	kind: TranscodeRecordRateKind!
+	"""
+	Its value: the factor, the quantizer, or bits per second.
+	"""
+	value: Long!
+}
+
+"""
+The encoder's rate control.
+"""
+enum TranscodeRecordRateKind {
+	"""
+	A constant rate factor.
+	"""
+	CRF
+	"""
+	A constant quantizer.
+	"""
+	CQ
+	"""
+	A target bit rate, in bits per second.
+	"""
+	BITRATE
+}
+
+"""
+The tools that ran the pass.
+"""
+type TranscodeRecordTool {
+	"""
+	The kind of executor.
+	"""
+	executor: TranscodeRecordExecutor!
+	"""
+	ffmpeg's name for the video encoder library, as `libsvtav1`.
+	"""
+	encoderLibrary: String
+	"""
+	ffmpeg's version line as the executor reported it.
+	"""
+	ffmpegVersion: String
+	"""
+	The ffmpeg release, as `8.1`.
+	"""
+	ffmpegRelease: String
+	"""
+	Which ffmpeg build ran it.
+	"""
+	distribution: TranscodeRecordFfmpegDistribution!
+	"""
+	The scryer-ffmpeg release tag, as `n9.1-scryer.3`.
+	"""
+	forkReleaseTag: String
+	"""
+	The fix level of a scryer-ffmpeg build.
+	"""
+	forkLevel: Int
+}
+
+"""
+An encoder setting chosen for the title's content type.
+"""
+type TranscodeRecordTuningChange {
+	"""
+	The setting's stable name, as `x265.tune`.
+	"""
+	setting: String!
+	"""
+	Its value before; null when the pass left it to the encoder.
+	"""
+	before: String
+	"""
+	Its value as the encoder spells it.
+	"""
+	after: String!
+	"""
+	The version of the table the change came from.
+	"""
+	tableVersion: Int!
+}
+
+"""
+A setting chosen for the content type that the run left out.
+"""
+type TranscodeRecordTuningSkip {
+	"""
+	The setting's stable name, as `svtav1.variance-boost-strength`.
+	"""
+	setting: String!
+	"""
+	Why it was left out, as `TRANSCODE_TUNING_NOT_SCRYER_FFMPEG`.
+	"""
+	reason: String!
+}
+
+"""
+The picture size an encode produces. It never scales up.
+"""
+enum TranscodeResolutionValue {
+	"""
+	The source's size.
+	"""
+	SAME_AS_SOURCE
+	"""
+	At most 2160 lines.
+	"""
+	P2160
+	"""
+	At most 1080 lines.
+	"""
+	P1080
+	"""
+	At most 720 lines.
+	"""
+	P720
+	"""
+	At most 480 lines.
+	"""
+	P480
+}
+
+"""
+The transcoding settings and whether they allow transcoding at the moment
+they were read.
+"""
+type TranscodeSettingsPayload {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	No windows means transcoding is allowed at any time.
+	"""
+	windows: [TranscodeWindow!]!
+	"""
+	Whether transcoding is allowed at the moment the settings were read.
+	"""
+	allowedNow: Boolean!
+	"""
+	Null while allowed.
+	"""
+	blockedBy: TranscodeBlockValue
+	"""
+	When the answer next changes on its own; null when it never does.
+	"""
+	changesAt: DateTime
+}
+
+"""
+An SSH transcode host.
+"""
+type TranscodeSshHost {
+	"""
+	The host's id.
+	"""
+	id: ID!
+	"""
+	The host's name.
+	"""
+	name: String!
+	"""
+	The SSH tunnel proxy configuration the host is reached through.
+	"""
+	proxyConfigId: ID!
+	"""
+	That configuration's name; null when it no longer exists or is not an
+	SSH tunnel.
+	"""
+	proxyName: String
+	"""
+	Whether that configuration is turned on.
+	"""
+	proxyEnabled: Boolean!
+	"""
+	The ffmpeg the host runs: a program name on its PATH, or an absolute
+	path.
+	"""
+	ffmpegPath: String!
+	"""
+	The folder on the host a pass writes its output to.
+	"""
+	scratchDir: String!
+	"""
+	Whether jobs may run on the host.
+	"""
+	isEnabled: Boolean!
+	"""
+	When the host was registered.
+	"""
+	createdAt: DateTime!
+	"""
+	When the host's settings last changed.
+	"""
+	updatedAt: DateTime!
+	"""
+	The CPU threads the host gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
+	"""
+	The host's last probe; null before its first. Read only when asked
+	for.
+	"""
+	lastProbe: TranscodeSshHostProbe
+	"""
+	Why the host cannot open a forward on its loopback, from its last
+	probe or run that tried one; null when it opened one, or has not
+	tried since Scryer started. While this stands the host runs only jobs
+	whose source is mapped on it.
+	"""
+	sourceForward: TranscodeSshHostCondition
+}
+
+"""
+A condition on an SSH transcode host, as a stable code and its facts.
+"""
+type TranscodeSshHostCondition {
+	"""
+	Stable `TRANSCODE_SSH_HOST_` reason code.
+	"""
+	reason: String!
+	"""
+	The facts behind it, such as `forwardCause` and `forwardAddress`.
+	"""
+	facts: [TranscodeJobFact!]!
+}
+
+"""
+What a probe of an SSH host found: whether it connected, its ffmpeg,
+its scratch folder and whether it is ready for jobs. Whether the host
+could open a forward is the host's `sourceForward`.
+"""
+type TranscodeSshHostProbe {
+	"""
+	When the probe ran.
+	"""
+	probedAt: DateTime!
+	"""
+	Whether every check passed.
+	"""
+	ok: Boolean!
+	"""
+	The stable code of the first check that failed (a
+	`TRANSCODE_SSH_HOST_*` reason); null when every check passed.
+	"""
+	reason: String
+	"""
+	The sentence for that failure.
+	"""
+	message: String
+	"""
+	The first line `ffmpeg -version` printed.
+	"""
+	ffmpegVersion: String
+	"""
+	The status ffmpeg exited with, when that was the failure.
+	"""
+	exitStatus: Int
+	"""
+	The signal that ended ffmpeg, without the `SIG` prefix, when that was
+	the failure.
+	"""
+	signal: String
+	"""
+	The output bound a probe command went past, in bytes.
+	"""
+	maxOutputBytes: Int
+	"""
+	The time bound the probe went past, in seconds.
+	"""
+	timeoutSeconds: Int
+	"""
+	Whether the probe created a file in the scratch folder and removed it
+	again.
+	"""
+	scratchCheck: TranscodeSshScratchCheckValue!
+	"""
+	Whether a command ran on the host: the SSH session came up and the
+	host answered.
+	"""
+	connected: Boolean!
+	"""
+	Whether ffmpeg ran at the ffmpeg path and printed a version line.
+	"""
+	ffmpegFound: Boolean!
+	"""
+	The video encoders the host's ffmpeg lists that a pass may name.
+	"""
+	listedVideoEncoders: [String!]!
+	"""
+	The ffmpeg listings the probe could not read.
+	"""
+	unavailableListings: [TranscodeWorkerFfmpegListing!]!
+	"""
+	The free bytes in the scratch folder's file system; null when not
+	read.
+	"""
+	scratchFreeBytes: Int
+	"""
+	The free bytes the scratch folder must keep for a run to start; null
+	when the readiness checks did not run.
+	"""
+	scratchFloorBytes: Int
+	"""
+	Whether the readiness checks after the probe ran. They run only when
+	the probe passed.
+	"""
+	readinessChecked: Boolean!
+	"""
+	Whether every check the dispatcher makes before it gives the host a
+	job passed.
+	"""
+	ready: Boolean!
+	"""
+	The stable code of the first check that keeps the host from jobs (a
+	`TRANSCODE_SSH_HOST_*` reason); null when the host is ready.
+	"""
+	readyReason: String
+	"""
+	The sentence for that check.
+	"""
+	readyMessage: String
+	"""
+	What the host's ffmpeg can do, from a probe that ran it: its
+	version, listings and encoder options. A listing that could not be
+	read is named in `ffmpeg.unavailable`. No hardware is probed on an
+	SSH host, so no hardware path is offered. Read only when asked for.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+"""
+The settings of an SSH transcode host.
+"""
+input TranscodeSshHostSettingsInput {
+	"""
+	At most 64 characters and unique ignoring case.
+	"""
+	name: String!
+	"""
+	An SSH tunnel proxy configuration. An enabled host needs it turned on.
+	"""
+	proxyConfigId: ID!
+	"""
+	A program name on the host's PATH, or an absolute path; `ffmpeg` when
+	omitted or blank.
+	"""
+	ffmpegPath: String
+	"""
+	An absolute folder on the host.
+	"""
+	scratchDir: String!
+	"""
+	Whether jobs may run on the host.
+	"""
+	isEnabled: Boolean!
+}
+
+"""
+What a probe learned about an SSH host's scratch folder.
+"""
+enum TranscodeSshScratchCheckValue {
+	"""
+	The probe created an empty file in it and removed that file again.
+	"""
+	WRITABLE
+	"""
+	It is not a folder on the host.
+	"""
+	MISSING
+	"""
+	It is a folder, and no file could be created in it.
+	"""
+	NOT_WRITABLE
+	"""
+	Not checked: the probe stopped earlier, or the folder is a Windows
+	path.
+	"""
+	NOT_CHECKED
+}
+
+"""
+One storage mapping: a path prefix as Scryer sees it, and the same storage
+as the executor sees it.
+"""
+type TranscodeStorageMapping {
+	"""
+	The prefix as Scryer sees it, written in its own style.
+	"""
+	scryerPrefix: String!
+	"""
+	The same storage as the executor sees it, POSIX or Windows.
+	"""
+	hostPrefix: String!
+}
+
+"""
+One storage mapping: the same storage as Scryer and the executor see it.
+"""
+input TranscodeStorageMappingInput {
+	"""
+	An absolute path prefix as Scryer sees it.
+	"""
+	scryerPrefix: String!
+	"""
+	An absolute path prefix on the executor: POSIX, a Windows drive path,
+	or a UNC share.
+	"""
+	hostPrefix: String!
+}
+
+"""
+How an executor's thread setting is chosen.
+"""
+enum TranscodeThreadsModeValue {
+	"""
+	Each library on the executor chooses for itself.
+	"""
+	AUTOMATIC
+	"""
+	At most `count` threads.
+	"""
+	COUNT
+}
+
+"""
+The video format an encode produces.
+"""
+enum TranscodeVideoFormatValue {
+	"""
+	AV1.
+	"""
+	AV_1
+	"""
+	HEVC (H.265). Remote workers only.
+	"""
+	HEVC
+}
+
+"""
+How a profile converts video. A setting left out takes the level's default:
+AV1, the source's size, Balanced at Simple, the best result on HDR, bit
+depth and effort, and a GPU when one is offered.
+"""
+input TranscodeVideoInput {
+	"""
+	Defaults to AV1.
+	"""
+	format: TranscodeVideoFormatValue
+	"""
+	Defaults to the source's size.
+	"""
+	resolution: TranscodeResolutionValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10. Required at those levels.
+	"""
+	qualityScale: Int
+	"""
+	Defaults to the level's choice.
+	"""
+	hdr: TranscodeHdrValue
+	"""
+	Defaults to 10-bit.
+	"""
+	bitDepth: TranscodeBitDepthValue
+	"""
+	Defaults to Slow.
+	"""
+	effort: TranscodeEffortValue
+	"""
+	Defaults to a GPU when one is offered.
+	"""
+	hardware: TranscodeHardwareValue
+	"""
+	Choose encoder settings by the title's content type. Defaults to on,
+	except at Expert, which refuses it; Simple refuses it off.
+	"""
+	byContent: Boolean
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegVideoSettingsInput
+	"""
+	Expert, in Scryer only.
+	"""
+	rav1E: Rav1eSettingsInput
+}
+
+"""
+How a profile converts video.
+"""
+type TranscodeVideoPayload {
+	"""
+	The video format.
+	"""
+	format: TranscodeVideoFormatValue!
+	"""
+	The picture size.
+	"""
+	resolution: TranscodeResolutionValue!
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10.
+	"""
+	qualityScale: Int
+	"""
+	What happens to HDR.
+	"""
+	hdr: TranscodeHdrValue!
+	"""
+	The bit depth.
+	"""
+	bitDepth: TranscodeBitDepthValue!
+	"""
+	The encode effort.
+	"""
+	effort: TranscodeEffortValue!
+	"""
+	Whether a GPU is used.
+	"""
+	hardware: TranscodeHardwareValue!
+	"""
+	Whether encoder settings are chosen by the title's content type.
+	"""
+	byContent: Boolean!
+	"""
+	Expert ffmpeg settings.
+	"""
+	ffmpeg: FfmpegVideoSettings
+	"""
+	Expert rav1e settings.
+	"""
+	rav1E: Rav1ESettings
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+type TranscodeWindow {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+input TranscodeWindowInput {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+A registered transcode worker.
+"""
+type TranscodeWorker {
+	"""
+	Identifies the worker to the mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The name an administrator gave it.
+	"""
+	name: String!
+	"""
+	Its state from stored facts.
+	"""
+	status: TranscodeWorkerStatusValue!
+	"""
+	Its version against the newest release.
+	"""
+	standing: TranscodeWorkerStandingValue!
+	"""
+	When it was registered.
+	"""
+	createdAt: DateTime!
+	"""
+	When its enrolment token stops working; null once enrolled.
+	"""
+	enrolmentExpiresAt: DateTime
+	"""
+	When it was revoked.
+	"""
+	revokedAt: DateTime
+	"""
+	When it last checked in or sent a heartbeat.
+	"""
+	lastSeenAt: DateTime
+	"""
+	Whether it is connected to Scryer now.
+	"""
+	connected: Boolean!
+	"""
+	The version it reported.
+	"""
+	workerVersion: String
+	"""
+	The link protocol version it reported.
+	"""
+	protocolVersion: Long
+	"""
+	Whether it reported a job in progress.
+	"""
+	busy: Boolean!
+	"""
+	Whether it may be given jobs. A worker that may not stays listed;
+	`problems`, `standing` and `status` say why.
+	"""
+	takesJobs: Boolean!
+	"""
+	Problems Scryer found in its check-in. Its own reports are in
+	`checkIn.healthProblems`.
+	"""
+	problems: [TranscodeWorkerProblem!]!
+	"""
+	The release of the ffmpeg it chose, as `major.minor`; null when it
+	reported none or the release could not be read.
+	"""
+	ffmpegRelease: String
+	"""
+	Where the ffmpeg it chose came from.
+	"""
+	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
+	"""
+	Its last check-in.
+	"""
+	checkIn: TranscodeWorkerCheckIn
+	"""
+	Jobs it parked that wait for an administrator to release them; see
+	`transcodeWorkerParkedJobs`.
+	"""
+	parkedJobCount: Int!
+	"""
+	Whether the dispatcher may give it jobs: false once it holds more
+	than three parked jobs, or after it failed five passes in a row
+	across different jobs, until it checks in again. `takesJobs` covers
+	its version and ffmpeg.
+	"""
+	acceptsDispatch: Boolean!
+	"""
+	Why `acceptsDispatch` is false, as a stable reason code
+	(`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`,
+	`TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
+	"""
+	dispatchRefusalReason: String
+	"""
+	The CPU threads the worker gives a pass's software work.
+	"""
+	cpuThreads: TranscodeExecutorThreads!
+	"""
+	What its ffmpeg and hardware can do, as it reported at its last
+	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
+	hardware probe. Null before its first check-in that carried them.
+	Read only when asked for.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+"""
+What a worker's ffmpeg and hardware can do, as it reported at its last
+check-in.
+"""
+type TranscodeWorkerCapabilities {
+	"""
+	What the worker's ffmpeg lists and how it was built.
+	"""
+	ffmpeg: TranscodeWorkerFfmpegCapabilities!
+	"""
+	The hardware decode methods ffmpeg was built with.
+	"""
+	hwaccels: [String!]!
+	"""
+	The GPUs the worker found.
+	"""
+	devices: [TranscodeWorkerGpuDevice!]!
+	"""
+	Every hardware probe, passed or not.
+	"""
+	probes: [TranscodeWorkerHardwareProbe!]!
+}
+
+"""
+A worker's last check-in. Bounded on arrival; holds no paths, host names
+or addresses.
+"""
+type TranscodeWorkerCheckIn {
+	"""
+	How the worker runs.
+	"""
+	runtime: TranscodeWorkerRuntimeValue!
+	"""
+	Which distribution it is.
+	"""
+	distribution: TranscodeWorkerDistributionValue!
+	"""
+	Operating system name.
+	"""
+	osName: String
+	"""
+	Operating system version.
+	"""
+	osVersion: String
+	"""
+	CPU architecture.
+	"""
+	architecture: String
+	"""
+	CPU model.
+	"""
+	cpuModel: String
+	"""
+	Logical CPU threads.
+	"""
+	cpuThreads: Int
+	"""
+	Total memory in bytes.
+	"""
+	memoryTotalBytes: Long
+	"""
+	Scratch space size in bytes.
+	"""
+	scratchTotalBytes: Long
+	"""
+	Free scratch space in bytes.
+	"""
+	scratchFreeBytes: Long
+	"""
+	The scratch folder write test.
+	"""
+	scratchWriteTest: TranscodeWorkerScratchTestValue!
+	"""
+	Whether free scratch space is below the worker's floor.
+	"""
+	scratchBelowFloor: Boolean!
+	"""
+	Whether ffmpeg was found.
+	"""
+	ffmpegFound: Boolean!
+	"""
+	The ffmpeg version.
+	"""
+	ffmpegVersion: String
+	"""
+	Encoders the worker's ffmpeg offers.
+	"""
+	encodersOffered: [String!]!
+	"""
+	Hardware encoders that passed the worker's probe.
+	"""
+	hardwareEncodersPassed: [String!]!
+	"""
+	Whether the worker takes only jobs that use a hardware encoder.
+	"""
+	hardwareOnly: Boolean!
+	"""
+	Stable health problem codes, prefixed `WORKER_`.
+	"""
+	healthProblems: [String!]!
+	"""
+	Jobs the worker parked since its state folder was made. The ones
+	Scryer holds are `TranscodeWorker.parkedJobCount`.
+	"""
+	parkedTotal: Long!
+}
+
+"""
+One decoder or encoder the worker's ffmpeg lists.
+"""
+type TranscodeWorkerCodec {
+	"""
+	ffmpeg's name for it.
+	"""
+	name: String!
+	"""
+	The kind of stream it handles.
+	"""
+	kind: TranscodeWorkerMediaKind!
+	"""
+	Whether it supports frame threading.
+	"""
+	frameThreads: Boolean!
+	"""
+	Whether it supports slice threading.
+	"""
+	sliceThreads: Boolean!
+	"""
+	Whether ffmpeg marks it experimental.
+	"""
+	experimental: Boolean!
+	"""
+	Whether it runs on hardware.
+	"""
+	hardware: Boolean!
+	"""
+	Its hardware family, when it has one.
+	"""
+	family: TranscodeWorkerHardwareFamily
+	"""
+	The codec it handles, when ffmpeg names one.
+	"""
+	codec: String
+	"""
+	ffmpeg's description of it.
+	"""
+	description: String!
+}
+
+"""
+Which worker distribution it is.
+"""
+enum TranscodeWorkerDistributionValue {
+	"""
+	The container with the worker, ffmpeg and the GPU libraries.
+	"""
+	CONTAINER
+	"""
+	The worker binary with an ffmpeg the operator provides.
+	"""
+	STANDALONE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+How the worker's ffmpeg was built.
+"""
+type TranscodeWorkerFfmpegBuild {
+	"""
+	Its configure flags.
+	"""
+	configuration: [String!]!
+	"""
+	The versions of ffmpeg's libraries.
+	"""
+	libraries: [TranscodeWorkerLibraryVersion!]!
+	"""
+	The licence the build is under.
+	"""
+	licence: TranscodeWorkerFfmpegLicence!
+	"""
+	The compiler it was built with, when ffmpeg names it.
+	"""
+	compiler: String
+}
+
+"""
+Everything the worker's ffmpeg lists.
+"""
+type TranscodeWorkerFfmpegCapabilities {
+	"""
+	Every decoder ffmpeg lists.
+	"""
+	decoders: [TranscodeWorkerCodec!]!
+	"""
+	Every encoder ffmpeg lists.
+	"""
+	encoders: [TranscodeWorkerCodec!]!
+	"""
+	The video encoders a pass may name that this ffmpeg has.
+	"""
+	videoEncoders: [TranscodeWorkerVideoEncoderDetail!]!
+	"""
+	The demuxers ffmpeg lists.
+	"""
+	demuxers: [String!]!
+	"""
+	The muxers ffmpeg lists.
+	"""
+	muxers: [String!]!
+	"""
+	The filters ffmpeg lists.
+	"""
+	filters: [String!]!
+	"""
+	The bitstream filters ffmpeg lists.
+	"""
+	bitstreamFilters: [String!]!
+	"""
+	The protocols ffmpeg can read from.
+	"""
+	inputProtocols: [String!]!
+	"""
+	The protocols ffmpeg can write to.
+	"""
+	outputProtocols: [String!]!
+	"""
+	How ffmpeg was built.
+	"""
+	build: TranscodeWorkerFfmpegBuild!
+	"""
+	Listings the worker could not read.
+	"""
+	unavailable: [TranscodeWorkerFfmpegListing!]!
+}
+
+"""
+The licence an ffmpeg build is under, from its configure flags.
+"""
+enum TranscodeWorkerFfmpegLicence {
+	"""
+	LGPL version 2.1 or later.
+	"""
+	LGPL21_OR_LATER
+	"""
+	LGPL version 3 or later.
+	"""
+	LGPL3_OR_LATER
+	"""
+	GPL version 2 or later.
+	"""
+	GPL2_OR_LATER
+	"""
+	GPL version 3 or later.
+	"""
+	GPL3_OR_LATER
+	"""
+	Built with `--enable-nonfree`: it may not be redistributed.
+	"""
+	NONFREE
+	"""
+	Not reported, or not recognised from the configure flags.
+	"""
+	UNKNOWN
+}
+
+"""
+One of ffmpeg's listings.
+"""
+enum TranscodeWorkerFfmpegListing {
+	"""
+	The decoder listing.
+	"""
+	DECODERS
+	"""
+	The encoder listing.
+	"""
+	ENCODERS
+	"""
+	The per-encoder help that gives pixel formats and profiles.
+	"""
+	ENCODER_HELP
+	"""
+	The hardware decode method listing.
+	"""
+	HWACCELS
+	"""
+	The demuxer listing.
+	"""
+	DEMUXERS
+	"""
+	The muxer listing.
+	"""
+	MUXERS
+	"""
+	The filter listing.
+	"""
+	FILTERS
+	"""
+	The bitstream filter listing.
+	"""
+	BITSTREAM_FILTERS
+	"""
+	The protocol listing.
+	"""
+	PROTOCOLS
+	"""
+	The build configuration.
+	"""
+	BUILD_CONF
+	"""
+	A listing this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Where a worker's ffmpeg came from.
+"""
+enum TranscodeWorkerFfmpegSourceValue {
+	"""
+	Shipped in the container distribution.
+	"""
+	BUNDLED
+	"""
+	A binary the operator named in the worker's settings.
+	"""
+	OPERATOR
+	"""
+	Found on the worker's search path.
+	"""
+	PATH
+	"""
+	Jellyfin's ffmpeg build.
+	"""
+	JELLYFIN
+	"""
+	Not reported, or a source this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A GPU the worker found.
+"""
+type TranscodeWorkerGpuDevice {
+	"""
+	The id the worker gave it, such as `gpu0`.
+	"""
+	id: String!
+	"""
+	Families whose probes ran on it.
+	"""
+	families: [TranscodeWorkerHardwareFamily!]!
+	"""
+	Its maker.
+	"""
+	vendor: TranscodeWorkerGpuVendor!
+	"""
+	Its PCI vendor id, when the system shows it.
+	"""
+	vendorId: Int
+	"""
+	Its PCI device id, when the system shows it.
+	"""
+	deviceId: Int
+	"""
+	The kernel driver bound to it.
+	"""
+	driver: String
+	"""
+	Hardware encoders whose encode probe passed on it.
+	"""
+	encoders: [String!]!
+	"""
+	Codecs whose hardware decode probe passed on it.
+	"""
+	decoders: [String!]!
+}
+
+"""
+A GPU's maker, from its PCI vendor id.
+"""
+enum TranscodeWorkerGpuVendor {
+	"""
+	Intel.
+	"""
+	INTEL
+	"""
+	AMD.
+	"""
+	AMD
+	"""
+	NVIDIA.
+	"""
+	NVIDIA
+	"""
+	Apple.
+	"""
+	APPLE
+	"""
+	Qualcomm.
+	"""
+	QUALCOMM
+	"""
+	Arm.
+	"""
+	ARM
+	"""
+	A virtual GPU.
+	"""
+	VIRTIO
+	"""
+	A vendor id this Scryer does not know, or none.
+	"""
+	UNKNOWN
+}
+
+"""
+A hardware family a worker can run a pipeline on.
+"""
+enum TranscodeWorkerHardwareFamily {
+	"""
+	VA-API, on Linux GPUs.
+	"""
+	VAAPI
+	"""
+	Intel Quick Sync Video.
+	"""
+	QSV
+	"""
+	NVIDIA NVENC.
+	"""
+	NVENC
+	"""
+	Apple VideoToolbox.
+	"""
+	VIDEOTOOLBOX
+	"""
+	Vulkan video.
+	"""
+	VULKAN
+	"""
+	AMD AMF.
+	"""
+	AMF
+	"""
+	A family this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+One probe encode or decode on hardware.
+"""
+type TranscodeWorkerHardwareProbe {
+	"""
+	Whether it encoded or decoded.
+	"""
+	kind: TranscodeWorkerProbeKind!
+	"""
+	The encoder (`hevc_vaapi`) or decoded codec.
+	"""
+	name: String!
+	"""
+	The hardware family it ran on.
+	"""
+	family: TranscodeWorkerHardwareFamily!
+	"""
+	The GPU it ran on; null for families that need no device (NVENC,
+	VideoToolbox, Vulkan).
+	"""
+	device: String
+	"""
+	Why it failed; null when it passed.
+	"""
+	failure: TranscodeWorkerProbeFailure
+}
+
+"""
+A library version.
+"""
+type TranscodeWorkerLibVersion {
+	"""
+	The major version.
+	"""
+	major: Int!
+	"""
+	The minor version.
+	"""
+	minor: Int!
+	"""
+	The micro version.
+	"""
+	micro: Int!
+}
+
+"""
+One of ffmpeg's libraries.
+"""
+type TranscodeWorkerLibraryVersion {
+	"""
+	The library's name, such as `libavcodec`.
+	"""
+	name: String!
+	"""
+	The version ffmpeg was built against.
+	"""
+	built: TranscodeWorkerLibVersion
+	"""
+	The version it runs with.
+	"""
+	linked: TranscodeWorkerLibVersion
+}
+
+"""
+What kind of stream a codec handles.
+"""
+enum TranscodeWorkerMediaKind {
+	"""
+	A video stream.
+	"""
+	VIDEO
+	"""
+	An audio stream.
+	"""
+	AUDIO
+	"""
+	A subtitle stream.
+	"""
+	SUBTITLE
+	"""
+	A data stream.
+	"""
+	DATA
+	"""
+	An attachment, such as a font.
+	"""
+	ATTACHMENT
+	"""
+	Not reported, or a kind this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A job a worker parked: its passes kept failing in a way retrying does
+not fix, so the worker stopped working on it. It stays until an
+administrator releases it or the worker is removed.
+"""
+type TranscodeWorkerParkedJob {
+	"""
+	The worker holding it.
+	"""
+	workerId: ID!
+	"""
+	The parked job.
+	"""
+	jobId: String!
+	"""
+	The run whose passes failed.
+	"""
+	run: Long!
+	"""
+	The worker's stable reason code: `WORKER_PANIC_LOOP`,
+	`WORKER_CRASH_LOOP`, or `UNKNOWN` for one this Scryer does not know.
+	"""
+	reason: String!
+	"""
+	Failures in a row that parked it.
+	"""
+	strikes: Int!
+	"""
+	The last failure, as the worker reported it.
+	"""
+	error: String!
+	"""
+	When the worker parked it.
+	"""
+	parkedAt: DateTime!
+	"""
+	When Scryer received the report.
+	"""
+	receivedAt: DateTime!
+	"""
+	What the job transcodes; null when the job or its title is gone.
+	"""
+	subject: TranscodeJobSubject
+}
+
+"""
+Why a hardware probe failed.
+"""
+enum TranscodeWorkerProbeFailure {
+	"""
+	The family needs a device and none was found.
+	"""
+	DEVICE_MISSING
+	"""
+	ffmpeg could not be started.
+	"""
+	SPAWN_FAILED
+	"""
+	ffmpeg exited non-zero or was killed.
+	"""
+	EXITED_NON_ZERO
+	"""
+	The probe ran past its time limit.
+	"""
+	TIMEOUT
+	"""
+	ffmpeg exited cleanly but produced nothing.
+	"""
+	NO_OUTPUT
+	"""
+	A failure this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Whether a hardware probe encoded or decoded.
+"""
+enum TranscodeWorkerProbeKind {
+	"""
+	The probe encoded a short clip.
+	"""
+	ENCODE
+	"""
+	The probe decoded a short clip.
+	"""
+	DECODE
+	"""
+	A kind this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A problem Scryer found in a worker's check-in, with the facts behind it.
+"""
+type TranscodeWorkerProblem {
+	"""
+	Stable code, prefixed `WORKER_`.
+	"""
+	code: String!
+	"""
+	The ffmpeg release the worker reported, as `major.minor`; null when it
+	reported none.
+	"""
+	ffmpegRelease: String
+	"""
+	The oldest ffmpeg release Scryer uses, as `major.minor`.
+	"""
+	minimumFfmpegRelease: String!
+}
+
+"""
+What is known about the newest worker release.
+"""
+enum TranscodeWorkerReleaseStateValue {
+	"""
+	No lookup has succeeded yet.
+	"""
+	UNKNOWN
+	"""
+	The worker repository has no published release.
+	"""
+	NO_RELEASES
+	"""
+	The newest release is known; see `latestVersion`.
+	"""
+	KNOWN
+}
+
+"""
+How a worker runs.
+"""
+enum TranscodeWorkerRuntimeValue {
+	"""
+	In a container.
+	"""
+	CONTAINER
+	"""
+	Directly on its host.
+	"""
+	NATIVE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+The result of a worker's write test on its scratch folder.
+"""
+enum TranscodeWorkerScratchTestValue {
+	"""
+	A file was written and read back.
+	"""
+	PASSED
+	"""
+	The write test failed.
+	"""
+	FAILED
+	"""
+	No test was reported.
+	"""
+	NOT_RUN
+}
+
+"""
+Where a worker's version stands against the newest release.
+"""
+enum TranscodeWorkerStandingValue {
+	"""
+	It has not reported a version.
+	"""
+	NOT_REPORTED
+	"""
+	Its link protocol is older than Scryer accepts; it needs an upgrade before it is used.
+	"""
+	REFUSED
+	"""
+	Its oldest link protocol is newer than Scryer speaks; Scryer needs an upgrade before it is used.
+	"""
+	TOO_NEW
+	"""
+	The newest release is not known, so the version is not judged.
+	"""
+	LATEST_UNKNOWN
+	"""
+	At or ahead of the newest release.
+	"""
+	CURRENT
+	"""
+	A newer release exists; the worker is still used.
+	"""
+	BEHIND
+}
+
+"""
+A worker's state, from what Scryer has stored about it.
+"""
+enum TranscodeWorkerStatusValue {
+	"""
+	Revoked; it can no longer connect.
+	"""
+	REVOKED
+	"""
+	Registered; its enrolment token has not been used yet.
+	"""
+	AWAITING_ENROLMENT
+	"""
+	Its enrolment token expired unused.
+	"""
+	ENROLMENT_EXPIRED
+	"""
+	Enrolled but it has not checked in.
+	"""
+	NEVER_CONNECTED
+	"""
+	It has checked in; see `lastSeenAt` and `connected`.
+	"""
+	SEEN
+}
+
+"""
+A video encoder a pass may name.
+"""
+enum TranscodeWorkerVideoEncoder {
+	"""
+	SVT-AV1, in software.
+	"""
+	SVT_AV1
+	"""
+	libaom AV1, in software.
+	"""
+	AOM
+	"""
+	x265 HEVC, in software.
+	"""
+	X265
+	"""
+	AV1 through VA-API.
+	"""
+	AV1_VAAPI
+	"""
+	HEVC through VA-API.
+	"""
+	HEVC_VAAPI
+	"""
+	AV1 through Quick Sync Video.
+	"""
+	AV1_QSV
+	"""
+	HEVC through Quick Sync Video.
+	"""
+	HEVC_QSV
+	"""
+	AV1 through NVENC.
+	"""
+	AV1_NVENC
+	"""
+	HEVC through NVENC.
+	"""
+	HEVC_NVENC
+	"""
+	HEVC through VideoToolbox.
+	"""
+	HEVC_VIDEOTOOLBOX
+	"""
+	AV1 through Vulkan video.
+	"""
+	AV1_VULKAN
+	"""
+	HEVC through Vulkan video.
+	"""
+	HEVC_VULKAN
+	"""
+	AV1 through AMF.
+	"""
+	AV1_AMF
+	"""
+	HEVC through AMF.
+	"""
+	HEVC_AMF
+	"""
+	An encoder this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What one of the video encoders a pass may name supports.
+"""
+type TranscodeWorkerVideoEncoderDetail {
+	"""
+	ffmpeg's name for it.
+	"""
+	name: String!
+	"""
+	The encoder this is.
+	"""
+	encoder: TranscodeWorkerVideoEncoder!
+	"""
+	Whether it runs on hardware.
+	"""
+	hardware: Boolean!
+	"""
+	The hardware device types it takes.
+	"""
+	hardwareDevices: [String!]!
+	"""
+	The pixel formats it accepts.
+	"""
+	pixelFormats: [String!]!
+	"""
+	The bit depths it can encode.
+	"""
+	bitDepths: [Int!]!
+	"""
+	The profiles it offers.
+	"""
+	profiles: [String!]!
+}
+
+"""
+The registered workers and the newest release they are judged against.
+"""
+type TranscodeWorkers {
+	"""
+	Every worker, by name.
+	"""
+	workers: [TranscodeWorker!]!
+	"""
+	What is known about the newest worker release.
+	"""
+	latestReleaseState: TranscodeWorkerReleaseStateValue!
+	"""
+	The newest worker release's version, when known.
+	"""
+	latestVersion: String
+	"""
+	The oldest link protocol version Scryer accepts.
+	"""
+	minimumProtocolVersion: Long!
+	"""
+	The oldest ffmpeg release a worker may run and be given jobs, as
+	`major.minor`.
+	"""
+	minimumFfmpegRelease: String!
+}
+
+"""
 Pasted Sonarr or Radarr custom-format JSON and the scores to apply.
 """
 input TranslateArrCustomFormatsInput {
@@ -36497,6 +43559,13 @@ input TriggerAcquisitionSearchInput {
 	Optional wanted-scope identity for searching exactly one scope.
 	"""
 	wantedItemId: ID
+	"""
+	Key of the title's quality profile an automatic search, or a search
+	of one `wantedItemId`, acts for; omitted or empty acts for the main
+	quality profile. A wanted item that already names another quality
+	profile is refused with `PROFILE_SLOTS_UNKNOWN_KEY`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -36533,6 +43602,34 @@ input UiCatalogColumnInput {
 	Whether the column should be visible.
 	"""
 	visible: Boolean!
+}
+
+"""
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
 }
 
 """
@@ -36573,6 +43670,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """
@@ -36866,6 +43967,11 @@ type UiSettingsPayload {
 	Whether discovery section grids leave out titles with a pending request.
 	"""
 	discoveryGridHideRequested: Boolean!
+	"""
+	Whether a catalog with no default saved filter reopens with the filters
+	and sort last used.
+	"""
+	restoreLastCatalogFilters: Boolean!
 	"""
 	Selected density.
 	"""
@@ -37621,6 +44727,10 @@ input UpdateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Replacement Silo API address; omission preserves it and an empty value clears it.
+	"""
+	siloApiUrl: String
+	"""
 	Replacement Emby Connect username or email; omission preserves it.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -37834,6 +44944,32 @@ input UpdateOAuthClientRegistrationInput {
 	Whether the application is active. Disabling revokes its existing grants.
 	"""
 	enabled: Boolean!
+}
+
+"""
+New render settings, shared by every library.
+"""
+input UpdateOverlaySettingsInput {
+	"""
+	Seconds between safety-net passes.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Whether titles, seasons and episodes a lifecycle rule is about to
+	delete show a "leaving in N days" badge. Omitted keeps the current
+	value.
+	"""
+	showDeletionDates: Boolean
+	"""
+	The custom template drawn as the countdown. Null draws
+	`countdownStyle`; omitted keeps the current choice.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	Omitted keeps the current style.
+	"""
+	countdownStyle: PosterCountdownStyle
 }
 
 """
@@ -38104,6 +45240,28 @@ input UpdateRuleSetInput {
 	to clear it, or pass a document to replace it.
 	"""
 	builderModel: JSON
+}
+
+"""
+Changes to one of the authenticated user's saved filters.
+"""
+input UpdateSavedFilterInput {
+	"""
+	Identifier of the saved filter.
+	"""
+	id: ID!
+	"""
+	New name; omitted or null keeps the current name.
+	"""
+	name: String
+	"""
+	New catalog filter; omitted or null keeps the current conditions.
+	"""
+	conditions: JSON
+	"""
+	New view; omitted keeps it, null stops restoring a view.
+	"""
+	view: JSON
 }
 
 """
@@ -38439,6 +45597,20 @@ input UpdateTitleTagsInput {
 }
 
 """
+The transcoding settings to save.
+"""
+input UpdateTranscodeSettingsInput {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	At most 28 windows; an empty list allows transcoding at any time.
+	"""
+	windows: [TranscodeWindowInput!]!
+}
+
+"""
 Verification depth applied to download-client completed-download copies
 and to location operations (library moves, root changes, consolidations).
 """
@@ -38639,6 +45811,70 @@ type VerificationSettingsPayload {
 }
 
 """
+A transcode job no run shows yet: queued or paused before its first
+start. Activity lists these beside the job runs.
+"""
+type WaitingTranscodeJob {
+	"""
+	The job's id.
+	"""
+	id: ID!
+	"""
+	The media file to encode.
+	"""
+	mediaFileId: ID!
+	"""
+	The title the media file belongs to.
+	"""
+	titleId: ID!
+	"""
+	The episode the media file belongs to; null for a movie.
+	"""
+	episodeId: ID
+	"""
+	`QUEUED` or `PAUSED`.
+	"""
+	state: TranscodeJobState!
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_`: why a paused job is paused,
+	or why a queued one waits when its last try left one.
+	"""
+	reason: String
+	"""
+	Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
+	job waits for, as the dispatcher last found it; null before it has
+	looked.
+	"""
+	waitingFor: String
+	"""
+	The user who queued the job; null for a job a rule queued.
+	"""
+	queuedBy: ID
+	"""
+	When the job was queued.
+	"""
+	queuedAt: DateTime!
+	"""
+	What queued the job, as a job run's trigger.
+	"""
+	startedBy: JobTriggerSourceValue
+}
+
+"""
+A page of the transcode jobs no run shows yet, in queue order.
+"""
+type WaitingTranscodeJobPage {
+	"""
+	The jobs on this page.
+	"""
+	jobs: [WaitingTranscodeJob!]!
+	"""
+	Whether more jobs follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
 Acquisition target for a title scope, including missing and upgrade states.
 """
 type WantedItemPayload {
@@ -38766,6 +46002,18 @@ type WantedItemPayload {
 	"""
 	updatedAt: DateTime!
 	"""
+	Why automatic search is waiting on this movie, when it is: the
+	availability state, effective date and reason. Null for an episode, a
+	series movie, a movie that is available, and a relation-field row.
+	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+	"""
+	movieAvailability: MovieAvailabilityPayload
+	"""
+	The title's quality profile this scope is wanted for. Search, pause
+	and resume of this item act for this profile.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -38806,6 +46054,24 @@ type WantedItemPayload {
 }
 
 """
+What a wanted item is.
+"""
+enum WantedItemTypeValue {
+	"""
+	A movie, including a movie that belongs to a series.
+	"""
+	MOVIE
+	"""
+	An episode of a numbered season.
+	"""
+	EPISODE
+	"""
+	An episode of season 0.
+	"""
+	SPECIAL
+}
+
+"""
 A complete or partial page of wanted acquisition scopes.
 """
 type WantedItemsListPayload {
@@ -38834,7 +46100,7 @@ type WantedItemsPagePayload {
 }
 
 """
-Derived acquisition-target set represented by a wanted view.
+Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 """
 enum WantedKindValue {
 	"""
@@ -38845,6 +46111,11 @@ enum WantedKindValue {
 	Scope has a file below the effective profile cutoff.
 	"""
 	CUTOFF_UPGRADE
+	"""
+	Monitored movie with no file whose availability gate has not opened.
+	It is not searched until it becomes Missing.
+	"""
+	AWAITING_AVAILABILITY
 }
 
 """

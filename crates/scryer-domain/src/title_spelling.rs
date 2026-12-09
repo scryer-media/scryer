@@ -97,6 +97,20 @@ pub fn title_match_form(
     }
 }
 
+/// The form a catalog name is *spelled* in for a locale comparison: its
+/// [`title_match_form`] with the name's own letters kept, so `Päpste` still
+/// equals `Paepste` under German rules and `Över` still differs from `Over`
+/// under Swedish ones. `match_term` is the name's match form; the year it
+/// dropped is dropped here too.
+pub fn title_spelling_text(raw_name: &str, match_term: &str) -> String {
+    let written = lookup_form_as_written(raw_name);
+    let stripped = strip_trailing_year(&written);
+    if stripped != written && title_lookup_form(stripped) == match_term {
+        return stripped.to_string();
+    }
+    written
+}
+
 pub fn title_script(value: &str) -> TitleScript {
     let mut script = None;
     for ch in value.chars().filter(|ch| ch.is_alphabetic()) {
@@ -321,12 +335,15 @@ pub fn normalize_title_spelling(value: &str) -> String {
 /// alphanumeric test: the modifier letter apostrophe (U+02BC), the recommended
 /// Ukrainian apostrophe (`пʼять`), is a letter to Unicode, but it separates
 /// words here the same way the ASCII and typographic apostrophes do, so every
-/// spelling of the apostrophe is one lookup form.
+/// spelling of the apostrophe is one lookup form. The decorative `∞` inside a
+/// name (`Kettle∞Line`) separates words too; hearts and stars do not, since
+/// catalog names glue with them as often as they separate.
 fn is_word_separator(ch: char) -> bool {
     ch.is_whitespace()
         || matches!(
             ch,
-            '.' | ','
+            '∞' | '.'
+                | ','
                 | ':'
                 | ';'
                 | '-'
@@ -364,20 +381,60 @@ fn is_word_separator(ch: char) -> bool {
 /// lookup form moves them back to the front so both spellings are one key.
 const TRAILING_ARTICLES: &[&str] = &["a", "an", "the"];
 
+/// Spellings a release name and the catalog write for the same name, folded
+/// to one on both sides: `ё` reads as `е` (`Алёша`/`Алеша`), and a diacritic on
+/// a Latin letter is dropped (`réveil`/`reveil`). Diacritics on other scripts'
+/// letters stay.
+fn fold_interchangeable_spellings(value: &str) -> std::borrow::Cow<'_, str> {
+    if value.is_ascii() {
+        return std::borrow::Cow::Borrowed(value);
+    }
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            'ё' => out.push('е'),
+            'Ё' => out.push('Е'),
+            other => out.push(other),
+        }
+    }
+    let mut folded = String::with_capacity(out.len());
+    let mut last_ascii_letter = false;
+    for ch in out.nfd() {
+        if is_combining_mark(ch) {
+            if last_ascii_letter {
+                continue;
+            }
+        } else {
+            last_ascii_letter = ch.is_ascii_alphabetic();
+        }
+        folded.push(ch);
+    }
+    std::borrow::Cow::Owned(folded.nfc().collect())
+}
+
 /// The catalog's lookup form for one name: [`normalize_title_spelling`] with a
 /// trailing article moved to the front.
 ///
 /// This is *the* normalizer. Release/import resolution keys its identities on
 /// this form, the persisted search projection stores it verbatim, and the UI's
 /// lenient form ([`title_search_lenient_form`]) is derived from it rather than
-/// computed by a second routine. Diacritics and native letters survive: two
-/// spellings that differ only by an accent are equated by collation, not by
-/// throwing the accent away.
+/// computed by a second routine. Native letters and the diacritics of
+/// non-Latin scripts survive: two such spellings that differ only by an accent
+/// are equated by collation, not by throwing the accent away.
 ///
 /// Distinct from `catalog_sort_key`, which *drops* leading articles for
 /// display ordering. Reordering is reversible and identity-preserving;
 /// dropping is not.
+///
+/// Two spellings release names write interchangeably with the catalog's are
+/// folded first (see [`fold_interchangeable_spellings`]).
 pub fn title_lookup_form(value: &str) -> String {
+    lookup_form_as_written(&fold_interchangeable_spellings(value))
+}
+
+/// The lookup form without the [`fold_interchangeable_spellings`] step: the
+/// name's own letters, for a comparison that must tell `ä` from `a`.
+fn lookup_form_as_written(value: &str) -> String {
     let mut tokens = normalize_title_spelling(value)
         .split_whitespace()
         .map(str::to_string)
@@ -614,13 +671,31 @@ pub fn title_numbers(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// [`title_numbers`] as one comparable string, for a persisted column and an
-/// index. Order follows [`title_numbers`], which is the order the in-memory
-/// guard compares, so equality of this key is equality of that guard.
+/// [`title_numbers`] with consecutive all-digit numbers joined into one
+/// (`Portmere 1 2 3` and `Portmere 123` both read `123`). This is the numbers
+/// guard the spelling comparison applies.
+pub fn title_numbers_folded(value: &str) -> Vec<String> {
+    let mut folded: Vec<String> = Vec::new();
+    let mut previous_digits = false;
+    for number in title_numbers(value) {
+        let digits = !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+        match folded.last_mut() {
+            Some(last) if digits && previous_digits => last.push_str(&number),
+            _ => folded.push(number),
+        }
+        previous_digits = digits;
+    }
+    folded
+}
+
+/// [`title_numbers_folded`] as one comparable string, for a persisted column
+/// and an index. Order follows [`title_numbers_folded`], which is what the
+/// in-memory guard compares, so equality of this key is equality of that
+/// guard.
 ///
 /// Takes the name as written, for the reason [`title_numbers`] gives.
 pub fn title_numbers_key(value: &str) -> String {
-    title_numbers(value).join("\u{1f}")
+    title_numbers_folded(value).join("\u{1f}")
 }
 
 /// Fingerprint of the collation data this build will produce sort keys with.
@@ -658,7 +733,7 @@ pub fn title_collation_data_version() -> &'static str {
 
 /// Bumped whenever the fingerprint must move for a reason its probes cannot
 /// show, so every installed index rebuilds once.
-const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v3";
+const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v5";
 
 pub(crate) fn title_spelling_fingerprint(romanization: &[&dyn LanguageRules]) -> String {
     title_spelling_fingerprint_seeded(TITLE_SPELLING_SEED, COLLATION_PROFILES, romanization)
@@ -846,9 +921,8 @@ pub fn compare_title_spelling(
         // catalog name in one and the observed name in the other.
         let rules = title_normalization::rules_for(language)
             .filter(|rules| rules.observed_script() == left_script)?;
-        let right_key = romanization_key(right, language)?;
-        return (rules.fold_observed(left) == right_key)
-            .then(|| SpellingEquivalence::Locale(rules.equivalence_tag()));
+        let agrees = romanization_agrees(rules, left, right, language)?;
+        return agrees.then(|| SpellingEquivalence::Locale(rules.equivalence_tag()));
     }
     let profiles = title_spelling_profiles(right, language);
     if profiles.is_empty() {
@@ -861,12 +935,32 @@ pub fn compare_title_spelling(
     }
     if let Some(rules) = title_normalization::rules_for(language)
         && rules.observed_script() == script
-        && let Some(right_key) = romanization_key(right, language)
-        && rules.fold_observed(left) == right_key
+        && romanization_agrees(rules, left, right, language) == Some(true)
     {
         return Some(SpellingEquivalence::Locale(rules.equivalence_tag()));
     }
     Some(SpellingEquivalence::Different)
+}
+
+/// Whether an observed name's keys meet the catalog name's romanization key,
+/// read from the name as written and from its lookup form (`ё` as `yo` and as
+/// `e`). `None` when the rule set refuses the catalog name.
+fn romanization_agrees(
+    rules: &dyn LanguageRules,
+    observed: &str,
+    catalog: &str,
+    language: Option<&str>,
+) -> Option<bool> {
+    let folded = fold_interchangeable_spellings(catalog);
+    let keys = [
+        romanization_key(catalog, language),
+        romanization_key(&folded, language),
+    ];
+    if keys.iter().all(Option::is_none) {
+        return None;
+    }
+    let observed = title_normalization::observed_keys(rules, observed);
+    Some(keys.iter().flatten().any(|key| observed.contains(key)))
 }
 
 /// Candidate equivalence for identity resolution. Accent omission is not a
@@ -891,6 +985,7 @@ pub fn compare_title_spelling_for_resolution(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn swedish_resolution_keeps_collation_distinct_from_accent_omission() {
@@ -1047,6 +1142,26 @@ mod tests {
     }
 
     #[test]
+    fn the_numbers_key_is_the_folded_guard() {
+        assert_eq!(
+            title_numbers_folded("Portmere 1 2 3"),
+            vec!["123".to_string()]
+        );
+        assert_eq!(
+            title_numbers_key("Portmere 1 2 3"),
+            title_numbers_key("Portmere 123")
+        );
+        assert_eq!(
+            title_numbers_key("Portmere 1 2 3"),
+            title_numbers_folded("Portmere 123").join("\u{1f}")
+        );
+        assert_ne!(
+            title_numbers_key("Portmere 12"),
+            title_numbers_key("Portmere 123")
+        );
+    }
+
+    #[test]
     fn the_lenient_form_folds_eszett_and_the_lookup_form_keeps_it() {
         assert_eq!(title_search_lenient_form("Straße"), "strasse");
         assert_eq!(title_search_lenient_form("Strasse"), "strasse");
@@ -1162,6 +1277,19 @@ mod tests {
     }
 
     #[test]
+    fn interchangeable_spellings_share_a_lookup_form() {
+        assert_eq!(title_lookup_form("Kettle∞Line"), "kettle line");
+        assert_eq!(
+            title_lookup_form("Réveil Doré"),
+            title_lookup_form("Reveil Dore")
+        );
+        assert_eq!(title_lookup_form("Алёша"), title_lookup_form("Алеша"));
+        // Hearts and stars still glue, and accents on other scripts stay.
+        assert_eq!(title_lookup_form("Dream♥Line"), "dreamline");
+        assert_ne!(title_lookup_form("Йорк"), title_lookup_form("Иорк"));
+    }
+
+    #[test]
     fn the_fingerprint_moves_off_every_v2_stamp() {
         let current = title_collation_data_version();
         // The stamp the v2 fold wrote with this build's collation data.
@@ -1262,11 +1390,9 @@ mod tests {
                 &normalize_title_spelling(right),
                 Some(language),
             );
-            assert!(
-                matches!(
-                    result,
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                ),
+            assert_matches!(
+                result,
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                 "{language}: {left} / {right}: {result:?}"
             );
         }
@@ -1334,11 +1460,9 @@ mod tests {
                 &normalize_title_spelling(right),
                 Some("uk"),
             );
-            assert!(
-                matches!(
-                    result,
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale("uk"))
-                ),
+            assert_matches!(
+                result,
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale("uk")),
                 "{left} / {right}: {result:?}"
             );
         }
@@ -1544,11 +1668,9 @@ mod tests {
         ] {
             for language in ["x-jat", "ja", "jpn", "ja-Latn"] {
                 let result = compare_title_spelling(left, right, Some(language));
-                assert!(
-                    matches!(
-                        result,
-                        Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                    ),
+                assert_matches!(
+                    result,
+                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                     "{language} / {axis}: {left} / {right}: {result:?}"
                 );
             }
@@ -1578,11 +1700,9 @@ mod tests {
         // transliteration tag an anime catalog actually carries reads it. The
         // plain `ja` tag does not; that inconsistency is pinned in
         // `doubled_long_vowels_fold_for_every_vowel`.
-        assert!(
-            matches!(
-                compare_title_spelling("tôkyô monogatari", "tōkyō monogatari", Some("x-jat")),
-                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-            ),
+        assert_matches!(
+            compare_title_spelling("tôkyô monogatari", "tōkyō monogatari", Some("x-jat")),
+            Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
             "a circumflex is a macron under the romanization tag"
         );
 
@@ -1688,11 +1808,9 @@ mod tests {
             // tag, not only `x-jat`.
             ("circumflex", "ja", "tôkyô monogatari", "tōkyō monogatari"),
         ] {
-            assert!(
-                matches!(
-                    compare_title_spelling(left, right, Some(language)),
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                ),
+            assert_matches!(
+                compare_title_spelling(left, right, Some(language)),
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                 "{axis} under {language}: {left} / {right}"
             );
         }

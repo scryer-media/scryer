@@ -17,6 +17,7 @@ import {
   setTrackedDownloadImportDismissedMutation,
   ignoreTrackedDownloadMutation,
   markTrackedDownloadFailedMutation,
+  retryTrackedDownloadImportMutation,
   cancelActiveImportMutation,
   pauseDownloadMutation,
   resumeDownloadMutation,
@@ -50,7 +51,7 @@ import {
   matchesImportStatuses,
 } from "@/lib/utils/download-queue";
 
-type ActivityTab = Exclude<ActivitySection, "history">;
+type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 type SortConfigByTab = Record<ActivityTab, SortConfig>;
 
 const ACTIVITY_STATUS_OPTIONS: DownloadActivityStatus[] = [
@@ -143,6 +144,9 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
   const [, executeMarkTrackedDownloadFailed] = useMutation(
     markTrackedDownloadFailedMutation,
+  );
+  const [, executeRetryTrackedDownloadImport] = useMutation(
+    retryTrackedDownloadImportMutation,
   );
   const [, executePauseDownload] = useMutation(pauseDownloadMutation);
   const [, executeResumeDownload] = useMutation(resumeDownloadMutation);
@@ -471,6 +475,32 @@ export const ActivityContainer = memo(function ActivityContainer({
     [executeIgnoreTrackedDownload, refreshVisibleTab, setGlobalStatus, t],
   );
 
+  const requestRetryImportNow = useCallback(
+    async (item: DownloadQueueItem) => {
+      const result = await executeRetryTrackedDownloadImport({
+        input: {
+          clientId: item.clientId,
+          clientType: item.clientType,
+          downloadClientItemId: item.downloadClientItemId,
+        },
+      });
+      if (result.error) {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            result.error,
+            t("queue.retryImportNowFailed"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+        return;
+      }
+      setGlobalStatus(t("queue.retryImportNowSuccess"), { level: "SUCCESS" });
+      await refreshVisibleTab();
+    },
+    [executeRetryTrackedDownloadImport, refreshVisibleTab, setGlobalStatus, t],
+  );
+
   const requestSetImportDismissed = useCallback(
     async (item: DownloadQueueItem, dismissed: boolean) => {
       if (!item.downloadId) return;
@@ -657,13 +687,14 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
 
   const requestDelete = useCallback(
-    async (item: DownloadQueueItem) => {
+    async (item: DownloadQueueItem, removeData: boolean) => {
       const result = await executeDeleteDownload({
         input: {
           clientId: item.clientId,
           clientType: item.clientType,
           downloadClientItemId: item.downloadClientItemId,
           isHistory: isHistoryQueueState(item.state),
+          removeData,
         },
       });
       if (result.error) {
@@ -818,6 +849,7 @@ export const ActivityContainer = memo(function ActivityContainer({
             setAssignTitleItem(item);
           },
           requestIgnore,
+          requestRetryImportNow,
           requestSetImportDismissed,
           requestMarkFailed,
           requestIgnoreItems,

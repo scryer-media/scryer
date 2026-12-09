@@ -365,6 +365,28 @@ pub fn rating_source(source: &str) -> Option<(&'static str, f64)> {
     })
 }
 
+/// The stored source spellings of a canonical [`rating_source`] name, each
+/// lowercased with spaces, underscores and hyphens removed: the form the
+/// catalog's rating source index is built on.
+pub fn rating_source_stored_aliases(canonical: &str) -> &'static [&'static str] {
+    match canonical {
+        "imdb" => &["imdb"],
+        "tmdb" => &["tmdb"],
+        "tvdb" => &["tvdb", "thetvdb"],
+        "trakt" => &["trakt"],
+        "mal" => &["mal", "myanimelist", "myanimelistnet"],
+        "anilist" => &["anilist"],
+        "anidb" => &["anidb"],
+        "letterboxd" => &["letterboxd"],
+        "tomatoes" => &["rottentomatoes", "tomatoes"],
+        "audience" => &["popcornmeter", "popcorn", "audience"],
+        "metacritic" => &["metacritic"],
+        "mcuser" => &["metacriticuser", "mcuser"],
+        "mdblist" => &["mdblist"],
+        _ => &[],
+    }
+}
+
 fn usable_rating(rating: &scryer_domain::TitleExternalRating) -> bool {
     rating.normalized.is_finite()
         && (0.0..=10.0).contains(&rating.normalized)

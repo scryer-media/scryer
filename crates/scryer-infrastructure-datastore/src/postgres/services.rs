@@ -578,15 +578,13 @@ mod tests {
             // $-placeholders restart at $1; a correct multi-chunk insert proves
             // per-statement renumbering lands every bind in the right slot.
             let row_count = 700usize;
-            let rows: Vec<Vec<SqlArg>> = (0..row_count)
-                .map(|index| {
+            let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
                     vec![
                         SqlArg::I32(index as i32),
                         SqlArg::Text(format!("row-{index}")),
                         SqlArg::Text(format!("note-{index}")),
                     ]
-                })
-                .collect();
+                });
 
             let datastore = StoreDatastore::Postgres { pool: pool.clone() };
             let affected =

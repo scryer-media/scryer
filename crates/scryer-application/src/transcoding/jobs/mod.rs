@@ -1,0 +1,1012 @@
+//! Transcode jobs: one media file encoded with one transcode profile.
+//!
+//! A job is queued by an administrator and kept in its own table from then
+//! on. A job that has not started yet is no run: Activity reads it from the
+//! queue's own page of waiting jobs, with what it waits for, and cancels,
+//! pauses and resumes it through the job's own operations. Its first start
+//! makes it a run in Scryer's activity, which it stays until it ends: the run
+//! shows its progress and the worker it runs on, what it waits for when it
+//! goes back to the queue, and its reason when it fails or is refused. A
+//! restart takes the run back rather than starting another. Cancel is the
+//! run's common cancel; pause and resume are the run's pause hooks. The
+//! schedule and the pause switch pause running jobs and hold queued ones;
+//! they never cancel.
+//!
+//! The queue is driven by [`TranscodeQueue`]: nothing polls it. Every path
+//! that creates work for it (a job queued, resumed or released, a worker
+//! connecting or ending a pass, the settings changing) rings its wake, and
+//! the dispatcher otherwise waits for the next instant the schedule changes.
+//!
+//! Remote workers are the only executor served now. [`TranscodeExecutorKind`]
+//! names the executor a job runs on, so an SSH host or the Scryer process
+//! itself can be added beside it.
+
+pub mod notice;
+pub mod pass_spec;
+mod place;
+pub mod plan;
+mod queue;
+pub mod read_progress;
+pub mod refusal;
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+
+pub(crate) use place::PlacementRequest;
+#[cfg(test)]
+pub(crate) use place::{
+    PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
+};
+pub use plan::{TranscodePass, TranscodePlan};
+#[cfg(test)]
+pub(crate) use queue::ProofGate;
+pub(crate) use queue::TranscodeJobOrigin;
+pub(crate) use queue::panic_text;
+pub use queue::{
+    TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
+    TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
+    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
+};
+
+use crate::transcode_profiles::TranscodeOriginal;
+use crate::transcoding::record::{RunArguments, RunReport, TranscodeRecord};
+use crate::{AppError, AppResult, JobTriggerSource, RefusalFact};
+
+/// How many runs a job may start before a pass that keeps failing fails it.
+pub const MAX_RUNS: u32 = 3;
+/// The most jobs one list read returns.
+pub const MAX_LIST_LIMIT: usize = 500;
+/// The list page size when none is asked for.
+pub const DEFAULT_LIST_LIMIT: usize = 50;
+
+/// Where a job's encode runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodeExecutorKind {
+    /// ffmpeg on an enrolled remote worker, over the worker link.
+    RemoteWorker,
+}
+
+impl TranscodeExecutorKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::RemoteWorker => "remote_worker",
+        }
+    }
+
+    pub fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "remote_worker" => Some(Self::RemoteWorker),
+            _ => None,
+        }
+    }
+}
+
+/// Where a job is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodeJobState {
+    /// Waiting for a worker, the schedule or the jobs ahead of it.
+    Queued,
+    /// Given to a worker. A worker that drops off leaves the job waiting
+    /// for it here.
+    Running,
+    /// Stopped by an administrator, a blocked schedule window or the pause
+    /// switch. It goes back to the queue when resumed or allowed again.
+    Paused,
+    /// Every piece is in Scryer's scratch; they are being joined.
+    Assembling,
+    /// The joined file passed verification and is in the library as the
+    /// title's file. The `placedMediaFile` and `original` facts say which
+    /// file it became and what happened to the original.
+    Placed,
+    Failed,
+    /// Refused before it ran: the profile or the source cannot be served.
+    Refused,
+    Cancelled,
+}
+
+impl TranscodeJobState {
+    pub const ALL: [Self; 8] = [
+        Self::Queued,
+        Self::Running,
+        Self::Paused,
+        Self::Assembling,
+        Self::Placed,
+        Self::Failed,
+        Self::Refused,
+        Self::Cancelled,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Assembling => "assembling",
+            Self::Placed => "placed",
+            Self::Failed => "failed",
+            Self::Refused => "refused",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    pub fn from_stored(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.as_str() == value)
+    }
+
+    /// Whether the job has not ended. A media file has at most one job that
+    /// has not ended.
+    pub fn is_open(self) -> bool {
+        matches!(
+            self,
+            Self::Queued | Self::Running | Self::Paused | Self::Assembling
+        )
+    }
+}
+
+/// One output piece of a run, as Scryer holds it in its scratch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePiece {
+    pub run: u32,
+    /// The encoded video's segment number; `None` for the run's side
+    /// stream (the copied and Opus tracks).
+    #[serde(default)]
+    pub segment: Option<u32>,
+    /// The exact path Scryer wrote it to. Only this path is ever deleted.
+    pub path: String,
+    pub size: u64,
+    /// CRC64-NVMe of the piece, as the worker sent and Scryer checked it.
+    /// `None` when Scryer's own ffmpeg wrote it into the job's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crc: Option<u64>,
+}
+
+/// Where a pass read its source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscodeSourceMode {
+    /// Over the link, through the source handle.
+    Link,
+    /// The mapped file on the worker's own host.
+    Mapped,
+    /// A mode a newer worker reported that this build does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// How a pass read its source, as its worker reported it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeSourceUse {
+    pub mode: TranscodeSourceMode,
+    /// The worker's code for why it did not use, or stopped using, the
+    /// mapped source; `None` when there was nothing to report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<String>,
+}
+
+/// How one run's pass read its source.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePassSource {
+    pub run: u32,
+    #[serde(flatten)]
+    pub used: TranscodeSourceUse,
+}
+
+/// A mapped source as a job keeps it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptMappedSource {
+    pub host_path: String,
+    pub size_bytes: u64,
+    pub sample_bytes: u64,
+    /// BLAKE3 of the sample windows, hex.
+    pub sample_blake3: String,
+}
+
+impl KeptMappedSource {
+    pub fn from_mapped(source: &crate::transcoding::storage_mappings::MappedSource) -> Self {
+        Self {
+            host_path: source.host_path.clone(),
+            size_bytes: source.size_bytes,
+            sample_bytes: source.sample_bytes,
+            sample_blake3: blake3::Hash::from_bytes(source.sample_blake3)
+                .to_hex()
+                .to_string(),
+        }
+    }
+
+    pub fn to_mapped(&self) -> Option<crate::transcoding::storage_mappings::MappedSource> {
+        Some(crate::transcoding::storage_mappings::MappedSource {
+            host_path: self.host_path.clone(),
+            size_bytes: self.size_bytes,
+            sample_bytes: self.sample_bytes,
+            sample_blake3: *blake3::Hash::from_hex(&self.sample_blake3).ok()?.as_bytes(),
+        })
+    }
+}
+
+/// The mapped source chosen for a job on one worker, taken once and kept:
+/// the source the worker is sent, or the code of why it is sent none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeMappedChoice {
+    pub worker_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<KeptMappedSource>,
+    /// A `TRANSCODE_MAPPED_SOURCE_*` code, or the worker's
+    /// `MAPPED_READ_FAILED` once a mapped read failed during a pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+}
+
+/// How many runs' source reads a job keeps, newest last.
+pub const MAX_PASS_SOURCES: usize = 16;
+
+/// What a job holds of its output so far: the pieces of its current run
+/// that Scryer confirmed. Beside them, the mapped source chosen for its
+/// worker and how its recent passes read their source.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeLedger {
+    #[serde(default)]
+    pub pieces: Vec<TranscodePiece>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapped: Option<TranscodeMappedChoice>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<TranscodePassSource>,
+    /// The runs whose executor had a thread count it does not read, so the
+    /// pass ran without it; newest last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub threads_not_sent: Vec<TranscodeThreadsNotSent>,
+}
+
+/// A run whose pass ran without its executor's thread count, because the
+/// executor does not read the field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeThreadsNotSent {
+    pub run: u32,
+    pub threads: u16,
+}
+
+impl TranscodeLedger {
+    /// Keep that a run's pass ran without the executor's thread count,
+    /// replacing an earlier note of the same run.
+    pub fn record_threads_not_sent(&mut self, run: u32, threads: u16) {
+        self.threads_not_sent.retain(|note| note.run != run);
+        self.threads_not_sent
+            .push(TranscodeThreadsNotSent { run, threads });
+        if self.threads_not_sent.len() > MAX_PASS_SOURCES {
+            let excess = self.threads_not_sent.len() - MAX_PASS_SOURCES;
+            self.threads_not_sent.drain(..excess);
+        }
+    }
+
+    /// Keep how a run's pass read its source, replacing an earlier report
+    /// of the same run.
+    pub fn record_source(&mut self, run: u32, used: TranscodeSourceUse) {
+        self.sources.retain(|source| source.run != run);
+        self.sources.push(TranscodePassSource { run, used });
+        if self.sources.len() > MAX_PASS_SOURCES {
+            let excess = self.sources.len() - MAX_PASS_SOURCES;
+            self.sources.drain(..excess);
+        }
+    }
+
+    pub fn video_segments(&self, run: u32) -> Vec<&TranscodePiece> {
+        let mut segments: Vec<&TranscodePiece> = self
+            .pieces
+            .iter()
+            .filter(|piece| piece.run == run && piece.segment.is_some())
+            .collect();
+        segments.sort_by_key(|piece| piece.segment);
+        segments
+    }
+
+    pub fn side(&self, run: u32) -> Option<&TranscodePiece> {
+        self.pieces
+            .iter()
+            .find(|piece| piece.run == run && piece.segment.is_none())
+    }
+}
+
+/// A transcode job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJob {
+    pub id: String,
+    pub media_file_id: String,
+    pub title_id: String,
+    /// The title's facet when the job was queued; `None` when the title was
+    /// not found then.
+    pub facet: Option<scryer_domain::MediaFacet>,
+    pub episode_id: Option<String>,
+    pub profile_id: String,
+    /// The profile's revision the plan was made from.
+    pub profile_revision: i64,
+    pub executor: TranscodeExecutorKind,
+    pub state: TranscodeJobState,
+    pub worker_id: Option<String>,
+    /// The current run; 0 until the job first starts. Every start or
+    /// restart takes the next number.
+    pub run: u32,
+    /// Runs that ended in a failure a new run may get past.
+    pub failed_runs: u32,
+    /// Video segments of the current run Scryer holds.
+    pub confirmed_segments: u32,
+    pub plan: TranscodePlan,
+    pub ledger: TranscodeLedger,
+    /// The catalog path the source is read from.
+    pub source_path: String,
+    pub source_size: u64,
+    /// The joined file in Scryer's scratch, once assembled.
+    pub output_path: Option<String>,
+    pub output_size: Option<u64>,
+    /// BLAKE3 of the joined file, hex.
+    pub output_blake3: Option<String>,
+    /// A code from [`refusal`]: why the job failed, was refused, paused or
+    /// waits. A queued job whose last run an SSH host could not start or
+    /// lost carries that run's code from the SSH hosts' refusal list until
+    /// its next run starts.
+    pub reason: Option<String>,
+    pub reason_facts: Vec<RefusalFact>,
+    /// For people: a worker's or the join's own words. Never matched.
+    pub detail: Option<String>,
+    /// How the pass that failed the job ended, when a pass did.
+    pub failure: Option<TranscodeJobFailure>,
+    /// The activity run that shows the job now.
+    pub job_run_id: Option<String>,
+    pub queued_by: Option<String>,
+    pub queued_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub updated_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    /// What placement does with the source once the output is placed, as
+    /// the job was queued with it. `None` for a job queued before the choice
+    /// was stored, or by hand; [`original_choice_for`] reads it.
+    pub original: Option<TranscodeOriginal>,
+    /// What queued the job: a person, a rule or a quality profile. `None`
+    /// for a job queued before this was stored.
+    pub started_by: Option<JobTriggerSource>,
+    /// The rule or quality profile that queued the job.
+    pub started_by_ref_id: Option<String>,
+    /// Scryer died while it placed this job's file, and a start has begun
+    /// checking whether that placement landed. Written with the load's one
+    /// write for the jobs Scryer died under; a start that finds it set fails
+    /// the job without checking again.
+    pub placement_settle: bool,
+}
+
+/// The original-file choice a job was queued with: keep the source, or
+/// remove it once the output is verified and placed. `None` when the job
+/// carries no choice; placement then follows the quality profile.
+pub fn original_choice_for(job: &TranscodeJob) -> Option<TranscodeOriginal> {
+    job.original
+}
+
+/// How the pass that failed a job ended, kept with the job so why it failed
+/// can be shown and translated after a restart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobFailure {
+    /// The pass's end code: the worker's (`PASS_FFMPEG_FAILED`,
+    /// `PASS_STALLED` and the rest), or an SSH host run's
+    /// (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    pub pass_end: String,
+    /// ffmpeg's exit status, when it exited with one.
+    pub exit_code: Option<i32>,
+}
+
+/// Which jobs a list read returns.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TranscodeJobFilter {
+    /// Only jobs in these states; all states when empty.
+    pub states: Vec<TranscodeJobState>,
+    pub media_file_id: Option<String>,
+}
+
+/// The title and episode a job transcodes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobSubjectIds {
+    pub job_id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+}
+
+/// What a job that has not ended holds for its media file: the profile and
+/// the original-file choice it was queued with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeOpenChoice {
+    pub media_file_id: String,
+    pub profile_id: String,
+    pub original: Option<crate::transcode_profiles::TranscodeOriginal>,
+}
+
+/// A job no run shows yet: queued, or paused before its first start. Only
+/// what Activity shows of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingTranscodeJob {
+    pub id: String,
+    pub media_file_id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    /// [`TranscodeJobState::Queued`] or [`TranscodeJobState::Paused`].
+    pub state: TranscodeJobState,
+    /// Why a paused job is paused, or why a queued one waits when its last
+    /// try left a code.
+    pub reason: Option<String>,
+    pub queued_by: Option<String>,
+    pub queued_at: DateTime<Utc>,
+    pub started_by: Option<JobTriggerSource>,
+    /// A code from [`refusal`] for what a queued job waits for, as the last
+    /// dispatch pass found it. Kept in memory, so `None` until a pass after
+    /// a restart decided it. Never read from the store.
+    pub waiting_for: Option<String>,
+}
+
+impl WaitingTranscodeJob {
+    pub fn of(job: &TranscodeJob) -> Self {
+        Self {
+            id: job.id.clone(),
+            media_file_id: job.media_file_id.clone(),
+            title_id: job.title_id.clone(),
+            episode_id: job.episode_id.clone(),
+            state: job.state,
+            reason: job.reason.clone(),
+            queued_by: job.queued_by.clone(),
+            queued_at: job.queued_at,
+            started_by: job.started_by,
+            waiting_for: None,
+        }
+    }
+}
+
+/// What a job transcodes, as people name it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobSubject {
+    pub title_name: String,
+    pub season_number: Option<String>,
+    pub episode_number: Option<String>,
+}
+
+/// Storage for transcode jobs.
+#[async_trait]
+pub trait TranscodeJobRepository: Send + Sync {
+    /// Store a new job unless its media file has a job that has not ended.
+    /// Returns whether it was stored.
+    async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool>;
+    /// [`Self::insert_if_none_open`] for each job, in one write; whether
+    /// each was stored, in the order given.
+    async fn insert_many_if_none_open(&self, jobs: &[TranscodeJob]) -> AppResult<Vec<bool>> {
+        let mut stored = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            stored.push(self.insert_if_none_open(job).await?);
+        }
+        Ok(stored)
+    }
+    /// Write every column of the job but its id, media file, queue time,
+    /// original-file choice and what queued it. With `run_record`, the same
+    /// statement writes it as the job's transcode record and drops the
+    /// arguments and report kept for an earlier run; the record must be for
+    /// the job's run.
+    async fn update(
+        &self,
+        job: &TranscodeJob,
+        run_record: Option<&TranscodeRecord>,
+    ) -> AppResult<()>;
+    /// [`Self::update`] for each job, with no record, in one write: every
+    /// job is written or none is.
+    async fn update_many(&self, jobs: &[TranscodeJob]) -> AppResult<()> {
+        for job in jobs {
+            self.update(job, None).await?;
+        }
+        Ok(())
+    }
+    /// Write only the job's ledger, its confirmed segment count and its
+    /// update time: what keeping an output piece changes.
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()>;
+    /// Point each job at the activity run that shows it now, `(job id, run
+    /// id)`, in one write. Jobs that no longer exist are skipped.
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()>;
+    async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>>;
+    /// What each listed job transcodes, `(job id, title id, episode id)`, in
+    /// no particular order. Ids with no job are left out.
+    async fn subjects(&self, ids: &[String]) -> AppResult<Vec<TranscodeJobSubjectIds>>;
+    /// Jobs that have not ended, oldest queued first and then by id; at
+    /// most `limit`.
+    async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>>;
+    /// The profile and original-file choice of each job that has not ended
+    /// for any of the listed media files, in no particular order. At most
+    /// one per file.
+    async fn open_choices_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeOpenChoice>>;
+    /// A page of jobs, newest queued first and then by id descending.
+    async fn list(
+        &self,
+        filter: &TranscodeJobFilter,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<TranscodeJob>>;
+    /// A page of the jobs no run shows yet: queued or paused before their
+    /// first start, oldest queued first and then by id. Only the jobs
+    /// `queued_by` queued, when given.
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<WaitingTranscodeJob>>;
+    /// The run ids of the jobs that have not ended and have a run.
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>>;
+    /// Mark the listed jobs as stopped by a clean shutdown while Scryer ran
+    /// part of them itself, in one write. Job updates leave the mark as it
+    /// is.
+    async fn mark_clean_stops(&self, ids: &[String]) -> AppResult<()>;
+    /// The jobs that have not ended and carry a clean shutdown's mark, with
+    /// every mark cleared. One read, and one write only when a job is
+    /// marked.
+    async fn take_clean_stops(&self) -> AppResult<HashSet<String>>;
+    /// Delete placed, failed, refused and cancelled jobs that ended before
+    /// `before`.
+    async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64>;
+    /// Keep the arguments a run Scryer drives started with, in one write,
+    /// only while the job's stored run is theirs and has a record. `false`
+    /// when it is not.
+    async fn set_record_arguments(&self, id: &str, arguments: &RunArguments) -> AppResult<bool>;
+    /// Keep what a worker reported running, in one write, only while the
+    /// job's stored run is the report's and has a record. `false` when it is
+    /// not: a later run has superseded this one.
+    async fn set_record_report(&self, id: &str, report: &RunReport) -> AppResult<bool>;
+    /// The job's transcode record, once a run has written one, with the
+    /// arguments its run kept and what its worker reported, each only when
+    /// it is for the record's run; a job that has ended reads as
+    /// [`TranscodeRecord::ended`]. Read only by itself: job reads and lists
+    /// leave it out.
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>>;
+}
+
+/// The most jobs that may wait or run at once; also the most read back at
+/// startup.
+pub const MAX_OPEN_JOBS: usize = 100_000;
+/// Free bytes Scryer's transcode scratch keeps beyond what a job writes
+/// next. Below it, a worker's new upload waits and a join does not start.
+pub const SCRATCH_FREE_FLOOR: u64 = 4 << 30;
+/// How often a join that waits for scratch space reads the free space again.
+pub const SCRATCH_RECHECK: std::time::Duration = std::time::Duration::from_secs(60);
+/// The step a running job's activity shows while a worker encodes it.
+pub const PHASE_ENCODING: &str = "TRANSCODE_ENCODING";
+/// The step a job's activity shows while its pieces are joined.
+pub const PHASE_ASSEMBLING: &str = "TRANSCODE_ASSEMBLING";
+/// The step a job's activity shows while its joined file is verified and
+/// placed.
+pub const PHASE_PLACING: &str = "TRANSCODE_PLACING";
+
+pub fn not_found(id: &str) -> AppError {
+    AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode job {id}"))
+}
+
+/// A job's reason facts as stored: a JSON object of fact key to value.
+pub fn facts_to_stored(facts: &[RefusalFact]) -> Option<String> {
+    if facts.is_empty() {
+        return None;
+    }
+    let map: serde_json::Map<String, serde_json::Value> = facts
+        .iter()
+        .map(|fact| {
+            let value = match &fact.value {
+                crate::RefusalFactValue::Text(text) => serde_json::Value::from(text.clone()),
+                crate::RefusalFactValue::List(values) => serde_json::Value::from(values.clone()),
+            };
+            (fact.key.to_string(), value)
+        })
+        .collect();
+    serde_json::to_string(&map).ok()
+}
+
+/// Stored reason facts read back. A key this build does not know is left
+/// out.
+pub fn facts_from_stored(stored: Option<&str>) -> Vec<RefusalFact> {
+    let Some(map) = stored.and_then(|json| {
+        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+    }) else {
+        return Vec::new();
+    };
+    map.into_iter()
+        .filter_map(|(key, value)| {
+            let key = refusal::ALL_FACTS
+                .iter()
+                .chain(crate::transcoding::ssh_hosts::refusal::ALL_FACTS)
+                .find(|known| **known == key)?;
+            match value {
+                serde_json::Value::String(text) => Some(RefusalFact::new(key, text)),
+                serde_json::Value::Array(values) => Some(RefusalFact::list(
+                    key,
+                    values
+                        .into_iter()
+                        .filter_map(|value| value.as_str().map(str::to_string))
+                        .collect(),
+                )),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// A JSON body the worker link carries, decoded for the link adapter, which
+/// has no JSON codec of its own. `None` when it does not parse.
+pub fn decode_link_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    serde_json::from_slice(bytes).ok()
+}
+
+/// A JSON body the worker link carries, encoded for the link adapter.
+pub fn encode_link_json<T: Serialize>(value: &T) -> Option<Vec<u8>> {
+    serde_json::to_vec(value).ok()
+}
+
+/// Whether `path` lies inside the transcode scratch folder `root`, judged on
+/// the paths alone: no stat, no symlink resolution. Both must be absolute,
+/// `path` must name something below `root` by whole components, and neither
+/// may hold `.` or `..`. A transcode deletes only paths this accepts.
+pub fn inside_transcode_scratch(root: &std::path::Path, path: &std::path::Path) -> bool {
+    use std::path::Component;
+    let plain = |p: &std::path::Path| {
+        p.is_absolute()
+            && p.components()
+                .all(|part| !matches!(part, Component::ParentDir | Component::CurDir))
+    };
+    plain(root) && plain(path) && path != root && path.starts_with(root)
+}
+
+/// What joining a finished run's pieces needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyRequest {
+    pub job_id: String,
+    /// The video segments in order; empty when the video was copied.
+    pub video_segments: Vec<PathBuf>,
+    /// The run's side stream.
+    pub side: Option<PathBuf>,
+    /// How many tracks the side stream holds, numbered from 1 in the
+    /// plan's order.
+    pub side_tracks: u32,
+    /// Where the joined file goes. It does not exist yet.
+    pub output: PathBuf,
+    /// The source whose header gives the chapters and attachments, when no
+    /// side stream carries them.
+    pub metadata: Option<AssemblyMetadata>,
+}
+
+/// A source the join reads only the header of: a Matroska file whose pass
+/// wrote no side stream (FFmpeg cannot write one with no track).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyMetadata {
+    /// The catalog path of the source; read, never written.
+    pub source: PathBuf,
+    /// The source has attachments the joined file must carry.
+    pub attachments: bool,
+}
+
+/// The joined file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssembledFile {
+    pub size: u64,
+    /// BLAKE3, hex.
+    pub blake3: String,
+}
+
+/// Why a join failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyFailure {
+    /// The join's own reason code, when it gave one.
+    pub code: Option<String>,
+    pub detail: String,
+}
+
+/// Joins a finished run's pieces into one Matroska file in Scryer's scratch.
+#[async_trait]
+pub trait TranscodeAssembler: Send + Sync {
+    /// Whether this build can join pieces. A job whose pieces are all in
+    /// waits in [`TranscodeJobState::Assembling`] while it cannot.
+    fn available(&self) -> bool;
+    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure>;
+}
+
+/// No join in this build.
+pub struct UnavailableTranscodeAssembler;
+
+#[async_trait]
+impl TranscodeAssembler for UnavailableTranscodeAssembler {
+    fn available(&self) -> bool {
+        false
+    }
+
+    async fn assemble(&self, _request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+        Err(AssemblyFailure {
+            code: None,
+            detail: "this build cannot join transcode pieces".to_string(),
+        })
+    }
+}
+
+/// Jobs held in memory, for tests and for builds without a database.
+#[derive(Default)]
+pub struct InMemoryTranscodeJobRepository {
+    jobs: Mutex<HashMap<String, TranscodeJob>>,
+    records: Mutex<HashMap<String, KeptRecord>>,
+    /// The jobs a clean shutdown marked.
+    clean_stops: Mutex<HashSet<String>>,
+}
+
+/// A record held in memory with what its run kept beside it.
+#[derive(Clone)]
+struct KeptRecord {
+    record: TranscodeRecord,
+    arguments: Option<RunArguments>,
+    report: Option<RunReport>,
+}
+
+#[async_trait]
+impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
+    async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
+        let mut jobs = self.jobs.lock().await;
+        if jobs
+            .values()
+            .any(|held| held.media_file_id == job.media_file_id && held.state.is_open())
+        {
+            return Ok(false);
+        }
+        jobs.insert(job.id.clone(), job.clone());
+        Ok(true)
+    }
+
+    async fn update(
+        &self,
+        job: &TranscodeJob,
+        run_record: Option<&TranscodeRecord>,
+    ) -> AppResult<()> {
+        if let Some(record) = run_record {
+            run_record_matches(job, record)?;
+        }
+        let mut jobs = self.jobs.lock().await;
+        let held = jobs.get_mut(&job.id).ok_or_else(|| not_found(&job.id))?;
+        if let Some(record) = run_record {
+            self.records.lock().await.insert(
+                job.id.clone(),
+                KeptRecord {
+                    record: record.clone(),
+                    arguments: None,
+                    report: None,
+                },
+            );
+        }
+        *held = TranscodeJob {
+            id: held.id.clone(),
+            media_file_id: held.media_file_id.clone(),
+            queued_at: held.queued_at,
+            original: held.original,
+            started_by: held.started_by,
+            started_by_ref_id: held.started_by_ref_id.clone(),
+            ..job.clone()
+        };
+        Ok(())
+    }
+
+    async fn update_ledger(&self, job: &TranscodeJob) -> AppResult<()> {
+        let mut jobs = self.jobs.lock().await;
+        let held = jobs.get_mut(&job.id).ok_or_else(|| not_found(&job.id))?;
+        held.ledger = job.ledger.clone();
+        held.confirmed_segments = job.confirmed_segments;
+        held.updated_at = job.updated_at;
+        Ok(())
+    }
+
+    async fn set_job_run_ids(&self, runs: &[(String, String)]) -> AppResult<()> {
+        let mut jobs = self.jobs.lock().await;
+        for (job_id, run_id) in runs {
+            if let Some(job) = jobs.get_mut(job_id) {
+                job.job_run_id = Some(run_id.clone());
+            }
+        }
+        Ok(())
+    }
+
+    async fn get(&self, id: &str) -> AppResult<Option<TranscodeJob>> {
+        Ok(self.jobs.lock().await.get(id).cloned())
+    }
+
+    async fn subjects(&self, ids: &[String]) -> AppResult<Vec<TranscodeJobSubjectIds>> {
+        let jobs = self.jobs.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| jobs.get(id))
+            .map(|job| TranscodeJobSubjectIds {
+                job_id: job.id.clone(),
+                title_id: job.title_id.clone(),
+                episode_id: job.episode_id.clone(),
+            })
+            .collect())
+    }
+
+    async fn list_open(&self, limit: usize) -> AppResult<Vec<TranscodeJob>> {
+        let mut open: Vec<TranscodeJob> = self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| job.state.is_open())
+            .cloned()
+            .collect();
+        open.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
+        open.truncate(limit);
+        Ok(open)
+    }
+
+    async fn list_waiting(
+        &self,
+        queued_by: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<WaitingTranscodeJob>> {
+        let mut waiting: Vec<WaitingTranscodeJob> = self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| {
+                job.job_run_id.is_none()
+                    && matches!(
+                        job.state,
+                        TranscodeJobState::Queued | TranscodeJobState::Paused
+                    )
+                    && queued_by.is_none_or(|user| job.queued_by.as_deref() == Some(user))
+            })
+            .map(WaitingTranscodeJob::of)
+            .collect();
+        waiting.sort_by(|a, b| a.queued_at.cmp(&b.queued_at).then_with(|| a.id.cmp(&b.id)));
+        Ok(waiting.into_iter().skip(offset).take(limit).collect())
+    }
+
+    async fn open_job_run_ids(&self) -> AppResult<Vec<String>> {
+        Ok(self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| job.state.is_open())
+            .filter_map(|job| job.job_run_id.clone())
+            .collect())
+    }
+
+    async fn mark_clean_stops(&self, ids: &[String]) -> AppResult<()> {
+        let jobs = self.jobs.lock().await;
+        self.clean_stops.lock().await.extend(
+            ids.iter()
+                .filter(|id| jobs.contains_key(id.as_str()))
+                .cloned(),
+        );
+        Ok(())
+    }
+
+    async fn take_clean_stops(&self) -> AppResult<HashSet<String>> {
+        let jobs = self.jobs.lock().await;
+        let marked = std::mem::take(&mut *self.clean_stops.lock().await);
+        Ok(marked
+            .into_iter()
+            .filter(|id| jobs.get(id).is_some_and(|job| job.state.is_open()))
+            .collect())
+    }
+
+    async fn open_choices_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<TranscodeOpenChoice>> {
+        let wanted: std::collections::HashSet<&str> =
+            media_file_ids.iter().map(String::as_str).collect();
+        Ok(self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| job.state.is_open() && wanted.contains(job.media_file_id.as_str()))
+            .map(|job| TranscodeOpenChoice {
+                media_file_id: job.media_file_id.clone(),
+                profile_id: job.profile_id.clone(),
+                original: job.original,
+            })
+            .collect())
+    }
+
+    async fn list(
+        &self,
+        filter: &TranscodeJobFilter,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<TranscodeJob>> {
+        let mut jobs: Vec<TranscodeJob> = self
+            .jobs
+            .lock()
+            .await
+            .values()
+            .filter(|job| filter.states.is_empty() || filter.states.contains(&job.state))
+            .filter(|job| {
+                filter
+                    .media_file_id
+                    .as_ref()
+                    .is_none_or(|id| *id == job.media_file_id)
+            })
+            .cloned()
+            .collect();
+        jobs.sort_by(|a, b| b.queued_at.cmp(&a.queued_at).then_with(|| b.id.cmp(&a.id)));
+        Ok(jobs.into_iter().skip(offset).take(limit).collect())
+    }
+
+    async fn delete_ended_before(&self, before: DateTime<Utc>) -> AppResult<u64> {
+        let mut jobs = self.jobs.lock().await;
+        let held = jobs.len();
+        jobs.retain(|_, job| {
+            !(matches!(
+                job.state,
+                TranscodeJobState::Placed
+                    | TranscodeJobState::Failed
+                    | TranscodeJobState::Refused
+                    | TranscodeJobState::Cancelled
+            ) && job.finished_at.is_some_and(|at| at < before))
+        });
+        self.records
+            .lock()
+            .await
+            .retain(|id, _| jobs.contains_key(id));
+        Ok((held - jobs.len()) as u64)
+    }
+
+    async fn set_record_arguments(&self, id: &str, arguments: &RunArguments) -> AppResult<bool> {
+        let jobs = self.jobs.lock().await;
+        if !jobs.get(id).is_some_and(|job| job.run == arguments.run) {
+            return Ok(false);
+        }
+        match self.records.lock().await.get_mut(id) {
+            Some(kept) => {
+                kept.arguments = Some(arguments.clone());
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn set_record_report(&self, id: &str, report: &RunReport) -> AppResult<bool> {
+        let jobs = self.jobs.lock().await;
+        if !jobs.get(id).is_some_and(|job| job.run == report.run) {
+            return Ok(false);
+        }
+        match self.records.lock().await.get_mut(id) {
+            Some(kept) => {
+                kept.report = Some(report.clone());
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn record(&self, id: &str) -> AppResult<Option<TranscodeRecord>> {
+        let jobs = self.jobs.lock().await;
+        let ended = jobs.get(id).is_some_and(|job| !job.state.is_open());
+        Ok(self
+            .records
+            .lock()
+            .await
+            .get(id)
+            .cloned()
+            .map(|kept| kept.record.merged(kept.arguments, kept.report, ended)))
+    }
+}
+
+/// Refuse a run record written with a job on another run.
+pub fn run_record_matches(job: &TranscodeJob, record: &TranscodeRecord) -> AppResult<()> {
+    if record.run == job.run {
+        Ok(())
+    } else {
+        Err(AppError::Repository(format!(
+            "transcode job {} is on run {} but its record is for run {}",
+            job.id, job.run, record.run
+        )))
+    }
+}

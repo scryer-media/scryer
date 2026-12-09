@@ -365,7 +365,7 @@ function TimeField({
   );
 }
 
-function WeekdayToggles({
+export function WeekdayToggles({
   idPrefix,
   days,
   onChange,

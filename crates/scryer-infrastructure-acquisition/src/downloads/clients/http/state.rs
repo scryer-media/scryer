@@ -161,8 +161,7 @@ impl HttpJobFile {
 pub(crate) fn part_path_for(final_path: &Path, attempt: u32) -> PathBuf {
     let file_name = final_path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let part_name = if attempt <= 1 {
         format!("{file_name}.part")
     } else {

@@ -1383,9 +1383,9 @@ const ja: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "SSH の秘密鍵を読み取れませんでした。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH トンネルではパスワードを使用できません。Ed25519 の秘密鍵を使用してください。",
+    "SSH トンネルではパスワードを使用できません。Ed25519 または ML-DSA の秘密鍵を使用してください。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH トンネルには Ed25519 の秘密鍵が必要です。",
+    "SSH トンネルには Ed25519 または ML-DSA の秘密鍵が必要です。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH トンネルにはユーザー名が必要です。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -1400,6 +1400,8 @@ const ja: LocaleDictionary = {
     "追跡中のダウンロードが見つかりませんでした。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "無視できるのは、インポートがブロックされたか失敗したダウンロードのみです。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "今すぐ再試行できるのは、再試行を待っているインポートのみです。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "トンネルの MTU が許容範囲外です。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -1453,6 +1455,12 @@ const ja: LocaleDictionary = {
     "ライブラリの削除ジョブは、ライブラリを削除することで開始する必要があります。",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "場所の操作は、場所の操作のミューテーションから開始する必要があります。",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "インポートは、ダウンロードの完了時または手動インポートのキュー登録時に開始されます。",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "この処理は、対応するバックグラウンドサービスが実行したときに開始されます。",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "このジョブはジョブ一覧ではなく、専用の画面から開始します。",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "メディアファイルの削除ジョブは、メディアファイル削除のミューテーションから開始する必要があります。",
   "error.reason.JOB_NO_LIBRARIES":
@@ -2056,6 +2064,8 @@ const ja: LocaleDictionary = {
     "アートワークのワーカー数は 2 または 4 である必要があります。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "キャッシュされた JPEG のエンコーダーが無効な AVIF を返しました。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "キャッシュされた JPEG のエンコーダーが無効な WebP を返しました。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "キャッシュされた画像が JPEG ではありません。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
@@ -2116,6 +2126,8 @@ const ja: LocaleDictionary = {
     "画像の形式を検出できませんでした。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "サポートされていない画像形式です。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "このプログレッシブ JPEG は、Scryer がデコードできない色のサブサンプリング方式を使用しています。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "イメージに認識できるディスクタイトルがありません。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2128,6 +2140,8 @@ const ja: LocaleDictionary = {
     "承認されていない画像プロキシのソースです。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "画像のソースが公開 HTTP URL の検証に失敗しました。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "画像ファイルが不完全です。データが最後のピクセルより前で終わっています。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "ライブラリが見つかりませんでした。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "ライブラリのパスはディレクトリである必要があります。",
@@ -3573,11 +3587,22 @@ const ja: LocaleDictionary = {
     "メディアの構造が不正です。インポートする前にソースファイルを確認してください。",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "メディアは暗号化されているため、検証できませんでした。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "ファイルがコンテナの宣言より短く、一部が欠けています。インポートはレビュー待ちになります。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "コンテナ（{{structure}}）は {{declaredEnd}} を宣言していますが、ファイルは {{fileLength}} しかなく、{{missingBytes}} が欠けています。インポートはレビュー待ちになります。",
+  "media.extentStructure.matroskaSegment": "Matroska セグメント",
+  "media.extentStructure.matroskaSeekEntry": "Matroska シークエントリ",
+  "media.extentStructure.mp4TopLevelBox": "MP4 トップレベルボックス",
+  "media.extentStructure.mp4SampleTable": "MP4 サンプルテーブル",
+  "media.extentStructure.riffSize": "RIFF ヘッダーのサイズ",
+  "media.extentStructure.aviMovi": "AVI movi リスト",
+  "media.extentStructure.aviIndex": "AVI インデックス",
+  "media.extentStructure.unknown": "不明な構造",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "このファイルはタイトルの不良ファイルとしてマークされているため、インポートされませんでした。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "タイトルの不良ファイルを確認できなかったため、インポートはレビュー待ちになります。",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "システム時計が5分以上ずれているため、Scryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
   "initialAuth.title": "Scryer へのアクセスを設定",
@@ -3664,6 +3689,12 @@ const ja: LocaleDictionary = {
     "信頼済みプロキシのポリシーが無効です。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "シードプロファイルが無効です。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "このダウンロードクライアントはダウンロードのファイルを削除できません。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "インポートがまだこのダウンロードのファイルを使用しています。ファイルを残して削除するか、後でもう一度お試しください。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "このダウンロードのファイルはライブラリのファイルであるか、その可能性があるため、一緒に削除できません。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "プラグイン記述子はこの SDK と互換性がありません。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -4330,6 +4361,7 @@ const ja: LocaleDictionary = {
   "help.seasonInteractiveSearchTooltip":
     "このシーズン全体を今すぐ検索し、キューに追加するリリースを選択します。",
   "label.refresh": "更新",
+  "label.loadMore": "さらに読み込む",
   "label.refreshing": "更新中…",
   "label.retry": "再試行",
   "label.save": "保存",
@@ -4704,7 +4736,6 @@ const ja: LocaleDictionary = {
   "nav.group.integrations": "連携",
   "nav.group.system": "システム",
   "nav.group.more": "その他",
-
   "dashboard.commandDescription": "運用状況の概要",
   "dashboard.greetingMorning": "おはようございます、{{name}}さん",
   "dashboard.greetingAfternoon": "こんにちは、{{name}}さん",
@@ -4767,11 +4798,14 @@ const ja: LocaleDictionary = {
   "dashboard.rootCount": "ルート {{count}} 件",
   "dashboard.rootCountOne": "ルート 1 件",
   "dashboard.storageFree": "空き {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop はこのフォルダーについて Mac のメインディスクの値を報告します。実際の空き容量は異なる場合があります。",
   "dashboard.storageUnavailable": "使用量を取得できません",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "このライブラリで {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "このライブラリは {{library}} TB を使用しています。ボリューム全体では {{used}} TB が使用中です",
+  "dashboard.storageRootSize": "ここに {{size}}",
+  "dashboard.storageRingHint":
+    "このフォルダーはディスクの {{folder}}% を占めています。ディスクの使用率は {{disk}}% です。",
   "dashboard.tagLow": "残少",
   "dashboard.tagCrit": "危険",
   "dashboard.queueCount": "{{count}} 件実行中",
@@ -4883,7 +4917,6 @@ const ja: LocaleDictionary = {
     "同期でデータが取得されると、ここにディスカバリーのフィードが表示されます。",
   "discovery.clearAll": "すべてクリア",
   "discovery.releaseYear": "公開年",
-  "discovery.minimumRating": "最低評価",
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
@@ -5172,10 +5205,10 @@ const ja: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（無効）",
   "settings.proxyClearPassword": "保存済みのパスワードを削除",
   "settings.proxyTunnelAuthHelp":
-    "SSH にはユーザー名と Ed25519 秘密鍵が必要です。パスワード認証には対応していません。",
+    "SSH にはユーザー名と Ed25519 または ML-DSA 秘密鍵が必要です。パスワード認証には対応していません。",
   "settings.proxyPrivateKey": "秘密鍵",
   "settings.proxyPrivateKeyHelp":
-    "対応している秘密鍵は Ed25519 のみです。`ssh-keygen -t ed25519` で生成し、OpenSSH 形式の秘密鍵を貼り付けてください。",
+    "対応している秘密鍵は Ed25519 と ML-DSA (ssh-mldsa44-ed25519) です。`ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 以降) または `ssh-keygen -t ed25519` で生成し、OpenSSH 形式の秘密鍵を貼り付けてください。",
   "settings.proxyPrivateKeyStored": "秘密鍵設定済み",
   "settings.proxyPrivateKeyUnchanged":
     "秘密鍵が保存されています。置き換えるには新しい鍵を貼り付けてください。",
@@ -5193,7 +5226,7 @@ const ja: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "トンネルにはユーザー名が必要です。",
   "settings.proxyValidationTunnelAuth":
-    "SSH トンネルには Ed25519 秘密鍵が必要です。",
+    "SSH トンネルには Ed25519 または ML-DSA 秘密鍵が必要です。",
   "settings.downloadClientProxyHelp":
     "どの種類のプロキシでも割り当てられます。ネイティブクライアントの通信はプラグインが行うものではないため、チャレンジソルバーは効果がありません。",
   "status.proxyCreated": "プロキシを作成しました。",
@@ -5436,6 +5469,7 @@ const ja: LocaleDictionary = {
   "jobs.nextRunPrefix": "次回実行: {{value}}",
   "jobs.nothingToDo": "処理対象なし（{{value}} を確認）",
   "jobs.startedAt": "開始 {{value}}",
+  "activity.jobs.queuedAt": "キュー追加 {{value}}",
   "jobs.completedAt": "完了 {{value}}",
   "jobs.failedToTrigger": "ジョブを実行できませんでした",
   "jobs.column.name": "名前",
@@ -5461,6 +5495,9 @@ const ja: LocaleDictionary = {
   "jobs.status.completed": "完了",
   "jobs.status.warning": "警告",
   "jobs.status.failed": "失敗",
+  "jobs.status.paused": "一時停止中",
+  "jobs.status.cancelling": "キャンセル中",
+  "jobs.status.cancelled": "キャンセル済み",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "{{workspaces}} 個のダウンロード作業領域に、展開済みアーカイブが {{bytes}} バイトあります",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
@@ -5472,6 +5509,8 @@ const ja: LocaleDictionary = {
   "jobs.triggerSource.scheduledInterval": "定期実行",
   "jobs.triggerSource.scheduledDaily": "毎日のスケジュール",
   "jobs.triggerSource.systemInternal": "システム内部",
+  "jobs.triggerSource.rule": "ルール",
+  "jobs.triggerSource.qualityProfile": "品質プロファイル",
   "jobs.builtin.title": "ジョブのスケジュール",
   "jobs.custom.title": "あなたのジョブ",
   "jobs.custom.description":
@@ -5591,6 +5630,7 @@ const ja: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "このコンテンツカテゴリのグローバルデフォルトに戻すには継承を使用してください。",
   "settings.qualityProfileInheritLabel": "グローバルから継承",
+  "settings.qualityProfileInheritNamed": "グローバルから継承（{{name}}）",
   "settings.qualityProfileCatalogInvalid":
     "品質プロファイルカタログが有効なJSONではありません。",
   "settings.qualityProfileUnknown": "不明な品質プロファイル ID「{{id}}」。",
@@ -6162,6 +6202,8 @@ const ja: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "映像コーデック（例: x265）",
   "settings.renameTokenAudioCodec": "音声コーデック（例: DTS）",
   "settings.renameTokenAudioChannels": "音声チャンネル（例: 5.1）",
+  "settings.renameTokenAudioLanguages": "音声トラックの言語（例: JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "映像のビット深度（例: 10）",
   "settings.renameTokenSeason": "シーズン番号",
   "settings.renameTokenSeasonOrder": "シーズン順序（物語上の位置）",
   "settings.renameTokenSeasonName": "コミュニティ番号でのシーズン名",
@@ -6445,6 +6487,9 @@ const ja: LocaleDictionary = {
   "settings.languageChangeConfirm": "言語を変更する",
   "settings.metadataRehydrationStarted":
     "メタデータのリハイドレーションが開始されました。タイトルはバックグラウンドで更新されます。",
+  "settings.metadataLanguageMismatch":
+    "タイトルと説明は次の言語で取得されています: {{current}}",
+  "settings.metadataLanguageApply": "メタデータに{{language}}を使用",
   "theme.label": "テーマ",
   "theme.light": "ライト",
   "theme.dark": "ダーク",
@@ -6530,6 +6575,7 @@ const ja: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "今後のエピソード",
   "search.monitorType.missingAndFutureEpisodes": "未取得 + 今後のエピソード",
   "search.monitorType.allEpisodes": "すべてのエピソード",
+  "search.monitorType.firstSeason": "シーズン 1",
   "search.monitorType.pilot": "パイロットエピソード",
   "search.monitorType.allSeasonPilots": "各シーズンの第 1 話",
   "search.monitorType.none": "なし",
@@ -6557,13 +6603,12 @@ const ja: LocaleDictionary = {
   "search.facetSeries": "シリーズ",
   "search.facetAnime": "アニメ",
   "search.metadataSearch": "メタデータ検索",
-
   "toast.catalogAdded": "カタログに追加しました",
   "toast.catalogAddedAutoSearch": "自動検索をキューに追加しました。",
   "toast.releaseGrabbed": "リリースを取得しました",
   "toast.titleImported": "タイトルをインポートしました",
   "toast.viewInCatalog": "カタログで表示",
-
+  "toast.viewInActivity": "アクティビティで表示",
   "label.back": "戻る",
   "label.close": "閉じる",
   "label.copy": "コピー",
@@ -6807,6 +6852,7 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.retry": "フィルターオプションを再試行",
   "title.defaultRootFolder": "デフォルト（{{path}}）",
   "title.inheritDefault": "デフォルトを継承",
+  "title.inheritQualityProfile": "継承（{{name}}）",
   "title.monitoredSection": "モニタリング中の{{facet}}",
   "title.searchReleasesAction": "リリースを検索",
   "title.queueLatest": "最新をキューに追加",
@@ -7471,6 +7517,220 @@ const ja: LocaleDictionary = {
   "activity.import": "インポート",
   "activity.activity": "アクティビティ",
   "activity.history": "履歴",
+  "activity.jobs": "ジョブ",
+  "activity.jobs.running": "実行中",
+  "activity.jobs.noRunning": "実行中のジョブはありません。",
+  "activity.jobs.noHistory":
+    "このフィルターに一致する終了済みの実行はありません。",
+  "activity.jobs.runsInScryer": "Scryer で実行",
+  "activity.jobs.runsOnWorker": "{{worker}} で実行",
+  "activity.jobs.finishesAt": "終了予定 {{value}}",
+  "activity.jobs.pause": "一時停止",
+  "activity.jobs.resume": "再開",
+  "activity.jobs.cancel": "キャンセル",
+  "activity.jobs.controlFailed": "ジョブを変更できませんでした。",
+  "activity.jobs.services.title": "バックグラウンドサービス",
+  "activity.jobs.services.wantedWalk": "ウォンテッドの巡回",
+  "activity.jobs.services.titleHydration": "タイトルのメタデータ",
+  "activity.jobs.services.posterOverlays": "ポスターオーバーレイ",
+  "activity.jobs.services.mediaServerPlayback": "メディアサーバーとの照合",
+  "activity.jobs.services.downloadQueue": "ダウンロードキュー",
+  "activity.jobs.services.weaverBridge": "Weaver ブリッジ",
+  "activity.jobs.services.jobScheduler": "ジョブスケジューラー",
+  "activity.jobs.services.libraryRefresh": "ライブラリの更新",
+  "activity.jobs.services.artworkSchedule": "アートワークのエンコード",
+  "activity.jobs.services.fullHashBackfill": "完全ハッシュの補完",
+  "activity.jobs.services.subtitleSchedule": "字幕の検索",
+  "activity.jobs.services.autoBackupSchedule": "自動バックアップ",
+  "activity.jobs.services.customJobSchedule": "スケジュールされたスクリプト",
+  "activity.jobs.services.manualImports": "手動インポート",
+  "activity.jobs.services.downloadDeletes": "ダウンロードの削除",
+  "activity.jobs.services.notifications": "通知",
+  "activity.jobs.services.navigationBadges": "ナビゲーションのバッジ",
+  "activity.jobs.services.storageCapacity": "ストレージ容量",
+  "activity.jobs.services.lifecyclePlaybackWatch": "ライフサイクルの再生監視",
+  "activity.jobs.services.runtimeHealth": "ランタイムの状態",
+  "activity.jobs.services.imageCache": "画像キャッシュ",
+  "activity.jobs.services.state.idle": "待機中",
+  "activity.jobs.services.state.working": "処理中",
+  "activity.jobs.services.state.waiting": "保留中",
+  "activity.jobs.services.state.failing": "失敗中",
+  "activity.jobs.services.lastActivity": "最終実行 {{value}}",
+  "activity.jobs.services.nextWake": "次回起動 {{value}}",
+  "activity.jobs.services.noActivity": "Scryer の起動以降、動作はありません",
+  "activity.jobs.filter.kind": "ジョブ",
+  "activity.jobs.filter.allKinds": "すべてのジョブ",
+  "activity.jobs.filter.state": "状態",
+  "activity.jobs.filter.allStates": "すべての状態",
+  "activity.jobs.filter.starter": "開始元",
+  "activity.jobs.filter.allStarters": "すべて",
+  "activity.jobs.filter.servicePasses": "サービスの定期処理を表示",
+  "activity.jobs.starter.user": "ユーザー",
+  "activity.jobs.starter.schedule": "スケジュール",
+  "activity.jobs.starter.system": "Scryer",
+  "activity.jobs.progress.items": "{{done}} / {{total}} 項目",
+  "activity.jobs.progress.files": "{{done}} / {{total}} ファイル",
+  "activity.jobs.progress.titles": "{{done}} / {{total}} タイトル",
+  "activity.jobs.progress.bytes": "{{done}} / {{total}}",
+  "activity.jobs.progress.frames": "{{done}} / {{total}} フレーム",
+  "activity.jobs.progress.seconds": "{{done}} / {{total}} エンコード済み",
+  "activity.jobs.progressDone.items": "{{done}} 項目",
+  "activity.jobs.progressDone.files": "{{done}} ファイル",
+  "activity.jobs.progressDone.titles": "{{done}} タイトル",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "{{done}} フレーム",
+  "activity.jobs.progressDone.seconds": "{{done}} エンコード済み",
+  "activity.jobs.refusal.notActive": "このジョブはすでに終了しています。",
+  "activity.jobs.refusal.notCancellable": "このジョブはキャンセルできません。",
+  "activity.jobs.refusal.notPausable": "このジョブは一時停止できません。",
+  "activity.jobs.refusal.notPaused": "このジョブは一時停止されていません。",
+  "activity.jobs.refusal.cancelRequested":
+    "このジョブはすでにキャンセル中です。",
+  "activity.jobs.refusal.controlDenied":
+    "このジョブを変更できるのは、開始したユーザーまたは管理者のみです。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "このジョブはすべてのユーザーのために実行されるため、キャンセルできるのは管理者のみです。",
+  "activity.jobs.outcome.cancelled": "キャンセル済み",
+  "activity.jobs.outcome.abandoned": "結果を報告せずに停止しました",
+  "activity.jobs.imagePhase.waitingForScans":
+    "ライブラリスキャンの完了を待機中",
+  "activity.jobs.imagePhase.encoding": "アートワークをエンコード中",
+  "activity.jobs.imagePhase.refreshingUrls": "アートワークのリンクを更新中",
+  "activity.jobs.imagePhase.clearingCache": "画像キャッシュを消去中",
+  "activity.jobs.imagePhase.rendering": "ポスターを描画中",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜間の時間帯が終わったため停止しました。残りは次の時間帯に処理されます",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "一部の画像が失敗しました。後の実行で再試行されます",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "ポスターは更新されましたが、メディアサーバーへのコレクションの同期に失敗しました",
+  "activity.jobs.queuePosition": "待機列の {{position}} 番目 · {{reason}}",
+  "transcoding.job.reason.passFailed": "エンコードが繰り返し失敗しました。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "エンコードが繰り返し失敗しました: ffmpeg がエラーで終了しました。",
+  "transcoding.job.reason.passEnd.stalled":
+    "エンコードが繰り返し失敗しました: ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "エンコードが繰り返し失敗しました: ワーカーが出力を Scryer に送れませんでした。",
+  "transcoding.job.reason.passEnd.workerError":
+    "エンコードが繰り返し失敗しました: ワーカーが ffmpeg を起動または監視できませんでした。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "エンコードが繰り返し失敗しました: エンコード中にソースの読み取りに失敗しました。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "エンコードが繰り返し失敗しました: ワーカーの一時領域の空きが不足しました。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "エンコードが繰り返し失敗しました: 実行中にワーカー自体が異常終了しました。",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "エンコードが繰り返し失敗しました: ホストの ffmpeg が長時間進みませんでした。",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "エンコードが繰り返し失敗しました: Scryer のトランスコード用一時フォルダーの空き容量がなくなりました。",
+  "transcoding.job.reason.passRefused":
+    "ワーカーがエンコードの実行を拒否しました。",
+  "transcoding.job.reason.workerRefused":
+    "ワーカーがジョブを受け付けませんでした。",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "ソースファイルがワーカーの受け付けるサイズより大きいか小さいです。",
+  "transcoding.job.reason.sourceUnreadable":
+    "ソースファイルを読み取れませんでした。",
+  "transcoding.job.reason.sourceChanged":
+    "ジョブを登録した後にソースファイルのサイズが変わりました。",
+  "transcoding.job.reason.sourceMoved":
+    "ジョブを登録した後にソースファイルが置き換えられたか、移動または削除されました。",
+  "transcoding.job.reason.assemblyUnavailable":
+    "すべての部分がそろいましたが、この Scryer はまだ 1 つのファイルに結合できません。",
+  "transcoding.job.reason.assemblyFailed":
+    "部分を 1 つのファイルに結合できませんでした。",
+  "transcoding.job.reason.scratchUnavailable":
+    "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
+  "transcoding.job.reason.pausedByOperator": "管理者が一時停止しました。",
+  "transcoding.job.reason.pausedBySchedule":
+    "トランスコードのスケジュール外のため一時停止しました。",
+  "transcoding.job.reason.pausedByPauseSwitch":
+    "トランスコードが一時停止中のため一時停止しました。",
+  "transcoding.job.reason.waitingForSchedule":
+    "トランスコードのスケジュールで許可されるのを待っています。",
+  "transcoding.job.reason.waitingForPauseSwitch":
+    "トランスコードの再開を待っています。",
+  "transcoding.job.reason.waitingForWorker": "ワーカーの接続を待っています。",
+  "transcoding.job.reason.waitingForFreeWorker":
+    "空いているワーカーを待っています。",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "プロファイルのエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "10 ビット映像を書き出せるエンコーダーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "このジョブを実行できる新しいワーカーを待っています。",
+  "transcoding.job.reason.attachmentsLost":
+    "エンコードしたファイルに、ソースにある添付ファイルがありません。",
+  "transcoding.job.reason.guardBitDepth":
+    "エンコーダーはこのソースに対してプロファイルのビット深度を書き出せません。",
+  "transcoding.job.reason.guardFilter":
+    "ワーカーの ffmpeg に、エンコードに必要なフィルターがありません。",
+  "transcoding.job.reason.guardSubtitle":
+    "ワーカーの ffmpeg は、エンコードに必要な字幕トラックを変換できません。",
+  "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "担当ワーカーの再接続を待っています。",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "再実行を待っています。{{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "再実行を待っています: SSH ホストでの前回の実行を開始できなかったか、ホストとの接続が失われました。",
+  "transcoding.job.reason.waitingForSourceForward":
+    "ソースを読み取れるホストを待っています。転送を開けない SSH ホストは、ソースがそのホストにマッピングされているジョブだけを実行します。",
+  "transcoding.job.reason.notWorthEncoding":
+    "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.outputRejected":
+    "トランスコード結果が検証に失敗したため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.placementFailed":
+    "トランスコード結果をライブラリに配置できませんでした。元のファイルはそのままです。",
+  "transcoding.job.reason.destinationTaken":
+    "トランスコード結果の配置先に別のファイルがあります。何も上書きしていません。",
+  "transcoding.job.reason.originalNotChosen":
+    "品質プロファイルで元のファイルを残すか削除するかが選ばれていないため、元のファイルはそのままです。",
+  "transcoding.job.reason.episodeUnlinked":
+    "ファイルがどのエピソードにもリンクされていないため、トランスコードは配置されず、元のファイルはそのままです。",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer がこのトランスコードを自身で実行中に停止したため、トランスコードは再開されませんでした。",
+  "transcoding.job.reason.runPanicked":
+    "Scryer の内部エラーによりトランスコードが停止しました。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "エンコード中に ffmpeg がクラッシュしたため、トランスコードは再試行されず、元のファイルはそのままです。",
+  "transcoding.job.phase.encoding": "エンコード中",
+  "transcoding.job.phase.assembling": "部分を結合中",
+  "transcoding.job.phase.placing": "検証して配置中",
+  "transcoding.job.source.mapped":
+    "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",
+  "transcoding.job.source.link": "リンク経由でソースを読み込みます。",
+  "transcoding.job.source.linkFallback":
+    "リンク経由でソースを読み込みます: {{reason}}",
+  "transcoding.job.sourceFallback.invalid":
+    "マッピングされたパスを使用できません",
+  "transcoding.job.sourceFallback.inScratch":
+    "マッピングされたパスがワーカーの作業フォルダー内にあります",
+  "transcoding.job.sourceFallback.notFound":
+    "マッピングされたファイルが見つかりません",
+  "transcoding.job.sourceFallback.notAFile":
+    "マッピングされたパスはファイルではありません",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "ワーカーにはマッピングされたファイルを読む権限がありません",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "マッピングされたファイルのサイズが異なります",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "マッピングされたファイルの内容が異なります",
+  "transcoding.job.sourceFallback.ioError":
+    "マッピングされたファイルの読み込みに失敗しました",
+  "transcoding.job.sourceFallback.timedOut":
+    "マッピングされたファイルの読み込みに時間がかかりすぎました",
+  "transcoding.job.sourceFallback.readFailed":
+    "パスの途中でマッピングされたファイルを読めなくなりました",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "マッピングされたファイルは以前のパスで失敗しました",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer は確認のためにソースを読めませんでした",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "ソースの保存済み内容証明が不正です",
   "activity.importFilter.pending": "保留中",
   "activity.importFilter.blocked": "ブロック中",
   "activity.importFilter.failed": "失敗",
@@ -7522,6 +7782,9 @@ const ja: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "無視",
   "queue.state.unknown": "不明",
+  "queue.retryImportNow": "今すぐインポートを再試行",
+  "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
+  "queue.retryImportNowFailed": "インポートを再試行できませんでした。",
   "queue.manualImport": "手動インポート",
   "queue.manualImporting": "キューイング中…",
   "queue.transfer.copying": "コピー中",
@@ -7688,7 +7951,18 @@ const ja: LocaleDictionary = {
   "queue.bulkDeleteFailed": "選択したダウンロードを削除できませんでした。",
   "queue.bulkDeleteConfirmTitle": "選択した項目をダウンローダーから削除",
   "queue.bulkDeleteConfirmDescription":
-    "選択した {{count}} 件のダウンロードをダウンローダーから削除しますか？削除に成功すると、それらは無視されます。",
+    "選択した {{count}} 件のダウンロードをダウンローダーから削除しますか？ファイルはディスクに残ります。削除に成功すると、それらは無視されます。",
+  "queue.removeDialog.deleteFiles": "ダウンロードしたファイルを削除",
+  "queue.removeDialog.filesDeleted":
+    "ダウンロードクライアントはこのダウンロードと一緒にファイルも削除します。",
+  "queue.removeDialog.filesKept":
+    "ダウンロードのファイルはディスクに残ります。ダウンローダーの項目だけが削除されます。",
+  "queue.seedingWarning.unmet":
+    "このトレントはシード目標を達成していません。削除するとすぐにシードが止まります。",
+  "queue.seedingWarning.unknown":
+    "このトレントがシード目標を達成したかどうか Scryer には判断できません。削除するとすぐにシードが止まります。",
+  "queue.markFailedConfirmDescription":
+    "リリースはブロックリストに追加され、ダウンロードクライアントはこのダウンロードとそのファイルを削除します。",
   "queue.manualUnavailableForResult":
     "この結果では手動キューイングを利用できません。",
   "queue.belowMinimumSeeders": "このインデクサーの最小シーダー数に足りません。",
@@ -7882,6 +8156,8 @@ const ja: LocaleDictionary = {
   "settings.rulePackAuthor": "作成者",
   "settings.rulePackInstall": "インストール",
   "settings.rulePackInstalling": "インストールしています…",
+  "settings.rulePackTagFilter": "タグフィルター",
+  "settings.rulePackTagFilterAll": "すべてのタイトル",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",
@@ -8201,6 +8477,8 @@ const ja: LocaleDictionary = {
   "settings.refSectionProfile": "— 有効な品質プロファイルの設定",
   "settings.refProfileId": "プロファイルの一意の識別子",
   "settings.refProfileName": "プロファイルの表示名",
+  "settings.refProfileMain":
+    "タイトルのメイン品質プロファイルかどうか。追加された品質プロファイルでは false",
   "settings.refProfileQualityTiers": "許容する品質の階層の順序付きリスト",
   "settings.refProfileArchivalQuality":
     "アーカイブ品質とみなす最高の品質の階層",
@@ -8851,6 +9129,9 @@ const ja: LocaleDictionary = {
   "mediaIssue.reason.other": "その他",
   "mediaFile.submitBadReport": "報告を送信",
   "mediaFile.markBadSubmitted": "不良メディアの報告を送信しました",
+  "mediaFile.markBadApplied": "ファイルを不良としてマークしました",
+  "mediaFile.markBadDeleting":
+    "ファイルを不良としてマークしました。削除して代わりを検索しています。",
   "mediaFile.markBadSubmitFailed":
     "報告を送信できませんでした。このバージョンがまだ利用可能か確認して、もう一度お試しください。",
   "mediaIssue.reviewTitle": "不良メディアの確認",
@@ -9468,6 +9749,9 @@ const ja: LocaleDictionary = {
   "wanted.scoreBreakdown": "スコアの内訳",
   "wanted.tabWanted": "ウォンテッド項目",
   "wanted.tabCutoff": "カットオフ未達",
+  "wanted.tabWaiting": "公開待ち",
+  "waiting.title": "公開待ち",
+  "waiting.noItems": "公開を待っている監視中の映画はありません。",
   "cutoff.title": "アップグレード",
   "cutoff.searchAll": "すべて検索",
   "cutoff.searchProgress": "{{total}}件中{{current}}件を検索中…",
@@ -9519,7 +9803,7 @@ const ja: LocaleDictionary = {
   "settings.notificationEvent.download": "ダウンロードに失敗しました",
   "settings.notificationEvent.upgrade": "インポートされたアップグレード",
   "settings.notificationEvent.importComplete": "インポートが完了しました",
-  "settings.notificationEvent.importRejected": "輸入がブロックされました",
+  "settings.notificationEvent.importRejected": "インポートが拒否されました",
   "settings.notificationEvent.rename": "ファイル名が変更されました",
   "settings.notificationEvent.titleAdded": "タイトル追加",
   "settings.notificationEvent.titleDeleted": "タイトルを削除しました",
@@ -9902,6 +10186,7 @@ const ja: LocaleDictionary = {
   "history.fileRecycled": "ごみ箱に移動済み",
   "history.fileDeleted": "削除済み",
   "history.fileRestored": "復元済み",
+  "history.markedBad": "不良としてマーク",
   "history.fileRenamed": "名前変更済み",
   "history.titleMoved": "移動済み",
   "history.rematched": "再マッチ",
@@ -10255,7 +10540,6 @@ const ja: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "非対応",
   "appUpgrade.success": "{{version}} にアップグレードしました",
   "appUpgrade.failed": "アップグレードに失敗しました。",
-  // ── Lifecycle rules ──
   "settings.lifecycleRules": "ライフサイクルルール",
   "nav.rules": "ルール",
   "settings.rulesScoring": "スコアリングルール",
@@ -10383,12 +10667,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "有効にした後に編集されています。候補を確認して、もう一度有効にしてください。",
   "settings.lifecycleRuleSystemOwned": "組み込み",
-
-  // ── ライフサイクルルール — インスタンスの状態 ──
-
-  // ── ライフサイクルルール — インスタンスゲート ──
-
-  // ── ライフサイクルルール — モードと有効化 ──
   "settings.lifecycleArmDestructiveLoading":
     "このルールが保持している候補を数えています…",
   "settings.lifecycleArmDestructiveCount":
@@ -10403,8 +10681,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleCandidatesTitle": "まもなく削除",
   "settings.lifecycleCandidatesSubtitle":
     "ルールに一致したタイトルです。期限の近い順に表示します。ここにある項目はまだ処理されていません。",
-
-  // ── ライフサイクルルール — 候補 ──
   "settings.lifecycleCandidatesFilterRule": "ルール",
   "settings.lifecycleCandidatesFilterState": "状態",
   "settings.lifecycleCandidatesFilterLibrary": "ライブラリ",
@@ -10435,8 +10711,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}} 分超過",
   "settings.lifecycleCountdownOverdueHours": "{{count}} 時間超過",
   "settings.lifecycleCountdownOverdueDays": "{{count}} 日超過",
-
-  // ── ライフサイクルルール — 実行と履歴 ──
   "settings.lifecycleRunScope": "対象範囲",
   "settings.lifecycleRunScopeAll": "すべてのルール",
   "settings.lifecycleRunEvaluationNow": "今すぐ評価",
@@ -10470,8 +10744,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "すでに条件を満たしています",
   "settings.lifecycleRunStatusSkipped": "スキップ",
   "settings.lifecycleActionRunColAttempt": "試行回数",
-
-  // ── ライフサイクルルール — 除外 ──
   "settings.lifecycleExclusionsTitle": "除外",
   "settings.lifecycleExclusionsSubtitle":
     "ライフサイクルルールが決して手を触れてはならないタイトルです。全体除外はすべてのルールに適用されます。",
@@ -10546,6 +10818,16 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 対象が属するライブラリ",
   "settings.refLifecycleLibraryId": "対象を保持しているライブラリの識別子",
   "settings.refLifecycleLibraryName": "そのライブラリの表示名",
+  "settings.refLifecycleSectionQualityProfile":
+    "— この評価の対象となる品質プロファイル",
+  "settings.refLifecycleQualityProfileId":
+    "品質プロファイルの ID（判明している場合）",
+  "settings.refLifecycleQualityProfileName":
+    "品質プロファイルの名前（判明している場合）",
+  "settings.refLifecycleQualityProfileMain":
+    "タイトルのメイン品質プロファイルかどうか",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -11193,8 +11475,6 @@ const ja: LocaleDictionary = {
     "このリリースは実行中の検索に含まれていません。検索をやり直してください。",
   "grabDialog.error.additionalScope":
     "{{name}} は複数のエピソードを含むため、追加ファイルとしてキューに入れられません。追加ファイルにできるのは映画か単一のエピソードだけです。",
-
-  // ── リクエストルール ──────────────────────────────────────────────
   "settings.requestRules": "リクエストルール",
   "settings.noRequestRulesFound": "リクエストルールはまだありません。",
   "settings.requestRulesDefault":
@@ -11763,8 +12043,6 @@ const ja: LocaleDictionary = {
     "同じ測定による総バイト数。不明の条件は storage_available_bytes と同じ",
   "settings.refReqFactsStorageAvailablePercentValue":
     "同じ測定による、空きバイト数に 100 を掛けて総バイト数で割った値。不明の条件は storage_available_bytes と同じ",
-  // Title tags: the administrator-defined registry in Settings, the per-title
-  // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "タグ",
   "settings.titleTagsExisting": "定義済みのタグ",
   "settings.titleTagsHelp":
@@ -11813,6 +12091,11 @@ const ja: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "タグはまだ定義されていません。管理者が設定 > タグで定義します。",
   "title.bulkAddTags": "タグを追加",
+  "title.bulkAddedQualityProfiles": "追加の品質プロファイル",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 件のタイトルは変更されませんでした: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "この変更はそれらには適用されません。",
   "title.bulkRemoveTags": "タグを外す",
   "title.catalogFilters.themes": "テーマ",
   "title.catalogFilters.selectThemes": "テーマを選択...",
@@ -11831,10 +12114,6 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "要確認",
   "title.catalogFilters.needsAttentionHint":
     "スキャンに失敗したか確認が必要なファイルがあるため、使用する前に確認が必要です。",
-
-  // Series-movie tags and the lifecycle tag actions (WP4). The long-form
-  // sentences carry the English string where no translation is available yet,
-  // the same way the WP3 block above does.
   "settings.titleTagSeriesMovieCount": "シリーズ映画",
   "settings.lifecycleActionAddTags": "タグを追加",
   "settings.lifecycleActionRemoveTags": "タグを削除",
@@ -11844,7 +12123,6 @@ const ja: LocaleDictionary = {
   "settings.lifecycleTemplateFlagForReviewTitle": "確認用にフラグ",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "1 年以上前にインポートされたものに needs-review タグを追加し、人が扱いを判断できるようにします。何も削除されません。",
-
   "mediaFile.allInfo": "情報",
   "mediaFile.noAnalysis":
     "このファイルのネイティブ解析はまだ記録されていません。",
@@ -12679,6 +12957,34 @@ const ja: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "ルートフォルダーを選択",
   "settings.ruleBuilderTagsPlaceholder": "タグを選択",
   "settings.ruleBuilderNoTags": "タグはまだ作成されていません。",
+  "settings.ruleBuilderActionChoice": "オプション",
+  "settings.ruleBuilderActionChoicePlaceholder": "オプションを選択",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "このアクションのオプションを選択してください。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "トランスコードプロファイルを選択",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "トランスコードプロファイルはまだ作成されていません。",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "トランスコードして元のファイルを残す",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "トランスコードして元のファイルを置き換える",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "保留: このルールが指定した名前のトランスコードプロファイルがありません。",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "保留: トランスコードのキューに追加できないファイルがあります。ファイルはそのまま残り、このステップは再試行されます。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "このルールが指定した名前のトランスコードプロファイルがありません。",
+  "settings.refLifecycleFileTranscoded":
+    "Scryer のトランスコードでこのファイルが作成された場合に true",
+  "settings.refLifecycleFileTranscodeProfile":
+    "このファイルを作成したトランスコードプロファイルの名前。トランスコードされていないファイルにはありません",
+  "settings.refLifecycleFileSource":
+    "このファイルの作成元ファイルの情報。トランスコードされていないファイルではそのファイル自体",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files の各ファイルの作成元",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value の各ファイルの作成元",
   "settings.ruleBuilderOpIsTrue": "true である",
   "settings.ruleBuilderOpIsFalse": "false である",
   "settings.ruleBuilderOpEquals": "等しい",
@@ -12855,7 +13161,7 @@ const ja: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "シーズン 1 のみをモニタリングして追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
+    "モニタリングの種類「シーズン 1」で追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -13170,6 +13476,10 @@ const ja: LocaleDictionary = {
     "保留: この移動が指定するルートフォルダーは、タイトルのライブラリのルートではありません。",
   "settings.lifecycleExecutionReason.moveRefused":
     "保留: 移動が拒否されたか、計画が古くなりました。ファイルはそのまま残り、移動は再試行されます。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未処理: 判断の対象だった品質プロファイルは、もうこのタイトルのものではありません。削除されたか、オフにされました。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "追加の品質プロファイルでは、シーズンやエピソードのファイルを削除できません。削除できるのは、そのプロファイルのタイトル全体のファイルだけです。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動の計画が開始前に変わりました。次回の処理で再度計画されます。",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13192,6 +13502,10 @@ const ja: LocaleDictionary = {
     "この名前の品質プロファイルがないため、ルールで適用できません。",
   "error.ruleQualityProfileAmbiguous":
     "この名前の品質プロファイルが複数あります。ルールが 1 つのプロファイルを指定するように、いずれかの名前を変更してください。",
+  "error.ruleAddedQualityProfileUnknown":
+    "このルールが適用されるライブラリには、この名前の品質プロファイルを追加しているものがないため、ルールはそれをオフにできません。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "このルールが適用されるライブラリに、この名前の品質プロファイルが複数追加されています。ルールが1つのプロファイルを指すように、いずれかの名前を変更してください。",
   "error.ruleMonitorUnsupported":
     "このルールが適用されるライブラリで、このモニタリングの種類を受け付けるものはありません。",
   "error.ruleAudioLanguageUnknown": "Scryer はこの音声言語を認識していません。",
@@ -13489,6 +13803,14 @@ const ja: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} シリーズ",
   "catalog.summary.anime": "{{formattedCount}} アニメ",
   "requests.queueTitle": "リクエストキュー",
+  "requests.type.label": "リクエストの種類",
+  "requests.type.all": "すべての種類",
+  "requests.type.title": "作品リクエスト",
+  "requests.type.reports": "ファイルの問題報告",
+  "requests.type.report": "ファイルの問題報告",
+  "requests.loadOlderReports": "以前の報告を読み込む",
+  "requests.noMatchingQueueItems":
+    "この絞り込み条件に一致する項目はありません。",
   "requests.myTitle": "自分のリクエスト",
   "requests.status.dismissed": "却下済み",
   "label.movie": "映画",
@@ -13692,6 +14014,37 @@ const ja: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "外部ルールのインポート",
   "jobs.builtin.ExternalRuleImport.description":
     "Sonarr や Radarr のカスタムフォーマット、または Maintainerr のルールグループを、無効なルールとしてインポートします。",
+  "jobs.builtin.DownloadImport.name": "ダウンロードのインポート",
+  "jobs.builtin.DownloadImport.description":
+    "完了したダウンロードをライブラリにインポートします。",
+  "jobs.builtin.ManualImport.name": "手動インポート",
+  "jobs.builtin.ManualImport.description":
+    "手動インポートで選んだファイルをインポートします。",
+  "jobs.builtin.WantedWalk.name": "ウォンテッドの巡回",
+  "jobs.builtin.WantedWalk.description":
+    "期限が来たウォンテッド項目をインデクサーで検索します。",
+  "jobs.builtin.PosterOverlayReconcile.name": "ポスターオーバーレイの更新",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "各ポスターオーバーレイをタイトルとライブラリに合わせて最新にします。",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "メディアサーバーの再生照合",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "ライブラリのタイトルとエピソードを各メディアサーバーの項目と照合します。",
+  "jobs.builtin.TitleHydration.name": "タイトルのメタデータ更新",
+  "jobs.builtin.TitleHydration.description":
+    "更新時期になったタイトルのメタデータを取得します。",
+  "jobs.builtin.BackupRestore.name": "バックアップの復元",
+  "jobs.builtin.BackupRestore.description":
+    "アップロードされたバックアップを確認するか、次回の再起動時にこのインスタンスのデータと置き換えるよう準備します。",
+  "jobs.builtin.InteractiveReleaseSearch.name": "インタラクティブ検索",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "1 つのタイトル、または入力したクエリのリリースをインデクサーで検索します。",
+  "jobs.builtin.ExternalImportWarmup.name": "インポート元の読み込み",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "インポートの前に Sonarr、Radarr、Prowlarr からタイトルと設定を読み込みます。",
+  "jobs.builtin.Transcode.name": "トランスコード",
+  "jobs.builtin.Transcode.description":
+    "トランスコードプロファイルで 1 つのメディアファイルを再エンコードします。",
   "jobs.builtin.CustomJob.name": "カスタムジョブ",
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",
@@ -13967,6 +14320,20 @@ const ja: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "エピソードのモニタリングを解除",
   "ruleOutput.lifecycle.delete_episode_files": "エピソードのファイルを削除",
   "ruleOutput.lifecycle.notify_episode": "エピソードについて通知",
+  "ruleOutput.lifecycle.transcode": "トランスコード",
+  "ruleOutput.lifecycle.transcode.keep": "元のファイルを残す",
+  "ruleOutput.lifecycle.transcode.replace": "元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_keep": "トランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_replace":
+    "トランスコードして元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "シーズンをトランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "シーズンをトランスコードして元のファイルを置き換える",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "エピソードをトランスコードして元のファイルを残す",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "エピソードをトランスコードして元のファイルを置き換える",
   "ruleSubject.lifecycle.title": "タイトル",
   "ruleSubject.lifecycle.season": "シーズン",
   "ruleSubject.lifecycle.episode": "エピソード",
@@ -13984,6 +14351,7 @@ const ja: LocaleDictionary = {
     "シーズン番号（カンマ区切り）",
   "ruleOutput.request.set_required_audio_languages": "必須の音声言語",
   "ruleOutput.request.set_preferred_audio_languages": "優先する音声言語",
+  "ruleOutput.request.disable_quality_profiles": "品質プロファイルをオフにする",
   "ruleOutput.request.add_tags": "タグを追加",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.mark_bad": "ファイルを不良としてマーク",
@@ -14078,6 +14446,1471 @@ const ja: LocaleDictionary = {
     "このプラットフォームでは報告されたファイルの削除はサポートされていません。代わりに不良としてマークしてください。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
+  "settings.overlays.pushItemSeasons": "シーズンのポスター:",
+  "settings.overlays.pushItemEpisodes": "エピソードのタイトルカード:",
+  "settings.overlays.pushItemBadged": "Scryer の画像: {{count}}",
+  "settings.overlays.pushItemUnsupported": "サーバー非対応: {{count}}",
+  "settings.overlays.pushItemSkipped": "スキップ: {{count}}",
+  "settings.overlays.showDeletionDates": "ライフサイクルの削除日を表示",
+  "settings.overlays.showDeletionDatesHelp":
+    "ライフサイクルルールがまもなく削除する作品・シーズン・エピソードに、ポスター送信がオンのメディアサーバーと Scryer で「残り N 日」バッジを表示します。ライブラリのオーバーレイをオンにする必要はありません。",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API のアドレスは、認証情報・クエリ・フラグメントを含まない HTTP または HTTPS の URL にしてください。",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API のアドレスが Silo として応答しませんでした。",
+  "settings.mediaServerSiloApiUrl": "Silo API のアドレス",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo 経由で提供される Jellyfin 接続用: Silo 独自の API アドレスです。オーバーレイの送信など、Jellyfin の API でできない処理に Scryer が使います。Jellyfin の場合は空欄のままにしてください。",
+  "settings.mediaServerSiloDetected": "Silo を検出しました",
+  "settings.overlays.title": "オーバーレイ",
+  "settings.overlays.navTemplates": "ライブラリのテンプレート",
+  "settings.overlays.navCollections": "リストとコレクション",
+  "settings.overlays.navSync": "同期",
+  "settings.overlays.collectionsDescription":
+    "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
+  "settings.overlays.description":
+    "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
+  "settings.overlays.loadError": "オーバーレイの設定を読み込めませんでした。",
+  "settings.overlays.saveError": "変更を保存できませんでした。",
+  "settings.overlays.revertError": "ポスターを元に戻せませんでした。",
+  "settings.overlays.validateError": "テンプレートを確認できませんでした。",
+  "settings.overlays.statusTitle": "状態",
+  "settings.overlays.counts":
+    "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
+  "settings.overlays.failedCount": "{{count}} 件は描画できませんでした。",
+  "settings.overlays.noArtworkCount":
+    "{{count}} 件には描画先のポスター画像がまだありません。メタデータからポスターが提供されると描画されます。",
+  "settings.overlays.rebuild": "今すぐ再構築",
+  "settings.overlays.rebuildQueued":
+    "オーバーレイの再構築を開始しました。変更のないポスターはスキップされます。",
+  "settings.overlays.passRunning":
+    "再構築中: {{total}} 件中 {{processed}} 件のタイトルを確認、{{rendered}} 件を再描画しました。",
+  "settings.overlays.passQueued": "再構築を待機中です。",
+  "settings.overlays.pushTitle": "メディアサーバー",
+  "settings.overlays.pushHelp":
+    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
+  "settings.overlays.pushFor": "{{server}} にポスターを送信",
+  "settings.overlays.pushOn": "ポスターは {{server}} に送信されます。",
+  "settings.overlays.pushOff":
+    "オーバーレイなしのポスターが {{server}} に戻されます。",
+  "settings.overlays.pushCounts": "最新: {{count}} 件",
+  "settings.overlays.pushChangedCount":
+    "サーバー側で変更済みのためそのまま: {{count}} 件",
+  "settings.overlays.pushFailedCount": "失敗: {{count}} 件",
+  "settings.overlays.pushUnavailable":
+    "接続できません: 接続がオフになっているか、認証情報がありません。",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "メディアサーバーへの接続はまだありません。メディアサーバーで追加してください。",
+  "settings.overlays.pushLoadError": "メディアサーバーを読み込めませんでした。",
+  "settings.overlays.refusal.unavailable":
+    "このサーバーではオーバーレイを利用できません。",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "完全な確認の間隔は 15 分以上にしてください。",
+  "settings.overlays.refusal.templateNameEmpty":
+    "テンプレートに名前を付けてください。",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "プレビュー用のポスターは映画、シリーズ、アニメのライブラリから取得されます。",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "この種類のサーバーにはポスターを送信できません。",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "サーバーはこの画像形式のポスターを受け付けません。",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "縮小してもポスターが大きすぎて送信できませんでした。",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "このサーバーでは Plex コレクションを利用できません。",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "Plex でコレクションとして表示できるのは公開リストだけです。",
+  "settings.overlays.refusal.collectionNotShown":
+    "まずこのリストを Plex でコレクションとして表示してください。",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "このプロバイダーのリストは Plex に表示されていません。",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "色は #rrggbb の形式で指定してください。",
+  "settings.overlays.refusal.collectionTextTooLong":
+    "ラベルは 60 文字以内にしてください。",
+  "settings.overlays.refusal.collectionLogoTooLarge":
+    "ロゴは 2 MB 以内にしてください。",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "ロゴには PNG、JPEG、WebP の画像を使えます。",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "エピソードオーバーレイはシリーズとアニメのライブラリでのみ使えます。",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "エピソード画像を取得できませんでした。後で再試行されます。",
+  "settings.overlays.revertAll": "すべて元に戻す",
+  "settings.overlays.revertConfirmTitle": "すべてのポスターを元に戻しますか？",
+  "settings.overlays.revertConfirm":
+    "すべてのライブラリでオーバーレイがオフになり、各ポスターは再び元の画像から提供されます。描画済みのオーバーレイは削除され、元の画像は保持されます。",
+  "settings.overlays.reverted": "{{count}} 件のポスターを元に戻しました。",
+  "settings.overlays.librariesTitle": "ライブラリ",
+  "settings.overlays.library": "ライブラリ",
+  "settings.overlays.template": "テンプレート",
+  "settings.overlays.enabled": "有効",
+  "settings.overlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.overlays.episodes": "エピソード",
+  "settings.overlays.episodesFor": "{{library}} のエピソードオーバーレイ",
+  "settings.overlays.enablePostersTitle":
+    "ポスターオーバーレイをオンにしますか？",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer は {{library}} のすべてのタイトルについて、描画したポスターをデータフォルダーに保存します。十分な空き容量があることを確認してください。",
+  "settings.overlays.enableEpisodesTitle":
+    "エピソードオーバーレイをオンにしますか？",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer は {{library}} のファイルがあるすべてのエピソードについて、独自の画像をデータフォルダーに保存します。多くのディスク容量を使うことがあります。Scryer はメディアサーバーのエピソード画像を、元のエピソードスチルを Scryer がコピーした画像に置き換えます。あとでオフにすると、元のスチルだけが戻り、以前あったカスタムのタイトルカードは戻りません。",
+  "settings.overlays.diskEstimatePosters":
+    "推定ディスク容量: {{size}}（タイトル {{count}} 件）",
+  "settings.overlays.diskEstimateEpisodes":
+    "推定ディスク容量: {{size}}（ファイルがあるエピソード {{count}} 件）",
+  "settings.overlays.diskEstimateLoading": "ディスク容量を推定しています…",
+  "settings.overlays.diskEstimateError": "ディスク容量を推定できませんでした。",
+  "settings.overlays.episodeStillsTitle": "エピソード画像",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
+  "settings.overlays.episodeStillsFailed":
+    "取得失敗: {{count}}。主な理由: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures":
+    "取得に失敗したものはありません。",
+  "settings.overlays.episodeStillsCount": "エピソードを集計",
+  "settings.overlays.episodeStillsCounting": "集計中…",
+  "settings.overlays.episodeStillsCounts":
+    "ファイルのあるエピソード: {{withFile}}。保持済みの画像: {{ready}}。待機中: {{pending}}。",
+  "settings.overlays.episodeStillsLoadError":
+    "エピソード画像の状況を読み込めませんでした。",
+  "settings.overlays.episodeStillsCountError":
+    "エピソードを集計できませんでした。",
+  "settings.overlays.turnOn": "オンにする",
+  "settings.overlays.builtinTemplate": "組み込み",
+  "settings.overlays.countdownTitle": "削除カウントダウン",
+  "settings.overlays.countdownTemplate": "カウントダウンのテンプレート",
+  "settings.overlays.countdownTemplateHelp":
+    "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+  "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
+  "settings.overlays.countdownStyle.flag": "フラッグ",
+  "settings.overlays.countdownStyle.bookmark": "しおり",
+  "settings.overlays.countdownStyle.badge": "バッジ",
+  "settings.overlays.newCountdownTemplate": "新しいカウントダウンテンプレート",
+  "settings.overlays.refusal.countdownTemplateUnknown":
+    "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
+  "settings.overlays.renderingTitle": "描画",
+  "settings.overlays.reconcileHours": "定期確認（時間）",
+  "settings.overlays.reconcileHelp":
+    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
+  "settings.overlays.settingsSaved": "オーバーレイの設定を保存しました。",
+  "settings.overlays.settingsInvalid": "両方の設定に数値を入力してください。",
+  "settings.overlays.templatesTitle": "テンプレート",
+  "settings.overlays.newTemplate": "新しいテンプレート",
+  "settings.overlays.noTemplates":
+    "カスタムテンプレートはありません。ライブラリは組み込みテンプレートを使います。",
+  "settings.overlays.templateName": "名前",
+  "settings.overlays.templateNameRequired":
+    "テンプレートに名前を付けてください。",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
+    "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
+  "settings.overlays.validate": "テンプレートを確認",
+  "settings.overlays.addBadge": "バッジを追加",
+  "settings.overlays.badges": "バッジ",
+  "settings.overlays.noBadges":
+    "バッジはまだありません。上で追加してください。",
+  "settings.overlays.removeBadge": "バッジを削除",
+  "settings.overlays.badgeKindResolution": "解像度",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "音声",
+  "settings.overlays.badgeKindEdition": "エディション",
+  "settings.overlays.badgeKindStatus": "シリーズの状態",
+  "settings.overlays.badgeKindRatings": "評価",
+  "settings.overlays.ratingSources": "ソース",
+  "settings.overlays.ratingSourcesNone": "ソースを選択",
+  "settings.overlays.ratingsHelp":
+    "各ソースには、ロゴとスコアを載せたタイルが 1 つずつ割り当てられます。タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。プレビューにはプレビュー用タイトルのスコアが表示されます。",
+  "settings.overlays.ratingLayout": "ロゴ",
+  "settings.overlays.ratingLayoutAbove": "スコアの上",
+  "settings.overlays.ratingLayoutBeside": "スコアの横",
+  "settings.overlays.stackDirection": "並べる方向",
+  "settings.overlays.stackDown": "下へ",
+  "settings.overlays.stackUp": "上へ",
+  "settings.overlays.stackRight": "右へ",
+  "settings.overlays.stackLeft": "左へ",
+  "settings.overlays.stackGap": "間隔",
+  "settings.overlays.textFit": "テキストの収め方",
+  "settings.overlays.textFitOff": "固定サイズ",
+  "settings.overlays.textFitShrink": "縮小して収める",
+  "settings.overlays.textFitWrap": "最大 {{lines}} 行で折り返す",
+  "settings.overlays.formatLogos": "フォーマットのロゴを表示",
+  "settings.overlays.formatLogosHelp":
+    "Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD、IMAX をテキストと同じ大きさのロゴで描画します。その他の値はテキストのままです。",
+  "settings.overlays.badgeKindCodec": "映像コーデック",
+  "settings.overlays.badgeKindSource": "ソース",
+  "settings.overlays.badgeKindCountdown": "削除までのカウントダウン",
+  "settings.overlays.countdownToday": "本日削除",
+  "settings.overlays.countdownTomorrow": "明日削除",
+  "settings.overlays.countdownInDays": "{{count}}日後に削除",
+  "settings.overlays.previewOn": "プレビューに使うポスター",
+  "settings.overlays.episodeCoordinatesHelp":
+    "位置とサイズは各エピソード画像に合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
+  "settings.overlays.previewOnEpisodes": "プレビューに使うエピソード",
+  "settings.overlays.previewEpisodePlaceholder":
+    "プレースホルダーに表示しています。ライブラリのエピソード画像はまだ保存されていません。",
+  "settings.overlays.episodeTemplatesTitle": "エピソードテンプレート",
+  "settings.overlays.newEpisodeTemplate": "新しいエピソードテンプレート",
+  "settings.overlays.noEpisodeTemplates":
+    "カスタムエピソードテンプレートはありません。ライブラリは組み込みのエピソードテンプレートを使います。",
+  "settings.overlays.episodeTemplate": "エピソードテンプレート",
+  "settings.overlays.episodeTemplateFor":
+    "{{library}} のエピソードテンプレート",
+  "settings.overlays.duplicateTemplate": "複製",
+  "settings.overlays.templateCopyName": "{{name}}（コピー）",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "「{{name}}」を使っているライブラリは組み込みのエピソードテンプレートに切り替わり、エピソード画像が描き直されます。",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "このテンプレートは別の画像の形に対応しています。ポスターにはポスターテンプレートを、エピソードにはエピソードテンプレートを使ってください。",
+  "settings.overlays.previewOnMovies": "映画",
+  "settings.overlays.previewOnSeries": "シリーズ",
+  "settings.overlays.previewOnAnime": "アニメ",
+  "settings.overlays.previewShuffle": "シャッフル",
+  "settings.overlays.previewLibraryPosterTitle":
+    "ライブラリの {{title}} に表示しています。",
+  "settings.overlays.previewCatalogPosterTitle":
+    "ライブラリの {{title}} の小さいポスターに重ねて表示しています。実際の描画では原寸のポスターを使います。",
+  "settings.overlays.badgeKindCustom": "テキスト",
+  "settings.overlays.badgeText": "テキスト",
+  "settings.overlays.badgeTextHelp":
+    "固定テキストとフィールドのプレースホルダー。例: {{example}}。",
+  "settings.overlays.showWhen": "表示する条件",
+  "settings.overlays.hideWhen": "非表示にする条件",
+  "settings.overlays.conditionHelp":
+    "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。非表示が優先されます。",
+  "settings.overlays.conditionTextOnly":
+    "これらの条件にはドロップダウンで表示できない構文が使われているため、テキストとして編集します: フィールド（値がある）、フィールド=a|b、フィールド!=a|b。句の間は ; で区切ります。",
+  "settings.overlays.conditionField": "表示する対象",
+  "settings.overlays.conditionFieldNone": "常に表示（条件なし）",
+  "settings.overlays.conditionAll": "すべて",
+  "settings.overlays.conditionNever": "表示しない",
+  "settings.overlays.editionValuesHelp":
+    "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "幅",
+  "settings.overlays.height": "高さ",
+  "settings.overlays.fontSize": "フォントサイズ",
+  "settings.overlays.letterSpacing": "文字間隔",
+  "settings.overlays.cornerRadius": "角の丸み",
+  "settings.overlays.backgroundOpacity": "背景の不透明度（%）",
+  "settings.overlays.textColor": "文字の色",
+  "settings.overlays.backgroundColor": "背景色",
+  "settings.overlays.textAlign": "文字の配置",
+  "settings.overlays.alignLeft": "左",
+  "settings.overlays.alignCenter": "中央",
+  "settings.overlays.alignRight": "右",
+  "settings.overlays.coordinatesHelp":
+    "位置とサイズは各ポスターに合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
+  "settings.overlays.editAsSvg": "SVG として編集",
+  "settings.overlays.unsupportedTemplate":
+    "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
+  "settings.overlays.resetToBuiltin": "組み込みテンプレートからやり直す",
+  "settings.overlays.preview": "プレビュー",
+  "settings.overlays.previewRendering": "プレビューを描画中",
+  "settings.overlays.previewLibraryPoster":
+    "ライブラリのポスターに表示しています。",
+  "settings.overlays.previewPlaceholder":
+    "仮の画像に表示しています: この種類のライブラリには描画済みのポスターがまだありません。",
+  "settings.overlays.previewError": "プレビューを描画できませんでした。",
+  "settings.overlays.sampleTitle": "プレビュー用の値",
+  "settings.overlays.sampleChannels": "チャンネル",
+  "settings.overlays.sampleNone": "なし",
+  "settings.overlays.sampleEditionDefault": "ディレクターズカット",
+  "settings.overlays.templateValid": "テンプレートは有効です。",
+  "settings.overlays.deleteTemplateTitle": "テンプレートを削除しますか？",
+  "settings.overlays.deleteTemplateConfirm":
+    "「{{name}}」を使っているライブラリは組み込みテンプレートに切り替わり、ポスターが再構築されます。",
+  "lists.plexCollection.heading": "Plex コレクション",
+  "lists.plexCollection.toggle": "このリストを Plex でコレクションとして表示",
+  "lists.plexCollection.help":
+    "コレクションの名前はリスト名になります。タイトルはリストにある間はコレクションに入り、リストから外れると除かれます。Plex で自分で作ったコレクションは変更されません。",
+  "lists.plexCollection.status":
+    "リストの {{titles}} 件のタイトルから、{{pushed}} 件の Plex アイテムがコレクションに入っています。",
+  "lists.plexCollection.failed":
+    "{{count}} 件のアイテムを更新できませんでした: {{error}}",
+  "lists.plexCollection.syncNow": "Plex コレクションを今すぐ同期",
+  "lists.plexCollection.syncQueued": "Plex コレクションの同期を開始しました。",
+  "lists.plexCollection.saveFailed":
+    "Plex コレクションの設定を変更できませんでした。",
+  "lists.plexCollection.syncFailed":
+    "Plex コレクションの同期を開始できませんでした。",
+  "lists.plexCollection.sortTitle":
+    "Plex では {{sortTitle}} として並べ替えられます",
+  "lists.plexCollection.order": "コレクションの順序",
+  "lists.plexCollection.orderTitle": "Plex コレクションの順序",
+  "lists.plexCollection.orderHelp":
+    "各プロバイダーには !1000_ から !9000_ までの番号ブロックがあり、そのリストはブロック内で並べ替えられます。リストを移動してもプロバイダーのブロック内にとどまり、プロバイダーを移動するとブロック全体が移動します。Plex で行った変更は、次にここで順序を変えたときに置き換えられます。",
+  "lists.plexCollection.orderEmpty":
+    "Plex でコレクションとして表示されているリストはまだありません。",
+  "lists.plexCollection.moveUp": "上へ移動",
+  "lists.plexCollection.moveDown": "下へ移動",
+  "lists.plexCollection.moveFailed":
+    "コレクションの順序を変更できませんでした。",
+  "settings.collectionPosters.title": "コレクションのポスター",
+  "settings.collectionPosters.list": "リスト",
+  "settings.collectionPosters.poster": "ポスター",
+  "settings.collectionPosters.on": "オン",
+  "settings.collectionPosters.off": "オフ",
+  "settings.collectionPosters.help":
+    "Plex でコレクションとして表示されるリスト用に Scryer が描画するポスターです。選んだ色の上にプロバイダーのロゴを置き、リスト名か短いラベルを添えます。Scryer がポスターを再アップロードするのは、ここでデザインを変更したときだけです。Plex で変更したポスターはそれまでそのままです。",
+  "settings.collectionPosters.empty":
+    "Plex でコレクションとして表示されているリストはまだありません。リストページの各リストからオンにしてください。",
+  "settings.collectionPosters.enabled": "このコレクションのポスターを描画",
+  "settings.collectionPosters.background": "背景",
+  "settings.collectionPosters.label": "ラベル",
+  "settings.collectionPosters.labelHelp":
+    "空欄にするとリスト名が表示されます。",
+  "settings.collectionPosters.logoSource": "ロゴ",
+  "settings.collectionPosters.logoSource.provider": "プロバイダーのロゴ",
+  "settings.collectionPosters.logoSource.custom": "自分の画像",
+  "settings.collectionPosters.logoSource.none": "なし",
+  "settings.collectionPosters.logoUpload": "画像をアップロード",
+  "settings.collectionPosters.logoReplace": "画像を差し替え",
+  "settings.collectionPosters.logoHelp":
+    "2 MB までの PNG、JPEG、WebP。ラベルの上に収まるよう縮小されます。背景が透明だときれいに仕上がります。",
+  "settings.collectionPosters.logoMissing":
+    "画像はまだアップロードされていません（2 MB までの PNG、JPEG、WebP）。それまでロゴは描画されません。",
+  "settings.collectionPosters.logoTooLarge": "その画像は 2 MB を超えています。",
+  "settings.collectionPosters.logoUploaded":
+    "画像をアップロードしました。使うにはポスターを保存してください。",
+  "settings.collectionPosters.logoUploadFailed":
+    "画像をアップロードできませんでした。",
+  "settings.collectionPosters.noLogo":
+    "Scryer にはこのプロバイダーのロゴがありません。",
+  "settings.collectionPosters.resetColour": "プロバイダーの色",
+  "settings.collectionPosters.save": "ポスターを保存",
+  "settings.collectionPosters.saved":
+    "ポスターを保存しました。次のコレクション同期で Plex に反映されます。",
+  "settings.collectionPosters.saveFailed": "ポスターを保存できませんでした。",
+  "settings.collectionPosters.previewAlt": "{{name}} のポスターのプレビュー",
+  "filterBuilder.matchAria": "評価条件の組み合わせ方",
+  "filterBuilder.matchAll": "すべて",
+  "filterBuilder.matchAny": "いずれか",
+  "filterBuilder.exclude": "除外",
+  "filterBuilder.not": "除外",
+  "filterBuilder.search": "検索...",
+  "filterBuilder.any": "指定なし",
+  "filterBuilder.excludeAria": "{{label}} を除外",
+  "filterBuilder.nothingExcluded": "除外なし",
+  "filterBuilder.chipInclude": "クリックで含める",
+  "filterBuilder.chipIncluded": "含めています。クリックで除外",
+  "filterBuilder.chipExcluded": "除外しています。クリックで解除",
+  "filterBuilder.legendInclude": "含める",
+  "filterBuilder.legendExclude": "除外",
+  "filterBuilder.legendCycle": "もう一度クリックで切り替え",
+  "filterBuilder.removeCondition": "条件を削除",
+  "filterBuilder.atLeast": "以上",
+  "filterBuilder.atMost": "以下",
+  "filterBuilder.exactly": "ちょうど",
+  "filterBuilder.between": "範囲",
+  "filterBuilder.inNext": "今後",
+  "filterBuilder.inLast": "過去",
+  "filterBuilder.notInNext": "今後以外",
+  "filterBuilder.notInLast": "過去以外",
+  "filterBuilder.before": "より前",
+  "filterBuilder.after": "より後",
+  "filterBuilder.contains": "を含む",
+  "filterBuilder.doesNotContain": "を含まない",
+  "filterBuilder.startsWith": "で始まる",
+  "filterBuilder.doesNotStartWith": "で始まらない",
+  "filterBuilder.endsWith": "で終わる",
+  "filterBuilder.doesNotEndWith": "で終わらない",
+  "filterBuilder.is": "が一致",
+  "filterBuilder.isNot": "が一致しない",
+  "filterBuilder.operatorAria": "比較方法",
+  "filterBuilder.fieldAria": "項目",
+  "filterBuilder.value": "値",
+  "filterBuilder.maximum": "上限",
+  "filterBuilder.to": "〜",
+  "filterBuilder.and": "から",
+  "filterBuilder.days": "日",
+  "filterBuilder.dayCount": "日数",
+  "filterBuilder.date": "日付",
+  "filterBuilder.endDate": "終了日",
+  "filterBuilder.minimumVotes": "最低投票数を追加",
+  "filterBuilder.minimumVotesAria": "最低投票数",
+  "filterBuilder.votesSuffix": "票以上",
+  "filterBuilder.removeMinimumVotes": "最低投票数を削除",
+  "filterBuilder.unitMinutes": "分",
+  "filterBuilder.yes": "はい",
+  "filterBuilder.no": "いいえ",
+  "title.catalogFilters.sectionRatings": "評価",
+  "title.catalogFilters.ratingSource": "評価の提供元",
+  "title.catalogFilters.addRating": "評価を追加",
+  "title.catalogFilters.hideUnrated": "これらの評価がないタイトルを非表示",
+  "title.catalogFilters.legacyMinimumRating": "最低評価 {{value}}",
+  "title.catalogFilters.sectionAbout": "作品情報",
+  "title.catalogFilters.originalLanguage": "原語",
+  "title.catalogFilters.country": "国",
+  "title.catalogFilters.studio": "スタジオ",
+  "title.catalogFilters.network": "放送局",
+  "title.catalogFilters.ageRating": "レーティング",
+  "title.catalogFilters.sectionDates": "日付",
+  "title.catalogFilters.addDate": "日付を追加",
+  "title.catalogFilters.dateRelease": "公開日",
+  "title.catalogFilters.dateDigitalRelease": "デジタル配信日",
+  "title.catalogFilters.dateFirstAired": "初回放送",
+  "title.catalogFilters.dateEpisodeAired": "エピソード放送日",
+  "title.catalogFilters.dateAdded": "追加日",
+  "title.catalogFilters.sectionFiles": "ファイル",
+  "title.catalogFilters.resolution": "解像度",
+  "title.catalogFilters.hdrFormat": "HDR 形式",
+  "title.catalogFilters.audioCodec": "音声コーデック",
+  "title.catalogFilters.sectionLibrary": "マイライブラリ",
+  "title.catalogFilters.qualityProfile": "品質プロファイル",
+  "title.catalogFilters.minimumAvailability": "最低公開状況",
+  "title.catalogFilters.seasonsMonitored": "監視中のシーズン",
+  "title.catalogFilters.episodesMonitored": "監視中のエピソード",
+  "title.catalogFilters.monitoredAll": "すべて",
+  "title.catalogFilters.monitoredSome": "一部",
+  "title.catalogFilters.monitoredNone": "なし",
+  "title.catalogFilters.hasMissingSeason": "欠落シーズンあり",
+  "title.catalogFilters.releaseGroup": "リリースグループ",
+  "title.catalogFilters.sectionNumbers": "サイズと数",
+  "title.catalogFilters.addNumber": "サイズまたは数を追加",
+  "title.catalogFilters.sizeOnDisk": "ディスク上のサイズ",
+  "title.catalogFilters.averageEpisodeSize": "エピソードの平均サイズ",
+  "title.catalogFilters.seasonCount": "シーズン数",
+  "title.catalogFilters.episodeProgress": "ディスク上のエピソード",
+  "title.catalogFilters.runtime": "上映時間",
+  "title.catalogFilters.sectionText": "テキスト",
+  "title.catalogFilters.addText": "テキストを追加",
+  "title.catalogFilters.textTitle": "タイトル",
+  "title.catalogFilters.textPath": "パス",
+  "title.catalogFilters.textFileName": "ファイル名",
+  "savedFilters.mine": "保存したフィルター",
+  "savedFilters.manage": "管理",
+  "savedFilters.loadFailed": "保存したフィルターを読み込めませんでした。",
+  "savedFilters.none": "保存したフィルターなし",
+  "savedFilters.defaultMarker": "既定",
+  "savedFilters.save": "フィルターを保存",
+  "savedFilters.saveTitle": "このフィルターを保存",
+  "savedFilters.saveHint":
+    "保存したフィルターはあなただけに表示され、サインインしたどのデバイスでも使えます。",
+  "savedFilters.namePlaceholder": "フィルター名",
+  "savedFilters.openWithThis": "このカタログをこのフィルターで開く",
+  "savedFilters.keepView": "現在の表示と並び順を保持",
+  "savedFilters.unsaved": "このフィルターには未保存の変更があります。",
+  "savedFilters.update": "更新",
+  "savedFilters.saveAsNew": "新規として保存",
+  "savedFilters.revert": "元に戻す",
+  "savedFilters.saveFailed": "フィルターを保存できませんでした。",
+  "savedFilters.title": "保存したフィルター",
+  "savedFilters.description":
+    "どのページからでも保存したフィルターです。条件を使えるすべてのページで機能します。あなただけに表示されます。",
+  "savedFilters.restoreLast":
+    "既定のフィルターがないカタログは、前回使ったフィルターと並び順で開く",
+  "savedFilters.restoreFailed": "設定を保存できませんでした。",
+  "savedFilters.conditionCount": "条件: {{count}}",
+  "savedFilters.noConditions": "条件なし",
+  "savedFilters.keepsView": "表示と並び順を保持",
+  "savedFilters.rename": "名前を変更",
+  "savedFilters.renameAria": "保存したフィルターの名前",
+  "savedFilters.confirmDelete": "フィルターを削除",
+  "savedFilters.defaultFailed": "既定のフィルターを変更できませんでした。",
+  "savedFilters.deleteFailed": "フィルターを削除できませんでした。",
+  "savedFilters.empty":
+    "保存したフィルターはまだありません。各ページのフィルターパネルから保存できます。",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "このフィルターの条件または値が、1 つのフィルターで使える数を超えています。",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "フィルターの値が長すぎます。",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "一覧から評価の提供元を選んでください。",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "このフィルターの数値を確認してください。各値の入力が必要で、負の値は使えず、範囲は小さい値から大きい値の順にする必要があります。",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "このフィルターの日付を確認してください。各項目に有効な日付または日数が必要で、範囲は古い日付から新しい日付の順にする必要があります。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "保存するフィルターの名前を入力してください。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "保存するフィルターの名前が長すぎます。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "ここには同じ名前の保存済みフィルターがすでにあります。",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "ここで保存できるフィルターの上限に達しました。別のフィルターを保存するには 1 つ削除してください。",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "その保存済みフィルターはもう存在しません。",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "このフィルターは大きすぎて保存できません。",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "内容が無効なため、このフィルターを保存できませんでした。",
+  "filterBuilder.listIncomplete":
+    "このリストは不完全です。最初の 2,000 件の値のみ表示されています。",
+  "title.catalogFilters.unknownProfile": "不明なプロファイル",
+  "savedFilters.unreadable":
+    "新しいバージョンの Scryer で保存されたため、ここでは適用できません。",
+  "discovery.originalTitle": "原題",
+  "savedFilters.openDiscoverWithThis": "ディスカバリーをこのフィルターで開く",
+  "pageFilters.button": "フィルター",
+  "pageFilters.clearAll": "すべてクリア",
+  "pageFilters.sectionItem": "項目",
+  "pageFilters.itemType": "項目の種類",
+  "pageFilters.itemMovie": "映画",
+  "pageFilters.itemEpisode": "エピソード",
+  "pageFilters.itemSpecial": "特別編",
+  "pageFilters.sectionEntry": "エントリー",
+  "pageFilters.entryKind": "エントリーの種類",
+  "pageFilters.kindSeriesPremiere": "シリーズ初回",
+  "pageFilters.kindSeasonPremiere": "シーズン初回",
+  "pageFilters.kindSeasonFinale": "シーズン最終回",
+  "pageFilters.kindSpecial": "特別編",
+  "pageFilters.episodeTitle": "エピソードタイトル",
+  "pageFilters.sectionEvent": "イベント",
+  "pageFilters.startedBy": "実行者",
+  "pageFilters.actorUser": "ユーザー",
+  "pageFilters.actorAnonymous": "匿名",
+  "pageFilters.actorSystem": "システム",
+  "pageFilters.eventTime": "イベント日時",
+  "pageFilters.addEventTime": "イベント日時を追加",
+  "savedFilters.openPageWithThis": "このページをこのフィルターで開く",
+  "savedFilters.notApplicable":
+    "このフィルターは、ここで表示できないメディアの種類だけを対象にしています。",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "フィルター項目を空にすることはできません。",
+  "title.catalogFilters.minimumAge": "対象年齢",
+  "title.catalogFilters.certificationLevel": "レーティング段階",
+  "unit.years": "歳",
+  "filterBuilder.choose": "選択",
+  "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
+  "savedFilters.savedOn": "{{page}} で保存",
+  "savedFilters.defaultFor": "既定にするページ:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "ファイルの保存先はすでにこのタイトルの別の品質プロファイル用に保持されているため、このダウンロードは手動インポートを待ちます。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "置き換え対象のライブラリファイルはこのタイトルの別の品質プロファイル用に保持されているため、そのまま残されました。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "これはこのタイトルの別の品質プロファイルのものです。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "このウォンテッド項目は別のタイトルのものです。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "ライブラリがメインの品質プロファイルに加えてこの品質プロファイルを追加しているか、タイトルがこれのファイルを保持しているため、削除できません。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "この検索では品質プロファイルを選べません。代わりにインタラクティブ検索を使ってください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "リネームテンプレートで {quality_profile}、またはそれを含む省略可能なグループがドットの直後に置かれています。代わりに前にスペースかダッシュを入れてください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "このライブラリは品質プロファイルを追加しているため、リネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度保存してください。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "これらのファイルはタイトルの異なる品質プロファイルに属しているため、その中からプライマリファイルを1つ選ぶことはできません。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "この統合では、移動先タイトルのライブラリが追加していない品質プロファイルのファイルが持ち込まれます。先にその品質プロファイルを移動先のライブラリに追加してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "その品質プロファイルでこのファイルが付くはずの名前は、ディスク上の別のファイルがすでに使っています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動中にファイルが変更されたため、何も移動されませんでした。もう一度お試しください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "ファイルの名前変更に失敗しました。ファイルは元のままです。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "その品質プロファイルでのファイル名を決められませんでした。ライブラリのリネームテンプレートを確認してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "このファイルはすでにその品質プロファイルに属しています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "その品質プロファイルは別のルートフォルダにファイルを置くため、そこへのファイル移動はまだサポートされていません。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "このファイルは別のタイトルのリンクされた映画と共有されているため、別の品質プロファイルに移動できません。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "このライブラリはすでにその品質プロファイルを追加しています。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "その品質プロファイルが見つかりませんでした。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "ライブラリが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "メインの品質プロファイルはここでは変更できません。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "置き換え用のファイルは、置き換え対象のファイルとは別の品質プロファイルに属しています。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "それはすでにライブラリのメインの品質プロファイルです。別のものを選んでください。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "各品質プロファイルのファイルはタイトルのフォルダに置かれるため、それぞれに固有の名前を付けるにはリネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "品質プロファイルのファイルを別のルートフォルダに置く機能はまだ利用できません。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "タイトルが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "このタイトルのライブラリはこの品質プロファイルを追加していません。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "このタイトルはこの品質プロファイルの代わりに別の品質プロファイルを使用しています。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一度に変更するには選択したタイトルが多すぎます。タイトルを減らしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "その品質プロファイルはこのタイトルのライブラリに追加されていません。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "その品質プロファイルはもう存在しません。",
+  "qualityProfiles.addedFallback": "追加の品質プロファイル",
+  "qualityProfiles.mainFallback": "メインの品質プロファイル",
+  "qualityProfiles.wanted": "未取得",
+  "qualityProfiles.noFileYet": "まだファイルはありません。",
+  "qualityProfiles.moveAction": "別の品質プロファイルに移動",
+  "qualityProfiles.import.asDownloaded": "ダウンロード時のまま",
+  "qualityProfiles.import.fileLabel": "{{file}} の品質プロファイル",
+  "qualityProfiles.library.addLabel": "品質プロファイルを追加",
+  "qualityProfiles.library.empty":
+    "追加の品質プロファイルはありません。タイトルはメインの品質プロファイルのファイルだけを保持します。",
+  "qualityProfiles.library.heading": "追加の品質プロファイル",
+  "qualityProfiles.library.help":
+    "このライブラリのタイトルは、ここで追加した品質プロファイルごとにもファイルを1つ保持し、タイトルのフォルダでメインのファイルの隣に置きます。リネームテンプレートに {quality_profile} が必要です。",
+  "qualityProfiles.library.loadFailed":
+    "追加の品質プロファイルを読み込めませんでした。",
+  "qualityProfiles.library.profileLabel": "品質プロファイル",
+  "qualityProfiles.library.remove": "{{name}} を削除",
+  "qualityProfiles.library.removeDescription":
+    "タイトルは {{name}} の検索をやめます。そのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。後で再び追加しても、それらのファイルは再び割り当てられません。",
+  "qualityProfiles.library.removeTitle": "この品質プロファイルを外しますか？",
+  "qualityProfiles.library.saveFailed":
+    "追加の品質プロファイルを保存できませんでした。",
+  "qualityProfiles.merge.blockedHeading":
+    "これらのファイルは、移動先タイトルのライブラリが追加していない品質プロファイルに属しています:",
+  "qualityProfiles.merge.planItemBlocked":
+    "移動先タイトルのライブラリが追加していない品質プロファイルに属しています。",
+  "qualityProfiles.merge.unnamedFile": "名前のないファイル",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "その品質プロファイルにはすでにプライマリファイルがあったため、このファイルは追加として保持されます。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "{{file}} が属する品質プロファイルを選んでください。ファイル名はそれに合わせて変更されます。",
+  "qualityProfiles.move.destination": "品質プロファイル",
+  "qualityProfiles.move.done":
+    "{{file}} は {{name}} に属するようになりました。",
+  "qualityProfiles.move.failed": "ファイルを移動できませんでした。",
+  "qualityProfiles.move.leftPrimary":
+    "{{name}} には現在プライマリファイルがありません。",
+  "qualityProfiles.move.nothingDeleted":
+    "何も削除されません。変わるのはこのファイルの品質プロファイルと名前だけです。",
+  "qualityProfiles.move.title": "別の品質プロファイルに移動",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.search.label": "検索する品質プロファイル",
+  "qualityProfiles.title.heading": "品質プロファイル",
+  "qualityProfiles.title.help":
+    "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
+  "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
+  "qualityProfiles.title.offConfirm": "保持をやめる",
+  "qualityProfiles.title.offDescription":
+    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。",
+  "qualityProfiles.title.offTitle": "{{name}} のファイル保持をやめますか？",
+  "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
+  "qualityProfiles.title.saveFailed":
+    "品質プロファイルの選択を保存できませんでした。",
+  "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
+  "settings.renameFunctionQualityProfileTitle": "品質プロファイル",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} はファイルが属する追加の品質プロファイルの名前で、メインでは空になるため、メインのファイル名からはグループが消えます。追加の品質プロファイルがあるライブラリにはこのトークンが必要です。",
+  "settings.renameTokenQualityProfile":
+    "品質プロファイル（追加プロファイルのみ）",
+  "wanted.decision.heldForOtherProfile": "別の品質プロファイルのために保留中",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知 ({{count}})",
+  "notifications.empty": "まだ何もありません",
+  "notifications.emptyHint":
+    "閉じたメッセージとバックグラウンドに移したタスクがここに表示されます。",
+  "notifications.background": "バックグラウンドで実行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "すべてクリア",
+  "transcoding.title": "トランスコード",
+  "transcoding.unavailable":
+    "トランスコードは実験的機能が有効なときに使用できます。",
+  "transcoding.previewNotice":
+    "トランスコードはプレビュー版です。設定は保存されますが、まだファイルの変換や削除は行われません。",
+  "transcoding.tab.settings": "設定",
+  "transcoding.tab.profiles": "プロファイル",
+  "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer は独自の ffmpeg ビルドをダウンロードして、このマシンでトランスコードを実行できます。インストールされるのは Scryer の署名付き ffmpeg リリースだけで、それぞれ使用前に検証されます。",
+  "transcoding.managedFfmpeg.unavailable":
+    "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
+  "transcoding.managedFfmpeg.notInstalled": "未インストールです。",
+  "transcoding.managedFfmpeg.installed": "インストール済み: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "バージョン {{version}} が利用できます。",
+  "transcoding.managedFfmpeg.upToDate": "最新です。",
+  "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
+  "transcoding.managedFfmpeg.check": "アップデートを確認",
+  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
+  "transcoding.managedFfmpeg.update": "{{version}} にアップデート",
+  "transcoding.managedFfmpeg.installStarted":
+    "Scryer の ffmpeg をバックグラウンドでインストールしています。",
+  "transcoding.managedFfmpeg.updateStarted":
+    "Scryer の ffmpeg をバックグラウンドでアップデートしています。",
+  "transcoding.managedFfmpeg.phase.verifying": "リリース {{version}} を検証中…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "{{version}} を展開中…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "前回の試行は失敗しました ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer の ffmpeg の新しいリリースが公開されたらインストールします。新しいビルドの検証が終わるまで、インストール済みのビルドが使われます。",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "このマシンは小規模ホストのため、トランスコードはリモートワーカーと SSH ホストでのみ行います。",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "Scryer の ffmpeg はインストールされていません。",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer の ffmpeg のインストールまたはアップデートがすでに実行中です。",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer の ffmpeg はすでにインストールされています。変更するにはアップデートを使ってください。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Scryer の ffmpeg の新しいリリースは見つかっていません。",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "ffmpeg のリリースをダウンロードできませんでした。後でもう一度お試しください。",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "ffmpeg リリースの署名を検証できなかったため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer が ffmpeg リリースのマニフェストを読み取れないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "ダウンロードした ffmpeg アーカイブがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg アーカイブに安全でない項目が含まれているため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "アーカイブ内の ffmpeg がリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "Scryer の ffmpeg をこのマシンに保存できませんでした。",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "この Scryer ビルドは ffmpeg リリースを検証できないため、何もインストールしません。",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "このリリースのバイナリが見つかりません。Scryer の ffmpeg を再び使うには再インストールしてください。",
+  "transcoding.managedFfmpeg.reinstall": "{{version}} を再インストール",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "この Scryer の ffmpeg ビルドには glibc {{required}} 以降が必要ですが、このマシンの glibc は {{host}} のため、何もインストールされませんでした。",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.settings.addWindow": "時間帯を追加",
+  "transcoding.settings.allowedAlways": "現在トランスコードを実行できます。",
+  "transcoding.settings.allowedUntil":
+    "{{time}} まではトランスコードを実行できます。",
+  "transcoding.settings.blockedOutsideWindow":
+    "現在はトランスコードのスケジュール外です。",
+  "transcoding.settings.blockedPaused": "トランスコードは一時停止中です。",
+  "transcoding.settings.blockedUntil":
+    "{{time}} まではトランスコードのスケジュール外です。",
+  "transcoding.settings.noWindows":
+    "時間帯なし: トランスコードはいつでも実行できます。",
+  "transcoding.settings.paused": "トランスコードを一時停止",
+  "transcoding.settings.pausedHelp":
+    "オフにするまで、実行中のエンコードは一時停止し、待機中のエンコードは待ちます。",
+  "transcoding.settings.removeWindow": "時間帯を削除",
+  "transcoding.settings.saved": "トランスコード設定を保存しました。",
+  "transcoding.settings.schedule": "スケジュール",
+  "transcoding.settings.scheduleHelp":
+    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
+  "transcoding.settings.windowEnd": "終了",
+  "transcoding.settings.windowHelp":
+    "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は終日です。",
+  "transcoding.settings.windowStart": "開始",
+  "transcoding.profile.audio": "音声",
+  "transcoding.profile.audioCopied": "音声はそのままコピーされます。",
+  "transcoding.profile.deleteHelp":
+    "トランスコードプロファイルを削除します。元に戻すことはできません。",
+  "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
+  "transcoding.profile.edit": "編集",
+  "transcoding.profile.empty": "トランスコードプロファイルはまだありません。",
+  "transcoding.profile.intro":
+    "トランスコードプロファイルはファイルの変換方法を決めます。使うには品質プロファイルで選択します。",
+  "transcoding.profile.mkvNote":
+    "エンコードは MKV ファイルとして書き出されます。",
+  "transcoding.profile.new": "新しいプロファイル",
+  "transcoding.profile.notWholeNumber": "{{field}} は整数で入力してください。",
+  "transcoding.profile.saved": "トランスコードプロファイルを保存しました。",
+  "transcoding.profile.video": "映像",
+  "transcoding.profile.videoCopied": "映像はそのままコピーされます。",
+  "transcoding.qualityProfile.help":
+    "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
+  "transcoding.qualityProfile.noProfiles":
+    "トランスコードプロファイルはまだありません。「自動化」の「トランスコード」で作成してください。",
+  "transcoding.qualityProfile.noTranscode": "トランスコードしない",
+  "transcoding.qualityProfile.original": "元のファイル",
+  "transcoding.original.placeholder": "残すか削除するかを選択",
+  "transcoding.qualityProfile.profile": "トランスコードプロファイル",
+  "transcoding.qualityProfile.saved": "トランスコードの選択を保存しました。",
+  "transcoding.original.KEEP": "元のファイルを残す",
+  "transcoding.original.DELETE": "元のファイルを削除",
+  "transcoding.originalHelp.KEEP":
+    "エンコードがライブラリに入った後も元のファイルは残ります。",
+  "transcoding.originalHelp.DELETE":
+    "エンコードが検証されてライブラリに入ると、元のファイルは削除されます。ごみ箱が有効な場合はごみ箱に移動します。",
+  "transcoding.mediaInfo.sectionSource": "エンコード元",
+  "transcoding.mediaInfo.kind": "作成元",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer のトランスコード",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 外で作成したエンコード",
+  "transcoding.mediaInfo.sourceFile": "元のファイル",
+  "transcoding.mediaInfo.quality": "品質",
+  "transcoding.record.button": "トランスコード情報",
+  "transcoding.record.title": "トランスコード情報",
+  "transcoding.record.description": "Scryer がこのファイルの作成に使ったもの。",
+  "transcoding.record.none":
+    "このファイルにはトランスコードの記録が保存されていません。",
+  "transcoding.record.sectionProfile": "プロファイル設定",
+  "transcoding.record.sectionChoices": "自動の選択",
+  "transcoding.record.sectionInput": "エンコーダーへの入力",
+  "transcoding.record.sectionTool": "トランスコーダー",
+  "transcoding.record.profile": "プロファイル",
+  "transcoding.record.runsOn": "実行場所",
+  "transcoding.record.revision": "リビジョン",
+  "transcoding.record.videoEncoder": "映像エンコーダー",
+  "transcoding.record.rate": "レート制御",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} kbps",
+  "transcoding.record.preset": "速度プリセット",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}（プロファイルで指定）",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}（労力に対するエンコーダーの既定値）",
+  "transcoding.record.hdr.SDR": "HDR ではない",
+  "transcoding.record.hdr.KEPT": "HDR を維持",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR を維持（マスタリングメタデータなし）",
+  "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
+  "transcoding.record.sourceBitDepth": "ソースのビット深度",
+  "transcoding.record.bits": "{{count}} ビット",
+  "transcoding.record.bits.one": "{{count}} ビット",
+  "transcoding.record.notices": "引き継がれないもの",
+  "transcoding.record.contentType": "コンテンツの種類",
+  "transcoding.record.contentType.ANIME": "アニメ",
+  "transcoding.record.contentType.ANIMATION": "アニメーション",
+  "transcoding.record.contentType.ACTION": "アクション",
+  "transcoding.record.contentType.STANDARD": "標準",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "アニメのカテゴリにある",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "アニメカタログの ID がある",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "アニメのタグ付き",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "ジャンル: アニメ",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "ジャンル: アニメーション",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "ジャンル: アクション",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "ほかの種類を示すものはない",
+  "transcoding.record.tuning": "コンテンツの種類向けの設定",
+  "transcoding.record.tuningChange":
+    "{{setting}} を {{after}} に設定 (テーブル {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "なし: エキスパートプロファイルの設定をそのまま使います",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "なし: このエンコーダーではコンテンツの種類による設定はありません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "コンテンツの種類を検出しました。この種類では設定を変更しません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "なし: このプロファイルはコンテンツの種類で設定を選びません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "なし: 映像はそのままコピーされます",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "なし: タイトルのコンテンツの種類が不明です",
+  "transcoding.record.tuningSkipped": "{{setting}} は省略: {{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "実行先の ffmpeg が Scryer のビルドではありません",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "実行先がこの設定を読みません",
+  "transcoding.record.tuningSetting.x265Tune": "x265 の tune",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 の variance boost 強度",
+  "transcoding.record.argumentsCutByWorker":
+    "ワーカーはレポートの上限に収めるため、このコマンドを短くしました。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer は完全なコマンドを実行しました。この記録は上限に収めるため短くして保存しています。",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer が実行したとおり",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "ワーカーは実行した引数をまだ報告していません",
+  "transcoding.record.notReportedYet": "未報告",
+  "transcoding.record.origin.NOT_REPORTED":
+    "ワーカーはこの実行の引数を報告しませんでした",
+  "transcoding.record.notReported": "報告なし",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "ワーカーが実行したとおり",
+  "transcoding.record.commandLine": "コマンドライン",
+  "transcoding.record.noArguments": "引数はまだ記録されていません。",
+  "transcoding.record.refused":
+    "Scryer は引数を組み立てられませんでした（{{code}}）。",
+  "transcoding.record.executor": "実行場所",
+  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer の ffmpeg",
+  "transcoding.record.executor.SSH_HOST": "SSH ホスト",
+  "transcoding.record.executor.REMOTE_WORKER": "リモートワーカー",
+  "transcoding.record.encoderLibrary": "エンコーダーライブラリ",
+  "transcoding.record.ffmpegVersion": "ffmpeg のバージョン",
+  "transcoding.record.ffmpegRelease": "ffmpeg のリリース",
+  "transcoding.record.distribution": "ffmpeg のビルド",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg（Scryer が管理）",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "scryer-ffmpeg のリリース",
+  "transcoding.record.forkLevel": "フォークレベル",
+  "transcoding.field.audioAction": "音声トラック",
+  "transcoding.field.bitDepth": "ビット深度",
+  "transcoding.field.bitratePerChannel": "チャンネルあたりのビットレート",
+  "transcoding.field.channels": "チャンネル",
+  "transcoding.field.effort": "処理負荷",
+  "transcoding.field.encoder": "エンコーダー",
+  "transcoding.field.ffmpegAudio": "ffmpeg の音声設定",
+  "transcoding.field.ffmpegVideo": "ffmpeg の映像設定",
+  "transcoding.field.format": "形式",
+  "transcoding.field.hardware": "ハードウェア",
+  "transcoding.field.byContent":
+    "コンテンツの種類に応じてエンコーダー設定を選ぶ",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "言語",
+  "transcoding.field.level": "レベル",
+  "transcoding.field.lossless": "ロスレス音声",
+  "transcoding.field.quality": "品質",
+  "transcoding.field.qualityScale": "品質（1～10）",
+  "transcoding.field.rav1e": "rav1e の設定",
+  "transcoding.field.resolution": "解像度",
+  "transcoding.help.effort":
+    "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
+  "transcoding.help.byContent":
+    "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
+  "transcoding.help.expertBlank":
+    "空欄にするとエンコーダーの既定値を使います。",
+  "transcoding.help.qualityScale":
+    "10 が最高品質で、ファイルも最大になります。",
+  "transcoding.help.resolution":
+    "「元と同じ」を選ぶと元のフレームサイズを保ちます。",
+  "transcoding.help.simpleVideo":
+    "「シンプル」では HDR は自動で処理され、ビット深度・処理負荷・ハードウェアは Scryer が選びます。",
+  "transcoding.encoder.REMOTE_WORKER": "リモートワーカー",
+  "transcoding.encoder.IN_SCRYER": "Scryer 内",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "別のマシンで動かすワーカーが ffmpeg でエンコードし、ハードウェアエンコーダーがあれば使います。",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer が自身の動作するマシンで AV1 をエンコードします。",
+  "transcoding.level.SIMPLE": "シンプル",
+  "transcoding.level.INTERMEDIATE": "中級",
+  "transcoding.level.EXPERT": "エキスパート",
+  "transcoding.levelHelp.SIMPLE":
+    "品質のプリセットを選ぶと、残りは Scryer が決めます。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "品質を 1～10 で設定し、HDR・ビット深度・処理負荷・ハードウェアを選びます。",
+  "transcoding.levelHelp.EXPERT":
+    "中級のすべてに加え、エンコーダー固有の設定も使えます。",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.resolution.SAME_AS_SOURCE": "元と同じ",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "高品質",
+  "transcoding.qualityPreset.BALANCED": "バランス",
+  "transcoding.qualityPreset.SMALL_FILE": "小さいファイル",
+  "transcoding.hdr.AUTOMATIC": "自動",
+  "transcoding.hdr.TO_SDR": "SDR に変換",
+  "transcoding.hdr.KEEP": "HDR を維持",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "HDR を維持し、Dolby Vision を除去",
+  "transcoding.bitDepth.TEN": "10 ビット",
+  "transcoding.bitDepth.EIGHT": "8 ビット",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "元と同じ",
+  "transcoding.effort.SLOW": "遅い（小さいファイル）",
+  "transcoding.effort.NORMAL": "標準",
+  "transcoding.effort.FAST": "速い（大きいファイル）",
+  "transcoding.hardware.PREFER_GPU": "GPU を優先",
+  "transcoding.hardware.GPU_ONLY": "GPU のみ",
+  "transcoding.hardware.CPU_ONLY": "CPU のみ",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "すべてのトラックを変換",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "ステレオトラックを追加",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "ステレオ",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "元と同じ",
+  "transcoding.audioChannels.SURROUND_51": "5.1 サラウンド",
+  "transcoding.lossless.KEEP": "ロスレストラックを維持",
+  "transcoding.lossless.CONVERT": "ロスレストラックを変換",
+  "transcoding.audioLanguages.ALL": "すべての言語",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER": "オリジナルと優先言語",
+  "transcoding.rav1eTune.PSNR": "PSNR",
+  "transcoding.rav1eTune.PSYCHOVISUAL": "心理視覚",
+  "transcoding.expert.encoder": "エンコーダー",
+  "transcoding.expert.crf": "CRF（固定品質）",
+  "transcoding.expert.preset": "プリセット",
+  "transcoding.expert.filmGrain": "フィルムグレイン",
+  "transcoding.expert.tune": "チューニング",
+  "transcoding.expert.keyframeInterval": "キーフレーム間隔",
+  "transcoding.expert.pixelFormat": "ピクセル形式",
+  "transcoding.expert.toneMap": "トーンマッピング",
+  "transcoding.expert.scaler": "スケーラー",
+  "transcoding.expert.encoderParams": "エンコーダーパラメーター",
+  "transcoding.expert.extraArgs": "追加の ffmpeg 引数",
+  "transcoding.expert.maxBitrateKbps": "最大ビットレート（kbps）",
+  "transcoding.expert.bufferKbits": "レートバッファー（kbit）",
+  "transcoding.expert.deinterlace": "インターレース解除",
+  "transcoding.expert.bitrateKbps": "ビットレート（kbps）",
+  "transcoding.expert.vbr": "VBR モード",
+  "transcoding.expert.frameDuration": "フレーム長",
+  "transcoding.expert.application": "アプリケーション",
+  "transcoding.expert.downmix": "ダウンミックス",
+  "transcoding.expert.loudness": "ラウドネス",
+  "transcoding.expert.trackRule": "トラックルール",
+  "transcoding.expert.speed": "速度",
+  "transcoding.expert.quantizer": "量子化値",
+  "transcoding.expert.tiles": "タイル",
+  "transcoding.expert.minKeyframeInterval": "最小キーフレーム間隔",
+  "transcoding.expert.maxKeyframeInterval": "最大キーフレーム間隔",
+  "transcoding.expert.lowLatency": "低遅延",
+  "transcoding.expert.encoderDefault": "エンコーダーの既定値",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "その音声ビットレートは選べません。",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "これらのエキスパート設定はもう一方のエンコーダー用です。",
+  "transcoding.refusal.expertValueInvalid": "{{field}} の値は使用できません。",
+  "transcoding.refusal.formatNotOffered":
+    "その形式はこのエンコーダーでは選べません。",
+  "transcoding.refusal.hardwareNotOffered":
+    "そのハードウェアの選択はこのエンコーダーでは選べません。",
+  "transcoding.refusal.nameRequired": "名前を入力してください。",
+  "transcoding.refusal.nameTooLong": "名前が長すぎます。",
+  "transcoding.refusal.nothingToConvert":
+    "映像か音声をオンにしてください。プロファイルは何かを変換する必要があります。",
+  "transcoding.refusal.profileInUse":
+    "品質プロファイルがこのトランスコードプロファイルを使用しています。先にその選択を解除してください。",
+  "transcoding.refusal.profileNameTaken":
+    "この名前のトランスコードプロファイルは既にあります。",
+  "transcoding.refusal.profileNotFound":
+    "このトランスコードプロファイルはもう存在しません。",
+  "transcoding.refusal.qualityOutOfRange": "品質は 1～10 で指定してください。",
+  "transcoding.refusal.qualityProfileNotFound":
+    "この品質プロファイルはもう存在しません。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "トランスコードプロファイルを選ぶ前に、この品質プロファイルを保存してください。",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "レートバッファーには最大ビットレートが必要です。",
+  "transcoding.refusal.rateCapNotHonoured":
+    "このエンコーダーではこの最大ビットレートを守れません。x265、libaom-av1、NVENC はバッファーありで、SVT-AV1 はバッファーなしの場合のみ守れます。",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "このマシンはトランスコードするには小さすぎます。別のマシンで動作するエンコーダーを選択してください。",
+  "transcoding.refusal.originalNotChosen":
+    "元のファイルを残すか削除するかを選択してください。",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} はこのレベルでは使用できません。",
+  "transcoding.refusal.settingRequired": "{{field}} は必須です。",
+  "transcoding.refusal.tooManyWindows":
+    "スケジュールに設定できる時間帯は最大 {{max}} 個です。",
+  "transcoding.refusal.unnamedSetting": "ある設定",
+  "transcoding.refusal.windowTimeInvalid":
+    "時間帯 {{window}} の開始または終了時刻が正しくありません。",
+  "transcoding.refusal.windowWithoutDays":
+    "時間帯 {{window}} に曜日が選ばれていません。",
+  "transcoding.refusal.workerAlreadyRevoked":
+    "このワーカーは既に失効しています。",
+  "transcoding.refusal.workerLimitReached":
+    "登録できるワーカーは最大 {{max}} 台です。",
+  "transcoding.refusal.workerNameTaken": "この名前のワーカーは既にあります。",
+  "transcoding.refusal.workerNotFound": "このワーカーはもう存在しません。",
+  "transcoding.health.scratchNotWritable":
+    "作業フォルダーが書き込みテストに失敗しました。",
+  "transcoding.health.scratchBelowFloor":
+    "作業フォルダーの空き容量がワーカーに必要な量を下回っています。",
+  "transcoding.health.ffmpegMissing": "ffmpeg が見つかりません。",
+  "transcoding.health.noUsableEncoder":
+    "ワーカーの ffmpeg には Scryer が使えるエンコーダーがありません。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "ワーカーはハードウェアのみを使う設定ですが、どのハードウェアエンコーダーもテストに合格しませんでした。",
+  "transcoding.health.clockSkew":
+    "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
+  "transcoding.health.sourceGuardUnavailable":
+    "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
+  "transcoding.health.ffmpegTooOld":
+    "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ワーカーの ffmpeg はバージョン番号を報告していません。Scryer には ffmpeg {{minimum}} 以降が必要なため、ジョブは割り当てられません。",
+  "transcoding.workers.title": "ワーカー",
+  "transcoding.workers.help":
+    "ワーカーは Scryer のために ffmpeg でエンコードを行うマシンです。ここで登録してから、トークンを渡してください。",
+  "transcoding.workers.empty": "登録されたワーカーはありません。",
+  "transcoding.workers.register": "ワーカーを登録",
+  "transcoding.workers.registerHelp":
+    "ワーカーに名前を付けてください。その後、接続用のトークンが一度だけ表示されます。",
+  "transcoding.workers.tokenTitle": "{{name}} のトークン",
+  "transcoding.workers.tokenHelp":
+    "このトークンをワーカーに渡して接続してください。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
+  "transcoding.workers.enrolmentHelp":
+    "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
+  "transcoding.workers.linkNotListening":
+    "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+  "transcoding.workers.connected": "接続中",
+  "transcoding.workers.disconnected": "未接続",
+  "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
+  "transcoding.workers.lastSeen": "最終確認: {{time}}",
+  "transcoding.workers.busy": "エンコード中",
+  "transcoding.workers.idle": "待機中",
+  "transcoding.workers.takesNoJobs": "ジョブは割り当てられません",
+  "transcoding.workers.rename": "名前を変更",
+  "transcoding.workers.revoke": "失効",
+  "transcoding.workers.revokeTitle": "{{name}} を失効させますか？",
+  "transcoding.workers.revokeHelp":
+    "ワーカーは接続できなくなります。削除するまでこの一覧に残ります。",
+  "transcoding.workers.removeTitle": "{{name}} を削除しますか？",
+  "transcoding.workers.removeHelp":
+    "ワーカーはこの一覧から消え、接続できなくなります。",
+  "transcoding.workers.runtime": "実行形態",
+  "transcoding.workers.runtime.CONTAINER": "コンテナー",
+  "transcoding.workers.runtime.NATIVE": "ネイティブ",
+  "transcoding.workers.runtime.UNKNOWN": "不明",
+  "transcoding.workers.status.REVOKED": "失効済み",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "接続待ち",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "トークン期限切れ",
+  "transcoding.workers.status.NEVER_CONNECTED": "接続済み、まだ応答なし",
+  "transcoding.workers.status.SEEN": "応答あり",
+  "transcoding.workers.system": "システム",
+  "transcoding.workers.cpu": "CPU",
+  "transcoding.workers.cpuWithThreads": "{{model}}（{{threads}} スレッド）",
+  "transcoding.workers.memory": "メモリ",
+  "transcoding.workers.scratch": "作業領域",
+  "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegFound": "検出済み",
+  "transcoding.workers.ffmpegNotFound": "見つかりません",
+  "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
+  "transcoding.workers.ffmpegSource.BUNDLED": "ワーカーに同梱",
+  "transcoding.workers.ffmpegSource.OPERATOR": "ワーカーの設定で指定",
+  "transcoding.workers.ffmpegSource.PATH": "システムパスで検出",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin ビルド",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
+  "transcoding.workers.encoders": "エンコーダー",
+  "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
+  "transcoding.workers.standing.current": "最新",
+  "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
+  "transcoding.workers.standing.behindUnknown": "アップデートあり",
+  "transcoding.workers.standing.refused":
+    "古すぎて接続できません。更新してください",
+  "transcoding.workers.standing.tooNew":
+    "この Scryer には新しすぎます。Scryer を更新してください",
+  "transcoding.workers.standing.latestUnknown": "最新バージョン不明",
+  "transcoding.refusal.tooManyParkedJobs":
+    "ジョブは割り当てられません: このワーカーは保留ジョブを多く抱えすぎています。解放すると再びジョブを受け取れます。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "ジョブは割り当てられません: このワーカーは別々のジョブでパスを続けて何度も失敗しました。次のチェックイン後に再びジョブを受け取れます。",
+  "transcoding.refusal.subtitleUnsupported":
+    "このファイルには、トランスコードで引き継げない字幕トラックがあります: TTML、テレテキスト、または Scryer が認識できない形式です。",
+  "transcoding.notice.losesHdr10Plus":
+    "エンコードではソースの HDR10+ 動的メタデータが失われ、HDR10 のみが残ります。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "エンコードではソース映像に埋め込まれたクローズドキャプション ({{standards}}) が失われます。",
+  "transcoding.notice.coverNotCarried":
+    "ソースのカバー画像は出力に引き継がれません。",
+  "transcoding.notice.interlacedSource":
+    "ソース映像はインターレース ({{fieldOrder}}) です。エンコードではインターレース解除を行いません。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR ソースは色情報の一部 ({{missing}}) を省いています。エンコードではソースが示す内容のみを書き込みます。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "このソースでは、エンコーダー {{encoder}} に HDR のマスタリング情報や輝度レベル情報が渡されません。",
+  "transcoding.refusal.parkedJobNotFound":
+    "ワーカーはこの保留ジョブをもう保持していません。",
+  "transcoding.workers.parkedBadge": "保留ジョブ: {{count}}",
+  "transcoding.workers.parkedJobs": "保留ジョブ",
+  "transcoding.workers.parkedTitle": "{{name}} の保留ジョブ",
+  "transcoding.workers.parkedHelp":
+    "ワーカーは同じ失敗を繰り返したため、これらのジョブを保留にしました。ジョブを解放すると、再び処理できるようになります。",
+  "transcoding.workers.parkedEmpty": "このワーカーに保留ジョブはありません。",
+  "transcoding.workers.parkedJob": "ジョブ",
+  "transcoding.workers.parkedJobGone": "存在しなくなったジョブ",
+  "transcoding.workers.parkedRun": "実行",
+  "transcoding.workers.parkedReason": "理由",
+  "transcoding.workers.parkedStrikes": "連続失敗回数",
+  "transcoding.workers.parkedAt": "保留日時",
+  "transcoding.workers.parkedRelease": "解放",
+  "transcoding.workers.parkedReleaseTitle": "このジョブを解放しますか？",
+  "transcoding.workers.parkedReleaseHelp":
+    "このジョブは {{name}} の保留数に数えられなくなり、ワーカーは再び処理できます。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "ワーカーがこのジョブで繰り返しパニックしました。",
+  "transcoding.workers.parkedReason.crashLoop":
+    "ワーカーがこのジョブで繰り返しクラッシュしました。",
+  "transcoding.workers.parkedReason.unknown":
+    "この Scryer が認識しない理由です。",
+  "transcoding.workers.capabilities": "機能",
+  "transcoding.capabilities.title": "{{name}} の機能",
+  "transcoding.capabilities.help":
+    "このワーカーの ffmpeg とハードウェアが前回のチェックインで報告した内容です。",
+  "transcoding.capabilities.none": "このワーカーはまだ機能を報告していません。",
+  "transcoding.capabilities.unavailable":
+    "ワーカーは次の ffmpeg 一覧を読み取れませんでした: {{listings}}",
+  "transcoding.capabilities.build": "ffmpeg ビルド",
+  "transcoding.capabilities.licence": "ライセンス",
+  "transcoding.capabilities.compiler": "コンパイラー",
+  "transcoding.capabilities.libraries": "ライブラリ",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "ビルド時 {{built}}、実行時 {{linked}}",
+  "transcoding.capabilities.configuration": "configure フラグ ({{count}})",
+  "transcoding.capabilities.videoEncoders": "ビデオエンコーダー",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "この ffmpeg には Scryer が使うビデオエンコーダーがありません。",
+  "transcoding.capabilities.hardware": "ハードウェア",
+  "transcoding.capabilities.software": "ソフトウェア",
+  "transcoding.capabilities.bitDepths": "ビット深度",
+  "transcoding.capabilities.pixelFormats": "ピクセルフォーマット",
+  "transcoding.capabilities.profiles": "プロファイル",
+  "transcoding.capabilities.hardwareDevices": "デバイスの種類",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "GPU が見つかりません。",
+  "transcoding.capabilities.driver": "ドライバー",
+  "transcoding.capabilities.families": "ファミリー",
+  "transcoding.capabilities.encodersPassed": "合格したエンコーダー",
+  "transcoding.capabilities.decodersPassed": "合格したデコーダー",
+  "transcoding.capabilities.probes": "ハードウェアテスト",
+  "transcoding.capabilities.probesEmpty":
+    "ハードウェアテストは実行されていません。",
+  "transcoding.capabilities.probePassed": "合格",
+  "transcoding.capabilities.probeFailed": "失敗",
+  "transcoding.capabilities.probeKind.ENCODE": "エンコード",
+  "transcoding.capabilities.probeKind.DECODE": "デコード",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "デバイスが見つかりません",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg を起動できませんでした",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg がエラーで終了しました",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "タイムアウト",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT":
+    "ffmpeg が何も出力しませんでした",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "不明な理由",
+  "transcoding.capabilities.hwaccels": "ハードウェアデコード方式",
+  "transcoding.capabilities.listings": "ffmpeg の一覧",
+  "transcoding.capabilities.decoders": "デコーダー ({{count}})",
+  "transcoding.capabilities.encoders": "エンコーダー ({{count}})",
+  "transcoding.capabilities.demuxers": "デマルチプレクサー ({{count}})",
+  "transcoding.capabilities.muxers": "マルチプレクサー ({{count}})",
+  "transcoding.capabilities.filters": "フィルター ({{count}})",
+  "transcoding.capabilities.bitstreamFilters":
+    "ビットストリームフィルター ({{count}})",
+  "transcoding.capabilities.inputProtocols": "入力プロトコル ({{count}})",
+  "transcoding.capabilities.outputProtocols": "出力プロトコル ({{count}})",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 以降",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 以降",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 以降",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 以降",
+  "transcoding.capabilities.licence.NONFREE": "非フリー: 再配布できません",
+  "transcoding.capabilities.listing.DECODERS": "デコーダー",
+  "transcoding.capabilities.listing.ENCODERS": "エンコーダー",
+  "transcoding.capabilities.listing.ENCODER_HELP": "エンコーダーの詳細",
+  "transcoding.capabilities.listing.HWACCELS": "ハードウェアデコード方式",
+  "transcoding.capabilities.listing.DEMUXERS": "デマルチプレクサー",
+  "transcoding.capabilities.listing.MUXERS": "マルチプレクサー",
+  "transcoding.capabilities.listing.FILTERS": "フィルター",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS":
+    "ビットストリームフィルター",
+  "transcoding.capabilities.listing.PROTOCOLS": "プロトコル",
+  "transcoding.capabilities.listing.BUILD_CONF": "ビルド構成",
+  "transcoding.capabilities.listing.UNKNOWN": "不明な一覧",
+  "transcoding.capabilities.vendor.virtio": "仮想 GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "このプロキシは SSH トランスコードホストへの接続に使われています。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "このプロキシは有効な SSH トランスコードホストへの接続に使われています。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先に別のプロキシを選ぶか、ホストを削除してください。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "有効な SSH トランスコードホスト {{name}} はこのプロキシ経由で接続されています。先にホストを無効にするか、別のプロキシを選んでください。",
+  "transcoding.refusal.mappingTooMany":
+    "ワーカーまたは SSH ホストのストレージマッピングは最大 {{max}} 件です。",
+  "transcoding.refusal.mappingPathRequired":
+    "マッピング {{row}}、{{side}}: パスを入力してください。",
+  "transcoding.refusal.mappingPathTooLong":
+    "マッピング {{row}}、{{side}}: パスが {{max}} 文字を超えています。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "マッピング {{row}}、{{side}}: ドライブまたは共有のルートから始まる完全なパスを入力してください。",
+  "transcoding.refusal.mappingPathInvalid":
+    "マッピング {{row}}、{{side}}: このパスはマッピングできません。",
+  "transcoding.refusal.mappingDuplicate":
+    "マッピング {{row}} は、別のマッピングがすでに対応付けている Scryer のパスを対応付けています。",
+  "transcoding.refusal.sshHostNameTaken":
+    "この名前の SSH ホストはすでに存在します。",
+  "transcoding.refusal.sshHostNotFound": "この SSH ホストはもう存在しません。",
+  "transcoding.refusal.sshHostLimitReached":
+    "追加できる SSH ホストは最大 {{max}} 件です。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "このホストへの接続に使う SSH トンネルプロキシを選んでください。",
+  "transcoding.refusal.sshHostProxyNotFound":
+    "そのプロキシはもう存在しません。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH ホストには SSH トンネルプロキシ経由で接続します。プロキシを選んでください。",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "このホストを有効にする前に、プロキシを有効にしてください。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "エンコード出力用のホスト上のフォルダーを入力してください。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "作業フォルダーはホスト上の完全なパスで、{{max}} 文字以内にしてください。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "このホストのプロキシに、Scryer が接続に必要な設定がありません。プロキシを確認してください。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "ホストの SSH 鍵が、プロキシに固定された鍵と一致しません。",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer はホストに接続できませんでした。",
+  "transcoding.refusal.sshHostAuthFailed":
+    "ホストはプロキシのユーザーと鍵を受け付けませんでした。",
+  "transcoding.refusal.sshHostExecRefused":
+    "ホストがコマンドの実行を拒否しました。",
+  "transcoding.refusal.sshHostForwardRefused":
+    "ホストがポートの転送を拒否しました。",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "ポートの転送が時間内に開きませんでした。",
+  "transcoding.refusal.sshHostChannelClosed":
+    "コマンドが終わる前にホストが閉じました。",
+  "transcoding.refusal.sshHostConnectionLost": "ホストとの接続が切れました。",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "設定されたパスに ffmpeg が見つかりません。",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "ffmpeg のパスは存在しますが、実行できません。",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg は終了ステータス {{status}} で終了しました。",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg はシグナル {{signal}} で停止しました。",
+  "transcoding.refusal.sshHostFfmpegNoVersion":
+    "ffmpeg がバージョンを報告しませんでした。",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "テストコマンドの出力が {{max}} バイトを超えました。",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "テストが {{seconds}} 秒以内に終わりませんでした。",
+  "transcoding.refusal.sshHostScratchDirMissing":
+    "ホストに作業フォルダーがありません。",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer はホストの作業フォルダーに書き込めません。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "作業フォルダーに % や制御文字を含めることはできません。",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer はホストの作業フォルダーにファイルを作成できることを確認できませんでした。",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "ホストの ffmpeg はトランスコードには古すぎるか、リリースを読み取れません。",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "ホストのログインシェルがテストコマンドを正しく実行できませんでした。起動ファイルが何も出力しない POSIX シェルである必要があります。",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "SSH トランスコードは Linux などの POSIX ホストのみに対応しています。Windows ホストにはまだ対応していません。",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "ホストの ffmpeg が返した出力を Scryer が書き込めなかったため、実行を停止しました。",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "ホスト上のジョブの実行フォルダーを開けませんでした。",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "実行の ffmpeg をホストの作業フォルダーに記録できなかったため、実行は開始前に停止しました。",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "ホスト上のコマンドが時間内に終わりませんでした。",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "ホスト上のコマンドが Scryer の読めない応答を返しました。",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "以前の実行が記録した ID でまだプロセスが動いていますが、その実行の ffmpeg であることを Scryer は確認できません。そのままにしてあり、終了するまでこのホストで実行は始まりません。",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "以前の実行の ffmpeg がホスト上でまだ動いており、停止の指示に従いませんでした。",
+  "transcoding.refusal.sshHostScratchLow":
+    "ホストの作業フォルダーの空き容量が実行に必要な量より少なくなっています。空きができるまでジョブは待機します。",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "実行中にホストの作業フォルダーの空き容量が不足したため、実行を停止しました。",
+  "transcoding.refusal.sshHostRunStalled":
+    "ホストの ffmpeg が長時間進まなかったため、実行を停止しました。",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "ホストが SSH 接続経由でソースを読み取れませんでした。",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "ホスト上のマッピングされたソースが Scryer の持つファイルと異なるため、ソースを SSH 接続経由で読み取りました。",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "ホスト上のマッピングされたソースを読み取れなかったため、ソースを SSH 接続経由で読み取りました。",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "この結果は準備状況の確認が導入される前に保存されたものです。ホストを再度テストしてください。",
+  "transcoding.mappings.open": "ストレージマッピング",
+  "transcoding.mappings.title": "{{name}} のストレージマッピング",
+  "transcoding.mappings.help":
+    "このマシンに Scryer のメディアストレージがマウントされている場合、Scryer から見た各フォルダーを、このマシンから見た同じフォルダーに対応付けます。エンコードは接続経由で受け取る代わりに、そこからファイルを読み込みます。",
+  "transcoding.mappings.checkHelp":
+    "マッピングしたファイルを使う前に、マシンは Scryer と同じファイルであることを確認します。異なる場合や読み込めない場合は、ファイルが接続経由で送られます。",
+  "transcoding.mappings.empty":
+    "ストレージマッピングはありません。ファイルは接続経由で送られます。",
+  "transcoding.mappings.add": "マッピングを追加",
+  "transcoding.mappings.removeRow": "マッピング {{row}} を削除",
+  "transcoding.mappings.scryerPath": "Scryer でのパス",
+  "transcoding.mappings.hostPath": "このマシンでのパス",
+  "transcoding.mappings.path": "パス",
+  "transcoding.threads.open": "CPU スレッド",
+  "transcoding.threads.openCount": "CPU スレッド: {{count}}",
+  "transcoding.threads.title": "{{name}} の CPU スレッド",
+  "transcoding.threads.help":
+    "このマシンがエンコードのデコード、フィルター、ソフトウェアエンコードに割り当てる CPU スレッド数です。SVT-AV1 は並列度をスレッド数ではなくレベルで設定するため、SVT-AV1 では目安の数になります。",
+  "transcoding.threads.olderWorker":
+    "この設定を読めない古いワーカーは、この設定なしでエンコードします。",
+  "transcoding.threads.automatic":
+    "自動: エンコードの各部分がこのマシンに合わせて選びます",
+  "transcoding.threads.count": "スレッド数を指定",
+  "transcoding.threads.countLabel": "スレッド",
+  "transcoding.refusal.threadsOutOfBounds":
+    "スレッド数は 1 から {{max}} の範囲で入力してください。",
+  "transcoding.refusal.threadsCountMismatch":
+    "自動を選ぶか、スレッド数を整数で入力してください。",
+  "transcoding.sshHosts.title": "SSH ホスト",
+  "transcoding.sshHosts.help":
+    "Scryer が SSH トンネルプロキシ経由で接続し、ffmpeg を実行するマシンです。各ホストはワーカーと同じく一度に 1 件のエンコードを実行します。",
+  "transcoding.sshHosts.add": "SSH ホストを追加",
+  "transcoding.sshHosts.edit": "SSH ホストを編集",
+  "transcoding.sshHosts.empty": "SSH ホストは追加されていません。",
+  "transcoding.sshHosts.noProxies":
+    "SSH ホストには SSH トンネルプロキシ経由で接続しますが、まだ設定されていません。",
+  "transcoding.sshHosts.openProxies": "プロキシを設定",
+  "transcoding.sshHosts.enabledFor": "{{name}} を有効化",
+  "transcoding.sshHosts.through": "{{proxy}} 経由",
+  "transcoding.sshHosts.proxyMissing": "存在しなくなったプロキシ",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "このホストが使っていたプロキシはもう存在しません。ホストを編集して別のプロキシを選んでください。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "このホストのプロキシが無効なため、ホストは使われません。",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer はプロキシ自身のユーザー、鍵、固定されたホスト鍵で接続します。",
+  "transcoding.sshHosts.proxy": "SSH トンネルプロキシ",
+  "transcoding.sshHosts.proxyPlaceholder": "プロキシを選択",
+  "transcoding.sshHosts.proxyOffOption": "{{name}}（無効）",
+  "transcoding.sshHosts.proxyHelp": "SSH トンネルプロキシだけが表示されます。",
+  "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+  "transcoding.sshHosts.scratchDir": "作業フォルダー",
+  "transcoding.sshHosts.scratchDirHelp":
+    "エンコードが出力を書き込むホスト上のフォルダー。",
+  "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
+  "transcoding.sshHosts.removeHelp":
+    "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
+  "transcoding.sshHosts.test": "テスト",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "このホストの ffmpeg が前回のテストで報告した内容です（ビルド、一覧、エンコーダーのオプション）。SSH ホストではハードウェアを調べません。",
+  "transcoding.sshHosts.neverTested": "まだテストしていません。",
+  "transcoding.sshHosts.forwardUnavailable":
+    "ループバックアドレス ({{address}}) で転送を開けないため、ソースがこのホストにマッピングされているジョブだけを実行します。{{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "SSH サーバーが転送を拒否しました。AllowTcpForwarding がこのユーザーのリモート転送を許可しているか確認してください。",
+  "transcoding.sshHosts.lastTestPassed":
+    "前回のテストは合格 {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "前回のテストは失敗 {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "作業フォルダーを確認できませんでした。",
+  "transcoding.sshHosts.readiness.title": "準備状況の確認",
+  "transcoding.sshHosts.readiness.notChecked": "未確認",
+  "transcoding.sshHosts.readiness.connection": "接続",
+  "transcoding.sshHosts.readiness.connected": "接続済み",
+  "transcoding.sshHosts.readiness.notConnected": "未接続",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "見つかりません",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "一覧にある動画エンコーダー: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "一覧に動画エンコーダーがありません。",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "読み取れなかった一覧: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace": "作業フォルダーの空き容量",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "空き {{free}}、下限 {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "空き {{free}}、下限 {{floor}} を下回っています",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "読み取れませんでした",
 };
 
 export default ja;

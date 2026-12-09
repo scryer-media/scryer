@@ -14,6 +14,7 @@ import {
 import {
   createReactiveRefreshEngine,
   type DomainEvent,
+  normalizeDomainEvent,
 } from "../reactive/domain-event-feed.ts";
 
 test("committed deletions name the removed titles, ignoring replay and other facets", () => {
@@ -30,16 +31,23 @@ test("committed deletions name the removed titles, ignoring replay and other fac
       },
     }),
   );
-  const event: DomainEvent = {
+  // As `domainEventFeed` delivers it: enum values for the type, facet and
+  // stream kind, and the snake_case name only inside the payload.
+  const event: DomainEvent = normalizeDomainEvent({
     sequence: 1,
     eventId: "deleted",
-    eventType: "title_deleted",
+    occurredAt: "2031-01-01T00:00:00Z",
+    actorKind: "USER",
+    actorUserId: "user-1",
+    actorDisplayName: "Fixture User",
     titleId: "removed",
-    facet: "series",
-    streamKind: "title",
+    facet: "SERIES",
+    eventType: "TITLE_DELETED",
+    streamKind: "TITLE",
     streamId: "removed",
-  };
-  engine.handleEvent({ ...event, sequence: 1, facet: "movie" });
+    payloadJson: { type: "title_deleted", data: {} },
+  });
+  engine.handleEvent({ ...event, sequence: 1, facet: "MOVIE" });
   engine.flush();
   assert.deepEqual(removed, []);
 

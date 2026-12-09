@@ -253,7 +253,7 @@ fn matches_download_history_client_ids(
     }
 }
 pub(crate) fn extract_url_origin(raw: &str) -> Option<String> {
-    let trimmed = raw.trim().strip_prefix("nzb_url|").unwrap_or(raw.trim());
+    let trimmed = raw.trim().trim_prefix("nzb_url|");
     let (_, remainder) = trimmed.split_once("://")?;
     let authority = remainder.split(['/', '?', '#']).next()?.trim();
     let host = authority.rsplit('@').next()?.trim();
@@ -320,11 +320,32 @@ pub struct ImportRecordResultOverlay {
     /// result, when it is one this release knows. A queue rebuilt from the
     /// record carries it as the attention code instead of a generic one.
     pub reason_code: Option<String>,
+    /// For a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold, the container's declared
+    /// extent against the file's length.
+    pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
     pub decision: Option<scryer_domain::ImportDecision>,
     pub skip_reason: Option<scryer_domain::ImportSkipReason>,
     pub title_id: Option<String>,
     pub source_path: Option<String>,
     pub dest_path: Option<String>,
+}
+
+impl ImportRecordResultOverlay {
+    /// The import skipped its file because the library already holds it. The
+    /// download is imported, so the note explaining the skip is not a problem
+    /// for a queue row to report.
+    pub fn is_already_imported(&self) -> bool {
+        self.decision == Some(scryer_domain::ImportDecision::Skipped)
+            && self.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    }
+
+    /// The problem a queue row reports for this result, if it is one.
+    pub fn queue_error_message(&self) -> Option<String> {
+        if self.is_already_imported() {
+            return None;
+        }
+        self.error_message.clone()
+    }
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -339,6 +360,7 @@ fn known_import_reason_code(code: Option<&str>) -> Option<String> {
     crate::error_reasons::import::ALL
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
+        .chain(&[crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED])
         .copied()
         .find(|known| *known == code)
         .map(str::to_owned)
@@ -379,11 +401,18 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
                 .iter()
                 .find_map(|file| file.dest_path.clone()),
         );
-        let reason_code = known_import_reason_code(result.reason_code.as_deref());
+        let reason_code = known_import_reason_code(
+            result
+                .reason_code
+                .as_deref()
+                .or_else(|| first_failure.and_then(|file| file.reason_code.as_deref())),
+        );
+        let declared_extent = first_failure.and_then(|file| file.declared_extent);
         return ImportRecordResultOverlay {
             error_code,
             error_message,
             reason_code,
+            declared_extent,
             decision: None,
             skip_reason: None,
             title_id: non_empty(result.title_id),
@@ -400,6 +429,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         error_code: None,
         error_message: non_empty(result.error_message),
         reason_code,
+        declared_extent: result.declared_extent,
         decision: Some(result.decision),
         skip_reason: result.skip_reason,
         title_id: non_empty(result.title_id),
@@ -410,31 +440,19 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     }
 }
 
-pub(crate) fn import_record_error_overlay(
-    record: &ImportRecord,
-) -> (
-    Option<scryer_domain::ImportErrorCode>,
-    Option<String>,
-    Option<String>,
-) {
-    let overlay = import_record_result_overlay(record);
-    (
-        overlay.error_code,
-        overlay.error_message,
-        overlay.reason_code,
-    )
-}
-
 fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &ImportRecord) {
     apply_import_record_overlay_to_queue_item(item, record);
-    let (error_code, error_message, reason_code) = import_record_error_overlay(record);
+    let overlay = import_record_result_overlay(record);
+    let error_message = overlay.queue_error_message();
+    let error_code = error_message.as_ref().and(overlay.error_code);
     item.import_error_code = error_code;
     item.import_error_message = error_message.clone();
     if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
-        item.attention_reason_code = reason_code.or_else(|| {
+        item.attention_reason_code = overlay.reason_code.or_else(|| {
             error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
         });
+        item.attention_declared_extent = overlay.declared_extent;
     }
 }
 fn apply_delete_command_to_queue_item(
@@ -446,6 +464,7 @@ fn apply_delete_command_to_queue_item(
     if let Some(error_text) = command.error_text.as_ref() {
         item.attention_reason = Some(error_text.clone());
         item.attention_reason_code = None;
+        item.attention_declared_extent = None;
     }
 }
 fn queue_item_import_state_eligible(item: &DownloadQueueItem) -> bool {
@@ -1255,7 +1274,9 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_status: Some(TrackedDownloadStatus::Warning),
         tracked_status_messages: Vec::new(),
         tracked_match_type: Some(scryer_domain::TitleMatchType::Submission),
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -1714,6 +1735,28 @@ impl AppUseCase {
         Err(AppError::validation_refused(
             crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE,
             "only a download whose import is blocked or failed can be ignored".to_string(),
+        ))
+    }
+
+    /// Refuse to run a download's automatic import now unless the queue says
+    /// it is waiting out its retry backoff, using the same rule that decides
+    /// the button. A download the queue does not know about has no waiting
+    /// attempt, so it is refused too.
+    pub(crate) async fn require_import_retry_waiting_source(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<()> {
+        let (_, model) = self.current_download_queue_read_model().await?;
+        if model.items.iter().any(|item| {
+            download_queue_item_source_identity(item) == *identity
+                && download_queue_item_allows_retry_import_now(item)
+        }) {
+            return Ok(());
+        }
+
+        Err(AppError::validation_refused(
+            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+            "this download's import is not waiting to be retried".to_string(),
         ))
     }
 
@@ -2191,6 +2234,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
     if existing.attention_reason.is_none() {
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
+        existing.attention_declared_extent = incoming.attention_declared_extent;
     }
     if incoming.import_status.is_some() {
         existing.import_status = incoming.import_status;
@@ -2283,7 +2327,9 @@ mod queue_query_unit_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -2306,6 +2352,7 @@ mod queue_query_unit_tests {
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

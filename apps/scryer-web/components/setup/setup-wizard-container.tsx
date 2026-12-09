@@ -1,7 +1,7 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { useClient } from "urql";
 
 import {

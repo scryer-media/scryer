@@ -331,6 +331,14 @@ impl RuleSetRepository for RuleSetStore {
                 if applied != 1 {
                     return Ok(false);
                 }
+                if expected_revision.is_none() {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM rule_pack_dismissals WHERE pack_id = {}",
+                        &[install_args[0].clone()],
+                    )
+                    .await?;
+                }
 
                 // Members reference rule rows. Write rule rows first so a
                 // first install never violates that foreign key.
@@ -394,6 +402,13 @@ impl RuleSetRepository for RuleSetStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM rule_pack_installations WHERE pack_id = {}",
+                    &[SqlArg::Text(pack_id.clone())],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "INSERT INTO rule_pack_dismissals (pack_id) VALUES ({})
+                     ON CONFLICT(pack_id) DO NOTHING",
                     &[SqlArg::Text(pack_id)],
                 )
                 .await?;
@@ -401,6 +416,16 @@ impl RuleSetRepository for RuleSetStore {
             })
         })
         .await
+    }
+
+    async fn is_rule_pack_dismissed(&self, pack_id: &str) -> AppResult<bool> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 FROM rule_pack_dismissals WHERE pack_id = {}",
+            &[SqlArg::Text(pack_id.to_string())],
+        )
+        .await?;
+        Ok(row.is_some())
     }
 
     async fn copy_rule_pack_rule_set_to_custom(
@@ -739,6 +764,7 @@ async fn insert_rule_set_history(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
 
     use chrono::Utc;
@@ -778,6 +804,11 @@ mod tests {
         for migration in RULE_SET_MIGRATIONS {
             apply_migration(&pool, migration).await;
         }
+        apply_migration(
+            &pool,
+            crate::release_migration::section("rule_pack_dismissals"),
+        )
+        .await;
         // This isolated fixture builds only rule tables. Include the rule-side
         // column from 0312 without requiring unrelated indexer tables.
         sqlx::query("ALTER TABLE rule_sets ADD COLUMN disabled_reason_code TEXT")
@@ -835,6 +866,42 @@ mod tests {
                 removed: false,
             }],
         }
+    }
+
+    #[tokio::test]
+    async fn sqlite_uninstall_dismisses_pack_until_installed_again() {
+        let (store, _pool) = store(true).await;
+        let rule = rule_set("package scryer.rules.user.rule_1\nscore_entry[\"v1\"] := 1");
+        let install = |store: &RuleSetStore| {
+            let rule = rule.clone();
+            let store = store.clone();
+            async move {
+                store
+                    .apply_rule_pack_installation(&installation(1), None, &[rule], &[])
+                    .await
+                    .expect("pack install should persist")
+            }
+        };
+        assert!(install(&store).await);
+        assert!(!store.is_rule_pack_dismissed("pack-1").await.unwrap());
+
+        assert!(store.uninstall_rule_pack("pack-1", 1, &[]).await.unwrap());
+        assert!(store.is_rule_pack_dismissed("pack-1").await.unwrap());
+        assert!(!store.is_rule_pack_dismissed("pack-2").await.unwrap());
+        assert!(store.get_rule_set("rule-1").await.unwrap().is_none());
+
+        // A stale uninstall changes nothing.
+        assert!(install(&store).await);
+        assert!(!store.is_rule_pack_dismissed("pack-1").await.unwrap());
+        assert!(!store.uninstall_rule_pack("pack-1", 9, &[]).await.unwrap());
+        assert!(!store.is_rule_pack_dismissed("pack-1").await.unwrap());
+        assert!(
+            store
+                .get_rule_pack_installation("pack-1")
+                .await
+                .unwrap()
+                .is_some()
+        );
     }
 
     #[tokio::test]
@@ -951,9 +1018,9 @@ mod tests {
             .get_rule_set("old-rule")
             .await
             .expect_err("unknown stored phase must not silently change evaluation order");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. } if message.contains("invalid rule set evaluation phase: future_phase")
-        ));
+        );
     }
 }

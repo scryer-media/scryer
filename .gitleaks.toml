@@ -1,8 +1,45 @@
 title = "scryer gitleaks config"
 
-[allowlist]
+# Without this, a config file replaces gitleaks' built-in rules with none.
+[extend]
+useDefault = true
+
+[[allowlists]]
 description = "allow obvious examples and test placeholders"
 regexes = [
   '''example\.com''',
   '''(?i)(example|sample|placeholder|changeme|replace-me|replace_me|dummy|fake|test[-_]?key|test[-_]?token)''',
+]
+
+[[allowlists]]
+description = "translation keys, CI cache keys and generated story ids that only look like keys"
+regexTarget = "match"
+regexes = [
+  '''apiKeys\.ui\.''',
+  '''cache_key: [a-z0-9_-]+''',
+  '''sourceKey": "[0-9a-f]{16}"''',
+]
+
+[[allowlists]]
+description = "fixed values used by tests"
+condition = "AND"
+regexTarget = "match"
+paths = [
+  '''^crates/.*(tests?|test_support|lib_tests|integration_graphql)[^/]*(/.*)?\.rs$''',
+  '''^crates/scryer-application/src/(lib|tunnel_proxy)\.rs$''',
+  '''^crates/scryer-application/src/integration/workflow/proxies\.rs$''',
+  '''^crates/scryer-infrastructure[^/]*/src/keystore/(linux|macos|windows)\.rs$''',
+  '''^crates/scryer/src/middleware\.rs$''',
+  '''^apps/scryer-web/lib/utils/settings-mutation-inputs\.test\.ts$''',
+]
+regexes = [
+  '''dGVzdC1zZWNyZXQtZm9yLXVuaXQtdGVzdHMtb25seS0zMmJ5dGVzISE=''',
+  '''dGVzdC1rZXkt[A-Za-z0-9=]+''',
+  '''bmV3LXRlc3Qta2V5LXZhbHVl''',
+  '''0123456789abcdef''',
+  '''synthetic-wrong-key''',
+  '''jellyfin-pass1''',
+  '''sk_test_credential''',
+  '''\.invalidsig''',
+  '''BEGIN OPENSSH PRIVATE KEY-----''',
 ]

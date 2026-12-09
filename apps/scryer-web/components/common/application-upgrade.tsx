@@ -41,6 +41,9 @@ const RUN_STATUS_KEYS: Record<JobRunStatus, string> = {
   COMPLETED: "appUpgrade.runStatus.completed",
   WARNING: "appUpgrade.runStatus.warning",
   FAILED: "appUpgrade.runStatus.failed",
+  PAUSED: "jobs.status.paused",
+  CANCELLING: "jobs.status.cancelling",
+  CANCELLED: "jobs.status.cancelled",
 };
 
 function phaseLabelKey(phase: ApplicationUpgradePhase | null): string {

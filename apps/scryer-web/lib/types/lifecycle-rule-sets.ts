@@ -26,6 +26,7 @@ export type LifecycleDeclaredActions = {
   libraries: string[];
   roots: string[];
   notifications: string[];
+  transcodeProfiles: string[];
 };
 
 /// What a rule decided for one subject, with heads in the order the server
@@ -38,6 +39,9 @@ export type LifecycleDecidedActions = {
   library: string | null;
   root: string | null;
   notification: string | null;
+  /// The transcode profile a transcode head names; whether the originals
+  /// are kept or replaced is in `heads`.
+  transcodeProfile: string | null;
 };
 
 /// The action kind on a candidate or action run. The server records
@@ -68,7 +72,9 @@ export type LifecycleActionStepKind =
   | "MONITOR"
   | "FETCH_SUBTITLES"
   | "MOVE_TO_LIBRARY"
-  | "MOVE_TO_ROOT";
+  | "MOVE_TO_ROOT"
+  | "TRANSCODE_KEEP"
+  | "TRANSCODE_REPLACE";
 
 /// The step parameters the progress list shows.
 export type LifecycleActionStepParameters = {

@@ -11,9 +11,10 @@ use reqwest::header::{
 };
 use scryer_application::disk::{Access, Disk, DiskError, Parents, Remove, Replace, reason};
 use scryer_application::{
-    AppError, AppResult, ImageProxyCacheControl, ImageProxyCacheEntryRecord, ImageProxyCacheUsage,
-    ImageProxyRepository, ImageProxySourceRecord, TitleImageKind, TitleImageProcessor,
-    TitleImageRepository, image_upstream_variant_url,
+    AppError, AppResult, ImageFormat, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
+    ImageProxyCacheUsage, ImageProxyRepository, ImageProxySourceRecord, TitleImageKind,
+    TitleImageProcessor, TitleImageRepository, image_proxy_variant, image_proxy_variants,
+    image_upstream_variant_url,
 };
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
@@ -21,9 +22,9 @@ use scryer_outbound_http::{
 };
 use tokio::sync::{Mutex, Notify, OnceCell, OwnedRwLockReadGuard, RwLock};
 
+use super::MAX_SOURCE_BYTES;
 use super::image_proxy_store::approved_upstream_url;
 
-const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 const DEFAULT_CACHE_BYTES: u64 = 256 * 1024 * 1024;
 const FRESH_DAYS: i64 = 7;
 const STALE_DAYS: i64 = 30;
@@ -292,6 +293,9 @@ impl ImageProxyRuntime {
         Ok(())
     }
 
+    /// A title's own stored artwork for `variant`, which the caller has
+    /// checked the proxy serves. Only posters and fanart are stored as
+    /// title artwork.
     async fn local_blob(
         &self,
         source: &ImageProxySourceRecord,
@@ -303,8 +307,8 @@ impl ImageProxyRuntime {
             .filter(|owner_type| *owner_type == "title")
             .and(source.owner_id.as_deref())?;
         let kind = match source.image_kind.as_str() {
-            "poster" if matches!(variant, "w70" | "w250") => TitleImageKind::Poster,
-            "fanart" if variant == "w1280" => TitleImageKind::Fanart,
+            "poster" => TitleImageKind::Poster,
+            "fanart" => TitleImageKind::Fanart,
             _ => return None,
         };
         self.title_images
@@ -330,8 +334,7 @@ impl ImageProxyRuntime {
             .get_image_proxy_cache_entry(token, variant)
             .await
             .ok()??;
-        let path = self.existing_cache_path(&entry).await;
-        let bytes = match Disk::process().read(&path).await {
+        let bytes = match self.read_cache_file(&entry).await {
             Ok(bytes) if bytes.len() as i64 == entry.byte_size => bytes,
             _ => {
                 let _ = self
@@ -493,8 +496,7 @@ impl ImageProxyRuntime {
             let Some(mut entry) = existing else {
                 return Ok(None);
             };
-            let path = self.existing_cache_path(&entry).await;
-            let read = Disk::process().read(path).await;
+            let read = self.read_cache_file(&entry).await;
             let bytes = read.map_err(cache_failure("read image cache"))?;
             entry.fetched_at = Utc::now();
             entry.last_accessed_at = entry.fetched_at;
@@ -672,23 +674,7 @@ impl ImageProxyRuntime {
         let runtime = Arc::clone(self);
         tokio::spawn(async move {
             let _lifecycle_guard = lifecycle_guard;
-            let result = async {
-                let _publication = runtime.cache_publication.write().await;
-                runtime
-                    .write_cache_file_at(&runtime.entry_cache_path(&entry), &bytes)
-                    .await?;
-                runtime
-                    .repository
-                    .upsert_image_proxy_cache_entry(&entry)
-                    .await?;
-                runtime.remove_obsolete_cache_file(&entry).await?;
-                if entry.content_type == "image/jpeg" {
-                    runtime.jpeg_wake.notify_one();
-                }
-                runtime.enforce_budget_after_write().await
-            }
-            .await;
-            if let Err(error) = result {
+            if let Err(error) = runtime.persist_cache_entry(&entry, &bytes).await {
                 tracing::warn!(
                     error = %error,
                     token,
@@ -697,6 +683,26 @@ impl ImageProxyRuntime {
                 );
             }
         });
+    }
+
+    /// Writes the row's file, then publishes the row, then removes the file
+    /// another format of the same row left. A failed write removes nothing.
+    async fn persist_cache_entry(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+        bytes: &[u8],
+    ) -> AppResult<()> {
+        let _publication = self.cache_publication.write().await;
+        self.write_cache_file_at(&self.entry_cache_path(entry), bytes)
+            .await?;
+        self.repository
+            .upsert_image_proxy_cache_entry(entry)
+            .await?;
+        self.remove_obsolete_cache_file(entry).await?;
+        if entry.content_type == ImageFormat::Jpeg.content_type() {
+            self.jpeg_wake.notify_one();
+        }
+        self.enforce_budget_after_write().await
     }
 
     async fn enforce_budget_after_write(&self) -> AppResult<()> {
@@ -730,15 +736,13 @@ impl ImageProxyRuntime {
     async fn write_cache_file_at(&self, path: &Path, bytes: &[u8]) -> AppResult<()> {
         self.conversions.invalidate(Some(path));
         self.create_cache_dir().await?;
-        let disk = Disk::process();
-        let temp = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
-        let written = disk.write(&temp, bytes.to_vec(), Replace::Allowed, Access::Default);
-        written.await.map_err(cache_failure("write image cache"))?;
-        if let Err(error) = disk.move_replacing(&temp, path).await {
-            let _ = disk.remove(&temp, Remove::File).await;
-            return Err(cache_failure("atomically commit image cache")(error));
-        }
-        Ok(())
+        // A staging file a crash leaves behind is a file no row names, which
+        // the next reconcile removes.
+        Disk::process()
+            .write_atomic(path, bytes.to_vec(), Replace::Allowed, Access::Default)
+            .await
+            .map(drop)
+            .map_err(cache_failure("write image cache"))
     }
 
     async fn create_cache_dir(&self) -> AppResult<()> {
@@ -747,47 +751,87 @@ impl ImageProxyRuntime {
         created.map_err(cache_failure("create image cache"))
     }
 
-    // disk-guard: each entry's size comes from its own directory entry, which
-    // costs no call on Windows and one lstat on unix; the owner's listing
-    // either leaves the size out or reads every entry's kind first.
-    #[allow(clippy::disallowed_methods)]
+    /// Brings the cache folder and its rows into agreement: a file no row
+    /// names is removed, and a row whose file is missing or of the wrong
+    /// size loses both. One visit of the folder answers which files exist;
+    /// each file a row could name is measured from its own directory entry
+    /// (no call on Windows, one `fstatat` on unix), and nothing else is
+    /// probed.
     async fn reconcile_cache_state(&self) -> AppResult<()> {
         self.create_cache_dir().await?;
         let entries = self.repository.list_image_proxy_cache_entries_lru().await?;
-        let mut expected = HashMap::new();
-        for entry in entries {
-            expected.insert(self.existing_cache_path(&entry).await, entry);
-        }
-        let mut files = tokio::fs::read_dir(&self.cache_dir)
+        let candidates: std::collections::HashSet<PathBuf> = entries
+            .iter()
+            .flat_map(|entry| {
+                let primary = self.entry_cache_path(entry);
+                let legacy = self.cache_path(&entry.token, &entry.variant);
+                [Some(primary.clone()), (legacy != primary).then_some(legacy)]
+            })
+            .flatten()
+            .collect();
+        let (listed, failure) = Disk::process()
+            .visit(
+                self.cache_dir.clone(),
+                (Vec::new(), None),
+                move |(listed, failure): &mut (Vec<(PathBuf, Option<u64>)>, Option<DiskError>),
+                      entry| match entry {
+                    Ok(entry) => {
+                        let len = candidates
+                            .contains(entry.path())
+                            .then(|| entry.len().ok())
+                            .flatten();
+                        listed.push((entry.into_path(), len));
+                        std::ops::ControlFlow::Continue(())
+                    }
+                    Err(error) => {
+                        *failure = Some(error);
+                        std::ops::ControlFlow::Break(())
+                    }
+                },
+            )
             .await
             .map_err(|error| {
-                AppError::Repository(format!("failed to inspect image cache: {error}"))
+                AppError::Repository(format!("failed to inspect image cache: {}", error.words()))
             })?;
+        let present: std::collections::HashSet<&Path> =
+            listed.iter().map(|(path, _)| path.as_path()).collect();
+        // The path each row's file lives at: the format's own name, or the
+        // format-independent one older AVIF and WebP files used.
+        let mut expected = HashMap::new();
+        for entry in entries {
+            let primary = self.entry_cache_path(&entry);
+            let path = if own_extension(&entry.content_type).is_some()
+                && !present.contains(primary.as_path())
+            {
+                self.cache_path(&entry.token, &entry.variant)
+            } else {
+                primary
+            };
+            expected.insert(path, entry);
+        }
         // Rows are deleted together at the end. The caller holds the cache
         // lifecycle lock for the whole pass, so nothing publishes in between;
         // on a failure, the rows already condemned are deleted before the
-        // error returns, as they were one at a time.
+        // error returns.
         let mut stale_rows = Vec::new();
         let scanned = async {
-            while let Some(file) = files.next_entry().await.map_err(|error| {
-                AppError::Repository(format!("failed to inspect image cache: {error}"))
-            })? {
-                let path = file.path();
-                let Some(entry) = expected.remove(&path) else {
-                    self.remove_cache_file(&path).await?;
+            for (path, len) in &listed {
+                let Some(entry) = expected.remove(path) else {
+                    self.remove_cache_file(path).await?;
                     continue;
                 };
-                let valid_size = file
-                    .metadata()
-                    .await
-                    .ok()
-                    .is_some_and(|metadata| metadata.len() == entry.byte_size.max(0) as u64);
-                if !valid_size {
-                    self.remove_cache_file(&path).await?;
+                if *len != Some(entry.byte_size.max(0) as u64) {
+                    self.remove_cache_file(path).await?;
                     stale_rows.push((entry.token, entry.variant));
                 }
             }
-            AppResult::Ok(())
+            match failure {
+                Some(error) => Err(AppError::Repository(format!(
+                    "failed to inspect image cache: {}",
+                    error.words()
+                ))),
+                None => AppResult::Ok(()),
+            }
         }
         .await;
         if scanned.is_ok() {
@@ -830,8 +874,10 @@ impl ImageProxyRuntime {
                     budget_met = true;
                     break;
                 }
+                // The row's file is at its own name or its older one;
+                // removing both needs no probe for which.
                 removed = async {
-                    self.remove_cache_file(&self.existing_cache_path(&entry).await)
+                    self.remove_cache_file(&self.entry_cache_path(&entry))
                         .await?;
                     self.remove_obsolete_cache_file(&entry).await
                 }
@@ -868,36 +914,79 @@ impl ImageProxyRuntime {
 
     fn entry_cache_path(&self, entry: &ImageProxyCacheEntryRecord) -> PathBuf {
         let path = self.cache_path(&entry.token, &entry.variant);
-        if entry.content_type == "image/avif" {
-            path.with_extension("avif")
-        } else {
-            path
+        match own_extension(&entry.content_type) {
+            Some(extension) => path.with_extension(extension),
+            None => path,
         }
     }
 
-    async fn existing_cache_path(&self, entry: &ImageProxyCacheEntryRecord) -> PathBuf {
-        let path = self.entry_cache_path(entry);
-        // Older upstream AVIF responses used the format-independent filename.
-        if entry.content_type == "image/avif"
-            && Disk::process().follow(&path).await.exists() != Some(true)
-        {
-            self.cache_path(&entry.token, &entry.variant)
-        } else {
-            path
+    /// The row's file. AVIF and WebP written before they had their own
+    /// names are at the format-independent one, which is read only when the
+    /// own name is missing.
+    async fn read_cache_file(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+    ) -> Result<Vec<u8>, DiskError> {
+        let disk = Disk::process();
+        match disk.read(self.entry_cache_path(entry)).await {
+            Err(error)
+                if error.reason() == reason::DISK_PATH_MISSING
+                    && own_extension(&entry.content_type).is_some() =>
+            {
+                disk.read(self.cache_path(&entry.token, &entry.variant))
+                    .await
+            }
+            read => read,
         }
     }
 
+    /// Removes the files this row's other formats would have left: the
+    /// format-independent name for a row whose format has its own, or the
+    /// row's own `.avif` and `.webp` for a row stored under the
+    /// format-independent name. Only names of this token and variant are
+    /// touched, and a name with no file is no error, so nothing is probed.
     async fn remove_obsolete_cache_file(
         &self,
         entry: &ImageProxyCacheEntryRecord,
     ) -> AppResult<()> {
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        let obsolete = if entry.content_type == "image/avif" {
-            legacy
-        } else {
-            legacy.with_extension("avif")
+        if own_extension(&entry.content_type).is_some() {
+            return self.remove_cache_file(&legacy).await;
+        }
+        self.remove_cache_file(&legacy.with_extension(ImageFormat::Avif.as_str()))
+            .await?;
+        self.remove_cache_file(&legacy.with_extension(ImageFormat::Webp.as_str()))
+            .await
+    }
+
+    /// Removes a cached JPEG the conversion refused as cut short: that row's
+    /// own file, then that row, under the lifecycle write lock, and only
+    /// while the row is still the one that was read and nothing touched its
+    /// file since. The file goes first, so a removal that fails leaves the
+    /// row and its file as they were.
+    async fn drop_truncated_jpeg(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+        conversion: &ConversionWatch,
+    ) -> AppResult<()> {
+        let _guard = self.cache_lifecycle.write().await;
+        let Some(current) = self
+            .repository
+            .get_image_proxy_cache_entry(&entry.token, &entry.variant)
+            .await?
+        else {
+            return Ok(());
         };
-        self.remove_cache_file(&obsolete).await
+        if !conversion.valid.load(Ordering::Acquire) || !same_cached_image(entry, &current) {
+            return Ok(());
+        }
+        self.remove_cache_file(&self.entry_cache_path(&current))
+            .await?;
+        self.repository
+            .delete_image_proxy_cache_entries(&[(current.token, current.variant)])
+            .await?;
+        tracing::debug!(token = %entry.token, variant = %entry.variant, "dropped cached JPEG cut short");
+        Ok(())
     }
 
     fn cache_path(&self, token: &str, variant: &str) -> PathBuf {
@@ -940,7 +1029,9 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             else {
                 return Ok(false);
             };
-            if entry.content_type != "image/jpeg" || !same_cached_image(&entry, &current) {
+            if entry.content_type != ImageFormat::Jpeg.content_type()
+                || !same_cached_image(&entry, &current)
+            {
                 return Ok(false);
             }
             if entry.byte_size <= 0 || entry.byte_size as u64 > MAX_SOURCE_BYTES as u64 {
@@ -952,18 +1043,11 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             let Some(source) = self.repository.get_image_proxy_source(&entry.token).await? else {
                 return Ok(false);
             };
-            let width = match (source.image_kind.as_str(), entry.variant.as_str()) {
-                ("poster", "w70") => 70,
-                ("poster", _) => 300,
-                ("fanart", _) => 1280,
-                ("episode_still", _) => 300,
-                ("person", _) => 185,
-                _ => {
-                    return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
-                        "unsupported cached JPEG kind",
-                    ));
-                }
+            let Some(width) = conversion_width(&source.image_kind, &entry.variant) else {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
+                    "unsupported cached JPEG kind",
+                ));
             };
             let source_path = self.cache_path(&entry.token, &entry.variant);
             let conversion = self.conversions.watch(source_path.clone());
@@ -979,16 +1063,26 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             }
             (bytes, width, conversion)
         };
-        let encoded = processor.encode_cached_jpeg(bytes, width).await?;
-        if !valid_raster_bytes("image/avif", &encoded) {
+        let encoded = match processor.encode_cached_jpeg(bytes, width).await {
+            Ok(encoded) => encoded,
+            Err(error) => {
+                // A JPEG cut short is dropped, so the next request for it
+                // downloads it again; any other refusal leaves it cached.
+                if error.validation_reason() == Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED) {
+                    self.drop_truncated_jpeg(&entry, &conversion).await?;
+                }
+                return Err(error);
+            }
+        };
+        if !valid_raster_bytes(ImageFormat::Webp.content_type(), &encoded) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_CACHED_AVIF_INVALID,
-                "cached JPEG encoder returned invalid AVIF",
+                crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
+                "cached JPEG encoder returned invalid WebP",
             ));
         }
 
         // Encoding holds no cache lock. Recheck after refresh/eviction/reset, then publish
-        // the separate AVIF file before switching metadata and deleting the JPEG.
+        // the separate WebP file before switching metadata and deleting the JPEG.
         let _guard = self.cache_lifecycle.write().await;
         let Some(mut current) = self
             .repository
@@ -1001,7 +1095,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             return Ok(false);
         }
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        current.content_type = "image/avif".into();
+        current.content_type = ImageFormat::Webp.content_type().into();
         current.byte_size = encoded.len() as i64;
         self.write_cache_file_at(&self.entry_cache_path(&current), &encoded)
             .await?;
@@ -1010,7 +1104,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             .await?;
         self.remove_cache_file(&legacy).await?;
         self.enforce_budget().await?;
-        tracing::debug!(token = %entry.token, variant = %entry.variant, width, source_bytes = entry.byte_size, avif_bytes = encoded.len(), "optimized cached JPEG");
+        tracing::debug!(token = %entry.token, variant = %entry.variant, width, source_bytes = entry.byte_size, webp_bytes = encoded.len(), "optimized cached JPEG");
         Ok(true)
     }
 
@@ -1047,14 +1141,29 @@ fn image_fetch_policy() -> RequestPolicy {
         )
 }
 
+/// Whether the proxy serves `variant` of `kind`.
 fn variant_allowed(kind: &str, variant: &str) -> bool {
-    match kind {
-        "poster" => matches!(variant, "original" | "w250" | "w70"),
-        "fanart" => matches!(variant, "original" | "w1280"),
-        "episode_still" => matches!(variant, "original" | "w300"),
-        // Reserved now so a future cast mapper can reuse this route and storage schema.
-        "person" => matches!(variant, "original" | "w185"),
-        _ => false,
+    image_proxy_variant(kind, variant).is_some()
+}
+
+/// The widest a cached JPEG of `variant` of `kind` is re-encoded at. A
+/// variant the proxy no longer serves, cached by an earlier version, takes
+/// its kind's widest. `None` for a kind the proxy does not serve.
+fn conversion_width(kind: &str, variant: &str) -> Option<u32> {
+    let variants = image_proxy_variants(kind)?;
+    let chosen = variants
+        .iter()
+        .find(|candidate| candidate.name == variant)
+        .or(variants.first())?;
+    Some(chosen.width)
+}
+
+/// The extension of a format whose cache file has its own name. Other
+/// formats share the format-independent `.image` name.
+fn own_extension(content_type: &str) -> Option<&'static str> {
+    match ImageFormat::from_content_type(content_type)? {
+        format @ (ImageFormat::Avif | ImageFormat::Webp) => Some(format.as_str()),
+        ImageFormat::Jpeg | ImageFormat::Png => None,
     }
 }
 
@@ -1063,19 +1172,8 @@ fn valid_token(token: &str) -> bool {
 }
 
 fn approved_content_type(value: &str) -> Option<&'static str> {
-    match value
-        .split(';')
-        .next()?
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "image/jpeg" => Some("image/jpeg"),
-        "image/png" => Some("image/png"),
-        "image/webp" => Some("image/webp"),
-        "image/avif" => Some("image/avif"),
-        _ => None,
-    }
+    ImageFormat::from_content_type(&value.split(';').next()?.trim().to_ascii_lowercase())
+        .map(ImageFormat::content_type)
 }
 
 /// Structural container check only: the bytes are served verbatim to the
@@ -1083,24 +1181,27 @@ fn approved_content_type(value: &str) -> Option<&'static str> {
 /// fetch. Walk container boundaries so a complete image may have trailing
 /// bytes without mistaking a marker inside metadata for its actual trailer.
 fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
-    match content_type {
-        "image/jpeg" => complete_jpeg_container(bytes),
-        "image/png" => complete_png_container(bytes),
-        "image/webp" => {
+    let Some(format) = ImageFormat::from_content_type(content_type) else {
+        return false;
+    };
+    match format {
+        ImageFormat::Jpeg => complete_jpeg_container(bytes),
+        ImageFormat::Png => complete_png_container(bytes),
+        ImageFormat::Webp => {
             bytes.len() >= 12
                 && bytes.starts_with(b"RIFF")
                 && &bytes[8..12] == b"WEBP"
-                && u32::from_le_bytes(bytes[4..8].try_into().unwrap_or_default()) as usize + 8
+                && u32::from_le_bytes(bytes[4..8].as_array().copied().unwrap_or_default()) as usize
+                    + 8
                     == bytes.len()
         }
-        "image/avif" => {
+        ImageFormat::Avif => {
             bytes.len() >= 12
                 && &bytes[4..8] == b"ftyp"
                 && bytes[8..bytes.len().min(64)]
-                    .windows(4)
+                    .array_windows::<4>()
                     .any(|brand| matches!(brand, b"avif" | b"avis"))
         }
-        _ => false,
     }
 }
 
@@ -1197,8 +1298,7 @@ fn outbound_error(error: OutboundHttpError) -> AppError {
             "image proxy fetch was rate limited{}",
             rate_limited
                 .retry_after
-                .map(|delay| format!(" for {}s", delay.as_secs()))
-                .unwrap_or_default()
+                .map_or_default(|delay| format!(" for {}s", delay.as_secs()))
         )),
         OutboundHttpError::Transport { source, .. } => {
             AppError::Repository(format!("image proxy fetch failed: {source}"))
@@ -1238,7 +1338,7 @@ mod tests {
 
     use super::{
         DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST,
-        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, image_fetch_policy,
+        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, conversion_width, image_fetch_policy,
         image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
         variant_allowed,
     };
@@ -1260,11 +1360,15 @@ mod tests {
 
     #[async_trait]
     impl scryer_application::TitleImageProcessor for GatedJpegProcessor {
+        async fn start_encoding_workers(&self) -> AppResult<()> {
+            Ok(())
+        }
+
         async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
             assert_eq!(width, 300);
             self.started.notify_one();
             self.release.acquire().await.unwrap().forget();
-            Ok([&[0, 0, 0, 0x1c][..], b"ftypavif", &[0u8; 16]].concat())
+            Ok([&b"RIFF"[..], &20u32.to_le_bytes(), b"WEBP", &[0u8; 16]].concat())
         }
 
         async fn fetch_and_process_image(
@@ -1398,7 +1502,7 @@ mod tests {
             tokio::fs::create_dir(
                 runtime
                     .cache_path(&entry.token, &entry.variant)
-                    .with_extension("avif"),
+                    .with_extension("webp"),
             )
             .await
             .unwrap();
@@ -1422,6 +1526,160 @@ mod tests {
         .unwrap();
     }
 
+    /// Refuses a cached JPEG whose bytes are `cut!` as cut short and one
+    /// whose bytes are `bad!` as undecodable, and converts any other. While
+    /// it encodes, it can make the cache folder read-only, so removing a file
+    /// there fails.
+    #[derive(Default)]
+    struct RefusingJpegProcessor {
+        lock_folder: Option<std::path::PathBuf>,
+    }
+
+    #[async_trait]
+    impl scryer_application::TitleImageProcessor for RefusingJpegProcessor {
+        async fn start_encoding_workers(&self) -> AppResult<()> {
+            Ok(())
+        }
+
+        async fn encode_cached_jpeg(&self, bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
+            use std::os::unix::fs::PermissionsExt;
+            if let Some(folder) = &self.lock_folder {
+                std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+            }
+            match bytes.as_slice() {
+                b"cut!" => Err(scryer_application::AppError::validation_refused(
+                    crate::error_reasons::MEDIA_IMAGE_TRUNCATED,
+                    "JPEG data ends before the last pixel",
+                )),
+                b"bad!" => Err(scryer_application::AppError::validation_refused(
+                    crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
+                    "failed to decode cached JPEG",
+                )),
+                _ => Ok([&b"RIFF"[..], &20u32.to_le_bytes(), b"WEBP", &[0u8; 16]].concat()),
+            }
+        }
+
+        async fn fetch_and_process_image(
+            &self,
+            _: TitleImageKind,
+            _: &str,
+            _: Vec<scryer_application::TitleImageVariantSpec>,
+        ) -> AppResult<TitleImageSourceResult> {
+            unreachable!("disk conversion must never fetch a library master")
+        }
+    }
+
+    /// A cached JPEG the conversion refuses as cut short loses its own row
+    /// and file, so the next request downloads it again. Another variant of
+    /// the same image, another image and a healthy JPEG keep theirs; another
+    /// refusal leaves the JPEG cached; a removal that fails leaves the row
+    /// and its file.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_cached_jpeg_cut_short_loses_only_its_own_row_and_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_temp, runtime, repo, cut, _) = jpeg_fixture(false).await;
+        let others = [
+            ImageProxyCacheEntryRecord {
+                variant: "w500".into(),
+                ..cut.clone()
+            },
+            ImageProxyCacheEntryRecord {
+                token: "b".repeat(64),
+                ..cut.clone()
+            },
+            ImageProxyCacheEntryRecord {
+                variant: "w92".into(),
+                ..cut.clone()
+            },
+        ];
+        let others_bytes: [&[u8]; 3] = [b"cut!", b"cut!", b"jpeg"];
+        for (other, bytes) in others.iter().zip(others_bytes) {
+            runtime
+                .write_cache_file(&other.token, &other.variant, bytes)
+                .await
+                .unwrap();
+            repo.upsert_image_proxy_cache_entry(other).await.unwrap();
+        }
+        let path = runtime.cache_path(&cut.token, &cut.variant);
+        let kept = async |runtime: &ImageProxyRuntime, repo: &TestImageRepository| {
+            for (other, bytes) in others.iter().zip(others_bytes) {
+                assert!(
+                    repo.get_image_proxy_cache_entry(&other.token, &other.variant)
+                        .await
+                        .unwrap()
+                        .is_some(),
+                    "{} {}",
+                    other.token,
+                    other.variant
+                );
+                assert_eq!(
+                    tokio::fs::read(runtime.cache_path(&other.token, &other.variant))
+                        .await
+                        .unwrap(),
+                    bytes
+                );
+            }
+        };
+        let cached = async |repo: &TestImageRepository| {
+            repo.get_image_proxy_cache_entry(&cut.token, &cut.variant)
+                .await
+                .unwrap()
+                .is_some()
+        };
+
+        // Another refusal leaves the JPEG cached.
+        runtime
+            .write_cache_file(&cut.token, &cut.variant, b"bad!")
+            .await
+            .unwrap();
+        let processor = Arc::new(RefusingJpegProcessor::default());
+        let refused = runtime
+            .optimize_cached_jpeg(cut.clone(), processor.clone())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED)
+        );
+        assert!(cached(&repo).await);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), b"bad!");
+
+        // A removal that fails leaves the row and its file.
+        runtime
+            .write_cache_file(&cut.token, &cut.variant, b"cut!")
+            .await
+            .unwrap();
+        let folder = path.parent().unwrap().to_path_buf();
+        let locking = Arc::new(RefusingJpegProcessor {
+            lock_folder: Some(folder.clone()),
+        });
+        let failed = runtime.optimize_cached_jpeg(cut.clone(), locking).await;
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(failed.unwrap_err().validation_reason().is_none());
+        assert!(cached(&repo).await);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), b"cut!");
+        assert_eq!(repo.cache_deletes.load(Ordering::Relaxed), 0);
+
+        // Cut short: its own row and file go, and nothing else.
+        let refused = runtime
+            .optimize_cached_jpeg(cut.clone(), processor)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
+        );
+        assert!(!cached(&repo).await);
+        assert_eq!(
+            tokio::fs::read(&path).await.unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert_eq!(repo.cache_deletes.load(Ordering::Relaxed), 1);
+        kept(&runtime, &repo).await;
+        assert!(runtime.conversions.entries.lock().unwrap().is_empty());
+    }
+
     #[tokio::test]
     async fn jpeg_conversion_survives_restart_and_obeys_cache_budget() {
         let (temp, runtime, repo, entry, processor) = jpeg_fixture(false).await;
@@ -1442,7 +1700,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(converted.content_type, "image/avif");
+        assert_eq!(converted.content_type, "image/webp");
         assert_eq!(runtime.jpeg_source_reads.load(Ordering::Relaxed), 1);
         assert!(runtime.conversions.entries.lock().unwrap().is_empty());
         assert_eq!(converted.upstream_etag, entry.upstream_etag);
@@ -1461,7 +1719,7 @@ mod tests {
             .resolve(&entry.token, &entry.variant)
             .await
             .unwrap();
-        assert_eq!(blob.content_type, "image/avif");
+        assert_eq!(blob.content_type, "image/webp");
         assert_eq!(blob.bytes.len() as i64, converted.byte_size);
         restarted.set_configured_max_bytes(0).await.unwrap();
         assert!(
@@ -1555,10 +1813,10 @@ mod tests {
                 .await
         });
         repo.cache_write_started.as_ref().unwrap().notified().await;
-        let avif_path = runtime
+        let webp_path = runtime
             .cache_path(&entry.token, &entry.variant)
-            .with_extension("avif");
-        assert!(tokio::fs::try_exists(&avif_path).await.unwrap());
+            .with_extension("webp");
+        assert!(tokio::fs::try_exists(&webp_path).await.unwrap());
         assert_eq!(
             tokio::fs::read(runtime.cache_path(&entry.token, &entry.variant))
                 .await
@@ -1571,12 +1829,115 @@ mod tests {
         assert_eq!(blob.content_type, "image/jpeg");
         assert_eq!(blob.bytes, b"jpeg");
         runtime.prune().await.unwrap();
-        assert!(!tokio::fs::try_exists(avif_path).await.unwrap());
+        assert!(!tokio::fs::try_exists(webp_path).await.unwrap());
         assert!(
             tokio::fs::try_exists(runtime.cache_path(&entry.token, &entry.variant))
                 .await
                 .unwrap()
         );
+    }
+
+    /// AVIF rows already converted, and WebP rows, are served from their own
+    /// name or the older format-independent one, survive a reconcile, and
+    /// leave nothing behind when evicted.
+    #[tokio::test]
+    async fn avif_and_webp_rows_are_served_from_either_name_and_evicted_whole() {
+        for (content_type, legacy_name) in [
+            ("image/avif", false),
+            ("image/avif", true),
+            ("image/webp", false),
+            ("image/webp", true),
+        ] {
+            let case = format!("{content_type} legacy={legacy_name}");
+            let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(false).await;
+            let mut entry = jpeg.clone();
+            entry.content_type = content_type.into();
+            entry.byte_size = 6;
+            repo.cache_entries.lock().unwrap()[0] = entry.clone();
+            let legacy = runtime.cache_path(&entry.token, &entry.variant);
+            let own = runtime.entry_cache_path(&entry);
+            assert_ne!(legacy, own, "{case}");
+            let path = if legacy_name { &legacy } else { &own };
+            runtime.write_cache_file_at(path, b"pixels").await.unwrap();
+            for _ in 0..2 {
+                let blob = runtime.resolve(&entry.token, &entry.variant).await;
+                let blob = blob.unwrap_or_else(|| panic!("{case}"));
+                assert_eq!(blob.content_type, content_type, "{case}");
+                assert_eq!(blob.bytes, b"pixels", "{case}");
+                // The reconcile keeps the row and its file.
+                runtime.prune().await.unwrap();
+            }
+            assert!(tokio::fs::try_exists(path).await.unwrap(), "{case}");
+            runtime.set_configured_max_bytes(0).await.unwrap();
+            for gone in [&legacy, &own] {
+                assert!(!tokio::fs::try_exists(gone).await.unwrap(), "{case}");
+            }
+            assert!(repo.cache_entries.lock().unwrap().is_empty(), "{case}");
+        }
+    }
+
+    /// A converted row refetched as a fresh JPEG or PNG loses its own `.webp`
+    /// and `.avif` once the new file is written, and only those: another
+    /// token's and another variant's files stay, and so does the new file. A
+    /// write that fails removes nothing.
+    #[tokio::test]
+    async fn a_refetched_jpeg_or_png_removes_only_its_own_converted_files() {
+        for content_type in ["image/jpeg", "image/png"] {
+            let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(false).await;
+            let mut row = jpeg.clone();
+            row.content_type = content_type.into();
+            row.byte_size = 5;
+            let fresh = runtime.entry_cache_path(&row);
+            let own = runtime.cache_path(&row.token, &row.variant);
+            let own_webp = own.with_extension("webp");
+            let own_avif = own.with_extension("avif");
+            let other_token = runtime
+                .cache_path(&"b".repeat(64), &row.variant)
+                .with_extension("webp");
+            let other_variant = runtime.cache_path(&row.token, "w70").with_extension("webp");
+            let unrelated = [&other_token, &other_variant];
+            for path in [&own_webp, &own_avif, &other_token, &other_variant] {
+                runtime.write_cache_file_at(path, b"older").await.unwrap();
+            }
+
+            // A directory where the new file goes makes its write fail.
+            let _ = tokio::fs::remove_file(&fresh).await;
+            tokio::fs::create_dir(&fresh).await.unwrap();
+            let refused = runtime.persist_cache_entry(&row, b"fresh").await;
+            assert!(refused.is_err(), "{content_type}");
+            for path in [&own_webp, &own_avif, &other_token, &other_variant] {
+                assert_eq!(
+                    tokio::fs::read(path).await.unwrap(),
+                    b"older",
+                    "{content_type} {}",
+                    path.display()
+                );
+            }
+            assert_eq!(
+                repo.cache_entries.lock().unwrap()[0].content_type,
+                "image/jpeg",
+                "{content_type}"
+            );
+            tokio::fs::remove_dir(&fresh).await.unwrap();
+
+            runtime.persist_cache_entry(&row, b"fresh").await.unwrap();
+            assert_eq!(tokio::fs::read(&fresh).await.unwrap(), b"fresh");
+            for gone in [&own_webp, &own_avif] {
+                assert!(
+                    !tokio::fs::try_exists(gone).await.unwrap(),
+                    "{content_type} {}",
+                    gone.display()
+                );
+            }
+            for kept in unrelated {
+                assert_eq!(
+                    tokio::fs::read(kept).await.unwrap(),
+                    b"older",
+                    "{content_type} {}",
+                    kept.display()
+                );
+            }
+        }
     }
 
     struct TestImageRepository {
@@ -1691,6 +2052,25 @@ mod tests {
                 self.cache_deletes.fetch_add(1, Ordering::Relaxed);
             }
             Ok(())
+        }
+
+        async fn delete_image_proxy_cache_entries(
+            &self,
+            keys: &[(String, String)],
+        ) -> AppResult<()> {
+            for (token, variant) in keys {
+                self.delete_image_proxy_cache_entry(token, variant).await?;
+            }
+            Ok(())
+        }
+
+        /// No test here pages cached JPEGs; the store's own tests cover it.
+        async fn list_cached_jpegs(
+            &self,
+            _limit: usize,
+            _after: Option<(&str, &str)>,
+        ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+            Ok(Vec::new())
         }
 
         async fn list_image_proxy_cache_entries_lru(
@@ -1944,13 +2324,43 @@ mod tests {
     }
 
     #[test]
-    fn policies_are_kind_specific_and_person_extensible() {
+    fn policies_are_kind_specific_and_never_full_size() {
         assert!(variant_allowed("poster", "w250"));
+        assert!(variant_allowed("poster", "w70"));
         assert!(!variant_allowed("poster", "w1280"));
-        assert!(variant_allowed("episode_still", "original"));
+        assert!(variant_allowed("fanart", "w1280"));
         assert!(variant_allowed("episode_still", "w300"));
         assert!(!variant_allowed("episode_still", "w1280"));
         assert!(variant_allowed("person", "w185"));
+        for kind in ["poster", "fanart", "episode_still", "person"] {
+            assert!(!variant_allowed(kind, "original"), "{kind}");
+        }
+        assert!(!variant_allowed("logo", "w250"));
+    }
+
+    /// Each served variant converts at its own width; a variant cached by
+    /// an earlier version and no longer served converts at its kind's
+    /// widest; an unknown kind is not converted.
+    #[test]
+    fn cached_jpegs_convert_at_their_variants_width() {
+        let cases = [
+            ("poster", "w250", Some(300)),
+            ("poster", "w70", Some(70)),
+            ("poster", "original", Some(300)),
+            ("poster", "w500", Some(300)),
+            ("poster", "w92", Some(300)),
+            ("fanart", "w1280", Some(1280)),
+            ("fanart", "original", Some(1280)),
+            ("episode_still", "w300", Some(300)),
+            ("episode_still", "original", Some(300)),
+            ("person", "w185", Some(185)),
+            ("person", "original", Some(185)),
+            ("logo", "w250", None),
+            ("", "w70", None),
+        ];
+        for (kind, variant, width) in cases {
+            assert_eq!(conversion_width(kind, variant), width, "{kind} {variant}");
+        }
     }
 
     #[test]
@@ -2000,6 +2410,17 @@ mod tests {
             .as_deref(),
             Some("https://artworks.thetvdb.com/banners/poster.jpg")
         );
+        for kind in ["poster", "fanart", "episode_still", "person"] {
+            assert_eq!(
+                image_upstream_variant_url(
+                    "https://image.tmdb.org/t/p/w500/asset.jpg",
+                    kind,
+                    "original"
+                ),
+                None,
+                "{kind}"
+            );
+        }
     }
 
     #[test]
@@ -2060,7 +2481,7 @@ mod tests {
         assert_eq!(title_images.reads.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.cache_reads.load(Ordering::Relaxed), 0);
 
-        let unknown = runtime.resolve(&"b".repeat(64), "original").await;
+        let unknown = runtime.resolve(&"b".repeat(64), "w250").await;
         assert!(unknown.is_none());
         assert_eq!(title_images.reads.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.cache_reads.load(Ordering::Relaxed), 0);
@@ -2102,7 +2523,7 @@ mod tests {
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.clone(),
-                variant: "original".to_string(),
+                variant: "w300".to_string(),
                 content_type: "image/png".to_string(),
                 byte_size: bytes.len() as i64,
                 upstream_etag: Some("upstream-etag".to_string()),
@@ -2138,13 +2559,13 @@ mod tests {
         tokio::fs::create_dir_all(&runtime.cache_dir)
             .await
             .expect("create image cache");
-        let cache_path = runtime.cache_path(&token, "original");
+        let cache_path = runtime.cache_path(&token, "w300");
         tokio::fs::write(&cache_path, &bytes)
             .await
             .expect("write cached image");
 
         let fresh = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("fresh cached image should resolve");
         assert_eq!(fresh.bytes, bytes);
@@ -2155,7 +2576,7 @@ mod tests {
             .expect("cache entries lock")[0]
             .fetched_at = now - chrono::Duration::days(8);
         let stale = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale cached image should remain usable");
         assert_eq!(stale.bytes, bytes);
@@ -2165,7 +2586,7 @@ mod tests {
             .lock()
             .expect("cache entries lock")[0]
             .fetched_at = now - chrono::Duration::days(31);
-        let expired = runtime.resolve(&token, "original").await;
+        let expired = runtime.resolve(&token, "w300").await;
         assert!(expired.is_none());
 
         image_repository
@@ -2205,7 +2626,7 @@ mod tests {
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.to_string(),
-                variant: "original".to_string(),
+                variant: "w300".to_string(),
                 content_type: "image/png".to_string(),
                 byte_size: bytes.len() as i64,
                 upstream_etag: None,
@@ -2240,7 +2661,7 @@ mod tests {
         tokio::fs::create_dir_all(&runtime.cache_dir)
             .await
             .expect("create image cache");
-        tokio::fs::write(runtime.cache_path(token, "original"), bytes)
+        tokio::fs::write(runtime.cache_path(token, "w300"), bytes)
             .await
             .expect("write cached image");
         (temp, runtime)
@@ -2251,14 +2672,14 @@ mod tests {
         let token = "d".repeat(64);
         let bytes = b"stale-bytes".to_vec();
         let (_temp, runtime) = stale_cache_fixture(&token, &bytes).await;
-        let key = format!("{token}:original");
+        let key = format!("{token}:w300");
         let refreshes = || runtime.stale_refreshes_started.load(Ordering::Relaxed);
 
         // A fetch for this image is already in flight.
         let held = runtime.inflight_fetch(key.clone()).await;
         for _ in 0..8 {
             let blob = runtime
-                .resolve(&token, "original")
+                .resolve(&token, "w300")
                 .await
                 .expect("stale bytes are served while a refresh runs");
             assert_eq!(blob.bytes, bytes);
@@ -2267,7 +2688,7 @@ mod tests {
 
         drop(held);
         let blob = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale bytes are served");
         assert_eq!(blob.bytes, bytes);
@@ -2283,7 +2704,7 @@ mod tests {
         })
         .await;
         let blob = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale bytes are served");
         assert_eq!(blob.bytes, bytes);
@@ -2294,7 +2715,7 @@ mod tests {
     async fn a_stale_refresh_slot_frees_itself_when_its_task_panics_or_is_dropped() {
         let token = "d".repeat(64);
         let (_temp, runtime) = stale_cache_fixture(&token, b"stale-bytes").await;
-        let key = "fixture-token:original".to_string();
+        let key = "fixture-token:w300".to_string();
 
         let slot = runtime
             .reserve_stale_refresh(key.clone())
@@ -2506,7 +2927,7 @@ mod tests {
             let runtime = Arc::clone(&runtime);
             let token = token.clone();
             tasks.push(tokio::spawn(async move {
-                runtime.resolve(&token, "original").await
+                runtime.resolve(&token, "w300").await
             }));
         }
         // Let the initial lookups through only once all of them have started,
@@ -2517,7 +2938,7 @@ mod tests {
         .await;
         release_reads.send_replace(REQUEST_COUNT);
         // Hold the initializer's lookups until every request has joined it.
-        let key = format!("{token}:original");
+        let key = format!("{token}:w300");
         let inflight = Arc::clone(&runtime.inflight);
         let joined = || {
             inflight

@@ -115,12 +115,7 @@ impl AppUseCase {
             &Utc::now(),
         );
         Ok(Some(crate::types::MovieAvailabilityProjection {
-            status: match decision.status {
-                crate::types::MovieAvailabilityStatus::Available => "available",
-                crate::types::MovieAvailabilityStatus::Waiting => "waiting",
-                crate::types::MovieAvailabilityStatus::Unknown => "unknown",
-            }
-            .to_string(),
+            status: decision.status.as_str().to_string(),
             effective_date: decision.effective_date,
             estimated: decision.estimated,
             reason: decision.reason,
@@ -1055,6 +1050,7 @@ impl AppUseCase {
                 let additional_file_ids = media_files
                     .iter()
                     .filter(|file| file.id != selected_file.id)
+                    .filter(|file| file.profile_slot == selected_file.profile_slot)
                     .filter(|file| file.episode_id.as_deref() == Some(episode_id))
                     .map(|file| file.id.clone())
                     .collect::<Vec<_>>();
@@ -1081,6 +1077,7 @@ impl AppUseCase {
             let additional_file_ids = media_files
                 .iter()
                 .filter(|file| file.id != selected_file.id)
+                .filter(|file| file.profile_slot == selected_file.profile_slot)
                 .filter(|file| {
                     file.series_movie_link_ids
                         .iter()
@@ -1112,6 +1109,8 @@ impl AppUseCase {
         let additional_file_ids = media_files
             .iter()
             .filter(|file| file.id != selected_file.id)
+            // Each quality profile keeps its own primary.
+            .filter(|file| file.profile_slot == selected_file.profile_slot)
             .filter(|file| movie_scope.file_is_inside_canonical_folder(&file.file_path))
             .map(|file| file.id.clone())
             .collect::<Vec<_>>();

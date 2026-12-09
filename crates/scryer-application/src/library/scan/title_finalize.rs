@@ -91,19 +91,27 @@ impl ScannedArrAdoptions {
     }
 }
 
-/// The episodes a title's scan found covered, in the order the pass found
-/// them. They are marked completed together once the pass has finalized its
-/// files, in one write instead of one per episode file.
+/// The episodes a title's scan found covered, per quality profile, in the
+/// order the pass found them. They are marked completed together once the
+/// pass has finalized its files, in one write per quality profile instead of
+/// one per episode file. A file covers its episode only for the quality
+/// profile it is filed under.
 #[derive(Default)]
 pub(crate) struct ScannedEpisodeCompletions {
-    episode_ids: Vec<String>,
-    seen: HashSet<String>,
+    episode_ids: std::collections::BTreeMap<scryer_domain::ProfileSlot, Vec<String>>,
+    seen: HashSet<(scryer_domain::ProfileSlot, String)>,
 }
 
 impl ScannedEpisodeCompletions {
-    fn push(&mut self, episode_id: &str) {
-        if self.seen.insert(episode_id.to_string()) {
-            self.episode_ids.push(episode_id.to_string());
+    fn push(&mut self, episode_id: &str, profile_slot: &scryer_domain::ProfileSlot) {
+        if self
+            .seen
+            .insert((profile_slot.clone(), episode_id.to_string()))
+        {
+            self.episode_ids
+                .entry(profile_slot.clone())
+                .or_default()
+                .push(episode_id.to_string());
         }
     }
 
@@ -114,29 +122,33 @@ impl ScannedEpisodeCompletions {
         if self.episode_ids.is_empty() {
             return;
         }
-        let episode_ids = std::mem::take(&mut self.episode_ids);
+        let batches = std::mem::take(&mut self.episode_ids);
         self.seen.clear();
-        let batched = app
-            .services
-            .workflow
-            .acquisition_scope_states
-            .complete_acquisition_scopes_for_episodes(
-                title_id,
-                &episode_ids,
-                Some(&chrono::Utc::now().to_rfc3339()),
-                false,
-            )
-            .await
-            .is_ok();
-        if !batched {
-            for episode_id in &episode_ids {
-                crate::import_workflow::mark_wanted_completed(
-                    app,
+        for (profile_slot, episode_ids) in batches {
+            let batched = app
+                .services
+                .workflow
+                .acquisition_scope_states
+                .complete_acquisition_scopes_for_episodes_in_slot(
                     title_id,
-                    Some(episode_id),
+                    &episode_ids,
+                    &profile_slot,
+                    Some(&chrono::Utc::now().to_rfc3339()),
                     false,
                 )
-                .await;
+                .await
+                .is_ok();
+            if !batched {
+                for episode_id in &episode_ids {
+                    crate::import_workflow::mark_wanted_completed_in_slot(
+                        app,
+                        title_id,
+                        Some(episode_id),
+                        &profile_slot,
+                        false,
+                    )
+                    .await;
+                }
             }
         }
     }
@@ -173,11 +185,13 @@ fn scanned_movie_file_role(edition: Option<&str>) -> crate::MediaFileRole {
 /// gone, a re-found loser leaves the episode missing until the operator
 /// picks. An alternate cut alone also leaves it missing, and a completed row
 /// would hold back a release parked for it. A failed read keeps the old
-/// behaviour and completes the row.
+/// behaviour and completes the row. Only files of `profile_slot`, the scanned
+/// file's own quality profile, count.
 async fn series_movie_episode_is_covered(
     app: &AppUseCase,
     title_id: &str,
     episode_id: &str,
+    profile_slot: &scryer_domain::ProfileSlot,
     unlinked_file_id: Option<&str>,
 ) -> bool {
     match app
@@ -187,10 +201,14 @@ async fn series_movie_episode_is_covered(
         .list_live_media_files_for_episode_ids(title_id, &[episode_id.to_string()])
         .await
     {
-        Ok(files) => files.iter().any(|file| {
-            (Some(file.media_file.id.as_str()) == unlinked_file_id && file.title_role.is_primary())
-                || file.primary_episode_ids.iter().any(|id| id == episode_id)
-        }),
+        Ok(files) => files
+            .iter()
+            .filter(|file| &file.media_file.profile_slot == profile_slot)
+            .any(|file| {
+                (Some(file.media_file.id.as_str()) == unlinked_file_id
+                    && file.title_role.is_primary())
+                    || file.primary_episode_ids.iter().any(|id| id == episode_id)
+            }),
         Err(_) => true,
     }
 }
@@ -198,12 +216,17 @@ async fn series_movie_episode_is_covered(
 /// Whether a movie scan that found a file with `file_role` may mark the
 /// movie's wanted row completed: the file is Primary, or the movie already has
 /// a Primary. An alternate cut alone leaves the movie missing, and a completed
-/// row would hold back a release parked for it.
-fn movie_is_covered(file_role: crate::MediaFileRole, existing_files: &[TitleMediaFile]) -> bool {
+/// row would hold back a release parked for it. Only the file's own quality
+/// profile counts: another profile's Primary covers that profile alone.
+fn movie_is_covered(
+    file_role: crate::MediaFileRole,
+    profile_slot: &scryer_domain::ProfileSlot,
+    existing_files: &[TitleMediaFile],
+) -> bool {
     file_role == crate::MediaFileRole::Primary
-        || existing_files
-            .iter()
-            .any(|file| file.role == crate::MediaFileRole::Primary)
+        || existing_files.iter().any(|file| {
+            file.role == crate::MediaFileRole::Primary && &file.profile_slot == profile_slot
+        })
 }
 
 #[expect(
@@ -365,6 +388,7 @@ async fn persist_scanned_media_analysis_outcome(
     title: &Title,
     file_id: &str,
     inspected: crate::media::discs::CataloguedMediaAnalysis,
+    prior: Option<&TitleMediaFile>,
 ) -> (Duration, bool) {
     let db_started = Instant::now();
     let files = &app.services.library.media_files;
@@ -423,12 +447,32 @@ async fn persist_scanned_media_analysis_outcome(
                     return (db_started.elapsed(), recorded);
                 }
             }
-            let update_result = app
-                .services
-                .library
-                .media_files
-                .update_media_file_analysis_if_unchanged(&current, *analysis)
-                .await;
+            // A file replaced in place by an encode of what the row described
+            // keeps the row as it was as its source, recorded with the new
+            // analysis; a file that already has a source keeps that one.
+            let encode_source = prior
+                .filter(|prior| {
+                    prior.id == current.id
+                        && prior.file_path == current.file_path
+                        && crate::media_file_source::is_external_encode(
+                            prior,
+                            current.size_bytes,
+                            &analysis,
+                        )
+                })
+                .map(|prior| crate::MediaFileSource::external_encode_of(prior, Utc::now()));
+            let update_result = match encode_source {
+                Some(source) => {
+                    files
+                        .update_media_file_analysis_recording_source(&current, *analysis, &source)
+                        .await
+                }
+                None => {
+                    files
+                        .update_media_file_analysis_if_unchanged(&current, *analysis)
+                        .await
+                }
+            };
             match update_result {
                 Ok(updated) => updated,
                 Err(error) => {
@@ -607,12 +651,24 @@ pub(crate) async fn finalize_title_scan_file(
             should_refresh_source_signature,
             should_invalidate_full_hashes,
             replaced_episode_ids: _,
+            profile_slot: _,
+            prior: _,
         } => Some(ExistingScannedMediaFile {
             file_id,
             should_skip_analysis: *should_skip_analysis,
             should_refresh_source_signature: *should_refresh_source_signature,
             should_invalidate_full_hashes: *should_invalidate_full_hashes,
         }),
+        PlannedTitleScanRecord::New => None,
+    };
+    // A scan files new files under main; a catalogued file keeps its own
+    // quality profile and covers its episodes only for that profile.
+    let file_profile_slot = match &record {
+        PlannedTitleScanRecord::Existing { profile_slot, .. } => profile_slot.clone(),
+        PlannedTitleScanRecord::New => scryer_domain::ProfileSlot::main(),
+    };
+    let prior = match &record {
+        PlannedTitleScanRecord::Existing { prior, .. } => prior.clone(),
         PlannedTitleScanRecord::New => None,
     };
 
@@ -793,11 +849,12 @@ pub(crate) async fn finalize_title_scan_file(
                 app,
                 &title.id,
                 &episode.id,
+                &file_profile_slot,
                 series_movie_file_was_unlinked.then_some(persisted_file.file_id.as_str()),
             )
             .await
         {
-            episode_completions.push(&episode.id);
+            episode_completions.push(&episode.id, &file_profile_slot);
         }
     }
 
@@ -852,9 +909,14 @@ pub(crate) async fn finalize_title_scan_file(
 
     if let Some(outcome) = analysis_outcome {
         let analysis_status = scanned_media_analysis_status(&outcome.outcome);
-        let (analysis_db_elapsed, analysis_persisted) =
-            persist_scanned_media_analysis_outcome(app, title, &persisted_file.file_id, outcome)
-                .await;
+        let (analysis_db_elapsed, analysis_persisted) = persist_scanned_media_analysis_outcome(
+            app,
+            title,
+            &persisted_file.file_id,
+            outcome,
+            prior.as_deref(),
+        )
+        .await;
         *db_elapsed = db_elapsed.saturating_add(analysis_db_elapsed);
         if analysis_persisted {
             emit_scanned_media_file_analyzed_event(
@@ -903,8 +965,7 @@ async fn persist_ignored_movie_scan_file_metadata_error(
     let library_path = if title_scan_root.trim().is_empty() {
         fallback_library_path = file_path
             .parent()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|path| path.to_string_lossy().into_owned());
         fallback_library_path.as_str()
     } else {
         title_scan_root
@@ -1020,6 +1081,9 @@ pub(super) async fn finalize_movie_scan_file(
     let existing_record = existing_files
         .iter()
         .find(|item| item.file_path == file.path);
+    // The row as the scan found it, kept when the size changed in case
+    // analysis finds an encode of what it described.
+    let prior = existing_record.filter(|existing| existing.size_bytes != snapshot.size_bytes);
     let existing = existing_record.map(|existing| ExistingScannedMediaFile {
         file_id: existing.id.as_str(),
         should_skip_analysis: title_media_file_matches_snapshot(existing, &snapshot),
@@ -1075,7 +1139,15 @@ pub(super) async fn finalize_movie_scan_file(
             .find(|item| item.file_path == file.path)
             .map_or(new_file_role, |existing| existing.role)
     });
-    let movie_covered = movie_is_covered(file_role, &existing_files);
+    // A scan files new files under main; a catalogued file keeps its own
+    // quality profile, and covers only that profile's movie.
+    let file_profile_slot = existing_files
+        .iter()
+        .find(|item| item.file_path == file.path)
+        .map_or_else(scryer_domain::ProfileSlot::main, |existing| {
+            existing.profile_slot.clone()
+        });
+    let movie_covered = movie_is_covered(file_role, &file_profile_slot, &existing_files);
     if mode == LibraryScanTitleWalkMode::FolderReconciliation
         && persisted_file.should_analyze
         && let Err(error) = app
@@ -1165,6 +1237,7 @@ pub(super) async fn finalize_movie_scan_file(
             title,
             &persisted_file.file_id,
             analysis_outcome,
+            prior,
         )
         .await;
         if analysis_persisted {
@@ -1199,7 +1272,14 @@ pub(super) async fn finalize_movie_scan_file(
                 "failed to list collections during movie scan"
             );
             if movie_covered {
-                crate::import_workflow::mark_wanted_completed(app, &title.id, None, false).await;
+                crate::import_workflow::mark_wanted_completed_in_slot(
+                    app,
+                    &title.id,
+                    None,
+                    &file_profile_slot,
+                    false,
+                )
+                .await;
             }
             if persisted_file.title_updated {
                 app.emit_title_updated_activity(None, title).await;
@@ -1221,7 +1301,14 @@ pub(super) async fn finalize_movie_scan_file(
     }
 
     if movie_covered {
-        crate::import_workflow::mark_wanted_completed(app, &title.id, None, false).await;
+        crate::import_workflow::mark_wanted_completed_in_slot(
+            app,
+            &title.id,
+            None,
+            &file_profile_slot,
+            false,
+        )
+        .await;
     }
     if persisted_file.title_updated {
         app.emit_title_updated_activity(None, title).await;

@@ -39,6 +39,7 @@ import {
   loadListIdOptions,
   loadQualityProfileIdOptions,
   loadQualityProfileNames,
+  loadTranscodeProfileNames,
   loadUserIdOptions,
   loadTitleTagLabels,
 } from "@/lib/utils/rule-builder-catalogs";
@@ -251,6 +252,7 @@ export function SettingsLifecycleRulesContainer({
   const builderOptionLoaders = useMemo(
     () => ({
       qualityProfiles: () => loadQualityProfileNames(client),
+      transcodeProfiles: () => loadTranscodeProfileNames(client),
       titleTags: () => loadTitleTagLabels(client),
       qualityProfileIds: () => loadQualityProfileIdOptions(client),
       lists: () => loadListIdOptions(client),

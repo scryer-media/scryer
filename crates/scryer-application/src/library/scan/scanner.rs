@@ -974,6 +974,15 @@ pub trait MetadataGateway: Send + Sync {
         ))
     }
 
+    /// The gateway's current reference bundle, unless it is the one named by
+    /// `known_blake3`.
+    async fn reference_bundle(
+        &self,
+        _known_blake3: Option<&str>,
+    ) -> AppResult<crate::reference_bundle::ReferenceBundleFetch> {
+        Ok(crate::reference_bundle::ReferenceBundleFetch::NotAvailable)
+    }
+
     async fn search_tvdb(
         &self,
         query: &str,

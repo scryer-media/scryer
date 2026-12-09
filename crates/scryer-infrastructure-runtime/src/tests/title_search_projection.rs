@@ -196,12 +196,14 @@ async fn assert_multilingual_projection(
     }
 
     let terms = projected_terms(datastore, "swedish-show").await?;
+    // `Över Atlanten` and `Over Atlanten` share one literal form under the
+    // same language, so they are one row; the Danish alias is the other.
     assert_eq!(
         terms
             .iter()
             .filter(|term| term.term_kind == "tagged_alias")
             .count(),
-        3
+        2
     );
     assert!(
         terms
@@ -244,10 +246,11 @@ async fn assert_multilingual_projection(
     // `ß` spelled `ss`, so someone typing `Muller Strasse` reaches this row.
     let name = term(&terms, "name", "die muller strasse");
     assert_eq!(name.raw_term, "Die Müller Straße");
-    // The literal form keeps every diacritic and the ß: it is what release
-    // and import resolution key on. Only the lenient form folds them.
-    assert_eq!(name.literal_term, "die müller straße");
-    assert_eq!(name.stripped_year_key, "die müller straße");
+    // The literal form is what release and import resolution key on. It
+    // drops a diacritic from a Latin letter, as release names do, and keeps
+    // the ß; only the lenient form spells that `ss`.
+    assert_eq!(name.literal_term, "die muller straße");
+    assert_eq!(name.stripped_year_key, "die muller straße");
     assert_eq!(name.script, "latin");
     assert_eq!(name.numbers_key, "");
     assert_eq!(name.char_length, 17);
@@ -264,7 +267,7 @@ async fn assert_multilingual_projection(
     );
 
     let alias = term(&terms, "alias", "grusse aus berlin");
-    assert_eq!(alias.literal_term, "grüße aus berlin");
+    assert_eq!(alias.literal_term, "gruße aus berlin");
     assert_eq!(alias.title_year, Some(1998));
 
     // The per-word typo lane carries the same fold, so a query typed
@@ -294,7 +297,7 @@ async fn assert_multilingual_projection(
     let umlaut = term(&umlaut, "name", "muller").clone();
     let spelled_out = projected_terms(datastore, "de-mueller").await?;
     let spelled_out = term(&spelled_out, "name", "mueller").clone();
-    assert_eq!(umlaut.literal_term, "müller");
+    assert_eq!(umlaut.literal_term, "muller");
     assert_eq!(spelled_out.literal_term, "mueller");
     assert_eq!(
         key_for(datastore, &umlaut, "de-u-co-phonebk").await?,
@@ -334,7 +337,7 @@ async fn assert_multilingual_projection(
         term(&terms, "name", "gassho").romanization_key.as_deref(),
         Some("gassho")
     );
-    assert_eq!(term(&terms, "name", "gassho").literal_term, "gasshō");
+    assert_eq!(term(&terms, "name", "gassho").literal_term, "gassho");
     assert_eq!(
         term(&terms, "alias", "gasshou").romanization_key.as_deref(),
         Some("gassho")
@@ -430,7 +433,7 @@ async fn assert_multilingual_projection(
     let terms = projected_terms(datastore, "jp-mixed").await?;
     let latin = term(&terms, "name", "kokaku kidotai");
     assert_eq!(latin.script, "latin");
-    assert_eq!(latin.literal_term, "kōkaku kidōtai");
+    assert_eq!(latin.literal_term, "kokaku kidotai");
     assert_eq!(latin.romanization_key.as_deref(), Some("kokakukidotai"));
     assert_eq!(
         profiles_for(datastore, latin).await?,
@@ -589,4 +592,115 @@ async fn multilingual_title_projection_on_postgres() -> AppResult<()> {
     admin_pool.close().await;
     cleanup.map_err(|error| AppError::Repository(format!("failed to drop schema: {error}")))?;
     result
+}
+
+/// Every title's projected rows by title name, without the insert-assigned
+/// term ids.
+async fn projection_by_name(
+    datastore: &StoreDatastore,
+    titles: &[(&str, &str)],
+) -> AppResult<Vec<(String, Vec<(String, String)>)>> {
+    let mut by_name = Vec::new();
+    for (id, name) in titles {
+        let mut rows = projected_terms(datastore, id)
+            .await?
+            .into_iter()
+            .map(|term| (term.term_kind, term.literal_term))
+            .collect::<Vec<_>>();
+        rows.sort();
+        by_name.push(((*name).to_string(), rows));
+    }
+    by_name.sort();
+    Ok(by_name)
+}
+
+/// Rebuild a catalog whose titles carry `ids` and return its projection by
+/// title name, after checking that restating each title in turn, the way a
+/// title write does, leaves the rebuilt projection exactly as it was.
+async fn rebuilt_catalog(
+    names: &[&str],
+    ids: &[&str],
+) -> AppResult<Vec<(String, Vec<(String, String)>)>> {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_title_search_rebuild_order_{}_{}.db",
+        chrono::Utc::now().timestamp_micros(),
+        Id::new().0
+    ));
+    let services = SqliteServices::new(db.to_string_lossy()).await?;
+    let result = async {
+        let catalog = TitleStore::new(services.datastore());
+        let mut created = Vec::new();
+        for (id, name) in ids.iter().zip(names) {
+            let title = multilingual_title(id, name, Some("eng"), None, &[], &[]);
+            TitleRepository::create(&catalog, title.clone()).await?;
+            created.push(title);
+        }
+        scryer_infrastructure_library_search::rebuild_title_search_projection(services.pool())
+            .await?;
+        let titles = ids
+            .iter()
+            .copied()
+            .zip(names.iter().copied())
+            .collect::<Vec<_>>();
+        let rebuilt = projection_by_name(&services.datastore(), &titles).await?;
+        for title in &created {
+            let mut tx = services
+                .pool()
+                .begin()
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+            scryer_infrastructure_library_search::replace_title_search_projection_tx(
+                &mut tx, title,
+            )
+            .await?;
+            tx.commit()
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+            assert_eq!(
+                projection_by_name(&services.datastore(), &titles).await?,
+                rebuilt,
+                "restating {} changed the rebuilt projection",
+                title.name
+            );
+        }
+        Ok(rebuilt)
+    }
+    .await;
+    services.pool().close().await;
+    let _ = std::fs::remove_file(&db);
+    result
+}
+
+#[tokio::test]
+async fn rebuild_gives_the_same_names_whatever_the_title_order() -> AppResult<()> {
+    // Two titles share an aside head no title holds as its own name; a third
+    // holds its head outright.
+    let names = [
+        "Harbor Lights (Encore)",
+        "Harbor Lights (Revival)",
+        "Quiet Meridian",
+        "Quiet Meridian (Revival)",
+    ];
+    let forward = rebuilt_catalog(&names, &["a-1", "b-2", "c-3", "d-4"]).await?;
+    let reversed = rebuilt_catalog(&names, &["d-4", "c-3", "b-2", "a-1"]).await?;
+    assert_eq!(forward, reversed);
+
+    let aliases = |name: &str| -> Vec<String> {
+        forward
+            .iter()
+            .find(|(title, _)| title == name)
+            .map(|(_, rows)| {
+                rows.iter()
+                    .filter(|(kind, _)| kind == "alias")
+                    .map(|(_, term)| term.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    // Neither shared-head title sees the other's derived head, so both carry it.
+    assert_eq!(aliases("Harbor Lights (Encore)"), vec!["harbor lights"]);
+    assert_eq!(aliases("Harbor Lights (Revival)"), vec!["harbor lights"]);
+    // A head another title holds as its own name is never added.
+    assert!(aliases("Quiet Meridian (Revival)").is_empty());
+    Ok(())
 }

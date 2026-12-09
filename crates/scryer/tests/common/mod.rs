@@ -151,6 +151,9 @@ pub struct TestContext {
     _title_index_dir: tempfile::TempDir,
     pub staged_nzb_store: Arc<FileSystemStagedNzbStore>,
     pub staged_nzb_dir: tempfile::TempDir,
+    /// The worker link the app's worker use cases hold; not listening until
+    /// a test starts it.
+    pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
 }
 
 #[derive(Clone)]
@@ -220,6 +223,17 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
         self.wanted
             .get_acquisition_scope_state_for_scope(title_id, scope)
+            .await
+    }
+
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: scryer_application::AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
+        self.wanted
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
             .await
     }
 
@@ -326,6 +340,44 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     ) -> AppResult<bool> {
         self.wanted
             .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+            .await
+    }
+
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: scryer_application::AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        self.wanted
+            .complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                scope,
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
+            .await
+    }
+
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        self.wanted
+            .complete_acquisition_scopes_for_episodes_in_slot(
+                title_id,
+                episode_ids,
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
             .await
     }
 
@@ -955,6 +1007,46 @@ type WrapImportSnapshotStore = Box<
         + Send,
 >;
 
+/// Where [`KeepJoinedCopy`] keeps its copies, under the test's app data dir.
+const JOINED_COPIES_DIR: &str = "joined-copies";
+
+/// The real Matroska join, keeping a copy of each joined file and the path
+/// it was written to, per job, before the job goes on to placement.
+struct KeepJoinedCopy {
+    copies: std::path::PathBuf,
+}
+
+#[async_trait]
+impl scryer_application::transcoding::jobs::TranscodeAssembler for KeepJoinedCopy {
+    fn available(&self) -> bool {
+        scryer_interface_transcode_link::MatroskaJoinAssembler.available()
+    }
+
+    async fn assemble(
+        &self,
+        request: scryer_application::transcoding::jobs::AssemblyRequest,
+    ) -> Result<
+        scryer_application::transcoding::jobs::AssembledFile,
+        scryer_application::transcoding::jobs::AssemblyFailure,
+    > {
+        let dir = self.copies.join(&request.job_id);
+        let output = request.output.clone();
+        let joined = scryer_interface_transcode_link::MatroskaJoinAssembler
+            .assemble(request)
+            .await?;
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .expect("joined copies dir");
+        tokio::fs::copy(&output, dir.join("joined.mkv"))
+            .await
+            .expect("copy of the joined file");
+        tokio::fs::write(dir.join("output-path"), output.to_string_lossy().as_bytes())
+            .await
+            .expect("joined output path");
+        Ok(joined)
+    }
+}
+
 impl TestContext {
     pub async fn new() -> Self {
         Self::new_with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
@@ -1211,6 +1303,11 @@ impl TestContext {
             WorkflowOperationStore::new(datastore.clone())
                 .with_encryption_key(db.encryption_key_state()),
         );
+        // Wired as production wires it; only tests that start it listen.
+        let transcode_link = Arc::new(
+            scryer_interface_transcode_link::TranscodeLink::new()
+                .with_scratch(app_data_dir.path().join("transcode-scratch")),
+        );
         let services = AppServices::builder(
             titles,
             shows,
@@ -1247,6 +1344,29 @@ impl TestContext {
         .with_subtitle_downloads(Arc::new(subtitle_download_store))
         .with_libraries(Arc::new(library_store.clone()))
         .with_delay_profiles(Arc::new(DelayProfileStore::new(datastore.clone())))
+        .with_transcode_profiles(Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_profile_store::TranscodeProfileStore::new(
+                datastore.clone(),
+            ),
+        ))
+        .with_transcode_workers(Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                datastore.clone(),
+            )
+            .with_encryption_key(db.encryption_key_state()),
+        ))
+        .with_transcode_worker_connections(transcode_link.clone())
+        .with_transcode_assembler(Arc::new(KeepJoinedCopy {
+            copies: app_data_dir.path().join(JOINED_COPIES_DIR),
+        }))
+        .with_transcode_jobs(Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                datastore.clone(),
+            ),
+        ))
+        .with_transcode_scratch(Some(app_data_dir.path().join("transcode-scratch")))
+        // A runner's disk may hold less than the floor; the pieces here are small.
+        .with_transcode_scratch_floor(0)
         .with_external_account_store(Arc::new(user_store.clone()))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)
@@ -1368,6 +1488,7 @@ impl TestContext {
             _title_index_dir: title_index_dir,
             staged_nzb_store,
             staged_nzb_dir,
+            transcode_link,
         }
     }
 
@@ -1383,6 +1504,20 @@ impl TestContext {
         self.media_files
             .set_media_file_roles_for_episode(title_id, episode_id, file_id, &[])
             .await
+    }
+
+    /// The copy of a transcode job's joined file the test assembler kept, and
+    /// the scratch path the join wrote it to. The scratch file is placed or
+    /// deleted as the job ends, so tests read the join through this copy.
+    pub fn transcode_joined_copy(&self, job_id: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = self
+            .app_data_dir
+            .path()
+            .join(JOINED_COPIES_DIR)
+            .join(job_id);
+        let output = std::fs::read_to_string(dir.join("output-path"))
+            .expect("the test assembler recorded the join's output path");
+        (dir.join("joined.mkv"), std::path::PathBuf::from(output))
     }
 
     /// URL for the GraphQL endpoint.
@@ -2052,7 +2187,10 @@ async fn serve_gated_connection(
 
     let mut head = Vec::new();
     let mut chunk = [0_u8; 4096];
-    while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+    while !head
+        .array_windows::<4>()
+        .any(|window| window == b"\r\n\r\n")
+    {
         match stream.read(&mut chunk).await {
             Ok(0) | Err(_) => return,
             Ok(read) => head.extend_from_slice(&chunk[..read]),

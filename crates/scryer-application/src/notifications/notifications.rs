@@ -464,6 +464,7 @@ impl AppUseCase {
                 manual_interaction: None,
                 media_request: None,
                 title_move: None,
+                quality_profile_name: None,
             })
             .await
     }
@@ -646,8 +647,7 @@ impl AppUseCase {
         self.services
             .notifications
             .notification_provider()
-            .map(|p| p.available_provider_types())
-            .unwrap_or_default()
+            .map_or_default(|p| p.available_provider_types())
     }
 
     pub fn notification_provider_config_fields(
@@ -657,8 +657,7 @@ impl AppUseCase {
         self.services
             .notifications
             .notification_provider()
-            .map(|p| p.config_fields_for_provider(provider_type))
-            .unwrap_or_default()
+            .map_or_default(|p| p.config_fields_for_provider(provider_type))
     }
 
     pub fn notification_provider_name(&self, provider_type: &str) -> Option<String> {
@@ -675,8 +674,7 @@ impl AppUseCase {
         self.services
             .notifications
             .notification_provider()
-            .map(|p| p.supported_events_for_provider(provider_type))
-            .unwrap_or_default()
+            .map_or_default(|p| p.supported_events_for_provider(provider_type))
     }
 
     pub fn notification_provider_supports_test(&self, provider_type: &str) -> bool {

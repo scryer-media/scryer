@@ -79,6 +79,21 @@ pub struct RuleBuilderOutputDescriptor {
     pub variants: Option<&'static [&'static str]>,
     /// Outputs that cannot be chosen with this one. Each pair is listed once.
     pub conflicts_with: Vec<&'static str>,
+    /// Set on outputs that are one choice of a single action: the builder
+    /// offers the action once and asks for the choice, with nothing chosen
+    /// until the author picks one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choice: Option<RuleBuilderOutputChoice>,
+}
+
+/// One choice of an action the builder offers once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleBuilderOutputChoice {
+    /// The action's tag, shared by every choice of it on every subject.
+    pub action_label_key: String,
+    /// This choice's own tag.
+    pub label_key: String,
 }
 
 /// Which bound an output rule sets.
@@ -180,6 +195,12 @@ pub fn lifecycle_output_id(head: LifecycleActionHead) -> &'static str {
         LifecycleActionHead::DeleteEpisodeFiles => "DELETE_EPISODE_FILES",
         LifecycleActionHead::FetchEpisodeSubtitles => "FETCH_EPISODE_SUBTITLES",
         LifecycleActionHead::NotifyEpisode => "NOTIFY_EPISODE",
+        LifecycleActionHead::TranscodeKeep => "TRANSCODE_KEEP",
+        LifecycleActionHead::TranscodeReplace => "TRANSCODE_REPLACE",
+        LifecycleActionHead::TranscodeSeasonKeep => "TRANSCODE_SEASON_KEEP",
+        LifecycleActionHead::TranscodeSeasonReplace => "TRANSCODE_SEASON_REPLACE",
+        LifecycleActionHead::TranscodeEpisodeKeep => "TRANSCODE_EPISODE_KEEP",
+        LifecycleActionHead::TranscodeEpisodeReplace => "TRANSCODE_EPISODE_REPLACE",
     }
 }
 
@@ -190,6 +211,7 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
         H::SetQualityProfile => (RuleBuilderValueKind::Choice, Some("qualityProfiles")),
         H::MoveToLibrary => (RuleBuilderValueKind::Choice, Some("libraries")),
         H::MoveToRoot => (RuleBuilderValueKind::Choice, Some("roots")),
+        head if head.is_transcode() => (RuleBuilderValueKind::Choice, Some("transcodeProfiles")),
         H::Notify | H::NotifySeason | H::NotifyEpisode => (RuleBuilderValueKind::Text, None),
         _ => (RuleBuilderValueKind::Flag, None),
     };
@@ -228,6 +250,14 @@ fn lifecycle_output(head: LifecycleActionHead) -> RuleBuilderOutputDescriptor {
             .iter()
             .map(|other| lifecycle_output_id(*other))
             .collect(),
+        choice: head.is_transcode().then(|| RuleBuilderOutputChoice {
+            action_label_key: "ruleOutput.lifecycle.transcode".to_string(),
+            label_key: if head.base() == H::TranscodeReplace {
+                "ruleOutput.lifecycle.transcode.replace".to_string()
+            } else {
+                "ruleOutput.lifecycle.transcode.keep".to_string()
+            },
+        }),
     }
 }
 
@@ -386,5 +416,46 @@ mod tests {
         assert!(move_to_root.contains(&lifecycle_output_id(
             LifecycleActionHead::DeleteEpisodeFiles
         )));
+    }
+
+    #[test]
+    fn transcode_outputs_are_one_action_with_a_required_choice_and_profile() {
+        let schema = lifecycle_builder_schema();
+        for subject in &schema.subjects {
+            let transcodes: Vec<_> = schema
+                .outputs
+                .iter()
+                .filter(|output| subject.outputs.contains(&output.id) && output.choice.is_some())
+                .collect();
+            assert_eq!(
+                transcodes.len(),
+                2,
+                "{} offers keep and replace",
+                subject.id
+            );
+            let choices: Vec<_> = transcodes
+                .iter()
+                .map(|output| output.choice.as_ref().unwrap())
+                .collect();
+            assert!(
+                choices
+                    .iter()
+                    .all(|choice| choice.action_label_key == "ruleOutput.lifecycle.transcode")
+            );
+            assert_ne!(choices[0].label_key, choices[1].label_key);
+            for output in transcodes {
+                assert_eq!(output.value_kind, RuleBuilderValueKind::Choice);
+                assert_eq!(output.options, Some("transcodeProfiles"));
+                assert_eq!(output.destructive, output.head.ends_with("_replace"));
+            }
+        }
+        // Keep at one subject cannot be chosen with replace at another.
+        let keep = schema
+            .outputs
+            .iter()
+            .find(|output| output.id == "TRANSCODE_KEEP")
+            .unwrap();
+        assert!(keep.conflicts_with.contains(&"TRANSCODE_EPISODE_REPLACE"));
+        assert!(keep.conflicts_with.contains(&"TRANSCODE_REPLACE"));
     }
 }

@@ -189,7 +189,7 @@ async fn seed(ctx: &TestContext, root: &std::path::Path) -> Vec<String> {
                 .execute(&mut *tx)
                 .await
                 .expect("insert episode");
-                if episode % 4 == 0 {
+                if episode.is_multiple_of(4) {
                     sqlx::query(
                         "INSERT INTO wanted_items (id, title_id, episode_id, media_type, status, created_at, updated_at) \
                          VALUES (?, ?, ?, 'episode', 'wanted', ?, ?)",
@@ -274,7 +274,7 @@ fn wal_frames(path: &std::path::Path) -> (u64, u64) {
     if bytes.len() < 32 {
         return (0, 0);
     }
-    let page_size = u32::from_be_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let page_size = u32::from_be_bytes(*bytes[8..12].as_array().unwrap()) as usize;
     let salt = &bytes[16..24];
     let (mut frames, mut commits) = (0, 0);
     let mut offset = 32;

@@ -408,7 +408,7 @@ fn community_pack_projection(
 ) -> Option<Vec<(u32, u32, String)>> {
     if selected.is_empty()
         || selected
-            .windows(2)
+            .array_windows::<2>()
             .any(|pair| std::ptr::eq(pair[0], pair[1]))
     {
         return None;
@@ -754,7 +754,10 @@ fn title_anchored_candidates(input: &NumberingInput<'_>) -> Vec<NumberingCandida
     let reason = format!(
         "release names community season {} (\"{}\")",
         community_season.index,
-        community_season.titles.first().map_or("", String::as_str)
+        community_season
+            .titles
+            .first()
+            .map_or_default(String::as_str)
     );
 
     if !input.parsed.episode_numbers.is_empty() {
@@ -1061,7 +1064,7 @@ fn ambiguous_cour_title_resolution(input: &NumberingInput<'_>) -> NumberingResol
                     &format!(
                         "release names community season {} (\"{}\"), a title another cour answers to as well",
                         season.index,
-                        season.titles.first().map_or("", String::as_str)
+                        season.titles.first().map_or_default(String::as_str)
                     ),
                 )
             })
@@ -1936,6 +1939,76 @@ fn names_a_real_episode(
 
 fn parse_catalog_number(value: Option<&str>) -> Option<i32> {
     value.and_then(|value| value.trim().parse::<i32>().ok())
+}
+
+/// Reads a single-episode anime name that carries only an absolute number
+/// by the series' per-season scene name it writes: `<season-2 name> - 05`
+/// is catalog (2, 5) when the catalog holds that episode. `scene_names` are
+/// the series' [`crate::acquisition::match_facts::scene_season_names`]; the
+/// longest one whose letters and digits occur in the release name's letters
+/// and digits wins. Returns whether the name was read that way, in which case
+/// no bridge translation applies.
+pub(crate) fn apply_scene_season_name(
+    title: &Title,
+    episodes: &[Episode],
+    scene_names: &[(String, u32)],
+    parsed: &mut crate::ParsedReleaseMetadata,
+) -> bool {
+    if title.facet != scryer_domain::MediaFacet::Anime || scene_names.is_empty() {
+        return false;
+    }
+    let Some(episode) = parsed.episode.as_ref() else {
+        return false;
+    };
+    let absolute = match (
+        episode.absolute_episode,
+        episode.absolute_episode_numbers.as_slice(),
+    ) {
+        (Some(number), []) => number,
+        (Some(number), [only]) if *only == number => number,
+        (None, [only]) => *only,
+        _ => return false,
+    };
+    if !episode.episode_numbers.is_empty()
+        || episode.full_season
+        || episode.is_multi_season
+        || episode.is_series_pack
+        || episode.release_type != crate::release_parser::ParsedEpisodeReleaseType::SingleEpisode
+        || episode.season.is_some_and(|season| season > 1)
+    {
+        return false;
+    }
+    let release: String = crate::title_matching::canonical_lookup_key(&parsed.raw_title)
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .collect();
+    let Some((_, season)) = scene_names
+        .iter()
+        .filter(|(name, _)| release.contains(name.as_str()))
+        .max_by_key(|(name, _)| name.chars().count())
+    else {
+        return false;
+    };
+    let (season_text, episode_text) = (season.to_string(), absolute.to_string());
+    let held = episodes.iter().any(|candidate| {
+        candidate.season_number.as_deref() == Some(season_text.as_str())
+            && candidate.episode_number.as_deref() == Some(episode_text.as_str())
+    });
+    if !held {
+        return false;
+    }
+    let Some(episode) = parsed.episode.as_mut() else {
+        return false;
+    };
+    episode.season = Some(*season);
+    episode.season_numbers = vec![*season];
+    episode.episode_numbers = vec![absolute];
+    episode.absolute_episode = None;
+    episode.absolute_episode_numbers.clear();
+    parsed
+        .parse_hints
+        .push("numbering:scene_season_name".to_string());
+    true
 }
 
 #[cfg(test)]

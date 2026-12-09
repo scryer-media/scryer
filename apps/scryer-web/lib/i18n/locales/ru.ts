@@ -64,6 +64,18 @@ const ru: LocaleDictionary = {
     "Структура медиафайла повреждена. Проверьте исходный файл перед импортом.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Медиафайл зашифрован, и его не удалось проверить.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Файл короче, чем указывает его контейнер, поэтому часть отсутствует. Импорт ждёт проверки.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "Контейнер ({{structure}}) указывает {{declaredEnd}}, но размер файла {{fileLength}}, поэтому не хватает {{missingBytes}}. Импорт ждёт проверки.",
+  "media.extentStructure.matroskaSegment": "сегмент Matroska",
+  "media.extentStructure.matroskaSeekEntry": "запись SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox": "блок MP4 верхнего уровня",
+  "media.extentStructure.mp4SampleTable": "таблица сэмплов MP4",
+  "media.extentStructure.riffSize": "размер в заголовке RIFF",
+  "media.extentStructure.aviMovi": "список movi AVI",
+  "media.extentStructure.aviIndex": "индекс AVI",
+  "media.extentStructure.unknown": "неизвестная структура",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Этот файл помечен плохим для тайтла, поэтому он не импортирован.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
@@ -86,7 +98,6 @@ const ru: LocaleDictionary = {
     "Удаление файла по отчёту не поддерживается на этой платформе. Пометьте его плохим.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Этот элемент — файл, помеченный плохим для своего тайтла. Подтвердите, чтобы восстановить его и снять пометку.",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer не может подключиться к шлюзу метаданных, поскольку системные часы расходятся более чем на 5 минут. Синхронизируйте системные часы и перезапустите Scryer.",
   "httpRelease.refusal.detailsUnavailable":
@@ -276,6 +287,7 @@ const ru: LocaleDictionary = {
   "help.seasonSearchTooltip":
     "Искать сезонный пакет для этого сезона в индексаторах.",
   "label.refresh": "Обновить",
+  "label.loadMore": "Загрузить ещё",
   "label.refreshing": "Обновление…",
   "label.save": "Сохранить",
   "label.saving": "Сохранение…",
@@ -422,7 +434,6 @@ const ru: LocaleDictionary = {
     "После синхронизации здесь появятся рекомендации.",
   "discovery.clearAll": "Очистить всё",
   "discovery.releaseYear": "Год выпуска",
-  "discovery.minimumRating": "Минимальный рейтинг",
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
@@ -607,10 +618,10 @@ const ru: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(отключён)",
   "settings.proxyClearPassword": "Удалить сохранённый пароль",
   "settings.proxyTunnelAuthHelp":
-    "Для SSH нужны имя пользователя и закрытый ключ Ed25519. Аутентификация по паролю не поддерживается.",
+    "Для SSH нужны имя пользователя и закрытый ключ Ed25519 или ML-DSA. Аутентификация по паролю не поддерживается.",
   "settings.proxyPrivateKey": "Закрытый ключ",
   "settings.proxyPrivateKeyHelp":
-    "поддерживаются только закрытые ключи Ed25519; создайте ключ командой `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
+    "поддерживаются закрытые ключи Ed25519 и ML-DSA (ssh-mldsa44-ed25519); создайте ключ командой `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 или новее) или `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
   "settings.proxyPrivateKeyStored": "Закрытый ключ задан",
   "settings.proxyPrivateKeyUnchanged":
     "Закрытый ключ сохранён. Вставьте новый, чтобы заменить его.",
@@ -627,7 +638,7 @@ const ru: LocaleDictionary = {
     "Забыть закреплённый ключ хоста. Следующее подключение доверится ключу, который предложит сервер, и закрепит его, поэтому делайте это, только если знаете, что ключ сервера действительно изменился.",
   "settings.proxyValidationTunnelUsername": "Туннелю нужно имя пользователя.",
   "settings.proxyValidationTunnelAuth":
-    "Для SSH-туннеля нужен закрытый ключ Ed25519.",
+    "Для SSH-туннеля нужен закрытый ключ Ed25519 или ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Назначить можно прокси любого вида. Решатель проверок не влияет на встроенный клиент, запросы которого отправляет не плагин.",
   "status.proxyCreated": "Прокси создан.",
@@ -873,6 +884,7 @@ const ru: LocaleDictionary = {
   "jobs.nextRunPrefix": "Следующий запуск: {{value}}",
   "jobs.nothingToDo": "Нечего делать, проверено {{value}}",
   "jobs.startedAt": "Запущено {{value}}",
+  "activity.jobs.queuedAt": "В очереди с {{value}}",
   "jobs.completedAt": "Завершено {{value}}",
   "jobs.failedToTrigger": "Не удалось запустить задание",
   "jobs.column.name": "Название",
@@ -897,6 +909,9 @@ const ru: LocaleDictionary = {
   "jobs.status.completed": "Завершено",
   "jobs.status.warning": "Предупреждение",
   "jobs.status.failed": "Ошибка",
+  "jobs.status.paused": "Приостановлено",
+  "jobs.status.cancelling": "Отменяется",
+  "jobs.status.cancelled": "Отменено",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "Рабочие папки загрузок: {{workspaces}}, распакованные архивы занимают {{bytes}} байт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
@@ -908,6 +923,8 @@ const ru: LocaleDictionary = {
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
   "jobs.triggerSource.scheduledDaily": "Ежедневный запуск",
   "jobs.triggerSource.systemInternal": "Внутренний системный процесс",
+  "jobs.triggerSource.rule": "Правило",
+  "jobs.triggerSource.qualityProfile": "Профиль качества",
   "deletePreview.counting": "Подсчёт файлов для удаления...",
   "deletePreview.error":
     "Не удалось подготовить предварительный просмотр удаления.",
@@ -940,6 +957,8 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
+  "settings.qualityProfileInheritNamed":
+    "Наследовать глобальный профиль ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
   "settings.qualityProfileUnknown":
@@ -1295,6 +1314,10 @@ const ru: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видеокодек (например, x265)",
   "settings.renameTokenAudioCodec": "Аудиокодек (например, DTS)",
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
+  "settings.renameTokenAudioLanguages":
+    "Языки звуковых дорожек (например, JPN+ENG)",
+  "settings.renameTokenVideoBitDepth":
+    "Глубина цвета видео в битах (например, 10)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
   "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",
@@ -1492,6 +1515,9 @@ const ru: LocaleDictionary = {
   "settings.languageChangeConfirm": "Изменить язык",
   "settings.metadataRehydrationStarted":
     "Обновление метаданных запущено. Материалы будут обновляться в фоновом режиме.",
+  "settings.metadataLanguageMismatch":
+    "Названия и описания загружаются на языке: {{current}}.",
+  "settings.metadataLanguageApply": "Использовать {{language}} для метаданных",
   "theme.light": "Светлая",
   "theme.dark": "Тёмная",
   "theme.system": "Системная",
@@ -1577,6 +1603,7 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.firstSeason": "Первый сезон",
   "search.monitorType.pilot": "Пилотный эпизод",
   "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
@@ -1801,6 +1828,7 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.retry": "Повторить загрузку параметров фильтра",
   "title.defaultRootFolder": "По умолчанию ({{path}})",
   "title.inheritDefault": "Наследовать значение по умолчанию",
+  "title.inheritQualityProfile": "Наследовать ({{name}})",
   "title.monitoredSection": "Отслеживаемые материалы: {{facet}}",
   "title.searchReleasesAction": "Искать релизы",
   "title.queueLatest": "Добавить последний релиз в очередь",
@@ -1992,6 +2020,221 @@ const ru: LocaleDictionary = {
   "activity.import": "Импорт",
   "activity.activity": "Активность",
   "activity.history": "История",
+  "activity.jobs": "Задания",
+  "activity.jobs.running": "Выполняются сейчас",
+  "activity.jobs.noRunning": "Нет выполняющихся заданий.",
+  "activity.jobs.noHistory":
+    "Нет завершённых запусков, подходящих под эти фильтры.",
+  "activity.jobs.runsInScryer": "Выполняется в Scryer",
+  "activity.jobs.runsOnWorker": "Выполняется на {{worker}}",
+  "activity.jobs.finishesAt": "Ожидаемое завершение {{value}}",
+  "activity.jobs.pause": "Приостановить",
+  "activity.jobs.resume": "Возобновить",
+  "activity.jobs.cancel": "Отменить",
+  "activity.jobs.controlFailed": "Не удалось изменить задание.",
+  "activity.jobs.services.title": "Фоновые службы",
+  "activity.jobs.services.wantedWalk": "Обход разыскиваемого",
+  "activity.jobs.services.titleHydration": "Метаданные тайтлов",
+  "activity.jobs.services.posterOverlays": "Наложения на постеры",
+  "activity.jobs.services.mediaServerPlayback":
+    "Сопоставление с медиасерверами",
+  "activity.jobs.services.downloadQueue": "Очередь загрузок",
+  "activity.jobs.services.weaverBridge": "Мост Weaver",
+  "activity.jobs.services.jobScheduler": "Планировщик заданий",
+  "activity.jobs.services.libraryRefresh": "Обновление библиотек",
+  "activity.jobs.services.artworkSchedule": "Кодирование обложек",
+  "activity.jobs.services.fullHashBackfill": "Досчёт полных хешей",
+  "activity.jobs.services.subtitleSchedule": "Поиск субтитров",
+  "activity.jobs.services.autoBackupSchedule":
+    "Автоматическое резервное копирование",
+  "activity.jobs.services.customJobSchedule": "Запланированные скрипты",
+  "activity.jobs.services.manualImports": "Ручной импорт",
+  "activity.jobs.services.downloadDeletes": "Удаление загрузок",
+  "activity.jobs.services.notifications": "Уведомления",
+  "activity.jobs.services.navigationBadges": "Значки навигации",
+  "activity.jobs.services.storageCapacity": "Место на дисках",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Отслеживание воспроизведения для жизненного цикла",
+  "activity.jobs.services.runtimeHealth": "Состояние среды выполнения",
+  "activity.jobs.services.imageCache": "Кэш изображений",
+  "activity.jobs.services.state.idle": "Простаивает",
+  "activity.jobs.services.state.working": "Работает",
+  "activity.jobs.services.state.waiting": "Ожидает",
+  "activity.jobs.services.state.failing": "Сбоит",
+  "activity.jobs.services.lastActivity": "Последняя активность {{value}}",
+  "activity.jobs.services.nextWake": "Следующий запуск {{value}}",
+  "activity.jobs.services.noActivity": "Нет активности с запуска Scryer",
+  "activity.jobs.filter.kind": "Задание",
+  "activity.jobs.filter.allKinds": "Все задания",
+  "activity.jobs.filter.state": "Состояние",
+  "activity.jobs.filter.allStates": "Все состояния",
+  "activity.jobs.filter.starter": "Кем запущено",
+  "activity.jobs.filter.allStarters": "Кем угодно",
+  "activity.jobs.filter.servicePasses": "Показывать проходы служб",
+  "activity.jobs.starter.user": "Пользователем",
+  "activity.jobs.starter.schedule": "По расписанию",
+  "activity.jobs.starter.system": "Scryer",
+  "activity.jobs.progress.items": "Элементы: {{done}} из {{total}}",
+  "activity.jobs.progress.files": "Файлы: {{done}} из {{total}}",
+  "activity.jobs.progress.titles": "Тайтлы: {{done}} из {{total}}",
+  "activity.jobs.progress.bytes": "{{done}} из {{total}}",
+  "activity.jobs.progress.frames": "Кадры: {{done}} из {{total}}",
+  "activity.jobs.progress.seconds": "Закодировано {{done}} из {{total}}",
+  "activity.jobs.progressDone.items": "Элементы: {{done}}",
+  "activity.jobs.progressDone.files": "Файлы: {{done}}",
+  "activity.jobs.progressDone.titles": "Тайтлы: {{done}}",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "Кадры: {{done}}",
+  "activity.jobs.progressDone.seconds": "Закодировано {{done}}",
+  "activity.jobs.refusal.notActive": "Это задание уже завершилось.",
+  "activity.jobs.refusal.notCancellable": "Это задание нельзя отменить.",
+  "activity.jobs.refusal.notPausable": "Это задание нельзя приостановить.",
+  "activity.jobs.refusal.notPaused": "Это задание не приостановлено.",
+  "activity.jobs.refusal.cancelRequested": "Это задание уже отменяется.",
+  "activity.jobs.refusal.controlDenied":
+    "Изменить это задание может только тот, кто его запустил, или администратор.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Это задание выполняется для всех пользователей, поэтому отменить его может только администратор.",
+  "activity.jobs.outcome.cancelled": "Отменено",
+  "activity.jobs.outcome.abandoned": "Остановлено без сообщения о результате",
+  "activity.jobs.imagePhase.waitingForScans":
+    "Ожидание сканирования библиотеки",
+  "activity.jobs.imagePhase.encoding": "Кодирование обложек",
+  "activity.jobs.imagePhase.refreshingUrls": "Обновление ссылок на обложки",
+  "activity.jobs.imagePhase.clearingCache": "Очистка кэша изображений",
+  "activity.jobs.imagePhase.rendering": "Отрисовка постеров",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Остановлено по окончании ночного окна; остальное ждёт следующего окна",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Часть изображений не обработана; они будут повторены при одном из следующих запусков",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Постеры обновлены, но синхронизация коллекций с медиасерверами не удалась",
+  "activity.jobs.queuePosition": "№ {{position}} в очереди · {{reason}}",
+  "transcoding.job.reason.passFailed":
+    "Кодирование раз за разом завершалось ошибкой.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg остановился с ошибкой.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg слишком долго не продвигался.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Кодирование раз за разом завершалось ошибкой: обработчик не смог отправить результат в Scryer.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Кодирование раз за разом завершалось ошибкой: обработчик не смог запустить ffmpeg или следить за ним.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Кодирование раз за разом завершалось ошибкой: во время кодирования не удалось прочитать источник.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Кодирование раз за разом завершалось ошибкой: у обработчика заканчивалось место во временной папке.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Кодирование раз за разом завершалось ошибкой: сам обработчик дал сбой во время выполнения.",
+  "transcoding.job.reason.passEnd.sshRunStalled":
+    "Кодирование раз за разом завершалось ошибкой: ffmpeg хоста слишком долго не продвигался.",
+  "transcoding.job.reason.passEnd.sshRunScratchFull":
+    "Кодирование раз за разом завершалось ошибкой: во временной папке Scryer для перекодирования закончилось место.",
+  "transcoding.job.reason.passRefused":
+    "Обработчик отказался выполнять кодирование.",
+  "transcoding.job.reason.workerRefused": "Обработчик не принял задание.",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "Исходный файл больше или меньше, чем принимает обработчик.",
+  "transcoding.job.reason.sourceUnreadable":
+    "Не удалось прочитать исходный файл.",
+  "transcoding.job.reason.sourceChanged":
+    "Размер исходного файла изменился после постановки задания в очередь.",
+  "transcoding.job.reason.sourceMoved":
+    "Исходный файл был заменён, перемещён или удалён после постановки задания в очередь.",
+  "transcoding.job.reason.assemblyUnavailable":
+    "Все части получены, но этот Scryer пока не умеет объединять их в один файл.",
+  "transcoding.job.reason.assemblyFailed":
+    "Не удалось объединить части в один файл.",
+  "transcoding.job.reason.scratchUnavailable":
+    "Не удалось использовать временную папку Scryer для перекодирования.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Ожидание свободного места во временной папке Scryer для перекодирования.",
+  "transcoding.job.reason.pausedByOperator": "Приостановлено администратором.",
+  "transcoding.job.reason.pausedBySchedule":
+    "Приостановлено вне расписания перекодирования.",
+  "transcoding.job.reason.pausedByPauseSwitch":
+    "Приостановлено, так как перекодирование приостановлено.",
+  "transcoding.job.reason.waitingForSchedule":
+    "Ожидает, пока это разрешит расписание перекодирования.",
+  "transcoding.job.reason.waitingForPauseSwitch":
+    "Ожидает возобновления перекодирования.",
+  "transcoding.job.reason.waitingForWorker": "Ожидает подключения обработчика.",
+  "transcoding.job.reason.waitingForFreeWorker":
+    "Ожидает свободного обработчика.",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "Ожидает обработчик с кодировщиком профиля.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "Ожидает обработчик, чей кодировщик записывает 10-битное видео.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "Ожидает обработчик, достаточно новый для этой задачи.",
+  "transcoding.job.reason.attachmentsLost":
+    "В закодированном файле нет вложений, которые есть в источнике.",
+  "transcoding.job.reason.guardBitDepth":
+    "Кодировщик не может записать битовую глубину профиля для этого источника.",
+  "transcoding.job.reason.guardFilter":
+    "В ffmpeg обработчика нет фильтра, нужного для кодирования.",
+  "transcoding.job.reason.guardSubtitle":
+    "ffmpeg рабочего узла не может преобразовать дорожку субтитров, нужную для кодирования.",
+  "transcoding.job.reason.waitingInQueue":
+    "Ожидает завершения предыдущих заданий.",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "Ожидает повторного подключения своего обработчика.",
+  "transcoding.job.reason.waitingAfterSshHostRun":
+    "Ожидает повторного запуска. {{reason}}",
+  "transcoding.job.reason.sshHostRunNotHeld":
+    "Ожидает повторного запуска: последний запуск на SSH-хосте не удалось начать или связь с хостом была потеряна.",
+  "transcoding.job.reason.waitingForSourceForward":
+    "Ожидает хост, который сможет прочитать источник. SSH-хосты, которые не могут открыть переадресацию, выполняют только задания, чей источник сопоставлен на них.",
+  "transcoding.job.reason.notWorthEncoding":
+    "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.outputRejected":
+    "Перекодированный файл не прошёл проверку, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.placementFailed":
+    "Не удалось поместить перекодированный файл в библиотеку. Оригинал остался без изменений.",
+  "transcoding.job.reason.destinationTaken":
+    "На месте перекодированного файла уже находится другой файл. Ничего не перезаписано.",
+  "transcoding.job.reason.originalNotChosen":
+    "В профиле качества не выбрано, сохранять или удалять оригинал, поэтому оригинал остался без изменений.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
+  "transcoding.job.reason.runPanicked":
+    "Перекодирование остановилось из-за внутренней ошибки Scryer.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg аварийно завершился во время кодирования, поэтому перекодирование не повторялось, а оригинал остался без изменений.",
+  "transcoding.job.phase.encoding": "Кодирование",
+  "transcoding.job.phase.assembling": "Объединение частей",
+  "transcoding.job.phase.placing": "Проверка и размещение",
+  "transcoding.job.source.mapped":
+    "Читает источник из хранилища, подключённого на хосте воркера.",
+  "transcoding.job.source.link": "Читает источник через соединение.",
+  "transcoding.job.source.linkFallback":
+    "Читает источник через соединение: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "сопоставленный путь непригоден",
+  "transcoding.job.sourceFallback.inScratch":
+    "сопоставленный путь находится в рабочей папке воркера",
+  "transcoding.job.sourceFallback.notFound": "сопоставленный файл не найден",
+  "transcoding.job.sourceFallback.notAFile":
+    "сопоставленный путь не является файлом",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "воркеру запрещено читать сопоставленный файл",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "размер сопоставленного файла отличается",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "содержимое сопоставленного файла отличается",
+  "transcoding.job.sourceFallback.ioError":
+    "не удалось прочитать сопоставленный файл",
+  "transcoding.job.sourceFallback.timedOut":
+    "чтение сопоставленного файла заняло слишком много времени",
+  "transcoding.job.sourceFallback.readFailed":
+    "сопоставленный файл перестал читаться во время прохода",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "сопоставленный файл дал сбой на одном из прошлых проходов",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer не смог прочитать источник, чтобы проверить его",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "сохранённое доказательство содержимого источника повреждено",
   "activity.importFilter.pending": "Ожидание",
   "activity.importFilter.blocked": "Заблокировано",
   "activity.importFilter.failed": "Ошибка",
@@ -2029,6 +2272,9 @@ const ru: LocaleDictionary = {
   "queue.state.failed": "Ошибка",
   "queue.state.ignored": "Игнорируется",
   "queue.state.unknown": "Неизвестно",
+  "queue.retryImportNow": "Повторить импорт сейчас",
+  "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
+  "queue.retryImportNowFailed": "Не удалось повторить импорт.",
   "queue.manualImport": "Ручной импорт",
   "queue.manualImporting": "Постановка в очередь…",
   "queue.transfer.copying": "Копирование",
@@ -2181,7 +2427,18 @@ const ru: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Не удалось удалить выбранные загрузки.",
   "queue.bulkDeleteConfirmTitle": "Удалить выбранные загрузки из клиента",
   "queue.bulkDeleteConfirmDescription":
-    "Удалить {{count}} выбранных загрузок из клиента? После успешного удаления они будут проигнорированы.",
+    "Удалить {{count}} выбранных загрузок из клиента? Их файлы останутся на диске. После успешного удаления они будут проигнорированы.",
+  "queue.removeDialog.deleteFiles": "Удалить загруженные файлы",
+  "queue.removeDialog.filesDeleted":
+    "Клиент загрузки удалит файлы этой загрузки вместе с ней.",
+  "queue.removeDialog.filesKept":
+    "Файлы загрузки останутся на диске. Удаляется только запись в клиенте загрузки.",
+  "queue.seedingWarning.unmet":
+    "Этот торрент не достиг цели раздачи. Удаление сразу остановит раздачу.",
+  "queue.seedingWarning.unknown":
+    "Scryer не может определить, достиг ли этот торрент цели раздачи. Удаление сразу остановит раздачу.",
+  "queue.markFailedConfirmDescription":
+    "Релиз добавляется в чёрный список, а клиент загрузки удаляет эту загрузку и её файлы.",
   "queue.manualUnavailableForResult":
     "Ручная обработка недоступна для этого результата.",
   "importHistory.retry": "Повторить импорт",
@@ -2345,7 +2602,6 @@ const ru: LocaleDictionary = {
   "settings.ruleAppliedFacets": "Применяемые категории",
   "settings.ruleAppliedFacetsHelp":
     "Оставьте поле пустым, чтобы применять правило ко всем типам медиаконтента.",
-
   "settings.ruleValidating": "Проверка…",
   "settings.ruleValid": "Правило корректно.",
   "settings.ruleValidationRequired":
@@ -2362,6 +2618,8 @@ const ru: LocaleDictionary = {
   "settings.rulePackAuthor": "Автор",
   "settings.rulePackInstall": "Установить",
   "settings.rulePackInstalling": "Установка…",
+  "settings.rulePackTagFilter": "Фильтр по тегам",
+  "settings.rulePackTagFilterAll": "Все тайтлы",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.refTitle": "Справочник входного контекста",
@@ -2454,6 +2712,8 @@ const ru: LocaleDictionary = {
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
   "settings.refProfileId": "Уникальный идентификатор профиля",
   "settings.refProfileName": "Отображаемое имя профиля",
+  "settings.refProfileMain":
+    "Является ли это основным профилем качества тайтла; false для добавленного профиля качества",
   "settings.refProfileQualityTiers":
     "Упорядоченный список допустимых уровней качества",
   "settings.refProfileArchivalQuality":
@@ -2982,6 +3242,9 @@ const ru: LocaleDictionary = {
   "mediaIssue.reason.other": "Другое",
   "mediaFile.submitBadReport": "Отправить жалобу",
   "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
+  "mediaFile.markBadApplied": "Файл помечен как плохой",
+  "mediaFile.markBadDeleting":
+    "Файл помечен как плохой. Удаляем его и ищем замену.",
   "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
   "mediaIssue.reviewTitle": "Проверка проблем с медиа",
   "mediaIssue.reviewHint":
@@ -3564,6 +3827,9 @@ const ru: LocaleDictionary = {
   "wanted.scoreBreakdown": "Подробности оценки",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
+  "wanted.tabWaiting": "Ожидают доступности",
+  "waiting.title": "Ожидают доступности",
+  "waiting.noItems": "Нет отслеживаемых фильмов, ожидающих доступности.",
   "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
   "cutoff.searchProgress": "Поиск {{current}} из {{total}}…",
@@ -3617,7 +3883,7 @@ const ru: LocaleDictionary = {
   "settings.notificationEvent.download": "Ошибка загрузки",
   "settings.notificationEvent.upgrade": "Обновление импортировано",
   "settings.notificationEvent.importComplete": "Импорт завершён",
-  "settings.notificationEvent.importRejected": "Импорт заблокирован",
+  "settings.notificationEvent.importRejected": "Импорт отклонён",
   "settings.notificationEvent.rename": "Файл переименован",
   "settings.notificationEvent.titleAdded": "Название добавлено",
   "settings.notificationEvent.titleDeleted": "Название удалено",
@@ -3971,6 +4237,7 @@ const ru: LocaleDictionary = {
   "history.fileRecycled": "Перемещено в корзину",
   "history.fileDeleted": "Удалено",
   "history.fileRestored": "Восстановлено",
+  "history.markedBad": "Помечено как плохое",
   "history.fileRenamed": "Переименовано",
   "history.rematched": "Повторно сопоставлено",
   "history.downloadIgnored": "Проигнорировано",
@@ -4438,6 +4705,15 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Профиль качества, для которого выполняется эта оценка",
+  "settings.refLifecycleQualityProfileId": "ID профиля качества, если известен",
+  "settings.refLifecycleQualityProfileName":
+    "Название профиля качества, если известно",
+  "settings.refLifecycleQualityProfileMain":
+    "Является ли он основным профилем качества тайтла",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -4924,6 +5200,34 @@ const ru: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Выберите корневую папку",
   "settings.ruleBuilderTagsPlaceholder": "Выберите теги",
   "settings.ruleBuilderNoTags": "Теги ещё не созданы.",
+  "settings.ruleBuilderActionChoice": "Вариант",
+  "settings.ruleBuilderActionChoicePlaceholder": "Выберите вариант",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Выберите вариант для этого действия.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Выберите профиль перекодирования",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Профили перекодирования ещё не созданы.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Перекодировать с сохранением исходного",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Перекодировать с заменой исходного",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "Отложено: нет профиля перекодирования с именем, указанным в этом правиле.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Отложено: не удалось поставить файл в очередь на перекодирование. Файлы остаются без изменений, шаг будет повторён.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Нет профиля перекодирования с именем, указанным в этом правиле.",
+  "settings.refLifecycleFileTranscoded":
+    "Истинно, если этот файл создан перекодированием в Scryer",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Имя профиля перекодирования, создавшего этот файл; отсутствует, если файл не перекодировался",
+  "settings.refLifecycleFileSource":
+    "Сведения о файле, из которого создан этот; для неперекодированного файла — сам файл",
+  "settings.refLifecycleSectionFileSource":
+    "— Источник каждого файла в input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— Источник каждого файла в input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "истинно",
   "settings.ruleBuilderOpIsFalse": "ложно",
   "settings.ruleBuilderOpEquals": "равно",
@@ -5101,7 +5405,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Для сериалов, добавленных только с мониторингом 1-го сезона. Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+    "Для сериалов, добавленных с типом мониторинга «Первый сезон». Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -6137,6 +6441,10 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
+  "title.bulkAddedQualityProfiles": "Добавленные профили качества",
+  "title.bulkQualityProfileSkipped":
+    "Тайтлов без изменений: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther": "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -6657,6 +6965,10 @@ const ru: LocaleDictionary = {
     "Отложено: корневая папка, указанная для перемещения, не принадлежит библиотеке тайтла.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Отложено: перемещение отклонено или его план устарел. Файлы остаются на месте, перемещение будет повторено.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Не выполнено: профиль качества, для которого принято решение, больше не относится к тайтлу. Он удалён или выключен.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
   "error.ruleActionRequired":
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":
@@ -6673,6 +6985,10 @@ const ru: LocaleDictionary = {
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleQualityProfileAmbiguous":
     "Это имя носят несколько профилей качества. Переименуйте один, чтобы правило указывало на единственный профиль.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Ни одна библиотека, к которой применяется это правило, не добавляет профиль качества с таким именем, поэтому правило не может его отключить.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Библиотека, к которой применяется это правило, добавляет несколько профилей качества с таким именем. Переименуйте один, чтобы правило называло единственный профиль.",
   "error.ruleMonitorUnsupported":
     "Ни одна библиотека, к которой относится правило, не принимает этот тип отслеживания.",
   "error.ruleAudioLanguageUnknown": "Scryer не знает этот язык аудио.",
@@ -6798,6 +7114,12 @@ const ru: LocaleDictionary = {
     "Недопустимая политика доверенных прокси.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Недопустимый профиль сидирования.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Этот клиент загрузки не может удалить файлы загрузки.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Импорт всё ещё использует файлы этой загрузки. Удалите её без файлов или повторите попытку позже.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Файлы этой загрузки являются или могут быть файлами библиотеки, поэтому их нельзя удалить вместе с ней.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Дескриптор плагина несовместим с этим SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -8451,9 +8773,9 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Не удалось прочитать закрытый ключ SSH.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519.",
+    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Для SSH-туннелей требуется закрытый ключ Ed25519.",
+    "Для SSH-туннелей требуется закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Для SSH-туннелей требуется имя пользователя.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -8468,6 +8790,8 @@ const ru: LocaleDictionary = {
     "Отслеживаемая загрузка не найдена.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Игнорировать можно только загрузку, импорт которой заблокирован или завершился ошибкой.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Сейчас можно повторить только импорт, ожидающий повторной попытки.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU туннеля вне допустимого диапазона.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -8521,6 +8845,12 @@ const ru: LocaleDictionary = {
     "Задания удаления библиотек запускаются удалением библиотеки.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Операции с расположением необходимо запускать через мутацию операции с расположением.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Импорт начинается, когда загрузка завершена или ручной импорт поставлен в очередь.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Этот проход запускается, когда его выполняет соответствующая фоновая служба.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Это задание запускается со своего экрана, а не из списка заданий.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Задания удаления медиафайлов необходимо запускать через мутацию удаления медиафайлов.",
   "error.reason.JOB_NO_LIBRARIES": "У этого задания нет библиотек для запуска.",
@@ -9114,6 +9444,8 @@ const ru: LocaleDictionary = {
     "Количество обработчиков изображений должно равняться двум или четырём.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Кодировщик кешированных JPEG вернул недопустимый AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Кодировщик кешированных JPEG вернул недопустимый WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "Кешированное изображение не является JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
@@ -9173,6 +9505,8 @@ const ru: LocaleDictionary = {
     "Не удалось определить формат изображения.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Неподдерживаемый формат изображения.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Этот прогрессивный JPEG использует субдискретизацию цвета, которую Scryer не может декодировать.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "В образе нет распознанных программ диска.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -9185,6 +9519,8 @@ const ru: LocaleDictionary = {
     "Неодобренный источник прокси изображений.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "Источник изображения не прошёл проверку общедоступного HTTP URL.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Файл изображения неполный: данные обрываются до последнего пикселя.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Путь к библиотеке должен указывать на каталог.",
@@ -11216,11 +11552,14 @@ const ru: LocaleDictionary = {
   "dashboard.rootCount": "Корневые папки: {{count}}",
   "dashboard.rootCountOne": "1 корневая папка",
   "dashboard.storageFree": "Свободно: {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop сообщает для этой папки данные основного диска Mac. Реальное свободное место может отличаться.",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
-  "dashboard.storageUsage": "{{used}}/{{total}} ТБ",
+  "dashboard.storageUsage": "{{used}}/{{total}} ТиБ",
   "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
-  "dashboard.storageLibraryUsageHint":
-    "Библиотека занимает {{library}} ТБ; на томе занято {{used}} ТБ",
+  "dashboard.storageRootSize": "здесь {{size}}",
+  "dashboard.storageRingHint":
+    "Эта папка занимает {{folder}} % диска. Диск заполнен на {{disk}} %.",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
   "dashboard.queueCount": "Активны: {{count}}",
@@ -11653,6 +11992,7 @@ const ru: LocaleDictionary = {
   "toast.releaseGrabbed": "Релиз добавлен в загрузку",
   "toast.titleImported": "Тайтл импортирован",
   "toast.viewInCatalog": "Открыть в каталоге",
+  "toast.viewInActivity": "Открыть в активности",
   "title.renameAction": "Переименовать",
   "title.moveAction": "Переместить",
   "title.topBilledCast": "В главных ролях",
@@ -13323,6 +13663,13 @@ const ru: LocaleDictionary = {
   "catalog.summary.series.many": "{{formattedCount}} сериалов",
   "catalog.summary.series.other": "{{formattedCount}} сериала",
   "requests.queueTitle": "Очередь запросов",
+  "requests.type.label": "Тип запроса",
+  "requests.type.all": "Все типы",
+  "requests.type.title": "Запросы на добавление",
+  "requests.type.reports": "Жалобы на файлы",
+  "requests.type.report": "Жалоба на файл",
+  "requests.loadOlderReports": "Загрузить более ранние жалобы",
+  "requests.noMatchingQueueItems": "Нет записей, соответствующих фильтрам.",
   "requests.myTitle": "Мои запросы",
   "requests.status.dismissed": "Отклонено",
   "label.movie": "Фильм",
@@ -13530,6 +13877,37 @@ const ru: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Импорт внешних правил",
   "jobs.builtin.ExternalRuleImport.description":
     "Импорт пользовательских форматов Sonarr или Radarr либо групп правил Maintainerr в виде отключённых правил.",
+  "jobs.builtin.DownloadImport.name": "Импорт загрузки",
+  "jobs.builtin.DownloadImport.description":
+    "Импорт завершённой загрузки в её библиотеку.",
+  "jobs.builtin.ManualImport.name": "Ручной импорт",
+  "jobs.builtin.ManualImport.description":
+    "Импорт файлов, выбранных в ручном импорте.",
+  "jobs.builtin.WantedWalk.name": "Обход разыскиваемого",
+  "jobs.builtin.WantedWalk.description":
+    "Искать в индексаторах разыскиваемые элементы, до которых дошла очередь.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Обновление наложений на постеры",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Привести каждое наложение на постер в соответствие с его тайтлом и библиотекой.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Сверка воспроизведения с медиасерверами",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Сопоставить тайтлы и эпизоды библиотеки с их элементами на каждом медиасервере.",
+  "jobs.builtin.TitleHydration.name": "Обновление метаданных тайтлов",
+  "jobs.builtin.TitleHydration.description":
+    "Получает метаданные для тайтлов, которым пора их обновить.",
+  "jobs.builtin.BackupRestore.name": "Восстановление из резервной копии",
+  "jobs.builtin.BackupRestore.description":
+    "Проверяет загруженную резервную копию или готовит её, чтобы при следующем перезапуске она заменила данные этого экземпляра.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Интерактивный поиск",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Ищет на индексаторах релизы одного тайтла или введённого запроса.",
+  "jobs.builtin.ExternalImportWarmup.name": "Чтение источника импорта",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Перед импортом считывает тайтлы и настройки из Sonarr, Radarr или Prowlarr.",
+  "jobs.builtin.Transcode.name": "Перекодирование",
+  "jobs.builtin.Transcode.description":
+    "Перекодирует один медиафайл по профилю перекодирования.",
   "jobs.builtin.CustomJob.name": "Пользовательское задание",
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",
@@ -14060,6 +14438,21 @@ const ru: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "Отключить отслеживание эпизода",
   "ruleOutput.lifecycle.delete_episode_files": "Удалить файлы эпизода",
   "ruleOutput.lifecycle.notify_episode": "Уведомить об эпизоде",
+  "ruleOutput.lifecycle.transcode": "Перекодировать",
+  "ruleOutput.lifecycle.transcode.keep": "Сохранить исходный",
+  "ruleOutput.lifecycle.transcode.replace": "Заменить исходный",
+  "ruleOutput.lifecycle.transcode_keep":
+    "Перекодировать с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_replace":
+    "Перекодировать с заменой исходного",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Перекодировать сезон с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Перекодировать сезон с заменой исходного",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Перекодировать эпизод с сохранением исходного",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Перекодировать эпизод с заменой исходного",
   "ruleSubject.lifecycle.title": "Тайтл",
   "ruleSubject.lifecycle.season": "Сезон",
   "ruleSubject.lifecycle.episode": "Эпизод",
@@ -14078,6 +14471,7 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
+  "ruleOutput.request.disable_quality_profiles": "Отключить профили качества",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
   "ruleOutput.request.mark_bad": "Пометить файл плохим",
@@ -14218,6 +14612,1471 @@ const ru: LocaleDictionary = {
     "Другой тайтл или его файл больше не существует.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Адрес API Silo должен быть URL-адресом HTTP или HTTPS без учётных данных, параметров запроса и фрагмента.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "По адресу API Silo ответил не Silo.",
+  "settings.mediaServerSiloApiUrl": "Адрес API Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Для подключения Jellyfin, которое обслуживает Silo: собственный адрес API Silo, через который Scryer делает то, что не умеет API Jellyfin, например отправляет наложения. Для Jellyfin оставьте пустым.",
+  "settings.mediaServerSiloDetected": "Обнаружен Silo",
+  "settings.overlays.title": "Наложения",
+  "settings.overlays.navTemplates": "Шаблоны библиотек",
+  "settings.overlays.navCollections": "Списки и коллекции",
+  "settings.overlays.navSync": "Настройки синхронизации",
+  "settings.overlays.collectionsDescription":
+    "Постеры для списков, которые показываются в Plex как коллекции. Какие списки становятся коллекциями и в каком порядке, выбирается на странице «Списки».",
+  "settings.overlays.description":
+    "Значки качества (разрешение, HDR, звук, издание) поверх постеров, по собственным медиафайлам каждого тайтла. Оригиналы сохраняются, а постеры перестраиваются автоматически после импорта и улучшений.",
+  "settings.overlays.loadError": "Не удалось загрузить настройки наложений.",
+  "settings.overlays.saveError": "Не удалось сохранить изменение.",
+  "settings.overlays.revertError": "Не удалось вернуть постеры.",
+  "settings.overlays.validateError": "Не удалось проверить шаблон.",
+  "settings.overlays.statusTitle": "Состояние",
+  "settings.overlays.counts":
+    "Наложения есть на {{rendered}} из {{total}} постеров во включённых библиотеках.",
+  "settings.overlays.failedCount": "Не удалось отрисовать: {{count}}.",
+  "settings.overlays.noArtworkCount":
+    "Без постера, на котором можно рисовать: {{count}}; они отрисуются, когда метаданные дадут постер.",
+  "settings.overlays.rebuild": "Перестроить сейчас",
+  "settings.overlays.rebuildQueued":
+    "Перестроение наложений запущено. Неизменённые постеры пропускаются.",
+  "settings.overlays.passRunning":
+    "Перестроение: проверено {{processed}} из {{total}} тайтлов, перерисовано {{rendered}}.",
+  "settings.overlays.passQueued": "Перестроение поставлено в очередь.",
+  "settings.overlays.pushTitle": "Медиасерверы",
+  "settings.overlays.pushHelp":
+    "Каждый постер с наложением загружается в элемент, с которым сопоставлен его тайтл на сервере. Постеры в Plex блокируются, и во время запланированного обслуживания Plex не трогается. В подключение Jellyfin, определённое как Silo, постеры отправляются через собственный API Silo. Постер, который вы потом измените на сервере, остаётся как есть. При отключении сервера на нём восстанавливается каждый постер без наложения.",
+  "settings.overlays.pushFor": "Отправлять постеры в {{server}}",
+  "settings.overlays.pushOn": "Постеры будут отправляться в {{server}}.",
+  "settings.overlays.pushOff":
+    "В {{server}} будут восстановлены постеры без наложения.",
+  "settings.overlays.pushCounts": "Актуальных: {{count}}",
+  "settings.overlays.pushChangedCount":
+    "Изменено на сервере и оставлено как есть: {{count}}",
+  "settings.overlays.pushFailedCount": "С ошибкой: {{count}}",
+  "settings.overlays.pushItemSeasons": "Постеры сезонов:",
+  "settings.overlays.pushItemEpisodes": "Обложки эпизодов:",
+  "settings.overlays.pushItemBadged": "с изображением от Scryer: {{count}}",
+  "settings.overlays.pushItemUnsupported":
+    "не поддерживается сервером: {{count}}",
+  "settings.overlays.pushItemSkipped": "пропущено: {{count}}",
+  "settings.overlays.pushUnavailable":
+    "Недоступно: подключение выключено или у него нет учётных данных.",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "Подключений к медиасерверам пока нет. Добавьте их в разделе «Медиасерверы».",
+  "settings.overlays.pushLoadError": "Не удалось загрузить медиасерверы.",
+  "settings.overlays.refusal.unavailable":
+    "Наложения недоступны на этом сервере.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "Полная проверка должна выполняться не чаще раза в 15 минут.",
+  "settings.overlays.refusal.templateNameEmpty": "Дайте шаблону название.",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "Постеры для предпросмотра берутся из библиотек фильмов, сериалов или аниме.",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "На сервер такого типа нельзя отправлять постеры.",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "Сервер не принимает постеры в этом формате изображения.",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "Постер остался слишком большим для отправки даже после уменьшения.",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "Коллекции Plex недоступны на этом сервере.",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "Показывать в Plex как коллекции можно только публичные списки.",
+  "settings.overlays.refusal.collectionNotShown":
+    "Сначала включите показ этого списка в Plex как коллекции.",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "Ни один список этого поставщика не показывается в Plex.",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "Укажите цвет в виде #rrggbb.",
+  "settings.overlays.refusal.collectionTextTooLong":
+    "Подпись может содержать не более 60 символов.",
+  "settings.overlays.refusal.collectionLogoTooLarge":
+    "Логотип может весить не более 2 МБ.",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "Логотип может быть изображением PNG, JPEG или WebP.",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "Логотип должен быть от поставщика, загруженным или отсутствовать.",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "Наложения на эпизоды доступны только для библиотек сериалов и аниме.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "Не удалось получить кадр эпизода. Попытка будет повторена позже.",
+  "settings.overlays.revertAll": "Вернуть все оригиналы",
+  "settings.overlays.revertConfirmTitle": "Вернуть все постеры?",
+  "settings.overlays.revertConfirm":
+    "Наложения выключаются во всех библиотеках, и все постеры снова отдаются из оригиналов. Отрисованные наложения удаляются; оригиналы сохраняются.",
+  "settings.overlays.reverted": "Возвращено к оригиналам постеров: {{count}}.",
+  "settings.overlays.librariesTitle": "Библиотеки",
+  "settings.overlays.library": "Библиотека",
+  "settings.overlays.template": "Шаблон",
+  "settings.overlays.enabled": "Включено",
+  "settings.overlays.enableFor": "Наложения на постеры для {{library}}",
+  "settings.overlays.episodes": "Эпизоды",
+  "settings.overlays.episodesFor": "Наложения на эпизоды для {{library}}",
+  "settings.overlays.enablePostersTitle": "Включить наложения на постеры?",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer сохраняет в своей папке данных отрисованный постер для каждого тайтла в {{library}}. Убедитесь, что на диске хватает места.",
+  "settings.overlays.enableEpisodesTitle": "Включить наложения на эпизоды?",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer сохраняет в своей папке данных собственное изображение для каждого эпизода с файлом в {{library}}; это может занять много места на диске. Scryer заменяет изображения эпизодов на медиасервере своей копией исходного кадра эпизода. Если позже выключить эту настройку, вернётся простой кадр, а не собственная титульная карточка, которая была там раньше.",
+  "settings.overlays.diskEstimatePosters":
+    "Оценка места на диске: {{size}} (тайтлов: {{count}}).",
+  "settings.overlays.diskEstimateEpisodes":
+    "Оценка места на диске: {{size}} (эпизодов с файлом: {{count}}).",
+  "settings.overlays.diskEstimateLoading": "Оценка места на диске…",
+  "settings.overlays.diskEstimateError": "Не удалось оценить место на диске.",
+  "settings.overlays.episodeStillsTitle": "Кадры эпизодов",
+  "settings.overlays.episodeStillsHelp":
+    "Scryer хранит копию кадра каждого эпизода, чтобы рисовать на нём наложения эпизодов. Подсчёт читает все эпизоды этих библиотек, поэтому выполняется только по запросу.",
+  "settings.overlays.episodeStillsFailed":
+    "Не удалось получить: {{count}}. Чаще всего: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures": "Неудачных загрузок нет.",
+  "settings.overlays.episodeStillsCount": "Подсчитать эпизоды",
+  "settings.overlays.episodeStillsCounting": "Подсчёт…",
+  "settings.overlays.episodeStillsCounts":
+    "Эпизодов с файлом: {{withFile}}. Сохранено кадров: {{ready}}. Ожидают: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "Не удалось загрузить состояние кадров эпизодов.",
+  "settings.overlays.episodeStillsCountError": "Не удалось подсчитать эпизоды.",
+  "settings.overlays.turnOn": "Включить",
+  "settings.overlays.builtinTemplate": "Встроенный",
+  "settings.overlays.countdownTitle": "Обратный отсчёт до удаления",
+  "settings.overlays.countdownTemplate": "Шаблон обратного отсчёта",
+  "settings.overlays.countdownTemplateHelp":
+    "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.overlays.countdownStyle.cornerRibbon":
+    "Угловая лента справа вверху",
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
+    "Угловая лента слева вверху",
+  "settings.overlays.countdownStyle.flag": "Флажок",
+  "settings.overlays.countdownStyle.bookmark": "Закладка",
+  "settings.overlays.countdownStyle.badge": "Значок",
+  "settings.overlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
+  "settings.overlays.refusal.countdownTemplateUnknown":
+    "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
+  "settings.overlays.renderingTitle": "Отрисовка",
+  "settings.overlays.reconcileHours": "Контрольная проверка (часы)",
+  "settings.overlays.reconcileHelp":
+    "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения. Проверки идут только ночью, с 3 до 9 часов утра.",
+  "settings.overlays.settingsSaved": "Настройки наложений сохранены.",
+  "settings.overlays.settingsInvalid": "Введите число для обеих настроек.",
+  "settings.overlays.templatesTitle": "Шаблоны",
+  "settings.overlays.newTemplate": "Новый шаблон",
+  "settings.overlays.noTemplates":
+    "Своих шаблонов нет. Библиотеки используют встроенный шаблон.",
+  "settings.overlays.templateName": "Название",
+  "settings.overlays.templateNameRequired": "Дайте шаблону название.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
+    "Версия формата шаблона {{version}}. Поля: {{fields}}.",
+  "settings.overlays.validate": "Проверить шаблон",
+  "settings.overlays.addBadge": "Добавить значок",
+  "settings.overlays.badges": "Значки",
+  "settings.overlays.noBadges": "Значков пока нет. Добавьте значок выше.",
+  "settings.overlays.removeBadge": "Удалить значок",
+  "settings.overlays.badgeKindResolution": "Разрешение",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "Звук",
+  "settings.overlays.badgeKindEdition": "Издание",
+  "settings.overlays.badgeKindStatus": "Статус сериала",
+  "settings.overlays.badgeKindRatings": "Рейтинги",
+  "settings.overlays.ratingSources": "Источники",
+  "settings.overlays.ratingSourcesNone": "Выберите источники",
+  "settings.overlays.ratingsHelp":
+    "Для каждого источника рисуется плитка с его логотипом и оценкой. Плитки источников, от которых у тайтла нет оценки, пропускаются, а остальные сдвигаются. В предпросмотре показаны оценки тайтла для предпросмотра.",
+  "settings.overlays.ratingLayout": "Логотип",
+  "settings.overlays.ratingLayoutAbove": "Над оценкой",
+  "settings.overlays.ratingLayoutBeside": "Рядом с оценкой",
+  "settings.overlays.stackDirection": "Укладка",
+  "settings.overlays.stackDown": "Вниз",
+  "settings.overlays.stackUp": "Вверх",
+  "settings.overlays.stackRight": "Вправо",
+  "settings.overlays.stackLeft": "Влево",
+  "settings.overlays.stackGap": "Промежуток",
+  "settings.overlays.textFit": "Подгонка текста",
+  "settings.overlays.textFitOff": "Фиксированный размер",
+  "settings.overlays.textFitShrink": "Уменьшать по размеру",
+  "settings.overlays.textFitWrap": "Переносить, до {{lines}} строк",
+  "settings.overlays.formatLogos": "Показывать логотипы форматов",
+  "settings.overlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD и IMAX рисуются логотипами по размеру текста. Остальные значения остаются текстом.",
+  "settings.overlays.badgeKindCodec": "Видеокодек",
+  "settings.overlays.badgeKindSource": "Источник",
+  "settings.overlays.badgeKindCountdown": "Отсчёт до удаления",
+  "settings.overlays.countdownToday": "Удаление сегодня",
+  "settings.overlays.countdownTomorrow": "Удаление завтра",
+  "settings.overlays.countdownInDays": "Удаление через {{count}} дней",
+  "settings.overlays.countdownInDays.one": "Удаление через {{count}} день",
+  "settings.overlays.countdownInDays.few": "Удаление через {{count}} дня",
+  "settings.overlays.countdownInDays.many": "Удаление через {{count}} дней",
+  "settings.overlays.previewOn": "Предпросмотр на постере из",
+  "settings.overlays.episodeCoordinatesHelp":
+    "Позиции и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждое изображение эпизода. Перетащите значок в предпросмотре, чтобы переместить его.",
+  "settings.overlays.previewOnEpisodes": "Предпросмотр на эпизоде из",
+  "settings.overlays.previewEpisodePlaceholder":
+    "Показано на заглушке. Изображение эпизода из вашей библиотеки ещё не сохранено.",
+  "settings.overlays.episodeTemplatesTitle": "Шаблоны эпизодов",
+  "settings.overlays.newEpisodeTemplate": "Новый шаблон эпизодов",
+  "settings.overlays.noEpisodeTemplates":
+    "Своих шаблонов эпизодов нет. Библиотеки используют встроенный шаблон эпизодов.",
+  "settings.overlays.episodeTemplate": "Шаблон эпизодов",
+  "settings.overlays.episodeTemplateFor": "Шаблон эпизодов для {{library}}",
+  "settings.overlays.duplicateTemplate": "Дублировать",
+  "settings.overlays.templateCopyName": "{{name}} (копия)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон эпизодов, и их изображения эпизодов перерисовываются.",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "Этот шаблон предназначен для другой формы изображения. Используйте шаблон постера для постеров и шаблон эпизодов для эпизодов.",
+  "settings.overlays.previewOnMovies": "Фильмы",
+  "settings.overlays.previewOnSeries": "Сериалы",
+  "settings.overlays.previewOnAnime": "Аниме",
+  "settings.overlays.previewShuffle": "Другой",
+  "settings.overlays.previewLibraryPosterTitle":
+    "Показано на постере {{title}} из вашей библиотеки.",
+  "settings.overlays.previewCatalogPosterTitle":
+    "Показано поверх маленького постера {{title}} из библиотеки; при настоящей отрисовке используется постер в полном размере.",
+  "settings.overlays.badgeKindCustom": "Текст",
+  "settings.overlays.badgeText": "Текст",
+  "settings.overlays.badgeTextHelp":
+    "Постоянный текст и подстановки полей, например {{example}}.",
+  "settings.overlays.showWhen": "Показывать, когда",
+  "settings.overlays.hideWhen": "Скрывать, когда",
+  "settings.overlays.conditionHelp":
+    "Значок показывается для значений, отмеченных в «Показывать, когда», кроме отмеченных в «Скрывать, когда». Скрытие важнее.",
+  "settings.overlays.conditionTextOnly":
+    "Эти условия используют синтаксис, который не показать в списках, поэтому они правятся как текст: поле (у него есть значение), поле=a|b или поле!=a|b, с ; между частями.",
+  "settings.overlays.conditionField": "Показывать для",
+  "settings.overlays.conditionFieldNone": "Всегда (без условия)",
+  "settings.overlays.conditionAll": "Все",
+  "settings.overlays.conditionNever": "Никогда",
+  "settings.overlays.editionValuesHelp":
+    "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "Ширина",
+  "settings.overlays.height": "Высота",
+  "settings.overlays.fontSize": "Размер шрифта",
+  "settings.overlays.letterSpacing": "Межбуквенный интервал",
+  "settings.overlays.cornerRadius": "Радиус скругления",
+  "settings.overlays.backgroundOpacity": "Непрозрачность фона (%)",
+  "settings.overlays.textColor": "Цвет текста",
+  "settings.overlays.backgroundColor": "Цвет фона",
+  "settings.overlays.textAlign": "Выравнивание текста",
+  "settings.overlays.alignLeft": "По левому краю",
+  "settings.overlays.alignCenter": "По центру",
+  "settings.overlays.alignRight": "По правому краю",
+  "settings.overlays.coordinatesHelp":
+    "Положения и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждый постер. Перетащите значок в предпросмотре, чтобы переместить его.",
+  "settings.overlays.editAsSvg": "Править как SVG",
+  "settings.overlays.unsupportedTemplate":
+    "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
+  "settings.overlays.resetToBuiltin": "Начать заново со встроенного шаблона",
+  "settings.overlays.preview": "Предпросмотр",
+  "settings.overlays.previewRendering": "Отрисовка предпросмотра",
+  "settings.overlays.previewLibraryPoster":
+    "Показано на постере из вашей библиотеки.",
+  "settings.overlays.previewPlaceholder":
+    "Показано на заглушке: из библиотек такого типа ещё нет отрисованных постеров.",
+  "settings.overlays.previewError": "Не удалось отрисовать предпросмотр.",
+  "settings.overlays.sampleTitle": "Значения для предпросмотра",
+  "settings.overlays.sampleChannels": "Каналы",
+  "settings.overlays.sampleNone": "Нет",
+  "settings.overlays.sampleEditionDefault": "Director's Cut",
+  "settings.overlays.templateValid": "Шаблон корректен.",
+  "settings.overlays.deleteTemplateTitle": "Удалить шаблон?",
+  "settings.overlays.deleteTemplateConfirm":
+    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон, и их постеры перестраиваются.",
+  "lists.plexCollection.heading": "Коллекция Plex",
+  "lists.plexCollection.toggle": "Показывать этот список в Plex как коллекцию",
+  "lists.plexCollection.help":
+    "Коллекция называется по списку. Тайтлы входят в неё, пока они в списке, и выходят, когда выпадают из него. Коллекции, созданные вами в Plex, никогда не меняются.",
+  "lists.plexCollection.status":
+    "В коллекции элементов Plex: {{pushed}}, из {{titles}} тайтлов списка.",
+  "lists.plexCollection.failed":
+    "Не удалось обновить элементов: {{count}}: {{error}}",
+  "lists.plexCollection.syncNow": "Синхронизировать коллекции Plex сейчас",
+  "lists.plexCollection.syncQueued": "Синхронизация коллекций Plex запущена.",
+  "lists.plexCollection.saveFailed":
+    "Не удалось изменить настройку коллекции Plex.",
+  "lists.plexCollection.syncFailed":
+    "Не удалось запустить синхронизацию коллекций Plex.",
+  "lists.plexCollection.sortTitle": "Сортируется в Plex как {{sortTitle}}",
+  "lists.plexCollection.order": "Порядок коллекций",
+  "lists.plexCollection.orderTitle": "Порядок коллекций Plex",
+  "lists.plexCollection.orderHelp":
+    "У каждого поставщика свой блок номеров, от !1000_ до !9000_, и его списки сортируются внутри него. Перемещённый список остаётся в блоке своего поставщика; перемещение поставщика сдвигает весь его блок. Изменения, сделанные в Plex, заменяются при следующем изменении порядка здесь.",
+  "lists.plexCollection.orderEmpty":
+    "Ни один список пока не показывается в Plex как коллекция.",
+  "lists.plexCollection.moveUp": "Переместить выше",
+  "lists.plexCollection.moveDown": "Переместить ниже",
+  "lists.plexCollection.moveFailed": "Не удалось изменить порядок коллекций.",
+  "settings.collectionPosters.title": "Постеры коллекций",
+  "settings.collectionPosters.list": "Список",
+  "settings.collectionPosters.poster": "Постер",
+  "settings.collectionPosters.on": "Вкл.",
+  "settings.collectionPosters.off": "Выкл.",
+  "settings.collectionPosters.help":
+    "Постеры, которые Scryer рисует для списков, показываемых в Plex как коллекции: логотип поставщика на выбранном вами цвете, с названием списка или более короткой подписью. Scryer загружает постер заново, только когда вы меняете его оформление здесь; постер, изменённый в Plex, до тех пор остаётся как есть.",
+  "settings.collectionPosters.empty":
+    "Ни один список пока не показывается в Plex как коллекция. Включите показ на странице списка в разделе «Списки».",
+  "settings.collectionPosters.enabled": "Рисовать постер этой коллекции",
+  "settings.collectionPosters.background": "Фон",
+  "settings.collectionPosters.label": "Подпись",
+  "settings.collectionPosters.labelHelp":
+    "Оставьте пустым, чтобы показывать название списка.",
+  "settings.collectionPosters.logoSource": "Логотип",
+  "settings.collectionPosters.logoSource.provider": "Логотип поставщика",
+  "settings.collectionPosters.logoSource.custom": "Моё изображение",
+  "settings.collectionPosters.logoSource.none": "Нет",
+  "settings.collectionPosters.logoUpload": "Загрузить изображение",
+  "settings.collectionPosters.logoReplace": "Заменить изображение",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG или WebP до 2 МБ, масштабируется над подписью. Лучше всего выглядит прозрачный фон.",
+  "settings.collectionPosters.logoMissing":
+    "Изображение ещё не загружено: PNG, JPEG или WebP до 2 МБ. До тех пор логотип не рисуется.",
+  "settings.collectionPosters.logoTooLarge": "Это изображение больше 2 МБ.",
+  "settings.collectionPosters.logoUploaded":
+    "Изображение загружено; сохраните постер, чтобы использовать его.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Не удалось загрузить изображение.",
+  "settings.collectionPosters.noLogo":
+    "У Scryer нет логотипа этого поставщика.",
+  "settings.collectionPosters.resetColour": "Цвет поставщика",
+  "settings.collectionPosters.save": "Сохранить постер",
+  "settings.collectionPosters.saved":
+    "Постер сохранён; он попадёт в Plex при следующей синхронизации коллекций.",
+  "settings.collectionPosters.saveFailed": "Не удалось сохранить постер.",
+  "settings.collectionPosters.previewAlt": "Предпросмотр постера для {{name}}",
+  "settings.overlays.showDeletionDates":
+    "Показывать даты удаления по жизненному циклу",
+  "settings.overlays.showDeletionDatesHelp":
+    "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
+  "filterBuilder.matchAria": "Как объединяются условия рейтинга",
+  "filterBuilder.matchAll": "Все",
+  "filterBuilder.matchAny": "Любое",
+  "filterBuilder.exclude": "Исключить",
+  "filterBuilder.not": "Кроме",
+  "filterBuilder.search": "Поиск...",
+  "filterBuilder.any": "Любые",
+  "filterBuilder.excludeAria": "Исключить: {{label}}",
+  "filterBuilder.nothingExcluded": "Ничего не исключено",
+  "filterBuilder.chipInclude": "Нажмите, чтобы включить",
+  "filterBuilder.chipIncluded": "Включено; нажмите, чтобы исключить",
+  "filterBuilder.chipExcluded": "Исключено; нажмите, чтобы сбросить",
+  "filterBuilder.legendInclude": "Включить",
+  "filterBuilder.legendExclude": "Исключить",
+  "filterBuilder.legendCycle": "Нажмите ещё раз для переключения",
+  "filterBuilder.removeCondition": "Удалить условие",
+  "filterBuilder.atLeast": "не менее",
+  "filterBuilder.atMost": "не более",
+  "filterBuilder.exactly": "ровно",
+  "filterBuilder.between": "между",
+  "filterBuilder.inNext": "в ближайшие",
+  "filterBuilder.inLast": "за последние",
+  "filterBuilder.notInNext": "не в ближайшие",
+  "filterBuilder.notInLast": "не за последние",
+  "filterBuilder.before": "до",
+  "filterBuilder.after": "после",
+  "filterBuilder.contains": "содержит",
+  "filterBuilder.doesNotContain": "не содержит",
+  "filterBuilder.startsWith": "начинается с",
+  "filterBuilder.doesNotStartWith": "не начинается с",
+  "filterBuilder.endsWith": "заканчивается на",
+  "filterBuilder.doesNotEndWith": "не заканчивается на",
+  "filterBuilder.is": "равно",
+  "filterBuilder.isNot": "не равно",
+  "filterBuilder.operatorAria": "Сравнение",
+  "filterBuilder.fieldAria": "Поле",
+  "filterBuilder.value": "Значение",
+  "filterBuilder.maximum": "Верхняя граница",
+  "filterBuilder.to": "до",
+  "filterBuilder.and": "и",
+  "filterBuilder.days": "дн.",
+  "filterBuilder.dayCount": "Количество дней",
+  "filterBuilder.date": "Дата",
+  "filterBuilder.endDate": "Дата окончания",
+  "filterBuilder.minimumVotes": "Добавить минимум голосов",
+  "filterBuilder.minimumVotesAria": "Минимум голосов",
+  "filterBuilder.votesSuffix": "голосов и более",
+  "filterBuilder.removeMinimumVotes": "Убрать минимум голосов",
+  "filterBuilder.unitMinutes": "мин",
+  "filterBuilder.yes": "Да",
+  "filterBuilder.no": "Нет",
+  "title.catalogFilters.sectionRatings": "Рейтинги",
+  "title.catalogFilters.ratingSource": "Источник рейтинга",
+  "title.catalogFilters.addRating": "Добавить рейтинг",
+  "title.catalogFilters.hideUnrated": "Скрыть тайтлы без этих рейтингов",
+  "title.catalogFilters.legacyMinimumRating": "Минимальный рейтинг {{value}}",
+  "title.catalogFilters.sectionAbout": "О тайтле",
+  "title.catalogFilters.originalLanguage": "Язык оригинала",
+  "title.catalogFilters.country": "Страна",
+  "title.catalogFilters.studio": "Студия",
+  "title.catalogFilters.network": "Телеканал",
+  "title.catalogFilters.ageRating": "Рейтинг",
+  "title.catalogFilters.sectionDates": "Даты",
+  "title.catalogFilters.addDate": "Добавить дату",
+  "title.catalogFilters.dateRelease": "Выход",
+  "title.catalogFilters.dateDigitalRelease": "Цифровой выход",
+  "title.catalogFilters.dateFirstAired": "Первый показ",
+  "title.catalogFilters.dateEpisodeAired": "Показ эпизода",
+  "title.catalogFilters.dateAdded": "Добавлено",
+  "title.catalogFilters.sectionFiles": "Файлы",
+  "title.catalogFilters.resolution": "Разрешение",
+  "title.catalogFilters.hdrFormat": "Формат HDR",
+  "title.catalogFilters.audioCodec": "Аудиокодек",
+  "title.catalogFilters.sectionLibrary": "В моей библиотеке",
+  "title.catalogFilters.qualityProfile": "Профиль качества",
+  "title.catalogFilters.minimumAvailability": "Минимальная доступность",
+  "title.catalogFilters.seasonsMonitored": "Отслеживаемые сезоны",
+  "title.catalogFilters.episodesMonitored": "Отслеживаемые эпизоды",
+  "title.catalogFilters.monitoredAll": "Все",
+  "title.catalogFilters.monitoredSome": "Некоторые",
+  "title.catalogFilters.monitoredNone": "Никакие",
+  "title.catalogFilters.hasMissingSeason": "Не хватает сезона",
+  "title.catalogFilters.releaseGroup": "Релиз-группа",
+  "title.catalogFilters.sectionNumbers": "Размеры и количество",
+  "title.catalogFilters.addNumber": "Добавить размер или количество",
+  "title.catalogFilters.sizeOnDisk": "Размер на диске",
+  "title.catalogFilters.averageEpisodeSize": "Средний размер эпизода",
+  "title.catalogFilters.seasonCount": "Количество сезонов",
+  "title.catalogFilters.episodeProgress": "Эпизоды на диске",
+  "title.catalogFilters.runtime": "Продолжительность",
+  "title.catalogFilters.sectionText": "Текст",
+  "title.catalogFilters.addText": "Добавить текст",
+  "title.catalogFilters.textTitle": "Название",
+  "title.catalogFilters.textPath": "Путь",
+  "title.catalogFilters.textFileName": "Имя файла",
+  "savedFilters.mine": "Мои сохранённые фильтры",
+  "savedFilters.manage": "Управлять",
+  "savedFilters.loadFailed": "Не удалось загрузить сохранённые фильтры.",
+  "savedFilters.none": "Без сохранённого фильтра",
+  "savedFilters.defaultMarker": "По умолчанию",
+  "savedFilters.save": "Сохранить фильтр",
+  "savedFilters.saveTitle": "Сохранить эти фильтры",
+  "savedFilters.saveHint":
+    "Сохранённые фильтры видите только вы — на любом устройстве, где вы вошли в систему.",
+  "savedFilters.namePlaceholder": "Название фильтра",
+  "savedFilters.openWithThis": "Открывать этот каталог с этими фильтрами",
+  "savedFilters.keepView": "Сохранить текущий вид и сортировку",
+  "savedFilters.unsaved": "В этих фильтрах есть несохранённые изменения.",
+  "savedFilters.update": "Обновить",
+  "savedFilters.saveAsNew": "Сохранить как новый",
+  "savedFilters.revert": "Вернуть",
+  "savedFilters.saveFailed": "Не удалось сохранить фильтр.",
+  "savedFilters.title": "Сохранённые фильтры",
+  "savedFilters.description":
+    "Фильтры, сохранённые на любой странице. Каждый работает на всех страницах, где применимы его условия. Их видите только вы.",
+  "savedFilters.restoreLast":
+    "Если у каталога нет фильтра по умолчанию, открывать его с последними фильтрами и сортировкой",
+  "savedFilters.restoreFailed": "Не удалось сохранить настройку.",
+  "savedFilters.conditionCount": "Условий: {{count}}",
+  "savedFilters.noConditions": "Нет условий",
+  "savedFilters.keepsView": "Сохраняет вид и сортировку",
+  "savedFilters.rename": "Переименовать",
+  "savedFilters.renameAria": "Название сохранённого фильтра",
+  "savedFilters.confirmDelete": "Удалить фильтр",
+  "savedFilters.defaultFailed": "Не удалось изменить фильтр по умолчанию.",
+  "savedFilters.deleteFailed": "Не удалось удалить фильтр.",
+  "savedFilters.empty":
+    "У вас пока нет сохранённых фильтров. Сохраните фильтр на панели фильтров любой страницы.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "В этом фильтре больше условий или значений, чем допускается.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Значение фильтра слишком длинное.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Выберите источник рейтинга из списка.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Проверьте числа в фильтре: у каждого должно быть значение, отрицательные недопустимы, а диапазон должен идти от меньшего к большему.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Проверьте даты в фильтре: у каждой должна быть корректная дата или число дней, а диапазон должен идти от более ранней даты к более поздней.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Введите название сохранённого фильтра.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "Название сохранённого фильтра слишком длинное.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Здесь уже есть сохранённый фильтр с таким названием.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Достигнуто максимальное число сохранённых фильтров. Удалите один, чтобы сохранить другой.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Этот сохранённый фильтр больше не существует.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Этот фильтр слишком большой для сохранения.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "Не удалось сохранить фильтр: его содержимое некорректно.",
+  "filterBuilder.listIncomplete":
+    "Список неполный: показаны только первые 2000 значений.",
+  "title.catalogFilters.unknownProfile": "Неизвестный профиль",
+  "savedFilters.unreadable":
+    "Сохранено более новой версией Scryer; здесь применить нельзя.",
+  "discovery.originalTitle": "Оригинальное название",
+  "savedFilters.openDiscoverWithThis": "Открывать обзор с этими фильтрами",
+  "pageFilters.button": "Фильтры",
+  "pageFilters.clearAll": "Очистить всё",
+  "pageFilters.sectionItem": "Элемент",
+  "pageFilters.itemType": "Тип элемента",
+  "pageFilters.itemMovie": "Фильм",
+  "pageFilters.itemEpisode": "Эпизод",
+  "pageFilters.itemSpecial": "Спецвыпуск",
+  "pageFilters.sectionEntry": "Запись",
+  "pageFilters.entryKind": "Тип записи",
+  "pageFilters.kindSeriesPremiere": "Премьера сериала",
+  "pageFilters.kindSeasonPremiere": "Премьера сезона",
+  "pageFilters.kindSeasonFinale": "Финал сезона",
+  "pageFilters.kindSpecial": "Спецвыпуск",
+  "pageFilters.episodeTitle": "Название эпизода",
+  "pageFilters.sectionEvent": "Событие",
+  "pageFilters.startedBy": "Инициатор",
+  "pageFilters.actorUser": "Пользователь",
+  "pageFilters.actorAnonymous": "Аноним",
+  "pageFilters.actorSystem": "Система",
+  "pageFilters.eventTime": "Время события",
+  "pageFilters.addEventTime": "Добавить время события",
+  "savedFilters.openPageWithThis": "Открывать эту страницу с этими фильтрами",
+  "savedFilters.notApplicable":
+    "Этот фильтр охватывает только типы медиа, которые здесь вам не видны.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Элементы фильтра не могут быть пустыми.",
+  "title.catalogFilters.minimumAge": "Минимальный возраст",
+  "title.catalogFilters.certificationLevel": "Уровень рейтинга",
+  "unit.years": "лет",
+  "filterBuilder.choose": "Выбрать",
+  "savedFilters.skippedHere":
+    "Условия, которые здесь не применяются: {{count}}",
+  "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
+  "savedFilters.defaultFor": "По умолчанию на:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Место назначения файла уже занято файлом другого профиля качества этого тайтла, поэтому эта загрузка ждёт ручного импорта.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Файл библиотеки, который был бы заменён, хранится для другого профиля качества этого тайтла, поэтому он оставлен на месте.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Это относится к другому профилю качества этого тайтла. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Эта библиотека добавляет профили качества, поэтому её шаблон переименования должен содержать {quality_profile}. Добавьте токен в шаблон и сохраните снова.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Эти файлы относятся к разным профилям качества тайтла, поэтому среди них нельзя выбрать один основной файл.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Объединение перенесло бы файлы профиля качества, который библиотека целевого тайтла не добавляет. Сначала добавьте этот профиль качества в целевую библиотеку.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Другой файл на диске уже носит имя, которое этот файл получил бы в этом профиле качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Файл изменился во время перемещения, поэтому ничего не перемещено. Попробуйте снова.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Не удалось переименовать файл. Файл остался без изменений.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Не удалось подобрать имя для файла в этом профиле качества. Проверьте шаблон переименования библиотеки.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Файл уже относится к этому профилю качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Этот профиль качества хранит файлы в другой корневой папке, а перемещение файлов туда пока не поддерживается.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Этот файл общий со связанным фильмом другого тайтла, поэтому его нельзя перенести в другой профиль качества.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Эта библиотека уже добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Этот профиль качества не найден. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "Не удалось найти библиотеку.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Основной профиль качества здесь изменить нельзя.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Файл замены относится к другому профилю качества, чем файл, который он заменил бы.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Это уже основной профиль качества библиотеки. Выберите другой.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Файлы всех профилей качества лежат в папке тайтла, поэтому шаблон переименования должен содержать {quality_profile}, чтобы у них были собственные имена. Добавьте токен в шаблон и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Хранение файлов профиля качества в другой корневой папке пока недоступно.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Не удалось найти тайтл.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Библиотека тайтла не добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Тайтл использует другой профиль качества вместо этого.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Выбрано слишком много тайтлов, чтобы изменить их за раз. Выберите меньше тайтлов и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Этот профиль качества не добавлен в библиотеку этого тайтла. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Этот профиль качества больше не существует.",
+  "qualityProfiles.addedFallback": "Дополнительный профиль качества",
+  "qualityProfiles.mainFallback": "Основной профиль качества",
+  "qualityProfiles.wanted": "Требуется",
+  "qualityProfiles.noFileYet": "Файла пока нет.",
+  "qualityProfiles.moveAction": "Перенести в другой профиль качества",
+  "qualityProfiles.import.asDownloaded": "Как при загрузке",
+  "qualityProfiles.import.fileLabel": "Профиль качества для {{file}}",
+  "qualityProfiles.library.addLabel": "Добавить профиль качества",
+  "qualityProfiles.library.empty":
+    "Дополнительных профилей качества нет. Тайтлы хранят файлы только для основного профиля качества.",
+  "qualityProfiles.library.heading": "Дополнительные профили качества",
+  "qualityProfiles.library.help":
+    "Тайтлы этой библиотеки также хранят по файлу для каждого добавленного здесь профиля качества, рядом с основным в папке тайтла. Шаблон переименования должен содержать {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Не удалось загрузить дополнительные профили качества.",
+  "qualityProfiles.library.profileLabel": "Профиль качества",
+  "qualityProfiles.library.remove": "Убрать {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Тайтлы перестанут искать {{name}}. Его разыскиваемые элементы и ожидающие релизы отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется. Если позже добавить его снова, эти файлы не будут снова к нему привязаны.",
+  "qualityProfiles.library.removeTitle": "Убрать этот профиль качества?",
+  "qualityProfiles.library.saveFailed":
+    "Не удалось сохранить дополнительные профили качества.",
+  "qualityProfiles.merge.blockedHeading":
+    "Эти файлы относятся к профилю качества, который библиотека целевого тайтла не добавляет:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Относится к профилю качества, который библиотека целевого тайтла не добавляет.",
+  "qualityProfiles.merge.unnamedFile": "Файл без имени",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "У этого профиля качества уже был основной файл, поэтому этот файл сохранён как дополнительный.",
+  "qualityProfiles.move.confirm": "Перенести",
+  "qualityProfiles.move.description":
+    "Выберите, к какому профилю качества относится {{file}}. Файл будет переименован соответственно.",
+  "qualityProfiles.move.destination": "Профиль качества",
+  "qualityProfiles.move.done": "{{file}} теперь относится к {{name}}.",
+  "qualityProfiles.move.failed": "Не удалось перенести файл.",
+  "qualityProfiles.move.leftPrimary": "У {{name}} теперь нет основного файла.",
+  "qualityProfiles.move.nothingDeleted":
+    "Ничего не удаляется. Меняются только профиль качества и имя этого файла.",
+  "qualityProfiles.move.title": "Перенести в другой профиль качества",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.search.label": "Профиль качества для поиска",
+  "qualityProfiles.title.heading": "Профили качества",
+  "qualityProfiles.title.help":
+    "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
+  "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
+  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.title.offDescription":
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
+  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
+  "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
+  "qualityProfiles.title.saveFailed":
+    "Не удалось сохранить выбор профиля качества.",
+  "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
+  "settings.renameFunctionQualityProfileTitle": "Профиль качества",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} — это название добавленного профиля качества, к которому относится файл; для основного оно пустое, поэтому группа выпадает из имён основных файлов. Библиотекам с дополнительными профилями качества нужен этот токен.",
+  "settings.renameTokenQualityProfile":
+    "Профиль качества (только дополнительные профили)",
+  "wanted.decision.heldForOtherProfile":
+    "Удерживается для другого профиля качества",
+  "notifications.title": "Уведомления",
+  "notifications.titleWithCount": "Уведомления ({{count}})",
+  "notifications.empty": "Пока ничего нет",
+  "notifications.emptyHint":
+    "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
+  "notifications.background": "Выполняется в фоновом режиме",
+  "notifications.recent": "Недавние",
+  "notifications.clearAll": "Очистить всё",
+  "transcoding.title": "Перекодирование",
+  "transcoding.unavailable":
+    "Перекодирование доступно, когда включены экспериментальные функции.",
+  "transcoding.previewNotice":
+    "Перекодирование находится в режиме предварительного просмотра. Эти настройки сохраняются, но пока ничто не преобразует и не удаляет файлы.",
+  "transcoding.tab.settings": "Настройки",
+  "transcoding.tab.profiles": "Профили",
+  "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
+  "transcoding.managedFfmpeg.help":
+    "Scryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от Scryer, и каждый проверяется перед использованием.",
+  "transcoding.managedFfmpeg.unavailable":
+    "Для этой платформы сборки ffmpeg от Scryer нет.",
+  "transcoding.managedFfmpeg.notInstalled": "Не установлен.",
+  "transcoding.managedFfmpeg.installed": "Установлен: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "Доступна версия {{version}}.",
+  "transcoding.managedFfmpeg.upToDate": "Обновлений нет.",
+  "transcoding.managedFfmpeg.lastChecked": "Последняя проверка: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Проверить обновления",
+  "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "ffmpeg от Scryer устанавливается в фоне.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "ffmpeg от Scryer обновляется в фоне.",
+  "transcoding.managedFfmpeg.phase.verifying": "Проверка выпуска {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "Загрузка {{version}}: {{downloaded}} из {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "Распаковка {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "Последняя попытка не удалась ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Устанавливать новые выпуски ffmpeg от Scryer по мере их публикации. Установленная сборка используется, пока новая не пройдёт проверку.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Этот компьютер — маленький хост, поэтому перекодирование выполняется только на удалённых обработчиках и SSH-хостах.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "ffmpeg от Scryer не установлен.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "Для этой платформы сборки ffmpeg от Scryer нет.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Установка или обновление ffmpeg от Scryer уже выполняется.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "ffmpeg от Scryer уже установлен. Чтобы сменить его, используйте обновление.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Более новый выпуск ffmpeg от Scryer неизвестен.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "Не удалось скачать выпуск ffmpeg. Повторите попытку позже.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "Не удалось проверить подпись выпуска ffmpeg, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer не может прочитать манифест выпуска ffmpeg, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "Скачанный архив ffmpeg не соответствует своему выпуску, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "Архив ffmpeg содержит небезопасную запись, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "ffmpeg в архиве не соответствует своему выпуску, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "Не удалось сохранить ffmpeg от Scryer на этом компьютере.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Эта сборка Scryer не умеет проверять выпуски ffmpeg, поэтому не устанавливает их.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Исполняемый файл этого выпуска отсутствует. Переустановите его, чтобы снова использовать ffmpeg от Scryer.",
+  "transcoding.managedFfmpeg.reinstall": "Переустановить {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Этой сборке ffmpeg от Scryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
+  "transcoding.settings.addWindow": "Добавить окно",
+  "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
+  "transcoding.settings.allowedUntil":
+    "Перекодирование разрешено сейчас, до {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "Сейчас перекодирование вне расписания.",
+  "transcoding.settings.blockedPaused": "Перекодирование приостановлено.",
+  "transcoding.settings.blockedUntil":
+    "Перекодирование вне расписания до {{time}}.",
+  "transcoding.settings.noWindows":
+    "Окон нет: перекодирование разрешено в любое время.",
+  "transcoding.settings.paused": "Приостановить перекодирование",
+  "transcoding.settings.pausedHelp":
+    "Выполняющиеся кодирования приостанавливаются, а ожидающие ждут, пока вы не выключите этот параметр.",
+  "transcoding.settings.removeWindow": "Удалить окно",
+  "transcoding.settings.saved": "Настройки перекодирования сохранены.",
+  "transcoding.settings.schedule": "Расписание",
+  "transcoding.settings.scheduleHelp":
+    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
+  "transcoding.settings.windowEnd": "Конец",
+  "transcoding.settings.windowHelp":
+    "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают весь день.",
+  "transcoding.settings.windowStart": "Начало",
+  "transcoding.profile.audio": "Аудио",
+  "transcoding.profile.audioCopied": "Аудио копируется без изменений.",
+  "transcoding.profile.deleteHelp":
+    "Профиль перекодирования будет удалён. Это действие нельзя отменить.",
+  "transcoding.profile.deleteTitle": "Удалить {{name}}?",
+  "transcoding.profile.edit": "Изменить",
+  "transcoding.profile.empty": "Профилей перекодирования пока нет.",
+  "transcoding.profile.intro":
+    "Профиль перекодирования задаёт, как преобразовать файл. Чтобы использовать его, выберите его в профиле качества.",
+  "transcoding.profile.mkvNote":
+    "Результаты кодирования записываются в файлы MKV.",
+  "transcoding.profile.new": "Новый профиль",
+  "transcoding.profile.notWholeNumber": "{{field}}: нужно целое число.",
+  "transcoding.profile.saved": "Профиль перекодирования сохранён.",
+  "transcoding.profile.video": "Видео",
+  "transcoding.profile.videoCopied": "Видео копируется без изменений.",
+  "transcoding.qualityProfile.help":
+    "Преобразовывать файлы, полученные по этому профилю качества, с помощью профиля перекодирования.",
+  "transcoding.qualityProfile.noProfiles":
+    "Профилей перекодирования пока нет. Создайте профиль в разделе «Автоматизация», «Перекодирование».",
+  "transcoding.qualityProfile.noTranscode": "Не перекодировать",
+  "transcoding.qualityProfile.original": "Исходный файл",
+  "transcoding.original.placeholder": "Выберите: сохранить или удалить",
+  "transcoding.qualityProfile.profile": "Профиль перекодирования",
+  "transcoding.qualityProfile.saved": "Выбор перекодирования сохранён.",
+  "transcoding.original.KEEP": "Сохранить исходный",
+  "transcoding.original.DELETE": "Удалить исходный",
+  "transcoding.originalHelp.KEEP":
+    "Исходный файл сохраняется после того, как его закодированная версия попадёт в библиотеку.",
+  "transcoding.originalHelp.DELETE":
+    "Как только закодированная версия проверена и попала в библиотеку, исходный файл удаляется — в корзину, если она включена.",
+  "transcoding.mediaInfo.sectionSource": "Источник кодирования",
+  "transcoding.mediaInfo.kind": "Создано",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в Scryer",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Кодирование вне Scryer",
+  "transcoding.mediaInfo.sourceFile": "Исходный файл",
+  "transcoding.mediaInfo.quality": "Качество",
+  "transcoding.record.button": "Сведения о перекодировании",
+  "transcoding.record.title": "Сведения о перекодировании",
+  "transcoding.record.description": "Чем Scryer создал этот файл.",
+  "transcoding.record.none":
+    "Для этого файла запись о перекодировании не хранится.",
+  "transcoding.record.sectionProfile": "Настройки профиля",
+  "transcoding.record.sectionChoices": "Автоматический выбор",
+  "transcoding.record.sectionInput": "Входные данные кодировщика",
+  "transcoding.record.sectionTool": "Перекодировщик",
+  "transcoding.record.profile": "Профиль",
+  "transcoding.record.runsOn": "Где выполняется",
+  "transcoding.record.revision": "Ревизия",
+  "transcoding.record.videoEncoder": "Видеокодировщик",
+  "transcoding.record.rate": "Управление битрейтом",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} кбит/с",
+  "transcoding.record.preset": "Пресет скорости",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}, задан профилем",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, значение кодировщика по умолчанию для выбранных усилий",
+  "transcoding.record.hdr.SDR": "Не HDR",
+  "transcoding.record.hdr.KEPT": "HDR сохранён",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR сохранён, без метаданных мастеринга",
+  "transcoding.record.bitDepth.SOURCE": "Как у источника",
+  "transcoding.record.sourceBitDepth": "Разрядность источника",
+  "transcoding.record.bits": "{{count}} бит",
+  "transcoding.record.bits.one": "{{count}} бит",
+  "transcoding.record.bits.few": "{{count}} бита",
+  "transcoding.record.bits.many": "{{count}} бит",
+  "transcoding.record.notices": "Не переносится",
+  "transcoding.record.contentType": "Тип содержимого",
+  "transcoding.record.contentType.ANIME": "Аниме",
+  "transcoding.record.contentType.ANIMATION": "Анимация",
+  "transcoding.record.contentType.ACTION": "Боевик",
+  "transcoding.record.contentType.STANDARD": "Обычный",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "В разделе «Аниме»",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Есть идентификатор из каталога аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Помечено тегом аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Жанр: аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Жанр: анимация",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Жанр: боевик",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Ничто не указывает на другой тип",
+  "transcoding.record.tuning": "Настройки для типа содержимого",
+  "transcoding.record.tuningChange":
+    "{{setting}} = {{after}} (таблица {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Нет: настройки профиля «Эксперт» используются как есть",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Нет: для этого кодировщика ничего не выбирается по типу содержимого",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Тип содержимого определён; для него настройки не меняются",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Нет: профиль не выбирает настройки по типу содержимого",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Нет: видео копируется",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Нет: тип содержимого тайтла неизвестен",
+  "transcoding.record.tuningSkipped": "{{setting}} пропущено: {{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "ffmpeg исполнителя — не сборка Scryer",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "исполнитель не читает этот параметр",
+  "transcoding.record.tuningSetting.x265Tune": "Настройка tune для x265",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Сила variance boost SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "Обработчик сократил эту команду, чтобы уложиться в лимит отчёта.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer запустил полную команду; эта запись хранит её сокращённой, чтобы уложиться в лимит.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Как их запустил Scryer",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Обработчик ещё не сообщил, с какими аргументами запускался",
+  "transcoding.record.notReportedYet": "Ещё не сообщено",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Обработчик не сообщил аргументы этого запуска",
+  "transcoding.record.notReported": "Не сообщено",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "Как их запустил обработчик",
+  "transcoding.record.commandLine": "Командная строка",
+  "transcoding.record.noArguments": "Аргументы ещё не записаны.",
+  "transcoding.record.refused": "Scryer не смог собрать аргументы ({{code}}).",
+  "transcoding.record.executor": "Выполнено на",
+  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg Scryer",
+  "transcoding.record.executor.SSH_HOST": "SSH-хост",
+  "transcoding.record.executor.REMOTE_WORKER": "Удалённый обработчик",
+  "transcoding.record.encoderLibrary": "Библиотека кодировщика",
+  "transcoding.record.ffmpegVersion": "Версия ffmpeg",
+  "transcoding.record.ffmpegRelease": "Выпуск ffmpeg",
+  "transcoding.record.distribution": "Сборка ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg под управлением Scryer",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "Выпуск scryer-ffmpeg",
+  "transcoding.record.forkLevel": "Уровень форка",
+  "transcoding.field.audioAction": "Аудиодорожки",
+  "transcoding.field.bitDepth": "Глубина цвета",
+  "transcoding.field.bitratePerChannel": "Битрейт на канал",
+  "transcoding.field.channels": "Каналы",
+  "transcoding.field.effort": "Усилие",
+  "transcoding.field.encoder": "Кодировщик",
+  "transcoding.field.ffmpegAudio": "Настройки аудио ffmpeg",
+  "transcoding.field.ffmpegVideo": "Настройки видео ffmpeg",
+  "transcoding.field.format": "Формат",
+  "transcoding.field.hardware": "Оборудование",
+  "transcoding.field.byContent":
+    "Выбирать настройки кодировщика по типу содержимого",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "Языки",
+  "transcoding.field.level": "Уровень",
+  "transcoding.field.lossless": "Аудио без потерь",
+  "transcoding.field.quality": "Качество",
+  "transcoding.field.qualityScale": "Качество (от 1 до 10)",
+  "transcoding.field.rav1e": "Настройки rav1e",
+  "transcoding.field.resolution": "Разрешение",
+  "transcoding.help.effort":
+    "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
+  "transcoding.help.byContent":
+    "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
+  "transcoding.help.expertBlank":
+    "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
+  "transcoding.help.qualityScale":
+    "10 — наивысшее качество и самый большой файл.",
+  "transcoding.help.resolution":
+    "«Как в источнике» сохраняет исходный размер кадра.",
+  "transcoding.help.simpleVideo":
+    "На уровне «Простой» HDR обрабатывается автоматически, а глубину цвета, усилие и оборудование выбирает Scryer.",
+  "transcoding.encoder.REMOTE_WORKER": "Удалённый обработчик",
+  "transcoding.encoder.IN_SCRYER": "В Scryer",
+  "transcoding.encoderHelp.REMOTE_WORKER":
+    "Обработчик на другой машине кодирует через ffmpeg и использует аппаратные кодировщики, если они есть.",
+  "transcoding.encoderHelp.IN_SCRYER":
+    "Scryer сам кодирует в AV1 на машине, где он работает.",
+  "transcoding.level.SIMPLE": "Простой",
+  "transcoding.level.INTERMEDIATE": "Средний",
+  "transcoding.level.EXPERT": "Эксперт",
+  "transcoding.levelHelp.SIMPLE":
+    "Выберите пресет качества, остальное выберет Scryer.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Задайте качество от 1 до 10 и выберите HDR, глубину цвета, усилие и оборудование.",
+  "transcoding.levelHelp.EXPERT":
+    "Всё из уровня «Средний», плюс собственные настройки кодировщика.",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.resolution.SAME_AS_SOURCE": "Как в источнике",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "Высокое качество",
+  "transcoding.qualityPreset.BALANCED": "Сбалансированное",
+  "transcoding.qualityPreset.SMALL_FILE": "Меньший файл",
+  "transcoding.hdr.AUTOMATIC": "Автоматически",
+  "transcoding.hdr.TO_SDR": "Преобразовать в SDR",
+  "transcoding.hdr.KEEP": "Сохранить HDR",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "Сохранить HDR, убрать Dolby Vision",
+  "transcoding.bitDepth.TEN": "10 бит",
+  "transcoding.bitDepth.EIGHT": "8 бит",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "Как в источнике",
+  "transcoding.effort.SLOW": "Медленно (меньший файл)",
+  "transcoding.effort.NORMAL": "Обычно",
+  "transcoding.effort.FAST": "Быстро (больший файл)",
+  "transcoding.hardware.PREFER_GPU": "Предпочитать GPU",
+  "transcoding.hardware.GPU_ONLY": "Только GPU",
+  "transcoding.hardware.CPU_ONLY": "Только CPU",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "Преобразовать каждую дорожку",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "Добавить стереодорожку",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "Стерео",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "Как в источнике",
+  "transcoding.audioChannels.SURROUND_51": "Объёмный 5.1",
+  "transcoding.lossless.KEEP": "Сохранить дорожки без потерь",
+  "transcoding.lossless.CONVERT": "Преобразовать дорожки без потерь",
+  "transcoding.audioLanguages.ALL": "Все языки",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER":
+    "Оригинальный и предпочитаемые языки",
+  "transcoding.rav1eTune.PSNR": "PSNR",
+  "transcoding.rav1eTune.PSYCHOVISUAL": "Психовизуальная",
+  "transcoding.expert.encoder": "Кодировщик",
+  "transcoding.expert.crf": "CRF (постоянное качество)",
+  "transcoding.expert.preset": "Пресет",
+  "transcoding.expert.filmGrain": "Плёночное зерно",
+  "transcoding.expert.tune": "Настройка",
+  "transcoding.expert.keyframeInterval": "Интервал ключевых кадров",
+  "transcoding.expert.pixelFormat": "Формат пикселей",
+  "transcoding.expert.toneMap": "Тональная компрессия",
+  "transcoding.expert.scaler": "Масштабатор",
+  "transcoding.expert.encoderParams": "Параметры кодировщика",
+  "transcoding.expert.extraArgs": "Дополнительные аргументы ffmpeg",
+  "transcoding.expert.maxBitrateKbps": "Максимальный битрейт (кбит/с)",
+  "transcoding.expert.bufferKbits": "Буфер битрейта (кбит)",
+  "transcoding.expert.deinterlace": "Деинтерлейсинг",
+  "transcoding.expert.bitrateKbps": "Битрейт (кбит/с)",
+  "transcoding.expert.vbr": "Режим VBR",
+  "transcoding.expert.frameDuration": "Длительность кадра",
+  "transcoding.expert.application": "Тип применения",
+  "transcoding.expert.downmix": "Понижающее микширование",
+  "transcoding.expert.loudness": "Громкость",
+  "transcoding.expert.trackRule": "Правило дорожек",
+  "transcoding.expert.speed": "Скорость",
+  "transcoding.expert.quantizer": "Квантователь",
+  "transcoding.expert.tiles": "Тайлы",
+  "transcoding.expert.minKeyframeInterval":
+    "Минимальный интервал ключевых кадров",
+  "transcoding.expert.maxKeyframeInterval":
+    "Максимальный интервал ключевых кадров",
+  "transcoding.expert.lowLatency": "Низкая задержка",
+  "transcoding.expert.encoderDefault": "По умолчанию кодировщика",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Такой битрейт аудио недоступен.",
+  "transcoding.refusal.expertSettingsForOtherEncoder":
+    "Эти экспертные настройки относятся к другому кодировщику.",
+  "transcoding.refusal.expertValueInvalid": "Значение {{field}} недопустимо.",
+  "transcoding.refusal.formatNotOffered":
+    "Этот формат недоступен для данного кодировщика.",
+  "transcoding.refusal.hardwareNotOffered":
+    "Такой выбор оборудования недоступен для данного кодировщика.",
+  "transcoding.refusal.nameRequired": "Введите имя.",
+  "transcoding.refusal.nameTooLong": "Имя слишком длинное.",
+  "transcoding.refusal.nothingToConvert":
+    "Включите видео или аудио: профиль должен что-то преобразовывать.",
+  "transcoding.refusal.profileInUse":
+    "Этот профиль перекодирования используется профилем качества. Сначала снимите этот выбор.",
+  "transcoding.refusal.profileNameTaken":
+    "Профиль перекодирования с таким именем уже существует.",
+  "transcoding.refusal.profileNotFound":
+    "Этот профиль перекодирования больше не существует.",
+  "transcoding.refusal.qualityOutOfRange": "Качество должно быть от 1 до 10.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Этот профиль качества больше не существует.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Сохраните этот профиль качества, прежде чем выбирать для него профиль перекодирования.",
+  "transcoding.refusal.bufferWithoutRateCap":
+    "Для буфера битрейта нужен максимальный битрейт.",
+  "transcoding.refusal.rateCapNotHonoured":
+    "Кодировщик не может соблюдать этот максимальный битрейт. x265, libaom-av1 и NVENC соблюдают его с буфером, SVT-AV1 — только без буфера.",
+  "transcoding.refusal.encoderNotAvailableOnHost":
+    "Этот компьютер слишком мал для перекодирования. Выберите кодировщик, работающий на другом компьютере.",
+  "transcoding.refusal.originalNotChosen":
+    "Выберите, сохранять исходный файл или удалять.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}}: недоступно на этом уровне.",
+  "transcoding.refusal.settingRequired": "{{field}}: обязательный параметр.",
+  "transcoding.refusal.tooManyWindows":
+    "В расписании может быть не более {{max}} окон.",
+  "transcoding.refusal.unnamedSetting": "Параметр",
+  "transcoding.refusal.windowTimeInvalid":
+    "У окна {{window}} недопустимое время начала или конца.",
+  "transcoding.refusal.windowWithoutDays":
+    "Для окна {{window}} не выбраны дни.",
+  "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
+  "transcoding.refusal.workerLimitReached":
+    "Можно зарегистрировать не более {{max}} обработчиков.",
+  "transcoding.refusal.workerNameTaken":
+    "Обработчик с таким именем уже существует.",
+  "transcoding.refusal.workerNotFound": "Этот обработчик больше не существует.",
+  "transcoding.health.scratchNotWritable":
+    "Рабочая папка не прошла проверку записи.",
+  "transcoding.health.scratchBelowFloor":
+    "В рабочей папке меньше свободного места, чем нужно обработчику.",
+  "transcoding.health.ffmpegMissing": "ffmpeg не найден.",
+  "transcoding.health.noUsableEncoder":
+    "ffmpeg обработчика не предлагает ни одного кодировщика, который может использовать Scryer.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "Обработчик настроен только на аппаратное кодирование, но ни один аппаратный кодировщик не прошёл проверку.",
+  "transcoding.health.clockSkew":
+    "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
+  "transcoding.health.sourceGuardUnavailable":
+    "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
+  "transcoding.health.ffmpegTooOld":
+    "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ffmpeg обработчика не сообщает номер версии. Scryer нужен ffmpeg {{minimum}} или новее, поэтому обработчик не получает заданий.",
+  "transcoding.workers.title": "Обработчики",
+  "transcoding.workers.help":
+    "Обработчик — это машина, выполняющая кодирование ffmpeg для Scryer. Зарегистрируйте его здесь, затем передайте ему токен.",
+  "transcoding.workers.empty": "Нет зарегистрированных обработчиков.",
+  "transcoding.workers.register": "Зарегистрировать обработчик",
+  "transcoding.workers.registerHelp":
+    "Назовите обработчик. Затем Scryer один раз покажет токен для его подключения.",
+  "transcoding.workers.tokenTitle": "Токен для {{name}}",
+  "transcoding.workers.tokenHelp":
+    "Передайте этот токен обработчику для подключения. Он показан только сейчас, действует один раз и истекает, если не использован.",
+  "transcoding.workers.enrolmentHelp":
+    "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
+  "transcoding.workers.linkNotListening":
+    "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
+  "transcoding.workers.connected": "Подключён",
+  "transcoding.workers.disconnected": "Не подключён",
+  "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
+  "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
+  "transcoding.workers.busy": "Кодирует",
+  "transcoding.workers.idle": "Простаивает",
+  "transcoding.workers.takesNoJobs": "Не получает заданий",
+  "transcoding.workers.rename": "Переименовать",
+  "transcoding.workers.revoke": "Отозвать",
+  "transcoding.workers.revokeTitle": "Отозвать {{name}}?",
+  "transcoding.workers.revokeHelp":
+    "Обработчик больше не сможет подключаться. Он останется в этом списке, пока вы его не удалите.",
+  "transcoding.workers.removeTitle": "Удалить {{name}}?",
+  "transcoding.workers.removeHelp":
+    "Обработчик исчезнет из этого списка и больше не сможет подключаться.",
+  "transcoding.workers.runtime": "Запуск",
+  "transcoding.workers.runtime.CONTAINER": "Контейнер",
+  "transcoding.workers.runtime.NATIVE": "Нативно",
+  "transcoding.workers.runtime.UNKNOWN": "Неизвестно",
+  "transcoding.workers.status.REVOKED": "Отозван",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "Ожидает подключения",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен истёк",
+  "transcoding.workers.status.NEVER_CONNECTED":
+    "Подключён, ещё не выходил на связь",
+  "transcoding.workers.status.SEEN": "На связи",
+  "transcoding.workers.system": "Система",
+  "transcoding.workers.cpu": "Процессор",
+  "transcoding.workers.cpuWithThreads": "{{model}} (потоков: {{threads}})",
+  "transcoding.workers.memory": "Память",
+  "transcoding.workers.scratch": "Рабочее пространство",
+  "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegFound": "Найден",
+  "transcoding.workers.ffmpegNotFound": "Не найден",
+  "transcoding.workers.ffmpegNoRelease": "Без номера версии",
+  "transcoding.workers.ffmpegSource.BUNDLED": "Поставляется с обработчиком",
+  "transcoding.workers.ffmpegSource.OPERATOR": "Задан в настройках обработчика",
+  "transcoding.workers.ffmpegSource.PATH": "Найден в системном пути",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Сборка Jellyfin",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
+  "transcoding.workers.encoders": "Кодировщики",
+  "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
+  "transcoding.workers.standing.current": "Актуальная версия",
+  "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
+  "transcoding.workers.standing.behindUnknown": "Доступно обновление",
+  "transcoding.workers.standing.refused":
+    "Слишком старая версия для подключения; обновите её",
+  "transcoding.workers.standing.tooNew":
+    "Слишком новая версия для этого Scryer; обновите Scryer",
+  "transcoding.workers.standing.latestUnknown": "Последняя версия неизвестна",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
+  "transcoding.refusal.subtitleUnsupported":
+    "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный Scryer.",
+  "transcoding.notice.losesHdr10Plus":
+    "При кодировании динамические метаданные HDR10+ источника теряются, остаётся только HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
+  "transcoding.notice.coverNotCarried":
+    "Обложки источника не переносятся в результат.",
+  "transcoding.notice.interlacedSource":
+    "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.hdrColourIncomplete":
+    "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "Кодировщик {{encoder}} не получает для этого источника метаданные HDR о мастеринге и уровнях яркости.",
+  "transcoding.refusal.parkedJobNotFound":
+    "У обработчика больше нет этого отложенного задания.",
+  "transcoding.workers.parkedBadge": "Отложенные задания: {{count}}",
+  "transcoding.workers.parkedJobs": "Отложенные задания",
+  "transcoding.workers.parkedTitle": "Отложенные задания на {{name}}",
+  "transcoding.workers.parkedHelp":
+    "Обработчик отложил эти задания, потому что раз за разом сбоил на них одинаково. Освободите задание, чтобы его можно было взять снова.",
+  "transcoding.workers.parkedEmpty":
+    "У этого обработчика нет отложенных заданий.",
+  "transcoding.workers.parkedJob": "Задание",
+  "transcoding.workers.parkedJobGone": "Задание, которого больше нет",
+  "transcoding.workers.parkedRun": "Запуск",
+  "transcoding.workers.parkedReason": "Причина",
+  "transcoding.workers.parkedStrikes": "Сбоев подряд",
+  "transcoding.workers.parkedAt": "Отложено",
+  "transcoding.workers.parkedRelease": "Освободить",
+  "transcoding.workers.parkedReleaseTitle": "Освободить это задание?",
+  "transcoding.workers.parkedReleaseHelp":
+    "Задание больше не числится за {{name}}, и обработчик может взять его снова.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "Обработчик раз за разом аварийно завершался на нём с паникой.",
+  "transcoding.workers.parkedReason.crashLoop":
+    "Обработчик раз за разом падал на нём.",
+  "transcoding.workers.parkedReason.unknown":
+    "Причина, неизвестная этому Scryer.",
+  "transcoding.workers.capabilities": "Возможности",
+  "transcoding.capabilities.title": "Возможности {{name}}",
+  "transcoding.capabilities.help":
+    "Что ffmpeg и оборудование этого обработчика сообщили при последнем выходе на связь.",
+  "transcoding.capabilities.none":
+    "Этот обработчик ещё не сообщил свои возможности.",
+  "transcoding.capabilities.unavailable":
+    "Обработчик не смог прочитать эти списки ffmpeg: {{listings}}",
+  "transcoding.capabilities.build": "Сборка ffmpeg",
+  "transcoding.capabilities.licence": "Лицензия",
+  "transcoding.capabilities.compiler": "Компилятор",
+  "transcoding.capabilities.libraries": "Библиотеки",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "собрана с {{built}}, работает с {{linked}}",
+  "transcoding.capabilities.configuration": "Флаги configure ({{count}})",
+  "transcoding.capabilities.videoEncoders": "Видеокодировщики",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "В этом ffmpeg нет ни одного видеокодировщика, который использует Scryer.",
+  "transcoding.capabilities.hardware": "Аппаратный",
+  "transcoding.capabilities.software": "Программный",
+  "transcoding.capabilities.bitDepths": "Битовая глубина",
+  "transcoding.capabilities.pixelFormats": "Форматы пикселей",
+  "transcoding.capabilities.profiles": "Профили",
+  "transcoding.capabilities.hardwareDevices": "Типы устройств",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "GPU не найден.",
+  "transcoding.capabilities.driver": "Драйвер",
+  "transcoding.capabilities.families": "Семейства",
+  "transcoding.capabilities.encodersPassed": "Прошедшие проверку кодировщики",
+  "transcoding.capabilities.decodersPassed": "Прошедшие проверку декодеры",
+  "transcoding.capabilities.probes": "Аппаратные проверки",
+  "transcoding.capabilities.probesEmpty": "Аппаратные проверки не запускались.",
+  "transcoding.capabilities.probePassed": "Пройдена",
+  "transcoding.capabilities.probeFailed": "Не пройдена",
+  "transcoding.capabilities.probeKind.ENCODE": "Кодирование",
+  "transcoding.capabilities.probeKind.DECODE": "Декодирование",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Устройство не найдено",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "Не удалось запустить ffmpeg",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg завершился с ошибкой",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "Время истекло",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg ничего не выдал",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "Неизвестная причина",
+  "transcoding.capabilities.hwaccels": "Методы аппаратного декодирования",
+  "transcoding.capabilities.listings": "Списки ffmpeg",
+  "transcoding.capabilities.decoders": "Декодеры ({{count}})",
+  "transcoding.capabilities.encoders": "Кодировщики ({{count}})",
+  "transcoding.capabilities.demuxers": "Демультиплексоры ({{count}})",
+  "transcoding.capabilities.muxers": "Мультиплексоры ({{count}})",
+  "transcoding.capabilities.filters": "Фильтры ({{count}})",
+  "transcoding.capabilities.bitstreamFilters":
+    "Фильтры битового потока ({{count}})",
+  "transcoding.capabilities.inputProtocols": "Входные протоколы ({{count}})",
+  "transcoding.capabilities.outputProtocols": "Выходные протоколы ({{count}})",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 или новее",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 или новее",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 или новее",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 или новее",
+  "transcoding.capabilities.licence.NONFREE":
+    "Несвободная: распространять нельзя",
+  "transcoding.capabilities.listing.DECODERS": "Декодеры",
+  "transcoding.capabilities.listing.ENCODERS": "Кодировщики",
+  "transcoding.capabilities.listing.ENCODER_HELP": "Сведения о кодировщиках",
+  "transcoding.capabilities.listing.HWACCELS":
+    "Методы аппаратного декодирования",
+  "transcoding.capabilities.listing.DEMUXERS": "Демультиплексоры",
+  "transcoding.capabilities.listing.MUXERS": "Мультиплексоры",
+  "transcoding.capabilities.listing.FILTERS": "Фильтры",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS":
+    "Фильтры битового потока",
+  "transcoding.capabilities.listing.PROTOCOLS": "Протоколы",
+  "transcoding.capabilities.listing.BUILD_CONF": "Конфигурация сборки",
+  "transcoding.capabilities.listing.UNKNOWN": "Неизвестный список",
+  "transcoding.capabilities.vendor.virtio": "Виртуальный GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Через этот прокси подключаются SSH-хосты перекодирования.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Через этот прокси подключаются включённые SSH-хосты перекодирования.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выбери для него другой прокси или удали его.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "Включённый SSH-хост перекодирования {{name}} подключается через этот прокси. Сначала выключи его или выбери для него другой прокси.",
+  "transcoding.refusal.mappingTooMany":
+    "У обработчика или SSH-хоста может быть не больше {{max}} сопоставлений хранилища.",
+  "transcoding.refusal.mappingPathRequired":
+    "Сопоставление {{row}}, {{side}}: укажи путь.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Сопоставление {{row}}, {{side}}: путь длиннее {{max}} символов.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Сопоставление {{row}}, {{side}}: укажи полный путь от корня диска или общей папки.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Сопоставление {{row}}, {{side}}: этот путь нельзя сопоставить.",
+  "transcoding.refusal.mappingDuplicate":
+    "Сопоставление {{row}} сопоставляет путь Scryer, который уже сопоставлен другим сопоставлением.",
+  "transcoding.refusal.sshHostNameTaken":
+    "SSH-хост с таким именем уже существует.",
+  "transcoding.refusal.sshHostNotFound": "Этого SSH-хоста больше нет.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Можно добавить не больше {{max}} SSH-хостов.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Выбери прокси SSH-туннеля, через который подключаться к этому хосту.",
+  "transcoding.refusal.sshHostProxyNotFound": "Этого прокси больше нет.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "К SSH-хосту подключаются через прокси SSH-туннеля. Выбери его.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Включи прокси, прежде чем включать этот хост.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Укажи папку на хосте для результата кодирования.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "Рабочая папка должна быть полным путём на хосте длиной не больше {{max}} символов.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "В прокси этого хоста не хватает настройки, нужной Scryer для подключения. Проверь прокси.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "SSH-ключ хоста не совпадает с ключом, закреплённым в его прокси.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "Scryer не удалось подключиться к хосту.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "Хост не принял пользователя и ключ прокси.",
+  "transcoding.refusal.sshHostExecRefused": "Хост отказался выполнить команду.",
+  "transcoding.refusal.sshHostForwardRefused":
+    "Хост отказался перенаправить порт.",
+  "transcoding.refusal.sshHostForwardTimedOut":
+    "Перенаправление порта не открылось вовремя.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "Хост закрыл команду до её завершения.",
+  "transcoding.refusal.sshHostConnectionLost": "Соединение с хостом потеряно.",
+  "transcoding.refusal.sshHostFfmpegNotFound":
+    "ffmpeg не найден по указанному пути.",
+  "transcoding.refusal.sshHostFfmpegNotExecutable":
+    "Путь к ffmpeg существует, но его нельзя запустить.",
+  "transcoding.refusal.sshHostFfmpegExited":
+    "ffmpeg завершился с кодом выхода {{status}}.",
+  "transcoding.refusal.sshHostFfmpegSignalled":
+    "ffmpeg остановлен сигналом {{signal}}.",
+  "transcoding.refusal.sshHostFfmpegNoVersion": "ffmpeg не сообщил версию.",
+  "transcoding.refusal.sshHostProbeOutputTooLarge":
+    "Тестовая команда вывела больше {{max}} байт.",
+  "transcoding.refusal.sshHostProbeTimedOut":
+    "Тест не завершился за {{seconds}} с.",
+  "transcoding.refusal.sshHostScratchDirMissing": "Рабочей папки на хосте нет.",
+  "transcoding.refusal.sshHostScratchDirNotWritable":
+    "Scryer не может записывать в рабочую папку на хосте.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "Рабочая папка не должна содержать % или управляющие символы.",
+  "transcoding.refusal.sshHostScratchDirUnverified":
+    "Scryer не смог подтвердить, что может создавать файлы в рабочей папке на хосте.",
+  "transcoding.refusal.sshHostFfmpegTooOld":
+    "ffmpeg на хосте слишком старый для перекодирования, или его версию не удаётся прочитать.",
+  "transcoding.refusal.sshHostShellUnsupported":
+    "Оболочка входа на хосте не выполнила тестовую команду чисто. Это должна быть оболочка POSIX, чьи файлы запуска ничего не выводят.",
+  "transcoding.refusal.sshHostOsUnsupported":
+    "Перекодирование по SSH поддерживает только Linux и другие хосты POSIX. Хосты Windows пока не поддерживаются.",
+  "transcoding.refusal.sshHostRunSideWriteFailed":
+    "Scryer не смог записать вывод, который вернул ffmpeg хоста, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostRunDirUnusable":
+    "Не удалось открыть папку запуска задания на хосте.",
+  "transcoding.refusal.sshHostRunPidFileUnwritable":
+    "Scryer не смог записать ffmpeg запуска в рабочую папку хоста, поэтому запуск остановлен до начала.",
+  "transcoding.refusal.sshHostRunTimedOut":
+    "Команда на хосте не завершилась вовремя.",
+  "transcoding.refusal.sshHostAnswerUnreadable":
+    "Команда на хосте дала ответ, который Scryer не смог прочитать.",
+  "transcoding.refusal.sshHostPriorRunUnverified":
+    "Под ID, записанным предыдущим запуском, всё ещё работает процесс, и Scryer не может подтвердить, что это ffmpeg того запуска. Он оставлен как есть, и на хосте не начнётся ни один запуск, пока он не завершится.",
+  "transcoding.refusal.sshHostPriorRunStuck":
+    "ffmpeg предыдущего запуска всё ещё работает на хосте и не остановился по команде.",
+  "transcoding.refusal.sshHostScratchLow":
+    "В рабочей папке хоста меньше свободного места, чем нужно для запуска. Задание ждёт, пока место освободится.",
+  "transcoding.refusal.sshHostRunScratchFull":
+    "Во время запуска в рабочей папке хоста закончилось место, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostRunStalled":
+    "ffmpeg хоста слишком долго не продвигался, поэтому запуск остановлен.",
+  "transcoding.refusal.sshHostForwardUnavailable":
+    "Хост не смог прочитать источник через SSH-соединение.",
+  "transcoding.refusal.sshHostMappedSourceDiffers":
+    "Сопоставленный источник на хосте не совпадает с файлом Scryer, поэтому источник прочитан через SSH-соединение.",
+  "transcoding.refusal.sshHostMappedSourceUnreadable":
+    "Не удалось прочитать сопоставленный источник на хосте, поэтому источник прочитан через SSH-соединение.",
+  "transcoding.refusal.sshHostReadinessNotChecked":
+    "Этот результат сохранён до появления проверок готовности. Проверьте хост снова.",
+  "transcoding.mappings.open": "Сопоставления хранилища",
+  "transcoding.mappings.title": "Сопоставления хранилища для {{name}}",
+  "transcoding.mappings.help":
+    "Если на этой машине подключено медиахранилище Scryer, сопоставь каждую папку, как её видит Scryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
+  "transcoding.mappings.checkHelp":
+    "Перед использованием сопоставленного файла машина проверяет, что это тот же файл, что и у Scryer. Если он отличается или не читается, файл передаётся через соединение.",
+  "transcoding.mappings.empty":
+    "Сопоставлений хранилища нет. Файлы передаются через соединение.",
+  "transcoding.mappings.add": "Добавить сопоставление",
+  "transcoding.mappings.removeRow": "Удалить сопоставление {{row}}",
+  "transcoding.mappings.scryerPath": "Путь в Scryer",
+  "transcoding.mappings.hostPath": "Путь на этой машине",
+  "transcoding.mappings.path": "Путь",
+  "transcoding.threads.open": "Потоки CPU",
+  "transcoding.threads.openCount": "Потоки CPU: {{count}}",
+  "transcoding.threads.title": "Потоки CPU для {{name}}",
+  "transcoding.threads.help":
+    "Сколько потоков CPU эта машина отдаёт кодированию на декодирование, фильтры и программное кодирование. SVT-AV1 задаёт параллелизм уровнями, а не потоками, поэтому для него число приблизительное.",
+  "transcoding.threads.olderWorker":
+    "Обработчик слишком старой версии, который не читает эту настройку, кодирует без неё.",
+  "transcoding.threads.automatic":
+    "Автоматически: каждая часть кодирования выбирает сама под эту машину",
+  "transcoding.threads.count": "Задать число потоков",
+  "transcoding.threads.countLabel": "Потоки",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Введите число потоков от 1 до {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Выберите «Автоматически» или введите целое число потоков.",
+  "transcoding.sshHosts.title": "SSH-хосты",
+  "transcoding.sshHosts.help":
+    "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
+  "transcoding.sshHosts.add": "Добавить SSH-хост",
+  "transcoding.sshHosts.edit": "Изменить SSH-хост",
+  "transcoding.sshHosts.empty": "SSH-хосты не добавлены.",
+  "transcoding.sshHosts.noProxies":
+    "К SSH-хосту подключаются через прокси SSH-туннеля, а он ещё не настроен.",
+  "transcoding.sshHosts.openProxies": "Настроить прокси",
+  "transcoding.sshHosts.enabledFor": "{{name}} включён",
+  "transcoding.sshHosts.through": "Через {{proxy}}",
+  "transcoding.sshHosts.proxyMissing": "прокси, которого больше нет",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "Прокси, который использовал этот хост, больше не существует. Измени хост и выбери другой.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "Прокси этого хоста выключен, поэтому хост не используется.",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer подключается с пользователем, ключом и закреплённым ключом хоста самого прокси.",
+  "transcoding.sshHosts.proxy": "Прокси SSH-туннеля",
+  "transcoding.sshHosts.proxyPlaceholder": "Выбери прокси",
+  "transcoding.sshHosts.proxyOffOption": "{{name}} (выключен)",
+  "transcoding.sshHosts.proxyHelp": "Показаны только прокси SSH-туннеля.",
+  "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+  "transcoding.sshHosts.scratchDir": "Рабочая папка",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Папка на хосте, куда кодирование записывает результат.",
+  "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
+  "transcoding.sshHosts.removeHelp":
+    "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",
+  "transcoding.sshHosts.test": "Проверить",
+  "transcoding.sshHosts.capabilitiesHelp":
+    "Что ffmpeg этого хоста сообщил при последней проверке: сборка, списки и параметры кодировщиков. Оборудование на SSH-хостах не проверяется.",
+  "transcoding.sshHosts.neverTested": "Ещё не проверялся.",
+  "transcoding.sshHosts.forwardUnavailable":
+    "Не удаётся открыть переадресацию на его loopback-адресе ({{address}}), поэтому он выполняет только задания, чей источник сопоставлен на нём. {{cause}}",
+  "transcoding.sshHosts.forwardRefusedCause":
+    "Его SSH-сервер отклонил переадресацию: проверьте, что AllowTcpForwarding разрешает удалённую переадресацию для этого пользователя.",
+  "transcoding.sshHosts.lastTestPassed":
+    "Последняя проверка пройдена {{time}}: {{version}}",
+  "transcoding.sshHosts.lastTestFailed":
+    "Последняя проверка не пройдена {{time}}: {{problem}}",
+  "transcoding.sshHosts.scratchNotChecked":
+    "Рабочую папку не удалось проверить.",
+  "transcoding.sshHosts.readiness.title": "Проверки готовности",
+  "transcoding.sshHosts.readiness.notChecked": "Не проверено",
+  "transcoding.sshHosts.readiness.connection": "Подключение",
+  "transcoding.sshHosts.readiness.connected": "Подключено",
+  "transcoding.sshHosts.readiness.notConnected": "Не подключено",
+  "transcoding.sshHosts.readiness.ffmpeg": "ffmpeg",
+  "transcoding.sshHosts.readiness.ffmpegNotFound": "Не найден",
+  "transcoding.sshHosts.readiness.encodersListed":
+    "Перечисленные видеокодировщики: {{encoders}}",
+  "transcoding.sshHosts.readiness.noEncodersListed":
+    "Видеокодировщики не перечислены.",
+  "transcoding.sshHosts.readiness.listingsUnread":
+    "Непрочитанные списки: {{listings}}",
+  "transcoding.sshHosts.readiness.scratchSpace":
+    "Свободное место в рабочей папке",
+  "transcoding.sshHosts.readiness.scratchSpaceOk":
+    "Свободно {{free}}, минимум {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceLow":
+    "Свободно {{free}}, ниже минимума {{floor}}",
+  "transcoding.sshHosts.readiness.scratchSpaceUnread": "Не удалось прочитать",
 };
 
 export default ru;

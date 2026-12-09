@@ -4645,3 +4645,20 @@ kind = "sql"
 file = "postgres/migrations/0376_media_files_title_size_covering_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 377
+description = "release 0.23.4"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_release_0_23_4.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_release_0_23_4.sql"
+engine = "postgres"
+scope = "all"

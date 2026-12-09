@@ -35,6 +35,10 @@ export type RuleBuilderOutputValue =
 export type RuleBuilderActionRow = {
   subject?: string;
   output: string;
+  /// An action whose outputs differ only by a choice, picked before the
+  /// choice is made: the outputs' shared `choice.actionLabelKey`. Absent
+  /// once `output` names one of them.
+  action?: string;
   join: RuleBuilderJoin;
   conditions: RuleBuilderCondition[];
 };
@@ -181,6 +185,15 @@ export type RuleBuilderOutput = {
   conflictsWith?: readonly string[];
   /// Outputs that must be chosen whenever this one is.
   requires?: readonly string[];
+  /// For outputs that are one action with a required choice between them:
+  /// the action's tag, shared by every output of the action, and this
+  /// output's choice.
+  choice?: RuleBuilderOutputChoice;
+};
+
+export type RuleBuilderOutputChoice = {
+  actionLabelKey: string;
+  labelKey: string;
 };
 
 /// A rule about which outputs a rule chooses. `of` absent means every output.
@@ -195,6 +208,16 @@ export type RuleBuilderContractField = {
   descKey: string;
   /// Variants whose input carries the field. Absent means every variant.
   scopes?: readonly string[];
+  /// Every value the field can hold, when the server fixes the set.
+  values?: readonly string[];
+  /// The form a text value takes, when the server fixes one: `date` is a
+  /// calendar date written `YYYY-MM-DD`.
+  format?: "date";
+  /// The least and greatest number the field can hold, when it has one.
+  min?: number;
+  max?: number;
+  /// Whether the field only ever holds whole numbers.
+  whole?: boolean;
 };
 
 export type RuleBuilderContract = {
@@ -279,6 +302,8 @@ export type RuleBuilderOutputDescriptor = {
   /// Null means every variant.
   variants?: readonly string[] | null;
   conflictsWith: readonly string[];
+  /// Set on outputs offered as one action with a required choice.
+  choice?: RuleBuilderOutputChoice | null;
 };
 
 export type RuleBuilderServedOutputRule = {
@@ -389,6 +414,14 @@ export function ruleBuilderOutputsFromPayload(
       ...(descriptor.variants ? { variants: [...descriptor.variants] } : {}),
       ...(descriptor.conflictsWith.length > 0
         ? { conflictsWith: [...descriptor.conflictsWith] }
+        : {}),
+      ...(descriptor.choice
+        ? {
+            choice: {
+              actionLabelKey: descriptor.choice.actionLabelKey,
+              labelKey: descriptor.choice.labelKey,
+            },
+          }
         : {}),
     });
   }
@@ -543,6 +576,16 @@ export type RuleBuilderField = {
   choices?: readonly RuleBuilderChoice[];
   /// The catalog a `text` comparison picks its value from.
   options?: string;
+  /// The field's own fixed values, which a `text` comparison picks from
+  /// when the field names no catalog.
+  values?: readonly string[];
+  /// The form a text value compared with the field must take.
+  format?: "date";
+  /// The bounds a number compared with the field must stay within, and
+  /// whether it must be whole.
+  min?: number;
+  max?: number;
+  whole?: boolean;
 };
 
 const FIELD_NAME = /^[a-z_][a-z0-9_]*$/;
@@ -608,6 +651,13 @@ export function ruleBuilderFields(
         descKey: field.descKey,
         ...(override?.choices ? { choices: override.choices } : {}),
         ...(override?.options ? { options: override.options } : {}),
+        ...(field.values && !override?.options && !override?.choices
+          ? { values: field.values }
+          : {}),
+        ...(field.format ? { format: field.format } : {}),
+        ...(field.min !== undefined ? { min: field.min } : {}),
+        ...(field.max !== undefined ? { max: field.max } : {}),
+        ...(field.whole ? { whole: true } : {}),
       });
     }
   }
@@ -737,8 +787,123 @@ export function removeRuleBuilderAction(
   );
 }
 
-/// Pick a row's output. The row starts from the output's initial value; the
-/// output it held before is dropped with its value.
+/// What an action picker offers for an action that is chosen through a
+/// choice: this prefix and the outputs' shared `choice.actionLabelKey`.
+export const RULE_BUILDER_CHOICE_ACTION_PREFIX = "choice:";
+
+/// One entry of a row's action picker: an output, or an action with a
+/// required choice standing for every output that makes that choice.
+export type RuleBuilderActionEntry = {
+  value: string;
+  output: RuleBuilderOutput;
+  /// Set for an action with a required choice: its tag.
+  action?: string;
+};
+
+function rowWithOutput(
+  row: RuleBuilderActionRow,
+  output: string,
+  action?: string,
+): RuleBuilderActionRow {
+  const next: RuleBuilderActionRow = { ...row, output };
+  if (action) next.action = action;
+  else delete next.action;
+  return next;
+}
+
+/// The outputs on `subject` that make a choice of the action `action`, in
+/// write order.
+function choiceOutputs(
+  schema: RuleBuilderSchema,
+  subject: RuleBuilderSubject | null,
+  action: string,
+): RuleBuilderOutput[] {
+  return schema.outputs.filter(
+    (output) =>
+      output.choice?.actionLabelKey === action &&
+      !!subject?.outputs.includes(output.id),
+  );
+}
+
+/// What row `index`'s action picker offers: each output on the row's subject
+/// that no other row has chosen, with the outputs of an action that has a
+/// required choice offered once, as that action.
+export function ruleBuilderActionEntries(
+  schema: RuleBuilderSchema,
+  model: RuleBuilderModel,
+  index: number,
+): RuleBuilderActionEntry[] {
+  const rows = ruleBuilderActionRows(model);
+  const row = rows[index];
+  if (!row) return [];
+  const subject = ruleBuilderRowSubject(schema, row);
+  const taken = new Set(
+    rows.filter((_, at) => at !== index).map((other) => other.output),
+  );
+  const entries: RuleBuilderActionEntry[] = [];
+  const actions = new Set<string>();
+  for (const output of schema.outputs) {
+    if (!subject?.outputs.includes(output.id)) continue;
+    if (taken.has(output.id) && output.id !== row.output) continue;
+    const action = output.choice?.actionLabelKey;
+    if (!action) {
+      entries.push({ value: output.id, output });
+    } else if (!actions.has(action)) {
+      actions.add(action);
+      entries.push({
+        value: `${RULE_BUILDER_CHOICE_ACTION_PREFIX}${action}`,
+        output,
+        action,
+      });
+    }
+  }
+  return entries;
+}
+
+/// The value a row's action picker shows.
+export function ruleBuilderRowActionValue(
+  schema: RuleBuilderSchema,
+  row: RuleBuilderActionRow,
+): string {
+  if (!row.output)
+    return row.action
+      ? `${RULE_BUILDER_CHOICE_ACTION_PREFIX}${row.action}`
+      : "";
+  const action = schema.outputs.find((entry) => entry.id === row.output)?.choice
+    ?.actionLabelKey;
+  return action ? `${RULE_BUILDER_CHOICE_ACTION_PREFIX}${action}` : row.output;
+}
+
+/// The choices a row's action offers, or none when its action has no
+/// required choice. Each is an output; the one chosen is the row's output.
+export function ruleBuilderRowChoices(
+  schema: RuleBuilderSchema,
+  model: RuleBuilderModel,
+  index: number,
+): RuleBuilderOutput[] {
+  const rows = ruleBuilderActionRows(model);
+  const row = rows[index];
+  if (!row) return [];
+  const action =
+    row.action ??
+    schema.outputs.find((entry) => entry.id === row.output)?.choice
+      ?.actionLabelKey;
+  if (!action) return [];
+  const taken = new Set(
+    rows.filter((_, at) => at !== index).map((other) => other.output),
+  );
+  return choiceOutputs(
+    schema,
+    ruleBuilderRowSubject(schema, row),
+    action,
+  ).filter((output) => !taken.has(output.id) || output.id === row.output);
+}
+
+/// Pick a row's action: an output, or an action with a required choice
+/// (`RULE_BUILDER_CHOICE_ACTION_PREFIX` and its tag), which leaves the row
+/// without an output until the choice is made. The row starts from the
+/// output's initial value; the output it held before is dropped with its
+/// value. Picking the action the row already has changes nothing.
 export function setRuleBuilderActionOutput(
   schema: RuleBuilderSchema,
   model: RuleBuilderModel,
@@ -746,16 +911,64 @@ export function setRuleBuilderActionOutput(
   outputId: string,
 ): RuleBuilderModel {
   const rows = ruleBuilderActionRows(model);
+  const row = rows[index];
+  if (!row) return model;
+  if (outputId.startsWith(RULE_BUILDER_CHOICE_ACTION_PREFIX)) {
+    const action = outputId.slice(RULE_BUILDER_CHOICE_ACTION_PREFIX.length);
+    if (ruleBuilderRowActionValue(schema, row) === outputId) return model;
+    if (
+      !schema.outputs.some((entry) => entry.choice?.actionLabelKey === action)
+    )
+      return model;
+    const values = { ...model.outputs };
+    if (row.output) delete values[row.output];
+    return withRows(
+      model,
+      rows.map((entry, at) =>
+        at === index ? rowWithOutput(entry, "", action) : entry,
+      ),
+      values,
+    );
+  }
   const output = schema.outputs.find((entry) => entry.id === outputId);
   const values = { ...model.outputs };
-  const previous = rows[index]?.output;
+  const previous = row.output;
   if (previous && previous !== outputId) delete values[previous];
   if (output && previous !== outputId)
     values[output.id] = initialRuleBuilderOutputValue(output);
   return withRows(
     model,
-    rows.map((row, at) =>
-      at === index ? { ...row, output: output ? output.id : "" } : row,
+    rows.map((entry, at) =>
+      at === index ? rowWithOutput(entry, output ? output.id : "") : entry,
+    ),
+    values,
+  );
+}
+
+/// Make the choice of a row whose action has a required choice. The value
+/// the row holds carries over, since every choice of an action takes the
+/// same value.
+export function setRuleBuilderActionChoice(
+  schema: RuleBuilderSchema,
+  model: RuleBuilderModel,
+  index: number,
+  outputId: string,
+): RuleBuilderModel {
+  const rows = ruleBuilderActionRows(model);
+  const row = rows[index];
+  const output = ruleBuilderRowChoices(schema, model, index).find(
+    (entry) => entry.id === outputId,
+  );
+  if (!row || !output || row.output === output.id) return model;
+  const values = { ...model.outputs };
+  values[output.id] =
+    (row.output ? values[row.output] : undefined) ??
+    initialRuleBuilderOutputValue(output);
+  if (row.output) delete values[row.output];
+  return withRows(
+    model,
+    rows.map((entry, at) =>
+      at === index ? rowWithOutput(entry, output.id) : entry,
     ),
     values,
   );
@@ -810,11 +1023,24 @@ export function setRuleBuilderActionSubject(
       values[current.id] ?? initialRuleBuilderOutputValue(match);
     delete values[current.id];
   }
+  // An action still waiting for its choice stays when the new subject
+  // offers it.
+  const pending =
+    !row.output &&
+    row.action &&
+    choiceOutputs(schema, subject, row.action).some(
+      (entry) => !taken.has(entry.id),
+    )
+      ? row.action
+      : undefined;
   return withRows(
     model,
     rows.map((entry, at) =>
       at === index
-        ? { ...entry, subject: subject.id, output: match ? match.id : "" }
+        ? {
+            ...rowWithOutput(entry, match ? match.id : "", pending),
+            subject: subject.id,
+          }
         : entry,
     ),
     values,
@@ -957,6 +1183,8 @@ export const RULE_BUILDER_PROBLEM_CODES = [
   "BUILDER_NO_CONDITIONS",
   /// An action row has no action picked.
   "BUILDER_ACTION_REQUIRED",
+  /// An action row's action needs a choice that is not made.
+  "BUILDER_ACTION_CHOICE_REQUIRED",
   /// The rule chooses no output.
   "BUILDER_NO_OUTPUTS",
   /// The rule chooses none of the outputs it needs one of.
@@ -1024,6 +1252,8 @@ export const RULE_BUILDER_PROBLEM_KEYS: Record<RuleBuilderProblemCode, string> =
   {
     BUILDER_NO_CONDITIONS: "settings.ruleBuilderProblemNoConditions",
     BUILDER_ACTION_REQUIRED: "settings.ruleBuilderProblemActionRequired",
+    BUILDER_ACTION_CHOICE_REQUIRED:
+      "settings.ruleBuilderProblemActionChoiceRequired",
     BUILDER_NO_OUTPUTS: "settings.ruleBuilderProblemNoOutputs",
     BUILDER_OUTPUT_REQUIRED: "settings.ruleBuilderProblemOutputRequired",
     BUILDER_FACT_REQUIRED: "settings.ruleBuilderProblemFactRequired",
@@ -1108,6 +1338,56 @@ function decimalProblem(value: string): RuleBuilderProblemCode | null {
   return null;
 }
 
+/// Whether a number compared with `field` is one the field could hold: a
+/// fact that is never negative is not compared with a negative number, nor a
+/// count with a fraction.
+function fieldNumberProblem(
+  field: RuleBuilderField,
+  value: string,
+): RuleBuilderProblemCode | null {
+  if (field.whole && !WHOLE.test(value)) return "BUILDER_VALUE_NOT_WHOLE";
+  const number = Number(value);
+  if (field.min !== undefined && number < field.min)
+    return "BUILDER_VALUE_OUT_OF_RANGE";
+  if (field.max !== undefined && number > field.max)
+    return "BUILDER_VALUE_OUT_OF_RANGE";
+  return null;
+}
+
+/// The longest text a condition compares a fact with, in UTF-8 bytes.
+export const RULE_BUILDER_MAX_TEXT_BYTES = 1024;
+
+const CALENDAR_DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+
+function isCalendarDate(value: string): boolean {
+  const match = CALENDAR_DATE.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [match[1], match[2], match[3]].map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/// What a text compared with a fact must also meet: no space around it, a
+/// sane length, the fact's own form, and one of its values when the server
+/// fixes them.
+function fieldTextProblem(
+  field: RuleBuilderField,
+  value: string,
+): RuleBuilderProblemCode | null {
+  if (value !== value.trim()) return "BUILDER_VALUE_INVALID";
+  if (UTF8.encode(value).length > RULE_BUILDER_MAX_TEXT_BYTES)
+    return "BUILDER_VALUE_TOO_LONG";
+  if (field.format === "date" && !isCalendarDate(value))
+    return "BUILDER_VALUE_INVALID";
+  if (field.values && !field.values.includes(value))
+    return "BUILDER_VALUE_NOT_OFFERED";
+  return null;
+}
+
 function daysProblem(value: string): RuleBuilderProblemCode | null {
   if (value.trim() === "") return "BUILDER_VALUE_REQUIRED";
   if (!WHOLE_DAYS.test(value) || Number(value) > MAX_DAYS)
@@ -1169,7 +1449,7 @@ function checkCondition(
     case "none":
       break;
     case "number": {
-      const problem = decimalProblem(value);
+      const problem = decimalProblem(value) ?? fieldNumberProblem(field, value);
       if (problem) return { problem };
       literal = value;
       break;
@@ -1188,7 +1468,7 @@ function checkCondition(
       break;
     }
     case "text": {
-      const problem = textProblem(value);
+      const problem = textProblem(value) ?? fieldTextProblem(field, value);
       if (problem) return { problem };
       literal = regoString(value);
       break;
@@ -1197,7 +1477,7 @@ function checkCondition(
       const items = ruleBuilderSetItems(value);
       if (items.length === 0) return { problem: "BUILDER_VALUE_REQUIRED" };
       for (const item of items) {
-        const problem = textProblem(item);
+        const problem = textProblem(item) ?? fieldTextProblem(field, item);
         if (problem) return { problem };
       }
       if (new Set(items).size !== items.length)
@@ -1456,7 +1736,12 @@ function generateRowSource(
     if (!subject) {
       problems.push({ code: "BUILDER_OUTPUT_NOT_IN_SCOPE", actionIndex });
     } else if (!row.output) {
-      problems.push({ code: "BUILDER_ACTION_REQUIRED", actionIndex });
+      problems.push({
+        code: row.action
+          ? "BUILDER_ACTION_CHOICE_REQUIRED"
+          : "BUILDER_ACTION_REQUIRED",
+        actionIndex,
+      });
     } else if (!known.has(row.output)) {
       problems.push({
         code: "BUILDER_OUTPUT_UNKNOWN",
@@ -1614,7 +1899,8 @@ export function isBlankRuleBuilderModel(model: RuleBuilderModel): boolean {
     Object.keys(model.outputs).length === 0 &&
     model.conditions.every(blankCondition) &&
     (model.actions ?? []).every(
-      (row) => !row.output && row.conditions.every(blankCondition),
+      (row) =>
+        !row.output && !row.action && row.conditions.every(blankCondition),
     )
   );
 }
@@ -1718,7 +2004,7 @@ export function parseRuleBuilderModel(
   const actions: RuleBuilderActionRow[] = [];
   for (const entry of value.actions) {
     if (!isRecord(entry)) return null;
-    const { subject, output, join } = entry;
+    const { subject, output, join, action } = entry;
     if (subject !== undefined) {
       if (typeof subject !== "string") return null;
       if (!schema.subjects.some((candidate) => candidate.id === subject))
@@ -1730,6 +2016,16 @@ export function parseRuleBuilderModel(
       !schema.outputs.some((candidate) => candidate.id === output)
     )
       return null;
+    if (action !== undefined) {
+      // Only an action still waiting for its choice names one.
+      if (typeof action !== "string" || output !== "") return null;
+      if (
+        !schema.outputs.some(
+          (candidate) => candidate.choice?.actionLabelKey === action,
+        )
+      )
+        return null;
+    }
     if (join !== "ALL" && join !== "ANY") return null;
     if (!Array.isArray(entry.conditions)) return null;
     const rowConditions = parseConditions(entry.conditions);
@@ -1737,6 +2033,7 @@ export function parseRuleBuilderModel(
     actions.push({
       ...(subject !== undefined ? { subject } : {}),
       output,
+      ...(action !== undefined ? { action } : {}),
       join,
       conditions: rowConditions,
     });

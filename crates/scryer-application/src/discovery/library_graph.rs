@@ -298,8 +298,7 @@ pub(super) fn library_graph_snapshot_record(
         .map(|node| LibraryGraphNodeRecord {
             title_ids: title_ids_by_key
                 .get(node.subject_key.as_str())
-                .map(|ids| (*ids).clone())
-                .unwrap_or_default(),
+                .map_or_default(|ids| (*ids).clone()),
             subject_key: node.subject_key,
             target_key: node.target_key,
             cluster_id: node.cluster_id,
@@ -453,8 +452,7 @@ pub(super) fn prune_library_graph_for_viewer(
                     .iter()
                     .filter_map(|title_id| visible_titles.get_key_value(title_id.as_str()))
                     .min_by(|left, right| left.0.cmp(right.0))
-                    .map(|(_, name)| (*name).to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|(_, name)| (*name).to_string())
             };
             Some(LibraryGraphCluster {
                 id: cluster.cluster_id,

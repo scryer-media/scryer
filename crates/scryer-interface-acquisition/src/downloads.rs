@@ -321,32 +321,47 @@ impl DownloadMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let selection_id = input.selection_id.to_string();
+        let files = input
+            .files
+            .into_iter()
+            .map(|file| {
+                let profile_slot = file
+                    .quality_profile_key
+                    .as_deref()
+                    .map(scryer_application::parse_quality_profile_key)
+                    .transpose()
+                    .map_err(to_gql_error)?;
+                Ok::<_, async_graphql::Error>((file, profile_slot))
+            })
+            .collect::<GqlResult<Vec<_>>>()?;
         let queued = app
             .queue_manual_import_selection(
                 &actor,
                 selection_id.clone(),
-                input
-                    .files
+                files
                     .into_iter()
-                    .map(|file| scryer_application::ManualImportCandidateMapping {
-                        candidate_id: file.candidate_id.to_string(),
-                        // The deprecated single `episodeId` is merged in as
-                        // the head of the set so an older client that still
-                        // sends it keeps working unchanged.
-                        episode_ids: file
-                            .episode_id
-                            .map(String::from)
-                            .into_iter()
-                            .chain(file.episode_ids.into_iter().map(String::from))
-                            .fold(Vec::new(), |mut ids: Vec<String>, id| {
-                                if !id.trim().is_empty() && !ids.contains(&id) {
-                                    ids.push(id);
-                                }
-                                ids
-                            }),
-                        series_movie_link_id: file.series_movie_link_id.map(String::from),
-                        disc_selection: file.disc_selection.map(Into::into),
-                    })
+                    .map(
+                        |(file, profile_slot)| scryer_application::ManualImportCandidateMapping {
+                            profile_slot,
+                            candidate_id: file.candidate_id.to_string(),
+                            // The deprecated single `episodeId` is merged in as
+                            // the head of the set so an older client that still
+                            // sends it keeps working unchanged.
+                            episode_ids: file
+                                .episode_id
+                                .map(String::from)
+                                .into_iter()
+                                .chain(file.episode_ids.into_iter().map(String::from))
+                                .fold(Vec::new(), |mut ids: Vec<String>, id| {
+                                    if !id.trim().is_empty() && !ids.contains(&id) {
+                                        ids.push(id);
+                                    }
+                                    ids
+                                }),
+                            series_movie_link_id: file.series_movie_link_id.map(String::from),
+                            disc_selection: file.disc_selection.map(Into::into),
+                        },
+                    )
                     .collect(),
             )
             .await
@@ -560,6 +575,49 @@ impl DownloadMutations {
         }))
     }
 
+    /// Run a tracked download's automatic import now instead of waiting out its retry backoff.
+    async fn retry_tracked_download_import(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs."
+        )]
+        input: RetryTrackedDownloadImportInput,
+    ) -> GqlResult<DownloadQueueActionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let client_type = input.client_type.clone();
+        let client_id = input.client_id.clone().map(String::from);
+        let download_client_item_id = input.download_client_item_id.clone();
+        app.retry_tracked_download_import(
+            &actor,
+            client_id.as_deref(),
+            &input.client_type,
+            &input.download_client_item_id,
+        )
+        .await
+        .map_err(to_gql_error)?;
+        let queue_item = queue_item_payload_for_action(
+            &app,
+            &actor,
+            client_id.as_deref(),
+            Some(&client_type),
+            &download_client_item_id,
+        )
+        .await?;
+
+        Ok(download_queue_action_payload(DownloadQueueActionParts {
+            kind: DownloadQueueActionKindValue::RetriedTrackedDownloadImport,
+            download_client_item_id,
+            client_id,
+            client_type: Some(client_type),
+            import_id: None,
+            command_id: None,
+            removed: false,
+            queue_item,
+        }))
+    }
+
     /// Mark a tracked download failed and optionally suppress automatic reacquisition.
     async fn mark_tracked_download_failed(
         &self,
@@ -752,6 +810,7 @@ impl DownloadMutations {
                 &input.client_type,
                 &input.download_client_item_id,
                 input.is_history,
+                input.remove_data.unwrap_or(false),
             )
             .await
             .map_err(to_gql_error)?;
@@ -866,9 +925,7 @@ pub(crate) async fn queue_existing_title_download(
             &candidate_token,
             scope.into_application(),
             SubmissionConflictPolicy::from_replace_flag(replace_in_progress.unwrap_or(false)),
-            purpose
-                .map(|value| value.into_application())
-                .unwrap_or_default(),
+            purpose.map_or_default(|value| value.into_application()),
             size_bytes.map(i64::from),
         )
         .await

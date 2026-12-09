@@ -364,14 +364,53 @@ async fn assert_title_matching_port(catalog: &TitleStore) -> AppResult<()> {
             .any(|(id, term)| id == "de-hoehle" && term == &anchor),
         "{candidates:?}"
     );
-    // The ASCII-spelled rival is not literally equal and no fuzzy lane was
-    // asked for here, but the German phonebook collation key equates the two
-    // spellings — which is exactly how a competitor is found.
+    let query = bucket_query(Some("series"), &anchor, &numbers, &collation, &[], None, 64);
+    assert_within(&candidates, &name_candidates_in_bucket(&titles, &query));
+
+    // A lookup that also carries the keys of the name as written reaches the
+    // ASCII-spelled rival: the German phonebook key equates `ö` with `oe`,
+    // which the lookup form, having dropped the umlaut, cannot show.
+    let written = title_spelling::title_spelling_text("Die Höhle der Löwen", &anchor);
+    let mut written_collation = collation.clone();
+    written_collation.extend(collation_keys_for(&written));
+    let query = bucket_query(
+        Some("series"),
+        &anchor,
+        &numbers,
+        &written_collation,
+        &[],
+        None,
+        64,
+    );
+    let candidates = TitleRepository::find_title_name_candidates(catalog, query).await?;
     assert!(
         candidate_pairs(&candidates)
             .iter()
             .any(|(id, _)| id == "de-hoehle-rival"),
         "the locale-equal rival must come back on the collation lane: {candidates:?}"
+    );
+
+    // The ASCII spelling of the same name is not literally equal to the
+    // umlaut-spelled title and no fuzzy lane was asked for here, but the German
+    // phonebook collation key equates `oe` with `ö` — which is exactly how a
+    // competitor is found. The stored key is built from the name as written;
+    // the lookup form drops the umlaut and could not be told from `o`.
+    let anchor = title_spelling::title_lookup_form("Die Hoehle der Loewen");
+    let numbers = title_spelling::title_numbers_key("Die Hoehle der Loewen");
+    let collation = collation_keys_for(&anchor);
+    let query = bucket_query(Some("series"), &anchor, &numbers, &collation, &[], None, 64);
+    let candidates = TitleRepository::find_title_name_candidates(catalog, query).await?;
+    assert!(
+        candidate_pairs(&candidates)
+            .iter()
+            .any(|(id, term)| id == "de-hoehle-rival" && term == &anchor),
+        "{candidates:?}"
+    );
+    assert!(
+        candidate_pairs(&candidates)
+            .iter()
+            .any(|(id, _)| id == "de-hoehle"),
+        "the locale-equal title must come back on the collation lane: {candidates:?}"
     );
     let query = bucket_query(Some("series"), &anchor, &numbers, &collation, &[], None, 64);
     assert_within(&candidates, &name_candidates_in_bucket(&titles, &query));

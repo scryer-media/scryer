@@ -72,7 +72,7 @@ pub(crate) const UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV: &str =
 const AUTHLESS_WEB_CLIENT_HEADER: &str = "x-scryer-web-client";
 const AUTHLESS_WEB_CLIENT_COOKIE: &str = "scryer_authless_client";
 const AUTHLESS_WEB_CLIENT_TTL_SECONDS: u64 = 5 * 60;
-const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_mins(5);
 const AUTHLESS_ACCESS_ALLOWLIST_DNS_NEGATIVE_CACHE_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -750,17 +750,15 @@ fn request_is_secure(headers: &HeaderMap) -> bool {
     headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
-        .map(|value| {
+        .map_or_default(|value| {
             value
                 .split(',')
                 .any(|proto| proto.trim().eq_ignore_ascii_case("https"))
         })
-        .unwrap_or(false)
         || headers
             .get("forwarded")
             .and_then(|value| value.to_str().ok())
-            .map(forwarded_header_has_https_proto)
-            .unwrap_or(false)
+            .map_or_default(forwarded_header_has_https_proto)
 }
 
 fn forwarded_header_has_https_proto(value: &str) -> bool {
@@ -796,8 +794,7 @@ fn is_authless_cookie_nonce(value: &str) -> bool {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
+        .map_or_default(|duration| duration.as_secs())
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -882,7 +879,7 @@ fn cors_allowed_origin(origin: &str) -> Option<String> {
 /// How long repeat rejections of one browser Origin log at debug after the
 /// first warning. A page left open on a disallowed origin reconnects every
 /// few seconds; one warning per origin per interval keeps the cause visible.
-const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_secs(10 * 60);
+const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_mins(10);
 /// Origins are client-supplied, so the remembered set is bounded.
 const WS_ORIGIN_REJECTION_LOG_CAPACITY: usize = 64;
 
@@ -930,8 +927,7 @@ impl WebSocketOriginPolicy {
         let origin = headers
             .get(header::ORIGIN)
             .and_then(|value| value.to_str().ok())
-            .map(str::trim)
-            .unwrap_or_default();
+            .map_or_default(str::trim);
         self.rejection_log.warning_due(origin, now)
     }
 
@@ -4321,6 +4317,7 @@ pub(crate) mod integration_test_common;
 mod tests {
     use super::integration_test_common as common;
     use super::*;
+    use std::assert_matches;
 
     use axum::Router;
     use axum::body::to_bytes;
@@ -4459,6 +4456,8 @@ mod tests {
                 api_key: Some("emby-admin-key".into()),
                 emby_server_id: Some("emby-server".into()),
                 emby_connect_enabled: false,
+                silo_api_url: None,
+                silo_server_id: None,
                 path_mappings: Vec::new(),
                 created_at: now,
                 updated_at: now,
@@ -4620,10 +4619,10 @@ mod tests {
             actor.user.authorization.actor_capabilities,
             ActorCapabilityMask::NONE
         );
-        assert!(matches!(
+        assert_matches!(
             context.app.totp_enrollment_start(&actor.user).await,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
 
         context
             .settings_store
@@ -4762,7 +4761,7 @@ mod tests {
 
     #[tokio::test]
     async fn background_restore_http_gate_blocks_aliases_fragments_batches_and_api_keys() {
-        tokio::time::timeout(Duration::from_secs(120), async {
+        tokio::time::timeout(Duration::from_mins(2), async {
         use scryer_application::LibraryRepository;
         let context = common::TestContext::new().await;
         let administrator = context.app.find_or_create_default_user().await.unwrap();
@@ -5054,7 +5053,7 @@ mod tests {
 
     #[tokio::test]
     async fn account_link_origin_rejects_spoofed_http_headers_in_single_and_batch_requests() {
-        tokio::time::timeout(Duration::from_secs(60), async {
+        tokio::time::timeout(Duration::from_mins(1), async {
             let context = common::TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.expect("administrator");
             let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
@@ -5428,7 +5427,7 @@ mod tests {
             Duration::from_secs(310)
         );
         assert_eq!(
-            graphql_post_execution_timeout_for(Duration::from_secs(600)),
+            graphql_post_execution_timeout_for(Duration::from_mins(10)),
             Duration::from_secs(605)
         );
     }
@@ -5545,7 +5544,7 @@ mod tests {
     async fn temporary_unavailable_response_preserves_retry_after() {
         let response = map_app_error(AppError::temporary_unavailable(
             "subtitle provider is temporarily deferred",
-            Some(Duration::from_secs(120)),
+            Some(Duration::from_mins(2)),
         ));
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -6384,7 +6383,7 @@ mod tests {
         );
         *request.body_mut() = Body::from(r#"{"query":"{ titles { id } }"}"#);
         let response =
-            tokio::time::timeout(std::time::Duration::from_secs(60), graphql.oneshot(request))
+            tokio::time::timeout(std::time::Duration::from_mins(1), graphql.oneshot(request))
                 .await
                 .unwrap()
                 .unwrap();
@@ -6428,7 +6427,7 @@ mod tests {
                                 .insert("x-api-key", HeaderValue::from_str(&key.raw_key).unwrap());
                         }
                         let response = tokio::time::timeout(
-                            std::time::Duration::from_secs(60),
+                            std::time::Duration::from_mins(1),
                             mounted.clone().oneshot(request),
                         )
                         .await
@@ -6447,7 +6446,7 @@ mod tests {
             }
         }
         let response = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             router.oneshot(request_with_peer(
                 "/newznab/api/extra",
                 SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000)),

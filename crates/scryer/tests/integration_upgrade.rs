@@ -16,7 +16,7 @@ use scryer_application::recycle_bin::{
 };
 use scryer_application::testing::{
     AppUseCaseTestExt, UpgradeForTestInput, execute_upgrade_for_test,
-    execute_upgrade_for_test_with_import_mode,
+    execute_upgrade_for_test_in_profile_slot, execute_upgrade_for_test_with_import_mode,
 };
 use scryer_application::upgrade::UpgradeResult;
 use scryer_application::{
@@ -200,6 +200,20 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -230,6 +244,15 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -382,6 +405,7 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         if replacement_file_path == self.fail_path {
             if let Some((path, bytes)) = &self.rollback_occupant {
@@ -399,7 +423,12 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         }
 
         self.inner
-            .replace_media_file_for_upgrade(old_file_id, replacement_file_id, replacement_file_path)
+            .replace_media_file_for_upgrade(
+                old_file_id,
+                replacement_file_id,
+                replacement_file_path,
+                superseded_file_ids,
+            )
             .await
     }
 
@@ -850,6 +879,74 @@ async fn upgrade_replaces_old_file_with_new() {
         existing.id.as_str(),
         Some(outcome.new_file_id.as_str()),
     );
+}
+
+/// An upgrade never replaces a file kept for another quality profile: it is
+/// refused before anything moves, and the incumbent stays where it is.
+#[tokio::test]
+async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-other-profile-incumbent").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let old_path = media_dir.path().join("Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = media_dir.path().join("Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    assert!(existing.profile_slot.is_main());
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    let added = scryer_domain::ProfileSlot::new_added();
+
+    let result = execute_upgrade_for_test_in_profile_slot(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+        Some(&added),
+    )
+    .await
+    .expect("execute_upgrade");
+
+    let UpgradeResult::Rejected(rejection) = result else {
+        panic!("an incumbent of another quality profile is never replaced");
+    };
+    assert_eq!(
+        rejection.recycle_reason,
+        scryer_application::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE
+    );
+    assert_eq!(
+        std::fs::read(&old_path).expect("the incumbent stays"),
+        b"old video content 720p"
+    );
+    assert!(!new_dest.exists(), "nothing was placed");
+    assert!(new_source.exists(), "the source stays");
+    assert_eq!(
+        std::fs::read_dir(recycle_dir.path()).unwrap().count(),
+        0,
+        "nothing was recycled"
+    );
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, existing.id);
 }
 
 #[tokio::test]

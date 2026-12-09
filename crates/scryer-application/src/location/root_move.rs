@@ -135,6 +135,10 @@ pub mod plan_reasons {
     /// The merge cannot run: episode-scoped records reference source identities
     /// that do not map onto the destination (FR-066).
     pub const MERGE_RECORDS_UNMAPPED: &str = "merge_records_unmapped";
+    /// The merge cannot run: a source file is kept for an added quality
+    /// profile the destination title does not have. The item names the file.
+    pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
+        "merge_quality_profile_not_on_destination";
 }
 
 /// One file of planned work, in the serialized form a resumed run reads back.
@@ -385,8 +389,7 @@ impl RootMoveExecutionPlan {
         let mut owned_titles = self
             .root_change
             .as_ref()
-            .map(|tail| tail.assigned_title_ids.clone())
-            .unwrap_or_default();
+            .map_or_default(|tail| tail.assigned_title_ids.clone());
         owned_titles.extend(
             self.titles
                 .iter()
@@ -924,7 +927,7 @@ pub(super) fn plan_title(
         } else {
             match file.relative_path.as_ref() {
                 Some(relative) => match relative.parent() {
-                    Some(parent) if !parent.as_os_str().is_empty() => {
+                    Some(parent) if !parent.is_empty() => {
                         destination_folder.join(parent).join(&final_name)
                     }
                     _ => destination_folder.join(&final_name),
@@ -1004,8 +1007,7 @@ pub(super) fn plan_title(
 
         for warning in decision
             .as_ref()
-            .map(|decision| decision.warnings.clone())
-            .unwrap_or_default()
+            .map_or_default(|decision| decision.warnings.clone())
         {
             warnings.push(warning.message());
         }
@@ -1178,19 +1180,30 @@ pub(super) fn blocked_merge_summary_items(
     title_name: &str,
     summary: Option<&MergePreviewSummary>,
 ) -> Vec<PlanItem> {
-    summary
-        .into_iter()
-        .flat_map(|summary| summary.blocked.iter())
-        .map(|record| {
-            PlanItem::new(PlanItemKind::Blocked)
-                .with_title(title_id.to_string())
-                .with_reason_code(plan_reasons::MERGE_RECORDS_UNMAPPED)
-                .with_detail(format!(
-                    "\"{title_name}\" cannot merge into an existing destination title: {}",
-                    record.summary_line()
-                ))
-        })
-        .collect()
+    let Some(summary) = summary else {
+        return Vec::new();
+    };
+    let item = |reason_code: &str, line: String| {
+        PlanItem::new(PlanItemKind::Blocked)
+            .with_title(title_id.to_string())
+            .with_reason_code(reason_code)
+            .with_detail(format!(
+                "\"{title_name}\" cannot merge into an existing destination title: {line}"
+            ))
+    };
+    let unmapped = summary
+        .blocked
+        .iter()
+        .map(|record| item(plan_reasons::MERGE_RECORDS_UNMAPPED, record.summary_line()));
+    let outside_profiles = summary.quality_profile_blocks.iter().map(|block| {
+        let mut blocked = item(
+            plan_reasons::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
+            block.summary_line(),
+        );
+        blocked.media_file_id = Some(block.file_id.clone());
+        blocked
+    });
+    unmapped.chain(outside_profiles).collect()
 }
 
 /// FR-071 as plan items: what the destination keeps, what disagreed, what is
@@ -1384,8 +1397,7 @@ fn dropped_tag_prefixes(draft: &RootMoveTitleDraft) -> Vec<String> {
     draft
         .facet_conversion
         .as_ref()
-        .map(|conversion| conversion.dropped_tag_prefixes.clone())
-        .unwrap_or_default()
+        .map_or_default(|conversion| conversion.dropped_tag_prefixes.clone())
 }
 
 /// FR-055's same-name-without-identity statement, phrased once for every
@@ -2035,7 +2047,7 @@ mod tests {
         planned
             .plan
             .section(PlanItemKind::CatalogChange)
-            .map(|section| {
+            .map_or_default(|section| {
                 section
                     .items
                     .items
@@ -2044,7 +2056,6 @@ mod tests {
                     .filter_map(|item| item.detail.as_deref())
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// FR-057: the conversion is stated once, and every affected setting gets
@@ -2245,19 +2256,15 @@ mod tests {
         kind: PlanItemKind,
         reason_code: &str,
     ) -> Vec<&'a str> {
-        planned
-            .plan
-            .section(kind)
-            .map(|section| {
-                section
-                    .items
-                    .items
-                    .iter()
-                    .filter(|item| item.reason_code.as_deref() == Some(reason_code))
-                    .filter_map(|item| item.detail.as_deref())
-                    .collect()
-            })
-            .unwrap_or_default()
+        planned.plan.section(kind).map_or_default(|section| {
+            section
+                .items
+                .items
+                .iter()
+                .filter(|item| item.reason_code.as_deref() == Some(reason_code))
+                .filter_map(|item| item.detail.as_deref())
+                .collect()
+        })
     }
 
     /// US7: a merge is a startable transfer whose catalog outcome is the merge
@@ -2363,6 +2370,70 @@ mod tests {
         // the episode has to produce a different plan.
         assert_eq!(planned.plan.merges.len(), 1);
         assert!(planned.plan.merges[0].is_blocked());
+    }
+
+    /// A merge blocked by a file kept for a quality profile the destination
+    /// lacks gets its own item: its own reason, and the file as a field.
+    #[test]
+    fn a_merge_blocked_by_a_quality_profile_names_the_file() {
+        use crate::location::merge::summary::MergeQualityProfileBlock;
+
+        let mut summary = merge_summary();
+        summary.quality_profile_blocks = vec![
+            MergeQualityProfileBlock {
+                file_id: "mf-added".to_string(),
+                file_name: Some("Synthetic Harbor (2024) - 4K.mkv".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::parse_added("q00000000000000a1")
+                    .expect("generated form"),
+            },
+            MergeQualityProfileBlock {
+                file_id: "mf-unnamed".to_string(),
+                file_name: None,
+                profile_slot: scryer_domain::ProfileSlot::parse_added("q00000000000000a1")
+                    .expect("generated form"),
+            },
+        ];
+        let mut draft = merge_draft(Some(summary));
+        draft.class = TitleLocationClass::NeedsResolution;
+        let mut plan_request = request(vec![draft]);
+        plan_request.classification = ClassificationCounts {
+            needs_resolution: 1,
+            ..ClassificationCounts::default()
+        };
+        let planned = build_root_move_plan(&plan_request);
+
+        assert!(planned.plan.blocks_start());
+        assert!(
+            details_of(
+                &planned,
+                PlanItemKind::Blocked,
+                plan_reasons::MERGE_RECORDS_UNMAPPED
+            )
+            .is_empty()
+        );
+        let items: Vec<&PlanItem> = planned
+            .plan
+            .section(PlanItemKind::Blocked)
+            .expect("blocked section")
+            .items
+            .items
+            .iter()
+            .filter(|item| {
+                item.reason_code.as_deref()
+                    == Some(plan_reasons::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION)
+            })
+            .collect();
+        let file_ids: Vec<_> = items
+            .iter()
+            .map(|item| item.media_file_id.as_deref())
+            .collect();
+        assert_eq!(file_ids, [Some("mf-added"), Some("mf-unnamed")]);
+        assert!(items[0].detail.as_deref().unwrap().contains("4K.mkv"));
+        // The id is a field; the sentence never shows it.
+        assert!(items.iter().all(|item| {
+            let detail = item.detail.as_deref().unwrap();
+            !detail.contains("mf-added") && !detail.contains("mf-unnamed")
+        }));
     }
 
     /// A root move is not root-wide, so it takes the simple confirmation

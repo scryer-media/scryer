@@ -404,6 +404,16 @@ impl IntoApplication<AppJobKey> for JobKeyValue {
             Self::CustomJob => AppJobKey::CustomJob,
             Self::SourceImport => AppJobKey::SourceImport,
             Self::ExternalRuleImport => AppJobKey::ExternalRuleImport,
+            Self::DownloadImport => AppJobKey::DownloadImport,
+            Self::ManualImport => AppJobKey::ManualImport,
+            Self::WantedWalk => AppJobKey::WantedWalk,
+            Self::PosterOverlayReconcile => AppJobKey::PosterOverlayReconcile,
+            Self::MediaServerPlaybackReconcile => AppJobKey::MediaServerPlaybackReconcile,
+            Self::TitleHydration => AppJobKey::TitleHydration,
+            Self::BackupRestore => AppJobKey::BackupRestore,
+            Self::InteractiveReleaseSearch => AppJobKey::InteractiveReleaseSearch,
+            Self::ExternalImportWarmup => AppJobKey::ExternalImportWarmup,
+            Self::Transcode => AppJobKey::Transcode,
         }
     }
 }
@@ -447,6 +457,70 @@ impl FromApplication<AppJobKey> for JobKeyValue {
             AppJobKey::CustomJob => Self::CustomJob,
             AppJobKey::SourceImport => Self::SourceImport,
             AppJobKey::ExternalRuleImport => Self::ExternalRuleImport,
+            AppJobKey::DownloadImport => Self::DownloadImport,
+            AppJobKey::ManualImport => Self::ManualImport,
+            AppJobKey::WantedWalk => Self::WantedWalk,
+            AppJobKey::PosterOverlayReconcile => Self::PosterOverlayReconcile,
+            AppJobKey::MediaServerPlaybackReconcile => Self::MediaServerPlaybackReconcile,
+            AppJobKey::TitleHydration => Self::TitleHydration,
+            AppJobKey::BackupRestore => Self::BackupRestore,
+            AppJobKey::InteractiveReleaseSearch => Self::InteractiveReleaseSearch,
+            AppJobKey::ExternalImportWarmup => Self::ExternalImportWarmup,
+            AppJobKey::Transcode => Self::Transcode,
+        }
+    }
+}
+
+impl FromApplication<scryer_application::ServiceKey> for ServiceKeyValue {
+    fn from_application(value: scryer_application::ServiceKey) -> Self {
+        use scryer_application::ServiceKey as Key;
+        match value {
+            Key::WantedWalk => Self::WantedWalk,
+            Key::TitleHydration => Self::TitleHydration,
+            Key::PosterOverlays => Self::PosterOverlays,
+            Key::MediaServerPlayback => Self::MediaServerPlayback,
+            Key::DownloadQueue => Self::DownloadQueue,
+            Key::WeaverBridge => Self::WeaverBridge,
+            Key::JobScheduler => Self::JobScheduler,
+            Key::LibraryRefresh => Self::LibraryRefresh,
+            Key::ArtworkSchedule => Self::ArtworkSchedule,
+            Key::FullHashBackfill => Self::FullHashBackfill,
+            Key::SubtitleSchedule => Self::SubtitleSchedule,
+            Key::AutoBackupSchedule => Self::AutoBackupSchedule,
+            Key::CustomJobSchedule => Self::CustomJobSchedule,
+            Key::ManualImports => Self::ManualImports,
+            Key::DownloadDeletes => Self::DownloadDeletes,
+            Key::Notifications => Self::Notifications,
+            Key::NavigationBadges => Self::NavigationBadges,
+            Key::StorageCapacity => Self::StorageCapacity,
+            Key::LifecyclePlaybackWatch => Self::LifecyclePlaybackWatch,
+            Key::RuntimeHealth => Self::RuntimeHealth,
+            Key::ImageCache => Self::ImageCache,
+        }
+    }
+}
+
+impl FromApplication<scryer_application::ServiceState> for ServiceStateValue {
+    fn from_application(value: scryer_application::ServiceState) -> Self {
+        use scryer_application::ServiceState as State;
+        match value {
+            State::Idle => Self::Idle,
+            State::Working => Self::Working,
+            State::Waiting => Self::Waiting,
+            State::Failing => Self::Failing,
+        }
+    }
+}
+
+impl FromApplication<scryer_application::ServiceStatus> for ServiceStatusPayload {
+    fn from_application(value: scryer_application::ServiceStatus) -> Self {
+        Self {
+            key: ServiceKeyValue::from_application(value.key),
+            state: ServiceStateValue::from_application(value.state),
+            last_activity_at: value.last_activity_at,
+            next_wake_at: value.next_wake_at,
+            last_error: value.last_error,
+            active_run_id: value.active_run_id.map(async_graphql::ID::from),
         }
     }
 }
@@ -493,6 +567,8 @@ impl FromApplication<AppJobTriggerSource> for JobTriggerSourceValue {
             AppJobTriggerSource::ScheduledInterval => Self::ScheduledInterval,
             AppJobTriggerSource::ScheduledDaily => Self::ScheduledDaily,
             AppJobTriggerSource::SystemInternal => Self::SystemInternal,
+            AppJobTriggerSource::Rule => Self::Rule,
+            AppJobTriggerSource::QualityProfile => Self::QualityProfile,
         }
     }
 }
@@ -506,6 +582,53 @@ impl FromApplication<AppJobRunStatus> for JobRunStatusValue {
             AppJobRunStatus::Completed => Self::Completed,
             AppJobRunStatus::Warning => Self::Warning,
             AppJobRunStatus::Failed => Self::Failed,
+            AppJobRunStatus::Paused => Self::Paused,
+            AppJobRunStatus::Cancelling => Self::Cancelling,
+            AppJobRunStatus::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+impl IntoApplication<AppJobTriggerSource> for JobTriggerSourceValue {
+    fn into_application(self) -> AppJobTriggerSource {
+        match self {
+            Self::Manual => AppJobTriggerSource::Manual,
+            Self::ScheduledStartup => AppJobTriggerSource::ScheduledStartup,
+            Self::ScheduledInterval => AppJobTriggerSource::ScheduledInterval,
+            Self::ScheduledDaily => AppJobTriggerSource::ScheduledDaily,
+            Self::SystemInternal => AppJobTriggerSource::SystemInternal,
+            Self::Rule => AppJobTriggerSource::Rule,
+            Self::QualityProfile => AppJobTriggerSource::QualityProfile,
+        }
+    }
+}
+
+impl IntoApplication<AppJobRunStatus> for JobRunStatusValue {
+    fn into_application(self) -> AppJobRunStatus {
+        match self {
+            Self::Queued => AppJobRunStatus::Queued,
+            Self::Discovering => AppJobRunStatus::Discovering,
+            Self::Running => AppJobRunStatus::Running,
+            Self::Completed => AppJobRunStatus::Completed,
+            Self::Warning => AppJobRunStatus::Warning,
+            Self::Failed => AppJobRunStatus::Failed,
+            Self::Paused => AppJobRunStatus::Paused,
+            Self::Cancelling => AppJobRunStatus::Cancelling,
+            Self::Cancelled => AppJobRunStatus::Cancelled,
+        }
+    }
+}
+
+impl FromApplication<scryer_application::JobProgressUnit> for JobProgressUnitValue {
+    fn from_application(value: scryer_application::JobProgressUnit) -> Self {
+        use scryer_application::JobProgressUnit as Unit;
+        match value {
+            Unit::Items => Self::Items,
+            Unit::Files => Self::Files,
+            Unit::Titles => Self::Titles,
+            Unit::Bytes => Self::Bytes,
+            Unit::Frames => Self::Frames,
+            Unit::Seconds => Self::Seconds,
         }
     }
 }

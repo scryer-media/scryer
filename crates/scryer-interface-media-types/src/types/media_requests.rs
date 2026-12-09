@@ -335,6 +335,16 @@ pub struct ApproveMediaRequestInput {
     /// Omission grants what the requester asked for, null or an empty list
     /// inherits, and a value replaces the request's.
     pub preferred_audio_languages: MaybeUndefined<Vec<String>>,
+    /// Keys of the request library's added quality profiles to switch off
+    /// for the title the approval creates. Omitted or null applies what the
+    /// request's rules chose; a list, empty included, replaces it and needs
+    /// Manage Library on the request's library or the catalog settings
+    /// permission. The main quality profile cannot be switched off: a key the
+    /// library does not add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and
+    /// an empty or malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title
+    /// already in the library keeps its own choices, and its keys are not
+    /// checked.
+    pub disabled_quality_profile_keys: Option<Vec<String>>,
 }
 
 #[derive(InputObject, Clone)]
@@ -385,6 +395,7 @@ pub struct ApproveMediaRequestPayload {
 mod tests {
     use super::*;
     use async_graphql::{InputType, value};
+    use std::assert_matches;
 
     #[test]
     fn request_edits_distinguish_omitted_null_and_finite_leases() {
@@ -392,21 +403,15 @@ mod tests {
             "requestId": "request", "requestedQualityProfileId": "profile"
         })))
         .unwrap_or_else(|_| panic!("omitted lease should parse"));
-        assert!(matches!(
-            omitted.requested_lease_days,
-            MaybeUndefined::Undefined
-        ));
+        assert_matches!(omitted.requested_lease_days, MaybeUndefined::Undefined);
         let forever = UpdateMediaRequestInput::parse(Some(value!({
             "requestId": "request", "requestedQualityProfileId": "profile", "requestedLeaseDays": null
         }))).unwrap_or_else(|_| panic!("null lease should parse"));
-        assert!(matches!(forever.requested_lease_days, MaybeUndefined::Null));
+        assert_matches!(forever.requested_lease_days, MaybeUndefined::Null);
         let finite = UpdateMediaRequestInput::parse(Some(value!({
             "requestId": "request", "requestedQualityProfileId": "profile", "requestedLeaseDays": 30
         })))
         .unwrap_or_else(|_| panic!("finite lease should parse"));
-        assert!(matches!(
-            finite.requested_lease_days,
-            MaybeUndefined::Value(30)
-        ));
+        assert_matches!(finite.requested_lease_days, MaybeUndefined::Value(30));
     }
 }

@@ -9,8 +9,8 @@ use scryer_domain::{
     },
     title_spelling::{
         SpellingEquivalence, TitleScript,
-        compare_title_spelling_for_resolution as compare_title_spelling, title_script,
-        title_spelling_key, title_spelling_profiles,
+        compare_title_spelling_for_resolution as compare_title_spelling, title_lookup_form,
+        title_script, title_spelling_key, title_spelling_profiles, title_spelling_text,
     },
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -19,6 +19,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub(crate) struct SpellingName {
     pub key: String,
     pub text: String,
+    /// `text` with the name's own letters kept (`päpste`, not `papste`):
+    /// what a locale comparison reads, so a fold never makes two spellings
+    /// one that the name's language keeps apart.
+    pub spelling: String,
     /// The name as the catalog wrote it. Only the numbers guard reads this:
     /// `title_numbers` decides `Rocky II` from letter case, which `key` and
     /// `text` have already lowercased away.
@@ -59,6 +63,7 @@ impl SpellingIdentity {
                 let (text, year) =
                     scryer_domain::title_spelling::title_match_form(name, &title.name, title.year);
                 SpellingName {
+                    spelling: scryer_domain::title_spelling::title_spelling_text(name, &text),
                     text,
                     raw: name.to_string(),
                     key: canonical_lookup_key(name),
@@ -122,12 +127,23 @@ struct SpellingBucket {
     locales: HashMap<&'static str, HashMap<Vec<u8>, Vec<usize>>>,
     by_length: BTreeMap<usize, Vec<usize>>,
     grams: TrigramIndex,
+    /// Names keyed with spaces removed.
+    compact: HashMap<String, Vec<usize>>,
+}
+
+/// A name with every space and every word `and` removed (catalog keys drop
+/// `&`, names write `and`).
+fn spaceless_key(value: &str) -> String {
+    value
+        .split_whitespace()
+        .filter(|word| *word != "and")
+        .collect()
 }
 
 fn trigrams(value: &str) -> HashMap<[char; 3], usize> {
     let chars = value.chars().collect::<Vec<_>>();
     let mut counts = HashMap::new();
-    for window in chars.windows(3) {
+    for window in chars.array_windows::<3>() {
         *counts.entry([window[0], window[1], window[2]]).or_default() += 1;
     }
     counts
@@ -142,11 +158,16 @@ impl SpellingBucket {
             .or_default()
             .push(index);
         self.by_length.entry(length).or_default().push(index);
+        self.compact
+            .entry(spaceless_key(&entry.name.text))
+            .or_default()
+            .push(index);
         if let Some(key) = romanization_key(&entry.name.text, entry.name.language.as_deref()) {
             self.romanized.entry(key).or_default().push(index);
         }
-        for profile in title_spelling_profiles(&entry.name.text, entry.name.language.as_deref()) {
-            if let Some(key) = title_spelling_key(&entry.name.text, profile) {
+        for profile in title_spelling_profiles(&entry.name.spelling, entry.name.language.as_deref())
+        {
+            if let Some(key) = title_spelling_key(&entry.name.spelling, profile) {
                 self.locales
                     .entry(profile)
                     .or_default()
@@ -168,7 +189,12 @@ impl SpellingBucket {
     /// at most three trigrams, so length and multiset overlap give a lossless
     /// candidate filter before ICU/DP proof. Short collision checks with no
     /// positive overlap bound inspect only the relevant short-length buckets.
-    fn possible_matches(&self, observed: &str, rival_bound: Option<usize>) -> HashSet<usize> {
+    fn possible_matches(
+        &self,
+        observed: &str,
+        written: Option<&str>,
+        rival_bound: Option<usize>,
+    ) -> HashSet<usize> {
         let mut possible = self
             .exact
             .get(observed)
@@ -176,6 +202,9 @@ impl SpellingBucket {
             .flatten()
             .copied()
             .collect::<HashSet<_>>();
+        if let Some(indexes) = self.compact.get(&spaceless_key(observed)) {
+            possible.extend(indexes);
+        }
         // Only catalog names tagged with a romanized language are keyed here,
         // so folding the observed spelling under every registered rule set
         // can only reach names the catalog itself marked as romanizations.
@@ -185,10 +214,12 @@ impl SpellingBucket {
             }
         }
         for (&profile, keys) in &self.locales {
-            if let Some(key) = title_spelling_key(observed, profile)
-                && let Some(indexes) = keys.get(&key)
-            {
-                possible.extend(indexes);
+            for spelling in [Some(observed), written].into_iter().flatten() {
+                if let Some(key) = title_spelling_key(spelling, profile)
+                    && let Some(indexes) = keys.get(&key)
+                {
+                    possible.extend(indexes);
+                }
             }
         }
         let nonspace_length = observed.chars().filter(|ch| !ch.is_whitespace()).count();
@@ -297,7 +328,7 @@ const MAX_SPELLING_DISTANCE: u8 = 4;
 /// the release's observed segment — because the Roman-numeral rule reads
 /// letter case.
 pub(crate) fn numbers(value: &str) -> Vec<String> {
-    scryer_domain::title_spelling::title_numbers(value)
+    scryer_domain::title_spelling::title_numbers_folded(value)
 }
 
 /// The same guard as [`numbers`], in the single-string form the projection
@@ -437,22 +468,29 @@ impl SpellingCandidates {
             romanization_scripts: Vec<&'static str>,
             collation_keys: Vec<(&'static str, Vec<u8>)>,
         }
-        // Every key a bucket query carries derives from the anchor and its
-        // numbers key, so (facet, anchor, numbers key) names the query.
+        // Every key a bucket query carries derives from the anchor, its
+        // numbers key and the spelling as written, so (facet, anchor, numbers
+        // key, written spelling) names the query.
         let mut keys = Vec::<AnchorKeys<'_>>::new();
-        let mut query_of = HashMap::<(&'static str, &str, String), usize>::new();
+        let mut query_of = HashMap::<(&'static str, &str, String, Option<String>), usize>::new();
         let mut query_keys = Vec::<(&'static str, usize)>::new();
         let mut set_buckets = Vec::with_capacity(anchor_sets.len());
         for anchors in anchor_sets {
             let mut buckets = Vec::new();
             for (anchor, observed_raw) in anchors.iter().filter(|(anchor, _)| !anchor.is_empty()) {
-                let numbers_key = scryer_domain::title_spelling::title_numbers_key(observed_raw);
+                let numbers_key = numbers_key(observed_raw);
+                let written = written_spelling(anchor, observed_raw);
                 for candidate_facet in ["movie", "series", "anime"] {
                     if facet.is_some_and(|facet| facet != candidate_facet) {
                         continue;
                     }
                     let position = *query_of
-                        .entry((candidate_facet, anchor.as_str(), numbers_key.clone()))
+                        .entry((
+                            candidate_facet,
+                            anchor.as_str(),
+                            numbers_key.clone(),
+                            written.clone(),
+                        ))
                         .or_insert_with(|| {
                             keys.push(AnchorKeys {
                                 anchor,
@@ -463,13 +501,7 @@ impl SpellingCandidates {
                                     .into_iter()
                                     .map(TitleScript::as_str)
                                     .collect(),
-                                collation_keys: scryer_domain::title_spelling::COLLATION_PROFILES
-                                    .iter()
-                                    .filter_map(|profile| {
-                                        title_spelling_key(anchor, profile)
-                                            .map(|key| (*profile, key))
-                                    })
-                                    .collect(),
+                                collation_keys: lookup_collation_keys(anchor, written.as_deref()),
                             });
                             query_keys.push((candidate_facet, keys.len() - 1));
                             query_keys.len() - 1
@@ -518,6 +550,10 @@ impl SpellingCandidates {
                             SpellingName {
                                 key: row.literal_term.clone(),
                                 text: row.match_term.clone(),
+                                spelling: scryer_domain::title_spelling::title_spelling_text(
+                                    &row.raw_term,
+                                    &row.match_term,
+                                ),
                                 raw: row.raw_term.clone(),
                                 language: row.language_tag.clone(),
                                 year: row.match_year,
@@ -558,6 +594,8 @@ impl SpellingCandidates {
     pub fn candidates(&self, anchors: &[(String, String)], facet: Option<&str>) -> HashSet<String> {
         let mut ids = HashSet::new();
         for (anchor, observed_raw) in anchors {
+            let written = written_spelling(anchor, observed_raw);
+            let written = written.as_deref();
             for kind in ["movie", "series", "anime"] {
                 if facet.is_some_and(|facet| facet != kind) {
                     continue;
@@ -569,9 +607,11 @@ impl SpellingCandidates {
                     else {
                         continue;
                     };
-                    for index in bucket.possible_matches(anchor, None) {
+                    for index in bucket.possible_matches(anchor, written, None) {
                         let entry = &bucket.names[index];
-                        if spelling_distance(anchor, observed_raw, &entry.name, None).is_some() {
+                        if spelling_distance(anchor, observed_raw, written, &entry.name, None)
+                            .is_some()
+                        {
                             ids.insert(entry.identity.clone());
                         }
                     }
@@ -614,6 +654,8 @@ impl SpellingCandidates {
         } else {
             distance.saturating_add(1)
         };
+        let written = written_spelling(observed, observed_raw);
+        let written = written.as_deref();
         // A rival may claim the spelling from another script: a Cyrillic name
         // whose transliteration is the observed Latin name.
         catalog_scripts(observed).into_iter().any(|script| {
@@ -624,7 +666,7 @@ impl SpellingCandidates {
                 return false;
             };
             bucket
-                .possible_matches(observed, Some(bound))
+                .possible_matches(observed, written, Some(bound))
                 .into_iter()
                 .any(|index| {
                     let entry = &bucket.names[index];
@@ -632,8 +674,61 @@ impl SpellingCandidates {
                         && !year
                             .zip(entry.name.year)
                             .is_some_and(|(left, right)| left != right)
-                        && spelling_distance(observed, observed_raw, &entry.name, Some(bound))
-                            .is_some()
+                        && spelling_distance(
+                            observed,
+                            observed_raw,
+                            written,
+                            &entry.name,
+                            Some(bound),
+                        )
+                        .is_some()
+                })
+        })
+    }
+
+    /// Whether another identity holds `written`, the release's spelling with
+    /// its marks kept, as one of its names letter for letter. A rival that
+    /// only shares the folded key does not count: it is reached by the same
+    /// dropped marks as the title it would displace.
+    pub fn has_literal_holder(
+        &self,
+        identity: &SpellingIdentity,
+        observed: &str,
+        observed_raw: &str,
+        written: &str,
+        year: Option<i32>,
+    ) -> bool {
+        if self.selective
+            && !self.fetched.contains(&(
+                identity.facet.clone(),
+                observed.to_string(),
+                numbers_key(observed_raw),
+            ))
+        {
+            tracing::debug!(
+                title_id = identity.id,
+                observed,
+                "title spelling collision check refused: anchor was never fetched"
+            );
+            return true;
+        }
+        catalog_scripts(observed).into_iter().any(|script| {
+            let Some(bucket) =
+                self.buckets
+                    .get(&(identity.facet.clone(), script, numbers_key(observed_raw)))
+            else {
+                return false;
+            };
+            bucket
+                .possible_matches(observed, None, Some(0))
+                .into_iter()
+                .any(|index| {
+                    let entry = &bucket.names[index];
+                    entry.identity != identity.id
+                        && entry.name.spelling == written
+                        && !year
+                            .zip(entry.name.year)
+                            .is_some_and(|(left, right)| left != right)
                 })
         })
     }
@@ -688,10 +783,14 @@ pub(crate) fn anchor_fetch_distance(anchor: &str) -> u8 {
 fn spelling_comparison(
     observed: &str,
     observed_raw: &str,
+    written: Option<&str>,
     name: &SpellingName,
 ) -> Option<(usize, Option<&'static str>, bool)> {
-    let (distance, locale) = spelling_distance(observed, observed_raw, name, None)?;
-    Some((distance, locale, observed == name.text))
+    let (distance, locale) = spelling_distance(observed, observed_raw, written, name, None)?;
+    // Letter for letter, on the key or on the spelling as written: a name
+    // written with its marks is the catalog name that carries them.
+    let literally_exact = observed == name.spelling || written == Some(name.spelling.as_str());
+    Some((distance, locale, literally_exact))
 }
 
 /// Whether any comparison of `observed` with `identity`'s names can reach the
@@ -703,25 +802,76 @@ pub(crate) fn anchor_reaches_collision_check(
     observed_raw: &str,
     identity: &SpellingIdentity,
 ) -> bool {
+    let written = written_spelling(observed, observed_raw);
     identity.names.iter().any(|name| {
-        spelling_comparison(observed, observed_raw, name)
+        spelling_comparison(observed, observed_raw, written.as_deref(), name)
             .is_some_and(|(_, _, literally_exact)| !literally_exact)
     })
+}
+
+/// The release's spelling with its own letters kept, when the lookup key
+/// dropped any: `die höhle` for the key `die hohle`. `None` when the two are
+/// the same text, which every ASCII name is.
+///
+/// A locale rule reads letters the key no longer has: German phonebook order
+/// equates `ö` with `oe`, and `o` with neither. Comparing this form beside the
+/// key lets a name written with the mark meet the catalog name that spells it
+/// out.
+fn written_spelling(observed: &str, observed_raw: &str) -> Option<String> {
+    if observed_raw.is_ascii() {
+        return None;
+    }
+    let written = title_spelling_text(observed_raw, observed);
+    (written != observed && title_lookup_form(&written) == observed).then_some(written)
+}
+
+/// The locale keys a lookup asks the index for: the anchor's, and those of
+/// its written spelling where they differ.
+fn lookup_collation_keys(anchor: &str, written: Option<&str>) -> Vec<(&'static str, Vec<u8>)> {
+    let mut keys = Vec::new();
+    for spelling in [Some(anchor), written].into_iter().flatten() {
+        for profile in scryer_domain::title_spelling::COLLATION_PROFILES {
+            if let Some(key) = title_spelling_key(spelling, profile)
+                && !keys.contains(&(*profile, key.clone()))
+            {
+                keys.push((*profile, key));
+            }
+        }
+    }
+    keys
 }
 
 fn spelling_distance(
     observed: &str,
     observed_raw: &str,
+    written: Option<&str>,
     name: &SpellingName,
     rival_bound: Option<usize>,
 ) -> Option<(usize, Option<&'static str>)> {
     if numbers(observed_raw) != numbers(&name.raw) {
         return None;
     }
-    match compare_title_spelling(observed, &name.text, name.language.as_deref())? {
+    match compare_title_spelling(observed, &name.spelling, name.language.as_deref())? {
         SpellingEquivalence::Exact => return Some((0, None)),
         SpellingEquivalence::Locale(locale) => return Some((0, Some(locale))),
         SpellingEquivalence::Different => {}
+    }
+    // The same question of the spelling as written, for an equality the
+    // folded key cannot show.
+    if let Some(written) = written {
+        match compare_title_spelling(written, &name.spelling, name.language.as_deref()) {
+            Some(SpellingEquivalence::Exact) => return Some((0, None)),
+            Some(SpellingEquivalence::Locale(locale)) => return Some((0, Some(locale))),
+            Some(SpellingEquivalence::Different) | None => {}
+        }
+    }
+    // Equal once a joining `and` is dropped. Joining or splitting words is
+    // a romanization rule, licensed only by the name's tag above.
+    fn words(value: &str) -> impl Iterator<Item = &str> {
+        value.split_whitespace().filter(|word| *word != "and")
+    }
+    if words(observed).eq(words(&name.text)) {
+        return Some((0, Some("compact")));
     }
     let cjk = title_script(observed) == TitleScript::Cjk;
     if !cjk && observed.split_whitespace().count() != name.text.split_whitespace().count() {
@@ -757,6 +907,7 @@ pub(crate) fn find_spelling_match(
     let mut best = None;
     let episode_year_matches = year.is_some_and(|year| episode_years.contains(&year));
     for (observed, observed_raw) in anchors {
+        let written = written_spelling(observed, observed_raw);
         for name in &identity.names {
             if year
                 .zip(name.year)
@@ -766,7 +917,7 @@ pub(crate) fn find_spelling_match(
                 continue;
             }
             let Some((distance, locale, literally_exact)) =
-                spelling_comparison(observed, observed_raw, name)
+                spelling_comparison(observed, observed_raw, written.as_deref(), name)
             else {
                 continue;
             };
@@ -844,7 +995,9 @@ pub(crate) fn release_batch_anchors<'a>(
     raw_titles
         .into_iter()
         .flat_map(|raw| neutral_spelling_forms(raw).0)
-        .filter(|(key, raw)| seen.insert((key.clone(), numbers_key(raw))))
+        .filter(|(key, raw)| {
+            seen.insert((key.clone(), numbers_key(raw), written_spelling(key, raw)))
+        })
         .collect()
 }
 
@@ -852,28 +1005,264 @@ pub(crate) fn release_batch_anchors<'a>(
 pub(crate) fn neutral_spelling_forms(
     raw: &str,
 ) -> (Vec<(String, String)>, crate::ParsedReleaseMetadata) {
-    let analysis = crate::quality::release_parser::neutral_release_analysis(raw);
+    neutral_spelling_forms_from_analysis(
+        raw,
+        &crate::quality::release_parser::neutral_release_analysis(raw),
+    )
+}
+
+/// [`neutral_spelling_forms`] from the neutral analysis of `raw` already in
+/// hand.
+pub(crate) fn neutral_spelling_forms_from_analysis(
+    raw: &str,
+    analysis: &crate::release_parser::ReleaseParseAnalysis,
+) -> (Vec<(String, String)>, crate::ParsedReleaseMetadata) {
     let Some(candidate) = analysis.best_candidate() else {
         return (Vec::new(), crate::ParsedReleaseMetadata::default());
     };
-    let mut anchors = Vec::new();
-    if let Some(segment) = candidate
-        .title_segments
-        .iter()
-        .max_by_key(|segment| segment.token_end - segment.token_start)
-    {
+    let mut anchors: Vec<(String, String)> = Vec::new();
+    // Every held title segment anchors, longest first (ties keep parser
+    // order), each key once.
+    let mut segments: Vec<_> = candidate.title_segments.iter().collect();
+    segments.sort_by_key(|segment| std::cmp::Reverse(segment.token_end - segment.token_start));
+    for segment in segments {
         let key = canonical_lookup_key(&segment.raw);
         if !key.is_empty() {
             if key.contains(" aka ") {
-                anchors.extend(
-                    key.split(" aka ")
-                        .map(|part| (part.to_string(), part.to_string())),
-                );
+                for part in key.split(" aka ") {
+                    if !anchors.iter().any(|(existing, _)| existing == part) {
+                        anchors.push((part.to_string(), part.to_string()));
+                    }
+                }
             }
-            anchors.push((key, segment.raw.clone()));
+            if !anchors.iter().any(|(existing, _)| existing == &key) {
+                anchors.push((key, segment.raw.clone()));
+            }
+        }
+    }
+    // A parenthesised aside never hides
+    // the title (`Copper Kiss (Douiro na Kiss) - Love in Portmere`).
+    for form in paren_forms(raw) {
+        if !anchors.iter().any(|(existing, _)| existing == &form.0) {
+            anchors.push(form);
         }
     }
     (anchors, candidate.projected.clone())
+}
+
+/// The name with each mid-name `(…)` / `（…）` aside removed anchors too, and
+/// so does each aside's own text (split on `;`, `,`, `/`, `、`:
+/// `(kettlesand animation; Kettlesand)`), unless the aside follows an episode or
+/// season mark or the parser reads a piece as release words.
+pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
+    if !raw.contains(['(', '（']) {
+        return Vec::new();
+    }
+    let mut stripped = String::new();
+    let mut asides = Vec::<String>::new();
+    let mut marks = Vec::<usize>::new();
+    let mut depth = 0usize;
+    let mut current = String::new();
+    for ch in raw.chars() {
+        match ch {
+            '(' | '（' => {
+                if depth == 0 {
+                    current.clear();
+                    stripped.push(' ');
+                } else {
+                    current.push(ch);
+                }
+                depth += 1;
+            }
+            ')' | '）' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    let aside = std::mem::take(&mut current);
+                    // A year aside stays as the year (`Title (2017) DVB`).
+                    if aside
+                        .trim()
+                        .chars()
+                        .all(|ch| ch.is_ascii_digit() || ch == '-' || ch == ' ')
+                    {
+                        stripped.push_str(&aside);
+                        stripped.push(' ');
+                    } else if aside_stays_in_place(&aside) {
+                        // Release facts (`BD 1920x1080 x265`) stay in place.
+                        stripped.push('(');
+                        stripped.push_str(&aside);
+                        stripped.push(')');
+                    } else {
+                        asides.push(aside);
+                        marks.push(stripped.len());
+                    }
+                } else {
+                    current.push(ch);
+                }
+            }
+            _ if depth > 0 => current.push(ch),
+            _ => stripped.push(ch),
+        }
+    }
+    if depth > 0 {
+        return Vec::new();
+    }
+    // Only an aside with more of the name after it is set aside; a trailing
+    // one (`Ember Ledger 2 (WOWOW 1280x720 …)`) is left to the parser.
+    let rest_after = |at: usize| !stripped[at..].trim().is_empty();
+    let kept: Vec<usize> = marks
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, at)| rest_after(*at))
+        .map(|(i, _)| i)
+        .collect();
+    if kept.is_empty() {
+        return Vec::new();
+    }
+    // An aside after an episode or season mark is release facts (a dub
+    // language list), not a name; its pieces do not anchor.
+    let before_mark: Vec<bool> = marks
+        .iter()
+        .map(|at| !has_episode_mark(&stripped[..*at]))
+        .collect();
+    let before_mark: Vec<bool> = kept.iter().map(|i| before_mark[*i]).collect();
+    if kept.len() != asides.len() {
+        // Rebuild with only the mid-name asides removed.
+        let mut rebuilt = String::new();
+        let mut depth = 0usize;
+        let mut index = 0usize;
+        let mut current = String::new();
+        for ch in raw.chars() {
+            match ch {
+                '(' | '（' => {
+                    if depth > 0 {
+                        current.push(ch);
+                    }
+                    depth += 1;
+                }
+                ')' | '）' if depth > 0 => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let aside = std::mem::take(&mut current);
+                        if aside
+                            .trim()
+                            .chars()
+                            .all(|ch| ch.is_ascii_digit() || ch == '-' || ch == ' ')
+                        {
+                            rebuilt.push(' ');
+                            rebuilt.push_str(&aside);
+                        } else if aside_stays_in_place(&aside) {
+                            rebuilt.push('(');
+                            rebuilt.push_str(&aside);
+                            rebuilt.push(')');
+                        } else {
+                            if !kept.contains(&index) {
+                                rebuilt.push('(');
+                                rebuilt.push_str(&aside);
+                                rebuilt.push(')');
+                            }
+                            index += 1;
+                        }
+                        rebuilt.push(' ');
+                    } else {
+                        current.push(ch);
+                    }
+                }
+                _ if depth > 0 => current.push(ch),
+                _ => rebuilt.push(ch),
+            }
+        }
+        stripped = rebuilt;
+        asides = kept.iter().map(|i| asides[*i].clone()).collect();
+    }
+    let mut forms = neutral_spelling_forms(&stripped).0;
+    {
+        for (n, aside) in asides.into_iter().enumerate() {
+            if !before_mark[n] {
+                continue;
+            }
+            for piece in aside.split([';', ',', '/', '、']) {
+                let piece = piece.trim();
+                let key = canonical_lookup_key(piece);
+                if key.is_empty() || key.chars().all(|ch| ch.is_ascii_digit() || ch == ' ') {
+                    continue;
+                }
+                // A piece the parser reads as release words after a name
+                // (`Complete`, `REMASTERED`, `Sub Only`) is not a name.
+                if canonical_lookup_key(
+                    &crate::parse_release_metadata(&format!("Zqxv Wkjy {piece}")).normalized_title,
+                ) == "zqxv wkjy"
+                {
+                    continue;
+                }
+                if !forms.iter().any(|(existing, _)| existing == &key) {
+                    forms.push((key, piece.to_string()));
+                }
+            }
+        }
+    }
+    forms
+}
+
+/// An aside that is not set apart from the name: release facts with a digit
+/// (`BD 1920x1080 x265`), a one- or two-letter tag (`(MV)`, `(TV)`), and an
+/// aside that carries the name on (`(ft. Second Name)`, `(and the Rest)`).
+/// Without the last, dropping the aside would leave a shorter name that can
+/// anchor a different title.
+fn aside_stays_in_place(aside: &str) -> bool {
+    const CONTINUES_THE_NAME: &[&str] = &[
+        "ft",
+        "feat",
+        "featuring",
+        "with",
+        "and",
+        "or",
+        "of",
+        "vs",
+        "versus",
+        "x",
+        "&",
+        "+",
+    ];
+    let trimmed = aside.trim();
+    aside.chars().any(|ch| ch.is_ascii_digit())
+        || (trimmed.chars().all(|ch| ch.is_ascii_alphabetic()) && trimmed.len() <= 2)
+        || trimmed
+            .split(|ch: char| ch.is_whitespace() || ch == '.')
+            .next()
+            .is_some_and(|word| CONTINUES_THE_NAME.contains(&word.to_lowercase().as_str()))
+}
+
+/// Whether `text` holds an episode or season mark
+/// (`S01E03`, `S01`, `E03`, `EP3`, or ` - 06`).
+fn has_episode_mark(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let token_mark = lower
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .any(|token| {
+            let digits_after = |prefix: &str| {
+                token.strip_prefix(prefix).is_some_and(|rest| {
+                    !rest.is_empty()
+                        && rest.len() <= 4
+                        && rest.chars().all(|ch| ch.is_ascii_digit())
+                })
+            };
+            if let Some(rest) = token.strip_prefix('s')
+                && let Some((season, episode)) = rest.split_once('e')
+            {
+                return !season.is_empty()
+                    && season.len() <= 4
+                    && season.chars().all(|ch| ch.is_ascii_digit())
+                    && !episode.is_empty()
+                    && episode.chars().all(|ch| ch.is_ascii_digit());
+            }
+            digits_after("s") || digits_after("e") || digits_after("ep")
+        });
+    token_mark
+        || lower.split(" - ").skip(1).any(|rest| {
+            let head: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+            !head.is_empty() && head.len() <= 4
+        })
 }
 
 #[cfg(test)]
@@ -885,6 +1274,7 @@ mod tests {
         IndexedName {
             identity: text.to_string(),
             name: SpellingName {
+                spelling: scryer_domain::title_spelling::title_spelling_text(text, &key),
                 text: key.clone(),
                 key,
                 raw: text.to_string(),
@@ -983,9 +1373,9 @@ mod tests {
         }
         for observed in queries {
             for bound in [None, Some(1), Some(2), Some(3), Some(4)] {
-                let possible = bucket.possible_matches(&observed, bound);
+                let possible = bucket.possible_matches(&observed, None, bound);
                 for (index, entry) in bucket.names.iter().enumerate() {
-                    if spelling_distance(&observed, &observed, &entry.name, bound).is_some() {
+                    if spelling_distance(&observed, &observed, None, &entry.name, bound).is_some() {
                         assert!(
                             possible.contains(&index),
                             "lost {observed:?} / {:?}, bound {bound:?}",
@@ -995,6 +1385,51 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// German phonebook order equates `ö` with `oe`. The lookup key has
+    /// dropped the umlaut, so only the spelling as written finds a catalog
+    /// name that spells it out, as a match and as a rival.
+    #[test]
+    fn a_marked_spelling_meets_the_name_that_spells_the_mark_out() {
+        let raw = "Die Höhle der Löwen";
+        let observed = canonical_lookup_key(raw);
+        let written = written_spelling(&observed, raw);
+        assert_eq!(written.as_deref(), Some("die höhle der löwen"));
+        assert_eq!(
+            written_spelling("die hohle der lowen", "Die Hohle der Lowen"),
+            None
+        );
+
+        let mut bucket = SpellingBucket::default();
+        bucket.insert(entry("Die Hoehle der Loewen", "deu"));
+        let name = &bucket.names[0].name;
+
+        assert_eq!(
+            bucket.possible_matches(&observed, written.as_deref(), Some(0)),
+            HashSet::from([0])
+        );
+        assert_eq!(
+            spelling_distance(&observed, raw, written.as_deref(), name, Some(0)),
+            Some((0, Some("de-u-co-phonebk")))
+        );
+        // The key alone reads `hohle`, which German keeps apart from `hoehle`.
+        assert!(bucket.possible_matches(&observed, None, Some(0)).is_empty());
+        assert_eq!(spelling_distance(&observed, raw, None, name, Some(0)), None);
+
+        // The marks dropped by the release itself stay the fold's business.
+        let dropped = "Die Hohle der Lowen";
+        let key = canonical_lookup_key(dropped);
+        assert_eq!(
+            spelling_distance(
+                &key,
+                dropped,
+                written_spelling(&key, dropped).as_deref(),
+                name,
+                Some(0)
+            ),
+            None
+        );
     }
 
     #[test]
@@ -1012,11 +1447,11 @@ mod tests {
         }
         let target = bucket.names.len();
         bucket.insert(entry("the distant violet harbour", "eng"));
-        let candidates = bucket.possible_matches("the distant violet harbor", None);
+        let candidates = bucket.possible_matches("the distant violet harbor", None, None);
         assert_eq!(candidates, HashSet::from([target]));
         assert!(
             bucket
-                .possible_matches("the distant violet planet", None)
+                .possible_matches("the distant violet planet", None, None)
                 .is_empty()
         );
     }

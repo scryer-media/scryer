@@ -405,7 +405,7 @@ pub(crate) mod tests {
         assert!(
             catalog
                 .operations()
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].name <= pair[1].name)
         );
         assert!(catalog.get("Me").is_some());
@@ -432,10 +432,9 @@ pub(crate) mod tests {
                 Resolution::Ambiguous(skills) => assert_eq!(skills, carried, "{name}"),
                 _ => panic!("{name} resolves without a skill"),
             }
-            assert!(matches!(
-                catalog.resolve(name, Some("mcp-fixture-skill")),
-                Resolution::Unknown(skills) if skills == carried
-            ));
+            assert!(
+                matches!(catalog.resolve(name, Some("mcp-fixture-skill")), Resolution::Unknown(skills) if skills == carried)
+            );
         }
         // Every name in one skill resolves there, whether or not it varies.
         for operation in catalog.operations() {
@@ -589,18 +588,15 @@ pub(crate) mod tests {
             panic!("Split under skill-b");
         };
         assert!(split.text.contains("accountKind"));
-        assert!(matches!(
-            catalog.resolve("Split", None),
-            Resolution::Ambiguous(skills) if skills == ["skill-a", "skill-b"]
-        ));
-        assert!(matches!(
-            catalog.resolve("Same", Some("skill-c")),
-            Resolution::Unknown(skills) if skills == ["skill-a", "skill-b"]
-        ));
-        assert!(matches!(
-            catalog.resolve("Absent", Some("skill-a")),
-            Resolution::Unknown(skills) if skills.is_empty()
-        ));
+        assert!(
+            matches!(catalog.resolve("Split", None), Resolution::Ambiguous(skills) if skills == ["skill-a", "skill-b"])
+        );
+        assert!(
+            matches!(catalog.resolve("Same", Some("skill-c")), Resolution::Unknown(skills) if skills == ["skill-a", "skill-b"])
+        );
+        assert!(
+            matches!(catalog.resolve("Absent", Some("skill-a")), Resolution::Unknown(skills) if skills.is_empty())
+        );
         assert_eq!(
             catalog.unreadable,
             ["skill-a/Two.graphql", "skill-a/Anonymous.graphql"]

@@ -66,6 +66,7 @@ async fn tracked_pack_listing_requires_catalog_permission_but_mutations_require_
             &installation.pack_id,
             &["a".into()],
             &[],
+            &[],
             false,
             installation.revision,
         )
@@ -164,6 +165,126 @@ async fn tracked_app() -> (
     (app, repo, pack)
 }
 
+const TAG_SCOPED_RULE: &str = r#"package example
+import rego.v1
+default configured_tags := []
+scope_matches if { count(configured_tags) == 0 }
+scope_matches if { some tag in input.context.tags; lower(tag) in configured_tags }
+score_entry["bonus"] := 200 if { scope_matches }"#;
+
+fn tagged_score(app: &AppUseCase, tags: &[&str]) -> i32 {
+    let mut input = multi_audio_rule_input("profile", false, false);
+    input.context.tags = tags.iter().map(|tag| (*tag).to_string()).collect();
+    let guard = app.services.customization.user_rules.read().unwrap();
+    let result = guard.evaluator().evaluate(&input, "movie").unwrap();
+    result.entries.iter().map(|entry| entry.delta).sum()
+}
+
+#[tokio::test]
+async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
+    let actor = User::system_execution_actor();
+    let mut pack = tracked_fixture("1.0.0", &[("locale", 200)]);
+    pack.templates[0].rego_source = TAG_SCOPED_RULE.into();
+    let installed = app
+        .install_verified_rule_pack(&actor, &pack, &["locale".into()])
+        .await
+        .unwrap();
+    let rule_set_id = installed.members[0].rule_set_id.clone();
+    assert_eq!(tagged_score(&app, &[]), 200);
+
+    assert!(
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["locale".into()],
+            &[],
+            &[
+                ("locale".into(), vec!["locale:de".into()]),
+                ("locale".into(), vec![]),
+            ],
+            false,
+            installed.revision,
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["locale".into()],
+            &[],
+            &[("missing".into(), vec!["locale:de".into()])],
+            false,
+            installed.revision,
+        )
+        .await
+        .is_err()
+    );
+
+    let narrowed = app
+        .set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["locale".into()],
+            &[],
+            &[(
+                "locale".into(),
+                vec![" Locale:DE ".into(), "locale:de".into(), "".into()],
+            )],
+            false,
+            installed.revision,
+        )
+        .await
+        .unwrap();
+    let stored = repo.get_rule_set(&rule_set_id).await.unwrap().unwrap();
+    assert_eq!(stored.managed_tag_filter, Some(vec!["locale:de".to_string()]));
+    assert_eq!(tagged_score(&app, &["LOCALE:DE"]), 200);
+    assert_eq!(tagged_score(&app, &["locale:fr"]), 0);
+    assert_eq!(tagged_score(&app, &[]), 0);
+
+    let mut next = tracked_fixture("1.0.1", &[("locale", 200)]);
+    next.templates[0].rego_source = TAG_SCOPED_RULE.into();
+    let updated = app
+        .apply_verified_tracked_pack_update(&actor, &next, narrowed.revision, false)
+        .await
+        .unwrap();
+    let stored = repo.get_rule_set(&rule_set_id).await.unwrap().unwrap();
+    assert_eq!(stored.managed_tag_filter, Some(vec!["locale:de".to_string()]));
+    assert_eq!(tagged_score(&app, &[]), 0);
+
+    let kept = app
+        .set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["locale".into()],
+            &[],
+            &[],
+            false,
+            updated.revision,
+        )
+        .await
+        .unwrap();
+    let stored = repo.get_rule_set(&rule_set_id).await.unwrap().unwrap();
+    assert_eq!(stored.managed_tag_filter, Some(vec!["locale:de".to_string()]));
+
+    app.set_tracked_rule_pack_settings(
+        &actor,
+        &installed.pack_id,
+        &["locale".into()],
+        &[],
+        &[("locale".into(), vec![])],
+        false,
+        kept.revision,
+    )
+    .await
+    .unwrap();
+    let stored = repo.get_rule_set(&rule_set_id).await.unwrap().unwrap();
+    assert_eq!(stored.managed_tag_filter, None);
+    assert_eq!(tagged_score(&app, &[]), 200);
+}
+
 fn tracked_score(app: &AppUseCase) -> i32 {
     let guard = app.services.customization.user_rules.read().unwrap();
     let result = guard
@@ -236,7 +357,7 @@ async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reap
     );
     assert_eq!(tracked_score(&app), 0);
     assert!(
-        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], false, 3)
+        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], false, 3)
             .await
             .is_err()
     );
@@ -325,7 +446,7 @@ async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_ac
     let enabled = ["a".into()];
     let (first, second) = tokio::join!(
         app.apply_verified_tracked_pack_update(&actor, &valid, 1, false),
-        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &enabled, &[], true, 1)
+        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &enabled, &[], &[], true, 1)
     );
     assert_ne!(
         first.is_ok(),
@@ -461,7 +582,7 @@ async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
         .await
         .is_err()
     );
-    app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], true, 1)
+    app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], true, 1)
         .await
         .unwrap();
     for version in ["1.1.0", "2.0.0", "1.0.1-beta.1", "1.0.0", "0.9.9"] {
@@ -513,7 +634,7 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
     );
     let actor = User::system_execution_actor();
     let updated = app
-        .set_tracked_rule_pack_settings(&actor, &first.pack_id, &[], &[], true, first.revision)
+        .set_tracked_rule_pack_settings(&actor, &first.pack_id, &[], &[], &[], true, first.revision)
         .await
         .unwrap();
     assert_eq!(tracked_score(&app), 0);
@@ -539,6 +660,7 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
         &first.pack_id,
         &enabled,
         &[],
+        &[],
         true,
         restarted.revision,
     )
@@ -562,6 +684,56 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
             .unwrap()
             .rule_identity(),
         identity
+    );
+}
+
+#[tokio::test]
+async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    let installed = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    assert!(repo.list_rule_sets().await.unwrap().iter().any(|rule| rule.enabled));
+    let actor = User::system_execution_actor();
+    app.uninstall_tracked_rule_pack(&actor, &installed.pack_id, installed.revision)
+        .await
+        .unwrap();
+    assert!(repo.is_rule_pack_dismissed(&installed.pack_id).await.unwrap());
+
+    // A restart builds the engine from what is saved and installs nothing.
+    *app.services.customization.user_rules.write().unwrap() =
+        scryer_rules::UserRulesEngine::empty();
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    assert!(repo.list_rule_pack_installations().await.unwrap().is_empty());
+    assert!(repo.list_rule_sets().await.unwrap().is_empty());
+    assert!(
+        app.services
+            .customization
+            .user_rules
+            .read()
+            .unwrap()
+            .rules()
+            .is_empty()
+    );
+
+    // Installing it again clears the dismissal, and later restarts keep it.
+    let pack = crate::rules::builtin_trash::verified_pack().unwrap();
+    let template = pack.templates[0].id.clone();
+    app.install_verified_rule_pack(&actor, &pack, &[template])
+        .await
+        .unwrap();
+    assert!(!repo.is_rule_pack_dismissed(&installed.pack_id).await.unwrap());
+    let reinstalled = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    let restarted = repo.list_rule_pack_installations().await.unwrap().remove(0);
+    assert_eq!(restarted.revision, reinstalled.revision);
+    assert_eq!(
+        repo.list_rule_sets()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|rule| rule.enabled)
+            .count(),
+        1
     );
 }
 
@@ -1002,6 +1174,7 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
             &installed.pack_id,
             &["b".into()],
             &[],
+            &[],
             false,
             2,
         )
@@ -1042,7 +1215,7 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     app.toggle_rule_set(&actor, &custom.id, false)
         .await
         .unwrap();
-    app.set_tracked_rule_pack_settings(&actor, &installed.pack_id, &["b".into()], &[], false, 2)
+    app.set_tracked_rule_pack_settings(&actor, &installed.pack_id, &["b".into()], &[], &[], false, 2)
         .await
         .unwrap();
     assert_eq!(tracked_score(&app), 900);

@@ -19,7 +19,6 @@ import {
   Send,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Tag,
   X,
 } from "lucide-react";
@@ -35,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { TitleCard } from "@/components/title-card";
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import { facetById } from "@/lib/facets/registry";
@@ -65,6 +63,18 @@ import {
   selectPosterVariantUrl,
 } from "@/lib/utils/poster-images";
 import { cn } from "@/lib/utils";
+import { IncludeExcludeField } from "@/components/common/filter-builder";
+import { DiscoveryConditionSections } from "@/components/views/discovery-condition-sections";
+import {
+  CatalogSavedFiltersBar,
+  type CatalogSavedFiltersBinding,
+} from "@/components/views/media-content/catalog-saved-filters-bar";
+import { useDiscoverySavedFilters } from "@/lib/hooks/use-discovery-saved-filters";
+import {
+  discoveryHomeFiltersFromState,
+  emptyDiscoveryFilterState,
+  type DiscoveryFilterState,
+} from "@/lib/utils/discovery-filter-state";
 import { buildDiscoverySectionPath } from "@/lib/utils/routing";
 import type {
   DiscoveryBrowseLabel,
@@ -72,6 +82,7 @@ import type {
   DiscoveryHomePayload,
   DiscoveryHomeCard,
   DiscoveryHomeFilterOptions,
+  DiscoveryHomeFilterOptionsInput,
   DiscoveryHomeFilters,
   DiscoveryHomeHero,
   DiscoveryHomeSection,
@@ -110,8 +121,20 @@ type DiscoveryViewProps = {
   error: string | null;
   manageableFacets: Facet[];
   requestableFacets: Facet[];
+  /** False until the two facet lists above have loaded for this sign-in. */
+  facetsLoaded: boolean;
+  /** True when the facet lists could not be loaded for this sign-in. */
+  facetsFailed: boolean;
   filterOptions: DiscoveryHomeFilterOptions;
+  /** The scope filter options are listed in; value lists follow it. */
+  filterOptionsInput: DiscoveryHomeFilterOptionsInput;
   onFiltersChange: (filters: DiscoveryHomeFilters) => void;
+  /**
+   * Called once the opening saved-filter restore is decided, with the
+   * filters to load when they differ from the last ones published (null
+   * when they do not). Discover holds its first load until then.
+   */
+  onFiltersSettled: (filters: DiscoveryHomeFilters | null) => void;
   onRefresh: () => void;
   onAction: (item: DiscoveryHomeCard) => void;
 };
@@ -127,7 +150,36 @@ const DISCOVERY_FACET_PILL_CLASS: Record<DiscoveryContentType, string> = {
     "bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96),rgba(var(--scry-facet-anime-rgb),0.72))] text-white",
 };
 const DEFAULT_MINIMUM_YEAR = 1900;
-const DEFAULT_MINIMUM_RATING = 0;
+
+/** The finer conditions the builder edits, beside the panel's own fields. */
+type DiscoveryConditionState = Pick<
+  DiscoveryFilterState,
+  | "ratings"
+  | "ratingsMatch"
+  | "ratingsIncludeUnrated"
+  | "values"
+  | "texts"
+  | "numbers"
+>;
+
+function emptyDiscoveryConditions(): DiscoveryConditionState {
+  const {
+    ratings,
+    ratingsMatch,
+    ratingsIncludeUnrated,
+    values,
+    texts,
+    numbers,
+  } = emptyDiscoveryFilterState();
+  return {
+    ratings,
+    ratingsMatch,
+    ratingsIncludeUnrated,
+    values,
+    texts,
+    numbers,
+  };
+}
 
 function emptyDiscoveryHomeFilters(): DiscoveryHomeFilters {
   return {
@@ -849,6 +901,7 @@ function DiscoveryHero({
           src={displayedBackdropUrl}
           alt=""
           aria-hidden="true"
+          id="discovery-hero-backdrop"
           data-discovery-hero-backdrop="true"
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 group-hover:blur-md group-hover:brightness-[0.6] group-focus-within:scale-105 group-focus-within:blur-md group-focus-within:brightness-[0.6]"
           onError={() => setFailedBackdropUrl(displayedBackdropUrl)}
@@ -956,80 +1009,34 @@ function DiscoveryHero({
   );
 }
 
-function DiscoveryFilterMultiSelect({
-  options,
-  selectedValues,
-  placeholder,
-  ariaLabel,
-  onSelectedValuesChange,
-}: {
-  options: Array<{ key: string; name: string }>;
-  selectedValues: string[];
-  placeholder: string;
-  ariaLabel: string;
-  onSelectedValuesChange: (values: string[]) => void;
-}) {
-  const triggerLabel =
-    selectedValues.length > 0
-      ? selectedValues.length === 1
-        ? (options.find((option) => option.key === selectedValues[0])?.name ??
-          selectedValues[0])
-        : `${selectedValues.length} selected`
-      : placeholder;
-
-  return (
-    <MultiSelectDropdown
-      options={options.map((option) => ({
-        value: option.key,
-        label: option.name,
-      }))}
-      selectedValues={selectedValues}
-      onSelectedValuesChange={onSelectedValuesChange}
-      triggerLabel={triggerLabel}
-      placeholder={placeholder}
-      ariaLabel={ariaLabel}
-      size="compact"
-      chrome="toolbar"
-    />
-  );
-}
-
-function DiscoveryFilterChips({
-  values,
-  labels,
-  onRemove,
-}: {
-  values: string[];
-  labels?: ReadonlyMap<string, string>;
-  onRemove: (value: string) => void;
-}) {
-  if (values.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {values.map((value) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => onRemove(value)}
-          className="inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent-text)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)] hover:bg-[rgba(var(--scry-accent-rgb),0.22)]"
-        >
-          <span className="truncate">
-            {labels?.get(value) ?? discoveryFilterOptionLabel(value)}
-          </span>
-          <X className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function discoveryFilterOptionLabel(value: string) {
   return value
     .replace(/[_-]+/g, " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+/**
+ * Tag choices as list options, plus any chosen key the options lack, so a
+ * saved pick can still be cleared.
+ */
+function tagListOptions(
+  options: DiscoveryHomeFilterOptions["genres"],
+  chosen: string[],
+) {
+  const known = new Set(options.map((option) => option.key));
+  return [
+    ...options.map((option) => ({
+      code: option.key,
+      name: option.name,
+      nativeName: option.name,
+    })),
+    ...[...new Set(chosen)]
+      .filter((key) => !known.has(key))
+      .map((key) => {
+        const name = discoveryFilterOptionLabel(key);
+        return { code: key, name, nativeName: name };
+      }),
+  ];
 }
 
 function DiscoveryFilterLabel({
@@ -1050,14 +1057,18 @@ function DiscoveryFilterLabel({
 function DiscoveryFilters({
   variant = "desktop",
   filterOptions,
+  filterOptionsInput,
+  filterState,
+  savedFilters,
   availableContentTypes,
   selectedContentTypes,
   selectedGenres,
+  excludedGenres,
   selectedThemes,
+  excludedThemes,
   selectedStudioSlugs,
   minimumYear,
   maximumYear,
-  minimumRating,
   hiddenItemCount,
   onToggleContentType,
   onGenresChange,
@@ -1065,7 +1076,7 @@ function DiscoveryFilters({
   onToggleStudioSlug,
   onMinimumYearChange,
   onMaximumYearChange,
-  onMinimumRatingChange,
+  onConditionsChange,
   onClear,
   onShowHidden,
   onCollapse,
@@ -1073,22 +1084,26 @@ function DiscoveryFilters({
 }: {
   variant?: "desktop" | "mobile";
   filterOptions: DiscoveryHomeFilterOptions;
+  filterOptionsInput: DiscoveryHomeFilterOptionsInput;
+  filterState: DiscoveryFilterState;
+  savedFilters: CatalogSavedFiltersBinding;
   availableContentTypes: DiscoveryContentType[];
   selectedContentTypes: DiscoveryContentType[];
   selectedGenres: string[];
+  excludedGenres: string[];
   selectedThemes: string[];
+  excludedThemes: string[];
   selectedStudioSlugs: string[];
   minimumYear: number;
   maximumYear: number;
-  minimumRating: number;
   hiddenItemCount: number;
   onToggleContentType: (contentType: DiscoveryContentType) => void;
-  onGenresChange: (genres: string[]) => void;
-  onThemesChange: (themes: string[]) => void;
+  onGenresChange: (include: string[], exclude: string[]) => void;
+  onThemesChange: (include: string[], exclude: string[]) => void;
   onToggleStudioSlug: (studioSlug: string) => void;
   onMinimumYearChange: (year: number) => void;
   onMaximumYearChange: (year: number) => void;
-  onMinimumRatingChange: (rating: number) => void;
+  onConditionsChange: (updates: Partial<DiscoveryConditionState>) => void;
   onClear: () => void;
   onShowHidden: () => void;
   onCollapse?: () => void;
@@ -1108,12 +1123,6 @@ function DiscoveryFilters({
           : t("discovery.type.anime"),
   }));
   const { genres, themes, studioSlugs: studioSlugOptions } = filterOptions;
-  const genreLabels = new Map(
-    genres.map((option) => [option.key, option.name]),
-  );
-  const themeLabels = new Map(
-    themes.map((option) => [option.key, option.name]),
-  );
   const minimumYearBound = DEFAULT_MINIMUM_YEAR;
   const maximumYearBound = defaultMaximumDiscoveryYear();
   const yearSpan = Math.max(1, maximumYearBound - minimumYearBound);
@@ -1121,7 +1130,6 @@ function DiscoveryFilters({
     ((minimumYear - minimumYearBound) / yearSpan) * 100;
   const maximumYearPercent =
     ((maximumYear - minimumYearBound) / yearSpan) * 100;
-  const ratingPercent = (Math.min(Math.max(minimumRating, 0), 10) / 10) * 100;
 
   return (
     <aside
@@ -1172,6 +1180,7 @@ function DiscoveryFilters({
           ) : null}
         </div>
       </div>
+      <CatalogSavedFiltersBar binding={savedFilters} />
       <DiscoveryFilterLabel
         icon={<Disc3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       >
@@ -1204,52 +1213,25 @@ function DiscoveryFilters({
           </button>
         ))}
       </div>
-      <DiscoveryFilterLabel
+      <IncludeExcludeField
         icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.genres")}
-      </DiscoveryFilterLabel>
-      <div className="mb-5">
-        <DiscoveryFilterMultiSelect
-          options={genres}
-          selectedValues={selectedGenres}
-          placeholder={t("discovery.selectGenres")}
-          ariaLabel={t("discovery.genres")}
-          onSelectedValuesChange={onGenresChange}
-        />
-        <DiscoveryFilterChips
-          values={selectedGenres}
-          labels={genreLabels}
-          onRemove={(genre) =>
-            onGenresChange(
-              selectedGenres.filter((selectedGenre) => selectedGenre !== genre),
-            )
-          }
-        />
-      </div>
-      <DiscoveryFilterLabel
+        label={t("discovery.genres")}
+        options={tagListOptions(genres, [...selectedGenres, ...excludedGenres])}
+        include={selectedGenres}
+        exclude={excludedGenres}
+        onChange={onGenresChange}
+        placeholder={t("discovery.selectGenres")}
+      />
+      <IncludeExcludeField
         icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.tags")}
-      </DiscoveryFilterLabel>
-      <div className="mb-5">
-        <DiscoveryFilterMultiSelect
-          options={themes}
-          selectedValues={selectedThemes}
-          placeholder={t("discovery.selectTags")}
-          ariaLabel={t("discovery.tags")}
-          onSelectedValuesChange={onThemesChange}
-        />
-        <DiscoveryFilterChips
-          values={selectedThemes}
-          labels={themeLabels}
-          onRemove={(tag) =>
-            onThemesChange(
-              selectedThemes.filter((selectedTheme) => selectedTheme !== tag),
-            )
-          }
-        />
-      </div>
+        label={t("discovery.tags")}
+        options={tagListOptions(themes, [...selectedThemes, ...excludedThemes])}
+        include={selectedThemes}
+        exclude={excludedThemes}
+        onChange={onThemesChange}
+        placeholder={t("discovery.selectTags")}
+      />
+      <div className="mb-5" />
       {studioSlugOptions.length > 0 ? (
         <>
           <DiscoveryFilterLabel
@@ -1340,37 +1322,11 @@ function DiscoveryFilters({
           )}
         />
       </div>
-      <div className="mb-2.5 flex items-center justify-between">
-        <DiscoveryFilterLabel
-          icon={<Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("discovery.minimumRating")}
-        </DiscoveryFilterLabel>
-        <span className="text-[11.5px] font-bold text-[var(--scry-accent-ring)]">
-          {minimumRating.toFixed(1)}+
-        </span>
-      </div>
-      <div className="relative h-5">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-        <div
-          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-          style={{ width: `${ratingPercent}%` }}
-        />
-        <input
-          type="range"
-          min={0}
-          max={10}
-          step={0.5}
-          value={minimumRating}
-          onChange={(event) =>
-            onMinimumRatingChange(Number(event.target.value))
-          }
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2",
-            FILTER_RANGE_CLASS_NAME,
-          )}
-        />
-      </div>
+      <DiscoveryConditionSections
+        state={filterState}
+        optionsInput={filterOptionsInput}
+        onChange={onConditionsChange}
+      />
       {hiddenItemCount > 0 ? (
         <div className="mt-6 border-t border-[var(--scry-border3)] pt-4">
           <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -1530,8 +1486,12 @@ export function DiscoveryView({
   error,
   manageableFacets,
   requestableFacets,
+  facetsLoaded,
+  facetsFailed,
   filterOptions,
+  filterOptionsInput,
   onFiltersChange,
+  onFiltersSettled,
   onRefresh,
   onAction,
 }: DiscoveryViewProps) {
@@ -1577,13 +1537,15 @@ export function DiscoveryView({
     });
   }, [discoverableFacetSet, discoverableFacets]);
   const [selectedGenres, setSelectedGenres] = React.useState<string[]>([]);
+  const [excludedGenres, setExcludedGenres] = React.useState<string[]>([]);
   const [selectedThemes, setSelectedThemes] = React.useState<string[]>([]);
+  const [excludedThemes, setExcludedThemes] = React.useState<string[]>([]);
   const [minimumYear, setMinimumYear] = React.useState(DEFAULT_MINIMUM_YEAR);
   const [maximumYear, setMaximumYear] = React.useState(
     defaultMaximumDiscoveryYear,
   );
-  const [minimumRating, setMinimumRating] = React.useState(
-    DEFAULT_MINIMUM_RATING,
+  const [conditions, setConditions] = React.useState<DiscoveryConditionState>(
+    emptyDiscoveryConditions,
   );
   const [selectedStudioSlugs, setSelectedStudioSlugs] = React.useState<
     string[]
@@ -1667,7 +1629,7 @@ export function DiscoveryView({
       ),
     [discoverableFacetSet, selectedContentTypes],
   );
-  const serverFilters = React.useMemo<DiscoveryHomeFilters>(() => {
+  const filterState = React.useMemo<DiscoveryFilterState>(() => {
     const allDiscoverableTypesSelected =
       effectiveSelectedContentTypes.length === discoverableFacets.length &&
       discoverableFacets.every((contentType) =>
@@ -1678,31 +1640,34 @@ export function DiscoveryView({
         ? []
         : effectiveSelectedContentTypes,
       genreTagKeys: selectedGenres,
+      excludeGenreTagKeys: excludedGenres,
       themeTagKeys: selectedThemes,
+      excludeThemeTagKeys: excludedThemes,
       studioSlugs: selectedStudioSlugs,
       minimumYear:
-        effectiveMinimumYear > yearBounds.minimum
-          ? effectiveMinimumYear
-          : undefined,
+        effectiveMinimumYear > yearBounds.minimum ? effectiveMinimumYear : null,
       maximumYear:
-        effectiveMaximumYear < yearBounds.maximum
-          ? effectiveMaximumYear
-          : undefined,
-      minimumRating:
-        minimumRating > DEFAULT_MINIMUM_RATING ? minimumRating : undefined,
+        effectiveMaximumYear < yearBounds.maximum ? effectiveMaximumYear : null,
+      ...conditions,
     };
   }, [
+    conditions,
     discoverableFacets,
     effectiveMaximumYear,
     effectiveMinimumYear,
     effectiveSelectedContentTypes,
-    minimumRating,
+    excludedGenres,
+    excludedThemes,
     selectedGenres,
     selectedStudioSlugs,
     selectedThemes,
     yearBounds.maximum,
     yearBounds.minimum,
   ]);
+  const serverFilters = React.useMemo<DiscoveryHomeFilters>(
+    () => discoveryHomeFiltersFromState(filterState, discoverableFacets),
+    [discoverableFacets, filterState],
+  );
   const serverFiltersRef = React.useRef(serverFilters);
   const serverFiltersSignature = discoveryHomeFiltersSignature(serverFilters);
   const serverFiltersSignatureRef = React.useRef(serverFiltersSignature);
@@ -1720,6 +1685,8 @@ export function DiscoveryView({
     onFiltersChange(serverFiltersRef.current);
   }, [
     effectiveSelectedContentTypes,
+    excludedGenres,
+    excludedThemes,
     onFiltersChange,
     selectedGenres,
     selectedStudioSlugs,
@@ -1740,12 +1707,7 @@ export function DiscoveryView({
       onFiltersChange(currentFilters);
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [
-    effectiveMaximumYear,
-    effectiveMinimumYear,
-    minimumRating,
-    onFiltersChange,
-  ]);
+  }, [conditions, effectiveMaximumYear, effectiveMinimumYear, onFiltersChange]);
   const sections = React.useMemo(() => rawSections, [rawSections]);
   const heroSections = React.useMemo(
     () =>
@@ -1836,11 +1798,13 @@ export function DiscoveryView({
     }
     setSelectedContentTypes(discoverableFacets);
     setSelectedGenres([]);
+    setExcludedGenres([]);
     setSelectedThemes([]);
+    setExcludedThemes([]);
     setSelectedStudioSlugs([]);
     setMinimumYear(Math.max(yearBounds.minimum, DEFAULT_MINIMUM_YEAR));
     setMaximumYear(yearBounds.maximum);
-    setMinimumRating(DEFAULT_MINIMUM_RATING);
+    setConditions(emptyDiscoveryConditions());
   }, [
     discoverableFacets,
     onFiltersChange,
@@ -1864,24 +1828,82 @@ export function DiscoveryView({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [filtersOpen]);
+  const replaceFilterState = React.useCallback(
+    (next: DiscoveryFilterState) => {
+      const chosen = discoverableFacets.filter((facet) =>
+        next.contentTypes.includes(facet),
+      );
+      setSelectedContentTypes(chosen.length > 0 ? chosen : discoverableFacets);
+      setSelectedGenres(next.genreTagKeys);
+      setExcludedGenres(next.excludeGenreTagKeys);
+      setSelectedThemes(next.themeTagKeys);
+      setExcludedThemes(next.excludeThemeTagKeys);
+      setSelectedStudioSlugs(next.studioSlugs);
+      setMinimumYear(next.minimumYear ?? yearBounds.minimum);
+      setMaximumYear(next.maximumYear ?? yearBounds.maximum);
+      setConditions({
+        ratings: next.ratings,
+        ratingsMatch: next.ratingsMatch,
+        ratingsIncludeUnrated: next.ratingsIncludeUnrated,
+        values: next.values,
+        texts: next.texts,
+        numbers: next.numbers,
+      });
+    },
+    [discoverableFacets, yearBounds.maximum, yearBounds.minimum],
+  );
+  const savedFilters = useDiscoverySavedFilters({
+    state: filterState,
+    replaceState: replaceFilterState,
+    discoverableFacets,
+    ready: facetsLoaded,
+    readyFailed: facetsFailed,
+  });
+  // The restore and `settled` land in one render, so the filters it restored
+  // are published at once rather than after the conditions' debounce, and
+  // the first load asks for them alone.
+  const filtersSettled = savedFilters.settled;
+  React.useEffect(() => {
+    if (!filtersSettled) return;
+    const currentSignature = serverFiltersSignatureRef.current;
+    const changed =
+      lastPublishedFiltersSignatureRef.current !== currentSignature;
+    lastPublishedFiltersSignatureRef.current = currentSignature;
+    onFiltersSettled(changed ? serverFiltersRef.current : null);
+  }, [filtersSettled, onFiltersSettled]);
+  const changeConditions = React.useCallback(
+    (updates: Partial<DiscoveryConditionState>) =>
+      setConditions((current) => ({ ...current, ...updates })),
+    [],
+  );
   const filterProps = {
     filterOptions,
+    filterOptionsInput,
+    filterState,
+    savedFilters,
     availableContentTypes: discoverableFacets,
     selectedContentTypes: effectiveSelectedContentTypes,
     selectedGenres,
+    excludedGenres,
     selectedThemes,
+    excludedThemes,
     selectedStudioSlugs,
     minimumYear: effectiveMinimumYear,
     maximumYear: effectiveMaximumYear,
-    minimumRating,
     hiddenItemCount,
     onToggleContentType: toggleContentType,
-    onGenresChange: setSelectedGenres,
-    onThemesChange: setSelectedThemes,
+    onGenresChange: (include: string[], exclude: string[]) => {
+      setSelectedGenres(include);
+      setExcludedGenres(exclude);
+    },
+    onThemesChange: (include: string[], exclude: string[]) => {
+      setSelectedThemes(include);
+      setExcludedThemes(exclude);
+    },
     onToggleStudioSlug: toggleStudioSlug,
     onMinimumYearChange: setMinimumYear,
     onMaximumYearChange: setMaximumYear,
-    onMinimumRatingChange: setMinimumRating,
+    onConditionsChange: changeConditions,
     onClear: clearFilters,
     onShowHidden: resetHidden,
   };

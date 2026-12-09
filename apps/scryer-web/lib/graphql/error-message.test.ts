@@ -56,6 +56,17 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     const translated = userFacingGraphQlErrorMessage(
@@ -600,6 +611,17 @@ test("media review conditions translate in every supported language without pars
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     for (const reason of reasons) {
@@ -649,4 +671,32 @@ test("a missing per-run maximum names the delete actions that need it", () => {
       "Set titles per run: this rule can delete.",
     );
   }
+});
+
+test("a proxy an SSH transcode host uses names the host from the facts", () => {
+  const error = {
+    graphQLErrors: [
+      {
+        message:
+          "validation: proxy config is how 2 SSH transcode host(s) are reached",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS",
+          hostName: "Render box",
+          hostCount: "2",
+        },
+      },
+    ],
+  };
+  assert.equal(
+    userFacingGraphQlErrorMessage(error, "Failed"),
+    "The SSH transcode host Render box is reached through this proxy. Pick another proxy for it, or remove it, first.",
+  );
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      coded("INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS"),
+      "Failed",
+    ),
+    "Enabled SSH transcode hosts are reached through this proxy.",
+  );
 });

@@ -15,6 +15,7 @@ use scryer_domain::{
     AppPermission, ExternalId, Id, MediaFacet, RequestRuleRevision, RequestRuleSet, User,
 };
 use scryer_rules::diagnostic_codes::{
+    RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS, RULE_ADDED_QUALITY_PROFILE_UNKNOWN,
     RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_SEASONS_UNSUPPORTED, RULE_MONITOR_UNSUPPORTED,
     RULE_QUALITY_PROFILE_AMBIGUOUS, RULE_QUALITY_PROFILE_UNKNOWN,
 };
@@ -880,19 +881,17 @@ impl AppUseCase {
             evaluated_at,
             vote: record.map(|record| record.decision.vote),
             held: record.is_some_and(|record| record.decision.held),
-            reasons: record
-                .map(|record| {
-                    record
-                        .decision
-                        .reason_codes
-                        .iter()
-                        .map(|code| RequestDecisionReason {
-                            code: code.clone(),
-                            rule_name: record.rule_set_name.clone(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            reasons: record.map_or_default(|record| {
+                record
+                    .decision
+                    .reason_codes
+                    .iter()
+                    .map(|code| RequestDecisionReason {
+                        code: code.clone(),
+                        rule_name: record.rule_set_name.clone(),
+                    })
+                    .collect()
+            }),
             tags: Vec::new(),
             undefined_tags: Vec::new(),
             shaping: RequestShaping::default(),
@@ -1075,6 +1074,57 @@ impl AppUseCase {
                         head,
                         literal,
                         format!("'{}' is not an audio language Scryer knows", literal.value),
+                    ));
+                }
+            }
+        }
+
+        let switched_off = scan.literals(RequestActionHead::DisableQualityProfiles);
+        if !switched_off.is_empty() {
+            // The quality profiles the libraries in the rule's scope add,
+            // from one read of every library's added profiles.
+            let added: Vec<scryer_domain::LibraryProfileSlot> = self
+                .services
+                .library
+                .quality_profile_slots
+                .list_all_library_profile_slots()
+                .await?
+                .into_iter()
+                .filter(|slot| library_ids.is_empty() || library_ids.contains(&slot.library_id))
+                .collect();
+            let settings = self.load_quality_profile_settings().await?;
+            for literal in switched_off {
+                let profile_ids: std::collections::HashSet<&str> =
+                    quality_profiles_named(&settings.profiles, &literal.value)
+                        .map(|profile| profile.id.as_str())
+                        .collect();
+                let mut per_library: std::collections::HashMap<&str, usize> =
+                    std::collections::HashMap::new();
+                for slot in added
+                    .iter()
+                    .filter(|slot| profile_ids.contains(slot.quality_profile_id.as_str()))
+                {
+                    *per_library.entry(slot.library_id.as_str()).or_default() += 1;
+                }
+                if per_library.is_empty() {
+                    diagnostics.push(literal_diagnostic(
+                        RULE_ADDED_QUALITY_PROFILE_UNKNOWN,
+                        RequestActionHead::DisableQualityProfiles,
+                        literal,
+                        format!(
+                            "no library this rule applies to adds a quality profile called '{}'; only an added quality profile can be switched off",
+                            literal.value
+                        ),
+                    ));
+                } else if per_library.values().any(|count| *count > 1) {
+                    diagnostics.push(literal_diagnostic(
+                        RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS,
+                        RequestActionHead::DisableQualityProfiles,
+                        literal,
+                        format!(
+                            "a library this rule applies to adds more than one quality profile called '{}'; rename one so the rule names a single profile",
+                            literal.value
+                        ),
                     ));
                 }
             }

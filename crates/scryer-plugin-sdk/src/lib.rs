@@ -47,7 +47,7 @@ pub use notification::{
     PluginNotificationTargetResult, coalesce_media_updates, rich_embed_from_request,
     to_script_environment, to_webhook_json,
 };
-pub const SDK_VERSION: &str = "3.20.0";
+pub const SDK_VERSION: &str = "3.22.0";
 
 pub fn current_sdk_constraint() -> String {
     legacy_sdk_constraint(SDK_VERSION)
@@ -2947,6 +2947,18 @@ pub struct PluginNotificationTitle {
     pub original_language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original_country: Option<String>,
+    /// Title metadata used by media-server plugins to enrich an item. All are
+    /// optional so older hosts (and snapshot-only events) stay compatible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_minutes: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studio: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_status: Option<String>,
     #[serde(
         default,
         skip_serializing_if = "PluginNotificationExternalIds::is_empty"
@@ -3269,6 +3281,11 @@ pub struct PluginNotificationRequest {
     pub media_request: Option<PluginNotificationMediaRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_move: Option<PluginNotificationTitleMove>,
+    /// Name of the added quality profile a grab, import, upgrade or file
+    /// deletion belongs to. Absent for the title's main quality profile and
+    /// for every other event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality_profile_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -4070,6 +4087,16 @@ mod tests {
         let err = validate_sdk_contract("legacy-plugin", "1.5.0", ">=1.5.0, <1.6.0", SDK_VERSION)
             .expect_err("legacy minor-line plugin should not load across SDK 3 boundary");
         assert!(err.contains(&format!("host sdk_version {SDK_VERSION}")));
+    }
+
+    #[test]
+    fn a_plugin_built_against_the_previous_minor_still_loads() {
+        let host = Version::parse(SDK_VERSION).expect("SDK_VERSION should be valid semver");
+        let previous = format!("{}.{}.0", host.major, host.minor - 1);
+        let constraint = legacy_sdk_constraint(&previous);
+        assert!(
+            validate_sdk_contract("builtin-plugin", &previous, &constraint, SDK_VERSION).is_ok()
+        );
     }
 
     #[test]
@@ -5104,6 +5131,31 @@ mod tests {
     }
 
     #[test]
+    fn notification_quality_profile_name_round_trips_and_stays_optional() {
+        let main = sample_notification_request();
+        let json = serde_json::to_value(&main).unwrap();
+        assert!(json.get("quality_profile_name").is_none(), "{json}");
+        let parsed: PluginNotificationRequest = serde_json::from_value(json).unwrap();
+        assert!(parsed.quality_profile_name.is_none());
+
+        let added = PluginNotificationRequest {
+            quality_profile_name: Some("Ultra HD".to_string()),
+            ..sample_notification_request()
+        };
+        let json = serde_json::to_value(&added).unwrap();
+        assert_eq!(json["quality_profile_name"], "Ultra HD");
+        let parsed: PluginNotificationRequest = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.quality_profile_name.as_deref(), Some("Ultra HD"));
+        assert_eq!(
+            to_script_environment(&added)
+                .get("SCRYER_QUALITY_PROFILE_NAME")
+                .map(String::as_str),
+            Some("Ultra HD")
+        );
+        assert!(!to_script_environment(&main).contains_key("SCRYER_QUALITY_PROFILE_NAME"));
+    }
+
+    #[test]
     fn search_request_without_rss_catch_up_keeps_its_wire_shape() {
         let request = PluginSearchRequest {
             categories: vec!["5000".into()],
@@ -5962,6 +6014,11 @@ mod tests {
                 aliases: vec!["Example Alias".to_string()],
                 original_language: Some("ja".to_string()),
                 original_country: Some("JP".to_string()),
+                release_date: Some("2024-04-01".to_string()),
+                runtime_minutes: Some(24),
+                studio: Some("Studio".to_string()),
+                network: Some("Network".to_string()),
+                content_status: Some("Continuing".to_string()),
                 external_ids: PluginNotificationExternalIds {
                     tvdb_id: Some("tvdb-1".to_string()),
                     by_source: BTreeMap::from([("tvdb".to_string(), vec!["tvdb-1".to_string()])]),
@@ -6022,6 +6079,7 @@ mod tests {
             manual_interaction: None,
             media_request: None,
             title_move: None,
+            quality_profile_name: None,
         }
     }
 

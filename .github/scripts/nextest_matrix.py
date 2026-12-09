@@ -52,6 +52,76 @@ def test_only_features(packages):
     applies another crate's dev-dependency features to a downstream build, so
     a lane that cannot address it still builds what its own tests use.
     """
+    enabled_by = features_enabled_by(packages)
+    return {
+        name: {
+            feature for feature in package["features"]
+            if enabled_by.get((name, feature)) == {"dev"}
+        }
+        for name, package in packages.items()
+    }
+
+
+def default_features(packages):
+    """Default features each workspace package keeps in every downstream build.
+
+    When every normal and build edge to a crate keeps its default features,
+    Cargo turns `default`, and every feature it lists, on in each build that
+    contains the crate at all, so a lane that cannot address them still
+    builds them.
+    """
+    keeps_default = {}
+    for package in packages.values():
+        for dep in package.get("dependencies", []):
+            if dep["name"] not in packages or not dep.get("path") or dep.get("kind") == "dev":
+                continue
+            keeps_default[dep["name"]] = (
+                keeps_default.get(dep["name"], True) and dep.get("uses_default_features", True)
+            )
+    result = {}
+    for name, package in packages.items():
+        if not keeps_default.get(name):
+            result[name] = set()
+            continue
+        on, pending = set(), ["default"]
+        while pending:
+            feature = pending.pop()
+            if feature in on or feature not in package["features"]:
+                continue
+            on.add(feature)
+            pending.extend(
+                value for value in package["features"][feature]
+                if "/" not in value and not value.startswith("dep:")
+            )
+        result[name] = on
+    return result
+
+
+def own_target_features(packages):
+    """Features that only gate a package's own targets.
+
+    A feature no other workspace crate turns on, by an edge or a forward, and
+    that a target of the same package names in `required-features`, exists to
+    build that target. No downstream crate can build against what it adds, and
+    the package's own lane builds it with `--all-features`.
+    """
+    enabled_by = features_enabled_by(packages)
+    result = {}
+    for name, package in packages.items():
+        required = {
+            feature for target in package.get("targets", [])
+            for feature in target.get("required-features") or []
+        }
+        result[name] = {
+            feature for feature in package["features"]
+            if feature in required and (name, feature) not in enabled_by
+            and not any(feature in values for values in package["features"].values())
+        }
+    return result
+
+
+def features_enabled_by(packages):
+    """Map each `(package, feature)` to the edge kinds that turn it on."""
     enabled_by = {}
     for package in packages.values():
         for dep in package.get("dependencies", []):
@@ -73,13 +143,7 @@ def test_only_features(packages):
                     dep_name,
                 )
                 enabled_by.setdefault((target, feature), set()).add("normal")
-    return {
-        name: {
-            feature for feature in package["features"]
-            if enabled_by.get((name, feature)) == {"dev"}
-        }
-        for name, package in packages.items()
-    }
+    return enabled_by
 
 
 def feature_args(document, lane):
@@ -96,7 +160,10 @@ def feature_args(document, lane):
     # Fail closed if a future graph change hides a feature-bearing workspace
     # dependency behind another crate without a directly addressable selector.
     direct = {package["name"] for package in dependencies.values()}
-    test_only = test_only_features(packages)
+    test_only, defaults, own_target = (
+        test_only_features(packages), default_features(packages), own_target_features(packages)
+    )
+    preserved = {name: test_only[name] | defaults[name] | own_target[name] for name in packages}
     pending = list(direct)
     visited = set()
     while pending:
@@ -106,7 +173,7 @@ def feature_args(document, lane):
         visited.add(name)
         package = packages[name]
         if name not in direct and any(
-            (feature != "default" or values) and feature not in test_only[name]
+            (feature != "default" or values) and feature not in preserved[name]
             for feature, values in package["features"].items()
         ):
             raise ValueError(f"Cannot preserve transitive features of {name} in {lane['package']}")

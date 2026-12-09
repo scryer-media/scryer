@@ -281,6 +281,7 @@ impl AppUseCase {
                 operation_id,
                 1,
                 super::super::operations::LocationJobRunActor::Resumed(None),
+                false,
             )
             .await?;
         self.point_location_operation_at_job_run(operation_id, &job)

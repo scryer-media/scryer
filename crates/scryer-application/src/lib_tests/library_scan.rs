@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[cfg(windows)]
 fn current_media_source_signature_scheme() -> &'static str {
@@ -238,20 +239,18 @@ impl MetadataGateway for NestedDiscoveryGateway {
                     query.tvdb_id.as_deref() == Some(id.to_string().as_str())
                         || query.query.eq_ignore_ascii_case(name)
                 });
-                let items = result
-                    .map(|(id, name)| {
-                        vec![MetadataSearchItem {
-                            tvdb_id: id.to_string(),
-                            name: (*name).into(),
-                            year: Some(2024),
-                            auto_match_safe: true,
-                            auto_match_signals: vec!["identity".into()],
-                            smg_id: None,
-                            primary_source: None,
-                            external_ids: vec![],
-                        }]
-                    })
-                    .unwrap_or_default();
+                let items = result.map_or_default(|(id, name)| {
+                    vec![MetadataSearchItem {
+                        tvdb_id: id.to_string(),
+                        name: (*name).into(),
+                        year: Some(2024),
+                        auto_match_safe: true,
+                        auto_match_signals: vec!["identity".into()],
+                        smg_id: None,
+                        primary_source: None,
+                        external_ids: vec![],
+                    }]
+                });
                 (query, items)
             })
             .collect())
@@ -978,18 +977,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
     async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
         self.analyze_calls.fetch_add(1, Ordering::SeqCst);
         let active = self.active_calls.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut observed = self.max_active_calls.load(Ordering::SeqCst);
-        while active > observed {
-            match self.max_active_calls.compare_exchange(
-                observed,
-                active,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => break,
-                Err(current) => observed = current,
-            }
-        }
+        self.max_active_calls.fetch_max(active, Ordering::SeqCst);
         self.analyze_started.notify_waiters();
         loop {
             let notified = self.release_analysis.notified();
@@ -2032,6 +2020,72 @@ async fn movie_title_scan_multiple_files_picks_initial_primary_and_marks_rest_ad
     );
 }
 
+/// A transcode kept beside its original (`<name>.enc.mkv`) is a media file
+/// like any other: a scan records each file once, and a second scan adds no
+/// row and leaves none behind.
+#[tokio::test]
+async fn movie_title_scan_records_a_kept_transcode_once_beside_its_original() {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let title_dir = tempdir.path().join("Kept Encode (2026)");
+    std::fs::create_dir(&title_dir).expect("create movie folder");
+    let original = title_dir.join("Kept.Encode.2026.1080p.WEB-DL.mkv");
+    let transcode = title_dir.join("Kept.Encode.2026.1080p.WEB-DL.enc.mkv");
+    std::fs::write(&original, vec![0_u8; 512]).expect("write original");
+    std::fs::write(&transcode, vec![0_u8; 256]).expect("write transcode");
+
+    let (app, user, _) = bootstrap_movie_scan_app(
+        tempdir.path(),
+        build_test_library_files(&[original.as_path(), transcode.as_path()]),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let title =
+        create_movie_title_with_folder(&app, &user, "Kept Encode", title_dir.as_path()).await;
+
+    let list = || async {
+        let mut files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
+        files
+    };
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("first scan");
+    let first = list().await;
+    let mut paths: Vec<_> = first
+        .iter()
+        .map(|file| PathBuf::from(&file.file_path))
+        .collect();
+    paths.sort();
+    let mut expected = vec![original.clone(), transcode.clone()];
+    expected.sort();
+    assert_eq!(
+        paths, expected,
+        "both files recorded, the transcode as a media file"
+    );
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("second scan");
+    let second = list().await;
+    assert_eq!(
+        second
+            .iter()
+            .map(|file| (&file.id, &file.file_path))
+            .collect::<Vec<_>>(),
+        first
+            .iter()
+            .map(|file| (&file.id, &file.file_path))
+            .collect::<Vec<_>>(),
+        "no duplicate and no orphan"
+    );
+}
+
 #[tokio::test]
 async fn movie_title_scan_backfills_stale_mtime_signature_then_skips_current_signature() {
     let tempdir = tempfile::tempdir().expect("tempdir");
@@ -2203,6 +2257,206 @@ async fn movie_title_scan_backfills_missing_source_signature_without_media_info(
             .is_some_and(|value| !value.trim().is_empty()),
         "backfilled signature value should be stored"
     );
+}
+
+/// An analyzer that reports the same analysis for every file.
+struct FixedMediaAnalyzer(MediaFileAnalysis);
+
+#[async_trait]
+impl MediaAnalyzer for FixedMediaAnalyzer {
+    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        Ok(MediaAnalysisOutcome::Valid(Box::new(self.0.clone())))
+    }
+}
+
+/// Rescans one seeded movie file whose size on disk differs from its row,
+/// with the analyzer reporting `rescanned`, and returns the row afterwards.
+async fn rescan_resized_movie_file(
+    name: &str,
+    seeded_size_bytes: i64,
+    seeded: MediaFileAnalysis,
+    rescanned: MediaFileAnalysis,
+) -> TitleMediaFile {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let title_dir = tempdir.path().join(format!("{name} (2026)"));
+    std::fs::create_dir(&title_dir).expect("create movie folder");
+    let movie_path = title_dir.join(format!("{name}.2026.1080p.BluRay.mkv"));
+    std::fs::write(&movie_path, b"smaller media bytes").expect("write movie file");
+
+    let (base_app, user, _) = bootstrap_movie_scan_app(
+        tempdir.path(),
+        Vec::new(),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let app = base_app.with_test_overrides(|builder| {
+        builder.with_media_analyzer(Arc::new(FixedMediaAnalyzer(rescanned)))
+    });
+    let title = create_movie_title_with_folder(&app, &user, name, title_dir.as_path()).await;
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: movie_path.to_string_lossy().to_string(),
+            size_bytes: seeded_size_bytes,
+            role: MediaFileRole::Primary,
+            source_signature_scheme: Some(current_media_source_signature_scheme().to_string()),
+            source_signature_value: Some("before-encode".to_string()),
+            quality_label: Some("1080p".to_string()),
+            release_group: Some("SYNTH".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed media file");
+    app.services
+        .library
+        .media_files
+        .update_media_file_analysis(&file_id, seeded)
+        .await
+        .expect("mark seeded file analyzed");
+
+    app.scan_title_library_with_discovered_files(
+        &user,
+        title,
+        vec![build_test_library_file(
+            movie_path.to_string_lossy().as_ref(),
+        )],
+    )
+    .await
+    .expect("rescan resized file");
+    app.services
+        .library
+        .media_files
+        .get_media_file_by_id(&file_id)
+        .await
+        .expect("read rescanned file")
+        .expect("rescanned file exists")
+}
+
+#[tokio::test]
+async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
+    let with_codec = |codec, duration| MediaFileAnalysis {
+        video_codec: Some(codec),
+        duration_seconds: Some(duration),
+        ..test_valid_media_analysis()
+    };
+
+    let encoded = rescan_resized_movie_file(
+        "Encoded In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 5_401),
+    )
+    .await;
+    assert_eq!(encoded.size_bytes, 19);
+    assert_eq!(
+        encoded.video_codec,
+        Some(VideoCodec::H265),
+        "the new analysis is published"
+    );
+    let source = encoded
+        .source
+        .as_deref()
+        .expect("the old row is the source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::ExternalEncode);
+    assert_eq!(source.size_bytes, 4_000);
+    assert_eq!(source.release_group.as_deref(), Some("SYNTH"));
+    assert_eq!(
+        source
+            .analysis
+            .as_ref()
+            .and_then(|analysis| analysis.video_codec),
+        Some(VideoCodec::H264)
+    );
+
+    // A different cut of the film is a replacement, not an encode.
+    let replaced = rescan_resized_movie_file(
+        "Replaced In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 7_200),
+    )
+    .await;
+    assert!(replaced.source.is_none());
+
+    // Same codec at a new size is a replacement too.
+    let same_codec = rescan_resized_movie_file(
+        "Same Codec In Place",
+        4_000,
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H264, 5_400),
+    )
+    .await;
+    assert!(same_codec.source.is_none());
+}
+
+#[tokio::test]
+async fn a_better_replacement_in_place_is_judged_as_itself() {
+    let picture = |codec, width, height, bitrate| MediaFileAnalysis {
+        video_codec: Some(codec),
+        video_width: Some(width),
+        video_height: Some(height),
+        video_bitrate_kbps: bitrate,
+        duration_seconds: Some(5_400),
+        ..test_valid_media_analysis()
+    };
+
+    // A smaller re-encode at a lower bitrate is an encode.
+    let smaller = rescan_resized_movie_file(
+        "Smaller Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(
+        smaller.source.as_deref().map(|source| source.size_bytes),
+        Some(4_000)
+    );
+
+    // A larger picture is a different release.
+    let sharper = rescan_resized_movie_file(
+        "Sharper Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 3840, 2160, Some(6_000)),
+    )
+    .await;
+    assert!(sharper.source.is_none());
+
+    // A higher video bitrate is a different release.
+    let richer = rescan_resized_movie_file(
+        "Richer Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(12_000)),
+    )
+    .await;
+    assert!(richer.source.is_none());
+
+    // With a bitrate unknown, a file that grew is a different release. The
+    // file on disk is 19 bytes, larger than the 10 the row held.
+    let grown = rescan_resized_movie_file(
+        "Grown Release",
+        10,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(grown.size_bytes, 19);
+    assert!(grown.source.is_none());
+
+    // With a bitrate unknown, a file that shrank is still an encode.
+    let shrunk = rescan_resized_movie_file(
+        "Shrunk Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, None),
+    )
+    .await;
+    assert!(shrunk.source.is_some());
 }
 
 /// Asserts the movie still has no Primary file: the missing search keys on a
@@ -2465,6 +2719,7 @@ async fn movie_wanted_status_after_scanning(names: &[&str]) -> AcquisitionScopeS
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })
@@ -3454,6 +3709,7 @@ async fn track_series_movie_episode_wanted_row(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })
@@ -8214,8 +8470,8 @@ async fn cancel_library_scan_rejects_additive_sessions() {
         .cancel_library_scan(&user, session_id)
         .await
         .expect_err("additive scan should not be cancelable");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans"),
         "unexpected cancel error: {error:?}"
     );
 
@@ -9296,11 +9552,11 @@ async fn recover_reserved_admin_access_creates_recovery_admin() {
         app.validate_password("new recovery password", password_hash)
             .expect("validate recovery admin password")
     );
-    assert!(matches!(
+    assert_matches!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
             .await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     app.set_recovery_admin_login_enabled(true);
     assert_eq!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
@@ -9494,8 +9750,8 @@ async fn update_default_library_rejects_empty_roots_without_persisting_them() {
         .update_library(&user, &movie_library_id, None, Some(Vec::new()), None)
         .await
         .expect_err("empty default roots should be rejected");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder"),
         "unexpected error: {error:?}"
     );
 
@@ -9860,8 +10116,7 @@ fn pending_import_title_request(
         monitored: true,
         tags: vec!["should-be-cleared".to_string()],
         external_ids: tvdb_id
-            .map(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())])
-            .unwrap_or_default(),
+            .map_or_default(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())]),
         root_folder_id: Some("should-be-cleared".to_string()),
         min_availability: Some("should-be-cleared".to_string()),
         poster_url: None,
@@ -10198,10 +10453,10 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
         "released"
     );
     assert!(result.library_scan.is_none());
-    assert!(matches!(
+    assert_matches!(
         result.metadata_hydration_state,
         AddTitleHydrationState::Pending
-    ));
+    );
     assert!(unmatched_items.items().await.is_empty());
 }
 
@@ -13054,7 +13309,7 @@ async fn a_file_bound_by_hand_without_an_original_path_keeps_its_episodes_throug
         )
         .await
         .expect("bind by hand");
-    assert!(matches!(bind, crate::EpisodeLinkReplacement::Replaced));
+    assert_matches!(bind, crate::EpisodeLinkReplacement::Replaced);
     let row = fixture.tracked_row().await;
     assert!(row.original_file_path.is_none());
     assert!(row.series_movie_link_ids.is_empty());
@@ -13651,13 +13906,11 @@ async fn movie_library_scan_roles_after_primary_leaves(
     } else {
         title_dir.join("Lantern.Vale.2026.720p.WEB-DL.mkv")
     };
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
+        path
+    });
 
     let (app, user, _) = bootstrap_movie_scan_app(
         tempdir.path(),
@@ -13775,15 +14028,13 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
     let title_dir = tempdir.path().join("Lantern Vale (2026)");
     std::fs::create_dir(&title_dir).expect("create series folder");
     let primary_path = title_dir.join("Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv");
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!(
-                "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
-            ));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!(
+            "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
+        ));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
+        path
+    });
     let other_episode_path = title_dir.join("Lantern Vale - 1x02 - Second WEBDL-1080p.mkv");
     std::fs::write(&other_episode_path, b"second episode").expect("write other episode");
 
@@ -15052,5 +15303,194 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
     assert_eq!(
         second, first,
         "an unchanged refused boundary must not be rewritten"
+    );
+}
+
+/// An encode keeps the standing of the file it was made from: the bar a
+/// candidate must beat, its tier and its revision are the source's, while a
+/// file without a source is judged by its own facts as before.
+#[tokio::test]
+async fn an_encode_is_ranked_by_the_file_it_was_made_from() {
+    let harness = bootstrap_media_request_app();
+    let title = make_due_hydration_title("encode-movie", MediaFacet::Movie, 9502);
+    harness.titles.store.lock().await.push(title.clone());
+    let profile = test_quality_profile("4k");
+    let context = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &profile)
+        .await;
+    let basis = crate::quality_profile::CoverageSizeBasis::default();
+
+    let file_named = |release: &str, size_bytes: i64, width: i32, height: i32| {
+        let parsed = crate::release_parser::parse_release_metadata(release);
+        TitleMediaFile {
+            id: "encode-movie-file".into(),
+            title_id: title.id.clone(),
+            file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
+            size_bytes,
+            role: crate::MediaFileRole::Primary,
+            scan_status: "scanned".into(),
+            created_at: "2026-01-01T00:00:00Z".into(),
+            scene_name: Some(release.to_string()),
+            quality_label: parsed.quality.clone(),
+            resolution: parsed.quality.clone(),
+            release_group: parsed.release_group.clone(),
+            video_codec: parsed.video_codec,
+            video_width: Some(width),
+            video_height: Some(height),
+            duration_seconds: Some(7_200),
+            ..Default::default()
+        }
+    };
+    let source = file_named(
+        "Quill.Harbor.2024.2160p.BluRay.REMUX.H.265-SOURCE",
+        60_000_000_000,
+        3840,
+        2160,
+    );
+    let bare_encode = file_named(
+        "Quill.Harbor.2024.720p.WEB-DL.AV1-ENCODE",
+        2_000_000_000,
+        1280,
+        720,
+    );
+    let encode = TitleMediaFile {
+        source: Some(Box::new(crate::MediaFileSourceFacts::of(
+            &source,
+            crate::MediaFileSourceKind::ExternalEncode,
+        ))),
+        ..bare_encode.clone()
+    };
+
+    let source_bar = harness.app.incumbent_bar(&source, &context, basis);
+    let encode_bar = harness.app.incumbent_bar(&encode, &context, basis);
+    let bare_bar = harness.app.incumbent_bar(&bare_encode, &context, basis);
+    assert_eq!(encode_bar.score, source_bar.score);
+    assert_eq!(encode_bar.tier_index, source_bar.tier_index);
+    assert_eq!(encode_bar.revision, source_bar.revision);
+    assert_ne!(
+        (bare_bar.score, bare_bar.tier_index),
+        (source_bar.score, source_bar.tier_index),
+        "without its source the encode is judged by what it is now"
+    );
+    assert_eq!(
+        crate::canonical_scoring::score_media_file(&encode, &context.view(basis, false)).total,
+        crate::canonical_scoring::score_media_file(&source, &context.view(basis, false)).total,
+    );
+}
+
+/// A scan ranks an added quality profile's files under that profile and its
+/// key, so a rule reading `input.profile.main` scores a file exactly as the
+/// import that landed it did; main's files score as they always have.
+#[tokio::test]
+async fn a_scan_ranks_an_added_profiles_files_as_their_import_judged_them() {
+    use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+    use crate::ports::QualityProfileSlotRepository;
+
+    let mut harness = bootstrap_media_request_app();
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    harness.app = harness
+        .app
+        .with_test_overrides(|builder| builder.with_quality_profile_slot_store(slots.clone()));
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let added =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000b1").expect("generated form");
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "4k".to_string(),
+            position: 1,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("the library adds the 4K profile");
+    let title = make_due_hydration_title("scan-movie", MediaFacet::Movie, 9501);
+    harness.titles.store.lock().await.push(title.clone());
+    slots.place_title(&title.id, &library_id);
+    *harness
+        .app
+        .services
+        .customization
+        .user_rules
+        .write()
+        .unwrap() = scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+        id: "added_bonus".to_string(),
+        name: "added_bonus".to_string(),
+        rego_source: scryer_rules::rewrite_package_declaration(
+            "import rego.v1\nscore_entry[\"added\"] := 250 if { not input.profile.main }\n",
+            "added_bonus",
+        ),
+        origin: scryer_rules::PolicyOrigin::User,
+        applied_facets: vec!["movie".to_string()],
+    }])
+    .expect("rule builds");
+
+    let release = "Quill.Harbor.2024.2160p.WEB-DL.H.265-MARKED";
+    let parsed = crate::release_parser::parse_release_metadata(release);
+    let file_under = |profile_slot: &scryer_domain::ProfileSlot| TitleMediaFile {
+        id: "scan-movie-file".into(),
+        title_id: title.id.clone(),
+        file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
+        size_bytes: 20_000_000_000,
+        role: crate::MediaFileRole::Primary,
+        scan_status: "imported".into(),
+        created_at: "2026-01-01T00:00:00Z".into(),
+        scene_name: Some(release.to_string()),
+        quality_label: parsed.quality.clone(),
+        resolution: parsed.quality.clone(),
+        release_group: parsed.release_group.clone(),
+        profile_slot: profile_slot.clone(),
+        ..Default::default()
+    };
+    let basis = crate::quality_profile::CoverageSizeBasis::default();
+
+    // Import judges an added profile's file under that profile and its key.
+    let added_profile = harness
+        .app
+        .resolve_quality_profile_for_title_in_slot(&title, Some("movie"), &added)
+        .await
+        .expect("the title has the 4K profile");
+    let imported = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &added_profile)
+        .await
+        .for_profile_slot(added.clone());
+    let scanned =
+        crate::library::workflow::movie_role_scoring_context(&harness.app, &title, &added).await;
+    let file = file_under(&added);
+    assert!(!scanned.view(basis, false).profile_main);
+    assert_eq!(scanned.profile().id, added_profile.id);
+    assert_eq!(
+        harness.app.incumbent_bar(&file, &scanned, basis).score,
+        harness.app.incumbent_bar(&file, &imported, basis).score,
+        "scan and import score the added profile's file alike"
+    );
+    let as_main = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &added_profile)
+        .await;
+    assert_eq!(
+        harness.app.incumbent_bar(&file, &scanned, basis).score,
+        harness.app.incumbent_bar(&file, &as_main, basis).score + 250,
+        "the rule's added-profile bonus applies"
+    );
+
+    // A main file is ranked as before: main's key, no bonus.
+    let main = scryer_domain::ProfileSlot::main();
+    let scanned_main =
+        crate::library::workflow::movie_role_scoring_context(&harness.app, &title, &main).await;
+    assert!(scanned_main.view(basis, false).profile_main);
+    let main_file = file_under(&main);
+    let unkeyed = harness
+        .app
+        .resolve_canonical_scoring_context(&title, scanned_main.profile())
+        .await;
+    assert_eq!(
+        harness
+            .app
+            .incumbent_bar(&main_file, &scanned_main, basis)
+            .score,
+        harness.app.incumbent_bar(&main_file, &unkeyed, basis).score
     );
 }

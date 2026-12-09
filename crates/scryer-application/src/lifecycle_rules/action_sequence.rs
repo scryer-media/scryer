@@ -19,7 +19,7 @@ pub const LIFECYCLE_ACTION_SEQUENCE_SCHEMA_VERSION: u32 = 2;
 
 /// Every step kind may appear once, so a sequence holds at most one step per
 /// kind.
-pub const LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS: usize = 11;
+pub const LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS: usize = 13;
 
 /// Whether a durable action job is complete when it is accepted or only when
 /// later reconciliation proves its postcondition.
@@ -45,6 +45,11 @@ pub enum LifecycleActionStepKind {
     FetchSubtitles,
     MoveToLibrary,
     MoveToRoot,
+    /// Queue a transcode of each file the subject holds and keep the source.
+    TranscodeKeep,
+    /// Queue a transcode of each file the subject holds; placement replaces
+    /// the source once the output is verified.
+    TranscodeReplace,
 }
 
 /// When a Search step runs: always, or only when the quality-profile step
@@ -69,6 +74,8 @@ impl LifecycleActionStepKind {
         Self::FetchSubtitles,
         Self::MoveToLibrary,
         Self::MoveToRoot,
+        Self::TranscodeKeep,
+        Self::TranscodeReplace,
     ];
 
     pub const fn as_wire_str(self) -> &'static str {
@@ -84,12 +91,19 @@ impl LifecycleActionStepKind {
             Self::FetchSubtitles => "fetch_subtitles",
             Self::MoveToLibrary => "move_to_library",
             Self::MoveToRoot => "move_to_root",
+            Self::TranscodeKeep => "transcode_keep",
+            Self::TranscodeReplace => "transcode_replace",
         }
     }
 
     /// Whether this step moves the title's files to another place.
     pub const fn is_move(self) -> bool {
         matches!(self, Self::MoveToLibrary | Self::MoveToRoot)
+    }
+
+    /// Whether this step queues transcodes.
+    pub const fn is_transcode(self) -> bool {
+        matches!(self, Self::TranscodeKeep | Self::TranscodeReplace)
     }
 
     pub const fn descriptor(self) -> &'static LifecycleActionStepDescriptor {
@@ -128,6 +142,11 @@ pub enum LifecycleActionStepParameters {
     Root {
         root: String,
     },
+    /// The transcode profile a transcode names, as the rule wrote it. It is
+    /// resolved to a stored profile when the step runs.
+    Transcode {
+        profile: String,
+    },
 }
 
 impl LifecycleActionStepParameters {
@@ -147,6 +166,9 @@ impl LifecycleActionStepParameters {
             }
             LifecycleActionStepKind::MoveToLibrary => matches!(self, Self::Library { .. }),
             LifecycleActionStepKind::MoveToRoot => matches!(self, Self::Root { .. }),
+            LifecycleActionStepKind::TranscodeKeep | LifecycleActionStepKind::TranscodeReplace => {
+                matches!(self, Self::Transcode { .. })
+            }
             LifecycleActionStepKind::DeleteFiles
             | LifecycleActionStepKind::DeleteTitleAndFiles
             | LifecycleActionStepKind::Monitor
@@ -436,6 +458,23 @@ const MOVE_TO_ROOT: LifecycleActionStepDescriptor = LifecycleActionStepDescripto
     terminal: false,
 };
 
+const TRANSCODE_KEEP: LifecycleActionStepDescriptor = LifecycleActionStepDescriptor {
+    id: "transcode_keep",
+    kind: LifecycleActionStepKind::TranscodeKeep,
+    supported_subjects: ALL_SUBJECTS,
+    risk_class: LifecycleRiskClass::Medium,
+    terminal: false,
+};
+/// Queues work that ends with the source replaced, so it rides the
+/// destructive gate the way a delete does.
+const TRANSCODE_REPLACE: LifecycleActionStepDescriptor = LifecycleActionStepDescriptor {
+    id: "transcode_replace",
+    kind: LifecycleActionStepKind::TranscodeReplace,
+    supported_subjects: ALL_SUBJECTS,
+    risk_class: LifecycleRiskClass::High,
+    terminal: false,
+};
+
 pub const fn action_sequence_descriptor_for(
     kind: LifecycleActionStepKind,
 ) -> &'static LifecycleActionStepDescriptor {
@@ -451,6 +490,8 @@ pub const fn action_sequence_descriptor_for(
         LifecycleActionStepKind::FetchSubtitles => &FETCH_SUBTITLES,
         LifecycleActionStepKind::MoveToLibrary => &MOVE_TO_LIBRARY,
         LifecycleActionStepKind::MoveToRoot => &MOVE_TO_ROOT,
+        LifecycleActionStepKind::TranscodeKeep => &TRANSCODE_KEEP,
+        LifecycleActionStepKind::TranscodeReplace => &TRANSCODE_REPLACE,
     }
 }
 
@@ -500,6 +541,10 @@ fn validate_step_parameters(
             LifecycleActionStepKind::MoveToRoot,
             LifecycleActionStepParameters::Root { root: target },
         ) if target.trim().is_empty() => Err(LifecycleActionSequenceError::EmptyMoveTarget),
+        (
+            LifecycleActionStepKind::TranscodeKeep | LifecycleActionStepKind::TranscodeReplace,
+            LifecycleActionStepParameters::Transcode { profile },
+        ) if profile.trim().is_empty() => Err(LifecycleActionSequenceError::EmptyTranscodeProfile),
         _ => Ok(()),
     }
 }
@@ -552,12 +597,13 @@ fn validate_action_tag_labels(tags: &[String]) -> Result<(), LifecycleActionSequ
 }
 
 /// Step kinds that cannot run in one sequence: monitoring with unmonitoring or
-/// either delete, both moves, and a move with either delete.
+/// either delete, both moves, a move with either delete, keeping and
+/// replacing a transcode's source, and a transcode with a move or a delete.
 fn conflicting_step_kinds(
     present: &HashSet<LifecycleActionStepKind>,
 ) -> Option<(LifecycleActionStepKind, LifecycleActionStepKind)> {
     use LifecycleActionStepKind as K;
-    const PAIRS: [(LifecycleActionStepKind, LifecycleActionStepKind); 8] = [
+    const PAIRS: [(LifecycleActionStepKind, LifecycleActionStepKind); 17] = [
         (K::Monitor, K::Unmonitor),
         (K::Monitor, K::DeleteFiles),
         (K::Monitor, K::DeleteTitleAndFiles),
@@ -566,6 +612,15 @@ fn conflicting_step_kinds(
         (K::MoveToLibrary, K::DeleteTitleAndFiles),
         (K::MoveToRoot, K::DeleteFiles),
         (K::MoveToRoot, K::DeleteTitleAndFiles),
+        (K::TranscodeKeep, K::TranscodeReplace),
+        (K::TranscodeKeep, K::MoveToLibrary),
+        (K::TranscodeKeep, K::MoveToRoot),
+        (K::TranscodeKeep, K::DeleteFiles),
+        (K::TranscodeKeep, K::DeleteTitleAndFiles),
+        (K::TranscodeReplace, K::MoveToLibrary),
+        (K::TranscodeReplace, K::MoveToRoot),
+        (K::TranscodeReplace, K::DeleteFiles),
+        (K::TranscodeReplace, K::DeleteTitleAndFiles),
     ];
     PAIRS
         .into_iter()
@@ -657,6 +712,9 @@ pub enum LifecycleActionSequenceError {
     #[error("a move must name its library or root")]
     EmptyMoveTarget,
 
+    #[error("a transcode must name its transcode profile")]
+    EmptyTranscodeProfile,
+
     #[error("invalid lifecycle action envelope: {0}")]
     InvalidEnvelope(String),
 
@@ -667,6 +725,7 @@ pub enum LifecycleActionSequenceError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn step(
         id: &str,
@@ -728,15 +787,15 @@ mod tests {
         }
         // Membership is by exact label, so a spelling the assignment path would
         // normalize is refused rather than silently rewritten.
-        assert!(matches!(
+        assert_matches!(
             tags_step(AddTags, &["Needs  Review"]).validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::InvalidTagLabel { .. })
-        ));
+        );
         // The reserved namespace is settings, never a user tag.
-        assert!(matches!(
+        assert_matches!(
             tags_step(AddTags, &["scryer:monitor-type:all"]).validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::InvalidTagLabel { .. })
-        ));
+        );
         assert_eq!(
             tags_step(RemoveTags, &["keep", "keep"]).validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::DuplicateTagLabel {
@@ -777,10 +836,10 @@ mod tests {
                 LifecycleActionStepParameters::None,
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             duplicate_ids.validate(LifecycleSubjectKind::Show),
             Err(LifecycleActionSequenceError::DuplicateStepId { .. })
-        ));
+        );
 
         let terminal_not_last = LifecycleActionSequence::new(vec![
             step(
@@ -796,10 +855,10 @@ mod tests {
                 },
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             terminal_not_last.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::TerminalStepMustBeLast { .. })
-        ));
+        );
 
         let without_unmonitor = LifecycleActionSequence::new(vec![step(
             "delete-files",
@@ -852,10 +911,10 @@ mod tests {
                 },
             ),
         ]);
-        assert!(matches!(
+        assert_matches!(
             sequence.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::OpposingTagOperations { .. })
-        ));
+        );
         assert!(
             serde_json::from_str::<LifecycleActionSequence>(
                 r#"{"schema_version":2,"steps":[],"extra":true}"#
@@ -1007,10 +1066,10 @@ mod tests {
             to_library(" ").validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::EmptyMoveTarget)
         );
-        assert!(matches!(
+        assert_matches!(
             to_library("Fixture Archive").validate(LifecycleSubjectKind::Episode),
             Err(LifecycleActionSequenceError::UnsupportedSubject { .. })
-        ));
+        );
         let mismatched = LifecycleActionSequence::new(vec![step(
             "move_to_root",
             LifecycleActionStepKind::MoveToRoot,
@@ -1018,10 +1077,10 @@ mod tests {
                 library: "Fixture Archive".into(),
             },
         )]);
-        assert!(matches!(
+        assert_matches!(
             mismatched.validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::ParameterShapeMismatch { .. })
-        ));
+        );
         let monitor_episode = LifecycleActionSequence::new(vec![
             step(
                 "monitor",
@@ -1060,21 +1119,19 @@ mod tests {
 
     #[test]
     fn sequence_rejects_more_than_the_bounded_catalog_limit() {
-        let steps = (0..LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS + 1)
-            .map(|index| {
-                step(
-                    &format!("step-{index}"),
-                    LifecycleActionStepKind::Search,
-                    LifecycleActionStepParameters::Search {
-                        condition: LifecycleSearchCondition::Unconditional,
-                    },
-                )
-            })
-            .collect();
-        assert!(matches!(
+        let steps = Vec::from_fn(LIFECYCLE_MAX_ACTION_SEQUENCE_STEPS + 1, |index| {
+            step(
+                &format!("step-{index}"),
+                LifecycleActionStepKind::Search,
+                LifecycleActionStepParameters::Search {
+                    condition: LifecycleSearchCondition::Unconditional,
+                },
+            )
+        });
+        assert_matches!(
             LifecycleActionSequence::new(steps).validate(LifecycleSubjectKind::Movie),
             Err(LifecycleActionSequenceError::TooManySteps { .. })
-        ));
+        );
     }
 
     fn sequence_json(sequence: &LifecycleActionSequence) -> String {

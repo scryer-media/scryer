@@ -1,3 +1,5 @@
+import { publicAssetUrl } from "../runtime-config.ts";
+
 export type TitleExternalRating = {
   source: string;
   value: number | null;
@@ -32,8 +34,10 @@ export function normalizedRatingSource(source: string): string {
     : normalized;
 }
 
-const POPCORNMETER_LOGO_SRC = "/rating-sources/popcornmeter.svg";
-const METACRITIC_LOGO_SRC = "/rating-sources/metacritic.svg";
+const POPCORNMETER_LOGO_SRC = publicAssetUrl(
+  "/rating-sources/popcornmeter.svg",
+);
+const METACRITIC_LOGO_SRC = publicAssetUrl("/rating-sources/metacritic.svg");
 const HIDDEN_RATING_SOURCE_IDS = new Set([
   "ebert",
   "rogerebert",
@@ -103,14 +107,14 @@ export function ratingSourceInfo(source: string): RatingSourceInfo {
     case "imdb":
       return {
         label: "IMDb",
-        logoSrc: "/rating-sources/imdb.svg",
+        logoSrc: publicAssetUrl("/rating-sources/imdb.svg"),
         format: "default",
       };
     case "rottentomatoes":
     case "tomatoes":
       return {
         label: "Rotten Tomatoes",
-        logoSrc: "/rating-sources/rotten-tomatoes.svg",
+        logoSrc: publicAssetUrl("/rating-sources/rotten-tomatoes.svg"),
         format: "percent",
       };
     case "audience":
@@ -142,32 +146,32 @@ export function ratingSourceInfo(source: string): RatingSourceInfo {
     case "tmdb":
       return {
         label: "TMDb",
-        logoSrc: "/rating-sources/tmdb.svg",
+        logoSrc: publicAssetUrl("/rating-sources/tmdb.svg"),
         format: "default",
       };
     case "tvdb":
     case "thetvdb":
       return {
         label: "TVDB",
-        logoSrc: "/media-sites/tvdb.svg",
+        logoSrc: publicAssetUrl("/media-sites/tvdb.svg"),
         format: "default",
       };
     case "trakt":
       return {
         label: "Trakt",
-        logoSrc: "/rating-sources/trakt.svg",
+        logoSrc: publicAssetUrl("/rating-sources/trakt.svg"),
         format: "default",
       };
     case "letterboxd":
       return {
         label: "Letterboxd",
-        logoSrc: "/rating-sources/letterboxd.svg",
+        logoSrc: publicAssetUrl("/rating-sources/letterboxd.svg"),
         format: "default",
       };
     case "mdblist":
       return {
         label: "MDBList",
-        logoSrc: "/rating-sources/mdblist.avif",
+        logoSrc: publicAssetUrl("/rating-sources/mdblist.avif"),
         format: "default",
       };
     case "mal":
@@ -175,19 +179,19 @@ export function ratingSourceInfo(source: string): RatingSourceInfo {
     case "myanimelistnet":
       return {
         label: "MyAnimeList",
-        logoSrc: "/media-sites/mal.svg",
+        logoSrc: publicAssetUrl("/media-sites/mal.svg"),
         format: "default",
       };
     case "anilist":
       return {
         label: "AniList",
-        logoSrc: "/media-sites/anilist.svg",
+        logoSrc: publicAssetUrl("/media-sites/anilist.svg"),
         format: "default",
       };
     case "anidb":
       return {
         label: "AniDB",
-        logoSrc: "/media-sites/anidb.png",
+        logoSrc: publicAssetUrl("/media-sites/anidb.png"),
         format: "default",
       };
     default:

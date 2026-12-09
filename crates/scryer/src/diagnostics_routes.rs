@@ -58,7 +58,7 @@ pub(crate) struct DiagnosticsProcessFacts {
 pub(crate) struct DiagnosticsHost {
     pub process: DiagnosticsProcessFacts,
     pub log_ring_buffer: LogRingBuffer,
-    pub metrics: Option<metrics_exporter_prometheus::PrometheusHandle>,
+    pub metrics: Option<crate::metrics_setup::ScryerMetrics>,
     pub installation: InstallationAssessment,
     pub data_dir: PathBuf,
     pub listening: SocketAddr,
@@ -290,8 +290,8 @@ pub(crate) fn host_identifying(host: &DiagnosticsHost) -> (Vec<String>, Vec<(Str
 }
 
 /// The named host sections with their omissions, each produced on its own.
-/// `container` and `datastore_files` read files; call it off the async
-/// runtime.
+/// `container`, `process` and `datastore_files` read files; call it off the
+/// async runtime.
 pub(crate) fn host_sections(
     host: &DiagnosticsHost,
     auth: &scryer_interface::context::AuthRuntimeStateSnapshot,
@@ -344,9 +344,9 @@ impl HostFacts {
         self.register_identifying(host, variables);
     }
 
-    /// Adds one section and its omissions. Only `container` and
+    /// Adds one section and its omissions. Only `container`, `process` and
     /// `datastore_files` touch the filesystem; call this off the async
-    /// runtime for those two.
+    /// runtime for those three.
     pub(crate) fn section(
         &mut self,
         section: HostSection,
@@ -497,6 +497,16 @@ impl HostFacts {
                 "not_portable_on_this_platform",
             ),
         }
+        match open_files_facts(
+            crate::fd_limit::current_limits(),
+            crate::fd_limit::open_file_count(),
+            crate::fd_limit::startup_outcome(),
+        ) {
+            Some(facts) => {
+                process.insert("open_files".to_string(), facts);
+            }
+            None => self.omit("process.open_files", "not_portable_on_this_platform"),
+        }
         self.environment
             .insert("process".to_string(), Value::Object(process));
     }
@@ -588,7 +598,7 @@ impl HostFacts {
         );
         os.insert(
             "cpu_count".to_string(),
-            json!(std::thread::available_parallelism().map_or(0, |count| count.get())),
+            json!(std::thread::available_parallelism().map_or_default(|count| count.get())),
         );
         match os_release() {
             Some((name, version)) => {
@@ -989,6 +999,33 @@ fn sysctl_string(name: &str) -> Option<String> {
     Some(text.to_string_lossy().into_owned())
 }
 
+/// The open-file limits, how many are open, and what raising the soft limit
+/// at startup did. A soft limit near `open` means the process is running out
+/// of descriptors. `None` where the platform has no such limit.
+fn open_files_facts(
+    limits: Option<crate::fd_limit::Limits>,
+    open: Option<u64>,
+    startup: Option<crate::fd_limit::OpenFileLimit>,
+) -> Option<Value> {
+    use crate::fd_limit::OpenFileLimit;
+    let limits = limits?;
+    let (startup_raise, raised_from, raise_error_code) = match startup {
+        Some(OpenFileLimit::Raised { from, .. }) => ("raised", Some(from), None),
+        Some(OpenFileLimit::Unchanged { .. }) => ("unchanged", None, None),
+        Some(OpenFileLimit::Failed { errno, .. }) => ("failed", None, Some(errno)),
+        Some(OpenFileLimit::NotApplicable) => ("not_applicable", None, None),
+        None => ("not_run", None, None),
+    };
+    Some(json!({
+        "soft_limit": limits.soft,
+        "hard_limit": limits.hard,
+        "open": open,
+        "startup_raise": startup_raise,
+        "raised_from": raised_from,
+        "raise_error_code": raise_error_code,
+    }))
+}
+
 #[cfg(unix)]
 fn peak_resident_bytes() -> Option<u64> {
     // SAFETY: `getrusage` fills the zeroed struct.
@@ -1022,6 +1059,48 @@ mod tests {
     use scryer_domain::AppPermissionMask;
     use std::net::Ipv4Addr;
     use tower::ServiceExt as _;
+
+    #[test]
+    fn open_files_report_the_limits_the_count_and_the_startup_raise() {
+        use crate::fd_limit::{Limits, OpenFileLimit};
+        let limits = Limits {
+            soft: Some(524_288),
+            hard: None,
+        };
+        let raised = open_files_facts(
+            Some(limits),
+            Some(87),
+            Some(OpenFileLimit::Raised {
+                from: 1024,
+                to: 524_288,
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            raised,
+            json!({
+                "soft_limit": 524_288,
+                "hard_limit": null,
+                "open": 87,
+                "startup_raise": "raised",
+                "raised_from": 1024,
+                "raise_error_code": null,
+            })
+        );
+        let failed = open_files_facts(
+            Some(limits),
+            None,
+            Some(OpenFileLimit::Failed {
+                soft: Some(1024),
+                errno: 1,
+            }),
+        )
+        .unwrap();
+        assert_eq!(failed["startup_raise"], "failed");
+        assert_eq!(failed["raise_error_code"], 1);
+        assert_eq!(failed["open"], Value::Null);
+        assert_eq!(open_files_facts(None, Some(3), None), None);
+    }
 
     #[test]
     fn identifying_values_skip_numbers_booleans_and_setting_words() {

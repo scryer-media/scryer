@@ -6,13 +6,13 @@ use crate::acquisition::submission::{
     record_grab_submission_outcome,
 };
 use crate::acquisition_decision_helpers::is_download_submit_unavailable_error;
+use crate::acquisition_release_search::NeutralReleaseName;
 #[cfg(test)]
 use crate::acquisition_release_search::title_with_bridge_cour_titles;
 use crate::acquisition_release_search::{
     AutoCandidateEvaluationContext, CandidateTitleMatch, ReleaseAutoDecisionCode,
-    candidate_presents_identity_disambiguator, canonical_title_evidence,
-    context_free_identity_anchor_keys, decision_explanation_value_for,
-    evaluate_auto_candidate_with_step, external_id_agreement,
+    candidate_presents_identity_disambiguator, context_free_identity_anchor_keys,
+    decision_explanation_value_for, evaluate_auto_candidate_with_step, external_id_agreement,
     parsed_release_matches_title_evidence, release_decision_explanation_for,
     series_movie_search_title,
 };
@@ -26,7 +26,7 @@ use crate::settings::keys::default_indexer_routing_categories_for_scope;
 use crate::types::{PendingReleaseObservation, PendingReleaseRole};
 use chrono::{DateTime, Utc};
 use scryer_domain::{DomainEventPayload, ReleaseGrabbedEventData};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use tracing::{debug, info, warn};
 
 /// Owned by one title visit, then dropped before the next title. Mutable
@@ -149,8 +149,7 @@ fn rss_seen_guid_indexer(result: &IndexerSearchResult) -> &str {
 }
 
 /// The shipped healthy-quota RSS cadence.
-pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) the healthy-quota RSS cadence. Automatic upgrades
 /// ride RSS, so a test harness that cannot wait a quarter of an hour between
 /// polls has no other way to exercise them.
@@ -163,7 +162,7 @@ pub const MINIMUM_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration
 /// Every cycle considers all due indexers, with bounded poll concurrency.
 /// The scheduler still owns per-indexer quota/backoff and learned cadence.
 /// Shortened test cadences pull the worker interval down with them.
-pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) how often the sync worker wakes, independently of
 /// the cadence itself. A harness that shortens the cadence normally wants the
 /// tick to follow it, which happens automatically; this exists for the reverse
@@ -646,7 +645,7 @@ fn merge_rss_indexer_routing<'a>(
             if entry.is_some_and(|entry| !entry.enabled) {
                 continue;
             }
-            let priority = entry.map_or(0, |entry| entry.priority);
+            let priority = entry.map_or_default(|entry| entry.priority);
             target.priority = if target.enabled {
                 target.priority.min(priority)
             } else {
@@ -686,6 +685,9 @@ struct TitleMatchInfo {
 struct TitleContextCandidate {
     info: TitleMatchInfo,
     evidence: crate::acquisition_release_search::CanonicalTitleEvidence,
+    /// The evidence without the names this title holds only as one season's
+    /// scene name, for the first pass. `None` when it holds none.
+    first_pass_evidence: Option<Box<crate::acquisition_release_search::CanonicalTitleEvidence>>,
 }
 
 /// Per-release candidate discovery for the RSS cycle.
@@ -698,6 +700,10 @@ struct TitleContextCandidate {
 struct TitleContextBank {
     matcher: crate::import_title_resolution::MonitoredTitleMatcher,
     in_scope: Box<dyn Fn(&Title) -> bool + Send + Sync>,
+    /// Whether a title's own library routing lets the given indexer, and the
+    /// item's categories, supply it. Asked only for a feed item that names
+    /// its indexer.
+    admits_indexer: Box<dyn Fn(&Title, &str, &[String]) -> bool + Send + Sync>,
 }
 
 impl TitleContextBank {
@@ -708,30 +714,55 @@ impl TitleContextBank {
         Self {
             matcher,
             in_scope: Box::new(in_scope),
+            admits_indexer: Box::new(|_, _, _| true),
         }
     }
 
-    /// One candidate, with the evidence the proof below needs.
+    fn with_indexer_admission(
+        mut self,
+        admits_indexer: impl Fn(&Title, &str, &[String]) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.admits_indexer = Box::new(admits_indexer);
+        self
+    }
+
+    /// Whether a discovered title may be considered for a feed item from
+    /// `indexer_id` filed under `categories`.
+    fn admits(&self, title: &Title, indexer_id: Option<&str>, categories: &[String]) -> bool {
+        title.monitored
+            && (self.in_scope)(title)
+            && indexer_id
+                .is_none_or(|indexer_id| (self.admits_indexer)(title, indexer_id, categories))
+    }
+
+    /// The discovered titles as candidates, with the evidence the proof below
+    /// needs, read once for the whole set.
     ///
     /// The collision guard stays global: `shared_lookup_keys` is asked of the
     /// whole catalog, because an out-of-scope or unmonitored title is still a
     /// collider, and dropping it would silently turn an ambiguous match into a
     /// confident one.
-    async fn candidate(
+    async fn candidates(
         &self,
-        title: &Title,
+        titles: &[&Title],
         spelling: &Arc<crate::title_matching::relaxed::SpellingCandidates>,
-    ) -> AppResult<TitleContextCandidate> {
+        facts: &crate::acquisition::match_facts::TitleMatchFacts,
+    ) -> AppResult<Vec<TitleContextCandidate>> {
         // Discovery read the index, so the proof reads the same names: a cour
         // name lives in the index and on no title row.
-        let evidence_title = self.matcher.evidence_title(title).await?;
-        let ambiguity = self.matcher.identity_ambiguity(&evidence_title).await?;
-        Ok(TitleContextCandidate::new(
-            title,
-            &evidence_title,
-            ambiguity,
-            spelling,
-        ))
+        let evidence_titles = self.matcher.evidence_titles(titles).await?;
+        let ambiguities = self
+            .matcher
+            .identity_ambiguities(&evidence_titles.iter().collect::<Vec<_>>())
+            .await?;
+        Ok(titles
+            .iter()
+            .zip(&evidence_titles)
+            .zip(ambiguities)
+            .map(|((title, evidence_title), ambiguity)| {
+                TitleContextCandidate::new(title, evidence_title, ambiguity, spelling, facts)
+            })
+            .collect())
     }
 }
 
@@ -741,9 +772,40 @@ impl TitleContextCandidate {
         evidence_title: &Title,
         ambiguity: crate::acquisition_release_search::TitleIdentityAmbiguity,
         spelling: &Arc<crate::title_matching::relaxed::SpellingCandidates>,
+        facts: &crate::acquisition::match_facts::TitleMatchFacts,
     ) -> Self {
-        let evidence = canonical_title_evidence(evidence_title)
+        let alias_seasons = facts.alias_seasons(&title.id);
+        let scoped = |alias: &String| {
+            facts.season_scoped(
+                &title.id,
+                &crate::title_matching::canonical_lookup_key(alias),
+            )
+        };
+        let first_pass_evidence = (evidence_title.aliases.iter().any(scoped)).then(|| {
+            let mut off = evidence_title.clone();
+            off.aliases.retain(|alias| !scoped(alias));
+            let mut evidence =
+                crate::acquisition_release_search::canonical_title_evidence_with_alias_seasons(
+                    &off,
+                    &alias_seasons,
+                )
+                .with_ambiguity(ambiguity.clone().with_spelling_candidates(spelling.clone()));
+            if let Some(years) = facts.air_years(&title.id) {
+                evidence.episode_release_years.extend(years.iter().copied());
+            }
+            Box::new(evidence)
+        });
+        let mut evidence =
+            crate::acquisition_release_search::canonical_title_evidence_with_alias_seasons(
+                evidence_title,
+                &alias_seasons,
+            )
             .with_ambiguity(ambiguity.with_spelling_candidates(spelling.clone()));
+        // The title's air years join the years the searched path already
+        // accepts for its episode.
+        if let Some(years) = facts.air_years(&title.id) {
+            evidence.episode_release_years.extend(years.iter().copied());
+        }
         Self {
             info: TitleMatchInfo {
                 title_id: title.id.clone(),
@@ -753,6 +815,7 @@ impl TitleContextCandidate {
                 imdb_id: imdb_id_from_title(title),
             },
             evidence,
+            first_pass_evidence,
         }
     }
 }
@@ -780,6 +843,39 @@ fn scope_polls_any_rss_indexer(
             .get(indexer_id)
             .is_none_or(|entry| entry.enabled)
     })
+}
+
+/// Whether one library scope's own routing lets `indexer_id` supply its
+/// titles over RSS with an item filed under `item_categories`.
+///
+/// The poll merges every scope's routing, so a feed is fetched when any
+/// library enables its indexer. Each title still answers to its own
+/// library: only an explicit exclusion there refuses the indexer, and a
+/// missing plan or entry inherits the facet defaults, as in
+/// `merge_rss_indexer_routing`.
+///
+/// Categories narrow only where the library names them for this indexer.
+/// An item the indexer filed under no category, and a library on the facet
+/// defaults (which the poll already requested), are judged on the indexer
+/// alone.
+fn library_routing_admits_indexer(
+    plan: Option<&IndexerRoutingPlan>,
+    indexer_id: &str,
+    item_categories: &[String],
+) -> bool {
+    let Some(entry) = plan.and_then(|plan| plan.entries.get(indexer_id)) else {
+        return true;
+    };
+    entry.enabled
+        && (entry.categories.is_empty()
+            || item_categories.is_empty()
+            || item_categories.iter().any(|category| {
+                entry.categories.iter().any(|allowed| {
+                    crate::catalog::interactive_release_search::scope_filter::category_contains(
+                        allowed, category,
+                    )
+                })
+            }))
 }
 
 /// The RSS lane's own answer to "which title is this feed item", over the
@@ -856,6 +952,11 @@ const RSS_MATCH_BATCH_SIZE: usize = 256;
 struct ReleaseMatchRequest<'a> {
     release_title: &'a str,
     response_attributes: &'a IndexerResponseAttributes,
+    /// The indexer the item came from, when known. A title whose library
+    /// routing excludes it is never a candidate.
+    indexer_id: Option<&'a str>,
+    /// The year the indexer says the item was posted, when it says.
+    posted_year: Option<i32>,
 }
 
 /// Match an RSS release against monitored titles using real title contexts.
@@ -877,6 +978,8 @@ async fn match_release_to_title_context(
         &[ReleaseMatchRequest {
             release_title,
             response_attributes,
+            indexer_id: None,
+            posted_year: None,
         }],
         context_bank,
     )
@@ -908,6 +1011,56 @@ async fn match_releases_to_title_context(
     for chunk in requests.chunks(RSS_MATCH_BATCH_SIZE) {
         matches.extend(match_release_batch(chunk, context_bank).await?);
     }
+    // A release whose parsed title finds no
+    // catalog title is tried again under each other name it writes (a
+    // trailing `(original title)` aside, each half of a slashed title). Each
+    // retry is a whole match with its own proof; the first that holds wins.
+    // Round by round, every still-unmatched item's next untried name goes into
+    // one batched match, so a feed's retries share reads as its first try did.
+    let alternatives = requests
+        .iter()
+        .zip(&matches)
+        .map(|(request, matched)| {
+            if matched.is_some() {
+                Vec::new()
+            } else {
+                crate::acquisition_release_search::alt_release_names(request.release_title)
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut round = 0;
+    loop {
+        let mut pending = Vec::<usize>::new();
+        let mut retries = Vec::<ReleaseMatchRequest<'_>>::new();
+        for (index, request) in requests.iter().enumerate() {
+            if matches[index].is_some() {
+                continue;
+            }
+            let Some(alternative) = alternatives[index].get(round) else {
+                continue;
+            };
+            pending.push(index);
+            retries.push(ReleaseMatchRequest {
+                release_title: alternative.as_str(),
+                response_attributes: request.response_attributes,
+                indexer_id: request.indexer_id,
+                posted_year: request.posted_year,
+            });
+        }
+        if retries.is_empty() {
+            break;
+        }
+        let mut found = Vec::with_capacity(retries.len());
+        for chunk in retries.chunks(RSS_MATCH_BATCH_SIZE) {
+            found.extend(match_release_batch(chunk, context_bank).await?);
+        }
+        for (index, found) in pending.into_iter().zip(found) {
+            if found.is_some() {
+                matches[index] = found;
+            }
+        }
+        round += 1;
+    }
     Ok(matches)
 }
 
@@ -915,9 +1068,9 @@ async fn match_releases_to_title_context(
 /// context-free anchor key. A stacked-alias name extracts as one glued title
 /// no single key equals, so candidacy probes the prefixes too. Discovery
 /// only — each candidate still faces the full anchored proof.
-fn identity_anchor_probes(release_title: &str) -> Vec<String> {
+fn anchor_probes(anchors: &[String]) -> Vec<String> {
     let mut probes = Vec::<String>::new();
-    for key in &context_free_identity_anchor_keys(release_title) {
+    for key in anchors {
         let tokens = key.split_whitespace().collect::<Vec<_>>();
         for end in 1..=tokens.len() {
             let probe = tokens[..end].join(" ");
@@ -948,21 +1101,20 @@ async fn match_release_batch(
 ) -> AppResult<Vec<Option<TitleMatchInfo>>> {
     let matcher = &context_bank.matcher;
 
-    let probe_sets = requests
+    // Each name is read without a title in mind once, for discovery and for
+    // both passes of its decision.
+    let names = requests
         .iter()
-        .map(|request| identity_anchor_probes(request.release_title))
+        .map(|request| NeutralReleaseName::read(request.release_title))
+        .collect::<Vec<_>>();
+    let probe_sets = names
+        .iter()
+        .map(|name| anchor_probes(&name.anchors))
         .collect::<Vec<_>>();
     let asserted = requests
         .iter()
         .map(|request| asserted_external_ids(request.response_attributes))
         .collect::<Vec<_>>();
-    let spelling_anchor_sets = requests
-        .iter()
-        .map(|request| {
-            crate::title_matching::relaxed::neutral_spelling_forms(request.release_title).0
-        })
-        .collect::<Vec<_>>();
-
     // One read per lookup lane for the whole batch.
     let mut shape_titles = matcher
         .titles_naming_key_shapes_batch(&probe_sets)
@@ -973,17 +1125,17 @@ async fn match_release_batch(
         .monitored_titles_by_external_ids(&lookups)
         .await?
         .into_iter();
-    let anchor_sets = spelling_anchor_sets
+    let anchor_sets = names
         .iter()
-        .map(Vec::as_slice)
+        .map(|name| name.spelling_forms.as_slice())
         .collect::<Vec<_>>();
     let spellings = matcher
         .spelling_candidates_batch(&anchor_sets, None)
         .await?;
     let spelling_id_sets = spellings
         .iter()
-        .zip(&spelling_anchor_sets)
-        .map(|(spelling, anchors)| spelling.candidates(anchors, None))
+        .zip(&names)
+        .map(|(spelling, name)| spelling.candidates(&name.spelling_forms, None))
         .collect::<Vec<_>>();
     let mut spelling_ids = Vec::<String>::new();
     let mut requested = HashSet::<&str>::new();
@@ -998,12 +1150,13 @@ async fn match_release_batch(
     // alone: key shapes, then the asserted ids, then spelling.
     let mut discovered_sets = Vec::with_capacity(requests.len());
     for (index, asserted_ids) in asserted.iter().enumerate() {
+        let indexer_id = requests[index].indexer_id;
+        let categories = &requests[index].response_attributes.categories;
         let mut discovered = Vec::<Title>::new();
         let mut seen = HashSet::<String>::new();
         let mut admit = |titles: Vec<Title>, discovered: &mut Vec<Title>| {
             for title in titles {
-                if title.monitored
-                    && (context_bank.in_scope)(&title)
+                if context_bank.admits(&title, indexer_id, categories)
                     && seen.insert(title.id.clone())
                 {
                     discovered.push(title);
@@ -1043,6 +1196,14 @@ async fn match_release_batch(
     let ambiguities = matcher
         .identity_ambiguities(&evidence_titles.iter().collect::<Vec<_>>())
         .await?;
+    let facts = matcher
+        .match_facts(
+            &discovered
+                .iter()
+                .map(|(_, title)| *title)
+                .collect::<Vec<_>>(),
+        )
+        .await?;
     let mut candidate_sets = vec![Vec::<TitleContextCandidate>::new(); requests.len()];
     for (((index, title), evidence_title), ambiguity) in
         discovered.iter().zip(&evidence_titles).zip(ambiguities)
@@ -1052,46 +1213,281 @@ async fn match_release_batch(
             evidence_title,
             ambiguity,
             &spellings[*index],
+            &facts,
         ));
     }
 
     Ok(requests
         .iter()
+        .zip(&names)
         .zip(candidate_sets)
-        .map(|(request, candidates)| {
-            decide_release_match(
+        .map(|((request, name), candidates)| {
+            decide_release_in_two_passes(
                 request.release_title,
+                name,
                 request.response_attributes,
                 &candidates,
+                &facts,
+                request.posted_year,
             )
         })
         .collect())
+}
+
+/// Words that mark a series or pack release.
+const PACK_WORDS: &[&str] = &[
+    "complete",
+    "completa",
+    "complet",
+    "komplett",
+    "series",
+    "serie",
+    "season",
+    "saison",
+    "temporada",
+    "staffel",
+    "stagione",
+    "episodes",
+    "collection",
+    "batch",
+    "integrale",
+];
+
+/// The folded text of each `(…)`, `[…]` and `（…）` group in the name that
+/// `keep` accepts.
+fn bracketed_texts(
+    release_title: &str,
+    fold: impl Fn(&str) -> String,
+    keep: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut bracketed = Vec::new();
+    for (open, close) in [('(', ')'), ('[', ']'), ('（', '）')] {
+        let mut rest = release_title;
+        while let Some(at) = rest.find(open) {
+            let after = &rest[at + open.len_utf8()..];
+            let Some(end) = after.find(close) else {
+                break;
+            };
+            let text = fold(&after[..end]);
+            if keep(&text) {
+                bracketed.push(text);
+            }
+            rest = &after[end + close.len_utf8()..];
+        }
+    }
+    bracketed
+}
+
+/// One candidate as a decision pass sees it: the title and the evidence that
+/// pass weighs.
+#[derive(Clone, Copy)]
+struct CandidateView<'a> {
+    info: &'a TitleMatchInfo,
+    evidence: &'a crate::acquisition_release_search::CanonicalTitleEvidence,
+}
+
+/// One release's decision over its own candidates, in the two passes every
+/// path takes: first as if no title held the season-scoped scene names it
+/// matched on, then, when that finds no title, with those names counted.
+fn decide_release_in_two_passes(
+    release_title: &str,
+    name: &NeutralReleaseName,
+    response_attributes: &IndexerResponseAttributes,
+    candidates: &[TitleContextCandidate],
+    facts: &crate::acquisition::match_facts::TitleMatchFacts,
+    posted_year: Option<i32>,
+) -> Option<TitleMatchInfo> {
+    // One order on every run: the decision walks candidates in catalog id
+    // order, so equal evidence is settled by the lower id, never by the order
+    // discovery happened to return them in.
+    let mut ordered = candidates.iter().collect::<Vec<_>>();
+    ordered.sort_by(|left, right| left.info.title_id.cmp(&right.info.title_id));
+    // The first pass differs from the second only through a title's
+    // first-pass evidence, a parse-context alias that carries a season, or a
+    // season-scoped name a title holds. Without any of them the two passes
+    // weigh the same inputs, so the second alone gives the answer.
+    let first_pass_differs = ordered.iter().any(|candidate| {
+        candidate.first_pass_evidence.is_some()
+            || candidate
+                .evidence
+                .parse_context
+                .aliases
+                .iter()
+                .any(|alias| alias.season.is_some())
+            || facts.holds_season_scoped(&candidate.info.title_id)
+    });
+    if first_pass_differs {
+        // The first pass sees each title without the names it holds only as
+        // one season's scene name.
+        let first = ordered
+            .iter()
+            .map(|candidate| CandidateView {
+                info: &candidate.info,
+                evidence: candidate
+                    .first_pass_evidence
+                    .as_deref()
+                    .unwrap_or(&candidate.evidence),
+            })
+            .collect::<Vec<_>>();
+        let found = decide_release_match(
+            release_title,
+            name,
+            response_attributes,
+            &first,
+            facts,
+            true,
+            posted_year,
+        );
+        if found.is_some() {
+            return found;
+        }
+    }
+    let second = ordered
+        .iter()
+        .map(|candidate| CandidateView {
+            info: &candidate.info,
+            evidence: &candidate.evidence,
+        })
+        .collect::<Vec<_>>();
+    decide_release_match(
+        release_title,
+        name,
+        response_attributes,
+        &second,
+        facts,
+        false,
+        posted_year,
+    )
 }
 
 /// One release's decision over its own candidates: the year gate, the
 /// anchored proof, the key-specificity ranking and the collision guard.
 fn decide_release_match(
     release_title: &str,
+    name: &NeutralReleaseName,
     response_attributes: &IndexerResponseAttributes,
-    candidates: &[TitleContextCandidate],
+    candidates: &[CandidateView<'_>],
+    facts: &crate::acquisition::match_facts::TitleMatchFacts,
+    first_pass: bool,
+    posted_year: Option<i32>,
 ) -> Option<TitleMatchInfo> {
     if candidates.is_empty() {
         return None;
     }
 
     let mut best: Option<(&TitleMatchInfo, i32, bool)> = None;
-    let mut titles_per_matched_key: HashMap<String, HashSet<&str>> = HashMap::new();
+    // Accepted candidates in loop order: (info, score, disambiguated, year-elided
+    // shape). `best` is picked from them after the loop, with the same rule the
+    // loop used to apply inline.
+    let mut accepted: Vec<(&TitleMatchInfo, i32, bool, Option<String>)> = Vec::new();
+    // Ordered by key and title id: when several keys collide the first in key
+    // order is the one reported, the same on every run.
+    let mut titles_per_matched_key: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    // On a name with episode numbering
+    // (neutral parse), a movie candidate yields to an accepted series or anime
+    // candidate: it is neither winner nor rival.
+    let episodic_name = name.parsed.episode.is_some();
+    // Movie candidates seen; on a name with episode numbering they yield after
+    // the loop to an accepted series or anime candidate (they are not skipped outright:
+    // the catalog holds some episodic works as movies).
+    let mut movie_ids: HashSet<&str> = HashSet::new();
+    // Each accepted candidate's matched key.
+    let mut accepted_keys: HashMap<&str, String> = HashMap::new();
+    // Each accepted candidate's facet.
+    let mut facet_of: HashMap<&str, &str> = HashMap::new();
+    // Every title that matched the
+    // name, before any later drop.
+    let mut matched_pool: Vec<&str> = Vec::new();
+    // Each accepted title's names.
+    let mut names_of: HashMap<&str, &[crate::title_matching::relaxed::SpellingName]> =
+        HashMap::new();
+    let mut tolerated_ids: HashSet<&str> = HashSet::new();
+    // Bookkeeping.
+    let mut main_name_ids: HashSet<&str> = HashSet::new();
+    let mut id_agreed_ids: HashSet<&str> = HashSet::new();
+    // Candidates with another of their own names present in the release as
+    // whole words (`kettlebo` beside `copper drum`): they never yield the key.
+    let mut second_name_ids: HashSet<&str> = HashSet::new();
+    let release_words = format!(
+        " {} ",
+        crate::title_matching::canonical_lookup_key(release_title)
+    );
+    let release_year = name.parsed.year;
+    // Each candidate's latest air year.
+    let mut latest_air_year: HashMap<&str, i32> = HashMap::new();
     for candidate in candidates {
+        if let Some(year) = candidate.evidence.episode_release_years.iter().max() {
+            latest_air_year.insert(candidate.info.title_id.as_str(), *year);
+        }
+        if candidate.evidence.spelling_identity.facet == scryer_domain::MediaFacet::Movie.as_str() {
+            movie_ids.insert(candidate.info.title_id.as_str());
+        }
         // The target-biased parse supplies year/projection semantics (it knows
         // when a year token is part of the title, as in `Signal Runner 2049`);
         // identity still anchors on the context-free extraction inside
         // `match_parsed_release_to_title_evidence`.
-        let parsed =
-            parse_release_metadata_for_target(release_title, &candidate.evidence.parse_context);
+        // The first pass reads the name without the seasons scene names
+        // stand for.
+        // A parse against the candidate's own context is kept for the
+        // contextual proof, which reads the name against that same context.
+        let (parsed, target_analysis) = if first_pass
+            && candidate
+                .evidence
+                .parse_context
+                .aliases
+                .iter()
+                .any(|alias| alias.season.is_some())
+        {
+            let mut context = candidate.evidence.parse_context.clone();
+            for alias in &mut context.aliases {
+                alias.season = None;
+            }
+            (
+                parse_release_metadata_for_target(release_title, &context),
+                None,
+            )
+        } else {
+            let analysis =
+                crate::analyze_release_for_target(release_title, &candidate.evidence.parse_context);
+            (
+                crate::quality::release_parser::project_analysis(release_title, &analysis),
+                Some(analysis),
+            )
+        };
+        // A candidate let through only by year tolerance.
+        let mut year_tolerated = false;
+        // A year range in the name that covers
+        // a series' catalog year is that year (`Медный фонарь (2017-2024)`).
+        let range_covers = candidate.evidence.spelling_identity.facet
+            != scryer_domain::MediaFacet::Movie.as_str()
+            && candidate.info.year.is_some_and(|title_year| {
+                crate::acquisition_release_search::name_year_range(release_title)
+                    .is_some_and(|(start, end)| start <= title_year && title_year <= end)
+            });
         if let (Some(parsed_year), Some(title_year)) = (parsed.year, candidate.info.year)
             && parsed_year != title_year
+            && !range_covers
+            // A year some episode aired in also passes.
+            && !candidate.evidence.episode_release_years.contains(&parsed_year)
         {
-            continue;
+            // Past the closed window (one year after the last catalog air
+            // year), a name that points at season one is a remake, not a
+            // later season.
+            let s1_blocks = crate::acquisition_release_search::season_one_remake(
+                parsed_year,
+                &parsed,
+                candidate.evidence,
+                candidate.info.year,
+            );
+            if s1_blocks
+                || !crate::acquisition_release_search::name_year_tolerated(
+                    parsed_year,
+                    &candidate.evidence,
+                )
+            {
+                continue;
+            }
+            year_tolerated = true;
         }
         let asserted_ids = crate::acquisition_release_search::strict_external_id_agreement(
             response_attributes,
@@ -1099,15 +1495,156 @@ fn decide_release_match(
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
         );
-        let Some(evidence_match) =
-            crate::acquisition_release_search::match_parsed_release_with_asserted_ids(
+        let Some(mut evidence_match) =
+            crate::acquisition_release_search::match_parsed_release_with_target_analysis(
                 &parsed,
-                &candidate.evidence,
+                name,
+                candidate.evidence,
                 asserted_ids,
+                target_analysis
+                    .as_ref()
+                    .filter(|_| parsed.raw_title == release_title),
             )
         else {
             continue;
         };
+        // A movie accepted only by the
+        // exact-unique fallback is refused when the name carries episode
+        // numbering, or when another candidate holds a longer key that also
+        // heads the name (`Quill` against `Quill x Harbor ...`).
+        if evidence_match.exact_unique {
+            let anchors = &name.anchors;
+            let own_words = evidence_match.matched_key.split_whitespace().count();
+            // An anchor is cut at a few words, so a longer key also heads the
+            // name when the cut anchor is itself longer than the matched key
+            // and begins that key (`the lamp we` against `the lamp we lit at dusk ...`).
+            let heads = |key: &str| {
+                let head = format!("{key} ");
+                anchors.iter().any(|anchor| {
+                    anchor == key
+                        || anchor.starts_with(&head)
+                        || (anchor.split_whitespace().count() > own_words
+                            && key.starts_with(&format!("{anchor} ")))
+                })
+            };
+            let longer_elsewhere = candidates.iter().any(|other| {
+                other.info.title_id != candidate.info.title_id
+                    && other
+                        .evidence
+                        .lookup_keys
+                        .iter()
+                        .any(|key| key.split_whitespace().count() > own_words && heads(key))
+            });
+            if longer_elsewhere || episodic_name {
+                continue;
+            }
+        }
+        if range_covers && evidence_match.requires_external_id {
+            evidence_match.requires_external_id = false;
+            evidence_match.year_corroborated = true;
+        }
+        // A bracketed part of the name is
+        // exactly another of this title's own names, and no other candidate
+        // holds that name (`Kettle Vale (銅壶)`: 銅壶 is the 2008 anime's name). That
+        // second name stands in for the external id the key alone needs.
+        if evidence_match.requires_external_id {
+            let fold = |text: &str| -> String {
+                let bare = text
+                    .trim_end()
+                    .strip_suffix(')')
+                    .and_then(|head| head.rfind('(').map(|at| &head[..at]))
+                    .filter(|head| !head.trim().is_empty())
+                    .unwrap_or(text);
+                bare.to_lowercase()
+                    .chars()
+                    .filter(|ch| ch.is_alphanumeric())
+                    .collect()
+            };
+            let bracketed = bracketed_texts(release_title, &fold, |text| !text.is_empty());
+            let key = fold(&evidence_match.matched_key);
+            let own_hit = candidate
+                .evidence
+                .spelling_identity
+                .names
+                .iter()
+                .map(|name| fold(&name.raw))
+                .find(|text| !text.is_empty() && *text != key && bracketed.contains(text));
+            if let Some(text) = own_hit
+                && !candidates.iter().any(|other| {
+                    other.info.title_id != candidate.info.title_id
+                        && other
+                            .evidence
+                            .spelling_identity
+                            .names
+                            .iter()
+                            .any(|name| fold(&name.raw) == text)
+                })
+            {
+                evidence_match.requires_external_id = false;
+            }
+        }
+        // A name this candidate holds only as
+        // one season's scene name (the `Lantern Squadron` entry's name for its 48th
+        // season) is evidence for that season, never a rival to a title that
+        // holds the same name as its own. Against such a holder it stands only
+        // when the release writes, outside the name itself, the season the
+        // scene name stands for.
+        if facts.season_scoped(&candidate.info.title_id, &evidence_match.matched_key) {
+            let key = evidence_match.matched_key.as_str();
+            let contested =
+                candidates.iter().any(|other| {
+                    other.info.title_id != candidate.info.title_id
+                        && !facts.season_scoped(&other.info.title_id, key)
+                        && other.evidence.spelling_identity.names.iter().any(|name| {
+                            crate::title_matching::canonical_lookup_key(&name.raw) == key
+                        })
+                });
+            let season_word = |word: &str| {
+                word.chars().any(|ch| ch.is_ascii_digit())
+                    || matches!(
+                        word,
+                        "season"
+                            | "saison"
+                            | "staffel"
+                            | "temporada"
+                            | "cour"
+                            | "part"
+                            | "ii"
+                            | "iii"
+                            | "iv"
+                            | "v"
+                            | "vi"
+                    )
+            };
+            let key_states_season = key.split_whitespace().any(season_word);
+            let scoped_season = facts.alias_season(&candidate.info.title_id, key);
+            let written_season = name
+                .parsed
+                .episode
+                .as_ref()
+                .and_then(|episode| episode.season);
+            let confirmed =
+                !key_states_season && scoped_season.is_some() && written_season == scoped_season;
+            if !confirmed && (contested || first_pass) {
+                continue;
+            }
+        }
+        // The target parse read a season out
+        // of one of this title's own season names (`Kettlegoku 2nd Season`),
+        // leaving a shorter key that needs an indexer id. The release writes
+        // that whole season name: it names this title as fully as its own name.
+        if evidence_match.requires_external_id {
+            let prefix = format!("{} ", evidence_match.matched_key);
+            if facts
+                .alias_season_keys(&candidate.info.title_id)
+                .into_iter()
+                .any(|full| {
+                    full.starts_with(&prefix) && release_words.contains(&format!(" {full} "))
+                })
+            {
+                evidence_match.requires_external_id = false;
+            }
+        }
 
         // The matched key's specificity ranks colliding candidates: a longer
         // key names the release more precisely than a shared bare key. Score
@@ -1123,19 +1660,80 @@ fn decide_release_match(
         )
         .unwrap_or(i32::MAX / 10)
             * 10;
-        titles_per_matched_key
-            .entry(evidence_match.matched_key.clone())
-            .or_default()
-            .insert(candidate.info.title_id.as_str());
         let external_id_agreement = external_id_agreement(
             response_attributes,
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
         );
-        if evidence_match.requires_external_id && external_id_agreement != Some(true) {
+        let refused = evidence_match.requires_external_id && external_id_agreement != Some(true);
+        // A refused candidate is no rival.
+        if !refused {
+            titles_per_matched_key
+                .entry(evidence_match.matched_key.clone())
+                .or_default()
+                .insert(candidate.info.title_id.as_str());
+        }
+        if refused {
             continue;
         }
+        // The key matched only because the
+        // title's own trailing year was elided (`Copper Vale (2023)` read from a
+        // name that writes no 2023).
+        // The year the matched key ends
+        // in counts as the twin's year when the catalog has none.
+        let twin_year = candidate.info.year.or_else(|| {
+            let (_, tail) = evidence_match.matched_key.rsplit_once(' ')?;
+            (tail.len() == 4 && tail.chars().all(|ch| ch.is_ascii_digit()))
+                .then(|| tail.parse::<i32>().ok())
+                .flatten()
+                .filter(|year| (1900..=2100).contains(year))
+        });
+        let elided_shape = twin_year.and_then(|year| {
+            (!evidence_match.id_corroborated
+                && parsed.year != Some(year)
+                && evidence_match.matched_key.ends_with(&format!(" {year}")))
+            .then(|| {
+                crate::import_title_resolution::strip_trailing_year_key(&evidence_match.matched_key)
+                    .to_string()
+            })
+        });
+        let main_name = evidence_match.matched_key == candidate.evidence.canonical_key
+            || evidence_match.matched_key
+                == crate::import_title_resolution::strip_trailing_year_key(
+                    &candidate.evidence.canonical_key,
+                );
+        // A name with no year at
+        // all also lets a main-name owner take the key (`The Valley Copper Style`).
+        if main_name
+            && ((release_year.is_some() && release_year == candidate.info.year)
+                || (release_year.is_none()
+                    && !release_words
+                        .split(&format!(" {} ", evidence_match.matched_key))
+                        .skip(1)
+                        .any(|rest| {
+                            rest.split_whitespace().next().is_some_and(|word| {
+                                word.len() <= 2 && word.chars().all(|ch| ch.is_ascii_digit())
+                            })
+                        })))
+        {
+            main_name_ids.insert(candidate.info.title_id.as_str());
+        }
+        if candidate.evidence.lookup_keys.iter().any(|key| {
+            *key != evidence_match.matched_key
+                && !evidence_match.matched_key.contains(key.as_str())
+                && !key.contains(evidence_match.matched_key.as_str())
+                && release_words.contains(&format!(" {key} "))
+        }) {
+            second_name_ids.insert(candidate.info.title_id.as_str());
+        }
+        if external_id_agreement == Some(true) || evidence_match.id_corroborated {
+            id_agreed_ids.insert(candidate.info.title_id.as_str());
+        }
+        accepted_keys.insert(
+            candidate.info.title_id.as_str(),
+            evidence_match.matched_key.clone(),
+        );
         let disambiguated = candidate_presents_identity_disambiguator(
             &candidate.evidence,
             &CandidateTitleMatch {
@@ -1151,12 +1749,456 @@ fn decide_release_match(
         // A disambiguated candidate outranks an undisambiguated one outright:
         // an indexer-asserted id or a unique alias names the show, while the
         // score is only a lexical guess that both colliding titles earn equally.
+        if year_tolerated {
+            tolerated_ids.insert(candidate.info.title_id.as_str());
+        }
+        facet_of.insert(
+            candidate.info.title_id.as_str(),
+            candidate.evidence.spelling_identity.facet.as_str(),
+        );
+        matched_pool.push(candidate.info.title_id.as_str());
+        names_of.insert(
+            candidate.info.title_id.as_str(),
+            candidate.evidence.spelling_identity.names.as_slice(),
+        );
+        accepted.push((candidate.info, score, disambiguated, elided_shape));
+    }
+    // The name writes a year that exactly one
+    // accepted title has; it outranks a longer key (`Tong Hu Lanjing (2019)`:
+    // the 2019 film, not the 2011 series).
+    // Two holds: a film of the year does not take a name from a
+    // series that aired that year (`Quill.Harbor.Final.Season.Part.2.2022`:
+    // the 2013 series' last season, not the 2022 film). A name that writes a
+    // second year, which another accepted title has (`Lantern Mask (1984 &
+    // 2005)`), names more than one entry, so its parsed year chooses nothing.
+    if let Some(year) = release_year {
+        let dated: Vec<usize> = accepted
+            .iter()
+            .enumerate()
+            .filter(|(_, (info, _, _, _))| info.year == Some(year))
+            .map(|(at, _)| at)
+            .collect();
+        let held = dated.len() == 1
+            && {
+                let only = &accepted[dated[0]].0;
+                // Spacing aside (`tong hu lan jing` is `tonghu lanjing`).
+                let words_of = |id: &str| {
+                    accepted_keys
+                        .get(id)
+                        .map(|key| key.chars().filter(|ch| !ch.is_whitespace()).count())
+                        .unwrap_or(0)
+                };
+                let series_aired = movie_ids.contains(only.title_id.as_str())
+                    && accepted.iter().any(|(info, _, _, _)| {
+                        info.title_id != only.title_id
+                            && !movie_ids.contains(info.title_id.as_str())
+                            && facts.air_years(info.title_id.as_str()).is_some_and(|years| years.contains(&year))
+                            // ... on a longer name of its own than the film's, spacing aside
+                            // (`quill harbor final season part 2`), not on
+                            // the shared name alone (`Tong Hu Lanjing (2019)`).
+                            && words_of(info.title_id.as_str()) > words_of(only.title_id.as_str())
+                    });
+                let written_years: BTreeSet<i32> = release_title
+                    .split(|ch: char| !ch.is_ascii_digit())
+                    .filter(|token| token.len() == 4)
+                    .filter_map(|token| token.parse::<i32>().ok())
+                    .filter(|other| (1900..=2100).contains(other) && *other != year)
+                    .collect();
+                let second_year = accepted.iter().any(|(info, _, _, _)| {
+                    info.title_id != only.title_id
+                        && info
+                            .year
+                            .is_some_and(|other| written_years.contains(&other))
+                });
+                series_aired || second_year
+            };
+        if !held && let [only] = dated.as_slice() {
+            let top = accepted
+                .iter()
+                .map(|(_, score, _, _)| *score)
+                .max()
+                .unwrap_or(0);
+            if accepted[*only].1 < top {
+                accepted[*only].1 = top + 1;
+            }
+        }
+    }
+    // A release that names a season and
+    // episode and also writes that episode's title (`The.Shoal.S01E12.The.Lantern.Sub`)
+    // names the series whose episode carries that title. When exactly one
+    // accepted series has the title for a named episode, it is the match,
+    // before any later rule drops or prefers a same-name sibling.
+    if accepted.len() >= 2 {
+        let parsed = &name.parsed;
+        if let Some(episode) = parsed.episode.as_ref()
+            && let Some(season) = episode.season
+            && !episode.episode_numbers.is_empty()
+        {
+            let release_plain: String = format!(
+                " {} ",
+                release_title
+                    .to_lowercase()
+                    .chars()
+                    .filter(|ch| !matches!(ch, '\'' | '\u{2019}'))
+                    .map(|ch| if ch.is_alphanumeric() { ch } else { ' ' })
+                    .collect::<String>()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+            let generic = |text: &str| {
+                text.split_whitespace().count() < 2 && text.chars().count() < 8
+                    || matches!(
+                        text.split_whitespace().next(),
+                        Some("episode" | "tba" | "tbd" | "part" | "chapter")
+                    )
+            };
+            let mut named: Vec<&TitleMatchInfo> = Vec::new();
+            // Titles named in full, not only with the leading
+            // article dropped (`An Iron Gate` written, `The Iron Gate` on file).
+            let mut named_full: Vec<&TitleMatchInfo> = Vec::new();
+            for (info, _, _, _) in &accepted {
+                if named.iter().any(|seen| seen.title_id == info.title_id) {
+                    continue;
+                }
+                // An episode titled with the show's own name
+                // (`Bramble` for episode 7 of `Bramble (1987)`) names nothing
+                // beyond the key; a leading article may be left out of the name
+                // (`Lamps.Of.Change` for `The Lamps of Change`).
+                let own_key = accepted_keys.get(info.title_id.as_str()).map(|key| {
+                    format!(
+                        " {} ",
+                        crate::import_title_resolution::strip_trailing_year_key(key).trim()
+                    )
+                });
+                let hit = episode.episode_numbers.iter().any(|number| {
+                    facts
+                        .episode_title(info.title_id.as_str(), season, *number)
+                        .is_some_and(|text| {
+                            if generic(text) {
+                                return false;
+                            }
+                            if own_key
+                                .as_deref()
+                                .is_some_and(|key| key.contains(&format!(" {text} ")))
+                            {
+                                return false;
+                            }
+                            let bare = ["the ", "a ", "an "]
+                                .iter()
+                                .find_map(|article| text.strip_prefix(article))
+                                .unwrap_or(text);
+                            release_plain.contains(&format!(" {text} "))
+                                || (bare != text
+                                    && bare.split_whitespace().count() >= 2
+                                    && release_plain.contains(&format!(" {bare} ")))
+                        })
+                });
+                if hit {
+                    named.push(info);
+                    let full = episode.episode_numbers.iter().any(|number| {
+                        facts
+                            .episode_title(info.title_id.as_str(), season, *number)
+                            .is_some_and(|text| {
+                                !generic(text) && release_plain.contains(&format!(" {text} "))
+                            })
+                    });
+                    if full {
+                        named_full.push(info);
+                    }
+                }
+            }
+            if named.len() >= 2
+                && let [only] = named_full.as_slice()
+            {
+                return Some((*only).clone());
+            }
+            if let [only] = named.as_slice() {
+                return Some((*only).clone());
+            }
+        }
+    }
+    if episodic_name
+        && accepted
+            .iter()
+            .any(|(info, _, _, _)| !movie_ids.contains(info.title_id.as_str()))
+    {
+        // A movie whose matched key
+        // runs on past an accepted series or anime candidate's key (`kettlepaw
+        // ova` against `kettlepaw`) names the release more precisely and stays.
+        let series_keys: Vec<&String> = accepted
+            .iter()
+            .filter(|(info, _, _, _)| !movie_ids.contains(info.title_id.as_str()))
+            .filter_map(|(info, _, _, _)| accepted_keys.get(info.title_id.as_str()))
+            .collect();
+        let dropped: HashSet<String> = movie_ids
+            .iter()
+            .filter(|id| {
+                !(accepted_keys.get(**id).is_some_and(|movie_key| {
+                    series_keys
+                        .iter()
+                        .all(|series_key| movie_key.starts_with(&format!("{series_key} ")))
+                }))
+            })
+            .map(|id| (*id).to_string())
+            .collect();
+        accepted.retain(|(info, _, _, _)| !dropped.contains(&info.title_id));
+        for ids in titles_per_matched_key.values_mut() {
+            ids.retain(|id| !dropped.contains(*id));
+        }
+    }
+    // A candidate let through only by
+    // the tolerance yields to an accepted candidate whose year did not conflict;
+    // it is neither winner nor rival.
+    if !tolerated_ids.is_empty()
+        && accepted
+            .iter()
+            .any(|(info, _, _, _)| !tolerated_ids.contains(info.title_id.as_str()))
+    {
+        let dropped: HashSet<String> = tolerated_ids.iter().map(|id| (*id).to_string()).collect();
+        accepted.retain(|(info, _, _, _)| !dropped.contains(&info.title_id));
+        for ids in titles_per_matched_key.values_mut() {
+            ids.retain(|id| !dropped.contains(*id));
+        }
+    }
+    // A year-elided match yields to a candidate
+    // that matched the bare shape as written; it is neither winner nor rival.
+    {
+        let bare = accepted
+            .iter()
+            .filter(|(_, _, _, elided)| elided.is_none())
+            .map(|(info, _, _, _)| info.title_id.as_str())
+            .collect::<HashSet<_>>();
+        // A bare-shape title whose last
+        // episode aired before the twin's year ended before the twin began, so
+        // it does not take a yearless name from the twin.
+        let dropped = accepted
+            .iter()
+            .filter(|(info, _, _, elided)| {
+                elided.as_deref().is_some_and(|shape| {
+                    titles_per_matched_key.get(shape).is_some_and(|ids| {
+                        ids.iter().any(|id| {
+                            bare.contains(id)
+                                && (info.year.is_none_or(|twin_year| {
+                                    latest_air_year
+                                        .get(id)
+                                        .is_none_or(|last| *last >= twin_year)
+                                }))
+                        })
+                    })
+                })
+            })
+            .map(|(info, _, _, _)| info.title_id.clone())
+            .collect::<HashSet<_>>();
+        if !dropped.is_empty() {
+            accepted.retain(|(info, _, _, _)| !dropped.contains(&info.title_id));
+            for ids in titles_per_matched_key.values_mut() {
+                ids.retain(|id| !dropped.contains(*id));
+            }
+        }
+    }
+    // A name that writes a year and carries
+    // no season, episode, absolute number or pack mark reads as a film. When
+    // exactly one film of that year and one or more series share the matched
+    // key, the series give way (`Copper.Revenants.2021.SUBFRENCH.720p.WEB`:
+    // the 2021 live-action film, not the 2021 anime).
+    if release_year.is_some()
+        && !crate::acquisition_release_search::neutral_is_episodic(&name.parsed)
+        // A written episode range or
+        // dashed episode number the parser missed is not a film's shape.
+        && !(crate::acquisition_release_search::written_episode_range(release_title))
+        // A name that says OVA is not a film's shape.
+        && !(release_words.split_whitespace().any(|word| matches!(word, "ova" | "oav" | "ovas" | "oad")))
+        // A pack word reads as a series release (`Ember Ledger [2006] COMPLETE (Series+…)`).
+        && !release_words.split_whitespace().any(|word| PACK_WORDS.contains(&word))
+    {
+        let mut dropped: HashSet<String> = HashSet::new();
+        for ids in titles_per_matched_key.values() {
+            let films: Vec<&str> = ids
+                .iter()
+                .copied()
+                .filter(|id| movie_ids.contains(id))
+                .filter(|id| {
+                    accepted
+                        .iter()
+                        .any(|(info, _, _, _)| info.title_id == *id && info.year == release_year)
+                })
+                .collect();
+            if films.len() == 1
+                && ids
+                    .iter()
+                    .all(|id| *id == films[0] || !movie_ids.contains(id))
+                && !ids
+                    .iter()
+                    .any(|id| *id != films[0] && id_agreed_ids.contains(id))
+            {
+                dropped.extend(
+                    ids.iter()
+                        .filter(|id| **id != films[0])
+                        .map(|id| id.to_string()),
+                );
+            }
+        }
+        if !dropped.is_empty() {
+            accepted.retain(|(info, _, _, _)| !dropped.contains(&info.title_id));
+            for ids in titles_per_matched_key.values_mut() {
+                ids.retain(|id| !dropped.contains(*id));
+            }
+        }
+    }
+    // As Radarr and Sonarr do, a title
+    // whose own main name is the matched key owns that key against titles that
+    // reached it only through an alias; an indexer id still overrides.
+    {
+        let mut owners: HashMap<String, &str> = HashMap::new();
+        let (fit_seasons, fit_top): (Vec<u32>, Option<u32>) = name
+            .parsed
+            .episode
+            .as_ref()
+            .map(|episode| {
+                let mut seasons = episode.season_numbers.clone();
+                if seasons.is_empty() {
+                    seasons.extend(episode.season);
+                }
+                (seasons, episode.episode_numbers.iter().max().copied())
+            })
+            .unwrap_or_default();
+        // A name that writes an anime-only mark
+        // (`OVA`, `OAD`, the `AT-X` or `BS11` broadcast) does not let a non-anime
+        // owner take the key from an anime title that reached it by alias.
+        let anime_mark = [" ova ", " oad ", " at x ", " bs11 "]
+            .iter()
+            .any(|mark| release_words.contains(mark));
+        let anime = scryer_domain::MediaFacet::Anime.as_str();
+        for (key, ids) in &titles_per_matched_key {
+            let mains: Vec<&str> = ids
+                .iter()
+                .copied()
+                .filter(|id| main_name_ids.contains(id))
+                .collect();
+            if anime_mark
+                && mains.len() == 1
+                && facet_of.get(mains[0]).is_some_and(|facet| *facet != anime)
+                && ids.iter().any(|id| {
+                    *id != mains[0] && facet_of.get(id).is_some_and(|facet| *facet == anime)
+                })
+            {
+                continue;
+            }
+            if mains.len() == 1
+                && ids.len() >= 2
+                && !ids
+                    .iter()
+                    .any(|id| *id != mains[0] && id_agreed_ids.contains(id))
+            {
+                // With a season or
+                // episode in the name, the owner must fit it; a sibling that
+                // alone fits takes the key instead; otherwise nobody owns it.
+                if !fit_seasons.is_empty() {
+                    let fits = |id: &str| facts.season_fit(id, &fit_seasons, fit_top);
+                    let owner_fits = fits(mains[0]);
+                    // Every matched title counts, including one a later step
+                    // dropped (a year twin), so a sibling owns the key only
+                    // when nothing else that matched fits.
+                    let others: Vec<&str> = matched_pool
+                        .iter()
+                        .copied()
+                        .filter(|id| *id != mains[0] && fits(id))
+                        .collect();
+                    let chosen = if owner_fits {
+                        Some(mains[0])
+                    } else if !owner_fits && others.len() == 1 && ids.contains(&others[0]) {
+                        Some(others[0])
+                    } else {
+                        None
+                    };
+                    if let Some(id) = chosen {
+                        owners.insert(key.clone(), id);
+                    }
+                    continue;
+                }
+                owners.insert(key.clone(), mains[0]);
+            }
+        }
+        if !owners.is_empty() {
+            let yielded: HashSet<String> = accepted
+                .iter()
+                .filter(|(info, _, _, _)| {
+                    accepted_keys
+                        .get(info.title_id.as_str())
+                        .is_some_and(|key| {
+                            owners
+                                .get(key)
+                                .is_some_and(|owner| *owner != info.title_id.as_str())
+                        })
+                        && !second_name_ids.contains(info.title_id.as_str())
+                })
+                .map(|(info, _, _, _)| info.title_id.clone())
+                .collect();
+            if !yielded.is_empty() {
+                accepted.retain(|(info, _, _, _)| !yielded.contains(&info.title_id));
+                for ids in titles_per_matched_key.values_mut() {
+                    ids.retain(|id| !yielded.contains(*id));
+                }
+            }
+        }
+    }
+    // A candidate matched on a one-word
+    // key yields to an accepted candidate whose longer matched key holds that
+    // word (`ashgrove` against `tale of ashgrove 2026`).
+    {
+        // Only a candidate still standing takes the word: one already dropped
+        // (year tolerance, year twin, canonical-first) does not (Kettle 1/2 (2024)
+        // against the 1989 series).
+        let standing: HashSet<&str> = accepted
+            .iter()
+            .map(|(info, _, _, _)| info.title_id.as_str())
+            .collect();
+        let yielded: HashSet<String> = accepted
+            .iter()
+            .filter_map(|(info, _, _, _)| {
+                let key = accepted_keys.get(info.title_id.as_str())?;
+                if key.split_whitespace().count() != 1 {
+                    return None;
+                }
+                accepted_keys
+                    .iter()
+                    .any(|(other, other_key)| {
+                        let other_key =
+                            crate::import_title_resolution::strip_trailing_year_key(other_key);
+                        *other != info.title_id.as_str()
+                            && standing.contains(*other)
+                            && other_key.split_whitespace().count() > 1
+                            && other_key.split_whitespace().any(|word| word == key)
+                    })
+                    .then(|| info.title_id.clone())
+            })
+            .collect();
+        if !yielded.is_empty() {
+            accepted.retain(|(info, _, _, _)| !yielded.contains(&info.title_id));
+            for ids in titles_per_matched_key.values_mut() {
+                ids.retain(|id| !yielded.contains(*id));
+            }
+        }
+    }
+    let mut evidence_of: HashMap<&str, (bool, i32)> = HashMap::new();
+    for (info, score, disambiguated, _) in &accepted {
+        evidence_of.insert(info.title_id.as_str(), (*disambiguated, *score));
+    }
+    let accepted_view: Vec<(&str, bool, i32)> = accepted
+        .iter()
+        .map(|(info, score, disambiguated, _)| (info.title_id.as_str(), *disambiguated, *score))
+        .collect();
+    let accepted_all = accepted.clone();
+    for (info, score, disambiguated, _) in accepted {
         match best {
             Some((best_info, best_score, best_disambiguated))
                 if (disambiguated, score) < (best_disambiguated, best_score)
                     || ((disambiguated, score) == (best_disambiguated, best_score)
-                        && candidate.info.title_id >= best_info.title_id) => {}
-            _ => best = Some((&candidate.info, score, disambiguated)),
+                        && info.title_id >= best_info.title_id) => {}
+            _ => {
+                best = Some((info, score, disambiguated));
+            }
         }
     }
 
@@ -1167,17 +2209,670 @@ fn decide_release_match(
     if !best.is_some_and(|(_, _, disambiguated)| disambiguated)
         && let Some((collision_key, colliding_titles)) = titles_per_matched_key
             .iter()
-            .find(|(_, title_ids)| title_ids.len() >= 2)
+            .find(|(_, ids)| ids.len() >= 2)
     {
+        // The rules below choose from
+        // one colliding key's titles. When two keys collide on different
+        // title sets (`copper bell` and `lantern hush`), which key they read would
+        // be an ordering choice, not evidence: refuse.
+        {
+            let mut sets: Vec<&BTreeSet<&str>> = titles_per_matched_key
+                .values()
+                .filter(|ids| ids.len() >= 2)
+                .collect();
+            sets.sort();
+            sets.dedup();
+            if sets.len() >= 2 {
+                return None;
+            }
+        }
         tracing::debug!(
             release = release_title,
             matched_key = collision_key.as_str(),
             title_count = colliding_titles.len(),
             "RSS sync: skipping release — shared canonical key matches multiple titles with no disambiguator"
         );
+        // The name writes a season (and
+        // episode) that exactly one of the colliding titles has in the catalog
+        // (`Wrens.Curious.Voyage.S04E01` against a two-season 1993 entry
+        // and the 2012 series). Take that title instead of refusing.
+        if let Some(episode) = name.parsed.episode.as_ref() {
+            let mut seasons = episode.season_numbers.clone();
+            if seasons.is_empty() {
+                seasons.extend(episode.season);
+            }
+            let top = episode.episode_numbers.iter().max().copied();
+            if !seasons.is_empty() {
+                let mut fitting: Vec<&str> = colliding_titles
+                    .iter()
+                    .copied()
+                    .filter(|id| facts.season_fit(id, &seasons, top))
+                    .collect();
+                {
+                    let compact = |key: &str| {
+                        key.chars()
+                            .filter(|ch| !ch.is_whitespace())
+                            .collect::<String>()
+                    };
+                    let shared = compact(crate::import_title_resolution::strip_trailing_year_key(
+                        collision_key.as_str(),
+                    ));
+                    // A series that holds the key only as an alias and fits
+                    // counts as well. A sibling on the key's year form (`copper
+                    // vale 1978` against `copper vale`) does not: the bare name
+                    // goes to the bare entry, as the scene names it.
+                    let open = |id: &str| facts.season_fit(id, &seasons, top);
+                    let movie = MediaFacet::Movie.as_str();
+                    fitting.extend(
+                        candidates
+                            .iter()
+                            .filter(|candidate| candidate.evidence.spelling_identity.facet != movie)
+                            .filter(|candidate| {
+                                colliding_titles.contains(candidate.info.title_id.as_str())
+                                    || (compact(
+                                        crate::import_title_resolution::strip_trailing_year_key(
+                                            &candidate.evidence.canonical_key,
+                                        ),
+                                    ) != shared
+                                        && candidate
+                                            .evidence
+                                            .lookup_keys
+                                            .iter()
+                                            .any(|key| compact(key) == shared))
+                            })
+                            .map(|candidate| candidate.info.title_id.as_str())
+                            .filter(|id| open(id)),
+                    );
+                }
+                fitting.sort_unstable();
+                fitting.dedup();
+                // When exactly one
+                // fitting title is a colliding title named by the key itself
+                // and every other fitting title holds the key only as an alias
+                // (`Portmere.S01E01` against `Portmere` 2023 and `Road to
+                // Portmere`), the main-name title stands.
+                if fitting.len() >= 2 {
+                    let compact = |key: &str| {
+                        key.chars()
+                            .filter(|ch| !ch.is_whitespace())
+                            .collect::<String>()
+                    };
+                    let shared = compact(crate::import_title_resolution::strip_trailing_year_key(
+                        collision_key.as_str(),
+                    ));
+                    let main: Vec<&str> = fitting
+                        .iter()
+                        .copied()
+                        .filter(|id| colliding_titles.contains(id))
+                        .filter(|id| {
+                            candidates.iter().any(|candidate| {
+                                candidate.info.title_id == *id
+                                    && compact(
+                                        crate::import_title_resolution::strip_trailing_year_key(
+                                            &candidate.evidence.canonical_key,
+                                        ),
+                                    ) == shared
+                            })
+                        })
+                        .collect();
+                    if let [only] = main.as_slice()
+                        && fitting
+                            .iter()
+                            .all(|id| id == only || !colliding_titles.contains(id))
+                    {
+                        fitting = vec![*only];
+                    }
+                }
+                // The fitting title must match on its own main name; a title
+                // that only holds the key as an alias is not taken this way.
+                if let [only] = fitting.as_slice()
+                    && let Some(candidate) = candidates.iter().find(|candidate| candidate.info.title_id == *only)
+                    // The title taken is one the scene names
+                    // episodes by (it carries a TVDB id).
+                    && (candidate.info.tvdb_id.is_some())
+                    && {
+                        // Compare with spaces dropped: `wren s` and `wrens` are one name.
+                        let compact = |key: &str| key.chars().filter(|ch| !ch.is_whitespace()).collect::<String>();
+                        let own = crate::import_title_resolution::strip_trailing_year_key(&candidate.evidence.canonical_key);
+                        compact(own) == compact(collision_key.as_str())
+                            || compact(&candidate.evidence.canonical_key) == compact(collision_key.as_str())
+                    }
+                {
+                    return Some(candidate.info.clone());
+                }
+            }
+        }
+        // A colliding title dated after
+        // the year the release was posted cannot be it. When that leaves one
+        // dated title, take it (`5 Lanterns per Second` posted in 2020
+        // against the 2007 film and the 2025 remake).
+        if let Some(posted) = posted_year {
+            let year_of = |id: &str| {
+                candidates
+                    .iter()
+                    .find(|c| c.info.title_id == id)
+                    .and_then(|c| c.info.year)
+            };
+            let later = colliding_titles
+                .iter()
+                .filter(|id| year_of(id).is_some_and(|year| year > posted))
+                .count();
+            let earlier: Vec<&str> = colliding_titles
+                .iter()
+                .copied()
+                .filter(|id| year_of(id).is_some_and(|year| year <= posted))
+                .collect();
+            if later > 0
+                && let [only] = earlier.as_slice()
+                && earlier.len() + later == colliding_titles.len()
+                && let Some(candidate) = candidates
+                    .iter()
+                    .find(|candidate| candidate.info.title_id == *only)
+            {
+                return Some(candidate.info.clone());
+            }
+        }
+        // A bundle name (XEM scene name
+        // or season name) longer than the shared key is found in the release
+        // name for exactly one colliding title, quote marks folded
+        // (`Wrens Curious Voyage Part 6 - Copper Tide`). Take that title.
+        {
+            let mut ids: Vec<&str> = colliding_titles.iter().copied().collect();
+            ids.sort_unstable();
+            if let Some((owner, _)) = facts.bundle_name_owner(release_title, &ids, &collision_key) {
+                if let Some(candidate) = candidates
+                    .iter()
+                    .find(|candidate| candidate.info.title_id == owner)
+                {
+                    return Some(candidate.info.clone());
+                }
+            }
+        }
         return None;
     }
 
+    // When the name gives no year and the pick
+    // is an entry with no year of its own (a placeholder announced ahead of
+    // its metadata), a single title standing on exactly the same evidence
+    // that does carry a year wins over it. The title-id order is no reason
+    // to hand the release to the placeholder.
+    if release_year.is_none()
+        && let Some((best_info, best_score, best_disambiguated)) = best
+        && best_info.year.is_none()
+    {
+        let dated: Vec<&TitleMatchInfo> = accepted_all
+            .iter()
+            .filter(|(info, score, disambiguated, _)| {
+                info.title_id != best_info.title_id
+                    && (*disambiguated, *score) == (best_disambiguated, best_score)
+                    && info.year.is_some()
+            })
+            .map(|(info, _, _, _)| *info)
+            .collect();
+        if let [only] = dated.as_slice() {
+            best = Some((only, best_score, best_disambiguated));
+        }
+    }
+
+    // Another title standing on exactly the pick's evidence (disambiguator and
+    // score) leaves only the title-id order to choose, and the name names
+    // neither. Twins that share a written name are settled by the season and
+    // episode the name writes, when exactly one of them has it; otherwise the
+    // release is refused. Titles that meet only on a folded key (an accent
+    // dropped: `Niño`/`Nino`) are settled by whose own spelling, accents kept,
+    // stands in the name; with none or more than one, the release is refused.
+    if let Some((best_info, best_score, best_disambiguated)) = best {
+        let tied: Vec<&str> = accepted_view
+            .iter()
+            .filter(|(id, disambiguated, score)| {
+                *id != best_info.title_id.as_str()
+                    && (*disambiguated, *score) == (best_disambiguated, best_score)
+            })
+            .map(|(id, _, _)| *id)
+            .collect();
+        let plain = |text: &str| {
+            let lowered: String = text
+                .to_lowercase()
+                .chars()
+                .map(|ch| if ch.is_alphanumeric() { ch } else { ' ' })
+                .collect();
+            format!(
+                " {} ",
+                lowered.split_whitespace().collect::<Vec<_>>().join(" ")
+            )
+        };
+        let spellings = |id: &str| -> HashSet<String> {
+            names_of
+                .get(id)
+                .map(|names| {
+                    // A catalog name's trailing aside (`Bramble Run (2018)`)
+                    // is not part of the spelling a release writes.
+                    names
+                        .iter()
+                        .flat_map(|name| {
+                            let bare = match name
+                                .raw
+                                .trim_end()
+                                .strip_suffix(')')
+                                .and_then(|head| head.rfind('(').map(|at| &head[..at]))
+                            {
+                                Some(head) if !head.trim().is_empty() => Some(plain(head)),
+                                _ => None,
+                            };
+                            std::iter::once(plain(&name.raw)).chain(bare)
+                        })
+                        .filter(|text| text.trim().chars().count() >= 3)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let own = spellings(best_info.title_id.as_str());
+        let (tied, same): (Vec<&str>, Vec<&str>) = tied
+            .into_iter()
+            .partition(|id| spellings(id).is_disjoint(&own));
+        if !same.is_empty() {
+            let mut twins: Vec<&TitleMatchInfo> = std::iter::once(best_info)
+                .chain(
+                    accepted_all
+                        .iter()
+                        .map(|(info, _, _, _)| *info)
+                        .filter(|info| same.contains(&info.title_id.as_str())),
+                )
+                .collect();
+            twins.sort_by(|l, r| l.title_id.cmp(&r.title_id));
+            twins.dedup_by(|l, r| l.title_id == r.title_id);
+            let fitting = name.parsed.episode.as_ref().and_then(|episode| {
+                let mut seasons = episode.season_numbers.clone();
+                if seasons.is_empty() {
+                    seasons.extend(episode.season);
+                }
+                let top = episode.episode_numbers.iter().max().copied();
+                (!seasons.is_empty()).then(|| {
+                    twins
+                        .iter()
+                        .copied()
+                        .filter(|info| facts.season_fit(info.title_id.as_str(), &seasons, top))
+                        .collect::<Vec<_>>()
+                })
+            });
+            if let Some([only]) = fitting.as_deref() {
+                return Some((*only).clone());
+            }
+            return None;
+        }
+        if !tied.is_empty() {
+            let release = plain(release_title);
+            let mut standing: Vec<&str> = std::iter::once(best_info.title_id.as_str())
+                .chain(tied.iter().copied())
+                .filter(|id| {
+                    spellings(id)
+                        .iter()
+                        .any(|text| release.contains(text.as_str()))
+                })
+                .collect();
+            standing.dedup();
+            if let [only] = standing.as_slice()
+                && let Some((info, _, _, _)) = accepted_all
+                    .iter()
+                    .find(|(info, _, _, _)| info.title_id.as_str() == *only)
+            {
+                return Some((*info).clone());
+            }
+            return None;
+        }
+    }
+    // The name writes a year and the
+    // pick is an entry with no year; a single accepted title of exactly that
+    // year is the one the name dates (`Kettlekiri 1962`: the 1962 film, not a
+    // year-less entry of the same name).
+    if let Some(year) = release_year
+        && let Some((best_info, best_score, best_disambiguated)) = best
+        && best_info.year.is_none()
+    {
+        let dated: Vec<&TitleMatchInfo> = accepted_all
+            .iter()
+            .filter(|(info, _, _, _)| {
+                info.title_id != best_info.title_id && info.year == Some(year)
+            })
+            .map(|(info, _, _, _)| *info)
+            .collect();
+        if let [only] = dated.as_slice() {
+            best = Some((only, best_score, best_disambiguated));
+        }
+    }
+    // The name writes a year (and no episode
+    // numbering) that the pick does not carry:
+    //  - one title of exactly that year matched the name and was dropped by a
+    //    later yield (`Wren Hears a Bell 2008`: the 2008 film, not the
+    //    year-less series entry): take it;
+    //  - otherwise, when the pick has no year and a candidate of exactly that
+    //    year exists (even one whose proof failed: `Kettlekiri 1962`): refuse;
+    //  - otherwise, when the pick is a film with no year and another candidate
+    //    let through by year tolerance yielded to it (`Lamp Keeper 2024`
+    //    against `Lampkeeper`): refuse.
+    if let Some(year) = release_year
+        && let Some((best_info, best_score, best_disambiguated)) = best
+        && best_info.year != Some(year)
+        && name.parsed.episode.is_none()
+    {
+        let standing: HashSet<&str> = accepted_all
+            .iter()
+            .map(|(info, _, _, _)| info.title_id.as_str())
+            .collect();
+        let info_of = |id: &str| {
+            candidates
+                .iter()
+                .find(|candidate| candidate.info.title_id == id)
+                .map(|candidate| candidate.info)
+        };
+        let dropped_dated: Vec<&TitleMatchInfo> = {
+            let mut ids: Vec<&str> = matched_pool
+                .iter()
+                .copied()
+                .filter(|id| *id != best_info.title_id.as_str() && !standing.contains(id))
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            ids.into_iter()
+                .filter_map(info_of)
+                .filter(|info| info.year == Some(year))
+                .collect()
+        };
+        if let [only] = dropped_dated.as_slice() {
+            best = Some((only, best_score, best_disambiguated));
+        } else if best_info.year.is_none() && {
+            // The dated title's own name is written in the release (spaces
+            // and marks aside) and is no shorter than the pick's key: a
+            // stray short title of that year (`Seek` in `Seek for
+            // the Copper Moon (2023)`) does not count.
+            let compact = |text: &str| -> String {
+                text.to_lowercase()
+                    .chars()
+                    .filter(|ch| ch.is_alphanumeric())
+                    .collect()
+            };
+            let release_compact = compact(release_title);
+            let pick_len = accepted_keys
+                .get(best_info.title_id.as_str())
+                .map(|key| compact(key).chars().count())
+                .unwrap_or(usize::MAX);
+            candidates.iter().any(|candidate| {
+                candidate.info.title_id != best_info.title_id
+                    && candidate.info.year == Some(year)
+                    && candidate
+                        .evidence
+                        .spelling_identity
+                        .names
+                        .iter()
+                        .any(|name| {
+                            let bare = name
+                                .raw
+                                .trim_end()
+                                .strip_suffix(')')
+                                .and_then(|head| head.rfind('(').map(|at| &head[..at]))
+                                .unwrap_or(&name.raw);
+                            let text = compact(bare);
+                            text.chars().count() >= pick_len.max(4)
+                                && release_compact.contains(&text)
+                        })
+            })
+        } {
+            return None;
+        } else if best_info.year.is_none()
+            // films only: a year-less series entry is often the live listing of
+            // a dated run (`铜壶修仙传 慕铜之战 [2026][16]`)
+            && movie_ids.contains(best_info.title_id.as_str())
+            && tolerated_ids
+                .iter()
+                .any(|id| *id != best_info.title_id.as_str())
+        {
+            return None;
+        }
+    }
+    // The name writes an episode
+    // number with no season beyond every episode the pick has, and exactly one
+    // other matched title has that many (`[铜壶侦探][第1218集]` against a
+    // one-episode entry). Take that title.
+    if !(release_year.is_some() && release_year == best.map(|(info, _, _)| info.year).flatten())
+        && let Some((best_info, best_score, best_disambiguated)) = best
+        && let Some(episode) = name.parsed.episode.as_ref()
+        && episode.season_numbers.is_empty()
+        && episode.season.is_none()
+    {
+        let written = episode
+            .absolute_episode_numbers
+            .iter()
+            .chain(episode.episode_numbers.iter())
+            .max()
+            .copied();
+        if let Some(number) = written
+            && facts
+                .episode_total(best_info.title_id.as_str())
+                .is_some_and(|total| number > total)
+        {
+            let mut holders: Vec<&str> = matched_pool
+                .iter()
+                .copied()
+                .filter(|id| *id != best_info.title_id.as_str())
+                .filter(|id| facts.episode_total(id).is_some_and(|total| total >= number))
+                .collect();
+            holders.sort_unstable();
+            holders.dedup();
+            if let [only] = holders.as_slice()
+                && let Some(candidate) = candidates
+                    .iter()
+                    .find(|candidate| candidate.info.title_id == *only)
+            {
+                best = Some((candidate.info, best_score, best_disambiguated));
+            }
+        }
+    }
+    // A tie the best loop broke by title id,
+    // where the name writes a bracketed second name that exactly one tied title
+    // holds as its own (`Salt and Ash (Shio to Hai)`). Take it.
+    if let Some((_, best_score, best_disambiguated)) = best {
+        let tied: Vec<&TitleMatchInfo> = accepted_all
+            .iter()
+            .filter(|(_, score, disambiguated, _)| {
+                (*disambiguated, *score) == (best_disambiguated, best_score)
+            })
+            .map(|(info, _, _, _)| *info)
+            .collect();
+        if tied.len() >= 2 {
+            let fold = |text: &str| -> String {
+                text.to_lowercase()
+                    .chars()
+                    .filter(|ch| ch.is_alphanumeric())
+                    .collect()
+            };
+            let bracketed = bracketed_texts(release_title, &fold, |text| text.chars().count() >= 4);
+            let holds = |id: &str| {
+                candidates
+                    .iter()
+                    .filter(|candidate| candidate.info.title_id == id)
+                    .flat_map(|candidate| candidate.evidence.spelling_identity.names.iter())
+                    .any(|name| bracketed.contains(&fold(&name.raw)))
+            };
+            let holders: Vec<&&TitleMatchInfo> = tied
+                .iter()
+                .filter(|info| holds(info.title_id.as_str()))
+                .collect();
+            if let [only] = holders.as_slice() {
+                best = Some((**only, best_score, best_disambiguated));
+            }
+        }
+    }
+    // A film-shaped name (a year, no
+    // season, episode, written range or pack word) whose pick is a series that
+    // matched only as `<film's key> <year>`, while the film of that year
+    // matched the bare key (`Bramblo.2024.FRENCH` against `Bramblò (2024)`).
+    // Take the film.
+    if let Some(year) = release_year
+        && let Some((best_info, best_score, best_disambiguated)) = best
+        && !movie_ids.contains(best_info.title_id.as_str())
+        && !crate::acquisition_release_search::neutral_is_episodic(&name.parsed)
+        && !crate::acquisition_release_search::written_episode_range(release_title)
+        && !release_words
+            .split_whitespace()
+            .any(|word| PACK_WORDS.contains(&word))
+        && let Some(pick_key) = accepted_keys.get(best_info.title_id.as_str())
+    {
+        let pick_key = pick_key.split_whitespace().collect::<Vec<_>>().join(" ");
+        let films: Vec<&TitleMatchInfo> = accepted_all
+            .iter()
+            .map(|(info, _, _, _)| *info)
+            .filter(|info| movie_ids.contains(info.title_id.as_str()) && info.year == Some(year))
+            .filter(|info| {
+                accepted_keys
+                    .get(info.title_id.as_str())
+                    .is_some_and(|key| {
+                        format!(
+                            "{} {}",
+                            key.split_whitespace().collect::<Vec<_>>().join(" "),
+                            year
+                        ) == pick_key
+                    })
+            })
+            .collect();
+        if let [only] = films.as_slice() {
+            best = Some((only, best_score, best_disambiguated));
+        }
+    }
+    // The name writes a season (and
+    // episode) the pick does not have, and exactly one other accepted title
+    // has it (`The.Shoal.S05E10` against a one-season `The Shoal (2021)`).
+    // Take that title.
+    if let Some((best_info, best_score, best_disambiguated)) = best
+        && let Some(episode) = name.parsed.episode.as_ref()
+    {
+        let mut seasons = episode.season_numbers.clone();
+        if seasons.is_empty() {
+            seasons.extend(episode.season);
+        }
+        let top = episode.episode_numbers.iter().max().copied();
+        let fits = |id: &str| facts.season_fit(id, &seasons, top);
+        if !seasons.is_empty() && !fits(best_info.title_id.as_str()) {
+            let mut fitting: Vec<&TitleMatchInfo> = accepted_all
+                .iter()
+                .map(|(info, _, _, _)| *info)
+                .filter(|info| info.title_id != best_info.title_id && fits(info.title_id.as_str()))
+                .collect();
+            fitting.sort_by(|left, right| left.title_id.cmp(&right.title_id));
+            fitting.dedup_by(|left, right| left.title_id == right.title_id);
+            if let [only] = fitting.as_slice() {
+                best = Some((only, best_score, best_disambiguated));
+            }
+        }
+    }
+    // The name writes, as whole words,
+    // another title's name that contains the pick's matched key and runs
+    // longer (`Kettle/stay night Movie: Brass Feel` against `Kettle/stay night`).
+    // The pick then rests on part of a longer title: refuse.
+    if let Some((best_info, _, _)) = best
+        && let Some(pick_key) = accepted_keys.get(best_info.title_id.as_str())
+    {
+        let plain = |text: &str, drop_apostrophe: bool| {
+            let lowered: String = text
+                .to_lowercase()
+                .chars()
+                .filter(|ch| !(drop_apostrophe && (*ch == '\'' || *ch == '\u{2019}')))
+                .map(|ch| if ch.is_alphanumeric() { ch } else { ' ' })
+                .collect();
+            format!(
+                " {} ",
+                lowered.split_whitespace().collect::<Vec<_>>().join(" ")
+            )
+        };
+        let releases = [
+            plain(release_title, false),
+            plain(release_title, true),
+            release_words.clone(),
+        ];
+        let key = format!(
+            " {} ",
+            pick_key.split_whitespace().collect::<Vec<_>>().join(" ")
+        );
+        let key_words = key.split_whitespace().count();
+        let own: HashSet<String> = candidates
+            .iter()
+            .filter(|candidate| candidate.info.title_id == best_info.title_id)
+            .flat_map(|candidate| candidate.evidence.spelling_identity.names.iter())
+            .flat_map(|name| {
+                [
+                    plain(&name.raw, false),
+                    plain(&name.raw, true),
+                    format!(
+                        " {} ",
+                        crate::title_matching::canonical_lookup_key(&name.raw)
+                    ),
+                ]
+            })
+            .collect();
+        // The longest of the pick's own names the release writes: a rival's
+        // name must run longer than that, not just longer than the key.
+        let own_words = own
+            .iter()
+            .filter(|text| {
+                releases
+                    .iter()
+                    .any(|release| release.contains(text.as_str()))
+            })
+            .map(|text| text.split_whitespace().count())
+            .max()
+            .unwrap_or(0)
+            .max(key_words);
+        // Words a longer name adds beyond the key must include a word, not only
+        // numbers (`Ember (2009)`, `Kettle 1/2`, `Quill;Gate 0` are the same
+        // name with a year or number, which other rules weigh).
+        let adds_word = |text: &str| {
+            text.replacen(key.as_str(), " ", 1)
+                .split_whitespace()
+                .any(|word| !word.chars().all(|ch| ch.is_numeric()))
+        };
+        let mut longer: Vec<&str> = candidates
+            .iter()
+            .filter(|candidate| {
+                candidate.info.title_id != best_info.title_id
+                    && !(candidate.info.tvdb_id.is_some()
+                        && candidate.info.tvdb_id == best_info.tvdb_id)
+                    && !(candidate.info.tmdb_id.is_some()
+                        && candidate.info.tmdb_id == best_info.tmdb_id)
+                    && !(candidate.info.imdb_id.is_some()
+                        && candidate.info.imdb_id == best_info.imdb_id)
+                    && candidate
+                        .evidence
+                        .spelling_identity
+                        .names
+                        .iter()
+                        .any(|name| {
+                            [
+                                plain(&name.raw, false),
+                                plain(&name.raw, true),
+                                format!(
+                                    " {} ",
+                                    crate::title_matching::canonical_lookup_key(&name.raw)
+                                ),
+                            ]
+                            .iter()
+                            .any(|text| {
+                                text.split_whitespace().count() > own_words
+                                    && text.contains(key.as_str())
+                                    && adds_word(text)
+                                    && !own.contains(text)
+                                    && releases
+                                        .iter()
+                                        .any(|release| release.contains(text.as_str()))
+                            })
+                        })
+            })
+            .map(|candidate| candidate.info.title_id.as_str())
+            .collect();
+        longer.sort_unstable();
+        longer.dedup();
+        if !longer.is_empty() {
+            return None;
+        }
+    }
     best.map(|(info, _, _)| info.clone())
 }
 
@@ -1188,12 +2883,32 @@ pub(crate) async fn rss_title_id_for_release(
     matcher: crate::import_title_resolution::MonitoredTitleMatcher,
     release_title: &str,
 ) -> AppResult<Option<String>> {
+    rss_title_id_for_posted_release(matcher, release_title, None).await
+}
+
+/// [`rss_title_id_for_release`] for an item the indexer says was posted in
+/// `posted_year`.
+#[cfg(test)]
+pub(crate) async fn rss_title_id_for_posted_release(
+    matcher: crate::import_title_resolution::MonitoredTitleMatcher,
+    release_title: &str,
+    posted_year: Option<i32>,
+) -> AppResult<Option<String>> {
     let bank = TitleContextBank::new(matcher, |_: &Title| true);
-    Ok(
-        match_release_to_title_context(release_title, &IndexerResponseAttributes::default(), &bank)
-            .await?
-            .map(|info| info.title_id),
+    let attributes = IndexerResponseAttributes::default();
+    Ok(match_releases_to_title_context(
+        &[ReleaseMatchRequest {
+            release_title,
+            response_attributes: &attributes,
+            indexer_id: None,
+            posted_year,
+        }],
+        &bank,
     )
+    .await?
+    .pop()
+    .flatten()
+    .map(|info| info.title_id))
 }
 
 /// [`rss_title_id_for_release`] with the indexer's own id assertions: one
@@ -1234,7 +2949,11 @@ pub(crate) async fn rss_title_id_for_release_read_item_by_item(
     };
     admit(
         bank.matcher
-            .titles_naming_key_shapes(&identity_anchor_probes(release_title))
+            .titles_naming_key_shapes(&anchor_probes(
+                &crate::acquisition_release_search::context_free_identity_anchor_keys(
+                    release_title,
+                ),
+            ))
             .await?,
         &mut discovered,
     );
@@ -1260,14 +2979,18 @@ pub(crate) async fn rss_title_id_for_release_read_item_by_item(
         bank.matcher.titles_by_ids(&spelling_ids).await?,
         &mut discovered,
     );
-    let mut candidates = Vec::with_capacity(discovered.len());
-    for title in &discovered {
-        candidates.push(bank.candidate(title, &spelling).await?);
-    }
-    Ok(
-        decide_release_match(release_title, response_attributes, &candidates)
-            .map(|info| info.title_id),
+    let discovered = discovered.iter().collect::<Vec<_>>();
+    let facts = bank.matcher.match_facts(&discovered).await?;
+    let candidates = bank.candidates(&discovered, &spelling, &facts).await?;
+    Ok(decide_release_in_two_passes(
+        release_title,
+        &NeutralReleaseName::read(release_title),
+        response_attributes,
+        &candidates,
+        &facts,
+        None,
     )
+    .map(|info| info.title_id))
 }
 
 /// Every feed item of one cycle matched in a single batched pass, as the
@@ -1283,6 +3006,8 @@ pub(crate) async fn rss_title_ids_for_cycle(
         .map(|(release_title, response_attributes)| ReleaseMatchRequest {
             release_title,
             response_attributes,
+            indexer_id: None,
+            posted_year: None,
         })
         .collect::<Vec<_>>();
     Ok(match_releases_to_title_context(&requests, &bank)
@@ -1294,6 +3019,7 @@ pub(crate) async fn rss_title_ids_for_cycle(
 
 #[cfg(test)]
 pub(crate) fn parsed_release_matches_title(parsed: &ParsedReleaseMetadata, title: &Title) -> bool {
+    use crate::acquisition_release_search::canonical_title_evidence;
     parsed_release_matches_title_evidence(parsed, &canonical_title_evidence(title))
 }
 
@@ -1651,6 +3377,12 @@ impl AppUseCase {
             .map(|result| ReleaseMatchRequest {
                 release_title: &result.title,
                 response_attributes: &result.response_attributes,
+                indexer_id: result.indexer_id.as_deref(),
+                posted_year: result
+                    .published_at
+                    .as_deref()
+                    .and_then(crate::quality_profile::parse_published_at)
+                    .map(|published| chrono::Datelike::year(&published)),
             })
             .collect::<Vec<_>>();
         let title_matches =
@@ -1892,19 +3624,26 @@ impl AppUseCase {
         // Resolved before matching begins, because a scope whose routing
         // enables no indexer contributes no feed for its titles to match
         // against.
+        //
+        // Each covered scope keeps its own plan as well: the merged plan says
+        // which feeds to fetch, and a feed item may then only match titles
+        // whose own library routing allows the indexer it came from.
         let mut rss_plans = Vec::new();
-        let mut rss_covered_scopes: HashSet<(String, String)> = HashSet::new();
+        let mut rss_covered_scopes: HashMap<(String, String), Option<IndexerRoutingPlan>> =
+            HashMap::new();
         for (library_id, scope) in &library_scopes {
             let plan = self
                 .resolve_indexer_routing(Some(library_id), Some(scope))
                 .await;
             if scope_polls_any_rss_indexer(plan.as_ref(), &known_indexers) {
-                rss_covered_scopes.insert((library_id.clone(), scope.clone()));
+                rss_covered_scopes.insert((library_id.clone(), scope.clone()), plan.clone());
             }
             rss_plans.push((scope.as_str(), plan));
         }
         let rss_routing = merge_rss_indexer_routing(rss_plans);
-        let covered = rss_covered_scopes.clone();
+        let covered = Arc::new(rss_covered_scopes);
+        let covered_for_indexer = covered.clone();
+        let no_covered_scopes = covered.is_empty();
         // Candidates are scoped; the collision guard and the spelling lane
         // stay global, because an out-of-scope title is still a collider and
         // still a near-spelling of an in-scope one.
@@ -1915,13 +3654,23 @@ impl AppUseCase {
         let title_context_bank = TitleContextBank::new(
             crate::import_title_resolution::MonitoredTitleMatcher::new(
                 self.services.catalog.titles.clone(),
-            ),
+            )
+            .with_reference_names(self.services.library.reference_bundle.clone()),
             move |title: &Title| {
-                covered.contains(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                covered.contains_key(&(title.library_id.clone(), title.facet.as_str().to_string()))
+            },
+        )
+        .with_indexer_admission(
+            move |title: &Title, indexer_id: &str, categories: &[String]| {
+                covered_for_indexer
+                    .get(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                    .is_some_and(|plan| {
+                        library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
+                    })
             },
         );
 
-        if rss_covered_scopes.is_empty() {
+        if no_covered_scopes {
             debug!("RSS sync: no monitored titles in an RSS-routed scope, skipping");
             metrics::counter!("scryer_rss_sync_total", "outcome" => "no_titles").increment(1);
             metrics::histogram!("scryer_rss_sync_duration_seconds")
@@ -2187,7 +3936,52 @@ impl AppUseCase {
         // scope that is missing or below cutoff — never gated on a pre-existing
         // wanted row. The activity ledger row, when present, still supplies
         // upgrade state and is created on the first anchored write.
+        if !pass.movie_facet_disabled {
+            pass.following_series_movies =
+                match crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(
+                    self,
+                    &title_order,
+                )
+                .await
+                {
+                    Ok(following) => FollowingSeriesMovies::Read(following),
+                    Err(err) => {
+                        warn!(error = %err, "RSS sync: failed to load the film links of series movies");
+                        FollowingSeriesMovies::Failed
+                    }
+                };
+        }
         let locked_titles = self.location_owned_title_ids().await?;
+        // Every matched title's quality profiles in one batch, so each title
+        // visit judges its added profiles without a read of its own. When no
+        // library adds a quality profile every title has only main, so nothing
+        // is read. A failed batch leaves each visit to read its own.
+        let main_only_profiles =
+            matches!(self.added_profile_keys().await, Ok(keys) if keys.is_empty());
+        let mut profile_slots_by_title = if main_only_profiles {
+            None
+        } else {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&title_order)
+                .await
+            {
+                Ok(slots) => Some(slots),
+                Err(error) => {
+                    warn!(error = %error, "RSS sync: failed to read added quality profiles");
+                    None
+                }
+            }
+        };
+        // Every matched series' scene numbering in one batch, so each title
+        // visit routes its releases without three reads of its own. A single
+        // title reads its own; a failed batch leaves each visit to read its
+        // own.
+        if title_order.len() > 1 {
+            pass.scene_numbering = self.read_ahead_scene_numbering(&title_order).await;
+        }
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
         let mut title_durations = Vec::with_capacity(title_order.len());
@@ -2233,14 +4027,22 @@ impl AppUseCase {
             let has_episodes = self
                 .facet_registry
                 .get(&title.facet)
-                .map(|h| h.has_episodes())
-                .unwrap_or(false);
+                .map_or_default(|h| h.has_episodes());
 
             // D18: one submission read per title, shared by every scope this
             // pass touches.
             let queue = self.title_queue_snapshot(&title.id, &dl_snapshot).await;
             let queue = queue.as_ref();
             let mut context = RssTitleContext::new(&title.id);
+            if main_only_profiles {
+                context
+                    .reads
+                    .seed_effective_profile_slots(vec![scryer_domain::EffectiveProfileSlot::Main]);
+            } else if let Some(slots_by_title) = profile_slots_by_title.as_mut() {
+                context.reads.seed_effective_profile_slots(
+                    slots_by_title.remove(&title.id).unwrap_or_default(),
+                );
+            }
 
             if has_episodes {
                 // For series: route each release to its covered episode(s) or
@@ -2535,27 +4337,6 @@ impl AppUseCase {
         report: &mut RssSyncReport,
         now: &DateTime<Utc>,
     ) {
-        // The activity ledger row is optional: when absent, an unpersisted view
-        // stands in and is materialized on the first anchored write.
-        let wanted = match self
-            .find_wanted_state_for_scope(&title.id, None, None, None)
-            .await
-        {
-            Ok(Some(existing)) => existing,
-            Ok(None) => self.new_wanted_state_view(title, "movie", None, None, None, None),
-            Err(err) => {
-                warn!(
-                    title_id = title.id.as_str(),
-                    error = %err,
-                    "RSS sync: failed to load movie acquisition state"
-                );
-                return;
-            }
-        };
-        // A user pause is honored even against a monitored missing scope (§D5).
-        if wanted.status == AcquisitionScopeStatus::Paused {
-            return;
-        }
         let category = self
             .facet_registry
             .get(&title.facet)
@@ -2569,53 +4350,185 @@ impl AppUseCase {
             .map(|id| id.value.clone());
         let parse_context = build_release_parse_context(title, None, None, Some(category.as_str()));
 
-        // Score all releases against quality profile
-        let scored = match self
-            .score_rss_releases(
-                context,
-                releases,
-                &title.id,
-                &title.library_id,
-                title.imdb_id.clone(),
-                tvdb_id.clone(),
-                Some(category.clone()),
-                &title.tags,
-                title.runtime_minutes,
-                &parse_context,
+        // Each of the title's quality profiles judges the feed on its own.
+        for profile_slot in self.rss_profile_slots(context).await {
+            // The activity ledger row is optional: when absent, an unpersisted
+            // view stands in and is materialized on the first anchored write.
+            let wanted = match self
+                .find_wanted_state_for_scope_in_slot(&title.id, None, None, None, &profile_slot)
+                .await
+            {
+                Ok(Some(existing)) => existing,
+                Ok(None) => {
+                    let mut view =
+                        self.new_wanted_state_view(title, "movie", None, None, None, None);
+                    view.profile_slot = profile_slot.clone();
+                    view
+                }
+                Err(err) => {
+                    warn!(
+                        title_id = title.id.as_str(),
+                        error = %err,
+                        "RSS sync: failed to load movie acquisition state"
+                    );
+                    // One profile's failure never costs the title's others
+                    // their turn at the feed.
+                    continue;
+                }
+            };
+            // A user pause is honored even against a monitored missing scope (§D5).
+            if wanted.status == AcquisitionScopeStatus::Paused {
+                continue;
+            }
+            let quality_profile_override =
+                match self.rss_added_quality_profile(context, &profile_slot).await {
+                    Ok(profile) => profile,
+                    Err(err) => {
+                        warn!(
+                            title_id = title.id.as_str(),
+                            error = %err,
+                            "RSS sync: failed to resolve the added quality profile"
+                        );
+                        continue;
+                    }
+                };
+
+            // Score all releases against quality profile
+            let scored = match self
+                .score_rss_releases(
+                    context,
+                    releases,
+                    &title.id,
+                    &title.library_id,
+                    title.imdb_id.clone(),
+                    tvdb_id.clone(),
+                    Some(category.clone()),
+                    &title.tags,
+                    title.runtime_minutes,
+                    &parse_context,
+                    None,
+                    None,
+                    None,
+                    quality_profile_override,
+                    &profile_slot,
+                    *now,
+                )
+                .await
+            {
+                Ok(s) => s,
+                Err(err) => {
+                    warn!(
+                        title = title.name.as_str(),
+                        error = %err,
+                        "RSS sync: failed to score releases"
+                    );
+                    continue;
+                }
+            };
+
+            // Try to grab the best candidate using the same logic as acquisition
+            self.try_grab_rss_release(
+                &context.reads,
+                title,
+                &wanted,
+                &scored,
+                &category,
                 None,
-                None,
-                None,
-                *now,
+                dl_snapshot,
+                queue,
+                delay_profiles,
+                pass,
+                report,
+                now,
             )
+            .await;
+        }
+    }
+
+    /// The title's quality profiles RSS judges a scope for: main first, then
+    /// each added profile, from the visit's memo.
+    async fn rss_profile_slots(
+        &self,
+        context: &RssTitleContext,
+    ) -> Vec<scryer_domain::ProfileSlot> {
+        let mut slots = vec![scryer_domain::ProfileSlot::main()];
+        match context.reads.effective_profile_slots(self).await {
+            Ok(effective) => slots.extend(
+                effective
+                    .iter()
+                    .map(scryer_domain::EffectiveProfileSlot::profile_slot)
+                    .filter(|slot| !slot.is_main()),
+            ),
+            Err(error) => warn!(
+                error = %error,
+                "RSS sync: failed to read the title's added quality profiles; judging main only"
+            ),
+        }
+        slots
+    }
+
+    /// The added quality profile RSS scores a feed under, or `None` for main.
+    async fn rss_added_quality_profile(
+        &self,
+        context: &RssTitleContext,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<crate::QualityProfile>> {
+        if profile_slot.is_main() {
+            return Ok(None);
+        }
+        let slots = context.reads.effective_profile_slots(self).await?;
+        self.added_quality_profile_from_slots(&slots, profile_slot)
             .await
-        {
-            Ok(s) => s,
-            Err(err) => {
-                warn!(
-                    title = title.name.as_str(),
-                    error = %err,
-                    "RSS sync: failed to score releases"
-                );
-                return;
+            .map(Some)
+    }
+
+    /// The scene numbering of every series among `title_ids`, read with one
+    /// batched title read and one batched reference read. `None` when either
+    /// read fails.
+    async fn read_ahead_scene_numbering(
+        &self,
+        title_ids: &[String],
+    ) -> Option<SceneNumberingReadAhead> {
+        let titles = match self.services.catalog.titles.get_by_ids(title_ids).await {
+            Ok(titles) => titles,
+            Err(error) => {
+                warn!(error = %error, "RSS sync: failed to read matched titles for scene numbering");
+                return None;
             }
         };
-
-        // Try to grab the best candidate using the same logic as acquisition
-        self.try_grab_rss_release(
-            &context.reads,
-            title,
-            &wanted,
-            &scored,
-            &category,
-            None,
-            dl_snapshot,
-            queue,
-            delay_profiles,
-            pass,
-            report,
-            now,
-        )
-        .await;
+        let asked = titles
+            .iter()
+            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter_map(|title| {
+                tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok())
+            })
+            .collect::<HashSet<_>>();
+        if asked.is_empty() {
+            return Some(SceneNumberingReadAhead {
+                asked,
+                shows: HashMap::new(),
+            });
+        }
+        let ids = asked.iter().copied().collect::<Vec<_>>();
+        match self
+            .services
+            .library
+            .reference_bundle
+            .series_reference_names(&ids)
+            .await
+        {
+            Ok(series) => Some(SceneNumberingReadAhead {
+                asked,
+                shows: series
+                    .into_iter()
+                    .filter_map(|names| Some((names.tvdb_id, names.scene?)))
+                    .collect(),
+            }),
+            Err(error) => {
+                warn!(error = %error, "RSS sync: failed to read scene numbering");
+                None
+            }
+        }
     }
 
     /// Process RSS releases matched to a series title. Single-episode postings
@@ -2648,8 +4561,32 @@ impl AppUseCase {
             .iter()
             .find(|id| id.source == "tvdb")
             .map(|id| id.value.clone());
+        // The series' scene names, read once per title: the season each
+        // season-scoped name stands for, and an anime's per-season names.
+        let scene_numbering = match (
+            title.facet != scryer_domain::MediaFacet::Movie,
+            tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok()),
+        ) {
+            (true, Some(tvdb)) => match pass
+                .scene_numbering
+                .as_ref()
+                .and_then(|read_ahead| read_ahead.get(tvdb))
+            {
+                Some(show) => show,
+                None => self.scene_numbering(tvdb).await.unwrap_or_default(),
+            },
+            _ => None,
+        };
         let title_parse_context =
-            build_release_parse_context(title, None, None, Some(category.as_str()));
+            crate::quality::release_parser::build_release_parse_context_with_alias_seasons(
+                title,
+                None,
+                Some(category.as_str()),
+                &scene_numbering
+                    .as_ref()
+                    .map(|show| crate::acquisition::match_facts::title_alias_seasons(title, show))
+                    .unwrap_or_default(),
+            );
 
         let catalog_episodes = context.reads.episodes(self).await.unwrap_or_default();
         let catalog_collections = context.reads.collections(self).await.unwrap_or_default();
@@ -2672,6 +4609,11 @@ impl AppUseCase {
             .anime_numbering_bridge(self)
             .await
             .unwrap_or_default();
+        let scene_season_names = scene_numbering
+            .as_ref()
+            .filter(|_| title.facet == scryer_domain::MediaFacet::Anime)
+            .map(crate::acquisition::match_facts::scene_season_names)
+            .unwrap_or_default();
 
         // Route single-episode postings per episode; keep pack items (absolute
         // ranges and season packs) whole so each pack is evaluated once.
@@ -2684,17 +4626,26 @@ impl AppUseCase {
         for release in releases {
             let mut parsed =
                 parse_release_metadata_for_target(&release.title, &title_parse_context);
-            let numbering = crate::anime_numbering::translate_release_numbering(
-                anime_numbering_bridge.as_ref(),
+            let numbering = if crate::anime_numbering::apply_scene_season_name(
                 title,
                 &catalog_episodes,
+                &scene_season_names,
                 &mut parsed,
-                release
-                    .published_at
-                    .as_deref()
-                    .and_then(crate::quality_profile::parse_published_at)
-                    .map(|published| published.date_naive()),
-            );
+            ) {
+                crate::anime_numbering::NumberingResolution::Unchanged
+            } else {
+                crate::anime_numbering::translate_release_numbering(
+                    anime_numbering_bridge.as_ref(),
+                    title,
+                    &catalog_episodes,
+                    &mut parsed,
+                    release
+                        .published_at
+                        .as_deref()
+                        .and_then(crate::quality_profile::parse_published_at)
+                        .map(|published| published.date_naive()),
+                )
+            };
             if numbering.is_ambiguous() {
                 // Unplaceable: routing it anywhere would be a guess, and the
                 // scoring pass would refuse it on arrival anyway.
@@ -2730,6 +4681,7 @@ impl AppUseCase {
             }
         }
 
+        let profile_slots = self.rss_profile_slots(context).await;
         for (episode_id, episode_releases) in &by_episode {
             let Some(episode_record) = episodes_by_id.get(episode_id).cloned() else {
                 continue;
@@ -2741,23 +4693,6 @@ impl AppUseCase {
             if !self.rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
                 continue;
             }
-            let wanted = match self
-                .find_wanted_state_for_scope(&title.id, Some(episode_id), None, None)
-                .await
-            {
-                Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => continue,
-                Ok(Some(existing)) => existing,
-                Ok(None) => self.new_wanted_state_view(
-                    title,
-                    "episode",
-                    Some(episode_id.clone()),
-                    episode_record.collection_id.clone(),
-                    None,
-                    episode_record.season_number.clone(),
-                ),
-                Err(_) => continue,
-            };
-
             let episode_parse_context = build_release_parse_context(
                 title,
                 Some(&episode_record),
@@ -2765,73 +4700,117 @@ impl AppUseCase {
                 Some(category.as_str()),
             );
             let absolute_episode = absolute_scale.episode_absolute(&episode_record);
-
-            // Score these releases
             let owned_releases: Vec<IndexerSearchResult> = episode_releases.to_vec();
-            let scored = match self
-                .score_rss_releases(
-                    context,
-                    &owned_releases,
-                    &title.id,
-                    &title.library_id,
-                    title.imdb_id.clone(),
-                    tvdb_id.clone(),
-                    Some(category.clone()),
-                    &title.tags,
-                    title.runtime_minutes,
-                    &episode_parse_context,
-                    episode_record
-                        .season_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<u32>().ok()),
-                    episode_record
-                        .episode_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<u32>().ok()),
-                    absolute_episode,
-                    *now,
-                )
-                .await
-            {
-                Ok(s) => s,
-                Err(_) => continue,
-            };
 
-            self.try_grab_rss_release(
-                &context.reads,
-                title,
-                &wanted,
-                &scored,
-                &category,
-                None,
-                dl_snapshot,
-                queue,
-                delay_profiles,
-                pass,
-                report,
-                now,
-            )
-            .await;
+            // Each of the title's quality profiles judges the episode on its own.
+            for profile_slot in &profile_slots {
+                let wanted = match self
+                    .find_wanted_state_for_scope_in_slot(
+                        &title.id,
+                        Some(episode_id),
+                        None,
+                        None,
+                        profile_slot,
+                    )
+                    .await
+                {
+                    Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => {
+                        continue;
+                    }
+                    Ok(Some(existing)) => existing,
+                    Ok(None) => {
+                        let mut view = self.new_wanted_state_view(
+                            title,
+                            "episode",
+                            Some(episode_id.clone()),
+                            episode_record.collection_id.clone(),
+                            None,
+                            episode_record.season_number.clone(),
+                        );
+                        view.profile_slot = profile_slot.clone();
+                        view
+                    }
+                    Err(_) => continue,
+                };
+                let Ok(quality_profile_override) =
+                    self.rss_added_quality_profile(context, profile_slot).await
+                else {
+                    continue;
+                };
+
+                // Score these releases
+                let scored = match self
+                    .score_rss_releases(
+                        context,
+                        &owned_releases,
+                        &title.id,
+                        &title.library_id,
+                        title.imdb_id.clone(),
+                        tvdb_id.clone(),
+                        Some(category.clone()),
+                        &title.tags,
+                        title.runtime_minutes,
+                        &episode_parse_context,
+                        episode_record
+                            .season_number
+                            .as_deref()
+                            .and_then(|value| value.parse::<u32>().ok()),
+                        episode_record
+                            .episode_number
+                            .as_deref()
+                            .and_then(|value| value.parse::<u32>().ok()),
+                        absolute_episode,
+                        quality_profile_override,
+                        profile_slot,
+                        *now,
+                    )
+                    .await
+                {
+                    Ok(s) => s,
+                    Err(_) => continue,
+                };
+
+                self.try_grab_rss_release(
+                    &context.reads,
+                    title,
+                    &wanted,
+                    &scored,
+                    &category,
+                    None,
+                    dl_snapshot,
+                    queue,
+                    delay_profiles,
+                    pass,
+                    report,
+                    now,
+                )
+                .await;
+            }
         }
 
         for (coverage, release) in pack_items {
-            self.process_rss_pack_release(
-                title,
-                context,
-                &coverage,
-                &release,
-                &category,
-                tvdb_id.as_deref(),
-                &catalog_episodes,
-                &monitored_collection_ids,
-                dl_snapshot,
-                queue,
-                delay_profiles,
-                pass,
-                report,
-                now,
-            )
-            .await;
+            // Each of the title's quality profiles judges the pack on its own,
+            // as it would if it were the title's only profile.
+            for profile_slot in &profile_slots {
+                self.process_rss_pack_release(
+                    title,
+                    context,
+                    &coverage,
+                    &release,
+                    &category,
+                    tvdb_id.as_deref(),
+                    &catalog_episodes,
+                    &monitored_collection_ids,
+                    profile_slot,
+                    dl_snapshot,
+                    queue,
+                    delay_profiles,
+                    pass,
+                    report,
+                    now,
+                )
+                .await;
+            }
         }
     }
 
@@ -2909,6 +4888,7 @@ impl AppUseCase {
         tvdb_id: Option<&str>,
         catalog_episodes: &[Episode],
         monitored_collection_ids: &HashSet<String>,
+        profile_slot: &scryer_domain::ProfileSlot,
         dl_snapshot: &super::acquisition_workflow::DownloadClientSnapshot,
         queue: Option<&TitleQueueSnapshot>,
         delay_profiles: &[DelayProfile],
@@ -2937,20 +4917,35 @@ impl AppUseCase {
         // Anchor the grab to the first monitored member's state row (optional;
         // created on the first anchored write). A paused anchor blocks the pack.
         let wanted = match self
-            .find_wanted_state_for_scope(&title.id, Some(&anchor.id), None, None)
+            .find_wanted_state_for_scope_in_slot(
+                &title.id,
+                Some(&anchor.id),
+                None,
+                None,
+                profile_slot,
+            )
             .await
         {
             Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => return,
             Ok(Some(existing)) => existing,
-            Ok(None) => self.new_wanted_state_view(
-                title,
-                "episode",
-                Some(anchor.id.clone()),
-                anchor.collection_id.clone(),
-                None,
-                anchor.season_number.clone(),
-            ),
+            Ok(None) => {
+                let mut view = self.new_wanted_state_view(
+                    title,
+                    "episode",
+                    Some(anchor.id.clone()),
+                    anchor.collection_id.clone(),
+                    None,
+                    anchor.season_number.clone(),
+                );
+                view.profile_slot = profile_slot.clone();
+                view
+            }
             Err(_) => return,
+        };
+        let Ok(quality_profile_override) =
+            self.rss_added_quality_profile(context, profile_slot).await
+        else {
+            return;
         };
 
         // Parse the pack at title level (no episode anchor): anchoring to a
@@ -2976,6 +4971,8 @@ impl AppUseCase {
                 season,
                 None,
                 None,
+                quality_profile_override,
+                profile_slot,
                 *now,
             )
             .await
@@ -3071,11 +5068,21 @@ impl AppUseCase {
         let following = if pass.movie_facet_disabled || !links.iter().any(is_target) {
             HashSet::new()
         } else {
-            match crate::import_workflow::film_link::following_series_movie_link_ids(
-                self, &title.id,
-            )
-            .await
-            {
+            let read = match &pass.following_series_movies {
+                FollowingSeriesMovies::Read(following) => {
+                    Ok(following.get(&title.id).cloned().unwrap_or_default())
+                }
+                FollowingSeriesMovies::Failed => Err(AppError::Repository(
+                    "the film links of the pass could not be read".to_string(),
+                )),
+                FollowingSeriesMovies::NotRead => {
+                    crate::import_workflow::film_link::following_series_movie_link_ids(
+                        self, &title.id,
+                    )
+                    .await
+                }
+            };
+            match read {
                 Ok(following) => following,
                 Err(err) => {
                     warn!(
@@ -3178,6 +5185,7 @@ impl AppUseCase {
                 .score_release_results_with_prepared(
                     matched_releases,
                     &quality_profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &subject.title_id,
                     indexer_routing.as_ref(),
                     subject.runtime_minutes,
@@ -3247,6 +5255,8 @@ impl AppUseCase {
         season: Option<u32>,
         episode: Option<u32>,
         absolute_episode: Option<u32>,
+        quality_profile_override: Option<crate::QualityProfile>,
+        profile_slot: &scryer_domain::ProfileSlot,
         now: DateTime<Utc>,
     ) -> AppResult<Vec<IndexerSearchResult>> {
         let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
@@ -3256,7 +5266,10 @@ impl AppUseCase {
             tvdb_id: tvdb_id.as_deref(),
             category_hint: category.as_deref(),
         };
-        let quality_profile = self.resolve_quality_profile(quality_profile_lookup).await?;
+        let quality_profile = match quality_profile_override {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
         let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
         let indexer_routing = self
             .resolve_indexer_routing(Some(library_id), scope_id.as_deref())
@@ -3265,6 +5278,7 @@ impl AppUseCase {
         self.score_release_results_with_prepared(
             releases.to_vec(),
             &quality_profile,
+            profile_slot,
             title_id,
             indexer_routing.as_ref(),
             runtime_minutes,
@@ -3371,11 +5385,13 @@ impl AppUseCase {
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
         let cutoff_scope = self.cutoff_scope_for(&subject.submission_scope).await;
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(
+            .resolve_upgrade_context_for_scope_in_slot(
                 title,
                 Some(subject.owner_facet.as_str()),
                 &existing_files,
                 &cutoff_scope,
+                &wanted.profile_slot,
+                Some(reads),
             )
             .await
         {
@@ -3432,7 +5448,8 @@ impl AppUseCase {
         // Resolved once for the scope, not per candidate: this is a store read.
         let scoring_context = self
             .resolve_canonical_scoring_context(title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
         let mut admission = self
             .admission_subject_for_scope_with_reads(
                 title,
@@ -3467,7 +5484,7 @@ impl AppUseCase {
         // job the client is post-processing (or has not surfaced yet) cannot
         // read as "nothing in flight" and be fetched again.
         let Ok(queued) = self
-            .queued_releases_with_grabbed_claims(
+            .queued_releases_with_grabbed_claims_with_reads(
                 queued,
                 title,
                 &membership.view(),
@@ -3477,6 +5494,7 @@ impl AppUseCase {
                     collections: &catalog_collections,
                 },
                 true,
+                reads,
             )
             .await
         else {
@@ -3555,7 +5573,7 @@ impl AppUseCase {
                     Vec::new()
                 };
                 let Ok(queued) = self
-                    .queued_releases_with_grabbed_claims(
+                    .queued_releases_with_grabbed_claims_with_reads(
                         queued,
                         title,
                         &membership.view(),
@@ -3565,6 +5583,7 @@ impl AppUseCase {
                             collections: &catalog_collections,
                         },
                         true,
+                        reads,
                     )
                     .await
                 else {
@@ -3585,8 +5604,8 @@ impl AppUseCase {
             let decision = candidate.quality_profile_decision.as_ref();
             let facts = crate::admission::CandidateFacts::new(
                 decision.and_then(|decision| decision.tier_index),
-                parsed.map_or(0, crate::acquisition::scoring::revision_rank),
-                decision.map_or(0, |decision| decision.preference_score),
+                parsed.map_or_default(crate::acquisition::scoring::revision_rank),
+                decision.map_or_default(|decision| decision.preference_score),
             )
             .with_profile_policy(
                 parsed.and_then(|parsed| parsed.release_group.as_deref()),
@@ -3625,8 +5644,7 @@ impl AppUseCase {
             let is_allowed = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.allowed)
-                .unwrap_or(false);
+                .map_or_default(|d| d.allowed);
             if is_allowed && dl_snapshot.is_active(&candidate.title) {
                 continue;
             }
@@ -3689,7 +5707,19 @@ impl AppUseCase {
                 let (code, step) =
                     evaluate_auto_candidate_with_step(candidate, &evaluation_context);
                 decided_by = step;
-                code
+                if code.is_eligible()
+                    && pass.release_held_for_other_profile(
+                        &title.id,
+                        &candidate.title,
+                        &wanted.profile_slot,
+                    )
+                {
+                    // Another quality profile of this title grabbed it in
+                    // this pass; that is not this profile's grab.
+                    ReleaseAutoDecisionCode::HeldForOtherProfile
+                } else {
+                    code
+                }
             };
             let candidate = if decided_by.is_some() {
                 let mut annotated = candidate.clone();
@@ -3805,9 +5835,8 @@ impl AppUseCase {
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.preference_score)
-                .unwrap_or(0);
-            if let Some(outcome) = report.external_outcome.as_mut() {
+                .map_or_default(|d| d.preference_score);
+            if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
 
@@ -3947,6 +5976,7 @@ impl AppUseCase {
                         rss_replayed_pending(candidate, existing_pending, &title_pending),
                         *now,
                     ),
+                    profile_slot: wanted.profile_slot.clone(),
                 };
                 let observation = PendingReleaseObservation {
                     eligible_at,
@@ -3965,13 +5995,14 @@ impl AppUseCase {
                     .await
                 {
                     Ok(id) => {
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        reads.note_pending_release(&pending).await;
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.status = external::ExternalReleaseStatus::Held;
                             outcome.pending_id = Some(id);
                         }
                     }
                     Err(error) => {
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.reasons =
                                 vec![format!("Could not persist delayed release: {error}")];
                         }
@@ -4030,8 +6061,7 @@ impl AppUseCase {
         let candidate_score = best
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         let canonical_source = best.canonical_download_source();
         let source_hint = canonical_source.as_ref().map(|(source, _)| source.clone());
@@ -4121,8 +6151,9 @@ impl AppUseCase {
                 .shows
                 .list_episodes_for_collection(collection_id)
                 .await
-                .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-                .unwrap_or_default(),
+                .map_or_default(|episodes| {
+                    episodes.into_iter().map(|episode| episode.id).collect()
+                }),
             SubmissionScope::Title
             | SubmissionScope::SeriesMovie { .. }
             | SubmissionScope::Orphan => Vec::new(),
@@ -4169,6 +6200,7 @@ impl AppUseCase {
                 source_provider_name: Some(best.source.clone()),
                 release_size_bytes: best.size_bytes,
                 release_listing_json: release_listing_json.clone(),
+                profile_slot: wanted.profile_slot.clone(),
             })
             .await;
 
@@ -4185,14 +6217,25 @@ impl AppUseCase {
         let canonical_submission = match canonical_result {
             Ok(CanonicalDownloadSubmissionOutcome::Accepted(submission)) => Ok(submission),
             Ok(CanonicalDownloadSubmissionOutcome::Deferred) => return,
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                crate::acquisition_workflow::record_release_decisions(
+                    self,
+                    &wanted,
+                    title,
+                    &[(best, ReleaseAutoDecisionCode::HeldForOtherProfile, None)],
+                    now,
+                )
+                .await;
+                return;
+            }
             Ok(CanonicalDownloadSubmissionOutcome::Conflict(_)) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec!["An active download already covers this release".into()];
                 }
                 return;
             }
             Err(error) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec![error.to_string()];
                 }
                 Err(error)
@@ -4201,7 +6244,7 @@ impl AppUseCase {
 
         match canonical_submission {
             Ok(canonical_submission) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.status = if canonical_submission.newly_submitted {
                         external::ExternalReleaseStatus::Queued
                     } else {
@@ -4220,6 +6263,12 @@ impl AppUseCase {
                         vec!["Release already submitted".into()]
                     };
                 }
+                if report.external_outcome.is_some() {
+                    report
+                        .external_grabbed_for
+                        .get_or_insert_with(|| wanted.profile_slot.clone());
+                }
+                pass.hold_release(&title.id, &best.title, &wanted.profile_slot);
                 // A reused submission re-attached to an existing download; the
                 // indexer was not asked for the release again, so it is not a
                 // grab — the same rule `scryer_grabs_total` applies.
@@ -4290,6 +6339,7 @@ impl AppUseCase {
                             download_id: None,
                             episode_ids: grabbed_episode_ids,
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;
@@ -4301,7 +6351,7 @@ impl AppUseCase {
                 let winner_revision = best
                     .parsed_release_metadata
                     .as_ref()
-                    .map_or(0, crate::acquisition::scoring::revision_rank);
+                    .map_or_default(crate::acquisition::scoring::revision_rank);
                 let winner_pending = pending_scopes
                     .iter()
                     .find(|(pending, scope)| {
@@ -4339,7 +6389,7 @@ impl AppUseCase {
                         let pending_revision = pending_candidate
                             .parsed_release_metadata
                             .as_ref()
-                            .map_or(0, crate::acquisition::scoring::revision_rank);
+                            .map_or_default(crate::acquisition::scoring::revision_rank);
                         let lower_or_equal = match (winner_tier, pending_tier) {
                             (Some(winner), Some(pending)) => {
                                 winner < pending
@@ -4589,6 +6639,48 @@ pub(crate) struct RssPassState {
     /// with a monitored movie title then grabs for itself, as the wanted walk
     /// does.
     pub(crate) movie_facet_disabled: bool,
+    /// The series movies that follow a paired movie title, read once for
+    /// every title of the pass before the walk.
+    following_series_movies: FollowingSeriesMovies,
+    /// Releases grabbed in this pass, by title id and release key, with the
+    /// quality profile that grabbed each. Another quality profile of the same
+    /// title passes over them.
+    held_releases: HashMap<(String, u64), scryer_domain::ProfileSlot>,
+    /// The scene numbering of the pass's series, read once for every title
+    /// before the walk. `None` when nothing was read ahead.
+    scene_numbering: Option<SceneNumberingReadAhead>,
+}
+
+/// The scene numbering an RSS pass read ahead of the walk.
+struct SceneNumberingReadAhead {
+    /// Every TVDB id the read asked for.
+    asked: HashSet<i64>,
+    /// The bundle's scene numbering of each asked id that has one.
+    shows: HashMap<i64, crate::reference_bundle::SceneNumberingShow>,
+}
+
+impl SceneNumberingReadAhead {
+    /// The read-ahead answer for `tvdb_id`, or `None` when it was not asked
+    /// for and the title reads its own.
+    fn get(&self, tvdb_id: i64) -> Option<Option<crate::reference_bundle::SceneNumberingShow>> {
+        self.asked
+            .contains(&tvdb_id)
+            .then(|| self.shows.get(&tvdb_id).cloned())
+    }
+}
+
+/// What an RSS pass read ahead of the walk about series movies that follow a
+/// paired movie title.
+#[derive(Default)]
+enum FollowingSeriesMovies {
+    /// Nothing was read ahead; each title reads its own.
+    #[default]
+    NotRead,
+    /// The following series movies of every title of the pass, by series
+    /// title id; a title with none is absent.
+    Read(HashMap<String, HashSet<String>>),
+    /// The read ahead failed.
+    Failed,
 }
 
 impl RssPassState {
@@ -4601,6 +6693,32 @@ impl RssPassState {
             self.limit_refused_indexers.insert(id.to_string());
         }
     }
+
+    /// Whether another quality profile of `title_id` grabbed this release in
+    /// this pass.
+    fn release_held_for_other_profile(
+        &self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        crate::admission::release_key(release_title)
+            .and_then(|key| self.held_releases.get(&(title_id.to_string(), key)))
+            .is_some_and(|holder| holder != profile_slot)
+    }
+
+    fn hold_release(
+        &mut self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) {
+        if let Some(key) = crate::admission::release_key(release_title) {
+            self.held_releases
+                .entry((title_id.to_string(), key))
+                .or_insert_with(|| profile_slot.clone());
+        }
+    }
 }
 
 #[derive(Default, Debug)]
@@ -4611,17 +6729,37 @@ pub struct RssSyncReport {
     pub releases_held: usize,
     external_outcome: Option<external::ExternalReleaseOutcome>,
     external_actor: Option<User>,
+    /// The quality profile whose grab settled the external outcome. The first
+    /// grab wins; another quality profile's later judgement leaves it alone.
+    external_grabbed_for: Option<scryer_domain::ProfileSlot>,
+}
+
+impl RssSyncReport {
+    /// The external outcome `profile_slot` may still write, or `None` once
+    /// another quality profile's grab settled it.
+    fn external_outcome_for(
+        &mut self,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> Option<&mut external::ExternalReleaseOutcome> {
+        if self
+            .external_grabbed_for
+            .as_ref()
+            .is_some_and(|holder| holder != profile_slot)
+        {
+            return None;
+        }
+        self.external_outcome.as_mut()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::acquisition_release_search::canonical_title_evidence;
     use scryer_domain::{MediaFacet, Title};
 
     fn feed_guids(indexer: &str, page: usize, count: usize) -> Vec<String> {
-        (0..count)
-            .map(|index| format!("{indexer}-page-{page}-guid-{index}"))
-            .collect()
+        Vec::from_fn(count, |index| format!("{indexer}-page-{page}-guid-{index}"))
     }
 
     /// Runs one cycle that polls each listed indexer, returning how many of
@@ -4687,7 +6825,7 @@ mod tests {
     fn capping_seen_guids_keeps_indexers_not_polled_this_cycle() {
         // Forty indexers with a full hundred-item page each hold more live
         // GUIDs than one shared cap ever allowed.
-        let indexers: Vec<String> = (0..40).map(|index| format!("indexer-{index}")).collect();
+        let indexers: Vec<String> = Vec::from_fn(40, |index| format!("indexer-{index}"));
         let first_pages: Vec<(&str, Vec<String>)> = indexers
             .iter()
             .map(|indexer| (indexer.as_str(), feed_guids(indexer, 0, 100)))
@@ -4733,7 +6871,7 @@ mod tests {
             None,
             "this test asserts the unset default; the suite must not set the override"
         );
-        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_secs(900));
+        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_mins(15));
         assert_eq!(rss_sync_tick_period(), DEFAULT_RSS_SYNC_TICK);
         assert_eq!(
             rss_sync_tick_period_for(DEFAULT_RSS_TARGET_INTERVAL, DEFAULT_RSS_SYNC_TICK),
@@ -4744,7 +6882,7 @@ mod tests {
     #[test]
     fn a_cadence_longer_than_the_tick_never_slows_the_worker_down() {
         assert_eq!(
-            rss_sync_tick_period_for(std::time::Duration::from_secs(3600), DEFAULT_RSS_SYNC_TICK),
+            rss_sync_tick_period_for(std::time::Duration::from_hours(1), DEFAULT_RSS_SYNC_TICK),
             DEFAULT_RSS_SYNC_TICK,
             "how often an indexer is due is the scheduler's decision, not the worker's"
         );
@@ -4797,7 +6935,7 @@ mod tests {
         assert_eq!(
             rss_sync_tick_period_for(
                 std::time::Duration::from_secs(30),
-                std::time::Duration::from_secs(900)
+                std::time::Duration::from_mins(15)
             ),
             std::time::Duration::from_secs(30),
             "a cadence shorter than the tick still pulls the tick down"
@@ -4829,7 +6967,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_sync_tick(Some("7200")),
-            std::time::Duration::from_secs(7200)
+            std::time::Duration::from_hours(2)
         );
     }
 
@@ -4924,6 +7062,8 @@ mod tests {
                     None,
                     None,
                     None,
+                    None,
+                    &scryer_domain::ProfileSlot::main(),
                     rss_now,
                 )
                 .await
@@ -5372,8 +7512,8 @@ mod tests {
 
     #[test]
     fn normalize_unicode_alphanumeric() {
-        // é is alphanumeric in Unicode, so it's preserved
-        assert_eq!(normalize_for_matching("café"), "café");
+        // A diacritic on a Latin letter is dropped, as release names often do.
+        assert_eq!(normalize_for_matching("café"), "cafe");
     }
 
     // ── build_title_context_bank ────────────────────────────────────
@@ -5385,9 +7525,15 @@ mod tests {
                 title,
             )),
         );
-        bank.candidate(title, &spelling)
+        let facts = bank
+            .matcher
+            .match_facts(&[title])
+            .await
+            .expect("match facts");
+        bank.candidates(&[title], &spelling, &facts)
             .await
             .expect("bank candidate")
+            .remove(0)
     }
 
     #[tokio::test]
@@ -5486,6 +7632,141 @@ mod tests {
                 .shared_lookup_keys,
             scoped_ambiguity,
             "scoping must not change what the guard sees"
+        );
+    }
+
+    #[test]
+    fn a_library_refuses_only_the_indexers_it_explicitly_excludes() {
+        let plan = rss_routing_plan(&[("torrent", false, &[], 1), ("newznab", true, &[], 1)]);
+        assert!(!library_routing_admits_indexer(
+            plan.as_ref(),
+            "torrent",
+            &[]
+        ));
+        assert!(library_routing_admits_indexer(
+            plan.as_ref(),
+            "newznab",
+            &[]
+        ));
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "unnamed", &[]),
+            "an indexer the plan never names inherits the facet defaults"
+        );
+        assert!(
+            library_routing_admits_indexer(None, "torrent", &[]),
+            "no routing override admits every indexer"
+        );
+    }
+
+    #[test]
+    fn a_library_with_named_categories_takes_only_items_filed_under_them() {
+        let cats = |values: &[&str]| values.iter().map(|v| (*v).to_string()).collect::<Vec<_>>();
+        let plan = rss_routing_plan(&[("newznab", true, &["2040", "100100"], 1)]);
+        assert!(library_routing_admits_indexer(
+            plan.as_ref(),
+            "newznab",
+            &cats(&["2000", "2040"])
+        ));
+        assert!(
+            !library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["2045"])),
+            "a sibling subcategory the library does not name is refused"
+        );
+        assert!(
+            !library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["2000"])),
+            "a parent does not stand in for the subcategory the library named"
+        );
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["100100"])),
+            "custom categories match exactly"
+        );
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "newznab", &[]),
+            "an uncategorized item is judged on the indexer alone"
+        );
+
+        let parent = rss_routing_plan(&[("newznab", true, &["2000"], 1)]);
+        assert!(
+            library_routing_admits_indexer(parent.as_ref(), "newznab", &cats(&["2040"])),
+            "a standard parent family includes its subcategories"
+        );
+        let defaults = rss_routing_plan(&[("newznab", true, &[], 1)]);
+        assert!(
+            library_routing_admits_indexer(defaults.as_ref(), "newznab", &cats(&["5040"])),
+            "a library on the facet defaults does not narrow by category"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_feed_item_only_matches_titles_whose_library_routes_its_indexer() {
+        let mut stream = make_title("stream-title", "Harbor Signal", Some(2021));
+        stream.library_id = "library-stream".to_string();
+        let mut local = make_title("local-title", "Quiet Orchard", Some(2019));
+        local.library_id = "library-local".to_string();
+
+        let mut plans = HashMap::new();
+        plans.insert(
+            "library-stream".to_string(),
+            rss_routing_plan(&[("torrent", false, &[], 1), ("newznab", true, &[], 1)]),
+        );
+        plans.insert("library-local".to_string(), None);
+        let bank = TitleContextBank::new(
+            crate::import_title_resolution::MonitoredTitleMatcher::over_titles(vec![stream, local]),
+            |_| true,
+        )
+        .with_indexer_admission(move |title, indexer_id, categories| {
+            plans.get(&title.library_id).is_some_and(|plan| {
+                library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
+            })
+        });
+
+        let attributes = IndexerResponseAttributes::default();
+        let matched = |release_title: &'static str, indexer_id: Option<&'static str>| {
+            let attributes = &attributes;
+            let bank = &bank;
+            async move {
+                match_releases_to_title_context(
+                    &[ReleaseMatchRequest {
+                        release_title,
+                        response_attributes: attributes,
+                        indexer_id,
+                        posted_year: None,
+                    }],
+                    bank,
+                )
+                .await
+                .expect("matching runs")
+                .pop()
+                .flatten()
+                .map(|info| info.title_id)
+            }
+        };
+
+        let stream_release = "Harbor.Signal.2021.1080p.WEB.H264-GRP";
+        assert_eq!(
+            matched(stream_release, Some("torrent")).await,
+            None,
+            "the stream library excludes the torrent indexer"
+        );
+        assert_eq!(
+            matched(stream_release, Some("newznab")).await.as_deref(),
+            Some("stream-title")
+        );
+        assert_eq!(
+            matched(stream_release, Some("unnamed")).await.as_deref(),
+            Some("stream-title"),
+            "an indexer the library never names keeps the facet defaults"
+        );
+        assert_eq!(
+            matched(stream_release, None).await.as_deref(),
+            Some("stream-title"),
+            "an item with no indexer is judged on scope alone"
+        );
+        assert_eq!(
+            matched("Quiet.Orchard.2019.1080p.WEB.H264-GRP", Some("torrent"))
+                .await
+                .as_deref(),
+            Some("local-title"),
+            "a library without overrides still takes the torrent feed"
         );
     }
 
@@ -6164,6 +8445,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn same_name_twins_refuse_when_one_only_adds_an_accented_alias() {
+        // Two movies share a name and a year; one also carries the name with
+        // marks. A release that writes the plain name must not pick the
+        // other twin because the marked alias is only an equivalent.
+        let edition = make_title_with_aliases(
+            "ironclad-a",
+            "Ironclad",
+            Some(2014),
+            vec!["ironclad extended", "írönclad (2014)"],
+        );
+        let plain = make_title_with_aliases("ironclad-b", "Ironclad", Some(2014), vec![]);
+        let bank = build_title_context_bank(&[edition, plain]);
+        let raw = "Ironclad.2014.Extended.BluRay.1080p.DTS-HD.MA.7.1.AVC.REMUX-GRP";
+        assert!(
+            match_release_to_title_context(raw, &IndexerResponseAttributes::default(), &bank)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
     async fn bracket_styled_title_matches() {
         let titles = vec![make_series_title("nagi-no-ko", "Nagi no Ko", None)];
         let bank = build_title_context_bank(&titles);
@@ -6386,6 +8689,7 @@ mod tests {
             last_decision_code: Some("release_age_unknown".to_string()),
             release_age_unknown: true,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let mut hydrated = pending_release_as_rss_result(&pending);
         hydrated.published_at = Some("not-a-timestamp".to_string());
@@ -6491,6 +8795,7 @@ mod tests {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: release_listing_json.map(str::to_string),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -6595,6 +8900,27 @@ mod tests {
             Some("pending-legacy"),
             "a fresh listing keeps the row it matched"
         );
+    }
+
+    #[test]
+    fn scene_numbering_read_ahead_answers_only_what_it_asked() {
+        let show = crate::reference_bundle::SceneNumberingShow {
+            tvdb_id: 900001,
+            follows_tvdb: false,
+            names: Vec::new(),
+            ranges: Vec::new(),
+        };
+        let read_ahead = SceneNumberingReadAhead {
+            asked: HashSet::from([900001, 900002]),
+            shows: HashMap::from([(900001, show.clone())]),
+        };
+        // Asked and held: the show.
+        assert_eq!(read_ahead.get(900001), Some(Some(show)));
+        // Asked and absent from the bundle: no show, and no read of its own.
+        assert_eq!(read_ahead.get(900002), Some(None));
+        // Never asked (a title whose ids changed during the pass): the title
+        // reads its own.
+        assert_eq!(read_ahead.get(900003), None);
     }
 
     #[test]

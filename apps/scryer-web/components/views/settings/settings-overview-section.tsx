@@ -53,6 +53,9 @@ type SettingsOverviewSectionProps = {
   selectedLanguage: LanguageOption | null;
   uiLanguage: LocaleCode;
   onSelectLanguage: (code: string) => void;
+  /** Set when the instance fetches metadata in another language than the interface. */
+  metadataLanguageMismatch: { current: string; target: string } | null;
+  onApplyMetadataLanguage: () => void;
   dateTimeFormat: UiDateTimeFormat;
   dateTimeFormatLoading: boolean;
   dateTimeFormatSaving: boolean;
@@ -75,6 +78,8 @@ export function SettingsOverviewSection({
   availableLanguages,
   uiLanguage,
   onSelectLanguage,
+  metadataLanguageMismatch,
+  onApplyMetadataLanguage,
   dateTimeFormat,
   dateTimeFormatLoading,
   dateTimeFormatSaving,
@@ -198,6 +203,28 @@ export function SettingsOverviewSection({
           label: language.label,
         }))}
       />
+      {metadataLanguageMismatch ? (
+        <div
+          className="flex flex-wrap items-center gap-3"
+          data-testid="settings-metadata-language-mismatch"
+        >
+          <p className="text-muted-foreground">
+            {t("settings.metadataLanguageMismatch", {
+              current: metadataLanguageMismatch.current,
+            })}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={onApplyMetadataLanguage}
+          >
+            {t("settings.metadataLanguageApply", {
+              language: metadataLanguageMismatch.target,
+            })}
+          </Button>
+        </div>
+      ) : null}
 
       <SingleSelectField
         id="settings-ui-date-time-format"

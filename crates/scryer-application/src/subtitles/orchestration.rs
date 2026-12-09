@@ -1379,6 +1379,9 @@ pub async fn start_background_subtitle_poller(
     };
     let mut next_run_at =
         schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::SubtitleSchedule);
+    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
 
     loop {
         if let Some(when) = next_run_at {
@@ -1404,17 +1407,24 @@ pub async fn start_background_subtitle_poller(
                         JobTriggerSource::ScheduledInterval
                     };
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
                 _ = tokio::time::sleep(delay) => {
-                    if let Err(err) = app
+                    services.busy(crate::ServiceKey::SubtitleSchedule);
+                    match app
                         .run_scheduled_job_now(JobKey::SubtitleSearch, next_trigger_source)
                         .await
                     {
-                        warn!(error = %err, "subtitle search cycle failed");
+                        Ok(()) => services.finished(crate::ServiceKey::SubtitleSchedule, None),
+                        Err(err) => {
+                            warn!(error = %err, "subtitle search cycle failed");
+                            services.failing(crate::ServiceKey::SubtitleSchedule, &err.to_string(), None);
+                        }
                     }
                     settings = load_poller_settings(&app).await;
                     next_trigger_source = JobTriggerSource::ScheduledInterval;
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
             }
         } else {
@@ -1436,6 +1446,7 @@ pub async fn start_background_subtitle_poller(
                         JobTriggerSource::ScheduledInterval
                     };
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
             }
         }
@@ -1596,13 +1607,12 @@ async fn reference_subtitle_path_for_sync(
 fn is_supported_reference_subtitle_path(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .map(|extension| {
+        .map_or_default(|extension| {
             matches!(
                 extension.to_ascii_lowercase().as_str(),
                 "srt" | "vtt" | "ass" | "ssa"
             )
         })
-        .unwrap_or(false)
 }
 
 fn same_filesystem_path(left: &Path, right: &Path) -> bool {
@@ -1841,9 +1851,7 @@ fn media_file_to_subtitle_sync_metadata(
 }
 
 fn sync_summary_suffix(result: Option<&sync::SyncResult>) -> String {
-    result
-        .map(|sync_result| format!(" [sync: {}]", sync_result.summary()))
-        .unwrap_or_default()
+    result.map_or_default(|sync_result| format!(" [sync: {}]", sync_result.summary()))
 }
 
 fn parse_release_metadata_candidate(raw: Option<&str>) -> Option<ParsedReleaseMetadata> {
@@ -2144,9 +2152,7 @@ fn build_subtitle_query(
         parse_release_metadata_candidate(media_file.grabbed_release_title.as_deref());
 
     let preferred_release = scene_release.as_ref().or(grabbed_release.as_ref());
-    let fallback_episode_context = preferred_release
-        .map(parsed_episode_context)
-        .unwrap_or_default();
+    let fallback_episode_context = preferred_release.map_or_default(parsed_episode_context);
     let episode_context = SubtitleEpisodeContext {
         season: episode_context.season.or(fallback_episode_context.season),
         episode: episode_context.episode.or(fallback_episode_context.episode),
@@ -2347,8 +2353,7 @@ impl SubtitleSearchBackoffCache {
         Ok(self
             .by_file
             .get(media_file_id)
-            .map(Vec::as_slice)
-            .unwrap_or_default())
+            .map_or_default(Vec::as_slice))
     }
 }
 
@@ -3169,6 +3174,7 @@ mod tests {
             episode_id: Some("episode-1".into()),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: "/tmp/video.mkv".into(),
             size_bytes: 1024,
             announced_size_bytes: None,
@@ -3220,6 +3226,7 @@ mod tests {
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         }
     }
 

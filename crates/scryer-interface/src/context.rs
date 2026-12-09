@@ -84,7 +84,8 @@ pub fn build_schema_with_log_buffer_and_restore_and_application_upgrade(
         auth_runtime,
         restore,
         application_upgrade_assessment,
-    });
+    })
+    .data(scryer_interface_core::toast_history::ToastHistoryStore::new());
     if let Some(buf) = log_buffer {
         builder = builder.data(buf);
     }

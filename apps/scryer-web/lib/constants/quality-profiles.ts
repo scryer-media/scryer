@@ -2,7 +2,7 @@ import type { ScoringPersonaId } from "@/lib/types/quality-profiles";
 
 export const QUALITY_TIER_CHOICES = [
   { value: "4320P", label: "8K (4320P)" },
-  { value: "2160P", label: "4k (2160P)" },
+  { value: "2160P", label: "4K (2160P)" },
   { value: "1440P", label: "1440P" },
   { value: "1080P", label: "1080P" },
   { value: "1080I", label: "1080i" },

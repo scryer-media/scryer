@@ -249,6 +249,9 @@ pub struct ScoringOverridesDoc {
 pub struct ProfileDoc {
     pub id: String,
     pub name: String,
+    /// Whether this is the title's main quality profile. `false` when the
+    /// release is judged for one of the library's added quality profiles.
+    pub main: bool,
     pub quality_tiers: Vec<String>,
     pub archival_quality: Option<String>,
     pub allow_unknown_quality: bool,
@@ -610,6 +613,13 @@ impl PolicyFamily for ReleaseFamily {
 /// `Engine` is `Send + Sync`, so the `Arc` wrapper is safe for sharing across
 /// async tasks.
 pub type UserRulesEngine = PolicyEngine<ReleaseFamily>;
+
+/// Whether a policy reads the tag filter a managed or tracked rule may carry.
+/// The engine hands the filter to a policy as `configured_tags`; a policy that
+/// never reads it applies wherever its facts match, filter or not.
+pub fn reads_configured_tags(rego_source: &str) -> bool {
+    rego_source.contains("configured_tags")
+}
 
 impl UserRulesEngine {
     /// Build one combined policy set, retaining package identities and marking
@@ -2102,7 +2112,7 @@ score_entry["internal"] := 300 if {
             .result
             .first()
             .and_then(|result| result.expressions.first())
-            .map_or_else(Vec::new, |expression| {
+            .map_or_default(|expression| {
                 UserRulesEvaluator::extract_entries(
                     &expression.value,
                     &policy.id,
@@ -2128,20 +2138,18 @@ score_entry["internal"] := 300 if {
     }
 
     fn benchmark_policies(rule_count: usize) -> Vec<UserPolicy> {
-        (0..rule_count)
-            .map(|index| UserPolicy {
-                id: format!("benchmark_{index}"),
-                name: format!("Benchmark {index}"),
-                rego_source: rewrite_package_declaration(
-                    &format!(
-                        "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
-                    ),
-                    &format!("benchmark_{index}"),
+        Vec::from_fn(rule_count, |index| UserPolicy {
+            id: format!("benchmark_{index}"),
+            name: format!("Benchmark {index}"),
+            rego_source: rewrite_package_declaration(
+                &format!(
+                    "score_entry[\"benchmark_{index}\"] := 1 if {{\n    input.release.year == 2024\n}}\n"
                 ),
-                origin: PolicyOrigin::User,
-                applied_facets: vec![],
-            })
-            .collect()
+                &format!("benchmark_{index}"),
+            ),
+            origin: PolicyOrigin::User,
+            applied_facets: vec![],
+        })
     }
 
     fn evaluate_legacy_query_loop(
@@ -2246,6 +2254,7 @@ score_entry["internal"] := 300 if {
             profile: ProfileDoc {
                 id: "4k".to_string(),
                 name: "4K".to_string(),
+                main: true,
                 quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
                 archival_quality: Some("2160P".to_string()),
                 allow_unknown_quality: false,

@@ -5,8 +5,10 @@ use scryer_application::{
     AcquisitionScopeStatus, AppError, AppResult, ClientJobLocator, DownloadQueueCommandRecord,
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind, ImportArtifact,
-    JobKey, JobRunRecord, JobRunStatus, JobTriggerSource, PendingReleaseStatus, SubmissionScope,
-    SuccessfulGrabCommit, TitleHistoryTitleScope, WorkflowOperationInfo,
+    JobKey, JobProgressUnit, JobRunActivity, JobRunProgress, JobRunRecord, JobRunStatus,
+    JobRunSubject, JobRunsOn, JobTriggerSource, PendingReleaseStatus, SubmissionScope,
+    SuccessfulGrabCommit, TitleHistoryConditions, TitleHistoryTitleScope, TitleSqlPredicate,
+    WorkflowOperationInfo,
 };
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{
@@ -22,7 +24,7 @@ use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
 
 use crate::queries::sql_runtime::{
-    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
 };
 use crate::types::WorkflowOperationRecord;
 
@@ -42,9 +44,9 @@ const APPEND_DOMAIN_EVENT_INSERT_SQL: &str = "INSERT INTO domain_events (
             media_file_delete_reason, download_id, import_skip_reason,
             media_request_id
          ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
-pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id";
+pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id, profile_slot";
 pub const IMPORT_COLUMNS: &str = "id, source_client_id, source_system, source_ref, import_type, status, payload_json, result_json, download_id, import_transfer_phase, import_transfer_bytes, import_transfer_total_bytes, import_transfer_started_at, import_transfer_updated_at, started_at, finished_at, created_at, updated_at";
-pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
+pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, remove_data, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
 
 #[derive(Clone)]
 pub struct NewWorkflowOperation {
@@ -59,6 +61,7 @@ pub struct NewWorkflowOperation {
     pub error_text: Option<String>,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
+    pub activity: JobRunActivity,
 }
 
 pub async fn append_domain_events(
@@ -393,9 +396,9 @@ const DOWNLOAD_SUBMISSION_INSERT_COLUMNS: &str = "id, title_id, facet, download_
     download_client_type, download_client_item_id, source_hint, source_provider_id,
     source_provider_name, source_kind, source_title, info_hash, release_size_bytes,
     release_listing_json, request_signature, purpose, episode_id, collection_id,
-    series_movie_link_id";
+    series_movie_link_id, profile_slot";
 const DOWNLOAD_SUBMISSION_INSERT_VALUES: &str =
-    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
+    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
 
 /// The binds for [`DOWNLOAD_SUBMISSION_INSERT_COLUMNS`]: the client item and
 /// the scope (episode, collection, series-movie link) come from the caller.
@@ -429,6 +432,7 @@ fn download_submission_insert_args(
         SqlArg::OptText(episode_id.map(str::to_string)),
         SqlArg::OptText(collection_id.map(str::to_string)),
         SqlArg::OptText(series_movie_link_id.map(str::to_string)),
+        SqlArg::Text(submission.profile_slot.as_str().to_string()),
     ]
 }
 
@@ -1182,45 +1186,106 @@ pub async fn recover_stale_processing_imports(
 /// Boot-time reconciliation for persisted job runs whose worker died mid-flight.
 ///
 /// Invariant: a `workflow_operations` row in a non-terminal state (`queued`,
-/// `running`, `discovering`) is only advanced by the in-process worker that owns
+/// `running`, `discovering`, `paused`, `cancelling`) is only advanced by the in-process worker that owns
 /// it. That worker lives in memory, so once the process restarts it is gone and
 /// the run can never reach a terminal state on its own — it is unfinishable.
 /// Left alone it would poll as "running" forever (the jobs UI and the
 /// acquisition-search view both surface these), so at boot we fail them and
 /// clear `progress_json` so any state derived from it (e.g. the
 /// acquisition-search view) falls back to the now-terminal `failed` status.
+/// Every status a run can hold before it ends, as a quoted SQL list.
+pub fn active_job_run_status_list() -> String {
+    JobRunStatus::ACTIVE
+        .iter()
+        .map(|status| format!("'{}'", status.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The most spared run ids bound in one statement. A longer list is
+/// matched in Rust against the ids of the active runs, which are then
+/// failed in chunks of this size, in one transaction.
+pub const RECONCILE_SPARED_CHUNK: usize = 500;
+
 pub async fn reconcile_interrupted_job_runs(
     datastore: &StoreDatastore,
     excluded_run_ids: &[String],
 ) -> AppResult<u64> {
+    reconcile_interrupted_job_runs_in_chunks(datastore, excluded_run_ids, RECONCILE_SPARED_CHUNK)
+        .await
+}
+
+/// [`reconcile_interrupted_job_runs`] with the chunk size given, so a test
+/// can pass the long-list path with a short list.
+pub async fn reconcile_interrupted_job_runs_in_chunks(
+    datastore: &StoreDatastore,
+    excluded_run_ids: &[String],
+    chunk: usize,
+) -> AppResult<u64> {
+    let chunk = chunk.max(1);
     let now = Utc::now();
-    let excluded_clause = if excluded_run_ids.is_empty() {
-        String::new()
+    let active = active_job_run_status_list();
+    let fail = format!(
+        "UPDATE workflow_operations
+         SET status = '{}',
+             progress_json = CASE WHEN job_key IN ('source_import', 'external_rule_import') THEN progress_json ELSE NULL END,
+             error_text = 'interrupted by restart',
+             completed_at = {{}},
+             updated_at = {{}}
+         WHERE job_key IS NOT NULL
+           AND status IN ({active})",
+        JobRunStatus::Failed.as_str(),
+    );
+    let rows = if excluded_run_ids.len() <= chunk {
+        let excluded_clause = if excluded_run_ids.is_empty() {
+            String::new()
+        } else {
+            format!(" AND id NOT IN ({})", placeholders(excluded_run_ids.len()))
+        };
+        let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
+        args.extend(excluded_run_ids.iter().cloned().map(SqlArg::Text));
+        execute_write(
+            datastore,
+            "reconcile_interrupted_job_runs",
+            format!("{fail}{excluded_clause}"),
+            args,
+        )
+        .await?
     } else {
-        format!(" AND id NOT IN ({})", placeholders(excluded_run_ids.len()))
-    };
-    let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
-    args.extend(excluded_run_ids.iter().cloned().map(SqlArg::Text));
-    let rows = execute_write(
-        datastore,
-        "reconcile_interrupted_job_runs",
-        format!(
-            "UPDATE workflow_operations
-             SET status = '{}',
-                 progress_json = CASE WHEN job_key IN ('source_import', 'external_rule_import') THEN progress_json ELSE NULL END,
-                 error_text = 'interrupted by restart',
-                 completed_at = {{}},
-                 updated_at = {{}}
+        let spared: HashSet<String> = excluded_run_ids.iter().cloned().collect();
+        let read = format!(
+            "SELECT id FROM workflow_operations
              WHERE job_key IS NOT NULL
-               AND status IN ('{}', '{}', '{}'){excluded_clause}",
-            JobRunStatus::Failed.as_str(),
-            JobRunStatus::Queued.as_str(),
-            JobRunStatus::Running.as_str(),
-            JobRunStatus::Discovering.as_str(),
-        ),
-        args,
-    )
-    .await?;
+               AND status IN ({active})"
+        );
+        SqlRuntime::run_in_transaction(datastore, "reconcile_interrupted_job_runs", move |tx| {
+            let spared = spared.clone();
+            let read = read.clone();
+            let fail = fail.clone();
+            Box::pin(async move {
+                let mut ended = Vec::new();
+                for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &read, &[]).await? {
+                    let id = row.text("id")?;
+                    if !spared.contains(&id) {
+                        ended.push(id);
+                    }
+                }
+                let mut rows = 0;
+                for ids in ended.chunks(chunk) {
+                    let mut args = vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)];
+                    args.extend(ids.iter().cloned().map(SqlArg::Text));
+                    rows += SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!("{fail} AND id IN ({})", placeholders(ids.len())),
+                        &args,
+                    )
+                    .await?;
+                }
+                Ok(rows)
+            })
+        })
+        .await?
+    };
     // A rule import's connection never outlives its run; one stopped by the
     // restart must not keep it, and a kept input would also block retention.
     execute_write(
@@ -1233,11 +1298,8 @@ pub async fn reconcile_interrupted_job_runs(
                AND run_id IN (
                    SELECT id FROM workflow_operations
                    WHERE job_key = 'external_rule_import'
-                     AND status NOT IN ('{}', '{}', '{}')
+                     AND status NOT IN ({active})
                )",
-            JobRunStatus::Queued.as_str(),
-            JobRunStatus::Running.as_str(),
-            JobRunStatus::Discovering.as_str(),
         ),
         Vec::new(),
     )
@@ -1277,6 +1339,7 @@ pub async fn create_workflow_operation(
                     completed_at: opt_timestamp_arg(operation.completed_at.as_deref()),
                     created_at: SqlArg::Timestamp(now),
                     updated_at: SqlArg::Timestamp(now),
+                    activity: operation.activity,
                 },
             )
             .await?;
@@ -1288,8 +1351,150 @@ pub async fn create_workflow_operation(
     .await
 }
 
+/// Rows written by one multi-row insert: 28 binds each, far below both
+/// engines' bind limits.
+const WORKFLOW_OPERATION_INSERT_CHUNK: usize = 500;
+
+/// Create many operations, each with the id it names, in one transaction:
+/// one multi-row insert and one read back per chunk, never one per row.
+/// Returned in the order given.
+pub async fn create_workflow_operations(
+    datastore: &StoreDatastore,
+    operations: Vec<(String, NewWorkflowOperation)>,
+) -> AppResult<Vec<WorkflowOperationRecord>> {
+    if operations.is_empty() {
+        return Ok(Vec::new());
+    }
+    let now = Utc::now();
+    let mut rows = Vec::with_capacity(operations.len());
+    for (id, operation) in operations {
+        rows.push(WorkflowOperationInsert {
+            id,
+            progress_json: json_arg_for_datastore(datastore, operation.progress_json.as_deref())?,
+            summary_json: json_arg_for_datastore(datastore, operation.summary_json.as_deref())?,
+            operation_type: operation.operation_type,
+            status: operation.status,
+            job_key: operation.job_key,
+            trigger_source: operation.trigger_source,
+            actor_user_id: operation.actor_user_id,
+            summary_text: operation.summary_text,
+            error_text: operation.error_text,
+            started_at: opt_timestamp_arg(operation.started_at.as_deref()).or_timestamp(now),
+            completed_at: opt_timestamp_arg(operation.completed_at.as_deref()),
+            created_at: SqlArg::Timestamp(now),
+            updated_at: SqlArg::Timestamp(now),
+            activity: operation.activity,
+        });
+    }
+    let ids: Vec<String> = rows.iter().map(|row| row.id.clone()).collect();
+    let mut records =
+        SqlRuntime::run_in_transaction(datastore, "create_workflow_operations", move |tx| {
+            let rows = rows.clone();
+            Box::pin(async move {
+                let mut rows = rows.into_iter().peekable();
+                let mut records = Vec::new();
+                while rows.peek().is_some() {
+                    let chunk: Vec<WorkflowOperationInsert> = rows
+                        .by_ref()
+                        .take(WORKFLOW_OPERATION_INSERT_CHUNK)
+                        .collect();
+                    let chunk_ids: Vec<SqlArg> = chunk
+                        .iter()
+                        .map(|row| SqlArg::Text(row.id.clone()))
+                        .collect();
+                    let values = std::iter::repeat_n(
+                        format!("({})", placeholders(WORKFLOW_OPERATION_COLUMNS)),
+                        chunk.len(),
+                    )
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                    let args: Vec<SqlArg> = chunk
+                        .into_iter()
+                        .flat_map(workflow_operation_args)
+                        .collect();
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!("{WORKFLOW_OPERATION_INSERT} VALUES {values}"),
+                        &args,
+                    )
+                    .await?;
+                    let read = format!(
+                        "SELECT * FROM workflow_operations WHERE id IN ({})",
+                        placeholders(chunk_ids.len())
+                    );
+                    for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &read, &chunk_ids).await? {
+                        records.push(workflow_operation_from_row(&row)?);
+                    }
+                }
+                Ok(records)
+            })
+        })
+        .await?;
+    let order: std::collections::HashMap<&str, usize> = ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id.as_str(), index))
+        .collect();
+    records.sort_by_key(|record| order.get(record.id.as_str()).copied());
+    if records.len() != ids.len() {
+        return Err(AppError::Repository(
+            "failed to reload workflow operations".into(),
+        ));
+    }
+    Ok(records)
+}
+
+const WORKFLOW_OPERATION_COLUMNS: usize = 28;
+const WORKFLOW_OPERATION_INSERT: &str = "INSERT INTO workflow_operations
+         (id, operation_type, status, job_key, trigger_source, actor_user_id,
+          progress_json, summary_json, summary_text, error_text, started_at,
+          completed_at, created_at, updated_at, trigger_ref_id, runs_on_worker,
+          outcome_reason, title_id, collection_id, episode_id, release_id,
+          media_file_id, progress_done, progress_total, progress_unit,
+          progress_rate, progress_estimated_finish_at, progress_phase)";
+
+/// One row's binds, in [`WORKFLOW_OPERATION_INSERT`]'s column order.
+fn workflow_operation_args(row: WorkflowOperationInsert) -> Vec<SqlArg> {
+    vec![
+        SqlArg::Text(row.id),
+        SqlArg::Text(row.operation_type),
+        SqlArg::Text(row.status),
+        SqlArg::OptText(row.job_key),
+        SqlArg::OptText(row.trigger_source),
+        SqlArg::OptText(row.actor_user_id),
+        row.progress_json,
+        row.summary_json,
+        SqlArg::OptText(row.summary_text),
+        SqlArg::OptText(row.error_text),
+        row.started_at,
+        row.completed_at,
+        row.created_at,
+        row.updated_at,
+        SqlArg::OptText(row.activity.trigger_ref_id),
+        SqlArg::OptText(row.activity.runs_on.worker().map(str::to_owned)),
+        SqlArg::OptText(row.activity.outcome_reason),
+        SqlArg::OptText(row.activity.subject.title_id),
+        SqlArg::OptText(row.activity.subject.collection_id),
+        SqlArg::OptText(row.activity.subject.episode_id),
+        SqlArg::OptText(row.activity.subject.release_id),
+        SqlArg::OptText(row.activity.subject.media_file_id),
+        SqlArg::OptI64(row.activity.progress.done),
+        SqlArg::OptI64(row.activity.progress.total),
+        SqlArg::OptText(
+            row.activity
+                .progress
+                .unit
+                .map(|unit| unit.as_str().to_owned()),
+        ),
+        SqlArg::OptF64(row.activity.progress.rate),
+        SqlArg::OptTimestamp(row.activity.progress.estimated_finish_at),
+        SqlArg::OptText(row.activity.progress.phase),
+    ]
+}
+
 /// A `workflow_operations` row as it is first written. Timestamps and JSON
 /// arrive as bound arguments, already in the datastore's form.
+#[derive(Clone)]
 pub struct WorkflowOperationInsert {
     pub id: String,
     pub operation_type: String,
@@ -1305,6 +1510,7 @@ pub struct WorkflowOperationInsert {
     pub completed_at: SqlArg,
     pub created_at: SqlArg,
     pub updated_at: SqlArg,
+    pub activity: JobRunActivity,
 }
 
 pub async fn insert_workflow_operation_tx(
@@ -1313,27 +1519,11 @@ pub async fn insert_workflow_operation_tx(
 ) -> AppResult<()> {
     SqlRuntime::execute(
         SqlExec::Tx(tx),
-        "INSERT INTO workflow_operations
-         (id, operation_type, status, job_key, trigger_source, actor_user_id,
-          progress_json, summary_json, summary_text, error_text, started_at,
-          completed_at, created_at, updated_at)
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
-        &[
-            SqlArg::Text(row.id),
-            SqlArg::Text(row.operation_type),
-            SqlArg::Text(row.status),
-            SqlArg::OptText(row.job_key),
-            SqlArg::OptText(row.trigger_source),
-            SqlArg::OptText(row.actor_user_id),
-            row.progress_json,
-            row.summary_json,
-            SqlArg::OptText(row.summary_text),
-            SqlArg::OptText(row.error_text),
-            row.started_at,
-            row.completed_at,
-            row.created_at,
-            row.updated_at,
-        ],
+        &format!(
+            "{WORKFLOW_OPERATION_INSERT} VALUES ({})",
+            placeholders(WORKFLOW_OPERATION_COLUMNS)
+        ),
+        &workflow_operation_args(row),
     )
     .await?;
     Ok(())
@@ -1465,11 +1655,12 @@ pub fn build_domain_event_list_sql(filter: &DomainEventFilter) -> (String, Vec<S
 const NOT_RULE_REJECTION_SQL: &str = "(import_skip_reason IS NULL OR import_skip_reason <> {})";
 
 pub fn build_title_history_filter_sql(
-    _datastore: &StoreDatastore,
+    datastore: &StoreDatastore,
     event_types: Option<&[TitleHistoryEventType]>,
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
 ) -> (String, Vec<SqlArg>) {
     // No `title_id IS NOT NULL` here. A row with no `title_id` is not a
     // malformed row, it is an event with no catalog title behind it: FR-026
@@ -1504,8 +1695,13 @@ pub fn build_title_history_filter_sql(
             clauses.push(format!("({})", parts.join(" OR ")));
         }
     }
-    let (scope_clauses, scope_args) =
-        title_history_scope_clauses(title_scope, include_titleless, download_id);
+    let (scope_clauses, scope_args) = title_history_scope_clauses(
+        title_scope,
+        include_titleless,
+        download_id,
+        conditions,
+        matches!(datastore, StoreDatastore::Postgres { .. }),
+    );
     clauses.extend(scope_clauses);
     args.extend(scope_args);
     // Every `event_types` arm pushes a clause, so this is never empty today;
@@ -1688,6 +1884,12 @@ fn title_history_event_type_parts(
                     DomainEventType::SubtitleBlocklisted.as_str().into(),
                 ));
             }
+            TitleHistoryEventType::MarkedBad => {
+                parts.push("event_type = {}".to_string());
+                args.push(SqlArg::Text(
+                    DomainEventType::MediaIssueApproved.as_str().into(),
+                ));
+            }
             TitleHistoryEventType::DownloadMissing => {
                 parts.push("event_type = {}".to_string());
                 args.push(SqlArg::Text(
@@ -1712,12 +1914,19 @@ fn title_history_event_type_parts(
     out
 }
 
-/// The title-scope and download clauses of a title-history read, with their
-/// binds in placeholder order.
+/// The title-scope, download and condition clauses of a title-history read,
+/// with their binds in placeholder order. The conditions are tests on the
+/// rows the event-type and title indexes walk.
+/// Title ids past this many are bound as one JSON array, so a scope of any
+/// size stays inside the bind limits.
+const TITLE_HISTORY_INLINE_TITLE_IDS: usize = 500;
+
 fn title_history_scope_clauses(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
+    postgres: bool,
 ) -> (Vec<String>, Vec<SqlArg>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut args = Vec::new();
@@ -1737,9 +1946,27 @@ fn title_history_scope_clauses(
                 args.push(SqlArg::Text(title_id.clone()));
                 "title_id = {}".to_string()
             }
-            TitleHistoryTitleScope::Titles(title_ids) => {
+            TitleHistoryTitleScope::Titles(title_ids)
+                if title_ids.len() <= TITLE_HISTORY_INLINE_TITLE_IDS =>
+            {
                 args.extend(title_ids.iter().cloned().map(SqlArg::Text));
                 format!("title_id IN ({})", placeholders(title_ids.len()))
+            }
+            TitleHistoryTitleScope::Titles(title_ids) => {
+                args.push(SqlArg::Json(serde_json::Value::Array(
+                    title_ids
+                        .iter()
+                        .cloned()
+                        .map(serde_json::Value::String)
+                        .collect(),
+                )));
+                if postgres {
+                    "title_id IN (SELECT scope_title.value \
+                     FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
+                        .to_string()
+                } else {
+                    "title_id IN (SELECT value FROM json_each({}))".to_string()
+                }
             }
             // The library's titles are resolved in the statement: the binds
             // stay one per library however large the catalog is.
@@ -1750,6 +1977,18 @@ fn title_history_scope_clauses(
                     placeholders(library_ids.len())
                 )
             }
+            // The title store's catalog predicate, tested in the statement:
+            // the matching titles are never listed or bound.
+            TitleHistoryTitleScope::Matching(predicate) => match title_condition(predicate) {
+                Some(condition) => {
+                    args.extend(condition.args.iter().cloned());
+                    format!(
+                        "title_id IN (SELECT titles.id FROM titles WHERE {})",
+                        condition.sql
+                    )
+                }
+                None => "1 = 0".to_string(),
+            },
         };
         if include_titleless {
             clauses.push(format!("({scope} OR title_id IS NULL)"));
@@ -1761,8 +2000,63 @@ fn title_history_scope_clauses(
         clauses.push("download_id = {}".to_string());
         args.push(SqlArg::Text(download_id.to_string()));
     }
+    let mut range = Vec::new();
+    if let Some(from) = conditions.occurred_from {
+        range.push("occurred_at >= {}");
+        args.push(SqlArg::Timestamp(from));
+    }
+    if let Some(until) = conditions.occurred_until {
+        range.push("occurred_at < {}");
+        args.push(SqlArg::Timestamp(until));
+    }
+    if !range.is_empty() {
+        let range = range.join(" AND ");
+        clauses.push(if conditions.occurred_negate {
+            format!("NOT ({range})")
+        } else {
+            format!("({range})")
+        });
+    }
+    if !conditions.actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind IN ({})",
+            placeholders(conditions.actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
+    if !conditions.exclude_actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind NOT IN ({})",
+            placeholders(conditions.exclude_actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .exclude_actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
     (clauses, args)
 }
+
+/// The condition a title store compiled, or `None` for a predicate from a
+/// store of another kind, which matches nothing rather than everything.
+fn title_condition(predicate: &TitleSqlPredicate) -> Option<&TitleSqlCondition> {
+    let condition = predicate.downcast_ref::<TitleSqlCondition>();
+    debug_assert!(
+        condition.is_some(),
+        "a title predicate reached the SQL history read from another store"
+    );
+    condition
+}
+
+/// Name of the shared set of matching titles in a merged page read.
+const MERGED_PAGE_MATCHING_TITLES: &str = "history_matching_titles";
 
 /// The title-history page read as one bounded newest-first walk per history
 /// type, merged, for the pages where that returns the same rows as
@@ -1783,6 +2077,7 @@ pub fn build_title_history_merged_page_sql(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
     page_size: usize,
     offset: usize,
 ) -> Option<(String, Vec<SqlArg>)> {
@@ -1819,10 +2114,37 @@ pub fn build_title_history_merged_page_sql(
     }
     let branch_limit = i64::try_from(offset.saturating_add(page_size)).unwrap_or(i64::MAX);
     let mut args = Vec::new();
+    // A catalog predicate is tested once for the whole read: its matching
+    // titles are a set every branch shares, not a subquery per branch.
+    let mut with_sql = String::new();
+    let mut matching_scope = None;
+    let mut branch_scope = title_scope;
+    if let Some(TitleHistoryTitleScope::Matching(predicate)) = title_scope {
+        let scope = match title_condition(predicate) {
+            Some(condition) => {
+                with_sql = format!(
+                    "WITH {MERGED_PAGE_MATCHING_TITLES} AS (SELECT titles.id FROM titles WHERE {}) ",
+                    condition.sql
+                );
+                args.extend(condition.args.iter().cloned());
+                format!("title_id IN (SELECT id FROM {MERGED_PAGE_MATCHING_TITLES})")
+            }
+            None => "1 = 0".to_string(),
+        };
+        matching_scope = Some(if include_titleless {
+            format!("({scope} OR title_id IS NULL)")
+        } else {
+            scope
+        });
+        branch_scope = None;
+    }
     let mut branches = Vec::with_capacity(parts.len());
     for (index, (part, part_args)) in parts.into_iter().enumerate() {
-        let (scope_clauses, scope_args) =
-            title_history_scope_clauses(title_scope, include_titleless, None);
+        let (mut scope_clauses, scope_args) =
+            // A title list never reaches this read, so the id-list form does
+            // not matter here.
+            title_history_scope_clauses(branch_scope, include_titleless, None, conditions, false);
+        scope_clauses.extend(matching_scope.clone());
         let mut predicate = part;
         for clause in scope_clauses {
             predicate.push_str(" AND ");
@@ -1839,7 +2161,7 @@ pub fn build_title_history_merged_page_sql(
     args.push(SqlArg::I64(offset as i64));
     Some((
         format!(
-            "SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
+            "{with_sql}SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
             branches.join(" UNION ALL ")
         ),
         args,
@@ -2189,8 +2511,11 @@ pub fn download_submission_from_row(row: &SqlRow) -> AppResult<DownloadSubmissio
         purpose: row
             .opt_text("purpose")?
             .as_deref()
-            .map(scryer_application::DownloadSubmissionPurpose::from_label)
-            .unwrap_or_default(),
+            .map_or_default(scryer_application::DownloadSubmissionPurpose::from_label),
+        // Rows read through a column list without the key are main's.
+        profile_slot: opt_text_lenient(row, "profile_slot")?
+            .map(scryer_domain::ProfileSlot::from_stored)
+            .unwrap_or_else(scryer_domain::ProfileSlot::main),
     })
 }
 
@@ -2312,6 +2637,7 @@ pub fn download_queue_command_from_row(row: &SqlRow) -> AppResult<DownloadQueueC
         client_type: row.text("client_type")?,
         download_client_item_id: row.text("download_client_item_id")?,
         is_history: row.bool("is_history")?,
+        remove_data: row.bool("remove_data")?,
         status: DownloadQueueDeleteStatus::parse(&status).ok_or_else(|| {
             AppError::Repository(format!("unknown download queue command status: {status}"))
         })?,
@@ -2346,6 +2672,15 @@ pub fn workflow_operation_from_row(row: &SqlRow) -> AppResult<WorkflowOperationR
         completed_at: row.opt_timestamp_text("completed_at")?,
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
+        trigger_ref_id: row.opt_text("trigger_ref_id")?,
+        runs_on_worker: row.opt_text("runs_on_worker")?,
+        outcome_reason: row.opt_text("outcome_reason")?,
+        progress_done: row.opt_i64("progress_done")?,
+        progress_total: row.opt_i64("progress_total")?,
+        progress_unit: row.opt_text("progress_unit")?,
+        progress_rate: row.opt_f64("progress_rate")?,
+        progress_estimated_finish_at: row.opt_timestamp_text("progress_estimated_finish_at")?,
+        progress_phase: row.opt_text("progress_phase")?,
     })
 }
 
@@ -2383,6 +2718,37 @@ pub fn job_run_record_from_workflow(record: WorkflowOperationRecord) -> AppResul
             .map(|value| value.with_timezone(&Utc)),
         created_at: parse_datetime_or_now(Some(&record.created_at)),
         updated_at: parse_datetime_or_now(Some(&record.updated_at)),
+        activity: JobRunActivity {
+            trigger_ref_id: record.trigger_ref_id,
+            runs_on: JobRunsOn::from_worker(record.runs_on_worker),
+            subject: JobRunSubject {
+                title_id: record.title_id,
+                collection_id: record.collection_id,
+                episode_id: record.episode_id,
+                release_id: record.release_id,
+                media_file_id: record.media_file_id,
+            },
+            progress: JobRunProgress {
+                done: record.progress_done,
+                total: record.progress_total,
+                // An unknown unit reads as none rather than failing the run.
+                unit: record
+                    .progress_unit
+                    .as_deref()
+                    .and_then(JobProgressUnit::parse),
+                rate: record.progress_rate,
+                estimated_finish_at: record
+                    .progress_estimated_finish_at
+                    .as_deref()
+                    .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
+                    .map(|value| value.with_timezone(&Utc)),
+                phase: record.progress_phase,
+            },
+            outcome_reason: record.outcome_reason,
+            queue: None,
+            source_read: None,
+            transcode_job_id: None,
+        },
     })
 }
 

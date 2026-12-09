@@ -150,7 +150,7 @@ fn is_anime_context(category: Option<&str>, title_tags: &[String]) -> bool {
 /// `category` hint derived from it) collapses anime movies and series-movie
 /// links to `movie`, so tag-based detection is the fallback signal when the
 /// category alone no longer carries the anime origin.
-fn tag_marks_anime(tag: &str) -> bool {
+pub(crate) fn tag_marks_anime(tag: &str) -> bool {
     let tag = tag.trim();
     tag.eq_ignore_ascii_case("anime")
         || tag
@@ -352,8 +352,7 @@ pub(crate) fn resolved_track_languages(stream: &crate::AudioStreamDetail) -> Vec
     stream
         .name
         .as_deref()
-        .map(resolve_audio_languages_from_track_title)
-        .unwrap_or_default()
+        .map_or_default(resolve_audio_languages_from_track_title)
 }
 
 /// The language inferred for an audio track whose container carries no language

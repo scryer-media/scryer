@@ -500,6 +500,7 @@ mod tests {
             size_bytes,
             upgrade: false,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -551,6 +552,7 @@ mod tests {
             size_bytes,
             import_id: None,
             source_ref: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -630,7 +632,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -1115,6 +1119,7 @@ mod tests {
                 file_id: None,
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
         ))]);
 
@@ -1139,6 +1144,7 @@ mod tests {
                 download_id: None,
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
         ))]);
 
@@ -1230,6 +1236,7 @@ mod tests {
                 download_id: None,
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             DomainEventPayload::DownloadFailed(download_failed(Some("sabnzbd"))),
             DomainEventPayload::ReleaseBlocklisted(ReleaseBlocklistedEventData {
@@ -1250,6 +1257,7 @@ mod tests {
             DomainEventPayload::MediaFileImported(MediaFileImportedEventData {
                 title: title.clone(),
                 media_updates: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             DomainEventPayload::MediaFileAnalyzed(MediaFileAnalyzedEventData {
                 title: title.clone(),
@@ -1270,6 +1278,7 @@ mod tests {
                 file_id: None,
                 reason: MediaFileDeletedReason::Deleted,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             DomainEventPayload::MediaFileUpgraded(media_file_upgraded(Some(1))),
             DomainEventPayload::AcquisitionSearchCompleted(AcquisitionSearchCompletedEventData {

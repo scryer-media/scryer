@@ -61,6 +61,13 @@ pub const RULE_QUALITY_PROFILE_UNKNOWN: &str = "RULE_QUALITY_PROFILE_UNKNOWN";
 /// `set_quality_profile` names a quality profile name that more than one
 /// profile carries, so the rule does not say which one it means.
 pub const RULE_QUALITY_PROFILE_AMBIGUOUS: &str = "RULE_QUALITY_PROFILE_AMBIGUOUS";
+/// `disable_quality_profiles` names a quality profile that no library the
+/// rule applies to adds beside its main one, so there is nothing to switch off.
+pub const RULE_ADDED_QUALITY_PROFILE_UNKNOWN: &str = "RULE_ADDED_QUALITY_PROFILE_UNKNOWN";
+/// `disable_quality_profiles` names a quality profile name that two of the
+/// quality profiles one library in the rule's scope adds both carry, so the
+/// rule does not say which one to switch off.
+pub const RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS: &str = "RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS";
 /// `set_monitor` names a monitor type no library the rule applies to accepts.
 pub const RULE_MONITOR_UNSUPPORTED: &str = "RULE_MONITOR_UNSUPPORTED";
 /// `set_monitor_seasons` lists no season, more than the limit, or a season
@@ -76,12 +83,23 @@ pub const RULE_AUDIO_LANGUAGE_UNKNOWN: &str = "RULE_AUDIO_LANGUAGE_UNKNOWN";
 /// `input.episode`, or an episode head reads `input.season`. Those sections
 /// are missing at the head's level, so a negated read would always hold.
 pub const RULE_ACTION_READS_OTHER_LEVEL: &str = "RULE_ACTION_READS_OTHER_LEVEL";
+/// A rule defines a bare `transcode`, `transcode_season` or
+/// `transcode_episode` head. A transcode head names what becomes of the
+/// original file, so the author writes the `_keep` or `_replace` form.
+pub const RULE_TRANSCODE_CHOICE_REQUIRED: &str = "RULE_TRANSCODE_CHOICE_REQUIRED";
+/// A rule defines both the `_keep` and the `_replace` transcode head for the
+/// same level, so it does not say what becomes of the original file.
+pub const RULE_TRANSCODE_KEEP_AND_REPLACE: &str = "RULE_TRANSCODE_KEEP_AND_REPLACE";
 /// All supported diagnostic codes.
 pub const ALL: &[&str] = &[
+    RULE_TRANSCODE_CHOICE_REQUIRED,
+    RULE_TRANSCODE_KEEP_AND_REPLACE,
     RULE_ACTION_READS_OTHER_LEVEL,
     RULE_HEAD_DEFINED_AS_FUNCTION,
     RULE_QUALITY_PROFILE_UNKNOWN,
     RULE_QUALITY_PROFILE_AMBIGUOUS,
+    RULE_ADDED_QUALITY_PROFILE_UNKNOWN,
+    RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS,
     RULE_MONITOR_UNSUPPORTED,
     RULE_MONITOR_SEASONS_INVALID,
     RULE_MONITOR_SEASONS_UNSUPPORTED,

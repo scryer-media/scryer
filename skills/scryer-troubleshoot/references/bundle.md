@@ -37,8 +37,8 @@ Never read a log or `metrics.prom` whole.
 
 `sanitization`: `best_effort` (always true), `passes` (in order:
 structured_field_names, secret_patterns, urls, emails,
-paths_keep_file_name, known_values, host_port, bare_hosts, ip_addresses),
-`path_policy` (`keep_file_name` or `redact_all`), `known_values` (count of
+paths_keep_file_kind, known_values, host_port, bare_hosts, ip_addresses),
+`path_policy` (`keep_file_kind` or `redact_all`), `known_values` (count of
 configured values replaced), `short_values_not_replaced`,
 `vocabulary_values_not_replaced`.
 
@@ -73,6 +73,17 @@ active file and the two newest rotated `.gz` archives) and `size_cap`
 Live lines also via the `serviceLogs(limit)` query (1 to 2000 lines), but
 that output is not sanitized; prefer the bundle.
 
+Remote transcode worker logs are written into the same logs, so they appear
+in `logs/buffer.log` and `logs/file.log`. Each has target
+`scryer::transcode_worker`, message `transcode worker log`, and fields
+`worker_id`, `worker_name`, `worker_time`, `worker_target`, `job_id`, `run`,
+`worker_source` (`worker`, `ffmpeg` or `unknown`), `worker_fields` and
+`worker_message` (the worker's own text, quoted). Find one worker's lines with
+a search for its `worker_id`. A warning
+`transcode worker log records were dropped or cut to fit` gives counts
+(`dropped_batch_overflow`, `dropped_rate_limited`, `dropped_by_worker`,
+`truncated`) at most once a minute per worker.
+
 ### summary.json sections
 
 Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
@@ -81,9 +92,9 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | section | keys |
 |---|---|
 | `quality_profiles` | total, global_scoring_persona, profiles[{pseudonym, global_default, criteria}] |
-| `indexers` | total, by_provider_type{type:{enabled,disabled}}, interactive_search_enabled, auto_search_enabled, with_proxy, health_status, last_error_codes |
+| `indexers` | total, by_provider_type{type:{enabled,disabled}}, interactive_search_enabled, auto_search_enabled, with_proxy, health_status{`ok`, `degraded`, `failing`, `backing_off`, `disabled`, `unknown`: count; from searches in the last 24 hours and the last recorded error; `unknown` means no search since startup and no recorded error}, last_error_codes |
 | `download_clients` | total, by_client_type, status, with_remote_path_mappings |
-| `libraries` | total, by_facet, root_folders, root_folders_by_facet |
+| `libraries` | total, by_facet, root_folders, root_folders_by_facet, by_added_quality_profile_count{added quality profiles: libraries} (libraries that add none are not listed) |
 | `rule_sets` | user{total,enabled,by_phase}, managed{total,enabled,disabled_reason_codes}, packs[...] |
 | `delay_profiles` | total, enabled |
 | `seeding_profiles` | total |
@@ -94,11 +105,12 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `plugins` | [{plugin_id, version, plugin_type, provider_type, builtin, enabled, sdk_version, support_tier}] |
 | `health_checks` | [{kind, severity, reason, facts}] |
 | `job_runs` | sampled (last 500), by_job{key:{statuses, latest_status, latest_started_at, latest_trigger}} |
-| `titles` | total, monitored, movie, series, anime |
+| `titles` | total, monitored, movie, series, anime, in_libraries_with_added_quality_profiles, with_added_quality_profile_switched_off, active_lifecycle_candidates{main_quality_profile, whole_title, added_quality_profile} |
 | `download_queue` | items, by_state, by_client_type |
 | `release_decisions` | total_rows, sampled (up to 500), by_code |
 | `indexer_errors` | sampled (up to 500), by_classification, by_operation |
 | `users` | total, by_account_kind |
+| `transcode_workers` | total, workers[{worker, status, standing, takes_jobs, connected, parked_jobs, dispatch_refusal_reason, problems, worker_version, protocol_version, check_in, capabilities (ffmpeg codecs, video encoders, build and licence; GPU devices, hwaccels, hardware probes), ...}], parked_jobs[{worker, job, run, reason, strikes, error, parked_at, received_at}] (up to 4096), metrics[{worker, received_at, boot_id, seq, samples, samples_left_out}] (latest snapshot per worker heard from in the last 24 hours, up to 5000 samples each) |
 
 ### environment.json sections
 
@@ -109,7 +121,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `container` | docker_env_file, podman_env_file, container_variable, kubernetes, cgroup_hints |
 | `launcher` | systemd_unit, launchd_job, windows_tray_supervised |
 | `os` | family, path_style, cpu_count, name, version, kernel, total_memory_bytes |
-| `process` | started_at, uptime_seconds, peak_resident_bytes |
+| `process` | started_at, uptime_seconds, peak_resident_bytes, open_files{soft_limit, hard_limit, open, startup_raise, raised_from, raise_error_code} |
 | `datastore_files` | database_bytes, wal_bytes, shared_memory_bytes |
 | `network` | bind_port, bind_address_kind, tls_enabled, base_path_configured, public_url_from_environment, cors_origins_configured |
 | `auth` | mode, form_login_enabled, authless_local_access, passkey_enabled, webauthn_configured, environment_override_active |
@@ -124,7 +136,14 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days; internal, evidence only: never suggest changing them, route an abnormal value to `scryer-report-bug` |
 | `settings.recycle_bin` | enabled, custom_path_configured, retention_days, effective_paths, has_validation_error |
 | `network_configuration` | public_url_configured, trusted_proxies_configured, trusted_proxy_count |
-| `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, device_group}], same_filesystem_pairs |
+| `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, capacity_caveat, device_group}], same_filesystem_pairs |
+
+`process.open_files`: open-file limits and how many files Scryer has open.
+`hard_limit` null = unlimited. `startup_raise`: `raised` (from
+`raised_from`), `unchanged`, `failed` (`raise_error_code` is the OS error
+number), `not_applicable` or `not_run`. `open` near `soft_limit` = running
+out of file descriptors (log lines with `os error 24` or "No file
+descriptors available"). Omitted on Windows.
 
 `filesystems.roots[].role`: `library_root` or `download_root`. A pair in
 `same_filesystem_pairs` = hardlinks between those roots possible.
@@ -139,6 +158,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | search finds nothing | `summary.indexers`, `summary.indexer_errors`, metric `scryer_indexer_errors_total` |
 | UI or login | `auth`, `network`, `network_configuration`, logs matching `auth|session|login|cors` |
 | performance | `os`, `process`, `datastore_files`, `datastore`, `summary.titles`, metrics `scryer_http_request_duration_seconds`, `scryer_datastore_writer_gate_wait_seconds` |
+| "No file descriptors available", os error 24 | `process.open_files`, `container`, `summary.download_queue` |
 | upgrade | `build`, `installation`, `smg_compatibility_notice`, `summary.job_runs.by_job.application_upgrade` |
 
 ## Extract recipes
@@ -162,3 +182,8 @@ Metric families (builds with metrics on):
 `scryer_grabs_total`, `scryer_datastore_writer_gate_wait_seconds`,
 `scryer_http_request_duration_seconds`,
 `scryer_background_worker_errors_total`, `scryer_build_info`.
+Transcode workers: `scryer_transcode_link_connected_workers`,
+and, each with a `worker` label, `scryer_transcode_link_parked_jobs`,
+`scryer_transcode_link_park_reports_total` and
+`scryer_transcode_link_metrics_snapshots_total`; and every worker's own
+series re-exposed as `scryer_transcode_worker_*` with a `worker` label.

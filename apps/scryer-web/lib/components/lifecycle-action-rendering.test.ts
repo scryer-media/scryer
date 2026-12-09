@@ -120,6 +120,7 @@ function declared(
     libraries: [],
     roots: [],
     notifications: [],
+    transcodeProfiles: [],
     ...overrides,
   };
 }
@@ -187,6 +188,7 @@ test("a candidate shows the actions its rule decided", async () => {
               library: null,
               root: null,
               notification: "Moved to a smaller profile",
+              transcodeProfile: null,
             },
           }),
         ]),
@@ -323,6 +325,7 @@ test("a request rule's declared heads render in served order with their values",
           monitorSeasons: [],
           requiredAudioLanguages: [],
           preferredAudioLanguages: [],
+          disabledQualityProfiles: [],
           addTags: ["sample-tag"],
           notifications: [],
         },

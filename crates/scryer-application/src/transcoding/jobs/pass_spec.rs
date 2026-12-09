@@ -1,0 +1,469 @@
+//! A planned pass as the transcode command crate's spec: the one place a
+//! [`TranscodePass`] becomes the [`command::PassSpec`] a worker or an SSH
+//! host runs.
+
+use scryer_transcode_command as command;
+
+use super::TranscodePass;
+use super::plan::{
+    PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
+    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
+    X265Preset,
+};
+use crate::transcoding::tuning::{TunedSetting, X265TuneValue};
+
+/// How far ffmpeg reads into an MPEG-TS source to find its streams.
+const MPEGTS_PROBE_US: u64 = 600_000_000;
+const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
+
+/// A pass as the worker runs it: always Matroska out, the video encoded
+/// with an AV1 or HEVC encoder or copied as a side track, decoded in
+/// software, read from the start of the source.
+pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
+    command::PassSpec {
+        threads: pass.threads,
+        source: command::Source {
+            format: source_format(pass.source_format),
+            seek_cs: 0,
+            // An MPEG-TS source can bury a stream's first packet deep in
+            // the file; ffmpeg reads further than its default before it
+            // gives up on finding the stream.
+            probe: (pass.source_format == PlannedSourceFormat::Mpegts).then_some(command::Probe {
+                duration_us: MPEGTS_PROBE_US,
+                bytes: MPEGTS_PROBE_BYTES,
+            }),
+        },
+        video: pass.video.as_ref().map(|video| command::VideoEncode {
+            encoder: pass_encoder(video.encoder),
+            decode: command::Decode::Software,
+            rate: Some(match video.rate {
+                PassRate::Crf { value } => command::RateControl::Crf { value },
+                PassRate::Cq { value } => command::RateControl::Cq { value },
+                PassRate::Bitrate { bits_per_second } => {
+                    command::RateControl::Bitrate { bits_per_second }
+                }
+            }),
+            cap: video.rate_cap.map(|cap| command::RateCap {
+                max_kbps: cap.max_kbps,
+                buffer_kbits: cap.buffer_kbits,
+            }),
+            preset: video.preset.map(|preset| match preset {
+                PassPreset::SvtAv1 { level } => command::Preset::SvtAv1 { level },
+                PassPreset::Aom { cpu_used } => command::Preset::Aom { cpu_used },
+                PassPreset::X265 { speed } => command::Preset::X265 {
+                    speed: x265_speed(speed),
+                },
+                PassPreset::Nvenc { level } => command::Preset::Nvenc { level },
+            }),
+            tune: video_tune(&video.tuning),
+            tuning: encoder_tuning(&video.tuning),
+            film_grain: video.film_grain,
+            key_interval: video.key_interval,
+            colour: video.colour.map(|colour| command::Colour {
+                primaries: colour.primaries.map(|value| match value {
+                    PlannedPrimaries::Bt709 => command::Primaries::Bt709,
+                    PlannedPrimaries::Bt2020 => command::Primaries::Bt2020,
+                }),
+                transfer: colour.transfer.map(|value| match value {
+                    PlannedTransfer::Bt709 => command::Transfer::Bt709,
+                    PlannedTransfer::Smpte2084 => command::Transfer::Smpte2084,
+                    PlannedTransfer::AribStdB67 => command::Transfer::AribStdB67,
+                }),
+                matrix: colour.matrix.map(|value| match value {
+                    PlannedMatrix::Bt709 => command::Matrix::Bt709,
+                    PlannedMatrix::Bt2020Nc => command::Matrix::Bt2020Nc,
+                }),
+                range: colour.range.map(|value| match value {
+                    PlannedRange::Tv => command::Range::Tv,
+                    PlannedRange::Pc => command::Range::Pc,
+                }),
+            }),
+            hdr: video.hdr.map(|hdr| command::Hdr {
+                mastering: hdr.mastering.map(|mastering| command::MasteringDisplay {
+                    red: mastering.red,
+                    green: mastering.green,
+                    blue: mastering.blue,
+                    white: mastering.white,
+                    max_luminance: mastering.max_luminance,
+                    min_luminance: mastering.min_luminance,
+                }),
+                content_light: hdr
+                    .content_light
+                    .map(|[max_cll, max_fall]| command::ContentLight { max_cll, max_fall }),
+            }),
+            bit_depth: match video.bit_depth {
+                PlannedBitDepth::Source => command::BitDepth::Source,
+                PlannedBitDepth::Eight => command::BitDepth::Eight,
+                PlannedBitDepth::Ten => command::BitDepth::Ten,
+            },
+            stream: video.stream,
+            stream_id: video
+                .stream
+                .and_then(|stream| pass.stream_ids.get(&stream).copied()),
+            pad_even: video.pad_even,
+            trim_us: None,
+            key_frames_us: Vec::new(),
+            cuts_us: Vec::new(),
+            first_segment: 0,
+        }),
+        tracks: pass
+            .tracks
+            .iter()
+            .map(|track| match track {
+                PlannedTrack::Copy {
+                    stream,
+                    subtitle,
+                    default,
+                } => command::SideTrack::Copy {
+                    stream: *stream,
+                    stream_id: pass.stream_ids.get(stream).copied(),
+                    drop_before: None,
+                    subtitle: subtitle.as_ref().map(|subtitle| command::Subtitle {
+                        codec: subtitle.command_codec(),
+                        action: match subtitle.action {
+                            PlannedSubtitleAction::Copy => command::SubtitleAction::Copy,
+                            PlannedSubtitleAction::Srt => command::SubtitleAction::Srt,
+                        },
+                    }),
+                    title: command::Title::Keep,
+                    default: default_flag(*default),
+                },
+                PlannedTrack::Opus {
+                    stream,
+                    channels,
+                    bits_per_second,
+                    added,
+                    default,
+                } => command::SideTrack::Opus {
+                    stream: *stream,
+                    stream_id: pass.stream_ids.get(stream).copied(),
+                    channels: *channels,
+                    bits_per_second: *bits_per_second,
+                    resume: None,
+                    trim_samples: None,
+                    preroll_packets: 0,
+                    // A track added beside the source's takes no title from
+                    // the stream it is made of and is never the default.
+                    title: if *added {
+                        command::Title::Clear
+                    } else {
+                        command::Title::Keep
+                    },
+                    default: if *added {
+                        command::DefaultFlag::Off
+                    } else {
+                        default_flag(*default)
+                    },
+                },
+            })
+            .collect(),
+        attachments: pass.attachments,
+        covers: pass.covers,
+    }
+}
+
+/// The tune the tuning table chose, when it chose one.
+fn video_tune(tuning: &[TunedSetting]) -> Option<command::Tune> {
+    tuning.iter().find_map(|setting| match setting {
+        TunedSetting::X265Tune {
+            value: X265TuneValue::Animation,
+        } => Some(command::Tune::X265 {
+            tune: command::X265Tune::Animation,
+        }),
+        TunedSetting::SvtAv1VarianceBoostStrength { .. } => None,
+    })
+}
+
+/// The encoder parameters the tuning table chose; `None` when it chose
+/// none, so the encoder keeps its own defaults.
+fn encoder_tuning(tuning: &[TunedSetting]) -> Option<command::Tuning> {
+    let mut svt = command::SvtAv1Tuning::default();
+    let mut any = false;
+    for setting in tuning {
+        if let TunedSetting::SvtAv1VarianceBoostStrength { value } = setting {
+            svt.variance_boost = Some(command::VarianceBoost {
+                strength: Some(*value),
+                ..Default::default()
+            });
+            any = true;
+        }
+    }
+    any.then_some(command::Tuning::SvtAv1(svt))
+}
+
+fn default_flag(flag: Option<bool>) -> command::DefaultFlag {
+    match flag {
+        None => command::DefaultFlag::Keep,
+        Some(true) => command::DefaultFlag::On,
+        Some(false) => command::DefaultFlag::Off,
+    }
+}
+
+fn source_format(value: PlannedSourceFormat) -> command::SourceFormat {
+    match value {
+        PlannedSourceFormat::Matroska => command::SourceFormat::Matroska,
+        PlannedSourceFormat::Mov => command::SourceFormat::Mov,
+        PlannedSourceFormat::Mpegts => command::SourceFormat::Mpegts,
+        PlannedSourceFormat::Avi => command::SourceFormat::Avi,
+        PlannedSourceFormat::Flv => command::SourceFormat::Flv,
+        PlannedSourceFormat::Asf => command::SourceFormat::Asf,
+        PlannedSourceFormat::Ogg => command::SourceFormat::Ogg,
+        PlannedSourceFormat::Mxf => command::SourceFormat::Mxf,
+        PlannedSourceFormat::Mpeg => command::SourceFormat::Mpeg,
+    }
+}
+
+fn pass_encoder(value: PlannedEncoder) -> command::VideoEncoder {
+    match value {
+        PlannedEncoder::SvtAv1 => command::VideoEncoder::SvtAv1,
+        PlannedEncoder::Aom => command::VideoEncoder::Aom,
+        PlannedEncoder::X265 => command::VideoEncoder::X265,
+        PlannedEncoder::Av1Vaapi => command::VideoEncoder::Av1Vaapi,
+        PlannedEncoder::HevcVaapi => command::VideoEncoder::HevcVaapi,
+        PlannedEncoder::Av1Qsv => command::VideoEncoder::Av1Qsv,
+        PlannedEncoder::HevcQsv => command::VideoEncoder::HevcQsv,
+        PlannedEncoder::Av1Nvenc => command::VideoEncoder::Av1Nvenc,
+        PlannedEncoder::HevcNvenc => command::VideoEncoder::HevcNvenc,
+        PlannedEncoder::HevcVideotoolbox => command::VideoEncoder::HevcVideotoolbox,
+        PlannedEncoder::Av1Vulkan => command::VideoEncoder::Av1Vulkan,
+        PlannedEncoder::HevcVulkan => command::VideoEncoder::HevcVulkan,
+        PlannedEncoder::Av1Amf => command::VideoEncoder::Av1Amf,
+        PlannedEncoder::HevcAmf => command::VideoEncoder::HevcAmf,
+    }
+}
+
+fn x265_speed(value: X265Preset) -> command::X265Speed {
+    match value {
+        X265Preset::Ultrafast => command::X265Speed::Ultrafast,
+        X265Preset::Superfast => command::X265Speed::Superfast,
+        X265Preset::Veryfast => command::X265Speed::Veryfast,
+        X265Preset::Faster => command::X265Speed::Faster,
+        X265Preset::Fast => command::X265Speed::Fast,
+        X265Preset::Medium => command::X265Speed::Medium,
+        X265Preset::Slow => command::X265Speed::Slow,
+        X265Preset::Slower => command::X265Speed::Slower,
+        X265Preset::Veryslow => command::X265Speed::Veryslow,
+        X265Preset::Placebo => command::X265Speed::Placebo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::plan::{PassVideo, PlannedColour, PlannedHdr, PlannedRateCap};
+
+    use super::*;
+
+    fn pass(encoder: PlannedEncoder) -> TranscodePass {
+        TranscodePass {
+            source_format: PlannedSourceFormat::Mov,
+            video: Some(PassVideo {
+                encoder,
+                rate: PassRate::Crf { value: 30 },
+                preset: Some(PassPreset::SvtAv1 { level: 6 }),
+                film_grain: Some(8),
+                key_interval: Some(240),
+                colour: Some(PlannedColour {
+                    primaries: Some(PlannedPrimaries::Bt2020),
+                    transfer: Some(PlannedTransfer::Smpte2084),
+                    matrix: Some(PlannedMatrix::Bt2020Nc),
+                    range: Some(PlannedRange::Tv),
+                }),
+                hdr: Some(PlannedHdr {
+                    mastering: None,
+                    content_light: Some([1000, 400]),
+                }),
+                bit_depth: PlannedBitDepth::Ten,
+                stream: Some(0),
+                rate_cap: None,
+                pad_even: false,
+                tuning: Vec::new(),
+            }),
+            tracks: vec![
+                PlannedTrack::copy(2),
+                PlannedTrack::Opus {
+                    stream: 1,
+                    channels: 6,
+                    bits_per_second: 256_000,
+                    added: false,
+                    default: None,
+                },
+            ],
+            attachments: true,
+            covers: false,
+            stream_ids: Default::default(),
+            threads: None,
+        }
+    }
+
+    #[test]
+    fn every_planned_encoder_is_an_av1_or_hevc_encoder_the_worker_knows() {
+        for encoder in PlannedEncoder::ALL {
+            let mapped = pass_encoder(encoder);
+            assert_eq!(mapped.is_software(), encoder.is_software(), "{encoder:?}");
+            let codec = mapped.codec().expect("a known encoder has a codec");
+            let expected = match encoder.format() {
+                crate::transcode_profiles::TranscodeVideoFormat::Av1 => command::Codec::Av1,
+                _ => command::Codec::Hevc,
+            };
+            assert_eq!(codec, expected, "{encoder:?}");
+        }
+    }
+
+    #[test]
+    fn a_planned_pass_becomes_a_spec_the_worker_accepts() {
+        let spec = pass_spec(&pass(PlannedEncoder::SvtAv1));
+        spec.validate().expect("the spec is valid");
+        assert_eq!(spec.source.format, command::SourceFormat::Mov);
+        let video = spec.video.as_ref().expect("an encoded video");
+        assert_eq!(video.encoder, command::VideoEncoder::SvtAv1);
+        assert_eq!(video.decode, command::Decode::Software);
+        assert_eq!(video.rate, Some(command::RateControl::Crf { value: 30 }));
+        assert_eq!(
+            video.hdr.and_then(|hdr| hdr.content_light),
+            Some(command::ContentLight {
+                max_cll: 1000,
+                max_fall: 400
+            })
+        );
+        assert_eq!(
+            spec.tracks,
+            vec![
+                command::SideTrack::Copy {
+                    stream: 2,
+                    stream_id: None,
+                    drop_before: None,
+                    subtitle: None,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
+                },
+                command::SideTrack::Opus {
+                    stream: 1,
+                    stream_id: None,
+                    channels: 6,
+                    bits_per_second: 256_000,
+                    resume: None,
+                    trim_samples: None,
+                    preroll_packets: 0,
+                    title: command::Title::Keep,
+                    default: command::DefaultFlag::Keep,
+                },
+            ]
+        );
+        assert!(spec.attachments);
+    }
+
+    /// The core decides which worker reads a pass from its own list of the
+    /// fields the pass sets; it must be the list the worker's spec names.
+    #[test]
+    fn the_fields_a_pass_sets_are_the_ones_its_spec_names() {
+        let mut passes = vec![pass(PlannedEncoder::SvtAv1)];
+        let mut plain = pass(PlannedEncoder::SvtAv1);
+        plain.attachments = false;
+        if let Some(video) = &mut plain.video {
+            video.bit_depth = PlannedBitDepth::Source;
+            video.stream = None;
+        }
+        passes.push(plain);
+        passes.push(full_pass());
+        let mut tuned = full_pass();
+        if let Some(video) = &mut tuned.video {
+            video.tuning = vec![TunedSetting::SvtAv1VarianceBoostStrength { value: 1 }];
+        }
+        passes.push(tuned);
+        let mut x265 = pass(PlannedEncoder::X265);
+        if let Some(video) = &mut x265.video {
+            video.preset = None;
+            video.film_grain = None;
+            video.tuning = vec![TunedSetting::X265Tune {
+                value: X265TuneValue::Animation,
+            }];
+        }
+        passes.push(x265);
+        for pass in passes {
+            let mut planned = pass.fields_used();
+            let mut named = pass_spec(&pass).fields_used();
+            planned.sort_unstable();
+            named.sort_unstable();
+            assert_eq!(planned, named, "{pass:?}");
+        }
+    }
+
+    /// A pass that sets every field the core plans: stream ids, an MPEG-TS
+    /// probe, an added stereo track and a converted subtitle.
+    fn full_pass() -> TranscodePass {
+        use super::super::plan::PlannedSubtitle;
+        let mut pass = pass(PlannedEncoder::SvtAv1);
+        pass.source_format = PlannedSourceFormat::Mpegts;
+        pass.tracks = vec![
+            PlannedTrack::Copy {
+                stream: 2,
+                subtitle: Some(PlannedSubtitle {
+                    codec: "mov_text".into(),
+                    action: PlannedSubtitleAction::Srt,
+                }),
+                default: None,
+            },
+            PlannedTrack::Opus {
+                stream: 1,
+                channels: 2,
+                bits_per_second: 128_000,
+                added: true,
+                default: None,
+            },
+        ];
+        pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();
+        pass.threads = Some(12);
+        if let Some(video) = &mut pass.video {
+            video.rate_cap = Some(PlannedRateCap {
+                max_kbps: 8_000,
+                buffer_kbits: None,
+            });
+        }
+        pass
+    }
+
+    #[test]
+    fn an_executor_thread_count_reaches_the_spec() {
+        let spec = pass_spec(&full_pass());
+        spec.validate().expect("the spec is valid");
+        assert_eq!(spec.threads, Some(12));
+        assert_eq!(pass_spec(&pass(PlannedEncoder::SvtAv1)).threads, None);
+    }
+
+    #[test]
+    fn a_full_pass_names_ids_probe_subtitle_and_an_untitled_added_track() {
+        let spec = pass_spec(&full_pass());
+        spec.validate().expect("the spec is valid");
+        assert!(spec.source.probe.is_some());
+        assert_eq!(
+            spec.video.as_ref().and_then(|video| video.stream_id),
+            Some(256)
+        );
+        match &spec.tracks[0] {
+            command::SideTrack::Copy {
+                stream_id,
+                subtitle,
+                ..
+            } => {
+                assert_eq!(*stream_id, Some(258));
+                let subtitle = subtitle.as_ref().expect("a subtitle");
+                assert_eq!(subtitle.codec, command::SubtitleCodec::MovText);
+                assert_eq!(subtitle.action, command::SubtitleAction::Srt);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &spec.tracks[1] {
+            command::SideTrack::Opus {
+                stream_id,
+                title,
+                default,
+                ..
+            } => {
+                assert_eq!(*stream_id, Some(257));
+                assert_eq!(*title, command::Title::Clear);
+                assert_eq!(*default, command::DefaultFlag::Off);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}

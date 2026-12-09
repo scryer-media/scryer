@@ -12,9 +12,8 @@ use scryer_application::{
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, ImageProxyKind, JwtSessionScope,
     OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RulePackRegistryEntry,
-    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogContentStatus, TitleCatalogFilter,
-    TitleCatalogPresence, TitleCatalogSort, TitleCatalogSortKey, TitleHistoryFilter,
-    is_supported_title_history_event_type, supported_title_history_event_types,
+    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
+    TitleHistoryFilter, is_supported_title_history_event_type, supported_title_history_event_types,
 };
 use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, TitleHistoryEventType};
 use scryer_interface_metadata::MetadataQueries;
@@ -22,6 +21,7 @@ use scryer_interface_settings::SettingsQueries;
 use std::{collections::HashMap, path::Path};
 
 mod lists;
+mod overlays;
 
 use scryer_interface_core as context;
 use scryer_interface_core::{
@@ -30,6 +30,9 @@ use scryer_interface_core::{
     require_app_permission, require_config_app_permission, to_gql_error,
 };
 use scryer_interface_media::mappers;
+use scryer_interface_media::mappers::title_catalog_filter::{
+    self, normalize_catalog_filter_values, title_catalog_filter_from_input,
+};
 use scryer_interface_media::mappers::{
     ExplanationSelection, catalog_discovery_query_from_input,
     discovery_home_filter_options_query_from_input, discovery_home_query_from_input,
@@ -52,7 +55,7 @@ use scryer_interface_media::mappers::{
     from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
-    root_scope_destination,
+    name_history_quality_profiles, root_scope_destination,
 };
 use scryer_interface_media::types::*;
 
@@ -280,15 +283,18 @@ fn from_tracked_rule_pack(
                     priority: rule_set.map(|rule_set| rule_set.priority),
                     name: rule_set.map(|rule_set| rule_set.name.clone()),
                     description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set
-                        .map(|rule_set| {
-                            rule_set
-                                .applied_facets
-                                .iter()
-                                .map(|facet| facet.as_str().to_string())
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    applied_facets: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .applied_facets
+                            .iter()
+                            .map(|facet| facet.as_str().to_string())
+                            .collect()
+                    }),
+                    managed_tag_filter: rule_set
+                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
+                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
+                        scryer_application::reads_configured_tags(&rule_set.rego_source)
+                    }),
                 }
             })
             .collect(),
@@ -409,116 +415,22 @@ fn title_catalog_sort_from_input(sort: Option<TitleCatalogSortInput>) -> TitleCa
     TitleCatalogSort::new(key, direction)
 }
 
-fn title_catalog_tag_filter_keys(
-    field_name: &str,
-    keys: Option<Vec<String>>,
-) -> Result<Vec<String>, AppError> {
-    let keys = keys.unwrap_or_default();
-    if keys.iter().any(|key| key.trim().is_empty()) {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_FILTER_BLANK,
-            format!("title catalog {field_name} entries must not be blank"),
-        ));
-    }
-    Ok(keys)
-}
-
-/// Normalize the requested user-tag labels the way the registry stores them,
-/// so a filter typed as `Needs  Review` finds the titles carrying
-/// `needs review`. Anything the registry could never hold — a blank label, the
-/// reserved namespace, an over-long label — is refused by name rather than
-/// silently matching nothing.
-fn title_catalog_user_tags(tags: Option<Vec<String>>) -> Result<Vec<String>, AppError> {
-    let tags = tags.unwrap_or_default();
-    if tags.is_empty() {
-        return Ok(Vec::new());
-    }
-    scryer_application::normalize_user_title_tags(&tags).map_err(|error| {
-        AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_TAG_FILTER_INVALID,
-            format!("title catalog tags entries are invalid: {error}"),
-        )
-    })
-}
-
-fn title_catalog_filter_from_input(
-    filter: Option<TitleCatalogFilterInput>,
-) -> Result<TitleCatalogFilter, AppError> {
-    let Some(filter) = filter else {
-        return Ok(TitleCatalogFilter::default());
-    };
-    if let (Some(minimum_year), Some(maximum_year)) = (filter.minimum_year, filter.maximum_year)
-        && minimum_year > maximum_year
-    {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_YEARS_INVALID,
-            "title catalog minimumYear must not exceed maximumYear".to_owned(),
-        ));
-    }
-    let minimum_rating = filter.minimum_rating;
-    if minimum_rating.is_some_and(|rating| !rating.is_finite() || !(0.0..=10.0).contains(&rating)) {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_RATING_INVALID,
-            "title catalog minimumRating must be a finite value between 0 and 10".to_owned(),
-        ));
-    }
-
-    Ok(TitleCatalogFilter {
-        monitored: filter.monitored,
-        content_statuses: filter
-            .content_statuses
-            .unwrap_or_default()
-            .into_iter()
-            .map(|status| match status {
-                TitleCatalogContentStatusValue::Continuing => TitleCatalogContentStatus::Continuing,
-                TitleCatalogContentStatusValue::Ended => TitleCatalogContentStatus::Ended,
-            })
-            .collect(),
-        root_folder_ids: normalize_catalog_filter_values(
-            filter
-                .root_folder_ids
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from),
-        ),
-        genre_tag_keys: title_catalog_tag_filter_keys("genreTagKeys", filter.genre_tag_keys)?,
-        theme_tag_keys: title_catalog_tag_filter_keys("themeTagKeys", filter.theme_tag_keys)?,
-        user_tags: title_catalog_user_tags(filter.tags)?,
-        minimum_year: filter.minimum_year,
-        maximum_year: filter.maximum_year,
-        minimum_rating,
-        presences: filter
-            .presences
-            .unwrap_or_default()
-            .into_iter()
-            .map(|presence| match presence {
-                TitleCatalogPresenceValue::Missing => TitleCatalogPresence::Missing,
-                TitleCatalogPresenceValue::Partial => TitleCatalogPresence::Partial,
-                TitleCatalogPresenceValue::Complete => TitleCatalogPresence::Complete,
-            })
-            .collect(),
-        needs_attention: filter.needs_attention,
-        title_ids: normalize_catalog_filter_values(
-            filter
-                .title_ids
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from),
-        ),
-        // Not offered to clients: only the calendar narrows by release date.
-        release_date_window: None,
-    })
-}
-
-fn normalize_catalog_filter_values(values: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut normalized = Vec::new();
-    for value in values {
-        let value = value.trim();
-        if !value.is_empty() && !normalized.iter().any(|candidate| candidate == value) {
-            normalized.push(value.to_string());
+fn wanted_item_types(
+    values: Option<Vec<WantedItemTypeValue>>,
+) -> Vec<scryer_application::WantedItemType> {
+    use scryer_application::WantedItemType;
+    let mut types = Vec::new();
+    for value in values.unwrap_or_default() {
+        let item_type = match value {
+            WantedItemTypeValue::Movie => WantedItemType::Movie,
+            WantedItemTypeValue::Episode => WantedItemType::Episode,
+            WantedItemTypeValue::Special => WantedItemType::Special,
+        };
+        if !types.contains(&item_type) {
+            types.push(item_type);
         }
     }
-    normalized
+    types
 }
 
 fn usize_to_i32_saturating(value: usize) -> i32 {
@@ -631,6 +543,9 @@ fn wanted_kind_to_application(value: WantedKindValue) -> scryer_application::Wan
     match value {
         WantedKindValue::Missing => scryer_application::WantedKind::Missing,
         WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+        WantedKindValue::AwaitingAvailability => {
+            scryer_application::WantedKind::AwaitingAvailability
+        }
     }
 }
 
@@ -800,8 +715,15 @@ pub fn from_interactive_release_search_snapshot(
 fn from_cutoff_unmet_item(
     item: scryer_application::CutoffUnmetItem,
     convergence: scryer_application::WantedViewConvergence,
+    quality_profiles: Option<&HashMap<String, Vec<scryer_application::TitleQualityProfileView>>>,
 ) -> CutoffUnmetItemPayload {
+    let quality_profile = quality_profiles.and_then(|by_title| {
+        by_title.get(&item.title_id).map(|profiles| {
+            QualityProfileAssignmentPayload::from_title_profiles(&item.profile_slot, Some(profiles))
+        })
+    });
     CutoffUnmetItemPayload {
+        quality_profile,
         title_id: item.title_id.into(),
         title_name: item.title_name,
         title_slug: item.title_slug,
@@ -1075,6 +997,10 @@ pub struct QueryRoot(
     JobAndDownloadQueries,
     SettingsQueries,
     scryer_interface_settings::IndexerClientQueries,
+    scryer_interface_settings::TranscodeProfileQueries,
+    scryer_interface_settings::TranscodeWorkerQueries,
+    scryer_interface_settings::TranscodeJobQueries,
+    scryer_interface_settings::TranscodeExecutorQueries,
     SystemQueries,
     AcquisitionQueries,
     ExternalImportQueries,
@@ -1083,6 +1009,7 @@ pub struct QueryRoot(
     AccountQueries,
     IndexerErrorQueries,
     lists::ListQueries,
+    overlays::OverlayQueries,
 );
 
 fn indexer_error_operation_value(
@@ -1520,7 +1447,11 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let selection = TitlePayloadSelection::from_ctx(ctx);
         let lookahead = ctx.look_ahead();
-        let catalog_filter = title_catalog_filter_from_input(filter).map_err(to_gql_error)?;
+        let catalog_filter = title_catalog_filter_from_input(
+            filter,
+            scryer_interface_core::refusal::INTERFACE_CATALOG_FILTER_BLANK,
+        )
+        .map_err(to_gql_error)?;
         let filter_counts_lookahead = lookahead.field("filterCounts");
         let aggregates = scryer_application::TitleCatalogAggregates {
             total_count: lookahead.field("totalCount").exists(),
@@ -1640,6 +1571,93 @@ impl CatalogQueries {
         })
     }
 
+    /// Return the distinct stored values of one catalog value field in scope, for a filter picker, sorted and capped at 2000. Quality profiles are listed with their names by `titleCatalogQualityProfileOptions`; this field returns none for them.
+    async fn title_catalog_value_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The value field to list.")] field: TitleCatalogValueFieldValue,
+        #[graphql(
+            desc = "Restrict values to one media facet; omitted includes all facets visible to the caller."
+        )]
+        facet: Option<MediaFacetValue>,
+        #[graphql(
+            desc = "Restrict values to these library IDs; omitted or empty uses all libraries visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(
+            desc = "Restrict values to these root-folder IDs; omitted or empty uses all roots."
+        )]
+        root_folder_ids: Option<Vec<ID>>,
+    ) -> GqlResult<Vec<String>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.title_catalog_value_options(
+            &actor,
+            facet.map(MediaFacetValue::into_domain),
+            optional_ids_to_strings(library_ids),
+            normalize_catalog_filter_values(
+                root_folder_ids
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(String::from),
+            ),
+            title_catalog_filter::value_field(field),
+        )
+        .await
+        .map_err(to_gql_error)
+    }
+
+    /// List the quality profiles the titles in scope can resolve to (title choice, library, facet or global default), sorted by name, for the catalog quality profile filter. Needs only view access to a library.
+    async fn title_catalog_quality_profile_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Restrict profiles to one media facet; omitted includes all facets visible to the caller."
+        )]
+        facet: Option<MediaFacetValue>,
+        #[graphql(
+            desc = "Restrict profiles to these library IDs; omitted or empty uses all libraries visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+    ) -> GqlResult<Vec<TitleCatalogQualityProfileOptionPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profiles = app
+            .title_catalog_quality_profile_options(
+                &actor,
+                facet.map(MediaFacetValue::into_domain),
+                optional_ids_to_strings(library_ids),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(profiles
+            .into_iter()
+            .map(|(id, name)| TitleCatalogQualityProfileOptionPayload {
+                id: ID::from(id),
+                name,
+            })
+            .collect())
+    }
+
+    /// The quality profiles a library adds to every title it holds, beside
+    /// each title's main quality profile. Requires permission to manage the
+    /// library.
+    async fn library_added_quality_profiles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library whose added quality profiles are listed.")] library_id: ID,
+    ) -> GqlResult<Vec<LibraryQualityProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .list_library_profile_slot_views(&actor, library_id.as_str())
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
     /// List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
     async fn libraries(
         &self,
@@ -1694,7 +1712,7 @@ impl CatalogQueries {
             .collect())
     }
 
-    /// List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size; refuses callers with no such library.
+    /// List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size and its size in each root folder; refuses callers with no such library.
     async fn storage_roots(&self, ctx: &Context<'_>) -> GqlResult<Vec<StorageRootUsagePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -1703,7 +1721,24 @@ impl CatalogQueries {
             .into_iter()
             .map(from_storage_root_usage)
             .collect::<Vec<_>>();
-        if ctx.look_ahead().field("libraryBytes").exists() && !payloads.is_empty() {
+        let wants_library_bytes = ctx.look_ahead().field("libraryBytes").exists();
+        if ctx.look_ahead().field("rootBytes").exists() && !payloads.is_empty() {
+            // One grouped read answers both sizes.
+            let roots = payloads
+                .iter()
+                .map(|root| (root.library_id.to_string(), root.root_id.clone()))
+                .collect::<Vec<_>>();
+            let sizes = app
+                .storage_root_managed_bytes(&actor, &roots)
+                .await
+                .map_err(to_gql_error)?;
+            for (root, (root_bytes, library_bytes)) in payloads.iter_mut().zip(sizes) {
+                root.root_bytes = Some(Long::from(root_bytes));
+                if wants_library_bytes {
+                    root.library_bytes = Some(Long::from(library_bytes));
+                }
+            }
+        } else if wants_library_bytes && !payloads.is_empty() {
             let library_ids = payloads
                 .iter()
                 .map(|root| root.library_id.to_string())
@@ -1767,9 +1802,7 @@ impl CatalogQueries {
                     requester_user_id: requester_user_id.map(String::from),
                     limit: limit.map(|limit| limit.max(1) as usize),
                     offset: offset.unwrap_or(0).max(0) as usize,
-                    order: order
-                        .map(MediaRequestOrderValue::into_application)
-                        .unwrap_or_default(),
+                    order: order.map_or_default(MediaRequestOrderValue::into_application),
                 },
             )
             .await
@@ -2547,6 +2580,28 @@ impl CatalogQueries {
         })
     }
 
+    /// Preview the delete a title manager confirms before marking one file
+    /// bad and deleting it themselves, as `mediaIssueRecyclePreview` does for
+    /// a report. Changes nothing; `submitMediaIssue` must send this
+    /// preview's fingerprint.
+    async fn media_file_bad_recycle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library file whose recycle would be previewed.")] media_file_id: ID,
+    ) -> GqlResult<MediaIssueRecyclePreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_media_file_bad_recycle(&actor, media_file_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(MediaIssueRecyclePreviewPayload {
+            preview: from_delete_preview(preview.preview),
+            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            permanent: preview.permanent,
+        })
+    }
+
     /// Preview deleting one external subtitle file without changing files.
     async fn delete_external_subtitle_preview(
         &self,
@@ -2584,8 +2639,9 @@ impl CatalogQueries {
     }
 
     /// Search indexers for a title, series movie link, or episode and return at most 200 results.
-    /// A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`;
-    /// run it with `startInteractiveReleaseSearch` instead.
+    /// A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
+    /// and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
+    /// run either with `startInteractiveReleaseSearch` instead.
     async fn search_releases(
         &self,
         ctx: &Context<'_>,
@@ -2604,8 +2660,20 @@ impl CatalogQueries {
             episode,
             limit,
             query,
+            quality_profile_key,
             ..
         } = input;
+
+        // The one-shot search judges for the main quality profile only.
+        if quality_profile_key
+            .as_deref()
+            .is_some_and(|key| !key.trim().is_empty())
+        {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED,
+                "searchReleases searches for the main quality profile; search for another with startInteractiveReleaseSearch",
+            )));
+        }
 
         // One-shot search is title-anchored only; a query subject is a job
         // (`startInteractiveReleaseSearch`), never a blocking resolver. A
@@ -2754,11 +2822,26 @@ impl CatalogQueries {
             desc = "Event, title, library, text, grouping, and pagination filters."
         )]
         filter: TitleHistoryFilterInput,
+        #[graphql(
+            desc = "Conditions on each event's title, the ones the catalog takes; null keeps every event. Any condition drops events with no catalog title."
+        )]
+        title_filter: Option<TitleCatalogFilterInput>,
     ) -> GqlResult<TitleHistoryPagePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
 
+        let title = title_catalog_filter_from_input(
+            title_filter,
+            scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+        )
+        .map_err(to_gql_error)?;
         let parsed_types = parse_supported_title_history_event_types(filter.event_types)?;
+        let conditions = title_catalog_filter::title_history_conditions_from_input(
+            filter.event_time,
+            filter.actor_kinds,
+            filter.exclude_actor_kinds,
+        )
+        .map_err(to_gql_error)?;
 
         let f = TitleHistoryFilter {
             event_types: parsed_types,
@@ -2773,6 +2856,10 @@ impl CatalogQueries {
             episode_id: filter.episode_id.map(String::from),
             collection_id: filter.collection_id.map(String::from),
             group_by_event: filter.group_by_event.unwrap_or(false),
+            occurred: conditions.occurred,
+            actor_kinds: conditions.actor_kinds,
+            exclude_actor_kinds: conditions.exclude_actor_kinds,
+            title,
             limit: filter.limit.unwrap_or(50).max(1) as usize,
             offset: filter.offset.unwrap_or(0).max(0) as usize,
         };
@@ -2781,7 +2868,18 @@ impl CatalogQueries {
             .list_title_history(&actor, &f)
             .await
             .map_err(to_gql_error)?;
-        Ok(from_title_history_page(page).map_err(to_gql_error)?)
+        let mut page = from_title_history_page(page).map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
+        Ok(page)
     }
 
     /// List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -2826,25 +2924,11 @@ impl CatalogQueries {
     ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let status = status.map(|value| match value {
-            scryer_interface_media::types::MediaIssueStatusValue::Pending => {
-                scryer_domain::MediaIssueStatus::Pending
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Approved => {
-                scryer_domain::MediaIssueStatus::Approved
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Rejected => {
-                scryer_domain::MediaIssueStatus::Rejected
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Canceled => {
-                scryer_domain::MediaIssueStatus::Canceled
-            }
-        });
         let issues = app
             .list_media_issues(
                 &actor,
                 library_id.as_ref(),
-                status,
+                status.map(media_issue_status),
                 limit.unwrap_or(100).clamp(1, 1_000) as usize,
                 offset.unwrap_or(0).max(0) as usize,
             )
@@ -2854,6 +2938,62 @@ impl CatalogQueries {
             .into_iter()
             .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
             .collect::<GqlResult<Vec<_>>>()
+    }
+
+    /// List one page of bad-media reports from the selected libraries the viewer can manage.
+    async fn media_issue_queue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Selected library identities. Libraries the viewer cannot manage are omitted."
+        )]
+        library_ids: Vec<ID>,
+        #[graphql(desc = "Optional review status filter.")] status: Option<
+            scryer_interface_media::types::MediaIssueStatusValue,
+        >,
+        #[graphql(desc = "Only reports from this user, when supplied.")] reporter_user_id: Option<
+            ID,
+        >,
+        #[graphql(
+            desc = "Maximum entries to return; defaults to 25 and is clamped to 1 through 200."
+        )]
+        limit: Option<i32>,
+        #[graphql(desc = "Rows to skip in newest-first report order.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let library_ids = library_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        let issues = app
+            .list_media_issue_queue(
+                &actor,
+                &library_ids,
+                status.map(media_issue_status),
+                reporter_user_id.as_ref().map(ID::as_ref),
+                limit.unwrap_or(25).clamp(1, 200) as usize,
+                offset.unwrap_or(0).max(0) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        issues
+            .into_iter()
+            .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
+            .collect::<GqlResult<Vec<_>>>()
+    }
+}
+
+fn media_issue_status(
+    status: scryer_interface_media::types::MediaIssueStatusValue,
+) -> scryer_domain::MediaIssueStatus {
+    use scryer_domain::MediaIssueStatus as Status;
+    use scryer_interface_media::types::MediaIssueStatusValue as Value;
+    match status {
+        Value::Pending => Status::Pending,
+        Value::Approved => Status::Approved,
+        Value::Rejected => Status::Rejected,
+        Value::Canceled => Status::Canceled,
     }
 }
 
@@ -3268,6 +3408,18 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
+    /// The background services of this process and what each is doing. Empty
+    /// for callers without the system-settings permission.
+    async fn services(&self, ctx: &Context<'_>) -> GqlResult<Vec<ServiceStatusPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let services = app.list_services(&actor).await.map_err(to_gql_error)?;
+        Ok(services
+            .into_iter()
+            .map(ServiceStatusPayload::from_application)
+            .collect())
+    }
+
     /// List recent runs for one job key, or for one scheduled script when the key is
     /// `CUSTOM_JOB`; the limit defaults to 10 and is clamped to 1 through 500.
     async fn job_runs(
@@ -3308,7 +3460,8 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
-    /// List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+    /// List recent job runs, newest first; the limit defaults to 50 and is
+    /// clamped to 1 through 500.
     async fn recent_job_runs(
         &self,
         ctx: &Context<'_>,
@@ -3316,12 +3469,43 @@ impl JobAndDownloadQueries {
             desc = "Maximum runs to return; defaults to 50 and is clamped to 1 through 500."
         )]
         limit: Option<i32>,
+        #[graphql(desc = "Which runs to keep; omitted keeps every run.")] filter: Option<
+            JobRunHistoryFilterInput,
+        >,
+        #[graphql(desc = "The last run of the previous page; omitted starts at the newest run.")]
+        before: Option<JobRunCursorInput>,
     ) -> GqlResult<Vec<JobRunPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let filter = filter.unwrap_or_default();
+        let mut statuses = filter
+            .statuses
+            .unwrap_or_default()
+            .into_iter()
+            .map(IntoApplication::into_application)
+            .collect::<Vec<scryer_application::JobRunStatus>>();
+        statuses.sort_by_key(|status| status.as_str());
+        statuses.dedup();
+        let mut trigger_sources = filter
+            .trigger_sources
+            .unwrap_or_default()
+            .into_iter()
+            .map(IntoApplication::into_application)
+            .collect::<Vec<scryer_application::JobTriggerSource>>();
+        trigger_sources.sort_by_key(|source| source.as_str());
+        trigger_sources.dedup();
+        let filter = scryer_application::JobRunHistoryFilter {
+            job_key: filter.job_key.map(IntoApplication::into_application),
+            statuses,
+            trigger_sources,
+            exclude_service_passes: filter.exclude_service_passes.unwrap_or(false),
+        };
+        let before = before.map(|cursor| (cursor.started_at, cursor.id.to_string()));
         let runs = app
-            .list_recent_job_runs(
+            .list_job_run_history(
                 &actor,
+                &filter,
+                before,
                 limit.unwrap_or(50).clamp(1, JOB_RUNS_MAX_LIMIT) as usize,
             )
             .await
@@ -3418,6 +3602,25 @@ impl JobAndDownloadQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_discovery_home_filter_options(options))
+    }
+
+    /// Return the distinct stored values of one discovery value field over the titles the caller's discovery shows, for a filter picker, sorted and capped at 2000.
+    async fn discovery_value_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The value field to list.")] field: DiscoveryValueFieldValue,
+        #[graphql(desc = "Public, personalized and unresolved scope; omitted uses defaults.")]
+        input: Option<DiscoveryHomeFilterOptionsInput>,
+    ) -> GqlResult<Vec<String>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.discovery_value_options(
+            &actor,
+            discovery_home_filter_options_query_from_input(input),
+            mappers::discovery_value_field(field),
+        )
+        .await
+        .map_err(to_gql_error)
     }
 
     /// List discovery items using optional filters, sorting, and pagination.
@@ -3524,11 +3727,19 @@ impl JobAndDownloadQueries {
             selection_id.as_str(),
             files
                 .into_iter()
-                .map(|file| scryer_application::ManualImportVerdictRequest {
-                    candidate_id: file.candidate_id.to_string(),
-                    episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                .map(|file| {
+                    Ok(scryer_application::ManualImportVerdictRequest {
+                        candidate_id: file.candidate_id.to_string(),
+                        episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                        profile_slot: file
+                            .quality_profile_key
+                            .as_deref()
+                            .map(scryer_application::parse_quality_profile_key)
+                            .transpose()
+                            .map_err(to_gql_error)?,
+                    })
                 })
-                .collect(),
+                .collect::<GqlResult<Vec<_>>>()?,
         )
         .await
         .map_err(to_gql_error)?;
@@ -3638,6 +3849,33 @@ impl JobAndDownloadQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(streams.into_iter().map(from_active_import_stream).collect())
+    }
+
+    /// What removing one download from its client may do with its files.
+    async fn download_removal_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Download client identity of the download being removed.")]
+        input: DownloadRemovalOptionsInput,
+    ) -> GqlResult<DownloadRemovalOptionsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let options = app
+            .download_removal_options(
+                &actor,
+                input.client_id.as_deref().map(String::as_str),
+                &input.client_type,
+                &input.download_client_item_id,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(DownloadRemovalOptionsPayload {
+            delete_files_available: options.delete_files_available,
+            delete_files_unavailable_reason: options
+                .delete_files_unavailable_reason
+                .map(str::to_string),
+            delete_files_by_default: options.delete_files_by_default,
+        })
     }
 
     /// Deprecated download activity listing without pagination or queue readiness metadata.
@@ -3807,10 +4045,13 @@ struct DashboardIndexerStatsPayload {
     /// Indexer display name.
     indexer_name: String,
     /// Number of queries in the last 24 hours.
+    #[graphql(name = "queriesLast24H")]
     queries_last_24h: i32,
     /// Number of failed queries in the last 24 hours.
+    #[graphql(name = "failedLast24H")]
     failed_last_24h: i32,
     /// Number of grabs in the last 24 hours.
+    #[graphql(name = "grabsLast24H")]
     grabs_last_24h: i32,
     /// Current API usage reported by the indexer, when available.
     api_current: Option<i32>,
@@ -4123,11 +4364,21 @@ impl SystemQueries {
             .recycled_item_history(&actor, id.as_str())
             .await
             .map_err(to_gql_error)?;
-        let page = from_title_history_page(scryer_application::TitleHistoryPage {
+        let mut page = from_title_history_page(scryer_application::TitleHistoryPage {
             records: summary.records,
             has_more: false,
         })
         .map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
         Ok(RecycledItemHistoryPayload {
             items: page.items,
             truncated: summary.truncated,
@@ -4305,7 +4556,7 @@ impl SystemQueries {
 #[allow(clippy::too_many_arguments)]
 #[Object]
 impl AcquisitionQueries {
-    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
     async fn wanted_items(
         &self,
         ctx: &Context<'_>,
@@ -4317,6 +4568,15 @@ impl AcquisitionQueries {
         )]
         library_ids: Option<Vec<ID>>,
         #[graphql(desc = "Title search text, when supplied.")] title_search: Option<String>,
+        #[graphql(
+            desc = "Conditions on each item's title, the ones the catalog takes; null keeps every item. Narrows the list only, never what is searched."
+        )]
+        title_filter: Option<TitleCatalogFilterInput>,
+        #[graphql(desc = "Keep items of any of these types; null or empty keeps every type.")]
+        item_types: Option<Vec<WantedItemTypeValue>>,
+        #[graphql(desc = "Drop items of any of these types.")] exclude_item_types: Option<
+            Vec<WantedItemTypeValue>,
+        >,
         #[graphql(default = 50, desc = "Number of targets to return; defaults to 50.")] limit: i64,
         #[graphql(
             default = 0,
@@ -4326,6 +4586,15 @@ impl AcquisitionQueries {
     ) -> GqlResult<WantedItemsListPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let filter = scryer_application::WantedViewFilter {
+            title: title_catalog_filter_from_input(
+                title_filter,
+                scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+            )
+            .map_err(to_gql_error)?,
+            item_types: wanted_item_types(item_types),
+            exclude_item_types: wanted_item_types(exclude_item_types),
+        };
         let (views, total) = app
             .list_wanted_scope_views(
                 &actor,
@@ -4333,6 +4602,7 @@ impl AcquisitionQueries {
                 facet.map(MediaFacetValue::into_domain),
                 optional_ids_to_strings(library_ids).unwrap_or_default(),
                 title_search,
+                filter,
                 limit,
                 offset,
             )
@@ -4381,9 +4651,30 @@ impl AcquisitionQueries {
             )
             .await
             .map_err(to_gql_error)?;
+        // One read of the page's titles' quality profiles, only when selected.
+        let quality_profiles = if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            let title_ids = items
+                .iter()
+                .map(|(item, _)| item.title_id.clone())
+                .collect::<Vec<_>>();
+            Some(
+                app.title_quality_profiles(&actor, &title_ids)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
         let items: Vec<_> = items
             .into_iter()
-            .map(|(item, convergence)| from_cutoff_unmet_item(item, convergence))
+            .map(|(item, convergence)| {
+                from_cutoff_unmet_item(item, convergence, quality_profiles.as_ref())
+            })
             .collect();
         let has_more = (offset.max(0) as usize).saturating_add(items.len()) < total;
         Ok(CutoffUnmetTitlesPagePayload {

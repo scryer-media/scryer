@@ -8,6 +8,7 @@
 //! around execution.
 
 use super::*;
+use std::assert_matches;
 
 use crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo;
 use crate::lib_tests::lifecycle_rules::{InMemoryLifecycleRuleRepo, LifecycleRuleReadFault};
@@ -829,8 +830,8 @@ async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
         facts[0].key,
         crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_DESTRUCTIVE_ACTIONS_FACT
     );
-    assert!(
-        matches!(&facts[0].value, crate::RefusalFactValue::List(heads) if !heads.is_empty()),
+    assert_matches!(
+        &facts[0].value, crate::RefusalFactValue::List(heads) if !heads.is_empty(),
         "{facts:?}"
     );
 
@@ -1333,6 +1334,118 @@ async fn enabling_a_deleting_rule_without_a_confirmation_is_refused() {
     assert_eq!(fixture.handle().await.rules_eligible, 0);
 }
 
+fn transcode_draft(head: &str, profile: &str, cap: Option<u32>) -> LifecycleRuleDraft {
+    LifecycleRuleDraft {
+        max_titles_per_run: cap,
+        name: format!("Shrink {head}"),
+        description: String::new(),
+        rego_source: format!(
+            "package rules\nimport rego.v1\n\n{head} := \"{profile}\" if {{\n\tinput.facts.monitored\n}}\n"
+        ),
+        grace_days: 0,
+        library_ids: Vec::new(),
+    }
+}
+
+/// A rule that replaces originals with their transcodes is capped and armed
+/// like a rule that deletes; one that keeps them is neither. A transcode
+/// profile name that matches no profile is refused when saving.
+#[tokio::test]
+async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
+    let fixture = execution_app(None);
+    fixture
+        .app
+        .create_transcode_profile(
+            &fixture.user,
+            crate::transcode_profiles::tests::simple_draft("Sample compact"),
+        )
+        .await
+        .expect("transcode profile");
+
+    let unknown = fixture
+        .app
+        .create_lifecycle_rule_set(
+            &fixture.user,
+            transcode_draft("transcode_keep", "Sample missing", None),
+        )
+        .await
+        .expect_err("a profile name that matches nothing is refused");
+    assert_eq!(
+        unknown.validation_reason(),
+        Some(crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND),
+        "{unknown:?}"
+    );
+
+    for head in ["transcode_replace", "transcode_season_replace"] {
+        let uncapped = fixture
+            .app
+            .create_lifecycle_rule_set(&fixture.user, transcode_draft(head, "Sample compact", None))
+            .await
+            .expect_err("replacing originals needs a maximum per run");
+        assert_eq!(
+            uncapped.validation_reason(),
+            Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED),
+            "{head}: {uncapped:?}"
+        );
+    }
+
+    let keep_rule = fixture
+        .observed_rule(transcode_draft("transcode_keep", "Sample compact", None))
+        .await;
+    let replace_rule = fixture
+        .observed_rule(transcode_draft(
+            "transcode_replace",
+            "Sample compact",
+            Some(5),
+        ))
+        .await;
+    fixture.open_gates(true, true).await;
+
+    let kept = fixture
+        .set_state(
+            &fixture.user,
+            &keep_rule,
+            LifecycleRuleState::Enabled,
+            None,
+            None,
+        )
+        .await
+        .expect("a rule that keeps originals needs no confirmation");
+    assert!(!kept.declared_actions.destructive);
+    assert_eq!(kept.rule_set.destructive_confirmed_revision, None);
+
+    let refused = fixture
+        .set_state(
+            &fixture.user,
+            &replace_rule,
+            LifecycleRuleState::Enabled,
+            None,
+            None,
+        )
+        .await
+        .expect_err("replacing originals is never enabled without a confirmation");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::lifecycle::ARM_CONFIRMATION_STALE),
+        "{refused:?}"
+    );
+    let armed = fixture
+        .set_state(
+            &fixture.user,
+            &replace_rule,
+            LifecycleRuleState::Enabled,
+            Some(0),
+            super::lifecycle_rules::arming_confirmation(&fixture.app, &replace_rule).await,
+        )
+        .await
+        .expect("the reviewed confirmation arms it");
+    assert!(armed.declared_actions.destructive);
+    assert_eq!(
+        armed.rule_set.destructive_confirmed_revision,
+        Some(armed.rule_set.current_revision_number)
+    );
+}
+
 #[tokio::test]
 async fn destructive_arming_rejects_missing_or_stale_revision_even_with_the_same_count() {
     let fixture = execution_app(None);
@@ -1471,12 +1584,10 @@ async fn arming_any_rule_requires_system_settings_authority() {
         .await
         .expect_err("destructive arming must demand system-settings authority");
     for refused in [reversible, destructive] {
-        assert!(
-            matches!(
-                &refused,
-                AppError::UnauthorizedReason { reason, .. }
-                    if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
-            ),
+        assert_matches!(
+            &refused,
+            AppError::UnauthorizedReason { reason, .. }
+                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
             "{refused:?}"
         );
     }
@@ -2170,8 +2281,8 @@ async fn the_policy_delete_itself_refuses_a_title_a_location_operation_owns() {
         .expect_err("an owned title must be refused before any fingerprint check");
     // The refusal is the busy signal the scheduler retries on, not a
     // validation failure of the request itself.
-    assert!(
-        matches!(&error, AppError::LocationOperationBusy(message) if message.contains("location operation owns")),
+    assert_matches!(
+        &error, AppError::LocationOperationBusy(message) if message.contains("location operation owns"),
         "{error:?}"
     );
     assert!(
