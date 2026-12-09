@@ -427,15 +427,57 @@ fn removing_a_link_keeps_anything_that_is_not_one() {
     assert!(backend.paths_of("remove_dir").is_empty());
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod on_disk {
     use super::*;
     use crate::links::{BuiltFolderRemoval, LinkResolution};
     use crate::{LinkFolderPlan, LinkSwap, LinkSwapNames, LinkSwapSettle};
-    use std::os::unix::fs::symlink;
 
     fn real() -> Disk {
         Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)))
+    }
+
+    /// How a fixture links a folder.
+    #[derive(Clone, Copy)]
+    enum FolderLink {
+        Symbolic,
+        /// A Windows junction, which needs no right to make.
+        #[cfg(windows)]
+        Junction,
+    }
+
+    /// Link the folder `target` at `link`. False where the platform refuses:
+    /// Windows makes a symbolic link only with the right to.
+    fn link_folder(target: &Path, link: &Path, how: FolderLink) -> bool {
+        match how {
+            #[cfg(unix)]
+            FolderLink::Symbolic => std::os::unix::fs::symlink(target, link).is_ok(),
+            #[cfg(windows)]
+            FolderLink::Symbolic => std::os::windows::fs::symlink_dir(target, link).is_ok(),
+            #[cfg(windows)]
+            FolderLink::Junction => std::process::Command::new("cmd")
+                .arg("/C")
+                .arg("mklink")
+                .arg("/J")
+                .arg(link)
+                .arg(target)
+                .output()
+                .is_ok_and(|done| done.status.success()),
+        }
+    }
+
+    /// Link the file `target` at `link`, as [`link_folder`] links a folder.
+    fn link_file(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, link).is_ok();
+        #[cfg(windows)]
+        return std::os::windows::fs::symlink_file(target, link).is_ok();
+    }
+
+    /// A folder's own path, every link in it resolved, spelled as the disk
+    /// spells a resolved path.
+    fn resolved(path: &Path) -> PathBuf {
+        std::fs::canonicalize(path).unwrap()
     }
 
     struct Fixture {
@@ -444,38 +486,58 @@ mod on_disk {
         target: PathBuf,
         link: PathBuf,
         names: LinkSwapNames,
+        /// Whether this platform lets the fixture make links to files.
+        file_links: bool,
     }
 
-    /// A folder of synthetic files outside the library and a link to it in
-    /// the library.
-    fn fixture() -> Fixture {
+    /// A folder of synthetic files outside the library and a symbolic link
+    /// to it in the library; `None` where links cannot be made.
+    fn fixture() -> Option<Fixture> {
+        fixture_with(FolderLink::Symbolic)
+    }
+
+    fn fixture_with(how: FolderLink) -> Option<Fixture> {
         let temp = tempfile::tempdir().unwrap();
+        // Unix fixtures compare paths the disk resolved, so the root is
+        // spelled resolved; a Windows root keeps the drive spelling a
+        // junction is made with.
+        #[cfg(unix)]
         let root = temp.path().canonicalize().unwrap();
-        let target = root.join("remote/Fixture Show");
+        #[cfg(windows)]
+        let root = temp.path().to_path_buf();
+        let target = root.join("remote").join("Fixture Show");
         std::fs::create_dir_all(target.join("Season 01")).unwrap();
-        std::fs::write(target.join("Season 01/episode.mkv"), b"fixture").unwrap();
+        std::fs::write(target.join("Season 01").join("episode.mkv"), b"fixture").unwrap();
         std::fs::create_dir_all(root.join("library")).unwrap();
-        let link = root.join("library/Fixture Show");
-        symlink(&target, &link).unwrap();
+        let link = root.join("library").join("Fixture Show");
+        if !link_folder(&target, &link, how) {
+            eprintln!("this platform refuses the fixture's folder link; skipped");
+            return None;
+        }
+        let file_links = link_file(
+            &target.join("Season 01").join("episode.mkv"),
+            &root.join("probe.mkv"),
+        );
         let names = LinkSwapNames {
-            staging: root.join("library/.fixture-staging"),
-            aside: root.join("library/.fixture-aside"),
+            staging: root.join("library").join(".fixture-staging"),
+            aside: root.join("library").join(".fixture-aside"),
         };
-        Fixture {
+        Some(Fixture {
             _temp: temp,
             root,
             target,
             link,
             names,
-        }
+            file_links,
+        })
     }
 
     fn plan(fixture: &Fixture) -> LinkFolderPlan {
         LinkFolderPlan {
-            folders: vec![p("Season 01")],
+            folders: vec![rel("Season 01")],
             links: vec![(
-                p("Season 01/episode.mkv"),
-                fixture.target.join("Season 01/episode.mkv"),
+                rel("Season 01/episode.mkv"),
+                fixture.target.join(rel("Season 01/episode.mkv")),
             )],
         }
     }
@@ -494,36 +556,53 @@ mod on_disk {
 
     fn converted(fixture: &Fixture) -> bool {
         is_real_dir(&fixture.link)
-            && is_link(&fixture.link.join("Season 01/episode.mkv"))
+            && is_link(&fixture.link.join(rel("Season 01/episode.mkv")))
             && absent(&fixture.names.staging)
             && absent(&fixture.names.aside)
-            && std::fs::read(fixture.target.join("Season 01/episode.mkv")).unwrap() == b"fixture"
+            && std::fs::read(fixture.target.join(rel("Season 01/episode.mkv"))).unwrap()
+                == b"fixture"
     }
 
     fn untouched(fixture: &Fixture) -> bool {
         is_link(&fixture.link)
             && absent(&fixture.names.staging)
             && absent(&fixture.names.aside)
-            && std::fs::read(fixture.target.join("Season 01/episode.mkv")).unwrap() == b"fixture"
+            && std::fs::read(fixture.target.join(rel("Season 01/episode.mkv"))).unwrap()
+                == b"fixture"
     }
 
-    #[test]
-    fn a_swap_replaces_the_link_with_a_folder_of_links() {
-        let fixture = fixture();
+    /// Swap the fixture's folder link for a folder of links. Where files
+    /// cannot be linked the swap says so and leaves the link as it is.
+    fn swaps_its_link(fixture: &Fixture) {
         let raw = std::fs::read_link(&fixture.link).unwrap();
         let swap = real().replace_link_with_folder_blocking(
             &fixture.link,
             &raw,
-            &plan(&fixture),
+            &plan(fixture),
             &fixture.names,
         );
-        assert!(matches!(swap, LinkSwap::Replaced), "{swap:?}");
-        assert!(converted(&fixture));
+        if fixture.file_links {
+            assert!(matches!(swap, LinkSwap::Replaced), "{swap:?}");
+            assert!(converted(fixture));
+        } else {
+            assert!(matches!(swap, LinkSwap::LinksNotPossible), "{swap:?}");
+            assert!(untouched(fixture));
+        }
+    }
+
+    #[test]
+    fn a_swap_replaces_the_link_with_a_folder_of_links() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        swaps_its_link(&fixture);
     }
 
     #[test]
     fn a_swap_of_a_link_that_changed_leaves_it_as_it_is() {
-        let fixture = fixture();
+        let Some(fixture) = fixture() else {
+            return;
+        };
         let swap = real().replace_link_with_folder_blocking(
             &fixture.link,
             Path::new("/elsewhere"),
@@ -536,7 +615,9 @@ mod on_disk {
 
     #[test]
     fn a_staging_folder_left_by_an_earlier_swap_stops_a_new_one() {
-        let fixture = fixture();
+        let Some(fixture) = fixture() else {
+            return;
+        };
         std::fs::create_dir(&fixture.names.staging).unwrap();
         let raw = std::fs::read_link(&fixture.link).unwrap();
         let swap = real().replace_link_with_folder_blocking(
@@ -550,20 +631,25 @@ mod on_disk {
         assert!(is_real_dir(&fixture.names.staging));
     }
 
-    /// Build the staging folder a swap fills.
-    fn fill_staging(fixture: &Fixture) {
+    /// Build the staging folder a swap fills. False where files cannot be
+    /// linked.
+    fn fill_staging(fixture: &Fixture) -> bool {
         std::fs::create_dir_all(fixture.names.staging.join("Season 01")).unwrap();
-        symlink(
-            fixture.target.join("Season 01/episode.mkv"),
-            fixture.names.staging.join("Season 01/episode.mkv"),
-        )
-        .unwrap();
+        fixture.file_links
+            && link_file(
+                &fixture.target.join(rel("Season 01/episode.mkv")),
+                &fixture.names.staging.join(rel("Season 01/episode.mkv")),
+            )
     }
 
     #[test]
     fn settling_a_swap_cut_short_while_filling_undoes_it() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
         assert_eq!(settle, LinkSwapSettle::Undone);
         assert!(untouched(&fixture));
@@ -571,7 +657,9 @@ mod on_disk {
 
     #[test]
     fn settling_a_swap_cut_short_after_setting_the_link_aside_puts_it_back() {
-        let fixture = fixture();
+        let Some(fixture) = fixture() else {
+            return;
+        };
         std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
         let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
         assert_eq!(settle, LinkSwapSettle::Undone);
@@ -580,8 +668,12 @@ mod on_disk {
 
     #[test]
     fn settling_a_swap_cut_short_between_the_renames_finishes_it() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
         let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
         assert_eq!(settle, LinkSwapSettle::Finished);
@@ -590,8 +682,12 @@ mod on_disk {
 
     #[test]
     fn settling_a_swap_cut_short_inside_the_rename_fallback_finishes_it() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
         // The fallback reserved the link's name with an empty folder.
         std::fs::create_dir(&fixture.link).unwrap();
@@ -602,8 +698,12 @@ mod on_disk {
 
     #[test]
     fn settling_keeps_a_folder_at_the_link_s_name_that_holds_anything() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
         std::fs::create_dir(&fixture.link).unwrap();
         std::fs::write(fixture.link.join("operator.nfo"), b"kept").unwrap();
@@ -619,8 +719,12 @@ mod on_disk {
 
     #[test]
     fn settling_a_swap_cut_short_before_removing_the_link_finishes_it() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
         std::fs::rename(&fixture.names.staging, &fixture.link).unwrap();
         let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
@@ -630,50 +734,72 @@ mod on_disk {
 
     #[test]
     fn clearing_a_built_folder_keeps_what_is_not_a_link_and_its_folders() {
-        let fixture = fixture();
-        fill_staging(&fixture);
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
         std::fs::create_dir(fixture.names.staging.join("Extras")).unwrap();
-        std::fs::write(fixture.names.staging.join("Extras/operator.txt"), b"kept").unwrap();
+        std::fs::write(
+            fixture.names.staging.join(rel("Extras/operator.txt")),
+            b"kept",
+        )
+        .unwrap();
         let removal = real().remove_links_and_empty_folders_blocking(&fixture.names.staging);
         let BuiltFolderRemoval::Kept { kept } = removal else {
             panic!("{removal:?}");
         };
-        assert!(kept.contains(&fixture.names.staging.join("Extras/operator.txt")));
+        assert!(kept.contains(&fixture.names.staging.join(rel("Extras/operator.txt"))));
         assert!(kept.contains(&fixture.names.staging));
         assert!(absent(&fixture.names.staging.join("Season 01")));
         assert_eq!(
-            std::fs::read(fixture.names.staging.join("Extras/operator.txt")).unwrap(),
+            std::fs::read(fixture.names.staging.join(rel("Extras/operator.txt"))).unwrap(),
             b"kept"
         );
         // Nothing behind a link was touched.
         assert_eq!(
-            std::fs::read(fixture.target.join("Season 01/episode.mkv")).unwrap(),
+            std::fs::read(fixture.target.join(rel("Season 01/episode.mkv"))).unwrap(),
             b"fixture"
         );
     }
 
     #[test]
     fn a_relative_link_resolves_against_its_own_resolved_folder() {
-        let fixture = fixture();
+        let Some(fixture) = fixture() else {
+            return;
+        };
         // A link spelled relative to a folder reached through another link.
         let via = fixture.root.join("via");
-        symlink(fixture.root.join("library"), &via).unwrap();
-        let relative = fixture.root.join("library/Relative Show");
-        symlink("../remote/Fixture Show", &relative).unwrap();
-        let LinkResolution::Resolved(resolved) =
+        assert!(link_folder(
+            &fixture.root.join("library"),
+            &via,
+            FolderLink::Symbolic
+        ));
+        let relative = fixture.root.join(rel("library/Relative Show"));
+        assert!(link_folder(
+            &rel("../remote/Fixture Show"),
+            &relative,
+            FolderLink::Symbolic
+        ));
+        let LinkResolution::Resolved(found) =
             real().resolve_link_blocking(&via.join("Relative Show"))
         else {
             panic!("not resolved");
         };
-        assert_eq!(resolved.raw, p("../remote/Fixture Show"));
-        assert_eq!(resolved.spelled, fixture.target);
-        assert_eq!(resolved.resolved, fixture.target);
-        assert_eq!(resolved.kind, EntryKind::Directory);
-        assert!(resolved.spelling_resolves_alike);
+        assert_eq!(found.raw, rel("../remote/Fixture Show"));
+        assert_eq!(found.spelled, resolved(&fixture.target));
+        assert_eq!(found.resolved, resolved(&fixture.target));
+        assert_eq!(found.kind, EntryKind::Directory);
+        assert!(found.spelling_resolves_alike);
 
         // A link to nothing leads nowhere.
-        let dead = fixture.root.join("library/Dead Show");
-        symlink(fixture.root.join("remote/Gone Show"), &dead).unwrap();
+        let dead = fixture.root.join(rel("library/Dead Show"));
+        assert!(link_folder(
+            &fixture.root.join(rel("remote/Gone Show")),
+            &dead,
+            FolderLink::Symbolic
+        ));
         assert!(matches!(
             real().resolve_link_blocking(&dead),
             LinkResolution::LeadsNowhere { .. }
@@ -686,18 +812,101 @@ mod on_disk {
 
     #[test]
     fn a_folder_moves_onto_a_free_name_and_never_over_one() {
-        let fixture = fixture();
+        let Some(fixture) = fixture() else {
+            return;
+        };
         let disk = real();
-        let source = fixture.root.join("library/folder");
+        let source = fixture.root.join(rel("library/folder"));
         std::fs::create_dir(&source).unwrap();
-        disk.move_folder_to_free_name_blocking(&source, &fixture.root.join("library/moved"))
+        disk.move_folder_to_free_name_blocking(&source, &fixture.root.join(rel("library/moved")))
             .unwrap();
-        assert!(is_real_dir(&fixture.root.join("library/moved")));
+        assert!(is_real_dir(&fixture.root.join(rel("library/moved"))));
         std::fs::create_dir(&source).unwrap();
         let error = disk
-            .move_folder_to_free_name_blocking(&source, &fixture.root.join("library/moved"))
+            .move_folder_to_free_name_blocking(&source, &fixture.root.join(rel("library/moved")))
             .unwrap_err();
         assert!(error.left().is_none());
         assert!(is_real_dir(&source));
+    }
+
+    /// A relative path from its `/`-separated spelling, one component each.
+    fn rel(spelled: &str) -> PathBuf {
+        spelled.split('/').collect()
+    }
+
+    #[test]
+    fn removing_a_folder_link_keeps_what_it_leads_to() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        assert_eq!(
+            real().remove_link_blocking(&fixture.link).unwrap(),
+            LinkRemoval::Removed
+        );
+        assert!(absent(&fixture.link));
+        assert_eq!(
+            std::fs::read(fixture.target.join(rel("Season 01/episode.mkv"))).unwrap(),
+            b"fixture"
+        );
+    }
+
+    #[cfg(windows)]
+    mod junctions {
+        use super::*;
+
+        fn junction() -> Fixture {
+            fixture_with(FolderLink::Junction).expect("a junction needs no right to make")
+        }
+
+        #[test]
+        fn removing_a_junction_keeps_what_it_leads_to() {
+            let fixture = junction();
+            assert_eq!(
+                real().remove_link_blocking(&fixture.link).unwrap(),
+                LinkRemoval::Removed
+            );
+            assert!(absent(&fixture.link));
+            assert_eq!(
+                std::fs::read(fixture.target.join(rel("Season 01/episode.mkv"))).unwrap(),
+                b"fixture"
+            );
+        }
+
+        #[test]
+        fn a_swap_replaces_a_junction_with_a_folder_of_links() {
+            swaps_its_link(&junction());
+        }
+
+        #[test]
+        fn settling_a_junction_swap_cut_short_after_setting_it_aside_puts_it_back() {
+            let fixture = junction();
+            std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
+            let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
+            assert_eq!(settle, LinkSwapSettle::Undone);
+            assert!(untouched(&fixture));
+        }
+
+        #[test]
+        fn settling_a_junction_swap_cut_short_between_the_renames_finishes_it() {
+            let fixture = junction();
+            if !fill_staging(&fixture) {
+                return;
+            }
+            std::fs::rename(&fixture.link, &fixture.names.aside).unwrap();
+            let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
+            assert_eq!(settle, LinkSwapSettle::Finished);
+            assert!(converted(&fixture));
+        }
+
+        #[test]
+        fn settling_a_junction_swap_cut_short_while_filling_undoes_it() {
+            let fixture = junction();
+            if !fill_staging(&fixture) {
+                return;
+            }
+            let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
+            assert_eq!(settle, LinkSwapSettle::Undone);
+            assert!(untouched(&fixture));
+        }
     }
 }
