@@ -619,19 +619,35 @@ async fn locate_hashed_destination(
                 }
                 MissingSourceMatch::FullHash(hash) => hash,
             };
-            let before = recovery_file_version(&path).await?;
-            let proof = super::verify::hash_existing_file_with_progress(
-                &path,
-                super::verify::CopyProgress::none(),
-            )
-            .await?;
-            if recovery_file_version(&path).await? != before {
-                return Err(fail(
-                    crate::error_reasons::location::RECOVERY_DESTINATION_CHANGED,
-                    "Destination changed during content discovery",
-                ));
-            }
-            if proof.full_blake3 == hash {
+            // The disk hash service reads the candidate whole through one
+            // handle and tells a file that changed while it was read; file
+            // numbers take no part. Probes: its own, one stat when a hash it
+            // keeps still fits and an open, two stats of the handle and the
+            // whole read otherwise.
+            let proof = match Disk::process()
+                .full_hash(crate::disk::HashAsk::new(&path))
+                .await
+            {
+                crate::disk::FullHashAnswer::Changed => {
+                    return Err(fail(
+                        crate::error_reasons::location::RECOVERY_DESTINATION_CHANGED,
+                        "Destination changed during content discovery",
+                    ));
+                }
+                answer => match answer.into_known() {
+                    Some(known) => known,
+                    None => {
+                        return Err(fail(
+                            crate::error_reasons::location::RECOVERY_PATH_UNAVAILABLE,
+                            format!(
+                                "Recovery path is unavailable: {} could not be read whole",
+                                path.display()
+                            ),
+                        ));
+                    }
+                },
+            };
+            if proof.blake3 == hash {
                 if found.is_some() {
                     return Err(fail(
                         crate::error_reasons::location::RECOVERY_DESTINATION_HASH_AMBIGUOUS,
