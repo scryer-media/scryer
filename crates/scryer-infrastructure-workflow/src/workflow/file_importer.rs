@@ -557,12 +557,24 @@ fn ensure_expected_source_snapshot(
     if source_identity_from_fingerprint(current_fingerprint).kind != expected.identity.kind {
         return Err(changed());
     }
-    match Disk::process().check_sample_blocking(path, &recorded_sample(&expected.proof)) {
-        disk::Check::Same => {}
-        disk::Check::Differs | disk::Check::Changed => return Err(changed()),
-        disk::Check::Unread(said) => return Err(AppError::Repository(said)),
-    }
+    hold_to_recorded_sample(path, &expected.proof, changed)?;
     ensure_same_source(path, current_fingerprint)
+}
+
+/// `path` held by the disk service to the sample `proof` recorded: content
+/// that differs, or a file that changed while it was read, is `changed()`; a
+/// read that fails keeps its import I/O reason. Probes: one open of `path`,
+/// its length read through the handle twice and its two sampled windows.
+fn hold_to_recorded_sample(
+    path: &Path,
+    proof: &scryer_domain::ImportContentProof,
+    changed: impl Fn() -> AppError,
+) -> AppResult<()> {
+    match Disk::process().check_sample_or_error_blocking(path, &recorded_sample(proof)) {
+        Ok(disk::Check::Same) => Ok(()),
+        Ok(_) => Err(changed()),
+        Err(error) => Err(import_io_error(&error, error.to_string())),
+    }
 }
 
 /// A recorded import content proof as the disk service's content sample.
@@ -3573,13 +3585,7 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
                     prepared.dest.display()
                 ))
             };
-            match Disk::process()
-                .check_sample_blocking(&prepared.dest, &recorded_sample(&source.proof))
-            {
-                disk::Check::Same => {}
-                disk::Check::Differs | disk::Check::Changed => return Err(mismatch()),
-                disk::Check::Unread(said) => return Err(AppError::Repository(said)),
-            }
+            hold_to_recorded_sample(&prepared.dest, &source.proof, mismatch)?;
             ensure_same_source(&prepared.dest, &fingerprint)
         });
     let Err(error) = placed else {
@@ -9567,6 +9573,39 @@ mod tests {
             Some(scryer_application::error_reasons::import::FILE_NOT_FOUND)
         );
         assert!(!missing.exists());
+    }
+
+    /// A source held to the sample its snapshot recorded keeps the import's
+    /// I/O reason when it cannot be read, and changed content is refused as
+    /// a changed source. The source's bytes are never touched.
+    #[test]
+    fn a_source_held_to_its_snapshot_keeps_its_read_failure_reason() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let source = temp.path().join("sample-source.mkv");
+        std::fs::write(&source, b"synthetic video bytes").expect("source");
+        let snapshot = snapshot_import_source_blocking(source.clone()).expect("snapshot");
+        let fingerprint = fingerprint_import_source(&source).expect("read source");
+
+        ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect("the source still holds its sample");
+
+        std::fs::write(&source, b"synthetic other bytes").expect("rewrite source");
+        let changed = ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect_err("changed content");
+        assert_eq!(changed.reason(), None, "{changed:?}");
+        assert_eq!(
+            std::fs::read(&source).expect("source"),
+            b"synthetic other bytes"
+        );
+
+        std::fs::remove_file(&source).expect("remove fixture source");
+        let missing = ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect_err("missing source");
+        assert_eq!(
+            missing.reason(),
+            Some(scryer_application::error_reasons::import::FILE_NOT_FOUND),
+            "{missing:?}"
+        );
     }
 
     /// A source an interrupted cleanup set aside that cannot be put back

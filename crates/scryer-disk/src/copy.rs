@@ -203,6 +203,14 @@ pub enum Verdict {
     Unavailable,
 }
 
+/// Why a guarded sample was not taken.
+enum SampleShort {
+    /// The file changed while it was read.
+    Changed,
+    /// A step failed; the error keeps its kind.
+    Failed(io::Error),
+}
+
 /// What a content check found: [`Disk::check`], [`Disk::check_against`],
 /// [`Disk::check_blocking`], [`Disk::check_copy_source_blocking`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1560,6 +1568,22 @@ impl Disk {
         }
     }
 
+    /// [`Self::check_sample_blocking`], with a read that fails returned as
+    /// its I/O error, kind kept and its words naming the step and the path,
+    /// so the caller can say why in its own terms. The answer is never
+    /// [`Check::Unread`]. Probes: as [`Self::check_sample_blocking`].
+    pub fn check_sample_or_error_blocking(
+        &self,
+        path: &Path,
+        sample: &ContentSample,
+    ) -> io::Result<Check> {
+        match self.sample_guarded_io(path) {
+            Ok(now) => Ok(judged(now == *sample)),
+            Err(SampleShort::Changed) => Ok(Check::Changed),
+            Err(SampleShort::Failed(error)) => Err(error),
+        }
+    }
+
     /// Whatever stopped the full read-back, the file still gets the quick
     /// proof, marked as a fallback with the reason.
     fn quick_floor(
@@ -1660,10 +1684,20 @@ impl Disk {
     /// once the sample is taken; a file that moved between the two is
     /// [`Check::Changed`]. Probes: one open and two stats of the handle.
     fn sample_guarded(&self, path: &Path) -> Result<ContentSample, Check> {
+        self.sample_guarded_io(path).map_err(|short| match short {
+            SampleShort::Changed => Check::Changed,
+            SampleShort::Failed(error) => Check::Unread(error.to_string()),
+        })
+    }
+
+    fn sample_guarded_io(&self, path: &Path) -> Result<ContentSample, SampleShort> {
         let failed = |step: &str, error: io::Error| {
-            Check::Unread(format!(
-                "repository: failed to {step} import content proof path: {}: {error}",
-                path.display()
+            SampleShort::Failed(io::Error::new(
+                error.kind(),
+                format!(
+                    "repository: failed to {step} import content proof path: {}: {error}",
+                    path.display()
+                ),
             ))
         };
         let mut file = self
@@ -1681,7 +1715,7 @@ impl Disk {
         })?;
         let (_, closing) = mark(&file)?;
         if !opened.compare(&closing).is_untouched() {
-            return Err(Check::Changed);
+            return Err(SampleShort::Changed);
         }
         Ok(sample)
     }
