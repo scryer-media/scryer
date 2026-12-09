@@ -327,7 +327,20 @@ impl super::Disk {
             || on_a_share(source)
     }
 
+    /// Names set aside and put back are this service's own, beside a source
+    /// that is already there: they are not judged as writes.
     fn beside_blocking(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        settle: Settle,
+    ) -> AsideRemoval {
+        super::already_judged(|| self.beside_unjudged(source, source_mark, kept, kept_mark, settle))
+    }
+
+    fn beside_unjudged(
         &self,
         source: &Path,
         source_mark: &Mark,
@@ -638,6 +651,10 @@ impl super::Disk {
     /// a nonempty regular file, or one removal when it holds an empty one. A
     /// rename that fails reads the set-aside name once more.
     pub fn put_back_set_aside_source_blocking(&self, source: &Path) -> PutBackAside {
+        super::already_judged(|| self.put_back_set_aside_unjudged(source))
+    }
+
+    fn put_back_set_aside_unjudged(&self, source: &Path) -> PutBackAside {
         let aside = aside_path_for(source);
         match self.fingerprint_blocking(&aside) {
             Ok(read) if read.kind() == Some(EntryKind::File) && read.is_len(0) => {
@@ -792,6 +809,28 @@ impl super::Disk {
         plan: &LinkFolderPlan,
         names: &LinkSwapNames,
     ) -> LinkSwap {
+        // The folder the link sits in is judged once; the names made in the
+        // new folder and beside the link are this conversion's own.
+        let staging = &names.staging;
+        if let Err(error) = self.judge_write(staging.parent(), super::DiskVerb::CreateDir, staging)
+        {
+            return LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            };
+        }
+        super::already_judged(|| {
+            self.replace_link_with_folder_unjudged(link, expected_raw, plan, names)
+        })
+    }
+
+    fn replace_link_with_folder_unjudged(
+        &self,
+        link: &Path,
+        expected_raw: &Path,
+        plan: &LinkFolderPlan,
+        names: &LinkSwapNames,
+    ) -> LinkSwap {
         let LinkSwapNames { staging, aside } = names;
         if let Err(error) = self.create_dir_blocking(staging, super::Parents::MustExist) {
             return LinkSwap::Failed {
@@ -911,6 +950,10 @@ impl super::Disk {
     /// link; undoing a filled folder lists and removes it as
     /// [`Self::remove_links_and_empty_folders_blocking`] does.
     pub fn settle_link_swap_blocking(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
+        super::already_judged(|| self.settle_link_swap_unjudged(link, names))
+    }
+
+    fn settle_link_swap_unjudged(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
         let LinkSwapNames { staging, aside } = names;
         let kind = |path: &Path| self.uncached_blocking(path);
         let staging_now = kind(staging);

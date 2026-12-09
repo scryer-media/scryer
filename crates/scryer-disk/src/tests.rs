@@ -518,6 +518,7 @@ fn p(path: &str) -> PathBuf {
 }
 
 mod aside;
+mod behind_link;
 mod copying;
 mod guard;
 mod hashed;

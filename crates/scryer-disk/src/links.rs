@@ -345,6 +345,11 @@ impl Disk {
         source: &Path,
         dest: &Path,
     ) -> Result<(), DiskError> {
+        self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
+        super::already_judged(|| self.move_folder_to_free_name_judged(source, dest))
+    }
+
+    fn move_folder_to_free_name_judged(&self, source: &Path, dest: &Path) -> Result<(), DiskError> {
         let error = match self.move_exclusive_blocking(source, dest) {
             Ok(_) => return Ok(()),
             Err(error) => error,

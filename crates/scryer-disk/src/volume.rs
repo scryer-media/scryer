@@ -173,6 +173,10 @@ pub(crate) struct Volume {
     pub root: PathBuf,
     pub class: VolumeClass,
     pub learned: Arc<Learned>,
+    /// The root with every link resolved, once a write below it asked:
+    /// taken again for each install, and again when a write's folder does not
+    /// match it.
+    pub resolved: Arc<Mutex<Option<PathBuf>>>,
 }
 
 /// The installed roots.
@@ -198,6 +202,7 @@ impl Volumes {
                     root,
                     class,
                     learned,
+                    resolved: Arc::default(),
                 }
             })
             .collect();

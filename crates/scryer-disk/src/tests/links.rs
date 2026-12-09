@@ -444,6 +444,14 @@ mod on_disk {
         Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)))
     }
 
+    /// The disk with the fixture's library folder installed as a library
+    /// root, so writes below it are judged.
+    fn library(fixture: &Fixture) -> Disk {
+        let disk = real();
+        disk.set_volumes([(fixture.root.join("library"), VolumeClass::LibraryRoot)]);
+        disk
+    }
+
     /// How a fixture links a folder.
     #[derive(Clone, Copy)]
     enum FolderLink {
@@ -582,7 +590,9 @@ mod on_disk {
     /// cannot be linked the swap says so and leaves the link as it is.
     fn swaps_its_link(fixture: &Fixture) {
         let raw = std::fs::read_link(&fixture.link).unwrap();
-        let swap = real().replace_link_with_folder_blocking(
+        // Converting under an installed root: the link's own folder is real,
+        // so the names the swap makes are not refused.
+        let swap = library(fixture).replace_link_with_folder_blocking(
             &fixture.link,
             &raw,
             &plan(fixture),
@@ -857,9 +867,181 @@ mod on_disk {
         );
     }
 
+    fn moving(replace: Replace) -> Placement {
+        Placement {
+            method: Method::Move,
+            fallback: Fallback::None,
+            replace,
+            verify: Verify::Quick,
+            parents: Parents::Create,
+        }
+    }
+
+    /// Every file and folder of the fixture's link target, with its bytes.
+    fn target_tree(fixture: &Fixture) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        let mut tree = Vec::new();
+        let mut folders = vec![fixture.target.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).unwrap() {
+                let path = entry.unwrap().path();
+                let at = path.strip_prefix(&fixture.target).unwrap().to_path_buf();
+                if path.is_dir() {
+                    folders.push(path);
+                    tree.push((at, None));
+                } else {
+                    tree.push((at, Some(std::fs::read(&path).unwrap())));
+                }
+            }
+        }
+        tree.sort();
+        tree
+    }
+
+    /// Placements, folders and writes into a title folder that is a link
+    /// below the library root are refused with nothing written through it.
+    fn refuses_writes_behind(fixture: &Fixture) {
+        let disk = library(fixture);
+        let before = target_tree(fixture);
+        let incoming = fixture.root.join("incoming");
+        std::fs::create_dir_all(&incoming).unwrap();
+        let source = incoming.join("episode-two.mkv");
+        std::fs::write(&source, b"incoming").unwrap();
+        let inside = fixture.link.join(rel("Season 01/episode-two.mkv"));
+        let season = fixture.link.join("Season 02");
+
+        let placed = disk
+            .place_blocking(&source, &inside, moving(Replace::Never))
+            .expect_err("behind a link");
+        assert_eq!(placed.refused, Refused::LinkNotFollowed);
+        let placed = disk
+            .place_blocking(
+                &source,
+                &season.join("episode-three.mkv"),
+                moving(Replace::Never),
+            )
+            .expect_err("behind a link");
+        assert_eq!(placed.refused, Refused::LinkNotFollowed);
+        let made = disk.create_dir_blocking(&season, Parents::Create);
+        assert_eq!(made.unwrap_err().reason(), reason::DISK_LINK_NOT_FOLLOWED);
+        let written = disk.write_durable_blocking(
+            &fixture.link.join("tvshow.nfo"),
+            b"nfo",
+            Replace::Allowed,
+            Access::Default,
+        );
+        assert_eq!(
+            written.unwrap_err().reason(),
+            reason::DISK_LINK_NOT_FOLLOWED
+        );
+        let moved = disk.move_replacing_blocking(&source, &inside);
+        assert_eq!(moved.unwrap_err().reason(), reason::DISK_LINK_NOT_FOLLOWED);
+
+        assert_eq!(target_tree(fixture), before);
+        assert_eq!(std::fs::read(&source).unwrap(), b"incoming");
+        assert!(is_link(&fixture.link));
+    }
+
+    #[test]
+    fn nothing_is_written_behind_a_linked_title_folder() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        refuses_writes_behind(&fixture);
+    }
+
+    /// Once converted, the same title folder takes the placement.
+    #[test]
+    fn a_converted_title_folder_takes_placements() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fixture.file_links {
+            return;
+        }
+        swaps_its_link(&fixture);
+        let source = fixture.root.join("episode-two.mkv");
+        std::fs::write(&source, b"incoming").unwrap();
+        let dest = fixture.link.join(rel("Season 02/episode-two.mkv"));
+        library(&fixture)
+            .place_blocking(&source, &dest, moving(Replace::Never))
+            .expect("placed");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"incoming");
+        assert!(absent(&fixture.target.join("Season 02")));
+    }
+
+    /// A library root that is itself a link, and a file that is a link in a
+    /// real folder, still take placements.
+    #[test]
+    fn a_linked_root_and_a_linked_file_in_a_real_folder_take_placements() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        let real_root = fixture.root.join("real-root");
+        std::fs::create_dir_all(real_root.join("Fixture Film")).unwrap();
+        let linked_root = fixture.root.join("linked-root");
+        assert!(link_folder(&real_root, &linked_root, FolderLink::Symbolic));
+        let disk = real();
+        disk.set_volumes([(linked_root.clone(), VolumeClass::LibraryRoot)]);
+        let source = fixture.root.join("film.mkv");
+        std::fs::write(&source, b"film").unwrap();
+        let dest = linked_root.join(rel("Fixture Film/film.mkv"));
+        disk.place_blocking(&source, &dest, moving(Replace::Never))
+            .expect("placed under a linked root");
+        assert_eq!(
+            std::fs::read(real_root.join(rel("Fixture Film/film.mkv"))).unwrap(),
+            b"film"
+        );
+
+        if !fixture.file_links {
+            return;
+        }
+        let elsewhere = fixture.root.join("elsewhere.mkv");
+        std::fs::write(&elsewhere, b"elsewhere").unwrap();
+        let linked_file = linked_root.join(rel("Fixture Film/linked.mkv"));
+        assert!(link_file(&elsewhere, &linked_file));
+        let replacement = fixture.root.join("replacement.mkv");
+        std::fs::write(&replacement, b"replacement").unwrap();
+        disk.place_blocking(&replacement, &linked_file, moving(Replace::Allowed))
+            .expect("the linked file is replaced");
+        assert!(!is_link(&linked_file));
+        assert_eq!(std::fs::read(&linked_file).unwrap(), b"replacement");
+        assert_eq!(std::fs::read(&elsewhere).unwrap(), b"elsewhere");
+    }
+
+    /// A real title folder spelled in another letter case, on a volume
+    /// that folds case, takes placements: no link is on the way. Skipped
+    /// where the temporary volume keeps case.
+    #[test]
+    fn a_real_folder_spelled_in_another_case_takes_placements() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap().join("library");
+        std::fs::create_dir_all(root.join("Fixture Show")).unwrap();
+        let other_case = root.join("FIXTURE SHOW");
+        if std::fs::symlink_metadata(&other_case).is_err() {
+            eprintln!("the temporary volume keeps letter case; skipped");
+            return;
+        }
+        let disk = real();
+        disk.set_volumes([(root.clone(), VolumeClass::LibraryRoot)]);
+        let source = temp.path().join("episode.mkv");
+        std::fs::write(&source, b"episode").unwrap();
+        let dest = other_case.join(rel("Season 01/episode.mkv"));
+        disk.place_blocking(&source, &dest, moving(Replace::Never))
+            .expect("placed into the real folder");
+        assert_eq!(
+            std::fs::read(root.join(rel("Fixture Show/Season 01/episode.mkv"))).unwrap(),
+            b"episode"
+        );
+    }
+
     #[cfg(windows)]
     mod junctions {
         use super::*;
+
+        #[test]
+        fn nothing_is_written_behind_a_junction_title_folder() {
+            refuses_writes_behind(&junction());
+        }
 
         fn junction() -> Fixture {
             fixture_with(FolderLink::Junction).expect("a junction needs no right to make")

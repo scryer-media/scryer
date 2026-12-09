@@ -344,6 +344,7 @@ async fn the_turn_is_given_back_before_the_copy_is_proven() {
         left: Default::default(),
         source_read: Default::default(),
         folder_is_dir: false,
+        judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
     };
@@ -454,6 +455,7 @@ fn a_move_that_would_need_a_recorded_copy_is_refused() {
         left: Default::default(),
         source_read: Default::default(),
         folder_is_dir: false,
+        judged: false,
         wrote_dest: Default::default(),
         claims: Default::default(),
     };

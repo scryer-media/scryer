@@ -327,6 +327,12 @@ pub(crate) enum Refused {
     Link,
     #[error("the path is not a regular file")]
     NotAFile,
+    /// A folder below the library root, on the way to the path, is a link:
+    /// nothing is written through it until it is a real folder.
+    #[error(
+        "a folder on the way to this path is a link below its library root; nothing is written through it until a library scan or refresh converts it into a real folder"
+    )]
+    BehindLink,
     /// A second open of the name, made for a reparse point that is no link,
     /// held another file than the first.
     #[cfg(windows)]
