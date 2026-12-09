@@ -141,15 +141,20 @@ fn a_link_read_tells_a_link_from_what_is_not_one() {
         disk.read_link_at_blocking(&p("/srv/fixture-media/a.mkv")),
         LinkRead::Link(target) if target == p("/mnt/fixture-remote/a.mkv")
     ));
-    backend.fails(
-        "read_link",
-        "/srv/fixture-media/b.mkv",
-        io::ErrorKind::InvalidInput,
-    );
-    assert!(matches!(
-        disk.read_link_at_blocking(&p("/srv/fixture-media/b.mkv")),
-        LinkRead::NotALink
-    ));
+    // Windows says "not a link" with an error number the fake cannot give;
+    // the on-disk tests cover it there.
+    #[cfg(not(windows))]
+    {
+        backend.fails(
+            "read_link",
+            "/srv/fixture-media/b.mkv",
+            io::ErrorKind::InvalidInput,
+        );
+        assert!(matches!(
+            disk.read_link_at_blocking(&p("/srv/fixture-media/b.mkv")),
+            LinkRead::NotALink
+        ));
+    }
     backend.fails(
         "read_link",
         "/srv/fixture-media/c.mkv",
@@ -249,6 +254,8 @@ fn a_dead_link_through_a_link_that_leads_nowhere_is_unavailable() {
     );
 }
 
+// The fake gives "not a link" as an error kind, which Windows does not read.
+#[cfg(not(windows))]
 #[test]
 fn a_missing_file_that_is_not_a_link_is_plainly_gone() {
     let (disk, backend) = owner(&ManualClock::at(at(0)));
