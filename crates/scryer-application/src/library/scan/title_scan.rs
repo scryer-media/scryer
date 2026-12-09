@@ -5,7 +5,7 @@ use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
 };
-use crate::disk::{Disk, EntryKind, PathReading};
+use crate::disk::{Disk, EntryKind, MissingPath, MissingPathPass, VolumeToken};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
@@ -309,283 +309,150 @@ async fn discover_movie_title_files(
     Ok(Vec::new())
 }
 
-async fn tracked_movie_path_confirmed_missing(path: &Path, links: &mut DeadLinkTargets) -> bool {
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    tracked_media_path_confirmed_missing(path, parent, links).await
-}
-
-/// What a stale-cleanup pass learned about a folder above a dead link's
-/// target. Kept for the pass so links into one tree probe it once.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TargetAncestor {
-    /// Nothing at this path; the next folder up decides.
-    Missing,
-    /// A folder with entries on a volume other than the system's: the target
-    /// is gone from a tree that is there.
-    Populated,
-    /// An empty folder, a folder on the system volume, a dangling link,
-    /// something other than a folder, or a path that could not be read: the
-    /// tree may be an unmounted or unreachable volume, whose mount point
-    /// would read as a folder on the system volume.
-    Unsure,
-}
-
-/// Which volume a folder is on, against the volume the system runs from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Volume {
-    System,
-    Other,
-    /// The platform gives no identity to tell.
-    Unknown,
-}
-
-/// Tests stand a folder on another volume, which a test machine may not have.
-#[cfg(test)]
-static VOLUME_SEAM: std::sync::Mutex<Option<Volume>> = std::sync::Mutex::new(None);
-
-#[cfg(test)]
-pub(crate) fn treat_dead_link_target_trees_as_on_another_volume(other: bool) {
-    *VOLUME_SEAM.lock().unwrap() = Some(if other { Volume::Other } else { Volume::System });
-}
-
-/// The folders whose volume is the system's: the root, and on macOS the data
-/// volume the root is joined to; the system drive on Windows.
-fn system_volume_roots() -> Vec<PathBuf> {
-    #[cfg(windows)]
-    {
-        std::env::var_os("SystemDrive")
-            .map(|drive| {
-                let mut root = PathBuf::from(drive);
-                root.push("\\");
-                vec![root]
-            })
-            .unwrap_or_default()
-    }
-    #[cfg(not(windows))]
-    {
-        let mut roots = vec![PathBuf::from("/")];
-        if cfg!(target_os = "macos") {
-            roots.push(PathBuf::from("/System/Volumes/Data"));
-        }
-        roots
-    }
-}
-
-/// How a tracked path's own link could not be read.
-enum LinkReadFailure {
-    /// Something is there and it is not a link.
-    NotALink,
-    /// Nothing is there, or a folder above it is missing.
-    Missing,
-    Other,
-}
-
-/// The one place a failed read of a link becomes a kind: from the typed
-/// error, never its text.
-fn link_read_failure(error: crate::disk::DiskError) -> LinkReadFailure {
-    if error.reason() == crate::disk::reason::DISK_PATH_MISSING {
-        return LinkReadFailure::Missing;
-    }
-    let error = std::io::Error::from(error);
-    #[cfg(unix)]
-    if error.raw_os_error() == Some(libc::EINVAL) {
-        return LinkReadFailure::NotALink;
-    }
-    #[cfg(windows)]
-    {
-        const ERROR_NOT_A_REPARSE_POINT: i32 = 4390;
-        if error.raw_os_error() == Some(ERROR_NOT_A_REPARSE_POINT) {
-            return LinkReadFailure::NotALink;
-        }
-    }
-    LinkReadFailure::Other
-}
-
-/// The pass's answers about the folders above dead links' targets.
+/// What one stale-records pass of a title learned about its tracked files,
+/// and the volumes it still has to record.
 #[derive(Default)]
-struct DeadLinkTargets {
-    ancestors: HashMap<PathBuf, TargetAncestor>,
-    /// Folders above tracked paths, read without following.
-    unfollowed: HashMap<PathBuf, PathReading>,
-    /// The system volume's identities, read once per pass when needed.
-    system: Option<Vec<scryer_disk::FileIdentity>>,
+struct StaleFiles {
+    pass: MissingPathPass,
+    /// The volume each tracked file was last seen alive on, by record id.
+    seen_on: HashMap<String, VolumeToken>,
+    /// Records seen alive on a volume other than the one recorded.
+    seen_now: Vec<(String, String)>,
 }
 
-impl DeadLinkTargets {
-    /// Whether the link at `link`, which cannot be followed and reads `raw`,
-    /// points at a target that is gone from a tree that is still there. The
-    /// nearest folder of the target that is there must hold entries and sit
-    /// on a volume other than the system's: an empty folder, or any folder on
-    /// the system volume, may be the mount point of a volume that is not
-    /// mounted, so the link's record is kept.
-    async fn target_is_gone(&mut self, disk: &Disk, link: &Path, raw: &Path) -> bool {
-        let target = crate::library::linked_adoption::lexical_target(link, raw);
-        for folder in target.ancestors() {
-            if folder.as_os_str().is_empty() {
-                break;
-            }
-            let answer = match self.ancestors.get(folder) {
-                Some(answer) => *answer,
-                None => {
-                    let answer = self.probe_target_ancestor(disk, folder).await;
-                    self.ancestors.insert(folder.to_path_buf(), answer);
-                    answer
-                }
-            };
-            match answer {
-                TargetAncestor::Missing => continue,
-                TargetAncestor::Populated => return true,
-                TargetAncestor::Unsure => return false,
-            }
-        }
-        false
-    }
-
-    async fn probe_target_ancestor(&mut self, disk: &Disk, folder: &Path) -> TargetAncestor {
-        let reading = disk.follow(folder).await;
-        match reading {
-            PathReading::Missing { .. } => {
-                // A link here that leads nowhere ends the walk: what it
-                // led to may be a volume that is not mounted.
-                if disk.uncached(folder).await.is(EntryKind::Symlink) {
-                    TargetAncestor::Unsure
-                } else {
-                    TargetAncestor::Missing
-                }
-            }
-            PathReading::Known {
-                kind: EntryKind::Directory,
-                identity,
-                ..
-            } => {
-                if self.volume_of(disk, identity).await != Volume::Other {
-                    return TargetAncestor::Unsure;
-                }
-                match disk.has_entries(folder).await {
-                    Ok(true) => TargetAncestor::Populated,
-                    Ok(false) | Err(_) => TargetAncestor::Unsure,
-                }
-            }
-            _ => TargetAncestor::Unsure,
-        }
-    }
-
-    async fn volume_of(
-        &mut self,
-        disk: &Disk,
-        identity: Option<scryer_disk::FileIdentity>,
-    ) -> Volume {
-        #[cfg(test)]
-        if let Some(volume) = *VOLUME_SEAM.lock().unwrap() {
-            return volume;
-        }
-        let Some(identity) = identity else {
-            return Volume::Unknown;
-        };
-        if self.system.is_none() {
-            let mut system = Vec::new();
-            for root in system_volume_roots() {
-                if let PathReading::Known {
-                    identity: Some(root),
-                    ..
-                } = disk.follow(&root).await
-                {
-                    system.push(root);
-                }
-            }
-            self.system = Some(system);
-        }
-        let system = self.system.as_deref().unwrap_or_default();
-        if system.is_empty() {
-            Volume::Unknown
-        } else if system.iter().any(|root| root.same_device(identity)) {
-            Volume::System
+impl StaleFiles {
+    /// The volumes recorded for `records`: one catalog read.
+    async fn load(app: &AppUseCase, records: Vec<String>) -> Self {
+        let seen_on = if records.is_empty() {
+            HashMap::new()
         } else {
-            Volume::Other
-        }
-    }
-
-    /// The tracked path `path` reads missing and so does its own link.
-    /// When a folder above it, below `anchor_dir`, is a link that leads
-    /// nowhere, the record goes only when that link's target is gone; any
-    /// other way the path is plainly missing.
-    async fn missing_below(&mut self, disk: &Disk, path: &Path, anchor_dir: &Path) -> bool {
-        let Some(parent) = path.parent() else {
-            return true;
+            match app
+                .services
+                .library
+                .media_files
+                .media_file_link_volumes(&records)
+                .await
+            {
+                Ok(volumes) => volumes
+                    .into_iter()
+                    .map(|(id, volume)| (id, VolumeToken::from_stored(volume)))
+                    .collect(),
+                Err(error) => {
+                    warn!(%error, "failed to read the volumes tracked files were seen on");
+                    HashMap::new()
+                }
+            }
         };
-        for folder in parent.ancestors() {
-            if folder == anchor_dir || !folder.starts_with(anchor_dir) {
-                return true;
-            }
-            let reading = match self.unfollowed.get(folder) {
-                Some(reading) => *reading,
-                None => {
-                    let reading = disk.uncached(folder).await;
-                    self.unfollowed.insert(folder.to_path_buf(), reading);
-                    reading
-                }
-            };
-            match reading.exists() {
-                Some(false) => continue,
-                Some(true) if reading.is(EntryKind::Symlink) => {
-                    // A link that leads somewhere holds a file that is gone;
-                    // one that leads nowhere decides by its target.
-                    if disk.follow(folder).await.exists() != Some(false) {
-                        return true;
-                    }
-                    return match disk.read_link(folder).await {
-                        Ok(raw) => self.target_is_gone(disk, folder, &raw).await,
-                        Err(_) => false,
-                    };
-                }
-                Some(true) => return true,
-                None => return false,
-            }
+        Self {
+            seen_on,
+            ..Self::default()
         }
-        true
     }
-}
 
-/// A tracked file counts as missing only when it is gone **and** `anchor_dir`
-/// is still a directory. When the anchor is gone too, the whole tree is
-/// unreachable (a vanished mount, a detached volume) rather than deleted, and
-/// the record must survive so a transient outage never retires real files.
-///
-/// A tracked link that can no longer be followed, or a file below a linked
-/// folder that can no longer be followed, is missing only when the link's
-/// target is gone from a tree that is still there; the link itself stays on
-/// disk either way.
-async fn tracked_media_path_confirmed_missing(
-    path: &Path,
-    anchor_dir: &Path,
-    links: &mut DeadLinkTargets,
-) -> bool {
-    let disk = Disk::process();
-    let reading = disk.follow(path).await;
-    match reading.exists() {
-        Some(true) => false,
-        Some(false) => {
-            if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
-                return false;
-            }
-            match disk.read_link(path).await {
-                Ok(raw) => links.target_is_gone(&disk, path, &raw).await,
-                Err(error) => match link_read_failure(error) {
-                    LinkReadFailure::NotALink => true,
-                    LinkReadFailure::Missing => links.missing_below(&disk, path, anchor_dir).await,
-                    LinkReadFailure::Other => false,
-                },
-            }
+    /// Note that the record `id` was seen alive on `volume`.
+    fn seen(&mut self, id: &str, volume: Option<VolumeToken>) {
+        if let Some(volume) = volume
+            && self.seen_on.get(id) != Some(&volume)
+        {
+            self.seen_now
+                .push((id.to_owned(), volume.as_str().to_owned()));
+            self.seen_on.insert(id.to_owned(), volume);
         }
-        None => {
-            warn!(
-                reason = ?reading.unknown_reason(),
-                path = %path.display(),
-                "failed to inspect tracked media path during stale cleanup"
-            );
-            false
+    }
+
+    /// Read the volume of the record `id` at `path`, which the scan saw alive,
+    /// when none is recorded yet: one followed read, once per file.
+    async fn seen_alive(&mut self, id: &str, path: &Path) {
+        if self.seen_on.contains_key(id) {
+            return;
+        }
+        let (reading, volume) = Disk::process().follow_with_volume(path).await;
+        if reading.exists() == Some(true) {
+            self.seen(id, volume);
+        }
+    }
+
+    /// [`Self::record`], keeping what the pass learned for paths still to
+    /// judge.
+    async fn record_and_keep_judging(mut self, app: &AppUseCase) -> Self {
+        let seen_now = std::mem::take(&mut self.seen_now);
+        Self {
+            seen_now,
+            ..Self::default()
+        }
+        .record(app)
+        .await;
+        self
+    }
+
+    /// Record the volumes this pass saw: one write for all of them.
+    async fn record(self, app: &AppUseCase) {
+        if self.seen_now.is_empty() {
+            return;
+        }
+        if let Err(error) = app
+            .services
+            .library
+            .media_files
+            .record_media_file_link_volumes(&self.seen_now)
+            .await
+        {
+            warn!(%error, "failed to record the volumes tracked files were seen on");
+        }
+    }
+
+    async fn movie_path_confirmed_missing(&mut self, id: Option<&str>, path: &Path) -> bool {
+        let Some(parent) = path.parent() else {
+            return false;
+        };
+        self.confirmed_missing(id, path, parent).await
+    }
+
+    /// A tracked file counts as missing only when it is gone **and**
+    /// `anchor_dir` is still a directory. When the anchor is gone too, the
+    /// whole tree is unreachable (a vanished mount, a detached volume) rather
+    /// than deleted, and the record must survive so a transient outage never
+    /// retires real files.
+    ///
+    /// A tracked link that can no longer be followed, or a file below a
+    /// linked folder that can no longer be followed, is missing only when the
+    /// link's target is gone from a folder still there on the volume the
+    /// file was last seen alive on; the link itself stays on disk either way.
+    /// A file seen alive has that volume recorded.
+    async fn confirmed_missing(
+        &mut self,
+        id: Option<&str>,
+        path: &Path,
+        anchor_dir: &Path,
+    ) -> bool {
+        let disk = Disk::process();
+        let (reading, volume) = disk.follow_with_volume(path).await;
+        match reading.exists() {
+            Some(true) => {
+                if let Some(id) = id {
+                    self.seen(id, volume);
+                }
+                false
+            }
+            Some(false) => {
+                if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
+                    return false;
+                }
+                let seen_on = id.and_then(|id| self.seen_on.get(id));
+                matches!(
+                    disk.judge_missing_path(path, anchor_dir, seen_on, &mut self.pass)
+                        .await,
+                    MissingPath::Gone | MissingPath::TargetGone
+                )
+            }
+            None => {
+                warn!(
+                    reason = ?reading.unknown_reason(),
+                    path = %path.display(),
+                    "failed to inspect tracked media path during stale cleanup"
+                );
+                false
+            }
         }
     }
 }
@@ -1139,7 +1006,6 @@ async fn cleanup_missing_movie_title_records(
     movie_scope: &MovieScanScope,
 ) -> bool {
     let mut title_updated = false;
-    let mut dead_links = DeadLinkTargets::default();
     // The quality profiles that lost a file; each reopens only its own movie.
     let mut lost_profile_slots = std::collections::BTreeSet::new();
 
@@ -1161,6 +1027,11 @@ async fn cleanup_missing_movie_title_records(
         }
     };
 
+    let mut stale = StaleFiles::load(
+        app,
+        media_files.iter().map(|file| file.id.clone()).collect(),
+    )
+    .await;
     // A movie's remaining Additional file is never promoted automatically;
     // the operator chooses its Primary.
     for media_file in media_files {
@@ -1183,7 +1054,10 @@ async fn cleanup_missing_movie_title_records(
         }
 
         let file_path = stored_path_to_path_buf(&media_file.file_path);
-        if !tracked_movie_path_confirmed_missing(file_path.as_path(), &mut dead_links).await {
+        if !stale
+            .movie_path_confirmed_missing(Some(&media_file.id), file_path.as_path())
+            .await
+        {
             continue;
         }
         if let Err(error) = app
@@ -1202,6 +1076,7 @@ async fn cleanup_missing_movie_title_records(
             lost_profile_slots.insert(media_file.profile_slot);
         }
     }
+    let mut stale = stale.record_and_keep_judging(app).await;
     if !lost_profile_slots.is_empty() && title.monitored {
         let scope_keys = crate::acquisition::convergence::convergence_scope_key(
             &SubmissionScope::Title,
@@ -1246,7 +1121,9 @@ async fn cleanup_missing_movie_title_records(
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
-            tracked_movie_path_confirmed_missing(Path::new(path), &mut dead_links).await
+            stale
+                .movie_path_confirmed_missing(None, Path::new(path))
+                .await
         } else {
             false
         };
@@ -4048,7 +3925,25 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
-                let mut dead_links = DeadLinkTargets::default();
+                let mut stale = StaleFiles::load(
+                    self,
+                    existing_records_by_path
+                        .values()
+                        .map(|record| record.id.clone())
+                        .collect(),
+                )
+                .await;
+                // A file the scan found has the volume it is on recorded once,
+                // so a link to it that later leads nowhere can be judged.
+                for (path, record) in &existing_records_by_path {
+                    if path.starts_with(title_dir_str.as_str())
+                        && !remaining_existing_paths.contains(path)
+                    {
+                        stale
+                            .seen_alive(&record.id, &stored_path_to_path_buf(&record.file_path))
+                            .await;
+                    }
+                }
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -4057,12 +3952,9 @@ impl AppUseCase {
                         continue;
                     }
                     let record_path = stored_path_to_path_buf(&record.file_path);
-                    if !tracked_media_path_confirmed_missing(
-                        &record_path,
-                        anchor_dir,
-                        &mut dead_links,
-                    )
-                    .await
+                    if !stale
+                        .confirmed_missing(Some(&record.id), &record_path, anchor_dir)
+                        .await
                     {
                         continue;
                     }
@@ -4090,6 +3982,7 @@ impl AppUseCase {
                 }
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
+                stale.record(self).await;
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
 
                 // Only a folder the title already holds, or was granted by the

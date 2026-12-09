@@ -1,5 +1,7 @@
 use super::*;
-use crate::library::linked_adoption::{LinkedFolder, ResolvedRoots, adopt_pending, adopting};
+use crate::library::linked_adoption::{
+    LinkedFolder, ResolvedRoots, adopt_pending, adopting, convert_adopted,
+};
 use crate::library_scan_helpers::require_directory_library_path;
 use crate::stored_paths::path_to_stored_string;
 
@@ -312,8 +314,8 @@ async fn refresh_title_boundaries(
         rejected_items,
     )
     .await?;
-    // A boundary whose linked folder a scan already refused to convert is left
-    // alone until a full scan tries it again.
+    // A boundary whose linked folder a scan already refused to convert, for a
+    // reason that lasts while the links read as they did, is left alone.
     let refused = recorded_linked_folder_refusals(app, facet, library_id, &linked).await;
     if !refused.is_empty() {
         accepted.retain(|path| !refused.contains(path));
@@ -330,7 +332,8 @@ async fn refresh_title_boundaries(
 }
 
 /// The boundaries among `linked` whose linked folder conversion a scan
-/// already refused and recorded: one read for all of them.
+/// already refused for a lasting reason, while their links read as they did
+/// then: one catalog read for all of them.
 async fn recorded_linked_folder_refusals(
     app: &AppUseCase,
     facet: &MediaFacet,
@@ -376,26 +379,37 @@ async fn recorded_linked_folder_refusals(
             return HashSet::new();
         }
     };
-    let refused = stored
-        .iter()
+    // Only a refusal that lasts is skipped, and only while every link of the
+    // boundary still reads as it did when it was refused: one link read per
+    // link of a boundary with such a refusal.
+    let lasting = stored
+        .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+            crate::library::linked_adoption::LASTING_REFUSALS.contains(&item.reason_code.as_str())
         })
-        .map(|item| {
-            crate::library_scan_unmatched::normalize_library_scan_item_path(&item.item_path)
+        .filter_map(|item| {
+            Some((
+                crate::library_scan_unmatched::normalize_library_scan_item_path(&item.item_path),
+                item.linked_target?,
+            ))
         })
-        .collect::<HashSet<_>>();
-    linked
-        .keys()
-        .filter(|path| {
-            refused.contains(
-                &crate::library_scan_unmatched::normalize_library_scan_item_path(
-                    &path_to_stored_string(path),
-                ),
-            )
-        })
-        .cloned()
-        .collect()
+        .collect::<HashMap<_, _>>();
+    let mut refused = HashSet::new();
+    for (path, folders) in linked {
+        let key = crate::library_scan_unmatched::normalize_library_scan_item_path(
+            &path_to_stored_string(path),
+        );
+        let Some(recorded) = lasting.get(&key) else {
+            continue;
+        };
+        if crate::library::linked_adoption::link_targets(folders)
+            .await
+            .is_some_and(|now| now == *recorded)
+        {
+            refused.insert(path.clone());
+        }
+    }
+    refused
 }
 
 /// Linked folders discovery found, by the accepted boundary they belong to.
@@ -433,18 +447,44 @@ impl RefreshRefusals<'_> {
     /// A linked folder a refresh could not convert is recorded as an ignored
     /// item under the refusal's code, as a full scan records it, and its
     /// candidate is skipped; the refresh goes on with the rest of the library.
+    ///
+    /// A conversion that went through clears the refusal recorded for `path`
+    /// by an earlier scan.
     async fn skip<T>(
         &self,
         app: &AppUseCase,
-        result: AppResult<T>,
+        (result, adopted): (AppResult<T>, crate::library::linked_adoption::Adopted),
         path: &Path,
+        linked: &[LinkedFolder],
         summary: &mut LibraryScanSummary,
     ) -> AppResult<Option<T>> {
         let error = match result {
-            Ok(value) => return Ok(Some(value)),
+            // A folder its title recorded that stays a link is recorded as
+            // refused; the title's work goes on.
+            Ok(value) => {
+                if let Some(error) = adopted.refused {
+                    self.record(app, &error, path, linked).await;
+                } else if adopted.converted {
+                    clear_linked_folder_refusal(app, self.facet, self.library_id, path).await;
+                }
+                return Ok(Some(value));
+            }
             Err(error) if crate::library::linked_adoption::is_refusal(&error) => error,
             Err(error) => return Err(error),
         };
+        self.record(app, &error, path, linked).await;
+        summary.skipped += 1;
+        Ok(None)
+    }
+
+    /// Record the refusal `error` of the linked folders of `path`.
+    async fn record(
+        &self,
+        app: &AppUseCase,
+        error: &AppError,
+        path: &Path,
+        linked: &[LinkedFolder],
+    ) {
         warn!(
             path = %path.display(),
             error = %error,
@@ -452,27 +492,27 @@ impl RefreshRefusals<'_> {
         );
         let item_path = path_to_stored_string(path);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let mut item = crate::library_scan_unmatched::build_ignored_library_scan_item(
+            self.facet,
+            self.library_id,
+            crate::library_scan_unmatched::IgnoredLibraryScanItemArgs {
+                title_id: None,
+                session_id: Some(self.session_id),
+                library_path: self.library_path,
+                item_path: &item_path,
+                display_name: &name,
+                query: &name,
+                year_hint: None,
+                reason_code: error
+                    .validation_reason()
+                    .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
+                error_message: Some(error.to_string()),
+                size_bytes: None,
+            },
+        );
+        item.linked_target = crate::library::linked_adoption::link_targets(linked).await;
         if let Err(persist_error) =
-            crate::library_scan_unmatched::persist_ignored_library_scan_item(
-                app,
-                self.facet,
-                self.library_id,
-                crate::library_scan_unmatched::IgnoredLibraryScanItemArgs {
-                    title_id: None,
-                    session_id: Some(self.session_id),
-                    library_path: self.library_path,
-                    item_path: &item_path,
-                    display_name: &name,
-                    query: &name,
-                    year_hint: None,
-                    reason_code: error
-                        .validation_reason()
-                        .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
-                    error_message: Some(error.to_string()),
-                    size_bytes: None,
-                },
-            )
-            .await
+            crate::library_scan_unmatched::persist_library_scan_unmatched_item(app, &item).await
         {
             warn!(
                 path = %path.display(),
@@ -480,9 +520,63 @@ impl RefreshRefusals<'_> {
                 "failed to persist linked folder refusal"
             );
         }
-        summary.skipped += 1;
-        Ok(None)
     }
+}
+
+/// Remove the refusal a scan recorded for the boundary `path`, now that its
+/// linked folders were converted.
+pub(super) async fn clear_linked_folder_refusal(
+    app: &AppUseCase,
+    facet: &MediaFacet,
+    library_id: &str,
+    path: &Path,
+) {
+    let item_path = crate::library_scan_unmatched::normalize_library_scan_item_path(
+        &path_to_stored_string(path),
+    );
+    if let Err(error) = app
+        .services
+        .library
+        .library_scan_unmatched_items
+        .delete_library_scan_unmatched_item(library_id, facet.clone(), &item_path)
+        .await
+    {
+        debug!(%error, path = %path.display(), "could not clear a linked folder refusal");
+    }
+}
+
+/// Convert the linked folders in `folder`, which `title` already records,
+/// once the folder still reads as that title's alone. A folder that no
+/// longer does keeps its links: the refresh probes it as it is.
+async fn adopt_owned(
+    app: &AppUseCase,
+    title: &Title,
+    folder: &Path,
+    linked: &[LinkedFolder],
+    roots: &ResolvedRoots,
+) -> (AppResult<()>, crate::library::linked_adoption::Adopted) {
+    if linked.is_empty() {
+        return (Ok(()), Default::default());
+    }
+    adopting(linked.to_vec(), roots, async {
+        if let Err(error) =
+            crate::library::discovery::ensure_scanned_folder_holds_no_child_titles(folder, title)
+                .await
+        {
+            warn!(
+                folder = %folder.display(),
+                error = %error,
+                "background refresh: a title's folder holding linked folders does not read as that title's alone; they stay links"
+            );
+            return Ok(());
+        }
+        adopt_pending(app, None).await?;
+        // A folder that stays a link is recorded as refused; the title is
+        // probed either way.
+        let _ = convert_adopted(None).await;
+        Ok(())
+    })
+    .await
 }
 
 pub(super) async fn background_refresh_series(
@@ -551,8 +645,16 @@ pub(super) async fn background_refresh_series(
             let adopted = refusals
                 .skip(
                     app,
-                    adopting(linked, &linked_roots, adopt_pending(app, None)).await,
+                    adopt_owned(
+                        app,
+                        &existing_titles[index],
+                        &folder,
+                        &linked,
+                        &linked_roots,
+                    )
+                    .await,
                     &folder,
+                    &linked,
                     &mut summary,
                 )
                 .await?;
@@ -613,6 +715,7 @@ pub(super) async fn background_refresh_series(
                     app,
                     result,
                     &linked_boundary_for(&linked_folders, &candidate_path),
+                    &linked_folders_for(&linked_folders, &candidate_path),
                     &mut summary,
                 )
                 .await?
@@ -671,6 +774,7 @@ pub(super) async fn background_refresh_series(
                         app,
                         result,
                         &linked_boundary_for(&linked_folders, &candidate_path),
+                        &linked_folders_for(&linked_folders, &candidate_path),
                         &mut summary,
                     )
                     .await?;
@@ -797,8 +901,16 @@ pub(super) async fn background_refresh_movies(
             let adopted = refusals
                 .skip(
                     app,
-                    adopting(linked, &linked_roots, adopt_pending(app, None)).await,
+                    adopt_owned(
+                        app,
+                        &existing_titles[index],
+                        &entry.path,
+                        &linked,
+                        &linked_roots,
+                    )
+                    .await,
                     &entry.path,
+                    &linked,
                     &mut summary,
                 )
                 .await?;
@@ -870,6 +982,7 @@ pub(super) async fn background_refresh_movies(
                     app,
                     result,
                     &linked_boundary_for(&linked_folders, &candidate_path),
+                    &linked_folders_for(&linked_folders, &candidate_path),
                     &mut summary,
                 )
                 .await?
@@ -927,6 +1040,7 @@ pub(super) async fn background_refresh_movies(
                         app,
                         result,
                         &linked_boundary_for(&linked_folders, &candidate_path),
+                        &linked_folders_for(&linked_folders, &candidate_path),
                         &mut summary,
                     )
                     .await?;

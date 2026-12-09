@@ -730,7 +730,7 @@ async fn check_new_scan_title_folder(app: &AppUseCase, folder_path: String) -> A
 /// root containing it is the root the candidate's files live under. Leaving
 /// `root_folder_id` unset would fall back to the library's *default* root
 /// (#224), which then makes every later rename propose a cross-root move.
-async fn create_title_without_hydration_for_library_scan(
+pub(crate) async fn create_title_without_hydration_for_library_scan(
     app: &AppUseCase,
     actor: &User,
     library_id: &str,
@@ -749,15 +749,33 @@ async fn create_title_without_hydration_for_library_scan(
             );
         }
     }
-    // The candidate's linked folders become real folders only now, after
-    // every check on the new title has passed.
+    // The candidate's linked folders are checked only now, after every check
+    // on the new title has passed, and converted once a title records the
+    // folder that holds them.
     crate::library::linked_adoption::adopt_pending(app, None).await?;
-    app.create_title_without_hydration_after_library_authorization(
-        actor,
-        request,
-        library_id.to_string(),
-    )
-    .await
+    let created = app
+        .create_title_without_hydration_after_library_authorization(
+            actor,
+            request,
+            library_id.to_string(),
+        )
+        .await?;
+    if let Some(folder) = created
+        .title
+        .folder_path
+        .as_deref()
+        .filter(|folder| !folder.is_empty())
+    {
+        let folder = crate::stored_paths::stored_path_to_path_buf(folder);
+        if let Err(error) = crate::library::linked_adoption::convert_adopted(Some(&folder)).await {
+            tracing::warn!(
+                folder = %folder.display(),
+                error = %error,
+                "a new title recorded its folder, but a linked folder in it stays a link"
+            );
+        }
+    }
+    Ok(created)
 }
 
 pub(super) fn movie_title_work(

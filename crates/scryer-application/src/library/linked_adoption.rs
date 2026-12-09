@@ -12,19 +12,21 @@
 //! the folder's parent, by those names alone.
 //!
 //! A scan hands the linked folders of the candidate it is matching to
-//! [`adopting`]. The scan's boundary verification accepts those folders, and
-//! the claim or creation of the title converts them with [`adopt_pending`]
-//! after every other check has passed.
+//! [`adopting`]. The scan's boundary verification accepts those folders. The
+//! claim or creation of the title checks and plans their conversion with
+//! [`adopt_pending`] after every other check has passed, and converts them
+//! with [`convert_adopted`] only once the catalog records the folder for the
+//! title, so a folder is never converted for a title that did not get it.
 
 use std::ffi::{OsStr, OsString};
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::disk::{
-    Disk, DiskError, EntryKind, FolderVisit, Link, LinkOutcome, Offloaded, Parents, Removal,
-    Remove, offload,
+    Disk, DiskError, EntryKind, LinkFolderPlan, LinkRead, LinkResolution, LinkSwap, LinkSwapNames,
+    LinkSwapSettle, Offloaded, offload,
 };
 use crate::error_reasons::library as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -43,6 +45,15 @@ pub(crate) const REFUSALS: [&str; 5] = [
     reasons::LINKED_FOLDER_TARGET_UNAVAILABLE,
     reasons::LINKED_FOLDER_LINKS_NOT_SUPPORTED,
     reasons::LINKED_FOLDER_CONVERSION_FAILED,
+];
+
+/// The refusals that stay true until the link is pointed somewhere else: a
+/// background refresh does not try these again while the link reads as it
+/// did. Any other refusal may pass on the next try.
+pub(crate) const LASTING_REFUSALS: [&str; 3] = [
+    reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
+    reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+    reasons::LINKED_FOLDER_LINKS_NOT_SUPPORTED,
 ];
 
 /// Whether `error` is a linked folder refusal.
@@ -125,36 +136,73 @@ pub(crate) fn overlaps_a_root(folder: &Path, roots: &[PathBuf]) -> bool {
 
 /// The linked folders a scan is about to adopt for the candidate it matches.
 struct Adoption {
+    /// Found by the scan, not yet checked.
     pending: Mutex<Vec<LinkedFolder>>,
+    /// Checked and planned, waiting for the catalog to record their folder.
+    prepared: Mutex<Vec<Prepared>>,
+    /// Whether a folder of this candidate was converted.
+    converted: std::sync::atomic::AtomicBool,
+    /// The first refusal of a conversion after its folder was recorded.
+    refused: Mutex<Option<AppError>>,
     roots: ResolvedRoots,
+}
+
+/// What became of a scan candidate's linked folders.
+#[derive(Debug, Default)]
+pub(crate) struct Adopted {
+    /// A folder was converted.
+    pub(crate) converted: bool,
+    /// A folder recorded for a title could not be converted and stays a
+    /// link: the first such refusal. A refusal before the folder was
+    /// recorded fails the candidate's work instead.
+    pub(crate) refused: Option<AppError>,
 }
 
 tokio::task_local! {
     static ADOPTION: Arc<Adoption>;
 }
 
-fn pending(adoption: &Adoption) -> std::sync::MutexGuard<'_, Vec<LinkedFolder>> {
-    adoption
-        .pending
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner())
+fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
 /// Run `work`, the matching of one scan candidate, with its linked folders
 /// waiting to be converted when a title is created for them or claims them.
+/// Also says what became of them. A folder checked but never recorded for a
+/// title is left as the link it is.
 pub(crate) async fn adopting<F: Future>(
     linked: Vec<LinkedFolder>,
     roots: &ResolvedRoots,
     work: F,
-) -> F::Output {
+) -> (F::Output, Adopted) {
     if linked.is_empty() {
-        return work.await;
+        return (work.await, Adopted::default());
     }
     let adoption = Arc::new(Adoption {
         pending: Mutex::new(linked),
+        prepared: Mutex::new(Vec::new()),
+        converted: std::sync::atomic::AtomicBool::new(false),
+        refused: Mutex::new(None),
         roots: roots.clone(),
     });
-    ADOPTION.scope(adoption, work).await
+    let output = ADOPTION.scope(adoption.clone(), work).await;
+    let left = locked(&adoption.prepared).len();
+    if left > 0 {
+        tracing::debug!(
+            folders = left,
+            "left linked title folders as links: no title recorded them"
+        );
+    }
+    let refused = locked(&adoption.refused).take();
+    (
+        output,
+        Adopted {
+            converted: adoption
+                .converted
+                .load(std::sync::atomic::Ordering::Relaxed),
+            refused,
+        },
+    )
 }
 
 /// Whether the linked folder `child` is one the scan converts before a title
@@ -162,22 +210,27 @@ pub(crate) async fn adopting<F: Future>(
 pub(crate) fn linked_child_accepted(child: &Path) -> bool {
     ADOPTION
         .try_with(|adoption| {
-            pending(adoption)
+            locked(&adoption.pending)
                 .iter()
-                .any(|linked| child.starts_with(&linked.path))
+                .map(|linked| &linked.path)
+                .chain(locked(&adoption.prepared).iter().map(|ready| &ready.folder))
+                .any(|linked| child.starts_with(linked))
         })
         .unwrap_or(false)
 }
 
-/// Convert the linked folders waiting in this scan candidate, those at or
-/// inside `within` or all of them, just before a title is created for them or
-/// records them. Outside a scan, or with nothing waiting, nothing happens.
+/// Check and plan the conversion of the linked folders waiting in this scan
+/// candidate, those at or inside `within` or all of them, just before a title
+/// is created for them or records them. Nothing on disk changes: a refusal
+/// of any one refuses them all, and [`convert_adopted`] converts them once
+/// the catalog records their folder. Outside a scan, or with nothing
+/// waiting, nothing happens.
 pub(crate) async fn adopt_pending(app: &AppUseCase, within: Option<&Path>) -> AppResult<()> {
     let Ok(adoption) = ADOPTION.try_with(Arc::clone) else {
         return Ok(());
     };
     let taken: Vec<LinkedFolder> = {
-        let mut pending = pending(&adoption);
+        let mut pending = locked(&adoption.pending);
         let (taken, kept) = std::mem::take(&mut *pending)
             .into_iter()
             .partition(|linked| within.is_none_or(|within| linked.path.starts_with(within)));
@@ -188,14 +241,59 @@ pub(crate) async fn adopt_pending(app: &AppUseCase, within: Option<&Path>) -> Ap
         return Ok(());
     }
     let roots = adoption.roots.get(app).await?;
+    let mut prepared = Vec::with_capacity(taken.len());
     for linked in &taken {
-        adopt_linked_folder(app, linked, &roots).await?;
+        if let Some(ready) = prepare_linked_folder(app, linked, &roots).await? {
+            prepared.push(ready);
+        }
     }
+    locked(&adoption.prepared).extend(prepared);
     Ok(())
 }
 
-/// Folders this process is converting now. A scan that lists their parent
-/// meanwhile leaves their conversion names alone.
+/// Convert the linked folders [`adopt_pending`] checked, those at or inside
+/// `within` or all of them, now that the catalog records their folder for a
+/// title. A conversion that fails leaves the folder link as it was and
+/// returns the first refusal; the title keeps its folder either way.
+pub(crate) async fn convert_adopted(within: Option<&Path>) -> AppResult<()> {
+    let Ok(adoption) = ADOPTION.try_with(Arc::clone) else {
+        return Ok(());
+    };
+    let taken: Vec<Prepared> = {
+        let mut prepared = locked(&adoption.prepared);
+        let (taken, kept) = std::mem::take(&mut *prepared)
+            .into_iter()
+            .partition(|ready| within.is_none_or(|within| ready.folder.starts_with(within)));
+        *prepared = kept;
+        taken
+    };
+    let mut first_refusal = None;
+    for ready in taken {
+        let folder = ready.folder.clone();
+        match convert(ready).await {
+            Ok(true) => adoption
+                .converted
+                .store(true, std::sync::atomic::Ordering::Relaxed),
+            Ok(false) => {}
+            Err(error) => {
+                tracing::warn!(
+                    folder = %folder.display(),
+                    error = %error,
+                    "a linked title folder was not converted; it stays a link"
+                );
+                first_refusal.get_or_insert(error);
+            }
+        }
+    }
+    if let Some(error) = &first_refusal {
+        locked(&adoption.refused).get_or_insert_with(|| error.clone());
+    }
+    first_refusal.map_or(Ok(()), Err)
+}
+
+/// Folders this process is converting now, by the folder's real path: its
+/// parent resolved, then its own name. A scan that lists their parent
+/// meanwhile, by any spelling, leaves their conversion names alone.
 static CONVERTING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
     std::sync::LazyLock::new(Default::default);
 
@@ -203,22 +301,28 @@ static CONVERTING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSe
 struct Converting(PathBuf);
 
 impl Converting {
-    fn claim(folder: &Path) -> Option<Self> {
-        let mut converting = CONVERTING
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        converting
-            .insert(folder.to_path_buf())
-            .then(|| Self(folder.to_path_buf()))
+    fn claim(key: &Path) -> Option<Self> {
+        locked(&CONVERTING)
+            .insert(key.to_path_buf())
+            .then(|| Self(key.to_path_buf()))
     }
 }
 
 impl Drop for Converting {
     fn drop(&mut self) {
-        CONVERTING
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .remove(&self.0);
+        locked(&CONVERTING).remove(&self.0);
+    }
+}
+
+/// The key [`CONVERTING`] holds `folder` under: its parent resolved, then
+/// its own name. The folder as given when its parent cannot be resolved.
+fn converting_key(disk: &Disk, folder: &Path) -> PathBuf {
+    match (folder.parent(), folder.file_name()) {
+        (Some(parent), Some(name)) => disk
+            .canonicalize_blocking(parent)
+            .map(|parent| parent.join(name))
+            .unwrap_or_else(|_| folder.to_path_buf()),
+        _ => folder.to_path_buf(),
     }
 }
 
@@ -235,18 +339,34 @@ fn named(link: &Path, prefix: &str) -> Option<PathBuf> {
 }
 
 /// The two names a conversion of `folder` works under.
-struct Names {
-    staging: PathBuf,
-    aside: PathBuf,
+fn names_of(folder: &Path) -> Option<LinkSwapNames> {
+    Some(LinkSwapNames {
+        staging: named(folder, STAGING_PREFIX)?,
+        aside: named(folder, ASIDE_PREFIX)?,
+    })
 }
 
-impl Names {
-    fn of(folder: &Path) -> Option<Self> {
-        Some(Self {
-            staging: named(folder, STAGING_PREFIX)?,
-            aside: named(folder, ASIDE_PREFIX)?,
-        })
+/// The two names a conversion of `folder` works under, or the refusal of a
+/// folder whose name cannot carry them: one that is not valid Unicode, which
+/// a conversion cut short could not be settled by, or one too long.
+fn conversion_names(folder: &Path) -> AppResult<LinkSwapNames> {
+    if folder.file_name().and_then(OsStr::to_str).is_none() {
+        return Err(refused(
+            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            folder,
+            "its name is not valid Unicode; rename it to convert it",
+        ));
     }
+    names_of(folder).ok_or_else(|| {
+        refused(
+            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            folder,
+            format_args!(
+                "its name is too long to convert; shorten it to at most {} bytes",
+                MAX_NAME_BYTES - STAGING_PREFIX.len().max(ASIDE_PREFIX.len())
+            ),
+        )
+    })
 }
 
 /// Whether `name` is one a conversion builds. Compared by bytes, so a name
@@ -258,8 +378,9 @@ pub(crate) fn is_leftover_name(name: &OsStr) -> bool {
         .any(|prefix| bytes.len() > prefix.len() && bytes.starts_with(prefix.as_bytes()))
 }
 
-/// The folder name a Scryer-built conversion name belongs to. Only a name
-/// that is valid Unicode is settled; any other is left as it is.
+/// The folder name a Scryer-built conversion name belongs to. A folder whose
+/// name is not valid Unicode is never converted, so only such a name is
+/// settled; any other is left as it is.
 pub(crate) fn leftover_base_name(name: &OsStr) -> Option<OsString> {
     let name = name.to_str()?;
     [STAGING_PREFIX, ASIDE_PREFIX]
@@ -267,27 +388,6 @@ pub(crate) fn leftover_base_name(name: &OsStr) -> Option<OsString> {
         .find_map(|prefix| name.strip_prefix(prefix))
         .filter(|base| !base.is_empty())
         .map(OsString::from)
-}
-
-/// Where a link's own target points, read against the link's folder without
-/// touching the disk.
-pub(crate) fn lexical_target(link: &Path, raw: &Path) -> PathBuf {
-    let joined = if raw.is_absolute() {
-        raw.to_path_buf()
-    } else {
-        link.parent().unwrap_or(Path::new("")).join(raw)
-    };
-    let mut resolved = PathBuf::new();
-    for component in joined.components() {
-        match component {
-            Component::ParentDir => {
-                resolved.pop();
-            }
-            Component::CurDir => {}
-            other => resolved.push(other.as_os_str()),
-        }
-    }
-    resolved
 }
 
 fn overlaps(left: &Path, right: &Path) -> bool {
@@ -321,7 +421,9 @@ async fn offloaded<T: Send + 'static>(
 }
 
 /// Whether any of `folders` is a recorded title's folder, lies inside one or
-/// holds one: one catalog read for all of them.
+/// holds one: one catalog check for all of them. The folders must not
+/// overlap one another, or the catalog reads them as two claims of one
+/// folder.
 async fn overlaps_a_title_folder(app: &AppUseCase, folders: &[&Path]) -> AppResult<bool> {
     if folders.is_empty() {
         return Ok(false);
@@ -359,127 +461,172 @@ async fn overlaps_a_title_folder(app: &AppUseCase, folders: &[&Path]) -> AppResu
     }
 }
 
-/// Convert the linked folder `linked` into a real folder of links. A folder
-/// that is no longer a link is left as it is. A refusal leaves the folder
-/// link untouched.
-async fn adopt_linked_folder(
+/// A linked folder checked and planned, ready to convert.
+struct Prepared {
+    folder: PathBuf,
+    /// The link's own target when it was checked.
+    raw: PathBuf,
+    plan: LinkFolderPlan,
+    names: LinkSwapNames,
+}
+
+/// Check the linked folder `linked` and plan its conversion into a real
+/// folder of links. `None` for a folder that is no longer a link. Nothing on
+/// disk changes.
+async fn prepare_linked_folder(
     app: &AppUseCase,
     linked: &LinkedFolder,
     roots: &[PathBuf],
-) -> AppResult<()> {
+) -> AppResult<Option<Prepared>> {
     let folder = linked.path.as_path();
     let disk = Disk::process();
-    if !disk.uncached(folder).await.is(EntryKind::Symlink) {
-        return Ok(());
-    }
-    let raw = disk
-        .read_link(folder)
-        .await
-        .map_err(|error| unavailable(folder, error.words()))?;
-    let target = lexical_target(folder, &raw);
-    let (resolved, carried) = match &linked.resolved {
-        Some(resolved) => (resolved.clone(), true),
-        None => {
-            let resolved = disk
-                .canonicalize(folder)
-                .await
-                .map_err(|error| unavailable(folder, error.words()))?;
-            if !disk.follow(&resolved).await.is(EntryKind::Directory) {
-                return Err(unavailable(folder, "it is not a folder"));
-            }
-            (resolved, false)
+    let link = match disk.resolve_link(folder).await {
+        LinkResolution::Resolved(link) => link,
+        LinkResolution::NotALink | LinkResolution::Missing => return Ok(None),
+        LinkResolution::LeadsNowhere { .. } => {
+            return Err(unavailable(folder, "nothing is there"));
         }
+        LinkResolution::Unreachable(error) => return Err(unavailable(folder, error.words())),
     };
-
-    if overlaps_a_root(&target, roots) || overlaps_a_root(&resolved, roots) {
+    if link.kind != EntryKind::Directory {
+        return Err(unavailable(folder, "it is not a folder"));
+    }
+    // A folder resolved earlier in the scan is converted only while the link
+    // still resolves to it.
+    if linked
+        .resolved
+        .as_ref()
+        .is_some_and(|resolved| *resolved != link.resolved)
+    {
+        return Err(refused(
+            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            folder,
+            "the link changed while the scan read it",
+        ));
+    }
+    if overlaps_a_root(&link.spelled, roots) || overlaps_a_root(&link.resolved, roots) {
         return Err(refused(
             reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
             folder,
             "it points at a library root or a folder inside one",
         ));
     }
-    let mut checked = vec![resolved.as_path()];
-    if target != resolved {
-        checked.push(target.as_path());
+    let in_title_folder = || {
+        refused(
+            reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            folder,
+            "it points at a title's folder or a folder that holds one",
+        )
+    };
+    // Two spellings of one folder are checked apart: the catalog would read
+    // them as two claims of one folder.
+    if overlaps_a_title_folder(app, &[link.resolved.as_path()]).await?
+        || (link.spelled != link.resolved
+            && overlaps_a_title_folder(app, &[link.spelled.as_path()]).await?)
+    {
+        return Err(in_title_folder());
     }
-    // Two spellings of one folder cannot both be checked in one read: the
-    // catalog would read them as two claims of one folder.
-    for path in checked {
-        if overlaps_a_title_folder(app, &[path]).await? {
-            return Err(refused(
-                reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                folder,
-                "it points at a title's folder or a folder that holds one",
-            ));
-        }
+    let names = conversion_names(folder)?;
+    // The files are linked under the target as the link spells it when that
+    // spelling resolves to the same folder, and under the resolved folder
+    // otherwise, so no link passes through another.
+    let source = if link.spelling_resolves_alike {
+        link.spelled.clone()
+    } else {
+        link.resolved.clone()
+    };
+    let (plan, nested) = plan(&disk, &source, &link.resolved)
+        .await
+        .map_err(|stop| stop.into_error(folder))?;
+    if nested
+        .iter()
+        .any(|resolved| overlaps_a_root(resolved, roots))
+    {
+        return Err(refused(
+            reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
+            folder,
+            "a linked folder inside it points at a library root or a folder inside one",
+        ));
     }
+    // The nested folders never overlap one another, or each other's place in
+    // the plan: one check answers for all of them.
+    let nested = nested.iter().map(PathBuf::as_path).collect::<Vec<_>>();
+    if overlaps_a_title_folder(app, &nested).await? {
+        return Err(refused(
+            reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            folder,
+            "a linked folder inside it points at a title's folder or a folder that holds one",
+        ));
+    }
+    Ok(Some(Prepared {
+        folder: folder.to_path_buf(),
+        raw: link.raw,
+        plan,
+        names,
+    }))
+}
 
-    let Some(names) = Names::of(folder) else {
-        return Err(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
-            folder,
-            format_args!(
-                "its name is too long to convert; shorten it to at most {} bytes",
-                MAX_NAME_BYTES - STAGING_PREFIX.len().max(ASIDE_PREFIX.len())
-            ),
-        ));
-    };
-    let Some(converting) = Converting::claim(folder) else {
-        return Err(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
-            folder,
-            "it is already being converted",
-        ));
-    };
-    let link = folder.to_path_buf();
-    let mut plan = offloaded(folder, move || {
-        plan_blocking(&Disk::process(), &link, &target, &resolved, carried)
-            .map_err(|stop| stop.into_error(&link))
+/// Swap the folder of links `ready` plans in for its folder link. `false`
+/// when another conversion of the same folder is under way, which this one
+/// leaves to finish.
+async fn convert(ready: Prepared) -> AppResult<bool> {
+    let folder = ready.folder.clone();
+    let converted = offloaded(&folder, move || {
+        let disk = Disk::process();
+        let Some(_converting) = Converting::claim(&converting_key(&disk, &ready.folder)) else {
+            return Ok(false);
+        };
+        let failed = |why: &dyn std::fmt::Display| {
+            refused(
+                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                &ready.folder,
+                format_args!("the conversion failed and was undone: {why}"),
+            )
+        };
+        match disk.replace_link_with_folder_blocking(
+            &ready.folder,
+            &ready.raw,
+            &ready.plan,
+            &ready.names,
+        ) {
+            LinkSwap::Replaced => Ok(true),
+            LinkSwap::LinkChanged => Err(refused(
+                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                &ready.folder,
+                "the folder changed while it was converted",
+            )),
+            LinkSwap::LinksNotPossible => Err(MirrorStop::NotPossible.into_error(&ready.folder)),
+            LinkSwap::Failed { error, left } => {
+                if !left.is_empty() {
+                    tracing::warn!(
+                        folder = %ready.folder.display(),
+                        left = ?left,
+                        "a linked folder conversion left names for the next scan to settle"
+                    );
+                }
+                Err(failed(&error))
+            }
+        }
     })
     .await?;
-    drop_refused_nested(app, roots, &mut plan).await?;
-    let link = folder.to_path_buf();
-    offloaded(folder, move || {
-        let _converting = converting;
-        execute_blocking(&link, &raw, &plan, &names)
-    })
-    .await?;
-    tracing::info!(
-        folder = %folder.display(),
-        "converted a linked title folder into a folder of links"
-    );
-    Ok(())
-}
-
-/// What a conversion makes in its staging folder, by paths relative to it.
-#[derive(Debug, Default)]
-struct Plan {
-    /// Folders to create, each after the folder that holds it.
-    folders: Vec<PathBuf>,
-    /// Links to create, each with the file it points at.
-    files: Vec<(PathBuf, PathBuf)>,
-    /// Linked folders inside the linked folder, each with the folder it
-    /// resolves to, reproduced from that folder.
-    nested: Vec<(PathBuf, PathBuf)>,
-}
-
-impl Plan {
-    /// Leave out each folder in `refused` and everything inside it.
-    fn drop_under(&mut self, refused: &[PathBuf]) {
-        if refused.is_empty() {
-            return;
-        }
-        let kept = |path: &Path| !refused.iter().any(|refused| path.starts_with(refused));
-        self.folders.retain(|folder| kept(folder));
-        self.files.retain(|(file, _)| kept(file));
-        self.nested.retain(|(folder, _)| kept(folder));
+    if converted {
+        tracing::info!(
+            folder = %folder.display(),
+            "converted a linked title folder into a folder of links"
+        );
     }
+    Ok(converted)
 }
 
+/// What stopped a plan.
 enum MirrorStop {
     NotPossible,
-    /// The link points somewhere else than when the scan read it.
-    Changed,
+    /// An entry inside the folder leads nowhere.
+    Dead(PathBuf),
+    /// What a link inside the folder leads to cannot be read.
+    Unreadable(PathBuf),
+    /// The folder nests deeper than a conversion reproduces.
+    TooDeep(PathBuf),
     Failed(DiskError),
 }
 
@@ -491,10 +638,22 @@ impl MirrorStop {
                 folder,
                 "the library's filesystem cannot hold links",
             ),
-            Self::Changed => refused(
+            Self::Dead(entry) => refused(
+                reasons::LINKED_FOLDER_TARGET_UNAVAILABLE,
+                folder,
+                format_args!("{} inside it leads nowhere", entry.display()),
+            ),
+            Self::Unreadable(entry) => unavailable(
+                folder,
+                format_args!("what {} inside it leads to cannot be read", entry.display()),
+            ),
+            Self::TooDeep(entry) => refused(
                 reasons::LINKED_FOLDER_CONVERSION_FAILED,
                 folder,
-                "the link changed while the scan read it",
+                format_args!(
+                    "{} lies more than {MAX_DEPTH} folders deep inside it",
+                    entry.display()
+                ),
             ),
             Self::Failed(error) if error.reason() == crate::disk::reason::DISK_PATH_MISSING => {
                 unavailable(folder, error.words())
@@ -508,296 +667,79 @@ impl MirrorStop {
     }
 }
 
-/// Plan the conversion of `link`, whose target reads `target` lexically and
-/// resolves to `resolved`. The files are linked under the target as the link
-/// spells it when that spelling resolves to the same folder, and under the
-/// resolved folder otherwise, so no link passes through another.
-fn plan_blocking(
-    disk: &Disk,
-    link: &Path,
-    target: &Path,
-    resolved: &Path,
-    carried: bool,
-) -> Result<Plan, MirrorStop> {
-    let source = if target == resolved
-        || disk
-            .canonicalize_blocking(target)
-            .is_ok_and(|canonical| canonical == resolved)
-    {
-        target
-    } else {
-        // A folder resolved earlier in the scan is used only while the link
-        // still resolves to it.
-        if carried
-            && !disk
-                .canonicalize_blocking(link)
-                .is_ok_and(|now| now == resolved)
-        {
-            return Err(MirrorStop::Changed);
-        }
-        resolved
-    };
-    let mut plan = Plan::default();
-    let mut mirrored = vec![resolved.to_path_buf()];
-    plan_into(disk, source, Path::new(""), 0, &mut mirrored, &mut plan)?;
-    Ok(plan)
-}
-
-/// Plan the folder `dir`, placed at `placed` in the staging folder.
-/// `mirrored` holds the resolved folders reproduced so far: a linked folder
-/// that resolves into one of them, or holds one, is left out, as it would
-/// repeat files or lead back up the tree.
-fn plan_into(
-    disk: &Disk,
-    dir: &Path,
-    placed: &Path,
-    depth: usize,
-    mirrored: &mut Vec<PathBuf>,
-    plan: &mut Plan,
-) -> Result<(), MirrorStop> {
-    let mut entries = Vec::new();
-    let mut failed = None;
-    disk.visit_blocking(dir, |entry| {
-        match entry {
-            Ok(visited) => {
-                let kind = visited.kind();
-                entries.push((visited.into_path(), kind));
-            }
-            Err(error) => failed = Some(error),
-        }
-        ControlFlow::Continue(())
-    })
-    .map_err(MirrorStop::Failed)?;
-    if let Some(error) = failed {
-        return Err(MirrorStop::Failed(error));
-    }
-    for (path, kind) in entries {
-        let Some(name) = path.file_name() else {
-            continue;
-        };
-        let at = placed.join(name);
-        let kind = kind.map_err(MirrorStop::Failed)?;
-        match kind {
-            EntryKind::Directory => {
-                if depth >= MAX_DEPTH {
-                    continue;
-                }
-                plan.folders.push(at.clone());
-                plan_into(disk, &path, &at, depth + 1, mirrored, plan)?;
-            }
-            EntryKind::File => plan.files.push((at, path)),
-            EntryKind::Symlink => match disk.follow_blocking(&path).kind() {
-                Some(EntryKind::Directory) => {
-                    if depth >= MAX_DEPTH {
-                        continue;
-                    }
-                    let resolved = disk
-                        .canonicalize_blocking(&path)
-                        .map_err(MirrorStop::Failed)?;
-                    if mirrored.iter().any(|done| overlaps(done, &resolved)) {
-                        continue;
-                    }
-                    mirrored.push(resolved.clone());
-                    plan.folders.push(at.clone());
-                    plan.nested.push((at.clone(), resolved.clone()));
-                    plan_into(disk, &resolved, &at, depth + 1, mirrored, plan)?;
-                }
-                Some(EntryKind::File) => plan.files.push((at, path)),
-                // A dead link inside the folder has no file to point at.
-                _ => {}
-            },
-            EntryKind::Other => {}
-        }
-    }
-    Ok(())
-}
-
-/// Leave out of `plan` each linked folder inside the linked folder that
-/// points at a library root, a recorded title's folder or a folder holding
-/// either, with everything below it.
-async fn drop_refused_nested(
-    app: &AppUseCase,
-    roots: &[PathBuf],
-    plan: &mut Plan,
-) -> AppResult<()> {
-    if plan.nested.is_empty() {
-        return Ok(());
-    }
-    let mut refused = Vec::new();
-    let mut remaining = Vec::new();
-    for (at, resolved) in &plan.nested {
-        if overlaps_a_root(resolved, roots) {
-            refused.push(at.clone());
-        } else {
-            remaining.push((at, resolved.as_path()));
-        }
-    }
-    let all = remaining
-        .iter()
-        .map(|(_, resolved)| *resolved)
-        .collect::<Vec<_>>();
-    // One read answers for all of them; only when it finds a title folder is
-    // each read again to learn which.
-    if overlaps_a_title_folder(app, &all).await? {
-        for (at, resolved) in remaining {
-            if overlaps_a_title_folder(app, &[resolved]).await? {
-                refused.push(at.clone());
-            }
-        }
-    }
-    for at in &refused {
-        tracing::warn!(
-            folder = %at.display(),
-            "left out a linked folder inside a linked title folder: it points into the library or a title's folder"
-        );
-    }
-    plan.drop_under(&refused);
-    Ok(())
-}
-
-/// Remove the link at `path`, whether it links a file or a folder, without
-/// following it. Windows removes a folder link or junction as a folder, and
-/// only while the path still reads as a link.
-fn remove_link_blocking(disk: &Disk, path: &Path) -> Result<Removal, DiskError> {
-    match disk.remove_blocking(path, Remove::File) {
-        Err(error) if cfg!(windows) && disk.uncached_blocking(path).is(EntryKind::Symlink) => disk
-            .remove_blocking(path, Remove::EmptyDir)
-            .map_err(|_| error),
-        other => other,
-    }
-}
-
-/// Move the folder `source` to `dest` by rename, never replacing anything at
-/// `dest`. Where the filesystem has no exclusive rename, as on many network
-/// shares, the disk service reserves `dest` with a file, which a folder cannot
-/// be renamed over; the name is then reserved with an empty folder, which a
-/// rename replaces whole.
-fn move_folder_exclusive_blocking(
+/// Plan the conversion of a linked folder from `source`, the folder it
+/// resolves to as `resolved`. Also returns the folders linked folders inside
+/// it resolve to. Every entry must be reproduced: one that leads nowhere,
+/// cannot be read or lies too deep stops the plan. Each listing and each
+/// read through a link is bounded by the disk service, so a target that
+/// stops answering stops the plan instead of holding it.
+///
+/// A linked folder that resolves into a folder already reproduced, or holds
+/// one, is left out, as it would repeat files or lead back up the tree.
+async fn plan(
     disk: &Disk,
     source: &Path,
-    dest: &Path,
-) -> Result<(), DiskError> {
-    let error = match disk.move_exclusive_blocking(source, dest) {
-        Ok(_) => return Ok(()),
-        Err(error) => error,
-    };
-    if !cfg!(unix)
-        || error.left().is_some()
-        || disk.uncached_blocking(dest).exists() != Some(false)
-        || !disk.uncached_blocking(source).is(EntryKind::Directory)
-        || disk.create_dir_blocking(dest, Parents::MustExist).is_err()
-    {
-        return Err(error);
-    }
-    match disk.move_replacing_blocking(source, dest) {
-        Ok(_) => Ok(()),
-        Err(_) => {
-            // Removed only while it is still the empty folder made above.
-            let _ = disk.remove_blocking(dest, Remove::EmptyDir);
-            Err(error)
-        }
-    }
-}
-
-/// Remove a staging folder Scryer filled, by its links and folders only. An
-/// entry of any other kind is kept, and so is every folder that holds one.
-/// `true` when nothing is left.
-fn clear_staging_blocking(disk: &Disk, dir: &Path) -> bool {
-    let mut entries = Vec::new();
-    let mut unreadable = false;
-    let visit = disk.visit_folder_unfollowed_blocking(dir, |entry| {
-        match entry {
-            Ok(visited) => {
-                let kind = visited.kind().ok();
-                entries.push((visited.into_path(), kind));
+    resolved: &Path,
+) -> Result<(LinkFolderPlan, Vec<PathBuf>), MirrorStop> {
+    let mut plan = LinkFolderPlan::default();
+    let mut mirrored = vec![resolved.to_path_buf()];
+    let mut pending = vec![(source.to_path_buf(), PathBuf::new(), 0usize)];
+    while let Some((dir, placed, depth)) = pending.pop() {
+        let entries = disk
+            .visit(dir, Vec::new(), |entries, entry| {
+                entries.push(entry.map(|visited| {
+                    let kind = visited.kind();
+                    (visited.into_path(), kind)
+                }));
+                ControlFlow::Continue(())
+            })
+            .await
+            .map_err(MirrorStop::Failed)?;
+        for entry in entries {
+            let (path, kind) = entry.map_err(MirrorStop::Failed)?;
+            let Some(name) = path.file_name() else {
+                continue;
+            };
+            let at = placed.join(name);
+            let kind = kind.map_err(MirrorStop::Failed)?;
+            let folder_at = |plan: &mut LinkFolderPlan| {
+                if depth >= MAX_DEPTH {
+                    return Err(MirrorStop::TooDeep(at.clone()));
+                }
+                plan.folders.push(at.clone());
+                Ok(())
+            };
+            match kind {
+                EntryKind::Directory => {
+                    folder_at(&mut plan)?;
+                    pending.push((path, at, depth + 1));
+                }
+                EntryKind::Symlink => {
+                    let reading = disk.follow(&path).await;
+                    if reading.is(EntryKind::Directory) {
+                        let resolved =
+                            disk.canonicalize(&path).await.map_err(MirrorStop::Failed)?;
+                        if mirrored.iter().any(|done| overlaps(done, &resolved)) {
+                            continue;
+                        }
+                        folder_at(&mut plan)?;
+                        mirrored.push(resolved.clone());
+                        pending.push((resolved, at, depth + 1));
+                    } else {
+                        match reading.exists() {
+                            Some(true) => plan.links.push((at, path)),
+                            Some(false) => return Err(MirrorStop::Dead(at)),
+                            None => return Err(MirrorStop::Unreadable(at)),
+                        }
+                    }
+                }
+                // A file, or anything else a link can point at, is linked.
+                EntryKind::File | EntryKind::Other => plan.links.push((at, path)),
             }
-            Err(_) => unreadable = true,
-        }
-        ControlFlow::Continue(())
-    });
-    match visit {
-        FolderVisit::Listed => {}
-        FolderVisit::NotFound => return true,
-        _ => return false,
-    }
-    let mut cleared = !unreadable;
-    for (path, kind) in entries {
-        cleared &= match kind {
-            Some(EntryKind::Symlink) => remove_link_blocking(disk, &path).is_ok(),
-            Some(EntryKind::Directory) => clear_staging_blocking(disk, &path),
-            _ => false,
-        };
-    }
-    cleared && disk.remove_blocking(dir, Remove::EmptyDir).is_ok()
-}
-
-/// Fill a staging folder by `plan` and swap it in for the folder link
-/// `folder`, which read `raw` when the conversion began.
-fn execute_blocking(folder: &Path, raw: &Path, plan: &Plan, names: &Names) -> AppResult<()> {
-    let disk = Disk::process();
-    let failed = |error: &dyn std::fmt::Display| {
-        refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
-            folder,
-            format_args!("the conversion failed and was undone: {error}"),
-        )
-    };
-    let Names { staging, aside } = names;
-    // An existing staging folder is left for the next scan to settle.
-    disk.create_dir_blocking(staging, Parents::MustExist)
-        .map_err(|error| failed(&error))?;
-    let undo = |error: AppError| {
-        clear_staging_blocking(&disk, staging);
-        Err(error)
-    };
-    for at in &plan.folders {
-        if let Err(error) = disk.create_dir_blocking(&staging.join(at), Parents::MustExist) {
-            return undo(failed(&error));
         }
     }
-    for (at, file) in &plan.files {
-        match disk.link_blocking(file, &staging.join(at), Link::Symbolic) {
-            Ok(LinkOutcome::Linked) => {}
-            Ok(LinkOutcome::NotPossible) => {
-                return undo(MirrorStop::NotPossible.into_error(folder));
-            }
-            Err(error) => return undo(failed(&error)),
-        }
-    }
-    // The folder is set aside only while it is still the link that was read.
-    let unchanged = disk.uncached_blocking(folder).is(EntryKind::Symlink)
-        && disk
-            .read_link_blocking(folder)
-            .is_ok_and(|now| now.as_path() == raw);
-    if !unchanged {
-        return undo(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
-            folder,
-            "the folder changed while it was converted",
-        ));
-    }
-    if let Err(error) = disk.move_exclusive_blocking(folder, aside) {
-        return undo(failed(&error));
-    }
-    if let Err(error) = move_folder_exclusive_blocking(&disk, staging, folder) {
-        if let Err(restore) = disk.move_exclusive_blocking(aside, folder) {
-            tracing::warn!(
-                folder = %folder.display(),
-                error = %restore,
-                "could not put a linked folder back; the next scan restores it"
-            );
-            return Err(failed(&error));
-        }
-        return undo(failed(&error));
-    }
-    if let Err(error) = remove_link_blocking(&disk, aside) {
-        tracing::warn!(
-            folder = %folder.display(),
-            error = %error,
-            "could not remove a converted folder link; the next scan removes it"
-        );
-    }
-    Ok(())
+    mirrored.remove(0);
+    Ok((plan, mirrored))
 }
 
 /// Finish or undo the conversions of `bases` in `parent` that were cut
@@ -821,66 +763,40 @@ pub(crate) async fn settle_interrupted(parent: &Path, bases: Vec<OsString>) -> V
 
 fn settle_blocking(disk: &Disk, parent: &Path, base: &OsStr) -> bool {
     let folder = parent.join(base);
-    let Some(_converting) = Converting::claim(&folder) else {
+    let Some(_converting) = Converting::claim(&converting_key(disk, &folder)) else {
         return false;
     };
-    let Some(Names { staging, aside }) = Names::of(&folder) else {
+    let Some(names) = names_of(&folder) else {
         return false;
     };
-    let kind = |path: &Path| {
-        let reading = disk.uncached_blocking(path);
-        (reading.exists(), reading.kind())
-    };
-    let (staging_exists, staging_kind) = kind(&staging);
-    let (aside_exists, aside_kind) = kind(&aside);
-    let (folder_exists, folder_kind) = kind(&folder);
-    let staging_is_dir = staging_kind == Some(EntryKind::Directory);
-    let settled = match (aside_exists, aside_kind) {
-        (Some(true), Some(EntryKind::Symlink)) => match (folder_exists, staging_exists) {
-            // Cut short between the two renames: finish.
-            (Some(false), Some(true)) if staging_is_dir => {
-                move_folder_exclusive_blocking(disk, &staging, &folder).is_ok()
-                    && remove_link_blocking(disk, &aside).is_ok()
-            }
-            // Cut short after the link was set aside: put it back.
-            (Some(false), Some(false)) => disk.move_exclusive_blocking(&aside, &folder).is_ok(),
-            // Cut short before the set-aside link was removed: finish.
-            (Some(true), Some(false)) if folder_kind == Some(EntryKind::Directory) => {
-                remove_link_blocking(disk, &aside).is_ok()
-            }
-            _ => false,
-        },
-        // Cut short while the folder was being filled: undo.
-        (Some(false), _) if staging_is_dir => clear_staging_blocking(disk, &staging),
-        _ => false,
-    };
-    if !settled {
-        tracing::warn!(
-            folder = %folder.display(),
-            "left an interrupted linked folder conversion as it is"
-        );
-    }
-    settled
+    disk.settle_link_swap_blocking(&folder, &names) != LinkSwapSettle::LeftAsIs
 }
 
+/// The targets the links among `linked` read now, as one text to keep with
+/// a refusal and compare later: each link's path and its own target. `None`
+/// when any of them cannot be read as a link.
+pub(crate) async fn link_targets(linked: &[LinkedFolder]) -> Option<String> {
+    if linked.is_empty() {
+        return None;
+    }
+    let disk = Disk::process();
+    let mut targets = Vec::with_capacity(linked.len());
+    for folder in linked {
+        let LinkRead::Link(raw) = disk.read_link_at(&folder.path).await else {
+            return None;
+        };
+        targets.push(format!(
+            "{}\u{0}{}",
+            path_to_stored_string(&folder.path),
+            path_to_stored_string(&raw)
+        ));
+    }
+    targets.sort();
+    Some(targets.join("\n"))
+}
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-
-    #[test]
-    fn lexical_target_resolves_relative_links_against_the_link_folder() {
-        assert_eq!(
-            lexical_target(
-                Path::new("/lib/Shows/Fixture Show"),
-                Path::new("../../store/Show")
-            ),
-            PathBuf::from("/store/Show")
-        );
-        assert_eq!(
-            lexical_target(Path::new("/lib/Fixture Show"), Path::new("/abs/./Show")),
-            PathBuf::from("/abs/Show")
-        );
-    }
 
     #[test]
     fn leftover_names_map_back_to_their_folder() {
@@ -917,8 +833,13 @@ mod tests {
     fn a_name_too_long_for_the_conversion_names_is_refused() {
         let fits = "a".repeat(MAX_NAME_BYTES - ASIDE_PREFIX.len().max(STAGING_PREFIX.len()));
         let too_long = format!("{fits}a");
-        assert!(Names::of(&Path::new("/lib").join(&fits)).is_some());
-        assert!(Names::of(&Path::new("/lib").join(&too_long)).is_none());
+        assert!(conversion_names(&Path::new("/lib").join(&fits)).is_ok());
+        assert_eq!(
+            conversion_names(&Path::new("/lib").join(&too_long))
+                .unwrap_err()
+                .validation_reason(),
+            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+        );
     }
 
     /// Every entry under `dir`, never followed: files with their bytes,
@@ -954,8 +875,8 @@ mod tests {
         std::fs::write(path, content).unwrap();
     }
 
-    /// A show kept outside the library: two seasons, a sidecar, a subfolder
-    /// reached through its own link and a dead link.
+    /// A show kept outside the library: a season, a sidecar and a subfolder
+    /// reached through its own link.
     fn outside_show(outside: &Path) -> PathBuf {
         let show = outside.join("store/Fixture Show");
         write(&show.join("tvshow.nfo"), "<tvshow/>");
@@ -969,21 +890,40 @@ mod tests {
         );
         write(&outside.join("extras/Fixture.Show.S00E01.mkv"), "special");
         std::os::unix::fs::symlink(outside.join("extras"), show.join("Specials")).unwrap();
-        std::os::unix::fs::symlink(outside.join("gone.mkv"), show.join("dead.mkv")).unwrap();
         show
     }
 
     fn convert(link: &Path) -> AppResult<()> {
-        let raw = std::fs::read_link(link).unwrap();
-        let target = lexical_target(link, &raw);
-        let resolved = std::fs::canonicalize(link).unwrap();
-        convert_with(link, &raw, &target, &resolved)
+        let LinkResolution::Resolved(resolved) = Disk::process().resolve_link_blocking(link) else {
+            panic!("not a link to a folder");
+        };
+        let source = if resolved.spelling_resolves_alike {
+            resolved.spelled.clone()
+        } else {
+            resolved.resolved.clone()
+        };
+        convert_with(link, &resolved.raw, &source, &resolved.resolved)
     }
 
-    fn convert_with(link: &Path, raw: &Path, target: &Path, resolved: &Path) -> AppResult<()> {
-        let plan = plan_blocking(&Disk::process(), link, target, resolved, false)
+    fn convert_with(link: &Path, raw: &Path, source: &Path, resolved: &Path) -> AppResult<()> {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (plan, _) = runtime
+            .block_on(plan(&Disk::process(), source, resolved))
             .map_err(|stop| stop.into_error(link))?;
-        execute_blocking(link, raw, &plan, &Names::of(link).unwrap())
+        drop(runtime);
+        swap(link, raw, plan).map(drop)
+    }
+
+    fn swap(link: &Path, raw: &Path, plan: LinkFolderPlan) -> AppResult<bool> {
+        let ready = Prepared {
+            folder: link.to_path_buf(),
+            raw: raw.to_path_buf(),
+            plan,
+            names: conversion_names(link).unwrap(),
+        };
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(super::convert(ready))
     }
 
     #[test]
@@ -1180,14 +1120,16 @@ mod tests {
         let link = library.join("Fixture Show");
         std::os::unix::fs::symlink(&show, &link).unwrap();
         let raw = std::fs::read_link(&link).unwrap();
-        let plan = plan_blocking(&Disk::process(), &link, &show, &show, false)
+        let (plan, _) = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(plan(&Disk::process(), &show, &show))
             .map_err(|stop| stop.into_error(&link))
             .unwrap();
         std::fs::remove_file(&link).unwrap();
         std::os::unix::fs::symlink(outside.join("other"), &link).unwrap();
         let before = tree(&outside);
 
-        let error = execute_blocking(&link, &raw, &plan, &Names::of(&link).unwrap()).unwrap_err();
+        let error = swap(&link, &raw, plan).unwrap_err();
 
         assert_eq!(
             error.validation_reason(),
@@ -1209,6 +1151,9 @@ mod tests {
         WhileFilling,
         AfterSettingTheLinkAside,
         BetweenTheRenames,
+        /// The rename fallback reserved the folder's name with an empty
+        /// folder and stopped before the filled folder replaced it.
+        InsideTheRenameFallback,
         BeforeRemovingTheLink,
     }
 
@@ -1218,6 +1163,7 @@ mod tests {
             CutShort::WhileFilling,
             CutShort::AfterSettingTheLinkAside,
             CutShort::BetweenTheRenames,
+            CutShort::InsideTheRenameFallback,
             CutShort::BeforeRemovingTheLink,
         ] {
             let library = tempfile::tempdir().unwrap();
@@ -1248,6 +1194,11 @@ mod tests {
                     fill(&staging);
                     std::fs::rename(&link, &aside).unwrap();
                 }
+                CutShort::InsideTheRenameFallback => {
+                    fill(&staging);
+                    std::fs::rename(&link, &aside).unwrap();
+                    std::fs::create_dir(&link).unwrap();
+                }
                 CutShort::BeforeRemovingTheLink => {
                     fill(&staging);
                     std::fs::rename(&link, &aside).unwrap();
@@ -1267,7 +1218,9 @@ mod tests {
                     assert!(kind.is_symlink(), "{cut:?}");
                     assert_eq!(std::fs::read_link(&link).unwrap(), show, "{cut:?}");
                 }
-                CutShort::BetweenTheRenames | CutShort::BeforeRemovingTheLink => {
+                CutShort::BetweenTheRenames
+                | CutShort::InsideTheRenameFallback
+                | CutShort::BeforeRemovingTheLink => {
                     assert!(kind.is_dir(), "{cut:?}");
                     assert_eq!(
                         std::fs::read_to_string(link.join("Season 01/Fixture.Show.S01E01.mkv"))
@@ -1324,5 +1277,100 @@ mod tests {
             std::fs::read_to_string(staging.join("Season 01/notes.txt")).unwrap(),
             "operator notes"
         );
+    }
+
+    /// A link inside the folder that leads nowhere refuses the whole
+    /// conversion: the folder link stays as it is and nothing is built.
+    #[test]
+    fn a_dead_entry_inside_the_target_refuses_the_conversion() {
+        let library = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let show = outside_show(outside.path());
+        std::os::unix::fs::symlink(outside.path().join("gone.mkv"), show.join("dead.mkv")).unwrap();
+        let link = library.path().join("Fixture Show");
+        std::os::unix::fs::symlink(&show, &link).unwrap();
+        let before = tree(outside.path());
+
+        let error = convert(&link).unwrap_err();
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::LINKED_FOLDER_TARGET_UNAVAILABLE)
+        );
+        assert_eq!(
+            tree(library.path()),
+            vec![(
+                PathBuf::from("Fixture Show"),
+                format!("link {}", show.display())
+            )]
+        );
+        assert_eq!(tree(outside.path()), before);
+    }
+
+    /// A folder nested deeper than a conversion reproduces refuses the
+    /// whole conversion rather than leaving its contents out.
+    #[test]
+    fn a_folder_nested_beyond_the_depth_cap_refuses_the_conversion() {
+        let library = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let show = outside.path().join("store/Fixture Show");
+        let mut deep = show.clone();
+        for level in 0..=MAX_DEPTH {
+            deep = deep.join(format!("d{level}"));
+        }
+        write(&deep.join("Fixture.Show.S01E01.mkv"), "episode one");
+        let link = library.path().join("Fixture Show");
+        std::os::unix::fs::symlink(&show, &link).unwrap();
+
+        let error = convert(&link).unwrap_err();
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+        );
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(
+            std::fs::symlink_metadata(library.path().join(".scryer-linked-staging-Fixture Show"))
+                .is_err()
+        );
+    }
+
+    /// A folder whose name is not valid Unicode is refused before anything
+    /// is built, since a conversion cut short could not be settled by name.
+    #[test]
+    fn a_folder_name_that_is_not_unicode_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let folder = Path::new("/lib").join(OsStr::from_bytes(b"Fixture \xff Show"));
+        assert_eq!(
+            conversion_names(&folder).unwrap_err().validation_reason(),
+            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+        );
+    }
+
+    /// Two spellings of one folder take the same conversion key, so a
+    /// conversion by one leaves the other's names alone.
+    #[test]
+    fn converting_is_keyed_by_the_folder_s_real_path() {
+        let library = tempfile::tempdir().unwrap();
+        let library = std::fs::canonicalize(library.path()).unwrap();
+        let via = library.with_file_name(format!(
+            "{}-via",
+            library.file_name().unwrap().to_string_lossy()
+        ));
+        std::os::unix::fs::symlink(&library, &via).unwrap();
+        let disk = Disk::process();
+        let real = converting_key(&disk, &library.join("Fixture Show"));
+        let spelled = converting_key(&disk, &via.join("Fixture Show"));
+        std::fs::remove_file(&via).unwrap();
+        assert_eq!(real, spelled);
+        let claim = Converting::claim(&real).unwrap();
+        assert!(Converting::claim(&spelled).is_none());
+        drop(claim);
+        assert!(Converting::claim(&spelled).is_some());
     }
 }
