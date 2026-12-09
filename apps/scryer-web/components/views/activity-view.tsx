@@ -65,7 +65,6 @@ import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
-import { seedingRemovalWarning } from "@/lib/utils/seeding-progress";
 import {
   activityStatusRank,
   type ActivityTab,
@@ -472,17 +471,13 @@ export function ActivityView({
     [requestMarkFailed, setRowBusy],
   );
 
-  // Blocklisting removes the torrent at once, so one that still owes seeding
-  // asks first; every other row acts as soon as the action is chosen.
-  const requestMarkFailedWithSeedingCheck = useCallback(
+  // Blocklisting deletes the download and its files at once, so it always
+  // asks first. The dialog adds the seeding warning when one applies.
+  const requestMarkFailedConfirm = useCallback(
     (queueItem: DownloadQueueItem, skipReacquire: boolean) => {
-      if (seedingRemovalWarning(queueItem)) {
-        setMarkFailedConfirm({ item: queueItem, skipReacquire });
-        return;
-      }
-      void runMarkFailed(queueItem, skipReacquire);
+      setMarkFailedConfirm({ item: queueItem, skipReacquire });
     },
-    [runMarkFailed],
+    [],
   );
 
   const handleMarkFailedConfirm = useCallback(async () => {
@@ -1214,9 +1209,9 @@ export function ActivityView({
         },
         onReleaseHeldSources: () => requestReleaseHeldSources(queueItem),
         onMarkFailedSearchAgain: () =>
-          requestMarkFailedWithSeedingCheck(queueItem, false),
+          requestMarkFailedConfirm(queueItem, false),
         onMarkFailedOnly: () =>
-          requestMarkFailedWithSeedingCheck(queueItem, true),
+          requestMarkFailedConfirm(queueItem, true),
         onRequestDelete: () => {
           setRowBusy(rowId, true);
           setDeleteConfirmItem(queueItem);
@@ -1232,7 +1227,7 @@ export function ActivityView({
       requestIgnore,
       requestSetImportDismissed,
       requestManualImport,
-      requestMarkFailedWithSeedingCheck,
+      requestMarkFailedConfirm,
       requestPause,
       requestReleaseHeldSources,
       requestResume,
