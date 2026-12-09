@@ -30,7 +30,7 @@ pub const PUT_BACK_RETRY_PAUSES: [Duration; 11] = [
     Duration::from_millis(3_700),
 ];
 
-/// How [`super::Disk::remove_source_beside_blocking`] ended. Every outcome but
+/// How [`super::Disk::remove_source_beside_checked_blocking`] ended. Every outcome but
 /// [`Self::Removed`] leaves the source's data in place; where, each says.
 #[derive(Debug)]
 pub enum AsideRemoval {
@@ -81,7 +81,7 @@ pub enum AsideRemoval {
     /// source's own name hold it: something else moved it. Nothing more was
     /// done; where the file is was not found.
     SetAsideMoved { at: PathBuf, error: DiskError },
-    /// Only from [`super::Disk::tell_apart_by_set_aside_blocking`]: the
+    /// Only from [`super::Disk::tell_apart_by_set_aside_checked_blocking`]: the
     /// destination checked out as a separate entry, and the source was put
     /// back. Nothing was removed.
     Apart,
@@ -269,20 +269,6 @@ impl super::Disk {
         self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove, held)
     }
 
-    /// [`Self::remove_source_beside_checked_blocking`] for a caller that holds
-    /// no verification depth. Where `kept`'s numbers do not say it is the
-    /// adopted file, nothing can settle step 4, so the source goes back as
-    /// [`AsideRemoval::CannotTell`].
-    pub fn remove_source_beside_blocking(
-        &self,
-        source: &Path,
-        source_mark: &Mark,
-        kept: &Path,
-        kept_mark: &Mark,
-    ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove, None)
-    }
-
     /// Whether `kept`, a destination that already holds the source's content
     /// and is about to be adopted, is a separate entry from `source`, told by
     /// steps 1 to 5 of [`Self::remove_source_beside_checked_blocking`], after
@@ -305,36 +291,6 @@ impl super::Disk {
     ) -> AsideRemoval {
         let held = Some(depth);
         self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, held)
-    }
-
-    /// [`Self::tell_apart_by_set_aside_checked_blocking`] for a caller that
-    /// holds no verification depth; see
-    /// [`Self::remove_source_beside_blocking`] for what that leaves unsettled.
-    pub fn tell_apart_by_set_aside_blocking(
-        &self,
-        source: &Path,
-        source_mark: &Mark,
-        kept: &Path,
-        kept_mark: &Mark,
-    ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, None)
-    }
-
-    /// Whether [`Self::tell_apart_by_set_aside_checked_blocking`] is needed
-    /// before `kept` is adopted as a separate file from `source`. Always: file
-    /// numbers that differ never show two entries apart, on one volume or on
-    /// two, since a mount can number one entry apart under two spellings or
-    /// show one file on two volumes. Only the set-aside test tells. Reads
-    /// nothing.
-    pub fn adoption_needs_set_aside(
-        &self,
-        source: &Path,
-        source_mark: &Mark,
-        kept: &Path,
-        kept_mark: &Mark,
-    ) -> bool {
-        let _ = (source, source_mark, kept, kept_mark);
-        true
     }
 
     fn beside_blocking(
@@ -361,19 +317,6 @@ impl super::Disk {
             };
         }
         stuck.left_aside(source)
-    }
-
-    /// [`Self::remove_source_beside_blocking`] from the async runtime, for a
-    /// caller that holds no verification depth.
-    pub async fn remove_source_beside(
-        &self,
-        source: &Path,
-        source_mark: &Mark,
-        kept: &Path,
-        kept_mark: &Mark,
-    ) -> AsideRemoval {
-        self.beside(source, source_mark, kept, kept_mark, None)
-            .await
     }
 
     /// [`Self::remove_source_beside_checked_blocking`] from the async runtime:

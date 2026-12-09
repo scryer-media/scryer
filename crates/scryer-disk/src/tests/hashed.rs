@@ -553,3 +553,45 @@ fn a_blocking_check_tells_apart_a_rewrite_that_keeps_the_length() {
         );
     }
 }
+
+/// A source held over one copy fits its earlier read by length and time; on
+/// a platform that stamps neither read with a time, by its length alone. A
+/// stored hash is never held that way: one read with no time does not fit.
+#[test]
+fn a_copied_source_with_no_time_on_either_read_fits_by_its_length() {
+    use crate::hashed::{still_fits, still_fits_while_copied};
+    let read = |len: u64, modified: Option<std::time::SystemTime>, inode: u64| {
+        Mark::of_stat(&RawStat {
+            len,
+            modified,
+            extra: Extra {
+                device: Some(1),
+                inode: Some(inode),
+                ..Default::default()
+            },
+            ..super::mark::numbered(Some(1), Some(inode))
+        })
+    };
+    let at_rest = Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(40));
+    assert!(still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, None, 4)
+    ));
+    assert!(!still_fits(&read(9, None, 3), &read(9, None, 4)));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(10, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, at_rest, 3)
+    ));
+    assert!(still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, at_rest, 8)
+    ));
+}

@@ -813,7 +813,7 @@ pub(crate) fn write_copy(
 /// time `seen` recorded. It only ever stops a copy; which file `now` is, it
 /// does not say, and file numbers take no part. No probe.
 fn fits_seen(seen: &Mark, now: &Mark) -> bool {
-    now.kind() == Some(super::EntryKind::File) && super::hashed::still_fits(seen, now)
+    now.kind() == Some(super::EntryKind::File) && super::hashed::still_fits_while_copied(seen, now)
 }
 
 /// Best effort: a filesystem that rejects a directory fsync is no reason to
@@ -1545,6 +1545,17 @@ impl Disk {
             Ok((size_bytes, blake3)) => {
                 judged(size_bytes == copied.size_bytes && blake3 == copied.blake3)
             }
+            Err(short) => short,
+        }
+    }
+
+    /// Whether `path` still holds the content `sample` was taken of: a live
+    /// sample of it, taken as every sample is, against that one. Nothing is
+    /// changed. Probes: one open of the file, its length read through the
+    /// handle and its two sampled windows.
+    pub fn check_sample_blocking(&self, path: &Path, sample: &ContentSample) -> Check {
+        match self.sample_guarded(path) {
+            Ok(now) => judged(now == *sample),
             Err(short) => short,
         }
     }

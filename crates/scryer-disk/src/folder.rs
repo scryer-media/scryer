@@ -16,7 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::reading::EntryKind;
-use super::{Check, ContentHashes, ContentSample, Depth, Disk, DiskError, DiskVerb, Mark};
+use super::{Disk, DiskError, DiskVerb, Mark};
 
 /// A folder as it was when a placement into it was approved. Opaque: the
 /// disk service reads it back, callers only keep and pass it.
@@ -104,37 +104,6 @@ impl Disk {
         Ok(match approved.read.numbers_moved(&now) {
             false => FolderStanding::Same,
             true => FolderStanding::Renumbered,
-        })
-    }
-
-    /// Whether `name`, read through its path, holds what a placement put
-    /// there, for a caller whose approved folder reads
-    /// [`FolderStanding::Renumbered`]. The name still carrying `placed`'s file
-    /// numbers, the mark of the file as it landed, says so. Where they do not
-    /// say (the mount may renumber the file as well, or number none) and the
-    /// placement was a copy, the name is held to `streamed`: the hashes and
-    /// the sample of the bytes the copy streamed, at the depth given. Nothing
-    /// is changed.
-    /// Probes: one read of the name; for a copy whose mark does not hold, one
-    /// open of the name, read whole at [`Depth::Full`] and sampled otherwise.
-    pub fn name_holds_placed_blocking(
-        &self,
-        name: &Path,
-        placed: Option<&Mark>,
-        streamed: Option<(&ContentHashes, &ContentSample, Depth)>,
-    ) -> bool {
-        let marked = placed.is_some_and(|placed| {
-            self.fingerprint_blocking(name)
-                .is_ok_and(|now| placed.still_marks(&now))
-        });
-        if marked {
-            return true;
-        }
-        streamed.is_some_and(|(copied, sample, depth)| {
-            matches!(
-                self.check_copy_source_blocking(name, copied, sample, depth),
-                Check::Same
-            )
         })
     }
 

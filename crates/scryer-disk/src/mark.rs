@@ -27,7 +27,7 @@ pub enum Sameness {
 }
 
 /// Whether two paths name one directory entry, as far as one cheap look
-/// tells. Only [`super::Disk::remove_source_beside_blocking`] settles it.
+/// tells. Only [`super::Disk::remove_source_beside_checked_blocking`] settles it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryAlias {
     /// The paths are one as written, or both read as one file that the read
@@ -98,6 +98,10 @@ pub enum Witness {
         hashes: ContentHashes,
         sample: ContentSample,
     },
+    /// The sample an earlier read took of the marked file's content, with
+    /// no hashes of the whole: a live sample of the name is held to it at
+    /// every depth, since the witness holds no more than that sample.
+    Sampled(ContentSample),
 }
 
 /// Whether a name still holds a marked file.
@@ -171,6 +175,7 @@ impl super::Disk {
             Witness::Streamed { hashes, sample } => {
                 self.check_copy_source_blocking(name, hashes, sample, depth)
             }
+            Witness::Sampled(sample) => self.check_sample_blocking(name, sample),
         };
         match check {
             Check::Same => Holding::Verified,

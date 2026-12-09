@@ -24,14 +24,13 @@ const EXEMPT_DIRS: [&str; 5] = ["tests", "lib_tests", "benches", "examples", "ta
 /// marker on a test-gated item, or one whose own attribute allows the direct
 /// calls for tests only, is not counted. Lower it when one is removed; it
 /// never goes up.
-const MARKERS: usize = 76;
+const MARKERS: usize = 72;
 /// Files holding direct filesystem lines that carry no marker yet, with how
 /// many. An entry may shrink or go; none is added and none grows.
-const UNMARKED: [(&str, usize); 10] = [
+const UNMARKED: [(&str, usize); 9] = [
     ("scryer-application/src/file_source_signature.rs", 2),
     ("scryer-application/src/folder_ownership/scan_cache.rs", 1),
     ("scryer-application/src/import/archive_extractor.rs", 1),
-    ("scryer-application/src/import/workflow/results.rs", 1),
     ("scryer-application/src/library/discovery.rs", 1),
     (
         "scryer-application/src/library/leftover_title_folders.rs",
@@ -731,14 +730,14 @@ const COMPARED_BY_HAND: [(&str, usize); 8] = [
     ("scryer-application/src/location/backfill.rs", 2),
     ("scryer-application/src/location/conflicts.rs", 35),
     ("scryer-application/src/location/execution.rs", 6),
-    ("scryer-application/src/location/resolution.rs", 12),
+    ("scryer-application/src/location/resolution.rs", 10),
     (
         "scryer-application/src/location/title_folder_recovery.rs",
         1,
     ),
     (
         "scryer-infrastructure-workflow/src/workflow/file_importer.rs",
-        5,
+        1,
     ),
 ];
 

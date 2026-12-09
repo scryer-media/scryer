@@ -93,7 +93,7 @@ pub use copy::{
 };
 pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{
-    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
+    CheckSide, Fit, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
     StoredHash,
 };
 pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};

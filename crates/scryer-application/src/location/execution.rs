@@ -1762,9 +1762,8 @@ async fn entries_apart(
     let (from, to) = (source.to_path_buf(), destination.to_path_buf());
     let (from_read, to_read) = (source_read.clone(), destination_read.clone());
     let answer = tokio::task::spawn_blocking(move || {
-        Disk::process().tell_apart_by_set_aside_checked_blocking(
-            &from, &from_read, &to, &to_read, depth,
-        )
+        Disk::process()
+            .tell_apart_by_set_aside_checked_blocking(&from, &from_read, &to, &to_read, depth)
     })
     .await
     .map_err(|error| AppError::Repository(format!("telling two entries apart failed: {error}")))?;

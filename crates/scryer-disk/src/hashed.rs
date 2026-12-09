@@ -212,6 +212,80 @@ pub(crate) fn still_fits(recorded: &Mark, now: &Mark) -> bool {
         && recorded.modified() == now.modified()
 }
 
+/// [`still_fits`] for a source held over one copy of it, where no stored
+/// hash is at stake: on a platform that stamps neither read with a time, a
+/// regular file of one length still fits. No probe.
+pub(crate) fn still_fits_while_copied(recorded: &Mark, now: &Mark) -> bool {
+    still_fits(recorded, now)
+        || (recorded.kind() == Some(EntryKind::File)
+            && now.kind() == Some(EntryKind::File)
+            && recorded.len().is_some()
+            && recorded.len() == now.len()
+            && recorded.modified().is_none()
+            && now.modified().is_none())
+}
+
+/// Whether a file still fits the record [`Disk::record_of`] wrote of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fit {
+    /// A regular file of the recorded length and modification time.
+    Fits,
+    /// Something else: another length or time, not a regular file, or a
+    /// record this build cannot read.
+    Moved,
+    /// Nothing is at the name.
+    Gone,
+    /// The name did not read. The words say why.
+    Unread(String),
+}
+
+impl Disk {
+    /// An opaque record of the regular file `metadata` was read of, links not
+    /// followed, for a caller with no second file to hold it to later: see
+    /// [`Self::still_fits_record_blocking`]. None for anything else. No
+    /// probe.
+    pub fn record_of(&self, metadata: &std::fs::Metadata) -> Option<String> {
+        self.record_of_read(&Mark::of(metadata))
+    }
+
+    /// [`Self::record_of`] from a read this service made, links not
+    /// followed. No probe.
+    pub fn record_of_read(&self, read: &Mark) -> Option<String> {
+        (read.kind() == Some(EntryKind::File)).then(|| read.to_stored())
+    }
+
+    /// Whether `path` still holds the file `record`, from
+    /// [`Self::record_of`], was taken of, by [`still_fits`]: one length and
+    /// one modification time. File numbers take no part, so a file the
+    /// volume numbers anew still fits, and a file rewritten in place does
+    /// not. Probes: one read of `path`, links not followed.
+    pub fn still_fits_record_blocking(&self, path: &Path, record: &str) -> Fit {
+        let now = match self.fingerprint_blocking(path) {
+            Ok(now) => now,
+            Err(reading) if reading.exists() == Some(false) => return Fit::Gone,
+            Err(reading) => return Fit::Unread(reading.describe_absence().to_string()),
+        };
+        match Mark::from_stored(record) {
+            Some(recorded) if still_fits(&recorded, &now) => Fit::Fits,
+            _ => Fit::Moved,
+        }
+    }
+
+    /// Whether `now`, a read this service made of a name, still fits
+    /// `record`, by [`still_fits`]. No probe.
+    pub fn read_fits_record(&self, now: &Mark, record: &str) -> bool {
+        Mark::from_stored(record).is_some_and(|recorded| still_fits(&recorded, now))
+    }
+
+    /// [`Self::still_fits_record_blocking`] on a blocking thread.
+    pub async fn still_fits_record(&self, path: impl Into<PathBuf>, record: &str) -> Fit {
+        let (disk, path, record) = (self.clone(), path.into(), record.to_owned());
+        tokio::task::spawn_blocking(move || disk.still_fits_record_blocking(&path, &record))
+            .await
+            .unwrap_or_else(|error| Fit::Unread(error.to_string()))
+    }
+}
+
 // ── The cache ────────────────────────────────────────────────────────────────
 
 /// Paths kept at most. Past that, the oldest are dropped down to three

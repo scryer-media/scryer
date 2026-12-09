@@ -95,8 +95,13 @@ fn a_destination_that_reads_missing_once_the_source_is_aside_puts_it_back() {
     ];
     for (dest, kept) in dests {
         let (disk, backend) = scripted();
-        let answer =
-            disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(dest),
+            &mark(kept),
+            Depth::Quick,
+        );
         assert_matches!(answer, AsideRemoval::SameEntry, "{dest}: {answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(backend.paths_of("lstat"), [p(dest)]);
@@ -127,8 +132,13 @@ fn a_destination_still_read_as_adopted_and_listed_lets_the_set_aside_go() {
         let (disk, backend) = scripted();
         backend.stat_is(&dest, Ok(kept));
         backend.lists(folder, &[(name, None)]);
-        let answer =
-            disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(&dest), &mark(kept));
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(&dest),
+            &mark(kept),
+            Depth::Quick,
+        );
         assert_matches!(answer, AsideRemoval::Removed, "{dest}: {answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE)]);
         assert_eq!(backend.paths_of("lstat"), [p(&dest)]);
@@ -141,8 +151,13 @@ fn a_destination_still_read_as_adopted_and_listed_lets_the_set_aside_go() {
         let (disk, backend) = scripted();
         backend.stat_is(&dest, Ok(kept));
         backend.lists(folder, &[("other.mkv", None)]);
-        let answer =
-            disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(&dest), &mark(kept));
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(&dest),
+            &mark(kept),
+            Depth::Quick,
+        );
         assert_matches!(answer, AsideRemoval::CannotTell, "{dest}: {answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(backend.calls_of("remove_file"), 0);
@@ -166,8 +181,13 @@ fn a_destination_with_the_sources_number_and_no_other_name_keeps_the_source() {
     for (kept, one_volume) in kepts {
         let (disk, backend) = scripted();
         backend.stat_is(dest, Ok(kept));
-        let answer =
-            disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(dest),
+            &mark(kept),
+            Depth::Quick,
+        );
         if one_volume {
             assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
         } else {
@@ -187,8 +207,13 @@ fn a_destination_with_the_sources_number_and_no_other_name_keeps_the_source() {
         "/srv/fixture-media/mount-b/downloads",
         &[("sample.mkv", None)],
     );
-    let answer =
-        disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
+    let answer = disk.remove_source_beside_checked_blocking(
+        &p(SOURCE),
+        &source_mark(),
+        &p(dest),
+        &mark(kept),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(backend.paths_of("remove_file"), [aside()]);
 }
@@ -197,8 +222,8 @@ fn a_destination_with_the_sources_number_and_no_other_name_keeps_the_source() {
 /// say by number that it is still the file it was adopted as, so it is held
 /// to the set-aside source's content at the operator's depth and listed in
 /// its folder: alike and listed, the set-aside name goes; alike and not
-/// listed, the source goes back. Without a depth nothing settles it, and the
-/// source goes back unread.
+/// listed, the source goes back. Content that does not read settles nothing,
+/// and the source goes back without a listing.
 #[test]
 fn an_unnumbered_destination_is_held_to_the_set_aside_content_and_listed() {
     let folder = "/srv/fixture-media/share";
@@ -248,10 +273,15 @@ fn an_unnumbered_destination_is_held_to_the_set_aside_content_and_listed() {
         let (disk, backend) = scripted();
         backend.stat_is(dest, Ok(kept));
         backend.lists(folder, &[("sample.mkv", None)]);
-        let answer =
-            disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(dest),
+            &mark(kept),
+            Depth::Quick,
+        );
         assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
-        assert_eq!(backend.calls_of("open") + backend.calls_of("list"), 0);
+        assert_eq!(backend.calls_of("list"), 0);
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(backend.calls_of("remove_file"), 0);
     }
@@ -363,6 +393,27 @@ fn one_file_numbered_apart_under_two_spellings_keeps_the_only_copy() {
     assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(backend.calls_of("remove_file"), 0);
+
+    // The destination's spelling was adopted under its own number with the
+    // source's content, and goes missing once the source is set aside: it
+    // was the source's own entry. The source, the only copy, goes back and
+    // nothing is removed, at either depth, with no listing.
+    for depth in [Depth::Quick, Depth::Full] {
+        let (disk, backend) = scripted();
+        held_alike(&backend, dest, None);
+        let answer = disk.remove_source_beside_checked_blocking(
+            &p(SOURCE),
+            &source_mark(),
+            &p(dest),
+            &mark(pooled),
+            depth,
+        );
+        assert_matches!(answer, AsideRemoval::SameEntry, "{depth:?}: {answer:?}");
+        assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
+        assert_eq!(backend.calls_of("remove_file"), 0, "{depth:?}");
+        assert_eq!(backend.calls_of("list"), 0, "{depth:?}");
+        assert_eq!(backend.paths_of("lstat"), [p(dest)], "{depth:?}");
+    }
 }
 
 /// Telling an adopted destination apart from the source runs the set-aside
@@ -373,11 +424,12 @@ fn one_file_numbered_apart_under_two_spellings_keeps_the_only_copy() {
 fn telling_a_destination_apart_puts_the_source_back_and_removes_nothing() {
     let dest = "/srv/fixture-media/mount-b/library/sample.mkv";
     let (disk, backend) = scripted();
-    let answer = disk.tell_apart_by_set_aside_blocking(
+    let answer = disk.tell_apart_by_set_aside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(on_volume(2, 7, Some(1))),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
@@ -394,8 +446,13 @@ fn telling_a_destination_apart_puts_the_source_back_and_removes_nothing() {
         "/srv/fixture-media/mount-b/library",
         &[("sample.mkv", None)],
     );
-    let answer =
-        disk.tell_apart_by_set_aside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
+    let answer = disk.tell_apart_by_set_aside_checked_blocking(
+        &p(SOURCE),
+        &source_mark(),
+        &p(dest),
+        &mark(kept),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::Apart, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(
@@ -403,33 +460,6 @@ fn telling_a_destination_apart_puts_the_source_back_and_removes_nothing() {
         [p("/srv/fixture-media/mount-b/library")]
     );
     assert_eq!(backend.calls_of("remove_file"), 0);
-}
-
-/// Adoption always needs the set-aside test: file numbers that differ never
-/// show two entries apart, on one volume or two. Reads nothing.
-#[test]
-fn adoption_always_needs_the_set_aside_test() {
-    let dest = p("/srv/fixture-media/library/sample.mkv");
-    let symlink = RawStat {
-        kind: EntryKind::Symlink,
-        ..named(9, 1)
-    };
-    let cases = [
-        (named(8, 1), true),
-        (on_volume(2, 8, Some(1)), true),
-        (numbered(Some(1), None), true),
-        (numbered(None, None), true),
-        (symlink, true),
-    ];
-    for (kept, needed) in cases {
-        let (disk, backend) = scripted();
-        assert_eq!(
-            disk.adoption_needs_set_aside(&p(SOURCE), &source_mark(), &dest, &mark(kept)),
-            needed,
-            "{kept:?}"
-        );
-        assert_eq!(backend.calls_of("lstat") + backend.calls_of("list"), 0);
-    }
 }
 
 /// A link at the destination that reached the source dangles once the source
@@ -442,8 +472,13 @@ fn a_destination_link_to_the_source_puts_the_source_back() {
 
     let (disk, backend) = scripted();
     backend.stats_in_turn(&dest, &[Ok(link(9)), Err(io::ErrorKind::NotFound)]);
-    let answer =
-        disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &dest, &mark(link(9)));
+    let answer = disk.remove_source_beside_checked_blocking(
+        &p(SOURCE),
+        &source_mark(),
+        &dest,
+        &mark(link(9)),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&dest));
     assert_eq!(backend.paths_of("stat"), std::slice::from_ref(&dest));
@@ -453,8 +488,13 @@ fn a_destination_link_to_the_source_puts_the_source_back() {
     let (disk, backend) = scripted();
     backend.stats_in_turn(&dest, &[Ok(link(9)), Ok(named(8, 1))]);
     backend.lists("/srv/fixture-media/library", &[("link.mkv", None)]);
-    let answer =
-        disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &dest, &mark(link(9)));
+    let answer = disk.remove_source_beside_checked_blocking(
+        &p(SOURCE),
+        &source_mark(),
+        &dest,
+        &mark(link(9)),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(backend.paths_of("remove_file"), [aside()]);
 }
@@ -505,11 +545,12 @@ fn a_renumbered_destination_is_held_to_the_set_aside_content() {
     let (disk, backend) = scripted();
     backend.stat_is(dest, Ok(named(9, 1)));
     backend.lists(folder, &[("sample.mkv", None)]);
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
@@ -517,11 +558,12 @@ fn a_renumbered_destination_is_held_to_the_set_aside_content() {
 
     let (disk, backend) = scripted();
     backend.stat_is(dest, Err(io::ErrorKind::TimedOut));
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::DestinationUnread(_), "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
@@ -537,11 +579,12 @@ fn a_refused_set_aside_leaves_the_source_alone_and_names_a_taken_name() {
     let dest = "/srv/fixture-media/library/sample.mkv";
     let (disk, backend) = scripted();
     backend.fails("rename_no_replace", SOURCE, io::ErrorKind::AlreadyExists);
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     match answer {
         AsideRemoval::AsideNameTaken { at, error } => {
@@ -557,11 +600,12 @@ fn a_refused_set_aside_leaves_the_source_alone_and_names_a_taken_name() {
 
     let (disk, backend) = scripted();
     backend.fails("rename_no_replace", SOURCE, io::ErrorKind::PermissionDenied);
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(
@@ -600,11 +644,12 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
         if let Some(stat) = at_aside {
             backend.stat_is(aside.to_str().unwrap(), Ok(stat));
         }
-        let answer = disk.remove_source_beside_blocking(
+        let answer = disk.remove_source_beside_checked_blocking(
             &p(SOURCE),
             &source_mark(),
             &p(dest),
             &mark(named(8, 1)),
+            Depth::Quick,
         );
         assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
         assert_eq!(backend.paths_of("rename_claimed"), [p(SOURCE)]);
@@ -613,11 +658,12 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
 
     let (disk, backend) = claimed();
     backend.stat_is(aside.to_str().unwrap(), Ok(named(7, 1)));
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(
@@ -636,11 +682,12 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
         let (disk, backend) = claimed();
         backend.stat_is(aside.to_str().unwrap(), Ok(named(41, 1)));
         backend.stat_is(SOURCE, source_read);
-        let answer = disk.remove_source_beside_blocking(
+        let answer = disk.remove_source_beside_checked_blocking(
             &p(SOURCE),
             &source_mark(),
             &p(dest),
             &mark(named(8, 1)),
+            Depth::Quick,
         );
         assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
         assert_eq!(backend.paths_of("lstat"), [aside.clone(), p(SOURCE)]);
@@ -655,11 +702,12 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
     let (disk, backend) = claimed();
     backend.stat_is(aside.to_str().unwrap(), Ok(reservation));
     backend.stat_is(SOURCE, Err(io::ErrorKind::NotFound));
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
@@ -684,11 +732,12 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
         aside.to_str().unwrap(),
         io::ErrorKind::PermissionDenied,
     );
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     match answer {
         AsideRemoval::PutBackFailed { at, .. } => assert_eq!(at, aside),
@@ -705,11 +754,12 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
         aside.to_str().unwrap(),
         io::ErrorKind::PermissionDenied,
     );
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::NotRemoved(_), "{answer:?}");
     assert_eq!(
@@ -731,11 +781,12 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
         aside.to_str().unwrap(),
         io::ErrorKind::PermissionDenied,
     );
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     match answer {
         AsideRemoval::PutBackFailed { at, .. } => assert_eq!(at, aside),
@@ -754,11 +805,12 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
             aside.to_str().unwrap(),
             io::ErrorKind::TimedOut,
         );
-        let answer = disk.remove_source_beside_blocking(
+        let answer = disk.remove_source_beside_checked_blocking(
             &p(SOURCE),
             &source_mark(),
             &p(dest),
             &mark(named(8, 1)),
+            Depth::Quick,
         );
         match put_back_by_another {
             true => assert_matches!(answer, AsideRemoval::RemovalUnconfirmed(_), "{answer:?}"),
@@ -899,11 +951,12 @@ fn an_empty_file_at_the_set_aside_name_is_cleared_and_a_nonempty_one_kept() {
     backend.lists("/srv/fixture-media/library", &[("sample.mkv", None)]);
     backend.stats_in_turn(&aside, &[Ok(empty)]);
     backend.fails_times("rename_no_replace", SOURCE, io::ErrorKind::AlreadyExists, 1);
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(
@@ -919,11 +972,12 @@ fn an_empty_file_at_the_set_aside_name_is_cleared_and_a_nonempty_one_kept() {
     backend.stat_is(dest, Ok(named(8, 1)));
     backend.stat_is(aside.to_str().unwrap(), Ok(named(9, 1)));
     backend.fails("rename_no_replace", SOURCE, io::ErrorKind::AlreadyExists);
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(dest),
         &mark(named(8, 1)),
+        Depth::Quick,
     );
     match answer {
         AsideRemoval::AsideNameTaken { at, .. } => assert_eq!(at, aside),
@@ -962,11 +1016,12 @@ async fn a_put_back_that_succeeds_on_an_early_retry_answers_what_was_found() {
     backend.stat_is(aside().to_str().unwrap(), Ok(named(7, 1)));
     let started = tokio::time::Instant::now();
     let answer = disk
-        .remove_source_beside(
+        .remove_source_beside_checked(
             &p(SOURCE),
             &source_mark(),
             &p(SAME_ENTRY),
             &mark(named(7, 1)),
+            Depth::Quick,
         )
         .await;
     assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
@@ -992,11 +1047,12 @@ async fn a_put_back_that_keeps_failing_leaves_the_file_at_its_set_aside_name() {
     backend.stat_is(aside().to_str().unwrap(), Ok(named(7, 1)));
     let started = tokio::time::Instant::now();
     let answer = disk
-        .remove_source_beside(
+        .remove_source_beside_checked(
             &p(SOURCE),
             &source_mark(),
             &p(SAME_ENTRY),
             &mark(named(7, 1)),
+            Depth::Quick,
         )
         .await;
     match answer {
@@ -1021,11 +1077,12 @@ async fn a_put_back_that_keeps_failing_leaves_the_file_at_its_set_aside_name() {
         aside().to_str().unwrap(),
         io::ErrorKind::PermissionDenied,
     );
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &p(SOURCE),
         &source_mark(),
         &p(SAME_ENTRY),
         &mark(named(7, 1)),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::PutBackFailed { .. }, "{answer:?}");
     assert_eq!(clock.now(), at(30));
@@ -1046,11 +1103,12 @@ async fn a_put_back_stops_once_the_set_aside_name_no_longer_holds_the_file() {
             backend.stat_is(SOURCE, Ok(named(7, 1)));
         }
         let answer = disk
-            .remove_source_beside(
+            .remove_source_beside_checked(
                 &p(SOURCE),
                 &source_mark(),
                 &p(SAME_ENTRY),
                 &mark(named(7, 1)),
+                Depth::Quick,
             )
             .await;
         match at_source {
@@ -1080,11 +1138,12 @@ async fn a_put_back_retries_a_set_aside_file_its_volume_renumbered() {
         let (disk, backend) = put_back_failing(put_back_on_retry.then_some(1));
         backend.stat_is(aside().to_str().unwrap(), Ok(renumbered));
         let answer = disk
-            .remove_source_beside(
+            .remove_source_beside_checked(
                 &p(SOURCE),
                 &source_mark(),
                 &p(SAME_ENTRY),
                 &mark(named(7, 1)),
+                Depth::Quick,
             )
             .await;
         match put_back_on_retry {
@@ -1119,11 +1178,12 @@ async fn a_put_back_retries_a_set_aside_file_its_volume_renumbered() {
         }),
     );
     let answer = disk
-        .remove_source_beside(
+        .remove_source_beside_checked(
             &p(SOURCE),
             &source_mark(),
             &p(SAME_ENTRY),
             &mark(named(7, 1)),
+            Depth::Quick,
         )
         .await;
     match answer {
@@ -1144,11 +1204,12 @@ async fn a_put_back_retries_a_set_aside_file_its_volume_renumbered() {
         ],
     );
     let answer = disk
-        .remove_source_beside(
+        .remove_source_beside_checked(
             &p(SOURCE),
             &source_mark(),
             &p(SAME_ENTRY),
             &mark(named(7, 1)),
+            Depth::Quick,
         )
         .await;
     assert_matches!(answer, AsideRemoval::SetAsideMoved { .. }, "{answer:?}");
@@ -1176,11 +1237,12 @@ fn on_real_files_a_linked_folder_alias_keeps_the_source() {
     let source_read = read(&source);
 
     let through_alias = alias.join("sample.mkv");
-    let answer = disk.remove_source_beside_blocking(
+    let answer = disk.remove_source_beside_checked_blocking(
         &source,
         &source_read,
         &through_alias,
         &read(&through_alias),
+        Depth::Quick,
     );
     assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(std::fs::read(&source).unwrap(), b"payload");
@@ -1188,13 +1250,25 @@ fn on_real_files_a_linked_folder_alias_keeps_the_source() {
 
     let link = library.join("link.mkv");
     std::os::unix::fs::symlink(&source, &link).unwrap();
-    let answer = disk.remove_source_beside_blocking(&source, &source_read, &link, &read(&link));
+    let answer = disk.remove_source_beside_checked_blocking(
+        &source,
+        &source_read,
+        &link,
+        &read(&link),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(std::fs::read(&source).unwrap(), b"payload");
 
     let second = library.join("second.mkv");
     std::fs::hard_link(&source, &second).unwrap();
-    let answer = disk.remove_source_beside_blocking(&source, &source_read, &second, &read(&second));
+    let answer = disk.remove_source_beside_checked_blocking(
+        &source,
+        &source_read,
+        &second,
+        &read(&second),
+        Depth::Quick,
+    );
     assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert!(!source.exists());
     assert!(!aside_path_for(&source).exists());

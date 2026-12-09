@@ -77,16 +77,14 @@ impl<'a> StoredVersion<'a> {
 
     /// Whether both versions are names of one hardlinked file, for grouping
     /// the names a link count counts: [`Sameness::Same`] as
-    /// [`Self::same_file`] says, [`Sameness::Different`] where both carry a
-    /// nonzero device and file number and those differ, so the name is not
-    /// counted among the file's links, and [`Sameness::CannotTell`] where
-    /// either has none. A link count is itself a number of the file, read in
-    /// the same pass. `Different` here never says that a file changed or was
-    /// replaced, and never selects a file for removal.
+    /// [`Self::same_file`] says, and [`Sameness::CannotTell`] otherwise.
+    /// Numbers can only say "same": numbers that differ, or that are missing,
+    /// say nothing, and only the content settles whether two names hold one
+    /// file's data. A link count is itself a number of the file, read in the
+    /// same pass. No answer here selects a file for removal.
     pub fn link_group(self, other: Self) -> Sameness {
         match self.same_file(other) {
             Sameness::Same => Sameness::Same,
-            _ if self.numbered() && other.numbered() => Sameness::Different,
             _ => Sameness::CannotTell,
         }
     }
