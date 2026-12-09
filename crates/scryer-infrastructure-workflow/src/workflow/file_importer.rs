@@ -1868,10 +1868,27 @@ fn prepare_destination_reading<M>(
     Ok((source_fingerprint, source_mark, size, destination_guard))
 }
 
+/// What the destination folder's own numbers say after it was approved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ParentIdentity {
+    /// The folder reports the device and file numbers it was approved with.
+    Same,
+    /// The folder's path still resolves to the approved place, but it
+    /// reports other numbers. A union or FUSE mount (an Unraid user share,
+    /// mergerfs, sshfs) renumbers a folder while an import copies into it,
+    /// so the numbers alone do not say the folder was replaced. Before a
+    /// placement the path is what the import was asked to write to; after
+    /// one, the placed file is proven through the path instead.
+    Renumbered,
+}
+
+/// Holds the destination folder to what was approved: its path must still
+/// resolve to the same place. Whether its own numbers moved is handed back
+/// for the caller that has placed something to prove it through the path.
 fn validate_import_destination_parent(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
-) -> AppResult<()> {
+) -> AppResult<ParentIdentity> {
     if returned_dest != guard.requested_path {
         return Err(AppError::Repository(format!(
             "import destination changed during placement: expected {} got {}",
@@ -1901,13 +1918,52 @@ fn validate_import_destination_parent(
     }
     let current_parent_fingerprint = directory_fingerprint_from_path(&guard.parent_path)?;
     if current_parent_fingerprint != guard.approved_parent_fingerprint {
-        return Err(AppError::Repository(format!(
-            "import destination parent changed during placement: {}",
-            guard.parent_path.display()
-        )));
+        return Ok(ParentIdentity::Renumbered);
     }
 
-    Ok(())
+    Ok(ParentIdentity::Same)
+}
+
+fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
+    AppError::Repository(format!(
+        "import destination parent changed during placement: {}",
+        guard.parent_path.display()
+    ))
+}
+
+/// Whether the destination name, read through its path, holds what the
+/// import placed there, for a folder whose numbers moved under the import.
+/// The name still carrying the placed file's mark says so. A copy whose mark
+/// does not read back (the mount may renumber the file as well) is held to
+/// the bytes the copy streamed, at the operator's depth. Probes, on this
+/// path only: one read of the name; for a copy whose mark does not hold, one
+/// open of the destination, read whole at full depth and sampled otherwise.
+fn destination_holds_what_landed(dest: &Path, landed: Landed<'_>) -> bool {
+    let marked = landed.mark().is_some_and(|placed| {
+        Disk::process()
+            .fingerprint_blocking(dest)
+            .is_ok_and(|now| placed.still_marks(&now))
+    });
+    if marked {
+        return true;
+    }
+    let Landed::Copy {
+        depth,
+        copied,
+        streamed,
+        ..
+    } = landed
+    else {
+        return false;
+    };
+    let depth = match depth {
+        VerificationDepth::Quick => disk::Depth::Quick,
+        VerificationDepth::Full => disk::Depth::Full,
+    };
+    matches!(
+        Disk::process().check_copy_source_blocking(dest, copied, streamed, depth),
+        disk::Check::Same
+    )
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -2019,7 +2075,9 @@ fn validate_import_destination_guard(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? == ParentIdentity::Renumbered {
+        return Err(destination_parent_changed(guard));
+    }
     validate_import_destination_file(guard)
 }
 
@@ -2029,7 +2087,19 @@ fn validate_import_destination_guard_after_placement(
     returned_dest: &Path,
     landed: Landed<'_>,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? == ParentIdentity::Renumbered {
+        // Nothing is taken back here: when the name does not hold what was
+        // placed, the placed file is wherever the folder went, and what the
+        // name holds now is not this import's.
+        if !destination_holds_what_landed(returned_dest, landed) {
+            return Err(destination_parent_changed(guard));
+        }
+        tracing::info!(
+            parent = %guard.parent_path.display(),
+            dest = %returned_dest.display(),
+            "the destination folder reports other device or file numbers than before the import; the placed file was proven through its path"
+        );
+    }
     validate_import_destination_file(guard)
         .map_err(|error| took_back(error, source, returned_dest, landed))
 }
@@ -3379,8 +3449,10 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
     }
 
+    // A renumbered folder is settled by the content proof that follows,
+    // which reads the destination through its path.
     let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
-        .and_then(|()| {
+        .and_then(|_| {
             let fingerprint = fingerprint_import_source(&prepared.dest)?;
             if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
                 return Err(AppError::Repository(format!(
@@ -6805,6 +6877,105 @@ mod tests {
 
         validate_import_destination_guard(&guard, &dest)
             .expect("normal child creation should not change parent identity");
+    }
+
+    /// A destination folder that reports other numbers after the placement,
+    /// as a union or FUSE mount does while a copy runs, with the placed file
+    /// still at its name: the import stands.
+    #[test]
+    fn destination_guard_after_placement_accepts_a_renumbered_parent_holding_the_placed_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let parent = dir.path().join("library");
+        let dest = parent.join("Imported.Movie.mkv");
+        let (_source_fingerprint, _size, guard) =
+            prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                .expect("prepare destination");
+
+        std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+        let source_mark = Disk::process()
+            .fingerprint_blocking(&source)
+            .expect("source mark");
+        let placed = Disk::process().fingerprint_blocking(&dest).ok();
+        // The folder gets new numbers; the placed file itself moves with its
+        // name, so its mark still reads back through the path.
+        let renumbered = dir.path().join("library-renumbered");
+        std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
+        std::fs::rename(&dest, renumbered.join("Imported.Movie.mkv")).expect("carry placed file");
+        std::fs::remove_dir(&parent).expect("remove approved parent");
+        std::fs::rename(&renumbered, &parent).expect("renumber parent");
+        assert_eq!(
+            validate_import_destination_parent(&guard, &dest).expect("parent check"),
+            ParentIdentity::Renumbered
+        );
+
+        validate_import_destination_guard_after_placement(
+            &guard,
+            &source,
+            &dest,
+            Landed::Copy {
+                placed: placed.as_ref(),
+                source: &source_mark,
+                depth: VerificationDepth::Quick,
+                copied: &content_of(&source),
+                streamed: &sample_of_file(&source),
+            },
+        )
+        .expect("a renumbered parent that still holds the placed file is accepted");
+        assert_eq!(
+            std::fs::read(&dest).expect("read destination"),
+            b"fake video bytes"
+        );
+    }
+
+    /// The mount renumbers the placed file as well, so its mark does not read
+    /// back: the destination is held to the bytes the copy streamed, at both
+    /// depths.
+    #[test]
+    fn destination_guard_after_placement_proves_a_renumbered_copy_by_its_content() {
+        for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let source = dir.path().join("source.mkv");
+            std::fs::write(&source, b"fake video bytes").expect("write source");
+            let parent = dir.path().join("library");
+            let dest = parent.join("Imported.Movie.mkv");
+            let (_source_fingerprint, _size, guard) =
+                prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                    .expect("prepare destination");
+
+            std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+            let source_mark = Disk::process()
+                .fingerprint_blocking(&source)
+                .expect("source mark");
+            let placed = Disk::process().fingerprint_blocking(&dest).ok();
+            // Folder and file are both new objects holding the same bytes.
+            std::fs::remove_file(&dest).expect("remove placed file");
+            std::fs::remove_dir(&parent).expect("remove approved parent");
+            let renumbered = dir.path().join("library-renumbered");
+            std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
+            std::fs::write(renumbered.join("Imported.Movie.mkv"), b"fake video bytes")
+                .expect("write renumbered file");
+            std::fs::rename(&renumbered, &parent).expect("renumber parent");
+            assert_eq!(
+                validate_import_destination_parent(&guard, &dest).expect("parent check"),
+                ParentIdentity::Renumbered
+            );
+
+            validate_import_destination_guard_after_placement(
+                &guard,
+                &source,
+                &dest,
+                Landed::Copy {
+                    placed: placed.as_ref(),
+                    source: &source_mark,
+                    depth,
+                    copied: &content_of(&source),
+                    streamed: &sample_of_file(&source),
+                },
+            )
+            .expect("a renumbered copy holding the streamed bytes is accepted");
+        }
     }
 
     #[test]
