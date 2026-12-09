@@ -249,6 +249,7 @@
 
 mod append;
 mod digest;
+mod dovi;
 mod ebml;
 mod error;
 mod job;
@@ -268,17 +269,22 @@ mod tests;
 #[cfg(test)]
 mod append_tests;
 
+#[cfg(test)]
+mod dovi_tests;
+
 pub use append::{
-    AppendReport, AppendTrackReport, Appender, PgsTrackScan, PieceTrack, SeamGap, append_all,
-    piece_tracks, scan_pgs_track,
+    AppendReport, AppendTrackReport, Appender, DolbyVisionReport, PgsTrackScan, PieceTrack,
+    SeamGap, append_all, append_all_layered, piece_tracks, scan_pgs_track,
 };
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{
-    InputRef, JoinError, Malformation, PlanFault, RecordFault, TrackMismatch, reasons,
+    DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
+    RecordFault, TrackMismatch, reasons,
 };
 pub use job::{
-    AppendPlan, ChapterMark, Connection, InputSource, JoinJob, JoinLimits, MetadataInput,
-    OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation, WorkingFile,
+    AppendPlan, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob, JoinLimits,
+    MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
+    WorkingFile,
 };
 pub use join::{JoinReport, TrackReport, WRITING_APP, join, join_without_digests};
 #[cfg(any(test, feature = "test-support"))]

@@ -84,12 +84,18 @@
 //! the output and the record it is given, and only to the length the record
 //! says was appended.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
+use crate::dovi;
 use crate::ebml::{self, id};
-use crate::error::{InputRef, JoinError, Malformation, PlanFault, RecordFault, TrackMismatch};
-use crate::job::{AppendPlan, InputSource, JoinLimits, SeamTolerance, WorkingFile};
+use crate::error::{
+    DvLayerMalformation, DvLayerMismatch, InputRef, JoinError, Malformation, PlanFault,
+    RecordFault, TrackMismatch,
+};
+use crate::job::{
+    AppendPlan, DolbyVisionLayers, InputSource, JoinLimits, PlayItem, SeamTolerance, WorkingFile,
+};
 use crate::join::{
     self, CLUSTER_MAX_NS, Clusters, Cue, OUT_BUFFER, Out, SEEKHEAD_RESERVE, TRACK_TYPE_SUBTITLE,
     WRITING_APP,
@@ -117,6 +123,10 @@ const MAX_SCALE: u64 = 1_000_000_000;
 const ENTRY_SETUP: u8 = 0;
 const ENTRY_ITEM: u8 = 1;
 const PGS_CODEC: &[u8] = b"S_HDMV/PGS";
+/// The most blocks of one Dolby Vision layer held while they wait for the
+/// other layer's block at the same timestamp, and their most bytes.
+const DV_PAIR_BLOCKS: usize = 64;
+const DV_PAIR_BYTES: usize = 256 << 20;
 
 /// What [`Appender::finish`] wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,6 +166,19 @@ pub struct AppendTrackReport {
     pub end_ns: Option<i64>,
     /// For a PGS track: the forced scan of the display sets kept.
     pub pgs: Option<PgsTrackScan>,
+    /// For the track that merges two Dolby Vision layers: what it carries.
+    pub dolby_vision: Option<DolbyVisionReport>,
+}
+
+/// A video track written as one Dolby Vision dual-layer HEVC stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DolbyVisionReport {
+    /// The Dolby Vision profile the configuration record declares: 7.
+    pub profile: u8,
+    pub level: u8,
+    /// Access units written, each a base layer block with its enhancement
+    /// layer merged in.
+    pub access_units: u64,
 }
 
 /// A PGS track's forced scan.
@@ -243,6 +266,18 @@ struct Setup {
     seeks: Vec<(u32, u64)>,
     tracks: Vec<OutTrack>,
     tags: Option<Vec<u8>>,
+    /// The Dolby Vision track's facts, when the plan merges two layers.
+    dv: Option<DvSetup>,
+}
+
+/// What the first item's piece fixes for the Dolby Vision track.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DvSetup {
+    level: u8,
+    /// BLAKE3 of the enhancement layer's CodecPrivate, and of its Video and
+    /// Audio settings.
+    el_private: [u8; 32],
+    el_format: [u8; 32],
 }
 
 /// Per output track, what carries from one item to the next.
@@ -271,7 +306,9 @@ struct ItemTrack {
     started: bool,
     key_pts: i64,
     ended: bool,
-    held: Vec<Block>,
+    /// Held blocks, each with its enhancement layer block on the Dolby
+    /// Vision track.
+    held: Vec<(Block, Option<Block>)>,
     max_pts: Option<i64>,
     second_pts: Option<i64>,
     // kept, output ticks
@@ -304,6 +341,7 @@ struct Live {
 /// from the record to go on.
 pub struct Appender<O: WorkingFile, Rec: WorkingFile> {
     plan: AppendPlan,
+    layers: Option<DolbyVisionLayers>,
     /// T_k for every item, and the title's length last.
     starts: Vec<u64>,
     fingerprint: [u8; 32],
@@ -336,9 +374,24 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
     /// the last item the record holds: a torn or corrupt tail of the record
     /// is dropped, an output longer than recorded is shortened back to the
     /// recorded length, and one shorter is refused.
-    pub fn open(plan: AppendPlan, mut output: O, mut record: Rec) -> Result<Self, JoinError> {
+    pub fn open(plan: AppendPlan, output: O, record: Rec) -> Result<Self, JoinError> {
+        Self::open_layered(plan, None, output, record)
+    }
+
+    /// [`Self::open`] for a plan whose video track merges two Dolby Vision
+    /// layers into one profile 7 dual-layer stream, as `layers` says.
+    /// `None` is [`Self::open`].
+    pub fn open_layered(
+        plan: AppendPlan,
+        layers: Option<DolbyVisionLayers>,
+        mut output: O,
+        mut record: Rec,
+    ) -> Result<Self, JoinError> {
         let starts = validate(&plan)?;
-        let fingerprint = fingerprint(&plan);
+        if let Some(l) = &layers {
+            validate_layers(&plan, l)?;
+        }
+        let fingerprint = fingerprint(&plan, layers.as_ref());
         let n_tracks = plan.tracks.len();
         let max_entry = max_entry_bytes(&plan.limits);
 
@@ -358,7 +411,12 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                 let framed = 8 + entry.len() as u64 + 32;
                 match &setup {
                     None => {
-                        setup = Some(decode_setup(&entry, &fingerprint, n_tracks)?);
+                        setup = Some(decode_setup(
+                            &entry,
+                            &fingerprint,
+                            n_tracks,
+                            layers.is_some(),
+                        )?);
                         pending = framed;
                     }
                     Some(_) => {
@@ -418,6 +476,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         });
         Ok(Self {
             plan,
+            layers,
             starts,
             fingerprint,
             out: Out {
@@ -573,6 +632,14 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                         forced: PgsForcedScan::from_counts(s.pgs_shown, s.pgs_forced),
                         malformed_blocks: s.pgs_malformed,
                     }),
+                    dolby_vision: match (&self.layers, &setup.dv) {
+                        (Some(l), Some(dv)) if l.track == j => Some(DolbyVisionReport {
+                            profile: dovi::PROFILE,
+                            level: dv.level,
+                            access_units: s.packets,
+                        }),
+                        _ => None,
+                    },
                 })
                 .collect(),
             seams: self.seams,
@@ -595,6 +662,10 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         } else {
             self.check_item(k, &header, input)?;
         }
+        let dv = match &self.layers {
+            Some(l) => Some(dv_item(l, &self.plan.items[k], k, &header)?.0),
+            None => None,
+        };
         drop(header);
 
         let Self {
@@ -643,8 +714,37 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             })
         };
         let mut its: Vec<ItemTrack> = (0..tracks.len()).map(|_| ItemTrack::default()).collect();
+        let window = Window {
+            scale,
+            in45,
+            out45,
+            delta,
+            input,
+            item: k,
+            dv: dv.as_ref(),
+        };
+        let mut pairer = dv.as_ref().map(|d| Pairer::new(d, k));
+        let mut units = vec![];
 
         while let Some(b) = reader.next_block().map_err(|e| e.with(input))? {
+            if let (Some(p), Some(d)) = (pairer.as_mut(), dv.as_ref())
+                && (b.track == p.base || b.track == p.el)
+            {
+                p.offer(b, &mut units)?;
+                let j = d.track;
+                for u in units.drain(..) {
+                    dv_unit(
+                        &mut sink,
+                        &mut states[j],
+                        &mut its[j],
+                        j,
+                        &tracks[j],
+                        &window,
+                        u,
+                    )?;
+                }
+                continue;
+            }
             let Some(&j) = map.get(&b.track) else {
                 continue;
             };
@@ -652,47 +752,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             let it = &mut its[j];
             let st = &mut states[j];
             match t.class {
-                Class::Video => {
-                    if it.ended {
-                        continue;
-                    }
-                    if !it.started {
-                        if !(b.key && at_or_after(b.ts, scale, in45)) {
-                            continue;
-                        }
-                        it.started = true;
-                        it.key_pts = b.ts;
-                    }
-                    if b.ts < it.key_pts {
-                        continue;
-                    }
-                    if at_or_after(b.ts, scale, out45) {
-                        if it.held.len() >= VIDEO_HOLD {
-                            it.held.clear();
-                            it.ended = true;
-                        } else {
-                            it.held.push(b);
-                        }
-                        continue;
-                    }
-                    for h in std::mem::take(&mut it.held).into_iter().chain([b]) {
-                        let ts = shift(h.ts)?;
-                        let d = block_dur_ns(&h, t.default_duration_ns, scale);
-                        sink.emit(st, j, h, ts, d.unwrap_or(0))?;
-                        it.first = Some(it.first.map_or(ts, |f| f.min(ts)));
-                        match it.max_pts {
-                            None => it.max_pts = Some(ts),
-                            Some(m) if ts > m => {
-                                it.second_pts = Some(m);
-                                it.max_pts = Some(ts);
-                            }
-                            Some(m) if ts < m && it.second_pts.is_none_or(|s2| ts > s2) => {
-                                it.second_pts = Some(ts);
-                            }
-                            Some(_) => {}
-                        }
-                    }
-                }
+                Class::Video => video_unit(&mut sink, st, it, j, t, &window, b, None)?,
                 Class::Audio => {
                     if let Some(prev) = it.seen
                         && b.ts > prev
@@ -789,6 +849,21 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             }
         }
         drop(reader);
+        if let (Some(p), Some(d)) = (pairer.as_mut(), dv.as_ref()) {
+            p.finish(&mut units);
+            let j = d.track;
+            for u in units.drain(..) {
+                dv_unit(
+                    &mut sink,
+                    &mut states[j],
+                    &mut its[j],
+                    j,
+                    &tracks[j],
+                    &window,
+                    u,
+                )?;
+            }
+        }
 
         // ---- the item's end
         for (j, t) in tracks.iter().enumerate() {
@@ -946,6 +1021,22 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         {
             return Err(plan_fault(PlanFault::ForcedTrack));
         }
+        // The Dolby Vision track: its output index, its configuration
+        // mappings, and what later items must match.
+        let dv = match &self.layers {
+            Some(l) => {
+                let (d, base, el) = dv_item(l, &plan.items[0], 0, h)?;
+                let level = dv_level(base)?;
+                let setup = DvSetup {
+                    level,
+                    el_private: child_hash(el, &[id::CODEC_PRIVATE]),
+                    el_format: child_hash(el, &[id::VIDEO, id::AUDIO]),
+                };
+                let mappings = dv_mappings(level, codec_private(el).unwrap_or_default());
+                Some((d.track, mappings, setup))
+            }
+            None => None,
+        };
         let flags = track_flags(tracks.iter().map(|t| t.kind), plan);
 
         let w = &mut self.out;
@@ -996,14 +1087,19 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             let mut te = vec![];
             ebml::put_uint(&mut te, id::TRACK_NUMBER, j as u64 + 1);
             ebml::put_uint(&mut te, id::TRACK_UID, j as u64 + 1);
+            let dv_track = dv.as_ref().filter(|(t, _, _)| *t == j);
             for (cid, p) in &e.children {
                 if matches!(
                     *cid,
                     id::LANGUAGE | id::LANGUAGE_BCP47 | id::FLAG_DEFAULT | id::FLAG_FORCED
-                ) {
+                ) || (dv_track.is_some() && *cid == id::BLOCK_ADDITION_MAPPING)
+                {
                     continue;
                 }
                 ebml::put_elem(&mut te, *cid, p);
+            }
+            if let Some((_, mappings, _)) = dv_track {
+                te.extend_from_slice(mappings);
             }
             let (default, forced) = flags[j];
             ebml::put_uint(&mut te, id::FLAG_DEFAULT, u64::from(default));
@@ -1034,6 +1130,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             seeks,
             tracks,
             tags: h.tags.clone(),
+            dv: dv.map(|(_, _, setup)| setup),
         };
         self.live = Some(Live {
             clusters: clusters_for(&setup, &self.plan.limits, 0, vec![]),
@@ -1081,6 +1178,23 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                 });
             }
         }
+        if let (Some(l), Some(dv)) = (&self.layers, &live.setup.dv) {
+            let (_, _, el) = dv_item(l, &self.plan.items[k], k, h)?;
+            let what = if child_hash(el, &[id::CODEC_PRIVATE]) != dv.el_private {
+                Some(TrackMismatch::CodecPrivate)
+            } else if child_hash(el, &[id::VIDEO, id::AUDIO]) != dv.el_format {
+                Some(TrackMismatch::Format)
+            } else {
+                None
+            };
+            if let Some(what) = what {
+                return Err(dv_mismatch(
+                    k,
+                    None,
+                    DvLayerMismatch::EnhancementTrack(what),
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -1094,10 +1208,22 @@ pub fn append_all<S: InputSource, O: WorkingFile, Rec: WorkingFile>(
     output: O,
     record: Rec,
 ) -> Result<AppendReport, JoinError> {
+    append_all_layered(plan, None, pieces, output, record)
+}
+
+/// [`append_all`] with the Dolby Vision layers of
+/// [`Appender::open_layered`].
+pub fn append_all_layered<S: InputSource, O: WorkingFile, Rec: WorkingFile>(
+    plan: AppendPlan,
+    layers: Option<DolbyVisionLayers>,
+    pieces: &[S],
+    output: O,
+    record: Rec,
+) -> Result<AppendReport, JoinError> {
     if pieces.len() != plan.items.len() {
         return Err(plan_fault(PlanFault::ItemCount));
     }
-    let mut a = Appender::open(plan, output, record)?;
+    let mut a = Appender::open_layered(plan, layers, output, record)?;
     while let Some(k) = a.next_item() {
         a.append(&pieces[k])?;
     }
@@ -1212,6 +1338,358 @@ fn carry<O: Write + Seek>(
         sink.emit(st, j, b, at, 0)?;
     }
     it.on_screen = Some(showing);
+    Ok(())
+}
+
+/// Where an item's window lies on its piece's clock and how its packets
+/// move onto the title's.
+struct Window<'a> {
+    scale: u64,
+    in45: u64,
+    out45: u64,
+    delta: i64,
+    input: InputRef,
+    item: usize,
+    dv: Option<&'a DvItem>,
+}
+
+/// One block of a video track through the video trim rules; `el` is the
+/// enhancement layer block at its timestamp on the Dolby Vision track,
+/// merged in when the block is written.
+#[allow(clippy::too_many_arguments)]
+fn video_unit<O: Write + Seek>(
+    sink: &mut Sink<'_, O>,
+    st: &mut TrackState,
+    it: &mut ItemTrack,
+    j: usize,
+    t: &OutTrack,
+    w: &Window<'_>,
+    b: Block,
+    el: Option<Block>,
+) -> Result<(), JoinError> {
+    if it.ended {
+        return Ok(());
+    }
+    if !it.started {
+        if !(b.key && at_or_after(b.ts, w.scale, w.in45)) {
+            return Ok(());
+        }
+        it.started = true;
+        it.key_pts = b.ts;
+    }
+    if b.ts < it.key_pts {
+        return Ok(());
+    }
+    if at_or_after(b.ts, w.scale, w.out45) {
+        if it.held.len() >= VIDEO_HOLD {
+            it.held.clear();
+            it.ended = true;
+        } else {
+            it.held.push((b, el));
+        }
+        return Ok(());
+    }
+    for (h, e) in std::mem::take(&mut it.held).into_iter().chain([(b, el)]) {
+        let h = match w.dv {
+            Some(d) if d.track == j => merge_unit(w, d, h, e)?,
+            _ => h,
+        };
+        let ts =
+            h.ts.checked_add(w.delta)
+                .ok_or(JoinError::TimestampOutOfRange {
+                    input: w.input,
+                    timestamp: h.ts,
+                })?;
+        let d = block_dur_ns(&h, t.default_duration_ns, w.scale);
+        sink.emit(st, j, h, ts, d.unwrap_or(0))?;
+        it.first = Some(it.first.map_or(ts, |f| f.min(ts)));
+        match it.max_pts {
+            None => it.max_pts = Some(ts),
+            Some(m) if ts > m => {
+                it.second_pts = Some(m);
+                it.max_pts = Some(ts);
+            }
+            Some(m) if ts < m && it.second_pts.is_none_or(|s2| ts > s2) => {
+                it.second_pts = Some(ts);
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// One item's Dolby Vision layers as its piece declares them.
+struct DvItem {
+    /// The output track index.
+    track: usize,
+    /// The piece's TrackNumbers of the base and enhancement layers.
+    base: u64,
+    el: u64,
+    /// Their NAL length sizes; the output keeps the base layer's.
+    base_size: usize,
+    el_size: usize,
+}
+
+fn dv_mismatch(item: usize, timestamp: Option<i64>, what: DvLayerMismatch) -> JoinError {
+    JoinError::AppendDvLayerMismatch {
+        item,
+        timestamp,
+        what,
+    }
+}
+
+fn dv_malformed(item: usize, timestamp: Option<i64>, what: DvLayerMalformation) -> JoinError {
+    JoinError::AppendDvLayerMalformed {
+        item,
+        timestamp,
+        what,
+    }
+}
+
+fn codec_private(e: &TrackEntry) -> Option<&[u8]> {
+    e.children
+        .iter()
+        .find(|(c, _)| *c == id::CODEC_PRIVATE)
+        .map(|(_, p)| p.as_slice())
+}
+
+/// Finds play item `k`'s two layers in its piece's header and reads their
+/// NAL length sizes: (the layers, the base entry, the enhancement entry).
+fn dv_item<'h>(
+    layers: &DolbyVisionLayers,
+    item: &PlayItem,
+    k: usize,
+    h: &'h Header,
+) -> Result<(DvItem, &'h TrackEntry, &'h TrackEntry), JoinError> {
+    let base = item.tracks[layers.track];
+    let el = layers.enhancement_layer[k];
+    let find = |n: u64| h.tracks.iter().find(|t| t.number == n);
+    let Some(b) = find(base) else {
+        return Err(JoinError::AppendTrackMismatch {
+            item: k,
+            track: layers.track as u64 + 1,
+            what: TrackMismatch::Missing,
+        });
+    };
+    let Some(e) = find(el) else {
+        return Err(dv_mismatch(
+            k,
+            None,
+            DvLayerMismatch::EnhancementTrack(TrackMismatch::Missing),
+        ));
+    };
+    let hevc = |t: &TrackEntry| t.kind == 1 && trim_nul(&t.codec_id) == dovi::HEVC_CODEC;
+    if !hevc(b) || !hevc(e) {
+        return Err(dv_mismatch(k, None, DvLayerMismatch::NotHevc));
+    }
+    let size = |t: &TrackEntry| {
+        codec_private(t)
+            .and_then(dovi::hvcc_length_size)
+            .ok_or_else(|| dv_malformed(k, None, DvLayerMalformation::CodecPrivate))
+    };
+    Ok((
+        DvItem {
+            track: layers.track,
+            base,
+            el,
+            base_size: size(b)?,
+            el_size: size(e)?,
+        },
+        b,
+        e,
+    ))
+}
+
+/// The Dolby Vision level of the base layer: its pixel size and frame
+/// duration (DefaultDuration).
+fn dv_level(b: &TrackEntry) -> Result<u8, JoinError> {
+    let video = b
+        .children
+        .iter()
+        .find(|(c, _)| *c == id::VIDEO)
+        .map(|(_, p)| p.as_slice());
+    let dim = |eid: u32| {
+        video
+            .and_then(|v| ebml::child(v, eid).ok().flatten())
+            .and_then(ebml::parse_uint)
+    };
+    match (
+        dim(id::PIXEL_WIDTH),
+        dim(id::PIXEL_HEIGHT),
+        b.default_duration_ns,
+    ) {
+        (Some(w), Some(h), Some(d)) => dovi::level(w, h, d),
+        _ => None,
+    }
+    .ok_or_else(|| dv_malformed(0, None, DvLayerMalformation::BaseLayerFormat))
+}
+
+/// The Dolby Vision track's BlockAdditionMapping elements: its
+/// configuration record ('dvcC') and the enhancement layer's HEVC
+/// configuration ('hvcE').
+fn dv_mappings(level: u8, el_hvcc: &[u8]) -> Vec<u8> {
+    let mut out = vec![];
+    for (name, kind, data) in [
+        (
+            dovi::DVCC_NAME,
+            dovi::BLOCK_ADD_ID_TYPE_DVCC,
+            &dovi::dvcc(level)[..],
+        ),
+        (dovi::HVCE_NAME, dovi::BLOCK_ADD_ID_TYPE_HVCE, el_hvcc),
+    ] {
+        let mut m = vec![];
+        ebml::put_elem(&mut m, id::BLOCK_ADD_ID_NAME, name.as_bytes());
+        ebml::put_uint(&mut m, id::BLOCK_ADD_ID_TYPE, kind);
+        ebml::put_elem(&mut m, id::BLOCK_ADD_ID_EXTRA_DATA, data);
+        ebml::put_elem(&mut out, id::BLOCK_ADDITION_MAPPING, &m);
+    }
+    out
+}
+
+/// A kept base layer block with its enhancement layer merged in.
+fn merge_unit(w: &Window<'_>, d: &DvItem, b: Block, el: Option<Block>) -> Result<Block, JoinError> {
+    let ts = b.ts;
+    let Some(e) = el else {
+        return Err(dv_mismatch(
+            w.item,
+            Some(ts),
+            DvLayerMismatch::MissingEnhancement,
+        ));
+    };
+    if (b.flags | e.flags) & 0x06 != 0 {
+        return Err(dv_malformed(w.item, Some(ts), DvLayerMalformation::Lacing));
+    }
+    let data = dovi::merge(b.data(), d.base_size, e.data(), d.el_size)
+        .map_err(|what| dv_malformed(w.item, Some(ts), what))?;
+    Ok(Block {
+        payload: data,
+        body: 0,
+        ..b
+    })
+}
+
+/// What pairing the two layers yields, in the base layer's order.
+enum Unit {
+    Pair(Block, Block),
+    /// A base layer block with no enhancement layer block.
+    Base(Block),
+    /// An enhancement layer block with no base layer block.
+    El(Block),
+}
+
+fn dv_unit<O: Write + Seek>(
+    sink: &mut Sink<'_, O>,
+    st: &mut TrackState,
+    it: &mut ItemTrack,
+    j: usize,
+    t: &OutTrack,
+    w: &Window<'_>,
+    u: Unit,
+) -> Result<(), JoinError> {
+    match u {
+        Unit::Pair(b, e) => video_unit(sink, st, it, j, t, w, b, Some(e)),
+        Unit::Base(b) => video_unit(sink, st, it, j, t, w, b, None),
+        // Inside the kept window (from the start key frame to the
+        // out-time), an enhancement layer block needs its base layer block.
+        Unit::El(e) => {
+            if it.started && !it.ended && e.ts >= it.key_pts && !at_or_after(e.ts, w.scale, w.out45)
+            {
+                return Err(dv_mismatch(
+                    w.item,
+                    Some(e.ts),
+                    DvLayerMismatch::MissingBase,
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Pairs the two layers' blocks by timestamp. Both layers come in decode
+/// order, frame for frame, interleaved in the piece but not necessarily
+/// adjacent: a block waits here until the other layer's block at its
+/// timestamp arrives. When it does, every block that waited before them
+/// has no partner (the other layer has passed its timestamp) and goes out
+/// alone, before the pair.
+struct Pairer {
+    base: u64,
+    el: u64,
+    item: usize,
+    b: VecDeque<Block>,
+    e: VecDeque<Block>,
+}
+
+impl Pairer {
+    fn new(d: &DvItem, item: usize) -> Self {
+        Self {
+            base: d.base,
+            el: d.el,
+            item,
+            b: VecDeque::new(),
+            e: VecDeque::new(),
+        }
+    }
+
+    fn offer(&mut self, blk: Block, out: &mut Vec<Unit>) -> Result<(), JoinError> {
+        let is_base = blk.track == self.base;
+        let other = if is_base { &self.e } else { &self.b };
+        match other.iter().position(|x| x.ts == blk.ts) {
+            Some(p) if is_base => {
+                out.extend(self.b.drain(..).map(Unit::Base));
+                out.extend(self.e.drain(..p).map(Unit::El));
+                if let Some(e) = self.e.pop_front() {
+                    out.push(Unit::Pair(blk, e));
+                }
+            }
+            Some(p) => {
+                out.extend(self.b.drain(..p).map(Unit::Base));
+                out.extend(self.e.drain(..).map(Unit::El));
+                if let Some(b) = self.b.pop_front() {
+                    out.push(Unit::Pair(b, blk));
+                }
+            }
+            None => {
+                let ts = blk.ts;
+                if is_base {
+                    self.b.push_back(blk);
+                } else {
+                    self.e.push_back(blk);
+                }
+                let bytes: usize = self.b.iter().chain(&self.e).map(|x| x.payload.len()).sum();
+                if self.b.len() + self.e.len() > DV_PAIR_BLOCKS || bytes > DV_PAIR_BYTES {
+                    return Err(dv_mismatch(
+                        self.item,
+                        Some(ts),
+                        DvLayerMismatch::PairingWindow,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// At the piece's end, every block still waiting has no partner.
+    fn finish(&mut self, out: &mut Vec<Unit>) {
+        out.extend(self.b.drain(..).map(Unit::Base));
+        out.extend(self.e.drain(..).map(Unit::El));
+    }
+}
+
+/// Checks the Dolby Vision layers against the plan.
+fn validate_layers(plan: &AppendPlan, l: &DolbyVisionLayers) -> Result<(), JoinError> {
+    if l.track >= plan.tracks.len() {
+        return Err(plan_fault(PlanFault::DolbyVisionTrack));
+    }
+    if l.enhancement_layer.len() != plan.items.len() {
+        return Err(plan_fault(PlanFault::DolbyVisionLayerMap {
+            item: l.enhancement_layer.len().min(plan.items.len()),
+        }));
+    }
+    for (k, (it, el)) in plan.items.iter().zip(&l.enhancement_layer).enumerate() {
+        if it.tracks.contains(el) {
+            return Err(plan_fault(PlanFault::DolbyVisionLayerMap { item: k }));
+        }
+    }
     Ok(())
 }
 
@@ -1427,7 +1905,7 @@ fn validate(plan: &AppendPlan) -> Result<Vec<u64>, JoinError> {
     Ok(starts)
 }
 
-fn fingerprint(plan: &AppendPlan) -> [u8; 32] {
+fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32] {
     let mut w = W(MAGIC.to_vec());
     w.u64(plan.items.len() as u64);
     for it in &plan.items {
@@ -1464,6 +1942,16 @@ fn fingerprint(plan: &AppendPlan) -> [u8; 32] {
         l.max_cue_points as u64,
     ] {
         w.u64(v);
+    }
+    // Only a plan with layers adds them: a plan without keeps the
+    // fingerprint it always had.
+    if let Some(l) = layers {
+        w.0.extend_from_slice(b"DOVI");
+        w.u64(l.track as u64);
+        w.u64(l.enhancement_layer.len() as u64);
+        for n in &l.enhancement_layer {
+            w.u64(*n);
+        }
     }
     *blake3::hash(&w.0).as_bytes()
 }
@@ -1548,10 +2036,20 @@ fn encode_setup(s: &Setup, fingerprint: &[u8; 32]) -> Vec<u8> {
     }
     w.u8(u8::from(s.tags.is_some()));
     w.bytes(s.tags.as_deref().unwrap_or(&[]));
+    if let Some(dv) = &s.dv {
+        w.u8(dv.level);
+        w.0.extend_from_slice(&dv.el_private);
+        w.0.extend_from_slice(&dv.el_format);
+    }
     w.0
 }
 
-fn decode_setup(b: &[u8], fingerprint: &[u8; 32], n_tracks: usize) -> Result<Setup, JoinError> {
+fn decode_setup(
+    b: &[u8],
+    fingerprint: &[u8; 32],
+    n_tracks: usize,
+    dv: bool,
+) -> Result<Setup, JoinError> {
     let mut r = R(b);
     if r.u8() != Some(ENTRY_SETUP) || r.take(8) != Some(&MAGIC[..]) {
         return Err(unreadable());
@@ -1588,6 +2086,15 @@ fn decode_setup(b: &[u8], fingerprint: &[u8; 32], n_tracks: usize) -> Result<Set
             .collect::<Option<Vec<_>>>()?;
         let has_tags = r.bool()?;
         let tags = r.bytes(u64::MAX)?;
+        let dv = if dv {
+            Some(DvSetup {
+                level: r.u8()?,
+                el_private: r.hash()?,
+                el_format: r.hash()?,
+            })
+        } else {
+            None
+        };
         Some(Setup {
             scale,
             seg_size_at,
@@ -1598,6 +2105,7 @@ fn decode_setup(b: &[u8], fingerprint: &[u8; 32], n_tracks: usize) -> Result<Set
             seeks,
             tracks,
             tags: has_tags.then_some(tags),
+            dv,
         })
     })()
     .ok_or_else(unreadable)?;

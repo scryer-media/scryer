@@ -271,6 +271,22 @@ pub struct AppendPlan {
     pub limits: JoinLimits,
 }
 
+/// A Dolby Vision profile 7 title whose pieces carry the base layer and
+/// the enhancement layer as two HEVC tracks. The appender writes them as
+/// one track: the output video track `track` takes its base layer from the
+/// piece track [`PlayItem::tracks`] maps to it, and its enhancement layer
+/// (with the RPU) from `enhancement_layer[k]` of play item `k`. The two
+/// tracks' blocks pair by timestamp, one to one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DolbyVisionLayers {
+    /// The output track index (into [`AppendPlan::tracks`]) of the video
+    /// track.
+    pub track: usize,
+    /// Per play item, in plan order: the piece's TrackNumber of the
+    /// enhancement layer. Not mapped to an output track of its own.
+    pub enhancement_layer: Vec<u64>,
+}
+
 /// A join: the video segments in order and the side pieces in order.
 #[derive(Debug, Clone)]
 pub struct JoinJob<S> {

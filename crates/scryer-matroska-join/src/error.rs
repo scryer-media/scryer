@@ -78,6 +78,15 @@ pub mod reasons {
     pub const TRANSCODE_JOIN_APPEND_OUTPUT_SHORT: &str = "TRANSCODE_JOIN_APPEND_OUTPUT_SHORT";
     /// The append was finished before every play item was appended.
     pub const TRANSCODE_JOIN_APPEND_INCOMPLETE: &str = "TRANSCODE_JOIN_APPEND_INCOMPLETE";
+    /// A Dolby Vision base layer and enhancement layer do not pair one to
+    /// one inside an item's kept window, or a layer's track is missing or
+    /// changes between items.
+    pub const TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH: &str =
+        "TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH";
+    /// A Dolby Vision layer's NAL units, configuration or access unit
+    /// cannot be merged as read.
+    pub const TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED: &str =
+        "TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED";
 
     /// Every reason code.
     pub const ALL: &[&str] = &[
@@ -114,6 +123,8 @@ pub mod reasons {
         TRANSCODE_JOIN_APPEND_RECORD_IO,
         TRANSCODE_JOIN_APPEND_OUTPUT_SHORT,
         TRANSCODE_JOIN_APPEND_INCOMPLETE,
+        TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH,
+        TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
     ];
 }
 
@@ -156,6 +167,52 @@ pub enum PlanFault {
     Chapter { index: usize },
     /// The title's timeline does not fit the output's timestamps.
     TimelineTooLong,
+    /// The Dolby Vision layers name no output track.
+    DolbyVisionTrack,
+    /// The Dolby Vision layers name no enhancement layer track for the play
+    /// item (there is not one per item), or name one the item also maps to
+    /// an output track.
+    DolbyVisionLayerMap { item: usize },
+}
+
+/// How a play item's Dolby Vision layers fail to pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DvLayerMismatch {
+    /// The base layer or the enhancement layer track is not HEVC video.
+    NotHevc,
+    /// The enhancement layer track is missing from the piece, or differs
+    /// from the first item's.
+    EnhancementTrack(TrackMismatch),
+    /// A kept base layer block has no enhancement layer block at its
+    /// timestamp.
+    MissingEnhancement,
+    /// An enhancement layer block inside the kept window has no base layer
+    /// block at its timestamp.
+    MissingBase,
+    /// More blocks of one layer wait for the other than the appender holds.
+    PairingWindow,
+}
+
+/// What is wrong with a Dolby Vision layer as read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DvLayerMalformation {
+    /// A layer's CodecPrivate is not an HEVC configuration record with a
+    /// NAL length size of 1, 2 or 4 bytes.
+    CodecPrivate,
+    /// The base layer lacks the pixel size or frame duration the Dolby
+    /// Vision level is computed from, or they pass every level.
+    BaseLayerFormat,
+    /// A layer's block is laced.
+    Lacing,
+    /// A NAL unit's length prefix is cut short, shorter than a NAL unit
+    /// header or overruns the block.
+    NalLength,
+    /// The enhancement layer's access unit carries no RPU.
+    NoRpu,
+    /// The enhancement layer's access unit carries more than one RPU.
+    MultipleRpus,
+    /// A merged NAL unit is too long for the output's NAL length size.
+    LengthOverflow,
 }
 
 /// How a play item's piece differs from the first item's for one output track.
@@ -352,6 +409,20 @@ pub enum JoinError {
     AppendOutputShort { recorded: u64, found: u64 },
     /// Finished with play item `next_item` not yet appended.
     AppendIncomplete { next_item: usize },
+    /// Play item `item`'s Dolby Vision layers do not pair. `timestamp` is
+    /// the block's, in the piece's own ticks, when a block is at fault.
+    AppendDvLayerMismatch {
+        item: usize,
+        timestamp: Option<i64>,
+        what: DvLayerMismatch,
+    },
+    /// Play item `item`'s Dolby Vision layers cannot be merged. `timestamp`
+    /// is the access unit's, in the piece's own ticks, when one is at fault.
+    AppendDvLayerMalformed {
+        item: usize,
+        timestamp: Option<i64>,
+        what: DvLayerMalformation,
+    },
 }
 
 impl JoinError {
@@ -392,6 +463,8 @@ impl JoinError {
             Self::AppendRecordIo { .. } => TRANSCODE_JOIN_APPEND_RECORD_IO,
             Self::AppendOutputShort { .. } => TRANSCODE_JOIN_APPEND_OUTPUT_SHORT,
             Self::AppendIncomplete { .. } => TRANSCODE_JOIN_APPEND_INCOMPLETE,
+            Self::AppendDvLayerMismatch { .. } => TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH,
+            Self::AppendDvLayerMalformed { .. } => TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
         }
     }
 }
@@ -587,6 +660,22 @@ impl fmt::Display for JoinError {
             Self::AppendIncomplete { next_item } => {
                 write!(f, "the append was finished before play item {next_item}")
             }
+            Self::AppendDvLayerMismatch {
+                item,
+                timestamp,
+                what,
+            } => write!(
+                f,
+                "play item {item}'s Dolby Vision layers do not pair at {timestamp:?}: {what:?}"
+            ),
+            Self::AppendDvLayerMalformed {
+                item,
+                timestamp,
+                what,
+            } => write!(
+                f,
+                "play item {item}'s Dolby Vision layers cannot be merged at {timestamp:?}: {what:?}"
+            ),
         }
     }
 }

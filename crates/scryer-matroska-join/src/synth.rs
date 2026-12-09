@@ -53,6 +53,26 @@ impl SynthTrack {
         }
     }
 
+    /// An HEVC track as FFmpeg's muxer writes a copied stream: an hvcC
+    /// CodecPrivate declaring `length_size`-byte NAL lengths, a
+    /// DefaultDuration and the picture size. `level_idc` tells two such
+    /// tracks' records apart.
+    pub fn hevc(
+        number: u64,
+        uid: u64,
+        length_size: usize,
+        pixels: (u64, u64),
+        level_idc: u8,
+    ) -> Self {
+        Self {
+            codec_id: "V_MPEGH/ISO/HEVC".into(),
+            codec_private: Some(hevcc(length_size, level_idc)),
+            default_duration_ns: Some(41_708_333),
+            pixels: Some(pixels),
+            ..Self::video(number, uid)
+        }
+    }
+
     pub fn opus(number: u64, uid: u64) -> Self {
         let mut head = b"OpusHead".to_vec();
         head.extend_from_slice(&[1, 2]); // version, channels
@@ -238,6 +258,33 @@ impl SynthPacket {
             lacing: 0,
         }
     }
+}
+
+/// A minimal HEVC configuration record (hvcC) with no parameter set
+/// arrays: version 1, Main 10 at `level_idc`, `length_size`-byte NAL
+/// lengths (1, 2 or 4).
+pub fn hevcc(length_size: usize, level_idc: u8) -> Vec<u8> {
+    let mut h = vec![0u8; 23];
+    h[0] = 1; // configurationVersion
+    h[1] = 2; // general_profile_idc: Main 10
+    h[12] = level_idc;
+    h[13] = 0xF0; // min_spatial_segmentation_idc, reserved bits set
+    h[15] = 0xFC; // parallelismType
+    h[16] = 0xFD; // chroma_format_idc 4:2:0
+    h[17] = 0xFA; // bit_depth_luma_minus8 2
+    h[18] = 0xFA; // bit_depth_chroma_minus8 2
+    h[21] = 0x0C | ((length_size as u8).wrapping_sub(1) & 3);
+    h
+}
+
+/// NAL units as a length-prefixed HEVC sample, each length `size` bytes.
+pub fn length_prefixed(nals: &[Vec<u8>], size: usize) -> Vec<u8> {
+    let mut out = vec![];
+    for n in nals {
+        out.extend_from_slice(&(n.len() as u64).to_be_bytes()[8 - size..]);
+        out.extend_from_slice(n);
+    }
+    out
 }
 
 /// Deterministic opaque packet bytes for packet `index` of `track`.
