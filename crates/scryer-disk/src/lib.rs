@@ -58,6 +58,7 @@ pub(crate) mod backend;
 pub(crate) mod cache;
 pub mod capacity;
 mod copy;
+mod folder;
 mod hashed;
 mod mark;
 mod place;
@@ -90,6 +91,7 @@ pub use copy::{
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
+pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{
     CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
     StoredHash,

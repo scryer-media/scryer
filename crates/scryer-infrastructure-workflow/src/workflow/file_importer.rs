@@ -34,14 +34,8 @@ use std::os::unix::{
     ffi::OsStrExt,
     fs::{MetadataExt, PermissionsExt, symlink},
 };
-#[cfg(windows)]
-use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
 #[cfg(unix)]
 use std::path::Component;
-#[cfg(windows)]
-use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
-};
 
 fn import_io_reason(error: &io::Error) -> &'static str {
     use scryer_application::error_reasons::import;
@@ -407,18 +401,6 @@ struct FileFingerprint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct DirectoryFingerprint {
-    #[cfg(unix)]
-    dev: u64,
-    #[cfg(unix)]
-    ino: u64,
-    #[cfg(windows)]
-    volume_serial_number: u32,
-    #[cfg(windows)]
-    file_index: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum ImportSourceKind {
     Regular,
     Symlink {
@@ -741,71 +723,6 @@ fn fingerprint_from_metadata(metadata: &std::fs::Metadata) -> AppResult<FileFing
         #[cfg(unix)]
         uid: metadata.uid(),
     })
-}
-
-// disk-guard: the persisted guard compares raw device and inode, or the Windows
-// volume serial and file index from the handle, which the owner does not serve.
-#[allow(clippy::disallowed_methods)]
-fn directory_fingerprint_from_path(path: &Path) -> AppResult<DirectoryFingerprint> {
-    let metadata = std::fs::metadata(path).map_err(|e| {
-        import_io_error(
-            &e,
-            format!(
-                "failed to stat destination directory {}: {}",
-                path.display(),
-                e
-            ),
-        )
-    })?;
-    if !metadata.is_dir() {
-        return Err(AppError::Repository(
-            "import destination parent is not a directory".into(),
-        ));
-    }
-    #[cfg(unix)]
-    {
-        Ok(DirectoryFingerprint {
-            dev: metadata.dev(),
-            ino: metadata.ino(),
-        })
-    }
-    #[cfg(windows)]
-    {
-        let directory = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-            .open(path)
-            .map_err(|e| {
-                import_io_error(
-                    &e,
-                    format!(
-                        "failed to open destination directory {} for identity check: {}",
-                        path.display(),
-                        e
-                    ),
-                )
-            })?;
-        let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-        let result =
-            unsafe { GetFileInformationByHandle(directory.as_raw_handle(), info.as_mut_ptr()) };
-        if result == 0 {
-            return Err(AppError::Repository(format!(
-                "failed to read destination directory identity {}: {}",
-                path.display(),
-                std::io::Error::last_os_error()
-            )));
-        }
-        let info = unsafe { info.assume_init() };
-        let file_index = ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64;
-        Ok(DirectoryFingerprint {
-            volume_serial_number: info.dwVolumeSerialNumber,
-            file_index,
-        })
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        Ok(DirectoryFingerprint {})
-    }
 }
 
 fn ensure_same_source(path: &Path, expected: &ImportSourceFingerprint) -> AppResult<()> {
@@ -1741,12 +1658,48 @@ pub async fn missing_destination_dirs_off_runtime(parent: &Path) -> Vec<PathBuf>
     missing
 }
 
+/// An approved destination folder as it crosses to the import worker: its
+/// two paths and the disk service's own text for how the folder read.
+mod approved_folder_wire {
+    use super::disk::ApprovedFolder;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::path::PathBuf;
+
+    #[derive(Serialize, Deserialize)]
+    struct Wire {
+        path: PathBuf,
+        resolved: PathBuf,
+        read: String,
+    }
+
+    pub(super) fn serialize<S: Serializer>(
+        approved: &ApprovedFolder,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        Wire {
+            path: approved.path().to_path_buf(),
+            resolved: approved.resolved().to_path_buf(),
+            read: approved.to_stored(),
+        }
+        .serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<ApprovedFolder, D::Error> {
+        let wire = Wire::deserialize(deserializer)?;
+        ApprovedFolder::from_stored(wire.path, wire.resolved, &wire.read)
+            .ok_or_else(|| serde::de::Error::custom("unreadable approved destination folder"))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ImportDestinationGuard {
     requested_path: PathBuf,
-    parent_path: PathBuf,
-    approved_parent_canonical: PathBuf,
-    approved_parent_fingerprint: DirectoryFingerprint,
+    /// The destination folder as the disk service approved it. Only the
+    /// disk service reads it back.
+    #[serde(with = "approved_folder_wire")]
+    approved_parent: disk::ApprovedFolder,
     /// The folders above the destination that were missing when this import
     /// created its parent, outermost first. A placement that fails removes
     /// those still empty; see [`prune_created_dirs`].
@@ -1840,8 +1793,8 @@ fn prepare_destination_reading<M>(
             ),
         )
     })?;
-    let canonical = disk.canonicalize_blocking(parent).map_err(io::Error::from);
-    let approved_parent_canonical = canonical.map_err(|e| {
+    let approved = disk.approve_folder_blocking(parent);
+    let approved_parent = approved.map_err(io::Error::from).map_err(|e| {
         import_io_error(
             &e,
             format!(
@@ -1851,12 +1804,9 @@ fn prepare_destination_reading<M>(
             ),
         )
     })?;
-    let approved_parent_fingerprint = directory_fingerprint_from_path(parent)?;
     let destination_guard = ImportDestinationGuard {
         requested_path: dest.to_path_buf(),
-        parent_path: parent.to_path_buf(),
-        approved_parent_canonical,
-        approved_parent_fingerprint,
+        approved_parent,
         created_dirs: missing_dirs.clone(),
     };
 
@@ -1897,73 +1847,59 @@ fn validate_import_destination_parent(
         )));
     }
 
-    let canonical = Disk::process().canonicalize_blocking(&guard.parent_path);
-    let current_parent_canonical = canonical.map_err(io::Error::from).map_err(|e| {
+    let parent = guard.approved_parent.path();
+    let standing = Disk::process().approved_folder_standing_blocking(&guard.approved_parent);
+    let standing = standing.map_err(io::Error::from).map_err(|e| {
         import_io_error(
             &e,
             format!(
                 "failed to re-check destination directory {}: {}",
-                guard.parent_path.display(),
+                parent.display(),
                 e
             ),
         )
     })?;
-    if current_parent_canonical != guard.approved_parent_canonical {
-        return Err(AppError::Repository(format!(
+    match standing {
+        disk::FolderStanding::Same => Ok(ParentIdentity::Same),
+        disk::FolderStanding::Renumbered => Ok(ParentIdentity::Renumbered),
+        disk::FolderStanding::Elsewhere { resolved } => Err(AppError::Repository(format!(
             "import destination parent changed during placement: {} resolved to {} before import and {} after import",
-            guard.parent_path.display(),
-            guard.approved_parent_canonical.display(),
-            current_parent_canonical.display()
-        )));
+            parent.display(),
+            guard.approved_parent.resolved().display(),
+            resolved.display()
+        ))),
     }
-    let current_parent_fingerprint = directory_fingerprint_from_path(&guard.parent_path)?;
-    if current_parent_fingerprint != guard.approved_parent_fingerprint {
-        return Ok(ParentIdentity::Renumbered);
-    }
-
-    Ok(ParentIdentity::Same)
 }
 
 fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
     AppError::Repository(format!(
         "import destination parent changed during placement: {}",
-        guard.parent_path.display()
+        guard.approved_parent.path().display()
     ))
 }
 
 /// Whether the destination name, read through its path, holds what the
-/// import placed there, for a folder whose numbers moved under the import.
-/// The name still carrying the placed file's mark says so. A copy whose mark
-/// does not read back (the mount may renumber the file as well) is held to
-/// the bytes the copy streamed, at the operator's depth. Probes, on this
-/// path only: one read of the name; for a copy whose mark does not hold, one
-/// open of the destination, read whole at full depth and sampled otherwise.
+/// import placed there, for a folder whose numbers moved under the import:
+/// the disk service's answer, from the placed file's mark and, for a copy,
+/// the bytes it streamed at the operator's depth.
 fn destination_holds_what_landed(dest: &Path, landed: Landed<'_>) -> bool {
-    let marked = landed.mark().is_some_and(|placed| {
-        Disk::process()
-            .fingerprint_blocking(dest)
-            .is_ok_and(|now| placed.still_marks(&now))
-    });
-    if marked {
-        return true;
-    }
-    let Landed::Copy {
-        depth,
-        copied,
-        streamed,
-        ..
-    } = landed
-    else {
-        return false;
+    let streamed = match landed {
+        Landed::Copy {
+            depth,
+            copied,
+            streamed,
+            ..
+        } => Some((
+            copied,
+            streamed,
+            match depth {
+                VerificationDepth::Quick => disk::Depth::Quick,
+                VerificationDepth::Full => disk::Depth::Full,
+            },
+        )),
+        Landed::HardLink(_) | Landed::Link(_) => None,
     };
-    let depth = match depth {
-        VerificationDepth::Quick => disk::Depth::Quick,
-        VerificationDepth::Full => disk::Depth::Full,
-    };
-    matches!(
-        Disk::process().check_copy_source_blocking(dest, copied, streamed, depth),
-        disk::Check::Same
-    )
+    Disk::process().name_holds_placed_blocking(dest, landed.mark(), streamed)
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -2095,7 +2031,7 @@ fn validate_import_destination_guard_after_placement(
             return Err(destination_parent_changed(guard));
         }
         tracing::info!(
-            parent = %guard.parent_path.display(),
+            parent = %guard.approved_parent.path().display(),
             dest = %returned_dest.display(),
             "the destination folder reports other device or file numbers than before the import; the placed file was proven through its path"
         );
@@ -3200,15 +3136,8 @@ fn copy_lane(volume_key: &str) -> Mark {
 
 /// The key the disk service writes for the volume the approved destination
 /// folder resolved to, from the number its fingerprint already holds.
-#[cfg_attr(not(any(unix, windows)), allow(unused_variables))]
 fn destination_volume_key(guard: &ImportDestinationGuard) -> String {
-    #[cfg(unix)]
-    let number = guard.approved_parent_fingerprint.dev;
-    #[cfg(windows)]
-    let number = u64::from(guard.approved_parent_fingerprint.volume_serial_number);
-    #[cfg(not(any(unix, windows)))]
-    let number = 0;
-    Mark::on_volume(number).to_stored()
+    guard.approved_parent.volume().to_stored()
 }
 
 /// `landed` is what this import placed at the destination; see
