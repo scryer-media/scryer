@@ -7276,9 +7276,18 @@ const en: LocaleDictionary = {
     "The transcode stopped on an internal error in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg crashed during the encode, so the transcode was not tried again. The original was left as it was.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Two parts of the disc's film did not join cleanly, so no movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.discTrackMismatch":
+    "A part of the disc's film does not have the same tracks as the rest, so no movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.discSourceChanged":
+    "The disc's video files changed after the job was queued, so no movie file was made. The import is held for review.",
+  "transcoding.job.reason.discAppendFailed":
+    "Adding a part of the disc's film to the movie file failed. The disc was left as it was.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",
+  "transcoding.job.phase.appending": "Adding disc parts",
   "transcoding.job.source.mapped":
     "Reads the source from storage mapped on the worker's host.",
   "transcoding.job.source.link": "Reads the source over the link.",
@@ -14690,6 +14699,14 @@ const en: LocaleDictionary = {
     "The only long titles on this disc pause on a still image or wait for input.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "This disc is not a Blu-ray. Only Blu-ray discs can be turned into a movie file.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "The disc is being turned into a movie file. The import continues when it is done.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "The title's quality profile has no transcode profile, so the disc cannot be turned into a movie file. Choose one in the quality profile, or review it in Manual Import.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "A part of the film on this disc cannot be cut cleanly from its clip. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "The film on this disc is spread over more pieces than Scryer can read as one source. Review it in Manual Import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

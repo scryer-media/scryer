@@ -7536,9 +7536,18 @@ const ko: LocaleDictionary = {
     "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
   "transcoding.job.reason.ffmpegCrashed":
     "인코딩 중 ffmpeg가 비정상 종료되어 트랜스코드를 다시 시도하지 않았고 원본은 그대로 두었습니다.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "디스크 본편의 두 부분을 깔끔하게 잇지 못해 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discTrackMismatch":
+    "디스크 본편의 한 부분에 나머지와 같은 트랙이 없어 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discSourceChanged":
+    "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
+  "transcoding.job.reason.discAppendFailed":
+    "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
+  "transcoding.job.phase.appending": "디스크 부분 추가 중",
   "transcoding.job.source.mapped":
     "워커 호스트에 매핑된 저장소에서 소스를 읽습니다.",
   "transcoding.job.source.link": "링크를 통해 소스를 읽습니다.",
@@ -14600,6 +14609,14 @@ const ko: LocaleDictionary = {
     "이 디스크의 긴 타이틀은 모두 정지 화면에서 멈추거나 입력을 기다립니다.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "이 디스크는 Blu-ray가 아닙니다. Blu-ray 디스크만 영화 파일로 변환할 수 있습니다.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "디스크를 영화 파일로 만드는 중입니다. 완료되면 가져오기가 계속됩니다.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "타이틀의 품질 프로필에 트랜스코딩 프로필이 없어 디스크를 영화 파일로 만들 수 없습니다. 품질 프로필에서 선택하거나 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "이 디스크 본편의 한 부분은 클립에서 깔끔하게 잘라 낼 수 없습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "이 디스크의 본편은 Scryer가 하나의 원본으로 읽을 수 있는 것보다 많은 조각으로 나뉘어 있습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -6280,6 +6280,14 @@ pub mod import {
     pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
     /// The disc is not a Blu-ray, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
     pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
+    /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
+    pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
+    /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
+    pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
+    /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
+    pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
+    /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
+    pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DISC_TITLE_UNCLEAR,
@@ -6290,6 +6298,10 @@ pub mod import {
         DISC_BDJ_UNRESOLVED,
         DISC_STILL_OR_INTERACTIVE,
         DISC_FORMAT_UNSUPPORTED,
+        DISC_REMUX_QUEUED,
+        DISC_NO_REMUX_POLICY,
+        DISC_SEAM_UNALIGNED,
+        DISC_LAYOUT_TOO_LARGE,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,

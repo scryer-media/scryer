@@ -7751,9 +7751,18 @@ const de: LocaleDictionary = {
     "Die Transkodierung wurde durch einen internen Fehler in Scryer abgebrochen.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg ist während der Kodierung abgestürzt; die Transkodierung wurde daher nicht erneut versucht und das Original blieb unverändert.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Zwei Teile des Films der Disc ließen sich nicht sauber verbinden, daher wurde keine Filmdatei erstellt. Die Disc blieb unverändert.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Ein Teil des Films der Disc hat nicht dieselben Spuren wie der Rest, daher wurde keine Filmdatei erstellt. Die Disc blieb unverändert.",
+  "transcoding.job.reason.discSourceChanged":
+    "Die Videodateien der Disc haben sich geändert, nachdem der Auftrag eingereiht wurde, daher wurde keine Filmdatei erstellt. Der Import wartet auf Prüfung.",
+  "transcoding.job.reason.discAppendFailed":
+    "Das Anfügen eines Teils des Films der Disc an die Filmdatei ist fehlgeschlagen. Die Disc blieb unverändert.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "transcoding.job.phase.placing": "Wird geprüft und abgelegt",
+  "transcoding.job.phase.appending": "Disc-Teile werden angefügt",
   "transcoding.job.source.mapped":
     "Liest die Quelle aus Speicher, der auf dem Host des Workers eingebunden ist.",
   "transcoding.job.source.link": "Liest die Quelle über die Verbindung.",
@@ -15190,6 +15199,14 @@ const de: LocaleDictionary = {
     "Die einzigen langen Titel auf dieser Disc halten auf einem Standbild an oder warten auf eine Eingabe.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "Diese Disc ist keine Blu-ray. Nur Blu-ray-Discs können in eine Filmdatei umgewandelt werden.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Die Disc wird in eine Filmdatei umgewandelt. Der Import wird fortgesetzt, sobald das abgeschlossen ist.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Das Qualitätsprofil des Titels hat kein Transkodierungsprofil, daher kann die Disc nicht in eine Filmdatei umgewandelt werden. Wählen Sie eines im Qualitätsprofil, oder prüfen Sie sie im Manuellen Import.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Ein Teil des Films auf dieser Disc lässt sich nicht sauber aus seinem Clip schneiden. Prüfen Sie sie im Manuellen Import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Der Film auf dieser Disc ist auf mehr Stücke verteilt, als Scryer als eine Quelle lesen kann. Prüfen Sie sie im Manuellen Import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Dieser Titel hat dieses Qualitätsprofil nicht, oder es ist für diesen Titel ausgeschaltet.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

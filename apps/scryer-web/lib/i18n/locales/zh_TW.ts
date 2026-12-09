@@ -4259,9 +4259,17 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.runPanicked": "轉碼因 Scryer 內部錯誤而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在編碼期間當機，因此未重試該轉碼，原始檔案維持不變。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "光碟正片的兩個部分無法乾淨地銜接，因此沒有產生影片檔案。光碟維持不變。",
+  "transcoding.job.reason.discTrackMismatch":
+    "光碟正片的某個部分與其餘部分的軌道不同，因此沒有產生影片檔案。光碟維持不變。",
+  "transcoding.job.reason.discSourceChanged":
+    "工作加入佇列後，光碟的視訊檔案已變更，因此沒有產生影片檔案。匯入已暫停，等待檢查。",
+  "transcoding.job.reason.discAppendFailed": "將光碟正片的一部分加入影片檔案失敗。光碟維持不變。",
   "transcoding.job.phase.encoding": "編碼中",
   "transcoding.job.phase.assembling": "合併分段中",
   "transcoding.job.phase.placing": "正在驗證並放置",
+  "transcoding.job.phase.appending": "正在加入光碟分段",
   "transcoding.job.source.mapped":
     "從工作節點主機上對應的儲存空間讀取來源檔案。",
   "transcoding.job.source.link": "透過連線讀取來源檔案。",
@@ -13491,6 +13499,13 @@ const zh_TW: LocaleDictionary = {
     "此光碟上僅有的長標題會停在靜止畫面或等待輸入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "此光碟不是 Blu-ray。只有 Blu-ray 光碟可以轉換為電影檔案。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED": "正在將光碟轉換成影片檔案。完成後匯入會繼續。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "此標題的品質配置沒有轉碼配置，因此無法將光碟轉換成影片檔案。請在品質配置中選擇一個，或在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "此光碟正片的某個部分無法從其片段中乾淨地切出。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "此光碟的正片分成的片段數量超過 Scryer 能作為一個來源讀取的上限。請在手動匯入中檢查。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

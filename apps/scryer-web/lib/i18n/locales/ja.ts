@@ -7693,9 +7693,18 @@ const ja: LocaleDictionary = {
     "Scryer の内部エラーによりトランスコードが停止しました。",
   "transcoding.job.reason.ffmpegCrashed":
     "エンコード中に ffmpeg がクラッシュしたため、トランスコードは再試行されず、元のファイルはそのままです。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "ディスクの本編の 2 つの部分をきれいにつなげられなかったため、動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discTrackMismatch":
+    "ディスクの本編の一部に他の部分と同じトラックがないため、動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discSourceChanged":
+    "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
+  "transcoding.job.reason.discAppendFailed":
+    "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
+  "transcoding.job.phase.appending": "ディスクの部分を追加中",
   "transcoding.job.source.mapped":
     "ワーカーのホストでマッピングされたストレージからソースを読み込みます。",
   "transcoding.job.source.link": "リンク経由でソースを読み込みます。",
@@ -14979,6 +14988,14 @@ const ja: LocaleDictionary = {
     "このディスクの長いタイトルは、どれも静止画で停止するか入力を待ちます。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "このディスクは Blu-ray ではありません。映画ファイルに変換できるのは Blu-ray ディスクだけです。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "ディスクを動画ファイルに変換しています。完了するとインポートが続行されます。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "タイトルの品質プロファイルにトランスコードプロファイルがないため、ディスクを動画ファイルに変換できません。品質プロファイルで選ぶか、手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "このディスクの本編の一部は、クリップからきれいに切り出せません。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "このディスクの本編は、Scryer が 1 つのソースとして読み取れる数より多くの断片に分かれています。手動インポートで確認してください。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

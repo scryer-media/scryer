@@ -125,6 +125,22 @@ pub const RUN_PANICKED: &str = "TRANSCODE_JOB_RUN_PANICKED";
 /// the `signal` fact holds the signal on Unix, and `exitCode` the crash
 /// status on Windows. The job is not started again.
 pub const FFMPEG_CRASHED: &str = "TRANSCODE_JOB_FFMPEG_CRASHED";
+/// A disc job's piece did not join the film's file cleanly at its seam, or
+/// its length did not match its play item. The `discItem` fact names the
+/// item and `joinReason` the join's own code. The job is not run again.
+pub const DISC_SEAM_CHECK_FAILED: &str = "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED";
+/// A disc job's piece did not hold the tracks the plan names, in its order
+/// and with its codecs. The `discItem` fact names the item and `discTrack`
+/// the first track that differs. The job is not run again.
+pub const DISC_TRACK_MISMATCH: &str = "TRANSCODE_JOB_DISC_TRACK_MISMATCH";
+/// A clip of a disc job's disc changed size, or went, after the job was
+/// queued; the import is held again. `expectedSize` and `foundSize` hold
+/// the sizes when one was read.
+pub const DISC_SOURCE_CHANGED: &str = "TRANSCODE_JOB_DISC_SOURCE_CHANGED";
+/// Appending a disc job's piece to the film's file failed for a reason other
+/// than its seam or its tracks. The `discItem` fact names the item and
+/// `joinReason` the join's own code.
+pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -174,6 +190,10 @@ pub const ALL: &[&str] = &[
     DIED_WITH_SCRYER,
     RUN_PANICKED,
     FFMPEG_CRASHED,
+    DISC_SEAM_CHECK_FAILED,
+    DISC_TRACK_MISMATCH,
+    DISC_SOURCE_CHANGED,
+    DISC_APPEND_FAILED,
 ];
 
 /// The profile setting a transcode cannot carry out yet.
@@ -253,6 +273,13 @@ pub const SIGNAL_FACT: &str = "signal";
 /// with [`FFMPEG_CRASHED`]; any other signal is an ordinary failed pass.
 pub const CRASH_SIGNALS: &[&str] = &["SEGV", "ILL", "ABRT", "BUS", "FPE", "SYS", "TRAP"];
 
+/// The play item of a disc job a refusal is about, by its position in the
+/// title's playlist from 0.
+pub const DISC_ITEM_FACT: &str = "discItem";
+/// The track of a disc job's piece a refusal is about, by its position in
+/// the piece from 0.
+pub const DISC_TRACK_FACT: &str = "discTrack";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
@@ -281,6 +308,8 @@ pub const ALL_FACTS: &[&str] = &[
     ORIGINAL_FACT,
     PHASE_FACT,
     SIGNAL_FACT,
+    DISC_ITEM_FACT,
+    DISC_TRACK_FACT,
 ];
 
 #[cfg(test)]

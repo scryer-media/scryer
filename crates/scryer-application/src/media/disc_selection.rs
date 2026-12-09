@@ -441,6 +441,7 @@ mod tests {
                 .map(|_| DiscPlayItem {
                     connection_condition: 1,
                     stream_table: Some(0),
+                    ..Default::default()
                 })
                 .collect(),
             stream_tables: vec![table()],
@@ -502,6 +503,7 @@ mod tests {
                                 pid,
                                 coding_type: stream.coding_type,
                                 codec: None,
+                                ..Default::default()
                             });
                         }
                     }
@@ -516,6 +518,7 @@ mod tests {
                     start_packet: 0,
                     streams,
                 }],
+                ..Default::default()
             })
             .collect()
     }

@@ -747,6 +747,11 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DIED_WITH_SCRYER: "transcoding.job.reason.diedWithScryer",
   TRANSCODE_JOB_RUN_PANICKED: "transcoding.job.reason.runPanicked",
   TRANSCODE_JOB_FFMPEG_CRASHED: "transcoding.job.reason.ffmpegCrashed",
+  TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
+    "transcoding.job.reason.discSeamCheckFailed",
+  TRANSCODE_JOB_DISC_TRACK_MISMATCH: "transcoding.job.reason.discTrackMismatch",
+  TRANSCODE_JOB_DISC_SOURCE_CHANGED: "transcoding.job.reason.discSourceChanged",
+  TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };
@@ -773,6 +778,7 @@ export const JOB_RUN_SOURCE_FALLBACK_KEYS: Readonly<Record<string, string>> = {
 /** The step a run is on, by the phase code it reports. */
 export const JOB_RUN_PHASE_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_ENCODING: "transcoding.job.phase.encoding",
+  TRANSCODE_APPENDING: "transcoding.job.phase.appending",
   TRANSCODE_ASSEMBLING: "transcoding.job.phase.assembling",
   TRANSCODE_PLACING: "transcoding.job.phase.placing",
   IMAGE_JOB_WAITING_FOR_SCANS: "activity.jobs.imagePhase.waitingForScans",

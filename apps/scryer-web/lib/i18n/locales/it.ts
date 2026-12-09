@@ -7756,9 +7756,18 @@ const it: LocaleDictionary = {
     "La transcodifica si è interrotta per un errore interno di Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg si è bloccato durante la codifica, quindi la transcodifica non è stata ritentata e l'originale è rimasto com'era.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Due parti del film del disco non si sono unite in modo pulito, quindi non è stato creato alcun file del film. Il disco è rimasto com'era.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Una parte del film del disco non ha le stesse tracce del resto, quindi non è stato creato alcun file del film. Il disco è rimasto com'era.",
+  "transcoding.job.reason.discSourceChanged":
+    "I file video del disco sono cambiati dopo che il lavoro è stato accodato, quindi non è stato creato alcun file del film. L'importazione è in attesa di revisione.",
+  "transcoding.job.reason.discAppendFailed":
+    "L'aggiunta di una parte del film del disco al file del film non è riuscita. Il disco è rimasto com'era.",
   "transcoding.job.phase.encoding": "Codifica",
   "transcoding.job.phase.assembling": "Unione delle parti",
   "transcoding.job.phase.placing": "Verifica e collocazione",
+  "transcoding.job.phase.appending": "Aggiunta delle parti del disco",
   "transcoding.job.source.mapped":
     "Legge la sorgente dall'archivio mappato sull'host del worker.",
   "transcoding.job.source.link": "Legge la sorgente tramite il collegamento.",
@@ -15187,6 +15196,14 @@ const it: LocaleDictionary = {
     "Gli unici titoli lunghi di questo disco si fermano su un'immagine fissa o attendono un comando.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "Questo disco non è un Blu-ray. Solo i dischi Blu-ray possono essere convertiti in un file di film.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Il disco viene trasformato in un file del film. L'importazione riprenderà al termine.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Il profilo qualità del titolo non ha un profilo di transcodifica, quindi il disco non può essere trasformato in un file del film. Scegline uno nel profilo qualità, oppure controllalo in Importazione manuale.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Una parte del film su questo disco non può essere tagliata in modo pulito dalla sua clip. Controllalo in Importazione manuale.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Il film su questo disco è suddiviso in più pezzi di quanti Scryer possa leggere come un'unica sorgente. Controllalo in Importazione manuale.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

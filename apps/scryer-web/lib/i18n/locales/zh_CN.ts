@@ -7193,9 +7193,17 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "光盘正片的两个部分无法干净地衔接，因此没有生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discTrackMismatch":
+    "光盘正片的某个部分与其余部分的轨道不同，因此没有生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discSourceChanged":
+    "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
+  "transcoding.job.reason.discAppendFailed": "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",
+  "transcoding.job.phase.appending": "正在添加光盘分段",
   "transcoding.job.source.mapped": "从工作节点主机上映射的存储读取源文件。",
   "transcoding.job.source.link": "通过连接读取源文件。",
   "transcoding.job.source.linkFallback": "通过连接读取源文件：{{reason}}",
@@ -13457,6 +13465,13 @@ const zh_CN: LocaleDictionary = {
     "此光盘上仅有的长标题会停在静止画面或等待输入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED": "正在将光盘转换为影片文件。完成后导入将继续。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "该标题的质量配置没有转码配置，因此无法将光盘转换为影片文件。请在质量配置中选择一个，或在手动导入中检查。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "此光盘正片的某个部分无法从其片段中干净地切出。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "此光盘的正片分成的片段数量超过了 Scryer 能作为一个来源读取的上限。请在手动导入中检查。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

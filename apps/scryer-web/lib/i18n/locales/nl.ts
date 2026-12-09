@@ -7622,9 +7622,18 @@ const nl: LocaleDictionary = {
     "De transcode is gestopt door een interne fout in Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg is tijdens het coderen gecrasht; de transcode is daarom niet opnieuw geprobeerd en het origineel is gebleven zoals het was.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Twee delen van de film op de schijf sloten niet netjes op elkaar aan, dus er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Een deel van de film op de schijf heeft niet dezelfde sporen als de rest, dus er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discSourceChanged":
+    "De videobestanden van de schijf zijn veranderd nadat de taak in de wachtrij is gezet, dus er is geen filmbestand gemaakt. De import wacht op controle.",
+  "transcoding.job.reason.discAppendFailed":
+    "Het toevoegen van een deel van de film op de schijf aan het filmbestand is mislukt. De schijf is gebleven zoals hij was.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
+  "transcoding.job.phase.appending": "Schijfdelen toevoegen",
   "transcoding.job.source.mapped":
     "Leest de bron uit opslag die op de host van de worker is gekoppeld.",
   "transcoding.job.source.link": "Leest de bron via de verbinding.",
@@ -15045,6 +15054,14 @@ const nl: LocaleDictionary = {
     "De enige lange titels op deze schijf stoppen op een stilstaand beeld of wachten op invoer.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "Deze schijf is geen Blu-ray. Alleen Blu-ray-schijven kunnen in een filmbestand worden omgezet.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "De schijf wordt omgezet in een filmbestand. De import gaat verder zodra dat klaar is.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Het kwaliteitsprofiel van de titel heeft geen transcodeerprofiel, dus de schijf kan niet worden omgezet in een filmbestand. Kies er een in het kwaliteitsprofiel, of controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Een deel van de film op deze schijf kan niet netjes uit zijn clip worden geknipt. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "De film op deze schijf is over meer stukken verdeeld dan Scryer als één bron kan lezen. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

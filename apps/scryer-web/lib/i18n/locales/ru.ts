@@ -2207,9 +2207,18 @@ const ru: LocaleDictionary = {
     "Перекодирование остановилось из-за внутренней ошибки Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg аварийно завершился во время кодирования, поэтому перекодирование не повторялось, а оригинал остался без изменений.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Две части фильма с диска не удалось соединить без стыков, поэтому файл фильма не создан. Диск остался без изменений.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Одна часть фильма с диска содержит не те же дорожки, что остальные, поэтому файл фильма не создан. Диск остался без изменений.",
+  "transcoding.job.reason.discSourceChanged":
+    "Видеофайлы диска изменились после постановки задания в очередь, поэтому файл фильма не создан. Импорт ожидает проверки.",
+  "transcoding.job.reason.discAppendFailed":
+    "Не удалось добавить часть фильма с диска в файл фильма. Диск остался без изменений.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",
+  "transcoding.job.phase.appending": "Добавление частей диска",
   "transcoding.job.source.mapped":
     "Читает источник из хранилища, подключённого на хосте воркера.",
   "transcoding.job.source.link": "Читает источник через соединение.",
@@ -15143,6 +15152,14 @@ const ru: LocaleDictionary = {
     "Единственные длинные тайтлы на этом диске останавливаются на неподвижном кадре или ждут ввода.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "Этот диск не Blu-ray. В файл фильма можно преобразовать только диски Blu-ray.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Диск превращается в файл фильма. Импорт продолжится, когда это закончится.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "В профиле качества этого фильма нет профиля перекодирования, поэтому диск нельзя превратить в файл фильма. Выберите его в профиле качества или проверьте диск в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Часть фильма на этом диске нельзя чисто вырезать из её клипа. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Фильм на этом диске разбит на большее число кусков, чем Scryer может прочитать как один источник. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

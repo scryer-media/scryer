@@ -575,6 +575,9 @@ pub const SCRATCH_FREE_FLOOR: u64 = 4 << 30;
 pub const SCRATCH_RECHECK: std::time::Duration = std::time::Duration::from_secs(60);
 /// The step a running job's activity shows while a worker encodes it.
 pub const PHASE_ENCODING: &str = "TRANSCODE_ENCODING";
+/// The step a disc job's activity shows while its copied pieces are added
+/// to the film's file, one play item at a time.
+pub const PHASE_APPENDING: &str = "TRANSCODE_APPENDING";
 /// The step a job's activity shows while its pieces are joined.
 pub const PHASE_ASSEMBLING: &str = "TRANSCODE_ASSEMBLING";
 /// The step a job's activity shows while its joined file is verified and

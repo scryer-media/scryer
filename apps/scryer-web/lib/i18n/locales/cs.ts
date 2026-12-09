@@ -4534,9 +4534,18 @@ const cs: LocaleDictionary = {
     "Překódování se zastavilo kvůli vnitřní chybě Scryeru.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg během kódování spadl, proto se překódování nezkoušelo znovu. Originál zůstal beze změny.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Dvě části filmu z disku se nespojily čistě, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Jedna část filmu z disku nemá stejné stopy jako zbytek, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discSourceChanged":
+    "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
+  "transcoding.job.reason.discAppendFailed":
+    "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",
+  "transcoding.job.phase.appending": "Přidávání částí disku",
   "transcoding.job.source.mapped":
     "Čte zdroj z úložiště namapovaného na hostiteli workeru.",
   "transcoding.job.source.link": "Čte zdroj přes spojení.",
@@ -14797,6 +14806,14 @@ const cs: LocaleDictionary = {
     "Jediné dlouhé tituly na tomto disku se zastavují na statickém obrázku nebo čekají na vstup.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
     "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Disk se převádí na soubor filmu. Import bude pokračovat, až to bude hotové.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Profil kvality titulu nemá profil překódování, proto disk nelze převést na soubor filmu. Vyberte jej v profilu kvality, nebo disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Část filmu na tomto disku nelze čistě vystřihnout z jejího klipu. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Film na tomto disku je rozdělen na více kusů, než dokáže Scryer číst jako jeden zdroj. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
