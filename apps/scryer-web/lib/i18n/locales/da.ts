@@ -5712,11 +5712,11 @@ const da: LocaleDictionary = {
   "jobs.status.cancelling": "Annullerer",
   "jobs.status.cancelled": "Annulleret",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
-    "{{workspaces}} downloadarbejdsområde(r) indeholder {{bytes}} bytes udpakkede arkiver",
+    "Downloadarbejdsområder ({{workspaces}}) indeholder {{bytes}} bytes udpakkede arkiver",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
-    "{{blocked}} download(s) kunne ikke udpakkes i noget forsøg; prøv deres import igen for at forsøge igen",
+    "Downloads, der ikke kunne udpakkes i noget forsøg: {{blocked}}; prøv deres import igen for at forsøge igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "{{unmarked}} element(er) i .scry-ex-mapperne i biblioteksrodmapper er ikke lavet af Scryer og bliver liggende",
+    "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved opstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt interval",
@@ -6384,10 +6384,12 @@ const da: LocaleDictionary = {
   "rename.currentPath": "Nuværende",
   "rename.proposedPath": "Foreslået",
   "rename.planSummary":
-    "{{total}} element(er), {{renamable}} kan omdøbes, {{noop}} uændrede, {{conflicts}} konflikter, {{errors}} fejl",
+    "Elementer: {{total}}, kan omdøbes: {{renamable}}, uændrede: {{noop}}, konflikter: {{conflicts}}, fejl: {{errors}}",
   "rename.noRenamableFiles": "Ingen filer skal omdøbes.",
   "rename.blockedFiles":
-    "{{count}} fil(er) kan ikke omdøbes og forhindrer, at denne titel omdøbes.",
+    "{{count}} filer kan ikke omdøbes og forhindrer, at denne titel omdøbes.",
+  "rename.blockedFiles.one":
+    "{{count}} fil kan ikke omdøbes og forhindrer, at denne titel omdøbes.",
   "rename.sampleNote":
     "Viser de første {{shown}} af {{renamable}} filer, der skal omdøbes.",
   "settings.sectionTitle": "Indstillinger • {{section}}",
@@ -6802,7 +6804,8 @@ const da: LocaleDictionary = {
   "title.filterPlaceholder": "Filtrer administrerede titler",
   "title.loading": "Ingen data indlæst",
   "title.noManaged": "Ingen titler fundet i denne sektion.",
-  "title.statusTemplate": "{{count}} titel(er) indlæst.",
+  "title.statusTemplate": "{{count}} titler indlæst.",
+  "title.statusTemplate.one": "{{count}} titel indlæst.",
   "title.contextPanelTitle": "Titeldetaljer",
   "title.contextTitleList": "Titelliste",
   "title.contextListDisclosure": "Liste",
@@ -6964,27 +6967,47 @@ const da: LocaleDictionary = {
   "title.contextReleaseSearchSummaryDetailed":
     "{{releaseCount}} udgivelser · {{searched}}/{{total}} indeksere gennemsøgt",
   "title.contextReleaseSearchIndexerFailures":
-    "{{count}} indekser(e) mislykkedes: {{names}}",
+    "{{count}} indeksere mislykkedes: {{names}}",
+  "title.contextReleaseSearchIndexerFailures.one":
+    "{{count}} indekser mislykkedes: {{names}}",
   "title.contextReleaseSearchIndexerSkipped":
-    "{{count}} indekser(e) sprunget over: {{names}}",
+    "{{count}} indeksere sprunget over: {{names}}",
+  "title.contextReleaseSearchIndexerSkipped.one":
+    "{{count}} indekser sprunget over: {{names}}",
   "title.contextReleaseSearchIndexerPartlySearched":
-    "{{count}} indekser(e) delvist gennemsøgt, over deres forespørgselsbudget: {{names}}",
+    "{{count}} indeksere delvist gennemsøgt, over deres forespørgselsbudget: {{names}}",
+  "title.contextReleaseSearchIndexerPartlySearched.one":
+    "{{count}} indekser delvist gennemsøgt, over sit forespørgselsbudget: {{names}}",
   "title.contextReleaseSearchIndexerRetryAfter":
     "{{name}}: kan forespørges igen om {{seconds}} s",
   "title.contextReleaseSearchUnroutable.noUsenetClient":
-    "{{count}} Usenet-udgivelse(r) skjult, ingen aktiveret Usenet-downloadklient: {{names}}",
+    "{{count}} Usenet-udgivelser skjult, ingen aktiveret Usenet-downloadklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noUsenetClient.one":
+    "{{count}} Usenet-udgivelse skjult, ingen aktiveret Usenet-downloadklient: {{names}}",
   "title.contextReleaseSearchUnroutable.noTorrentClient":
-    "{{count}} torrentudgivelse(r) skjult, ingen aktiveret torrent-downloadklient: {{names}}",
+    "{{count}} torrentudgivelser skjult, ingen aktiveret torrent-downloadklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noTorrentClient.one":
+    "{{count}} torrentudgivelse skjult, ingen aktiveret torrent-downloadklient: {{names}}",
   "title.contextReleaseSearchUnroutable.noHttpClient":
-    "{{count}} direkte downloadudgivelse(r) skjult, ingen aktiveret HTTP-downloadklient: {{names}}",
+    "{{count}} direkte downloadudgivelser skjult, ingen aktiveret HTTP-downloadklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noHttpClient.one":
+    "{{count}} direkte downloadudgivelse skjult, ingen aktiveret HTTP-downloadklient: {{names}}",
   "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
-    "{{count}} Usenet-udgivelse(r) skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+    "{{count}} Usenet-udgivelser skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+  "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable.one":
+    "{{count}} Usenet-udgivelse skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
   "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
-    "{{count}} torrentudgivelse(r) skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+    "{{count}} torrentudgivelser skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+  "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable.one":
+    "{{count}} torrentudgivelse skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
   "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
-    "{{count}} direkte downloadudgivelse(r) skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+    "{{count}} direkte downloadudgivelser skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
+  "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable.one":
+    "{{count}} direkte downloadudgivelse skjult, plugin for en aktiveret downloadklient er ikke indlæst: {{names}}",
   "title.contextReleaseSearchUnroutable.unknown":
-    "{{count}} udgivelse(r) skjult, ingen aktiveret downloadklient accepterer dem: {{names}}",
+    "{{count}} udgivelser skjult, ingen aktiveret downloadklient accepterer dem: {{names}}",
+  "title.contextReleaseSearchUnroutable.unknown.one":
+    "{{count}} udgivelse skjult, ingen aktiveret downloadklient accepterer den: {{names}}",
   "title.noReleasesFound": "Ingen udgivelser fundet for {{name}}.",
   "title.searchNeedsDownloadClientTitle": "Søgning kræver en downloadklient",
   "title.searchNeedsDownloadClientDescription":
@@ -7872,7 +7895,9 @@ const da: LocaleDictionary = {
     "Indsæt ét brugerdefineret format eller en liste af brugerdefinerede formater.",
   "settings.arrImportReviewAction": "Gennemgå formater",
   "settings.arrImportReview":
-    "{{count}} brugerdefineret format(er) klar til oversættelse",
+    "{{count}} brugerdefinerede formater klar til oversættelse",
+  "settings.arrImportReview.one":
+    "{{count}} brugerdefineret format klar til oversættelse",
   "settings.arrImportNoFormats":
     "Der blev ikke fundet nogen gyldige brugerdefinerede formater i denne JSON.",
   "settings.arrImportInvalidJson":
@@ -7922,7 +7947,7 @@ const da: LocaleDictionary = {
   "settings.arrImportRunFailed":
     "Importen stoppede, før den kunne gemme nogen regler.",
   "settings.arrImportCounts":
-    "{{total}} brugerdefineret format(er): {{saved}} gemt, {{review}} til gennemgang, {{skipped}} sprunget over, {{failed}} mislykkedes",
+    "Brugerdefinerede formater: {{total}} ({{saved}} gemt, {{review}} til gennemgang, {{skipped}} sprunget over, {{failed}} mislykkedes)",
   "settings.arrImportStateSaved": "Gemt, deaktiveret",
   "settings.arrImportStateNeedsReview": "Gemt, deaktiveret, kræver gennemgang",
   "settings.arrImportStateSavedFailedTranslation": "Gemt uden oversættelse",
@@ -7947,7 +7972,7 @@ const da: LocaleDictionary = {
   "settings.maintainerrImportRunFailed":
     "Importen stoppede, før alle regelgrupper var gemt.",
   "settings.maintainerrImportCounts":
-    "{{total}} regelgruppe(r): {{saved}} gemt, {{untranslated}} gemt uoversat, {{skipped}} sprunget over, {{failed}} ikke importeret",
+    "Regelgrupper: {{total}} ({{saved}} gemt, {{untranslated}} gemt uoversat, {{skipped}} sprunget over, {{failed}} ikke importeret)",
   "settings.maintainerrImportStateSaved": "Gemt, deaktiveret",
   "settings.maintainerrImportStateSavedFailedTranslation":
     "Gemt uoversat, deaktiveret",
@@ -9367,10 +9392,12 @@ const da: LocaleDictionary = {
   "status.queuedLatest": "Nyeste udgivelse for {{name}} sat i kø",
   "status.nothingFound": "Ingen resultater fundet.",
   "status.searchingTvdb": "Søger i TVDB-metadata efter »{{query}}«.",
-  "status.foundTvdb": "Fandt {{count}} TVDB-resultat(er).",
-  "status.foundNzb": "Fandt {{count}} NZBGeek-resultat(er).",
+  "status.foundTvdb": "Fandt {{count}} TVDB-resultater.",
+  "status.foundTvdb.one": "Fandt {{count}} TVDB-resultat.",
+  "status.foundNzb": "Fandt {{count}} NZBGeek-resultater.",
+  "status.foundNzb.one": "Fandt {{count}} NZBGeek-resultat.",
   "status.renamePreviewGenerated":
-    "Forhåndsvisning af omdøbning klar: {{renamable}} af {{total}} fil(er) kan omdøbes.",
+    "Forhåndsvisning af omdøbning klar. Filer, der kan omdøbes: {{renamable}} af {{total}}.",
   "status.renameQueued":
     "Omdøber i baggrunden; fremskridt vises under Aktivitet.",
   "status.releaseMissingCandidateToken":
@@ -9434,7 +9461,9 @@ const da: LocaleDictionary = {
   "status.indexerSynced":
     "Indeksere administreret af {{name}} er synkroniseret.",
   "status.mismatchRecoveryQueued":
-    "{{count}} element(er) til genopretning efter uoverensstemmelse sat i kø.",
+    "{{count}} elementer til genopretning efter uoverensstemmelse sat i kø.",
+  "status.mismatchRecoveryQueued.one":
+    "{{count}} element til genopretning efter uoverensstemmelse sat i kø.",
   "status.titleScanSuccess":
     "Scanning fuldført. {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} umatchet.",
   "status.titleMonitoringEnabled": "Overvågning af titel aktiveret.",
@@ -9520,7 +9549,9 @@ const da: LocaleDictionary = {
   "status.downloadClientCreated": "Downloadklient gemt.",
   "status.downloadClientUpdated": "Downloadklient opdateret.",
   "status.downloadClientDeletedWithMappings":
-    "Downloadklienten {{name}} er slettet. {{count}} indekser(e) er gået tilbage til Automatisk.",
+    "Downloadklienten {{name}} er slettet. {{count}} indeksere er gået tilbage til Automatisk.",
+  "status.downloadClientDeletedWithMappings.one":
+    "Downloadklienten {{name}} er slettet. {{count}} indekser er gået tilbage til Automatisk.",
   "status.indexerDownloadClientMappingSaving":
     "Gemmer ruter for downloadklienter…",
   "status.indexerDownloadClientMappingSaved":
@@ -9752,7 +9783,7 @@ const da: LocaleDictionary = {
   "wanted.searchJobComplete":
     "Søgning afsluttet: {{processed}} søgt, {{grabbed}} hentet, {{failed}} mislykkedes.",
   "wanted.searchJobCancelled":
-    "Søgningen blev annulleret efter {{processed}} element(er); {{grabbed}} hentet.",
+    "Søgningen blev annulleret. Behandlet: {{processed}}, hentet: {{grabbed}}.",
   "wanted.colPhase": "Fase",
   "wanted.colLatestDecision": "Seneste beslutning",
   "wanted.colScore": "Point",
@@ -9811,7 +9842,9 @@ const da: LocaleDictionary = {
     "Udgivelsen blev sat i kø, men listen kunne ikke opdateres. Opdater siden for at se den aktuelle status.",
   "wanted.standbyCancelAndQueue": "Annuller og sæt i kø",
   "wanted.standbyQueuedCancelFailed":
-    "Udgivelsen blev sat i kø, men {{count}} modstridende download(s) kunne ikke annulleres og kører stadig.",
+    "Udgivelsen blev sat i kø, men {{count}} modstridende downloads kunne ikke annulleres og kører stadig.",
+  "wanted.standbyQueuedCancelFailed.one":
+    "Udgivelsen blev sat i kø, men {{count}} modstridende download kunne ikke annulleres og kører stadig.",
   "wanted.standbyRank": "Rang {{rank}}",
   "wanted.standbyIndexer": "Indekser",
   "wanted.standbySize": "Størrelse",
@@ -10480,9 +10513,12 @@ const da: LocaleDictionary = {
   "settings.backupsPasswordMismatch": "Adgangskoderne er ikke ens",
   "settings.backupsQueued":
     "Oprettelse af sikkerhedskopi startet i baggrunden.",
-  "settings.backupsDeletedCount": "{{count}} sikkerhedskopi(er) slettet.",
+  "settings.backupsDeletedCount": "{{count}} sikkerhedskopier slettet.",
+  "settings.backupsDeletedCount.one": "{{count}} sikkerhedskopi slettet.",
   "settings.backupsDeleteFailedCount":
-    "Kunne ikke slette {{count}} sikkerhedskopi(er).",
+    "Kunne ikke slette {{count}} sikkerhedskopier.",
+  "settings.backupsDeleteFailedCount.one":
+    "Kunne ikke slette {{count}} sikkerhedskopi.",
   "settings.backupsCreating": "Opretter",
   "settings.backupsReady": "Klar",
   "settings.backupsInvalid": "Ugyldig",
@@ -12380,10 +12416,11 @@ const da: LocaleDictionary = {
   "move.mergeBlockedHeading":
     "Denne fletning kan ikke køre: disse poster kan ikke overføres.",
   "move.mergeCarried":
-    "{{files}} mediefil(er) og {{history}} historikpost(er) følger med.",
+    "Følger med: mediefiler ({{files}}) og historikposter ({{history}}).",
   "move.mergeDropped":
     "Andre poster på denne titel (mærker, anmodninger, anskaffelsestilstand), der udgår sammen med den: {{count}}.",
-  "move.mergeRoleChangesHeading": "{{demotions}} fil(er) bliver ekstra kopier",
+  "move.mergeRoleChangesHeading":
+    "Filer, der bliver ekstra kopier: {{demotions}}",
   "move.mergeRoleChangesHeadingPlain": "Filroller",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED":
     "»{{title}}« har allerede en primær fil til disse afsnit. De indkommende filer beholdes som ekstra kopier, og intet, der allerede er der, erstattes.",
@@ -12428,7 +12465,7 @@ const da: LocaleDictionary = {
   "move.deselect": "Fravælg",
   "move.deselectedCount": "Titler fjernet fra denne flytning: {{count}}.",
   "move.restoreSelection": "Gendan valg",
-  "move.titleFileSummary": "{{files}} fil(er) · {{size}}",
+  "move.titleFileSummary": "Filer: {{files}} · {{size}}",
   "move.freeSpaceRequired":
     "Kræver {{required}} på destinationen; {{available}} ledig.",
   "move.freeSpaceUnknown": "ukendt",
@@ -14133,7 +14170,8 @@ const da: LocaleDictionary = {
     "Angiv en kode fra din godkendelsesapp eller en gendannelseskode.",
   "catalog.summary.movie": "{{formattedCount}} titel",
   "catalog.summary.movies": "{{formattedCount}} titler",
-  "catalog.summary.series": "{{formattedCount}} serie(r)",
+  "catalog.summary.series": "{{formattedCount}} serier",
+  "catalog.summary.series.one": "{{formattedCount}} serie",
   "catalog.summary.anime": "{{formattedCount}} anime",
   "requests.queueTitle": "Anmodningskø",
   "requests.type.label": "Anmodningstype",

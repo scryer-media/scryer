@@ -24,7 +24,7 @@ const pl: LocaleDictionary = {
   "pendingImports.conflict.sampledFiles":
     "Pokazano tylko próbkę ścieżek; liczby obejmują wszystkie pliki.",
   "pendingImports.conflict.ownershipHelp":
-    "Ten tytuł jest już właścicielem {{folder}}. Wyświetl podgląd opcji Przejmij wszystkie lub Zachowaj jeden, aby uporządkować jego foldery, albo użyj Popraw dopasowanie, jeśli ten folder należy do innego tytułu.",
+    "Ten tytuł jest już właścicielem {{folder}}. Wyświetl podgląd opcji „Przejmij wszystkie” lub „Zachowaj jeden”, aby uporządkować jego foldery, albo użyj „Popraw dopasowanie”, jeśli ten folder należy do innego tytułu.",
   "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
     "Zaznacz oczekujące konflikty folderów do rozwiązania.",
   "error.reason.LOCATION_CONFLICT_NOT_FOUND":
@@ -60,7 +60,7 @@ const pl: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
     "Folder konfliktu zawiera film wskazujący inny tytuł. Przenieś każdy film do osobnego folderu, a potem odśwież podgląd.",
   "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
-    "Ten tytuł jest podzielony na części, więc zachowanie jednego pliku usunęłoby pozostałe. Użyj zamiast tego Przejmij wszystkie.",
+    "Ten tytuł jest podzielony na części, więc zachowanie jednego pliku usunęłoby pozostałe. Użyj zamiast tego „Przejmij wszystkie”.",
   "pendingImports.conflict.select": "Zaznacz konflikt",
   "pendingImports.conflict.adoptAll": "Przejmij wszystkie",
   "pendingImports.conflict.keepOne": "Zachowaj jeden",
@@ -112,7 +112,7 @@ const pl: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Zachowanie jednego folderu",
   "settings.copyVerificationTitle": "Weryfikacja kopiowania",
   "settings.copyVerificationScope":
-    "Dotyczy importów z klientów pobierania oraz przenoszenia bibliotek i folderów głównych. Domyślna jest opcja Szybka. Wybierz Pełna, gdy przenosisz dane z dysku, który zamierzasz wyczyścić.",
+    "Dotyczy importów z klientów pobierania oraz przenoszenia bibliotek i folderów głównych. Domyślna jest opcja „Szybka”. Wybierz „Pełna”, gdy przenosisz dane z dysku, który zamierzasz wyczyścić.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Nie udało się zweryfikować mediów, więc nie mogą zastąpić istniejącego pliku w bibliotece.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -129,7 +129,7 @@ const pl: LocaleDictionary = {
     "Kontener ({{structure}}) deklaruje {{declaredEnd}}, ale plik ma {{fileLength}}, więc brakuje {{missingBytes}}. Import czeka na przegląd.",
   "media.extentStructure.matroskaSegment": "Segment Matroska",
   "media.extentStructure.matroskaSeekEntry": "Wpis wyszukiwania Matroska",
-  "media.extentStructure.mp4TopLevelBox": "Pudełko najwyższego poziomu MP4",
+  "media.extentStructure.mp4TopLevelBox": "Blok najwyższego poziomu MP4",
   "media.extentStructure.mp4SampleTable": "Tabela próbek MP4",
   "media.extentStructure.riffSize": "Rozmiar nagłówka RIFF",
   "media.extentStructure.aviMovi": "Lista movi AVI",
@@ -147,13 +147,13 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_DETAILS_TOO_LONG":
     "Szczegóły są zbyt długie. Użyj najwyżej 4096 znaków.",
   "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
-    "Opisz problem, gdy powodem jest Coś innego.",
+    "Opisz problem, gdy powodem jest „Coś innego”.",
   "error.reason.MEDIA_REASON_UNKNOWN":
     "Ten powód zgłoszenia nie jest rozpoznawany.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
     "Ten plik ma inne dowiązania twarde, więc jego usunięcie nie zwolni miejsca. Zamiast tego oznacz go jako wadliwy.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
-    "Ten plik jest dowiązany twardo do swojej kopii w pobranych. Usuń obie nazwy albo anuluj.",
+    "Ten plik jest dowiązany twardo do swojej kopii w folderze pobierania. Usuń obie nazwy albo anuluj.",
   "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
     "Usuwanie zgłoszonego pliku nie jest obsługiwane na tej platformie. Zamiast tego oznacz go jako wadliwy.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
@@ -186,7 +186,7 @@ const pl: LocaleDictionary = {
   "initialAuth.networkEnvironment":
     "Ta instalacja ustala adres Scryera za pomocą SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Bez uwierzytelniania każdy w twojej sieci, kto może połączyć się ze Scryerem, otrzymuje pełne uprawnienia administratora, a dostęp bez uwierzytelniania z innych komputerów jest przestarzały. Jeśli inne komputery mają korzystać ze Scryera, wybierz zamiast tego „Wymagaj hasła administratora”.",
+    "Bez uwierzytelniania każdy w twojej sieci, kto może połączyć się ze Scryerem, otrzymuje pełne uprawnienia administratora, a dostęp bez uwierzytelniania z innych komputerów jest wycofywany. Jeśli inne komputery mają korzystać ze Scryera, wybierz zamiast tego „Wymagaj hasła administratora”.",
   "initialAuth.restartTitle": "Uruchom ponownie Scryera",
   "initialAuth.restartBody":
     "Konfiguracja została zapisana. Inne komputery będą mogły połączyć się ze Scryerem po jego ponownym uruchomieniu.",
@@ -275,7 +275,7 @@ const pl: LocaleDictionary = {
   "error.reason.INDEXER_CATEGORY_MISMATCH":
     "Kategoria indeksera nie pasuje do przedmiotu wydania.",
   "importHistory.skipReason.SCENE_SUBTITLE_PENDING":
-    "Napisy sceniczne są nadal przygotowywane",
+    "Napisy sceny są nadal przygotowywane",
   "importHistory.skipReason.ALREADY_IMPORTED": "Już zaimportowano",
   "importHistory.skipReason.DUPLICATE_FILE": "Zduplikowany plik",
   "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED":
@@ -297,7 +297,7 @@ const pl: LocaleDictionary = {
   "importHistory.skipReason.PERMISSION_DENIED": "Odmowa dostępu",
   "importHistory.skipReason.PASSWORD_REQUIRED": "Wymagane hasło archiwum",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
-    "Wymagany ekstraktor archiwów",
+    "Wymagana wtyczka do rozpakowywania archiwów",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
     "Przekroczono limit czasu rozpakowywania archiwum",
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
@@ -339,7 +339,7 @@ const pl: LocaleDictionary = {
   "error.fallback.failedToUpdateFacetVisibility":
     "Nie udało się zaktualizować wyświetlanych typów mediów.",
   "error.fallback.failedToUpdateSponsorPreference":
-    "Nie udało się zaktualizować preferencji wsparcia.",
+    "Nie udało się zaktualizować ustawienia przycisku Wesprzyj.",
   "error.fallback.importFailed": "Import nie powiódł się",
   "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
     "Wynik tworzenia jest niepewny. Przed ponowną próbą odśwież aplikacje OAuth.",
@@ -525,7 +525,7 @@ const pl: LocaleDictionary = {
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Pobrany artefakt NZB przekracza limit rozmiaru.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
-    "Dane pobranego NZB są plikiem; przygotować można tylko pliki NZB zwykłe lub skompresowane gzip, zlib albo zstd.",
+    "Pobrane dane NZB są plikiem; przygotować można tylko pliki NZB zwykłe lub skompresowane gzip, zlib albo zstd.",
   "error.reason.ACQUISITION_NZB_DECOMPRESSION_FAILED":
     "Nie udało się rozpakować skompresowanych danych NZB.",
   "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
@@ -653,7 +653,7 @@ const pl: LocaleDictionary = {
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST":
     "Właściciel deweloperskiego klucza API nie istnieje.",
   "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
-    "Klucze API zasiane ze środowiska są zarządzane przez SCRYER_DEV_API_KEYS.",
+    "Klucze API wczytane ze środowiska są zarządzane przez SCRYER_DEV_API_KEYS.",
   "error.reason.API_KEY_EXPIRED_REVOKED":
     "Klucz API wygasł lub został unieważniony.",
   "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
@@ -853,7 +853,7 @@ const pl: LocaleDictionary = {
   "error.reason.CATALOG_TITLE_REQUIRED":
     "Należy podać co najmniej jeden tytuł.",
   "error.reason.CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING":
-    "Tag tytułu zmienił się, gdy jego zmiana nazwy oczekiwała.",
+    "Tag tytułu zmienił się, gdy zmiana nazwy czekała na wykonanie.",
   "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
     "Zbyt wiele jednoczesnych wyszukiwań interaktywnych.",
   "error.reason.CATALOG_TVDB_ID_INVALID": "Identyfikator TVDB musi być liczbą.",
@@ -1109,7 +1109,7 @@ const pl: LocaleDictionary = {
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Każdy profil jakości ocenia ten format na 0, więc reguła ma wynik 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
-    "Nie udało się przetłumaczyć tej grupy reguł, więc zapisano ją jako regułę startową do ręcznego dokończenia.",
+    "Nie udało się przekonwertować tej grupy reguł, więc zapisano ją jako regułę startową do ręcznego dokończenia.",
   "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
     "Maintainerr zwrócił więcej danych, niż odczytuje jeden import.",
   "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
@@ -1192,7 +1192,7 @@ const pl: LocaleDictionary = {
   "error.reason.HTTP_BACKUP_METADATA_NOT_FOUND":
     "Nie znaleziono metadanych kopii zapasowej.",
   "error.reason.HTTP_BACKUP_TICKET_QUERY_FORBIDDEN":
-    "Bilet pobrania kopii zapasowej w zapytaniu nie jest akceptowany.",
+    "Bilet pobrania kopii zapasowej nie jest akceptowany w ciągu zapytania.",
   "error.reason.HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID":
     "Nieprawidłowe żądanie pobrania wydania.",
   "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
@@ -1479,7 +1479,7 @@ const pl: LocaleDictionary = {
   "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY":
     "Katalog danych pobierania ma zbyt wiele wpisów, aby bezpiecznie go zinwentaryzować.",
   "error.reason.IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH":
-    "Wpis inwentarza danych pobierania nie jest bezpieczną ścieżką względną.",
+    "Wpis w spisie danych pobierania nie jest bezpieczną ścieżką względną.",
   "error.reason.IMPORT_DOWNLOAD_STATE_UNAVAILABLE":
     "Nie udało się ustalić bieżącego stanu pobierania w kliencie; spróbuj ponownie, gdy jego historia będzie dostępna.",
   "error.reason.IMPORT_DOWNLOAD_STILL_BEING_IMPORTED":
@@ -1568,7 +1568,7 @@ const pl: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Katalog źródłowy importu ręcznego jest niedostępny.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Tytuł importu ręcznego nie pasuje do zgłoszenia Scryera, które pobrało to wydanie.",
+    "Tytuł importu ręcznego nie pasuje do zgłoszenia Scryera, które zleciło to pobieranie.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Ręcznie wybrany tytuł nie jest tytułem, dla którego zgłoszono to pobieranie.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1815,7 +1815,7 @@ const pl: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Wybór importu ręcznego jest niedostępny; otwórz ponownie okno importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Tytuł importu ręcznego nie pasuje do zgłoszenia Scryera, które pobrało to wydanie.",
+    "Tytuł importu ręcznego nie pasuje do zgłoszenia Scryera, które zleciło to pobieranie.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Zmapowany klient pobierania już nie istnieje.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -1912,7 +1912,7 @@ const pl: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
     "Bazowy adres URL proxy SOCKS4 musi używać socks4 lub socks4a.",
   "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
-    "Schematy socks5h:// i socks4a:// rozwiązują nazwy na proxy. Użyj socks5:// lub socks4://, aby rozwiązywać je lokalnie.",
+    "Schematy socks5h:// i socks4a:// rozwiązują nazwy po stronie proxy. Użyj socks5:// lub socks4://, aby rozwiązywać je lokalnie.",
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "Bazowy adres URL proxy SOCKS5 musi używać socks5 lub socks5h.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
@@ -2096,11 +2096,11 @@ const pl: LocaleDictionary = {
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Powiązany folder wymaga jawnego rozstrzygnięcia własności przed skanowaniem.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
-    "Plik usuwania cyklu życia zmienił się; wymagana jest ponowna ocena.",
+    "Plik do usunięcia według cyklu życia zmienił się; wymagana jest ponowna ocena.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
-    "Zmienił się odcisk usuwania cyklu życia.",
+    "Zmienił się odcisk plików do usunięcia według cyklu życia.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED":
-    "Cele usuwania cyklu życia zmieniły się; wymagana jest ponowna ocena.",
+    "Cele usuwania według cyklu życia zmieniły się; wymagana jest ponowna ocena.",
   "error.reason.LIBRARY_MEDIA_FILE_NOT_FOUND":
     "Nie znaleziono pliku multimedialnego.",
   "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
@@ -2219,7 +2219,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":
     "Skanowanie biblioteki nie jest obsługiwane dla tego typu mediów.",
   "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":
-    "Usuwanie według zasad z zakresem nie może usuwać katalogów.",
+    "Usuwanie według zasad ograniczonych zakresem nie może usuwać katalogów.",
   "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
     "Wybrany folder jest folderem porządkującym lub ma mieszany układ tytułów; wybierz folder tytułu zawierający jego media.",
   "error.reason.LIBRARY_SYMLINK_REFUSED":
@@ -2263,7 +2263,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIST_COULD_NOT_START_ACCOUNT_LINK":
     "Nie udało się rozpocząć powiązania konta.",
   "error.reason.LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION":
-    "Zmiany odejść wymagają uprawnienia do zarządzania tytułami.",
+    "Zmiany dotyczące zniknięć z listy wymagają uprawnienia do zarządzania tytułami.",
   "error.reason.LIST_EXCLUSION_NOT_FOUND": "Nie znaleziono wykluczenia listy.",
   "error.reason.LIST_OWNER_DISABLED": "Właściciel listy jest wyłączony.",
   "error.reason.LIST_OWNER_NOT_FOUND": "Nie znaleziono właściciela listy.",
@@ -2368,7 +2368,7 @@ const pl: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
     "Żaden plik docelowy nie ma nazwy i rozmiaru brakującego źródła.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
-    "Przekroczono limit wygenerowanego inwentarza miejsca docelowego.",
+    "Przekroczono limit wygenerowanego spisu plików miejsca docelowego.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
     "Plan odzyskiwania nie ma miejsca docelowego.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
@@ -2402,7 +2402,7 @@ const pl: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED":
     "Osiągnięto limit wykrywania folderów; brak automatycznej naprawy.",
   "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS":
-    "Ten tytuł identyfikuje kilka folderów.",
+    "Ten tytuł jest identyfikowany przez kilka folderów.",
   "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
     "Dokładna tożsamość folderu zmieniła się; własność pozostaje nierozstrzygnięta.",
   "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
@@ -2589,7 +2589,7 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_ANALYSIS_INVALID":
     "Wynik analizy mediów jest nieprawidłowy.",
   "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
-    "Liczba wątków grafik musi wynosić dwa lub cztery.",
+    "Liczba procesów roboczych grafik musi wynosić dwa lub cztery.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Koder buforowanego JPEG zwrócił nieprawidłowy AVIF.",
   "error.reason.MEDIA_CACHED_WEBP_INVALID":
@@ -2605,9 +2605,9 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
     "Buforowany JPEG przekracza limit rozmiaru źródła.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
-    "Przedłużenie zajęcia musi sięgać w przyszłość.",
+    "Przedłużenie blokady musi sięgać w przyszłość.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
-    "Przedłużenie zajęcia musi wydłużać aktywną, skończoną dzierżawę.",
+    "Przedłużenie blokady musi wydłużać aktywną blokadę ograniczoną w czasie.",
   "error.reason.MEDIA_COLLECTION_NOT_FOUND": "Nie znaleziono kolekcji.",
   "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
     "Należy podać co najmniej jedno pole kolekcji.",
@@ -2683,7 +2683,7 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
     "Nie można usunąć folderu głównego biblioteki, dopóki odwołują się do niego tytuły.",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
-    "Zajęcie cyklu życia nie jest już aktywne.",
+    "Blokada cyklu życia nie jest już aktywna.",
   "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND": "Nie znaleziono konta listy.",
   "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
     "Nie znaleziono wykluczenia listy.",
@@ -2758,7 +2758,7 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
     "Zatwierdzony profil jakości jest wymagany.",
   "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
-    "Przedłużenie zajęcia musi wydłużać skończoną dzierżawę w przyszłość.",
+    "Przedłużenie blokady musi przesuwać w przyszłość koniec blokady ograniczonej w czasie.",
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Ta prośba o media nie należy do ciebie.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
@@ -2769,7 +2769,7 @@ const pl: LocaleDictionary = {
     "Typ mediów biblioteki nie pasuje do typu żądanych mediów.",
   "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "Nie znaleziono biblioteki.",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
-    "Nie znaleziono zajęcia cyklu życia.",
+    "Nie znaleziono blokady cyklu życia.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
     "Zatwierdzenie filmu z listy musi zachować wybrany film.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
@@ -2794,7 +2794,7 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN":
     "Wybrany profil jakości jest nieznany.",
   "error.reason.MEDIA_REQUEST_RELEASE_REASON_REQUIRED":
-    "Powód zwolnienia jest wymagany.",
+    "Powód zdjęcia blokady jest wymagany.",
   "error.reason.MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY":
     "Żądany profil jakości nie jest dozwolony dla tej biblioteki.",
   "error.reason.MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED":
@@ -2871,7 +2871,7 @@ const pl: LocaleDictionary = {
   "error.reason.MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION":
     "Test Emby Connect wymaga połączenia Emby.",
   "error.reason.MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED":
-    "Nazwa użytkownika lub e-mail Emby Connect jest wymagany.",
+    "Wymagana jest nazwa użytkownika lub e-mail Emby Connect.",
   "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
     "Tożsamość serwera Emby nie pasuje do zapisanego połączenia.",
   "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
@@ -3462,7 +3462,7 @@ const pl: LocaleDictionary = {
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nie udało się zbudować silnika reguł.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
-    "Języki indeksera są zbyt duże dla podglądu punktacji.",
+    "Lista języków indeksera jest zbyt duża dla podglądu punktacji.",
   "error.reason.RULE_INPUT_RETIRED":
     "Reguła używa wycofanego pola wejściowego.",
   "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
@@ -3519,7 +3519,7 @@ const pl: LocaleDictionary = {
   "error.reason.RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS":
     "Filtr tagów dotyczy tylko zarządzanych zestawów reguł.",
   "error.reason.RULE_TARGETS_PERSON":
-    "Reguły próśb nie mogą być skierowane do osoby.",
+    "Reguły próśb nie mogą być ukierunkowane na konkretną osobę.",
   "error.reason.RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT":
     "Test zapisanej reguły nie może zawierać kontekstu szkicu, edycji ani kopii.",
   "error.reason.RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH":
@@ -3848,7 +3848,7 @@ const pl: LocaleDictionary = {
   "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
     "Nieobsługiwana wersja skrótu hasła.",
   "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
-    "Hasło musi mieć co najmniej {{minLength}} znaków.",
+    "Hasło jest za krótkie. Minimalna liczba znaków: {{minLength}}.",
   "error.passwordLengthRequirement":
     "Hasło nie spełnia skonfigurowanego wymogu długości.",
   "error.reason.SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
@@ -3975,7 +3975,7 @@ const pl: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
     "Nie można zastąpić i wyczyścić klucza automatycznych kopii zapasowych w tym samym żądaniu.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
-    "Klucz automatycznych kopii zapasowych musi mieć co najmniej 8 znaków innych niż białe.",
+    "Klucz automatycznych kopii zapasowych musi mieć co najmniej 8 znaków, nie licząc białych znaków.",
   "error.reason.SETTINGS_BACKUP_PATH_INVALID":
     "Ścieżka kopii zapasowych musi być katalogiem.",
   "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
@@ -4233,7 +4233,7 @@ const pl: LocaleDictionary = {
   "error.ruleActionUnknownQualityProfile":
     "Żaden profil jakości nie ma tej nazwy, więc reguła nie może go zastosować.",
   "error.ruleActionUndefinedTag":
-    "Ten tag nie jest zdefiniowany w Ustawienia › Tagi, więc zostanie pominięty przy stosowaniu reguły.",
+    "Ten tag nie jest zdefiniowany w „Ustawienia › Tagi”, więc zostanie pominięty przy stosowaniu reguły.",
   "settings.regoSnippet.shapeRequest":
     "Ustaw dzierżawę zapisywaną przy zatwierdzeniu, gdy fakt jest spełniony.",
   "settings.regoSnippet.tagRequest":
@@ -4321,7 +4321,7 @@ const pl: LocaleDictionary = {
   "error.reason.INTERFACE_REQUEST_RULE_SAMPLE_INVALID":
     "Przykład reguły próśb jest nieprawidłowy.",
   "error.reason.INTERFACE_ACQUISITION_SCOPE_INVALID":
-    "Wyszukiwanie automatyczne wymaga tytułu i opcjonalnie sezonu, bez filtrów Poszukiwane.",
+    "Wyszukiwanie automatyczne wymaga tytułu i opcjonalnie sezonu, bez filtrów „Poszukiwane”.",
   "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE":
     "Wybierz bezwzględną ścieżkę katalogu.",
   "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "Wybierz katalog.",
@@ -4587,7 +4587,7 @@ const pl: LocaleDictionary = {
   "httpRelease.refusal.noAudioResource":
     "Żaden zasób multimedialny nie spełnia wymaganych języków dźwięku.",
   "httpRelease.refusal.unsupportedAuth":
-    "Ten zasób wymaga logowania u dostawcy, którego pobieracz HTTP nie może zapewnić.",
+    "Ten zasób wymaga zalogowania u dostawcy, czego pobieracz HTTP nie może zapewnić.",
   "httpRelease.refusal.unknownContainer":
     "Nie udało się rozpoznać pobranych danych jako obsługiwanego kontenera wideo. Częściowy plik zachowano.",
   "httpRelease.refusal.destinationExists":
@@ -4599,7 +4599,7 @@ const pl: LocaleDictionary = {
   "palette.title": "Paleta kolorów",
   "palette.description":
     "Wybierz wygląd swojego konta na wszystkich urządzeniach.",
-  "palette.scryerDefault": "Domyślna Scryer",
+  "palette.scryerDefault": "Domyślna Scryera",
   "palette.slate": "Łupek",
   "palette.ocean": "Ocean",
   "palette.forest": "Las",
@@ -4840,7 +4840,8 @@ const pl: LocaleDictionary = {
     "Liczy elementy tablicy, zbioru lub obiektu albo znaki w ciągu.",
   "settings.regoHelper.objectGet":
     "Odczytuje klucz obiektu, a gdy go brak, zwraca wartość domyślną. W regułach próśb i cyklu życia używaj nazwanego faktu wejściowego.",
-  "settings.regoHelper.startsWith": "Zwraca, czy ciąg zaczyna się od prefiksu.",
+  "settings.regoHelper.startsWith":
+    "Sprawdza, czy ciąg zaczyna się od prefiksu.",
   "settings.regoSnippet.scoreEntry":
     "Dodaj nazwaną korektę punktacji, gdy warunek wydania jest spełniony.",
   "settings.regoSnippet.tagScore":
@@ -4856,7 +4857,7 @@ const pl: LocaleDictionary = {
   "settings.regoSnippet.unmonitorTagged":
     "Wyłącz monitorowanie elementu oznaczonego tagiem.",
   "settings.regoSnippet.tagAfterDays":
-    "Oznacz tagiem element dodany dawniej niż podana liczba dni.",
+    "Oznacz tagiem element dodany więcej niż podaną liczbę dni temu.",
   "settings.regoSnippet.setProfile":
     "Przenieś duże tytuły do nazwanego profilu jakości.",
   "settings.trustedProxiesTitle": "Zaufane proxy dla ograniczania żądań",
@@ -5156,7 +5157,7 @@ const pl: LocaleDictionary = {
   "dashboard.layout.configurePanel": "Konfiguruj {{name}}",
   "dashboard.layout.applyPanelSettings": "Zastosuj",
   "dashboard.layout.empty":
-    "Na pulpicie nie ma paneli. Otwórz Panele, aby je dodać.",
+    "Na pulpicie nie ma paneli. Otwórz „Panele”, aby je dodać.",
   "dashboard.layout.saved": "Zapisano układ pulpitu.",
   "dashboard.layout.saveFailed": "Nie udało się zapisać układu pulpitu.",
   "dashboard.layout.resetDone": "Przywrócono domyślny układ pulpitu.",
@@ -5240,7 +5241,7 @@ const pl: LocaleDictionary = {
     "Ustawiono SCRYER_MCP_ENABLED i to ta zmienna decyduje, czy serwer MCP odpowiada. Zapisany wybór zacznie obowiązywać po usunięciu zmiennej.",
   "settings.securityLocalTrust": "Zaufanie do sieci lokalnej",
   "settings.securityLocalTrustHelp":
-    "Otwarty tryb administratora i pomijanie dla lokalnych adresów IP ufają żądaniu ze względu na adres, z którego przychodzi. Te ustawienia zawężają to zaufanie.",
+    "„Otwarty tryb administratora” i „Pomijaj dla lokalnych adresów IP” ufają żądaniu ze względu na adres, z którego przychodzi. Te ustawienia zawężają to zaufanie.",
   "settings.securityLocalTrustProxyWarning":
     "Niebezpieczne za odwrotnym proxy, które nie przekazuje adresów klientów. Każde żądanie przychodzi wtedy z lokalnego adresu proxy i pomija logowanie.",
   "settings.securityAuthlessProxyWarning":
@@ -5383,7 +5384,7 @@ const pl: LocaleDictionary = {
   "indexerClients.apiKey": "Klucz API",
   "indexerClients.keyActive": "Klucz aktywny",
   "indexerClients.keyRevoked": "Klucz unieważniony",
-  "indexerClients.lastUsed": "Ostatnio użyty",
+  "indexerClients.lastUsed": "Ostatnie użycie",
   "indexerClients.never": "Nigdy",
   "indexerClients.outcome.caps": "Przygotowano odpowiedź o możliwościach",
   "indexerClients.outcome.search": "Przygotowano odpowiedź wyszukiwania",
@@ -5517,7 +5518,7 @@ const pl: LocaleDictionary = {
   "status.proxyTestFailed": "Test proxy nie powiódł się.",
   "status.editingProxy": "Edycja proxy {{name}}.",
   "status.proxyHostKeyReset":
-    "Zresetowano klucz hosta dla {{name}}. Następne połączenie ponownie przypnie serwer.",
+    "Zresetowano klucz hosta dla {{name}}. Następne połączenie ponownie przypnie klucz serwera.",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://host:port. Jeśli pominiesz port, użyty zostanie port 51820.",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -5612,7 +5613,7 @@ const pl: LocaleDictionary = {
     "Dźwięk: kodeki stratne akceptowalne (preferowany DDP)",
   "persona.trait.efficient.x265": "x265: nagradzany w każdej rozdzielczości",
   "persona.trait.efficient.size":
-    "Rozmiar pliku: preferowane zwarte kodowania, zbyt duże pliki mocno karane",
+    "Rozmiar pliku: preferowane oszczędne kodowania, zbyt duże pliki mocno karane",
   "persona.trait.efficient.remux": "Remux: bez priorytetu",
   "persona.trait.efficient.hdr": "HDR: standardowo",
   "persona.trait.compatible.source": "Źródło: preferowane WEB-DL",
@@ -5709,14 +5710,14 @@ const pl: LocaleDictionary = {
   "settings.libraryScanButton": "Skanuj bibliotekę",
   "settings.libraryScanRunning": "Skanowanie biblioteki…",
   "settings.libraryScanSummary":
-    "Zaimportowano: {{imported}}, pominięto: {{skipped}}, niedopasowane: {{unmatched}}.",
+    "Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanFailed": "Skanowanie biblioteki nie powiodło się.",
   "settings.libraryScanCancel": "Anuluj",
   "settings.libraryScanRunInBackground": "Uruchom w tle",
   "settings.libraryScanCancelFailed":
     "Nie udało się anulować skanowania biblioteki.",
   "settings.libraryScanCanceledSummary":
-    "Anulowano skanowanie biblioteki. Zaimportowano: {{imported}}, pominięto: {{skipped}}, niedopasowane: {{unmatched}}.",
+    "Anulowano skanowanie biblioteki. Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Skanowanie biblioteki: {{facet}}",
   "settings.libraryScanDiscovering": "Wykrywanie tytułów…",
   "settings.libraryScanProgressPending": "Oczekiwanie na wykrywanie…",
@@ -5747,11 +5748,11 @@ const pl: LocaleDictionary = {
   "jobs.schedule": "Harmonogram",
   "jobs.never": "Nigdy",
   "jobs.runSummaryCompleted": "Ukończone",
-  "jobs.runSummaryRunning": "Uruchomione",
+  "jobs.runSummaryRunning": "W toku",
   "jobs.recentRuns": "Ostatnie uruchomienia",
   "jobs.loadingRecentRuns": "Wczytywanie ostatnich uruchomień…",
   "jobs.noRunsYet": "Nie zarejestrowano jeszcze uruchomień.",
-  "jobs.healthCheckIssues": "Problemy z kontroli kondycji",
+  "jobs.healthCheckIssues": "Problemy wykryte przez kontrolę kondycji",
   "jobs.fullHashBackfillFailures":
     "Pliki, dla których nie udało się obliczyć skrótu",
   "jobs.fullHashBackfillFailuresMore": "…oraz niewymienione: {{count}}",
@@ -5780,7 +5781,7 @@ const pl: LocaleDictionary = {
   "jobs.status.idle": "Bezczynne",
   "jobs.status.queued": "W kolejce",
   "jobs.status.discovering": "Wykrywanie",
-  "jobs.status.running": "Uruchomione",
+  "jobs.status.running": "W toku",
   "jobs.status.completed": "Ukończone",
   "jobs.status.warning": "Ostrzeżenie",
   "jobs.status.failed": "Nieudane",
@@ -5905,7 +5906,7 @@ const pl: LocaleDictionary = {
     "Jak często biblioteka jest sprawdzana pod kątem brakujących mediów i mediów do ulepszenia, a partia tytułów wyszukiwana. Dodanie tytułu, edycja profilu jakości i podobne zmiany od razu rozpoczynają przegląd. Przegląd nigdy nie jest uruchamiany częściej niż interwał odpytywania.",
   "settings.acquisitionWalkIntensity": "Intensywność przeglądu wyszukiwania",
   "settings.acquisitionWalkIntensityHelp":
-    "Ile mocy komputera może zużywać przegląd wyszukiwania. Normalna sama przełącza się na Cichą, gdy brakuje ponad 10 000 elementów lub są poniżej swojego poziomu docelowego, więc duża biblioteka pozostaje w tle. Intensywna nigdy się nie przełącza.",
+    "Ile mocy komputera może zużywać przegląd wyszukiwania. „Normalna” sama przełącza się na „Cichą”, gdy brakuje ponad 10 000 elementów lub są poniżej swojego poziomu docelowego, więc duża biblioteka pozostaje w tle. „Intensywna” nigdy się nie przełącza.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Cicha: przez około jedną dziesiątą czasu, jeden tytuł naraz",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5982,7 +5983,7 @@ const pl: LocaleDictionary = {
     "Jak długo wstrzymywać wydania z Usenetu przed pobraniem. 0 = pobierz natychmiast.",
   "settings.delayProfileTorrentDelay": "Opóźnienie torrentów (minuty)",
   "settings.delayProfileTorrentDelayHelp":
-    "Jak długo wstrzymywać wydania torrent przed pobraniem. 0 = pobierz natychmiast.",
+    "Jak długo wstrzymywać wydania torrentowe przed pobraniem. 0 = pobierz natychmiast.",
   "settings.delayProfileProtocolModeLabel": "Tryb protokołu",
   "settings.delayProfileProtocolModeHelp":
     "Opóźnienia liczone są od chwili, gdy indekser opublikował wydanie. Preferowany protokół rozstrzyga między wydaniami poza tym równoważnymi i decyduje o możliwości pominięcia opóźnienia.",
@@ -6034,10 +6035,11 @@ const pl: LocaleDictionary = {
     "Bieżące zmiany profilu seedowania zostaną utracone.",
   "settings.seedingProfileDeleteConfirm": "Usunąć ten profil seedowania?",
   "settings.seedingProfileNameLabel": "Nazwa",
-  "settings.seedingProfileNamePlaceholder": "np. Prywatny tracker — udział 1.0",
+  "settings.seedingProfileNamePlaceholder":
+    "np. Prywatny tracker — współczynnik 1.0",
   "settings.seedingProfileGoalPlaceholder":
     "Pozostaw puste, aby użyć limitu klienta",
-  "settings.seedingProfileRatioLabel": "Udział",
+  "settings.seedingProfileRatioLabel": "Współczynnik udziału",
   "settings.seedingProfileRatioHelp":
     "Zatrzymaj seedowanie po osiągnięciu tego współczynnika udziału. Wpisz 0.00, jeśli nie ma obowiązku seedowania; respektowane minima trackera mogą go podnieść. Puste pole oznacza limit klienta pobierania.",
   "settings.seedingProfileNameRequired": "Wpisz nazwę tego profilu.",
@@ -6058,7 +6060,7 @@ const pl: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersRoutingHelp":
     "Profil przypisany tylko przez wpis kierowania do klienta pobierania nie stosuje swojego minimum: sprawdzenie odbywa się przed wyborem klienta, więc bierze pod uwagę profil indeksera, potem profil zaimportowany z Prowlarr, a potem profil domyślny.",
   "settings.seedingProfileMinimumSeedersInheritHelp":
-    "Puste pole dziedziczy ustawienie Domyślna minimalna liczba seedów, a nie wartość zaimportowaną z Prowlarr — przypisanie tego profilu do indeksera zarządzanego przez Prowlarr zastępuje zaimportowane minimum.",
+    "Puste pole dziedziczy ustawienie „Domyślna minimalna liczba seedów”, a nie wartość zaimportowaną z Prowlarr — przypisanie tego profilu do indeksera zarządzanego przez Prowlarr zastępuje zaimportowane minimum.",
   "settings.seedingProfileMinimumSeedersPlaceholder":
     "Pozostaw puste, aby użyć domyślnej wartości systemowej",
   "settings.seedingProfileMinimumSeedersOffBadge":
@@ -6078,23 +6080,24 @@ const pl: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Paczki sezonów: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Ignoruje minima trackera",
   "settings.seedingProfileNoneAvailable":
-    "Brak jeszcze profili — utwórz profil w Ustawienia → Profile seedowania",
+    "Brak jeszcze profili — utwórz profil w „Ustawienia → Profile seedowania”",
   "settings.seedingProfileSeasonPackAdvanced":
     "Nadpisania dla paczek sezonów (zaawansowane)",
   "settings.seedingProfileSeasonPackModeLabel": "Cele dla paczek sezonów",
   "settings.seedingProfileSeasonPackModeHelp":
-    "Dziedziczenie stosuje powyższe cele także do paczek sezonów. Nadpisanie stosuje zamiast nich cele dla paczek sezonów.",
+    "„Dziedzicz” stosuje powyższe cele także do paczek sezonów. „Nadpisz” stosuje zamiast nich cele dla paczek sezonów.",
   "settings.seedingProfileSeasonPackInherit": "Dziedzicz",
   "settings.seedingProfileSeasonPackOverride": "Nadpisz",
-  "settings.seedingProfileSeasonPackRatioLabel": "Udział dla paczek sezonów",
+  "settings.seedingProfileSeasonPackRatioLabel":
+    "Współczynnik udziału dla paczek sezonów",
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Czas seedowania dla paczek sezonów",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Używane tylko w trybie nadpisania. Udział 0.00 oznacza brak obowiązku seedowania; respektowane minima trackera mogą go podnieść. Puste pole zostawia ten cel klientowi pobierania.",
+    "Używane tylko w trybie nadpisania. Współczynnik udziału 0.00 oznacza brak obowiązku seedowania; respektowane minima trackera mogą go podnieść. Puste pole zostawia ten cel klientowi pobierania.",
   "settings.seedingProfileHonorTrackerMinimumsLabel":
     "Respektuj minima trackera",
   "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Podnieś ustalone cele do minimalnego udziału i czasu seedowania deklarowanych przez wydanie, aby prywatne trackery nie odnotowały hit and run.",
+    "Podnieś ustalone cele do minimalnego współczynnika udziału i czasu seedowania deklarowanych przez wydanie, aby prywatne trackery nie odnotowały „hit and run”.",
   "settings.seedingProfilePostImportTrackingLabel": "Po imporcie",
   "settings.seedingProfilePostImportTrackingHelp":
     "Czy Scryer nadal zarządza torrentem po zaimportowaniu plików.",
@@ -6167,7 +6170,7 @@ const pl: LocaleDictionary = {
   "settings.mediaServerRefreshOffer":
     "Odświeżaj bibliotekę tego serwera, gdy Scryer importuje, zmienia nazwy, usuwa lub przenosi media",
   "settings.mediaServerRefreshOfferHelp":
-    "Subskrybuje to połączenie w Powiadomieniach na zdarzenia: {{events}}. Możesz to zmienić lub usunąć tam.",
+    "Subskrybuje to połączenie w „Powiadomieniach” na zdarzenia: {{events}}. Możesz to tam zmienić lub usunąć.",
   "settings.mediaServerRefreshPluginMissing":
     "Odświeżanie biblioteki po imporcie wymaga wtyczki powiadomień tego serwera, która nie jest zainstalowana. Aby ją zainstalować, otwórz",
   "settings.mediaServerSiloApiUrl": "Adres API Silo",
@@ -6268,7 +6271,7 @@ const pl: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Usuwaj ukończone",
   "settings.downloadClientRemoveFailed": "Usuwaj nieudane",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "Usuwaj nieudane obejmuje pobrania, które nie powiodły się w kliencie. Torrent, którego import Scryer odrzucił, jest zawsze sprzątany jak zaimportowany: seeduje do osiągnięcia celu, a potem klient go usuwa.",
+    "„Usuwaj nieudane” obejmuje pobrania, które nie powiodły się w kliencie. Torrent, którego import Scryer odrzucił, jest zawsze sprzątany jak zaimportowany: seeduje do osiągnięcia celu, a potem klient go usuwa.",
   "settings.downloadClientUseSslInfo":
     "Używaj SSL/TLS przy łączeniu z tym klientem pobierania.",
   "settings.downloadClientFilesystemPathMapping":
@@ -6301,7 +6304,7 @@ const pl: LocaleDictionary = {
   "settings.downloadClientSabnzbdNzbdavHelp":
     "Dla NzbDav skieruj ukończone pobrania zgodne z SAB na zamontowaną ścieżkę completed-symlinks, upewnij się, że Scryer może lokalnie odczytać ten punkt montowania, i dodaj zdalne mapowania ścieżek, jeśli NzbDav zgłasza inną widoczną ścieżkę.",
   "settings.downloadClientQbittorrentDecypharrHelp":
-    "Dla qBittorrent opartego na Decypharr użyj adresu URL aplikacji Arr jako nazwy użytkownika i tokenu Arr jako hasła. Ustaw odpowiednią nazwę Arr, np. radarr lub sonarr, w Kierowaniu do klientów pobierania dla tego typu mediów.",
+    "Dla qBittorrent opartego na Decypharr użyj adresu URL aplikacji Arr jako nazwy użytkownika i tokenu Arr jako hasła. Ustaw odpowiednią nazwę Arr, np. radarr lub sonarr, w ustawieniach „Kierowanie do klientów pobierania” dla tego typu mediów.",
   "settings.downloadClientDecypharrFilesystemHelp":
     "Import ukończonych pobrań działa tylko ze ścieżek, które Scryer może odczytać lokalnie. Dla Decypharr i NzbDav Scryer importuje z folderu dowiązań symbolicznych ukończonych pobrań zgłaszanego przez klienta, więc zamontuj tę ścieżkę w Scryerze i dodaj zdalne mapowania ścieżek, gdy zgłaszane ścieżki się różnią.",
   "settings.downloadClientNamePlaceholder": "Mój klient pobierania",
@@ -6420,7 +6423,7 @@ const pl: LocaleDictionary = {
   "settings.renameTokenTitleWithArticle":
     "Tytuł z początkowym rodzajnikiem przeniesionym na koniec według języka metadanych",
   "settings.renameTokenTitleFirstCharacter":
-    "Pierwsza litera lub cyfra po sortowaniu rodzajników zależnym od języka; zachowuje znaki niełacińskie, w razie braku _",
+    "Pierwsza litera lub cyfra po sortowaniu rodzajników zależnym od języka; zachowuje znaki niełacińskie, a w razie braku używa _",
   "rename.namingLanguage": "Język nazewnictwa: {{language}}",
   "rename.organizingFolderChanges":
     "Tytuły zmieniające folder porządkujący: {{count}}",
@@ -6479,13 +6482,13 @@ const pl: LocaleDictionary = {
   "rename.blockedFiles":
     "Pliki, których nazwy nie można zmienić: {{count}}. Uniemożliwią one zmianę nazwy tego tytułu.",
   "rename.sampleNote":
-    "Pokazano pierwsze {{shown}} z {{renamable}} plików do zmiany nazwy.",
+    "Pliki do zmiany nazwy: {{shown}} z {{renamable}} (pokazano początek listy).",
   "settings.sectionTitle": "Ustawienia • {{section}}",
   "settings.generalText": "Ogólne ustawienia aplikacji.",
   "settings.generalPlaceholder":
     "Skonfiguruj język i inne globalne preferencje.",
   "settings.dateTimeFormatLabel": "Format daty i godziny",
-  "settings.dateTimeFormatLocale": "Domyślny regionalny",
+  "settings.dateTimeFormatLocale": "Domyślny dla regionu",
   "settings.dateTimeFormatIso24h": "RRRR-MM-DD, zegar 24-godzinny",
   "settings.dateTimeFormatHelp":
     "Określa, jak daty i godziny są wyświetlane w interfejsie.",
@@ -6497,7 +6500,7 @@ const pl: LocaleDictionary = {
   "settings.featuresHeader": "Funkcje",
   "settings.apiExplorerLabel": "Włącz eksplorator API",
   "settings.apiExplorerHelp":
-    "Dodaje GraphiQL do pozycji nawigacji API dla użytkowników z uprawnieniem Zarządzanie ustawieniami systemu. Żądania działają z uprawnieniami klucza API lub biblioteki OAuth.",
+    "Dodaje GraphiQL do pozycji nawigacji API dla użytkowników z uprawnieniem „Zarządzanie ustawieniami systemu”. Żądania działają z uprawnieniami klucza API lub biblioteki OAuth.",
   "apiExplorer.accessMode": "Dostęp jako",
   "apiExplorer.renameTab": "Zmień nazwę karty",
   "apiExplorer.tabName": "Nazwa karty",
@@ -6530,7 +6533,7 @@ const pl: LocaleDictionary = {
   "discovery.browseBy.adventure": "Przygoda",
   "discovery.browseBy.comedy": "Komedia",
   "discovery.browseBy.crime": "Kryminał",
-  "discovery.browseBy.documentary": "Dokumenty",
+  "discovery.browseBy.documentary": "Dokumentalne",
   "discovery.browseBy.drama": "Dramat",
   "discovery.browseBy.family": "Familijne",
   "discovery.browseBy.fantasy": "Fantasy",
@@ -6547,7 +6550,7 @@ const pl: LocaleDictionary = {
   "discovery.browseBy.coming-of-age": "Dorastanie",
   "discovery.browseBy.found-family": "Wybrana rodzina",
   "discovery.browseBy.revenge": "Zemsta",
-  "discovery.browseBy.heist": "Skoki",
+  "discovery.browseBy.heist": "Napady",
   "discovery.browseBy.time-travel": "Podróże w czasie",
   "discovery.browseBy.dystopia": "Dystopia",
   "discovery.browseBy.cyberpunk": "Cyberpunk",
@@ -6626,7 +6629,7 @@ const pl: LocaleDictionary = {
   "discovery.rail.becauseYouLike.found-family":
     "Bo lubisz opowieści o wybranej rodzinie",
   "discovery.rail.becauseYouLike.revenge": "Bo lubisz opowieści o zemście",
-  "discovery.rail.becauseYouLike.heist": "Bo lubisz skoki",
+  "discovery.rail.becauseYouLike.heist": "Bo lubisz historie o napadach",
   "discovery.rail.becauseYouLike.time-travel": "Bo lubisz podróże w czasie",
   "discovery.rail.becauseYouLike.dystopia": "Bo lubisz dystopie",
   "discovery.rail.becauseYouLike.cyberpunk": "Bo lubisz cyberpunk",
@@ -6734,7 +6737,7 @@ const pl: LocaleDictionary = {
   "search.shortcutHintControl": "Ctrl+K",
   "search.title": "Wyszukiwanie globalne",
   "search.subtitle":
-    "Szukaj filmów, seriali, anime, w bibliotece, akcjach i ustawieniach.",
+    "Szukaj filmów, seriali, anime, akcji i ustawień oraz w bibliotece.",
   "search.subtitleNoLibrary":
     "Szukaj filmów, seriali, anime, akcji i ustawień.",
   "search.subtitleWithQuery": "Wyniki dla „{{query}}”",
@@ -6833,7 +6836,7 @@ const pl: LocaleDictionary = {
     "Zaawansowane monitorowanie wymaga dopasowania w TVDB, którego ten wynik nie ma.",
   "monitorSelection.emptyHint":
     "Wybierz co najmniej jeden sezon lub film serialu.",
-  "monitorSelection.summaryPrefix": "Wybrano: {{selection}}",
+  "monitorSelection.summaryPrefix": "Prośba obejmuje: {{selection}}",
   "monitorSelection.summaryMovies": "Filmy: {{movies}}",
   "search.adding": "Dodawanie…",
   "search.request": "Poproś",
@@ -6869,7 +6872,7 @@ const pl: LocaleDictionary = {
   "smgUpdate.title": "Dostępna aktualizacja Scryera",
   "smgUpdate.body": "Używasz wersji {{current}}. Najnowsza to {{latest}}.",
   "smgUpdate.releaseNotes": "Informacje o wydaniu",
-  "title.addAndQueue": "Dodaj tytuł i dodaj do kolejki",
+  "title.addAndQueue": "Dodaj tytuł i umieść w kolejce",
   "title.addToCatalog": "Dodaj do katalogu",
   "title.name": "Nazwa tytułu",
   "title.namePlaceholder": "Szukaj w TVDB według tytułu",
@@ -6914,14 +6917,14 @@ const pl: LocaleDictionary = {
   "title.contextForYouTopAnimeThisWeek": "Najlepsze anime tygodnia",
   "title.contextForYouGenre": "Bo lubisz: {{genre}}",
   "title.contextForYouTag": "Bo lubisz: {{tag}}",
-  "title.contextForYouAcclaimed": "Docenione - nie ma ich w twojej bibliotece",
+  "title.contextForYouAcclaimed": "Docenione, których nie masz w bibliotece",
   "title.contextForYouCompleteCollection": "Uzupełnij kolekcję",
   "title.contextForYouReasonTop": "Mocne dopasowanie do biblioteki",
   "title.contextForYouReasonWeekly": "Tygodniowy sygnał z biblioteki",
   "title.contextForYouReasonGenre": "Pasuje do twojej półki: {{genre}}",
   "title.contextForYouReasonTag": "Pasuje do twojej półki: {{tag}}",
   "title.contextForYouReasonAcclaimed":
-    "Wysoko oceniane i nie ma ich w twojej bibliotece",
+    "Wysoko oceniany tytuł spoza twojej biblioteki",
   "title.contextForYouReasonCollection": "Część kolekcji, którą masz",
   "title.contextForYouEmptyTitle": "Brak jeszcze rekomendacji",
   "title.contextForYouEmptyBody":
@@ -7070,13 +7073,13 @@ const pl: LocaleDictionary = {
   "title.contextReleaseSearchUnroutable.noUsenetClient":
     "Ukryte wydania Usenet ({{count}}), brak włączonego klienta pobierania Usenet: {{names}}",
   "title.contextReleaseSearchUnroutable.noTorrentClient":
-    "Ukryte wydania torrent ({{count}}), brak włączonego klienta pobierania torrentów: {{names}}",
+    "Ukryte wydania torrentowe ({{count}}), brak włączonego klienta pobierania torrentów: {{names}}",
   "title.contextReleaseSearchUnroutable.noHttpClient":
     "Ukryte wydania do pobrania bezpośredniego ({{count}}), brak włączonego klienta pobierania HTTP: {{names}}",
   "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
     "Ukryte wydania Usenet ({{count}}), wtyczka włączonego klienta pobierania nie jest wczytana: {{names}}",
   "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
-    "Ukryte wydania torrent ({{count}}), wtyczka włączonego klienta pobierania nie jest wczytana: {{names}}",
+    "Ukryte wydania torrentowe ({{count}}), wtyczka włączonego klienta pobierania nie jest wczytana: {{names}}",
   "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
     "Ukryte wydania do pobrania bezpośredniego ({{count}}), wtyczka włączonego klienta pobierania nie jest wczytana: {{names}}",
   "title.contextReleaseSearchUnroutable.unknown":
@@ -7086,7 +7089,7 @@ const pl: LocaleDictionary = {
     "Wyszukiwanie wymaga klienta pobierania",
   "title.searchNeedsDownloadClientDescription":
     "Skonfiguruj co najmniej jednego klienta pobierania, zanim użyjesz wyszukiwania lub wyszukiwania interaktywnego na stronie tytułu.",
-  "title.searchNeedsDownloadClientAction": "Otwórz Klientów pobierania",
+  "title.searchNeedsDownloadClientAction": "Otwórz „Klienci pobierania”",
   "title.qualityProfile": "Profil jakości",
   "title.rootFolder": "Folder główny",
   "title.catalogFilters.allRootFolders": "Wszystkie foldery główne",
@@ -7134,7 +7137,7 @@ const pl: LocaleDictionary = {
   "title.changeFolderAction": "Zmień folder",
   "title.changeFolderDialogTitle": "Zmień folder",
   "title.changeFolderDialogDescription":
-    "Wybierz folder, który należy do {{name}}. Scryer przypisze własność i ponownie przeskanuje folder; żadne pliki nie są przenoszone.",
+    "Wybierz folder, który należy do {{name}}. Scryer zmieni przypisanie folderu i ponownie go przeskanuje; żadne pliki nie są przenoszone.",
   "title.changeFolderLibrary": "Biblioteka",
   "title.changeFolderCurrentFolder": "Bieżący folder",
   "title.changeFolderCurrentFolderUnknown": "Pojawi się po wybraniu folderu",
@@ -7171,13 +7174,13 @@ const pl: LocaleDictionary = {
     "Żadne pliki nie zostaną przeniesione. Zmieni się tylko dopasowanie folderu i wynikające z niego powiązania mediów.",
   "title.changeFolderConflictHeading": "Ten folder należy już do innego tytułu",
   "title.changeFolderChooseResolution":
-    "Wybierz Zamień foldery lub Przejmij folder, aby kontynuować.",
+    "Wybierz „Zamień foldery” lub „Przejmij folder”, aby kontynuować.",
   "title.changeFolderSwapAction": "Zamień foldery",
   "title.changeFolderSwapExplanation":
     "{{owner}} dostaje bieżący folder tego tytułu, a ten tytuł dostaje {{folder}}. Oba tytuły zostaną ponownie przeskanowane.",
   "title.changeFolderTakeOverAction": "Przejmij folder",
   "title.changeFolderTakeOverExplanation":
-    "Ten tytuł dostaje {{folder}}. {{owner}} zostaje bez folderu, traci dopasowanie i wymaga naprawy w Oczekujących importach.",
+    "Ten tytuł dostaje {{folder}}. {{owner}} zostaje bez folderu, traci dopasowanie i wymaga naprawy w „Oczekujących importach”.",
   "title.changeFolderConfirm": "Zmień folder",
   "title.changeFolderApplying": "Zmiana folderu…",
   "title.changeFolderApplyFailed": "Nie udało się zmienić dopasowania folderu.",
@@ -7188,9 +7191,9 @@ const pl: LocaleDictionary = {
     "Ten folder już należał do {{name}}; nic się nie zmieniło.",
   "title.changeFolderDetachedMedia": "Odłączone powiązania mediów: {{count}}.",
   "title.changeFolderScanSummary":
-    "Skanowanie: przeskanowano {{scanned}} • dopasowano {{matched}} • zaimportowano {{imported}} • niedopasowane {{unmatched}}",
+    "Skanowanie: przeskanowano {{scanned}} • dopasowano {{matched}} • zaimportowano {{imported}} • nie dopasowano {{unmatched}}",
   "title.changeFolderDisplacedNote":
-    "{{name}} stracił {{folder}} i nie ma teraz dopasowania. Napraw to w Oczekujących importach, gdzie pojawi się z przyczyną „Własność folderu zmieniona przez użytkownika”.",
+    "{{name}} stracił {{folder}} i nie ma teraz dopasowania. Napraw to w „Oczekujących importach”, gdzie pojawi się z przyczyną „Własność folderu zmieniona przez użytkownika”.",
   "pendingImports.title": "Oczekujące importy",
   "pendingImports.description":
     "Rozwiąż niedopasowane elementy na dysku dla typu mediów {{facet}}, wybierając właściwe dopasowanie metadanych.",
@@ -7223,7 +7226,7 @@ const pl: LocaleDictionary = {
   "pendingImports.selectAll": "Zaznacz wszystkie importy",
   "pendingImports.bulkIgnoreConfirmTitle": "Zignorować zaznaczone importy?",
   "pendingImports.bulkIgnoreConfirmDescription":
-    "Przenieść zaznaczone importy ({{count}}) do Zignorowanych importów?",
+    "Przenieść zaznaczone importy ({{count}}) do „Zignorowanych importów”?",
   "pendingImports.bulkIgnoreResult":
     "Zignorowane importy: {{ignored}}; nieudane: {{failed}}.",
   "pendingImports.ignoreSuccess": "Zignorowano import dla {{name}}.",
@@ -7240,7 +7243,7 @@ const pl: LocaleDictionary = {
   "pendingImports.reason.invalid_title_folder_ownership":
     "Folder tytułu wymaga odzyskania",
   "pendingImports.invalidOwnershipHelp":
-    "Ten tytuł niesłusznie zajmuje folder główny biblioteki lub jego folder nadrzędny. Sprawdź odzyskiwanie folderu tytułu w Aktywności. Oryginalne pliki są zachowane; nie przenoś plików do zapisanego folderu głównego.",
+    "Ten tytuł niesłusznie zajmuje folder główny biblioteki lub jego folder nadrzędny. Sprawdź odzyskiwanie folderu tytułu w „Aktywności”. Oryginalne pliki są zachowane; nie przenoś plików do zapisanego folderu głównego.",
   "pendingImports.reason.title_already_owns_another_folder":
     "Tytuł ma już inny folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -7248,7 +7251,7 @@ const pl: LocaleDictionary = {
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Własność folderu zmieniona przez użytkownika",
   "pendingImports.folderOwnershipChangedHelp":
-    "Ten folder został przypisany innemu tytułowi, więc ten tytuł nie ma już folderu. Otwórz tytuł i użyj Zmień folder, aby wskazać właściwy folder, albo użyj Ignoruj, aby ukryć ten element.",
+    "Ten folder został przypisany innemu tytułowi, więc ten tytuł nie ma już folderu. Otwórz tytuł i użyj „Zmień folder”, aby wskazać właściwy folder, albo użyj „Ignoruj”, aby ukryć ten element.",
   "pendingImports.ownershipConflictHelp":
     "Ten tytuł jest przypisany do {{folder}}. Przenieś tam pliki z tego folderu lub usuń zduplikowany folder, a potem przeskanuj ponownie.",
   "pendingImports.bindEpisodes": "Powiąż odcinki",
@@ -7261,7 +7264,7 @@ const pl: LocaleDictionary = {
   "pendingImports.parsedHints": "Odczytane wskazówki:",
   "pendingImports.parsedHintSeason": " sezon {{season}}",
   "pendingImports.parsedHintEpisodes": " • odcinki {{episodes}}",
-  "pendingImports.parsedHintAbsolute": " • bezwzględnie {{absolute}}",
+  "pendingImports.parsedHintAbsolute": " • numer bezwzględny {{absolute}}",
   "pendingImports.useSuggested": "Użyj sugerowanych",
   "pendingImports.specials": "Odcinki specjalne",
   "pendingImports.seasonNumber": "Sezon {{number}}",
@@ -7298,8 +7301,8 @@ const pl: LocaleDictionary = {
   "activity.activity": "Aktywność",
   "activity.history": "Historia",
   "activity.jobs": "Zadania",
-  "activity.jobs.running": "Uruchomione teraz",
-  "activity.jobs.noRunning": "Żadne zadanie nie jest uruchomione.",
+  "activity.jobs.running": "Trwające teraz",
+  "activity.jobs.noRunning": "Żadne zadanie teraz nie trwa.",
   "activity.jobs.noHistory":
     "Żadne zakończone uruchomienie nie pasuje do tych filtrów.",
   "activity.jobs.runsInScryer": "Działa w Scryerze",
@@ -7330,7 +7333,7 @@ const pl: LocaleDictionary = {
   "activity.jobs.services.navigationBadges": "Plakietki nawigacji",
   "activity.jobs.services.storageCapacity": "Miejsce na dysku",
   "activity.jobs.services.lifecyclePlaybackWatch":
-    "Obserwacja odtwarzania cyklu życia",
+    "Obserwacja odtwarzania (cykl życia)",
   "activity.jobs.services.runtimeHealth": "Kondycja środowiska",
   "activity.jobs.services.imageCache": "Pamięć podręczna obrazów",
   "activity.jobs.services.state.idle": "Bezczynna",
@@ -7367,7 +7370,8 @@ const pl: LocaleDictionary = {
   "activity.jobs.refusal.notCancellable": "Tego zadania nie można anulować.",
   "activity.jobs.refusal.notPausable": "Tego zadania nie można wstrzymać.",
   "activity.jobs.refusal.notPaused": "To zadanie nie jest wstrzymane.",
-  "activity.jobs.refusal.cancelRequested": "To zadanie jest już anulowane.",
+  "activity.jobs.refusal.cancelRequested":
+    "To zadanie jest już w trakcie anulowania.",
   "activity.jobs.refusal.controlDenied":
     "Tylko osoba, która uruchomiła to zadanie, lub administrator może je zmienić.",
   "activity.jobs.refusal.sharedCancelDenied":
@@ -7384,7 +7388,7 @@ const pl: LocaleDictionary = {
   "activity.jobs.imageOutcome.outsideWindow":
     "Zatrzymano po zamknięciu nocnego okna; reszta czeka na następne okno",
   "activity.jobs.imageOutcome.imagesFailed":
-    "Część obrazów się nie powiodła; zostaną ponowione w późniejszym uruchomieniu",
+    "Przetwarzanie części obrazów nie powiodło się; zostaną ponowione w późniejszym uruchomieniu",
   "activity.jobs.imageOutcome.collectionSyncFailed":
     "Plakaty zaktualizowano, ale synchronizacja kolekcji z serwerami multimediów nie powiodła się",
   "activity.jobs.queuePosition": "Nr {{position}} w kolejce · {{reason}}",
@@ -7394,23 +7398,24 @@ const pl: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Kodowanie stale kończy się błędem: ffmpeg zbyt długo nie robił postępu.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Kodowanie stale kończy się błędem: worker nie mógł wysłać wyniku do Scryera.",
+    "Kodowanie stale kończy się błędem: proces roboczy nie mógł wysłać wyniku do Scryera.",
   "transcoding.job.reason.passEnd.workerError":
-    "Kodowanie stale kończy się błędem: worker nie mógł uruchomić ani obserwować ffmpeg.",
+    "Kodowanie stale kończy się błędem: proces roboczy nie mógł uruchomić ani obserwować ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
     "Kodowanie stale kończy się błędem: odczyt źródła nie powiódł się podczas kodowania.",
   "transcoding.job.reason.passEnd.scratchLow":
-    "Kodowanie stale kończy się błędem: workerowi zaczęło brakować miejsca roboczego.",
+    "Kodowanie stale kończy się błędem: procesowi roboczemu zaczęło brakować miejsca roboczego.",
   "transcoding.job.reason.passEnd.workerPanicked":
-    "Kodowanie stale kończy się błędem: sam worker zawiódł podczas jego wykonywania.",
+    "Kodowanie stale kończy się błędem: sam proces roboczy zawiódł podczas jego wykonywania.",
   "transcoding.job.reason.passEnd.sshRunStalled":
     "Kodowanie stale kończy się błędem: ffmpeg na hoście zbyt długo nie robił postępu.",
   "transcoding.job.reason.passEnd.sshRunScratchFull":
     "Kodowanie stale kończy się błędem: w folderze roboczym transkodowania Scryera zabrakło miejsca.",
-  "transcoding.job.reason.passRefused": "Worker odmówił wykonania kodowania.",
-  "transcoding.job.reason.workerRefused": "Worker nie przyjął zadania.",
+  "transcoding.job.reason.passRefused":
+    "Proces roboczy odmówił wykonania kodowania.",
+  "transcoding.job.reason.workerRefused": "Proces roboczy nie przyjął zadania.",
   "transcoding.job.reason.sourceSizeOutOfRange":
-    "Plik źródłowy jest większy lub mniejszy, niż przyjmuje worker.",
+    "Plik źródłowy jest większy lub mniejszy, niż przyjmuje proces roboczy.",
   "transcoding.job.reason.sourceUnreadable":
     "Nie udało się odczytać pliku źródłowego.",
   "transcoding.job.reason.sourceChanged":
@@ -7435,31 +7440,31 @@ const pl: LocaleDictionary = {
   "transcoding.job.reason.waitingForPauseSwitch":
     "Oczekiwanie na wznowienie transkodowania.",
   "transcoding.job.reason.waitingForWorker":
-    "Oczekiwanie na połączenie workera.",
+    "Oczekiwanie na połączenie procesu roboczego.",
   "transcoding.job.reason.waitingForFreeWorker":
-    "Oczekiwanie na wolnego workera.",
+    "Oczekiwanie na wolny proces roboczy.",
   "transcoding.job.reason.waitingForCapableWorker":
-    "Oczekiwanie na workera z koderem wymaganym przez profil.",
+    "Oczekiwanie na proces roboczy z koderem wymaganym przez profil.",
   "transcoding.job.reason.waitingForTenBitEncoder":
-    "Oczekiwanie na workera, którego koder zapisuje 10-bitowe wideo.",
+    "Oczekiwanie na proces roboczy, którego koder zapisuje 10-bitowe wideo.",
   "transcoding.job.reason.waitingForNewerWorker":
-    "Oczekiwanie na workera na tyle nowego, by mógł wykonać to zadanie.",
+    "Oczekiwanie na proces roboczy na tyle nowy, by mógł wykonać to zadanie.",
   "transcoding.job.reason.attachmentsLost":
     "W zakodowanym pliku brakuje załączników, które ma źródło.",
   "transcoding.job.reason.guardBitDepth":
     "Koder nie potrafi zapisać głębi bitowej profilu dla tego źródła.",
   "transcoding.job.reason.guardFilter":
-    "ffmpeg workera nie ma filtra potrzebnego do kodowania.",
+    "ffmpeg procesu roboczego nie ma filtra potrzebnego do kodowania.",
   "transcoding.job.reason.guardSubtitle":
-    "ffmpeg workera nie potrafi przekonwertować ścieżki napisów potrzebnej do kodowania.",
+    "ffmpeg procesu roboczego nie potrafi przekonwertować ścieżki napisów potrzebnej do kodowania.",
   "transcoding.job.reason.waitingInQueue":
     "Oczekiwanie na wcześniejsze zadania.",
   "transcoding.job.reason.waitingForWorkerReturn":
-    "Oczekiwanie na ponowne połączenie swojego workera.",
+    "Oczekiwanie na ponowne połączenie jego procesu roboczego.",
   "transcoding.job.reason.waitingAfterSshHostRun":
     "Oczekiwanie na ponowne uruchomienie. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld":
-    "Oczekiwanie na ponowne uruchomienie: ostatnie uruchomienie na hoście SSH nie wystartowało lub utraciło host.",
+    "Oczekiwanie na ponowne uruchomienie: ostatnie uruchomienie na hoście SSH nie wystartowało lub straciło połączenie z hostem.",
   "transcoding.job.reason.waitingForSourceForward":
     "Oczekiwanie na host, który może odczytać źródło. Hosty SSH, które nie mogą otworzyć przekierowania, wykonują tylko zadania, których źródło jest na nich zmapowane.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7484,19 +7489,19 @@ const pl: LocaleDictionary = {
   "transcoding.job.phase.assembling": "Łączenie części",
   "transcoding.job.phase.placing": "Weryfikacja i umieszczanie",
   "transcoding.job.source.mapped":
-    "Odczytuje źródło z magazynu zmapowanego na hoście workera.",
+    "Odczytuje źródło z magazynu zmapowanego na hoście procesu roboczego.",
   "transcoding.job.source.link": "Odczytuje źródło przez łącze.",
   "transcoding.job.source.linkFallback":
     "Odczytuje źródło przez łącze: {{reason}}",
   "transcoding.job.sourceFallback.invalid":
     "zmapowana ścieżka nie nadaje się do użycia",
   "transcoding.job.sourceFallback.inScratch":
-    "zmapowana ścieżka leży w folderze roboczym workera",
+    "zmapowana ścieżka leży w folderze roboczym procesu roboczego",
   "transcoding.job.sourceFallback.notFound": "nie znaleziono zmapowanego pliku",
   "transcoding.job.sourceFallback.notAFile":
     "zmapowana ścieżka nie jest plikiem",
   "transcoding.job.sourceFallback.permissionDenied":
-    "worker nie ma prawa odczytu zmapowanego pliku",
+    "proces roboczy nie ma prawa odczytu zmapowanego pliku",
   "transcoding.job.sourceFallback.sizeDiffers":
     "rozmiar zmapowanego pliku się różni",
   "transcoding.job.sourceFallback.sampleDiffers":
@@ -7506,9 +7511,9 @@ const pl: LocaleDictionary = {
   "transcoding.job.sourceFallback.timedOut":
     "odczyt zmapowanego pliku trwał zbyt długo",
   "transcoding.job.sourceFallback.readFailed":
-    "odczyt zmapowanego pliku przerwał się podczas przebiegu",
+    "odczyt zmapowanego pliku został przerwany podczas przebiegu",
   "transcoding.job.sourceFallback.failedEarlier":
-    "zmapowany plik zawiódł we wcześniejszym przebiegu",
+    "odczyt zmapowanego pliku zawiódł we wcześniejszym przebiegu",
   "transcoding.job.sourceFallback.sourceUnreadable":
     "Scryer nie mógł odczytać źródła, aby je potwierdzić",
   "transcoding.job.sourceFallback.proofMalformed":
@@ -7565,7 +7570,7 @@ const pl: LocaleDictionary = {
   "queue.state.warning": "Ostrzeżenie",
   "queue.state.failed": "Nieudane",
   "queue.state.ignored": "Zignorowane",
-  "queue.state.unknown": "Nieznany",
+  "queue.state.unknown": "Nieznane",
   "queue.retryImportNow": "Ponów import teraz",
   "queue.retryImportNowSuccess": "Import zostanie wkrótce uruchomiony.",
   "queue.retryImportNowFailed": "Nie udało się ponowić importu.",
@@ -7603,9 +7608,9 @@ const pl: LocaleDictionary = {
   "queue.blockReasonFallbackUnassigned":
     "Automatyczny import nie rozpoznał tytułu w bibliotece. Przypisz tytuł, aby kontynuować.",
   "queue.blockReasonFallbackEpisodic":
-    "Automatyczny import nie ustalił jednoznacznego przypisania sezonu i odcinka. Otwórz Import ręczny i przypisz właściwy sezon i odcinek.",
+    "Automatyczny import nie ustalił jednoznacznego przypisania sezonu i odcinka. Otwórz „Import ręczny” i przypisz właściwy sezon i odcinek.",
   "queue.blockReasonFallbackReview":
-    "Automatyczny import wymaga przejrzenia przez administratora. Otwórz Import ręczny i potwierdź przypisanie pliku, aby kontynuować.",
+    "Automatyczny import wymaga przejrzenia przez administratora. Otwórz „Import ręczny” i potwierdź przypisanie pliku, aby kontynuować.",
   "queue.seeding.stateSeeding": "Seedowanie",
   "queue.seeding.stateGoalMet": "Cel seedowania osiągnięty",
   "queue.seeding.stateHeldPrivate": "Seedowanie · prywatny",
@@ -7639,7 +7644,7 @@ const pl: LocaleDictionary = {
   "activity.importFilter.dismissed": "Odrzucone ostrzeżenia",
   "queue.importTrackingFailed": "Nie udało się zmienić śledzenia importu.",
   "queue.importDismissedSuccess":
-    "Odrzucono ostrzeżenie. Wpis w kliencie pobierania, seedowanie i pliki pozostały bez zmian. Znajdziesz go w Odrzuconych ostrzeżeniach, aby wznowić śledzenie.",
+    "Odrzucono ostrzeżenie. Wpis w kliencie pobierania, seedowanie i pliki pozostały bez zmian. Aby wznowić śledzenie, znajdź go w „Odrzuconych ostrzeżeniach”.",
   "queue.importTrackingResumed":
     "Wznowiono śledzenie importu. Zwykłe kontrole importu nadal obowiązują.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
@@ -7700,8 +7705,9 @@ const pl: LocaleDictionary = {
     "nie potwierdzono importu pobrania",
   "queue.releaseHeldSourcesPreservedLookupIncomplete":
     "nie wszystkie foldery udało się sprawdzić",
-  "queue.markFailedSearchAgain": "Czarna lista, usuń dane i szukaj ponownie",
-  "queue.markFailedOnly": "Czarna lista i usuń dane",
+  "queue.markFailedSearchAgain":
+    "Dodaj do czarnej listy, usuń dane i szukaj ponownie",
+  "queue.markFailedOnly": "Dodaj do czarnej listy i usuń dane",
   "queue.markFailedSearchSuccess":
     "Zlecono dodanie do czarnej listy i usunięcie danych; ponowne pozyskanie włączone.",
   "queue.markFailedOnlySuccess":
@@ -7804,7 +7810,7 @@ const pl: LocaleDictionary = {
   "settings.username": "Nazwa użytkownika",
   "settings.password": "Hasło",
   "settings.passwordMinLengthError":
-    "Hasło musi mieć co najmniej {{min}} znaków.",
+    "Hasło jest za krótkie. Minimalna liczba znaków: {{min}}.",
   "settings.permissions": "Uprawnienia",
   "settings.noUsers": "Nie wczytano użytkowników.",
   "settings.temporaryPassword": "Hasło tymczasowe",
@@ -7874,21 +7880,21 @@ const pl: LocaleDictionary = {
   "settings.indexerDownloadClientCatalogStale":
     "Opcje klientów pobierania mogą być nieaktualne.",
   "settings.indexerDownloadClientSelectionInvalid":
-    "Wybierz Automatycznie lub klienta pobierania zgodnego z tym indekserem.",
+    "Wybierz „Automatycznie” lub klienta pobierania zgodnego z tym indekserem.",
   "settings.indexerDownloadClientNotApplicable": "Nie dotyczy",
   "settings.indexerDownloadClientDisabled": "Wyłączony",
   "settings.indexerDownloadClientDisabledWarning":
     "{{name}} jest wyłączony. Pobrania będą kończyć się błędem, dopóki nie zostanie włączony.",
-  "settings.indexerDownloadClientChooseAutomatic": "Wybierz Automatycznie",
+  "settings.indexerDownloadClientChooseAutomatic": "Wybierz „Automatycznie”",
   "settings.indexerDownloadClientInvalidOption": "Nieprawidłowy: {{name}}",
   "settings.indexerDownloadClientInvalidMissing":
-    "Brak przypisanego klienta pobierania. Wybierz prawidłowego klienta lub Automatycznie.",
+    "Brak przypisanego klienta pobierania. Wybierz prawidłowego klienta lub „Automatycznie”.",
   "settings.indexerDownloadClientInvalidIncompatible":
     "Przypisany klient pobierania jest niezgodny z tym indekserem.",
   "settings.indexerDownloadClientInvalidUnavailable":
-    "Przypisany klient pobierania jest niedostępny. Wybierz prawidłowego klienta lub Automatycznie.",
+    "Przypisany klient pobierania jest niedostępny. Wybierz prawidłowego klienta lub „Automatycznie”.",
   "settings.downloadClientDeleteConfirmDescription":
-    "Usunąć {{name}}? Indeksery do niego przypisane wrócą do ustawienia Automatycznie.",
+    "Usunąć {{name}}? Indeksery do niego przypisane wrócą do ustawienia „Automatycznie”.",
   "settings.mfa": "MFA",
   "settings.passkey": "Klucz dostępu",
   "settings.setUp": "Skonfigurowane",
@@ -7898,7 +7904,7 @@ const pl: LocaleDictionary = {
     "Zresetować składniki uwierzytelniania użytkownika {{name}}? Wszystkie aktywne sesje i zarejestrowane składniki uwierzytelniania zostaną unieważnione. Użytkownik będzie musiał ponownie użyć podstawowych danych logowania. Jeśli zasady logowania wymagają MFA, będzie musiał zarejestrować nowy klucz dostępu lub aplikację uwierzytelniającą; w przeciwnym razie następne logowanie hasłem powiedzie się bez rejestracji.",
   "settings.loginEnabled": "Logowanie włączone",
   "settings.loginDisabled": "Logowanie wyłączone",
-  "settings.accountOrigin.scryer": "Konto Scryer",
+  "settings.accountOrigin.scryer": "Konto Scryera",
   "settings.accountOrigin.mediaServerLogin":
     "Utworzone przez logowanie {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -7910,9 +7916,9 @@ const pl: LocaleDictionary = {
     "Wyłączyć logowanie dla {{name}}? Dane logowania i składniki zostaną zachowane, ale istniejące sesje zostaną unieważnione.",
   "settings.rules": "Reguły niestandardowe",
   "settings.noRulesFound": "Nie skonfigurowano reguł niestandardowych.",
-  "settings.trashPacksTitle": "Pakiety lokalne TRaSH Guides",
+  "settings.trashPacksTitle": "Pakiety regionalne TRaSH Guides",
   "settings.trashPacksHelp":
-    "Pakiety wyłącznie punktujące, oparte na TRaSH Guides. Wybierz pakiet, aby zastosować jego predefiniowaną politykę lokalizacji.",
+    "Pakiety wyłącznie punktujące, oparte na TRaSH Guides. Wybierz pakiet, aby zastosować jego predefiniowane zasady regionalne.",
   "settings.trashPackFrenchConflict":
     "„{{name}}” jest już włączony. Wyłącz go przed włączeniem innego francuskiego pakietu.",
   "settings.ruleCreate": "Utwórz regułę",
@@ -7979,7 +7985,7 @@ const pl: LocaleDictionary = {
     "Nie można przejrzeć tych formatów niestandardowych.",
   "settings.arrImportScore": "Wynik",
   "settings.arrImportScoreRequired":
-    "Przed tłumaczeniem wpisz całkowity wynik dla {{name}}.",
+    "Przed tłumaczeniem wpisz wynik (liczbę całkowitą) dla {{name}}.",
   "settings.arrImportSuggestedScore": "Sugerowany wynik: {{score}}.",
   "settings.arrImportUseSuggestion": "Użyj sugestii",
   "settings.arrImportScoreReasonExported":
@@ -8055,7 +8061,7 @@ const pl: LocaleDictionary = {
   "settings.maintainerrImportDiagnosticAtRule":
     "{{severity}}: {{message}} (reguła {{rule}})",
   "settings.maintainerrImportCode.groupInvalid":
-    "Reguły grupy, w sposobie, w jaki łączy je Maintainerr, nigdy nie mogą zostać spełnione.",
+    "Reguły grupy, połączone tak, jak łączy je Maintainerr, nigdy nie mogą zostać spełnione.",
   "settings.maintainerrImportCode.groupRulesDisabled": "Grupa nie używa reguł.",
   "settings.maintainerrImportCode.groupRulesEmpty": "Grupa nie ma reguł.",
   "settings.maintainerrImportCode.groupRulesTooMany":
@@ -8139,7 +8145,7 @@ const pl: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Konfiguracja kanałów audio (np. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Kody języków audio ISO 639-3 (np. eng, jpn). Obejmuje języki podane w wpisie indeksera, utrwalone w chwili pobrania wydania, oraz języki wywnioskowane przez Scryera: znacznik dual-audio lub MULTi dodaje oryginalny język tytułu (i eng, gdy żaden język nie jest podany), a wydanie bez oznaczeń dodaje oryginalny język, gdy profil wymaga języków audio. Pliki zeskanowane, przejęte lub zaimportowane, zanim zaczęto przechowywać migawki wpisów, wnoszą tylko to, co wynika z nazwy i pliku",
+    "Kody języków audio ISO 639-3 (np. eng, jpn). Obejmuje języki podane we wpisie indeksera, utrwalone w chwili pobrania wydania, oraz języki wywnioskowane przez Scryera: znacznik dual-audio lub MULTi dodaje oryginalny język tytułu (i eng, gdy żaden język nie jest podany), a wydanie bez oznaczeń dodaje oryginalny język, gdy profil wymaga języków audio. Pliki zeskanowane, przejęte lub zaimportowane, zanim zaczęto przechowywać migawki wpisów, wnoszą tylko to, co wynika z nazwy i pliku",
   "settings.refReleaseIndexerLanguages":
     "Kody języków audio ISO 639-3 podane w samym wpisie indeksera, utrwalone w chwili pobrania wydania. Nigdy nie są wywnioskowane z nazwy ani tytułu; puste, gdy indekser nic nie podał",
   "settings.refReleaseLangsSub": "Kody języków napisów ISO 639-3",
@@ -8327,7 +8333,7 @@ const pl: LocaleDictionary = {
   "settings.refCtxInferredOriginalAudioLanguage":
     "Znormalizowany oryginalny język audio wywnioskowany dla wydań bez oznaczeń",
   "settings.refCtxTags":
-    "Tagi użytkownika przypisane do tytułu, małymi literami, z rejestru tagów prowadzonego przez administratora w Ustawieniach; zarezerwowane wpisy ustawień scryer: są pomijane",
+    "Tagi zdefiniowane przez użytkownika, przypisane do tytułu, małymi literami, z rejestru tagów prowadzonego przez administratora w Ustawieniach; zarezerwowane wpisy ustawień scryer: są pomijane",
   "settings.refCtxHasExisting":
     "True, gdy plik już zajmuje to miejsce. Ustawiane tylko przy kontroli importu po pobraniu; zawsze false, gdy oceniany jest wynik z indeksera",
   "settings.refCtxExistingScore":
@@ -8351,7 +8357,7 @@ const pl: LocaleDictionary = {
   "settings.refFileVideoCodec": "Zweryfikowany kodek wideo z analizy mediów",
   "settings.refFileVideoWidth": "Zweryfikowana szerokość wideo w pikselach",
   "settings.refFileVideoHeight": "Zweryfikowana wysokość wideo w pikselach",
-  "settings.refFileVideoBitrateKbps": "Zweryfikowany bitrate wideo w kb/s",
+  "settings.refFileVideoBitrateKbps": "Zweryfikowana przepływność wideo w kb/s",
   "settings.refFileVideoBitDepth": "Zweryfikowana głębia bitowa wideo",
   "settings.refFileVideoHdrFormat":
     "Zweryfikowany format HDR, np. Dolby Vision, HDR10, HDR10+ lub HLG",
@@ -8367,7 +8373,7 @@ const pl: LocaleDictionary = {
     "Główny zweryfikowany profil audio lub etykieta rozszerzenia, np. LC, Dolby TrueHD + Dolby Atmos lub DTS-HD MA + DTS:X IMAX",
   "settings.refFileAudioChannels": "Główna zweryfikowana liczba kanałów audio",
   "settings.refFileAudioBitrateKbps":
-    "Główny zweryfikowany bitrate audio w kb/s",
+    "Główna zweryfikowana przepływność audio w kb/s",
   "settings.refFileAudioLanguages":
     "Wszystkie języki audio wykryte w samym pliku",
   "settings.refFileAudioStreams":
@@ -8393,7 +8399,7 @@ const pl: LocaleDictionary = {
   "settings.refAudioStreamLanguage": "Kod języka strumienia",
   "settings.refAudioStreamName":
     "Tytuł ścieżki audio strumienia, jeśli dostępny",
-  "settings.refAudioStreamBitrateKbps": "Bitrate strumienia w kb/s",
+  "settings.refAudioStreamBitrateKbps": "Przepływność strumienia w kb/s",
   "settings.refSectionSubtitleStreams":
     "— Zagnieżdżone wpisy strumieni napisów",
   "settings.refSubtitleStreamCodec": "Kodek napisów strumienia",
@@ -8431,19 +8437,19 @@ const pl: LocaleDictionary = {
   "settings.refSandboxIntegerOnly":
     "Wyłącznie całkowite zmiany wyniku — wartości w score_entry muszą być liczbami całkowitymi w zakresie i32. Liczby zmiennoprzecinkowe są odrzucane podczas walidacji (użyj round() lub ceil() do konwersji).",
   "settings.refSandboxValidation":
-    "Walidacja przed zapisem — reguły są kompilowane i testowane na próbę z syntetycznym wejściem, zanim będzie można je zapisać. Nieprawidłowe reguły są odrzucane.",
+    "Walidacja przed zapisem — reguły są kompilowane i próbnie uruchamiane na syntetycznych danych wejściowych, zanim będzie można je zapisać. Nieprawidłowe reguły są odrzucane.",
   "settings.refSandboxErrorIsolation":
     "Izolacja błędów — jeśli jedna reguła zawiedzie w trakcie działania, wszystkie pozostałe reguły są oceniane normalnie. Podczas punktacji błąd jest zapisywany w dzienniku, a reguła wnosi 0. Przy kontroli importu po pobraniu błąd w twojej regule wstrzymuje import do przejrzenia.",
   "settings.refSectionOutput": "Format wyniku reguły",
   "settings.refOutputIntro":
-    "Reguły muszą definiować regułę score_entry, która zwraca mapę kluczy tekstowych (kodów punktacji) na wartości całkowite (zmiany punktów). Wartości dodatnie wzmacniają wydanie, ujemne je karzą, a scryer.block_score() wnosi odwracalną karę -10000. Kwalifikacja jest rozstrzygana po zsumowaniu wszystkich wkładów; obowiązkowe wymagania profilu nadal blokują. Reguły oparte na pliku przed pobraniem naturalnie nic nie robią, ponieważ input.file ma wartość null aż do oceny po pobraniu.",
+    "Reguły muszą definiować regułę score_entry, która zwraca mapę kluczy tekstowych (kodów punktacji) na wartości całkowite (zmiany punktów). Wartości dodatnie premiują wydanie, ujemne je karzą, a scryer.block_score() wnosi odwracalną karę -10000. Kwalifikacja jest rozstrzygana po zsumowaniu wszystkich wkładów; obowiązkowe wymagania profilu nadal blokują. Reguły oparte na pliku przed pobraniem naturalnie nic nie robią, ponieważ input.file ma wartość null aż do oceny po pobraniu.",
   "settings.subtitles": "Napisy",
   "settings.overlays.title": "Nakładki",
   "settings.overlays.navTemplates": "Szablony bibliotek",
   "settings.overlays.navCollections": "Listy i kolekcje",
   "settings.overlays.navSync": "Ustawienia synchronizacji",
   "settings.overlays.collectionsDescription":
-    "Plakaty list wyświetlanych w Plex jako kolekcje. Na stronie List wybierz, które listy stają się kolekcjami, i w jakiej kolejności.",
+    "Plakaty list wyświetlanych w Plex jako kolekcje. Na stronie „Listy” wybierz, które listy staną się kolekcjami i w jakiej kolejności.",
   "settings.overlays.description":
     "Znaczki jakości (rozdzielczość, HDR, dźwięk, edycja) rysowane na plakatach na podstawie plików multimedialnych danego tytułu. Oryginały są zachowywane, a plakaty odbudowują się automatycznie po importach i ulepszeniach.",
   "settings.overlays.loadError": "Nie udało się wczytać ustawień nakładek.",
@@ -8483,7 +8489,7 @@ const pl: LocaleDictionary = {
     "Nieosiągalny: połączenie jest wyłączone lub nie ma danych uwierzytelniających.",
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
-    "Brak połączeń z serwerami multimediów. Dodaj je w sekcji Serwery multimediów.",
+    "Brak połączeń z serwerami multimediów. Dodaj połączenie w sekcji „Serwery multimediów”.",
   "settings.overlays.pushLoadError":
     "Nie udało się wczytać serwerów multimediów.",
   "settings.overlays.refusal.unavailable":
@@ -8654,7 +8660,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.previewOnAnime": "Anime",
   "settings.overlays.previewShuffle": "Losuj",
   "settings.overlays.previewLibraryPosterTitle":
-    "Pokazano na tytule {{title}} z twojej biblioteki.",
+    "Pokazano na plakacie tytułu {{title}} z twojej biblioteki.",
   "settings.overlays.previewCatalogPosterTitle":
     "Pokazano na małym plakacie biblioteki tytułu {{title}}; właściwe renderowanie używa plakatu w pełnym rozmiarze.",
   "settings.overlays.badgeKindCustom": "Tekst",
@@ -8664,7 +8670,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.showWhen": "Pokazuj, gdy",
   "settings.overlays.hideWhen": "Ukrywaj, gdy",
   "settings.overlays.conditionHelp":
-    "Znaczek jest pokazywany dla wartości zaznaczonych w Pokazuj, gdy, z wyjątkiem zaznaczonych w Ukrywaj, gdy. Ukrywanie ma pierwszeństwo.",
+    "Znaczek jest pokazywany dla wartości zaznaczonych w „Pokazuj, gdy”, z wyjątkiem zaznaczonych w „Ukrywaj, gdy”. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.conditionTextOnly":
     "Te warunki używają składni, której listy rozwijane nie potrafią pokazać, więc edytuje się je jako tekst: pole (ma wartość), pole=a|b lub pole!=a|b, z ; między klauzulami.",
   "settings.overlays.conditionField": "Pokazuj dla",
@@ -8672,13 +8678,13 @@ const pl: LocaleDictionary = {
   "settings.overlays.conditionAll": "Wszystkie",
   "settings.overlays.conditionNever": "Nigdy",
   "settings.overlays.editionValuesHelp":
-    "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw Pokazuj, gdy puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
+    "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szerokość",
   "settings.overlays.height": "Wysokość",
   "settings.overlays.fontSize": "Rozmiar czcionki",
-  "settings.overlays.letterSpacing": "Odstęp liter",
+  "settings.overlays.letterSpacing": "Odstęp między literami",
   "settings.overlays.cornerRadius": "Promień narożnika",
   "settings.overlays.backgroundOpacity": "Krycie tła (%)",
   "settings.overlays.textColor": "Kolor tekstu",
@@ -8776,7 +8782,7 @@ const pl: LocaleDictionary = {
   "settings.sub.syncPluginBlocked":
     "Nie można zainstalować Enhanced Subtitle Sync: {{reason}}",
   "settings.sub.syncPluginDisabled":
-    "Enhanced Subtitle Sync jest zainstalowana, ale wyłączona. Włącz ją we Wtyczkach, aby korzystać z korekty czasu.",
+    "Enhanced Subtitle Sync jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby korzystać z korekty czasu.",
   "settings.sub.syncPluginInstalled": "Zainstalowano {{plugin}}",
   "settings.sub.syncPluginLoadFailed":
     "Nie udało się wczytać katalogu wtyczek.",
@@ -8802,7 +8808,8 @@ const pl: LocaleDictionary = {
   "settings.pp.timeout": "Limit czasu (sekundy)",
   "settings.pp.timeoutLabel": "Limit czasu",
   "settings.pp.priority": "Priorytet",
-  "settings.pp.priorityHelp": "Niższa liczba uruchamia się pierwsza.",
+  "settings.pp.priorityHelp":
+    "Skrypty z niższą liczbą uruchamiają się wcześniej.",
   "settings.pp.facets": "Dotyczy",
   "settings.pp.debug": "Przechwytuj wyjście skryptu",
   "settings.pp.runHistory": "Historia uruchomień",
@@ -8834,7 +8841,7 @@ const pl: LocaleDictionary = {
   "settings.pluginAutoUpdateEnabled":
     "Automatycznie aktualizuj poprawki wtyczek",
   "settings.pluginAutoUpdateEnabledHelp":
-    "Gdy włączone, zaplanowane odświeżanie katalogu wtyczek (lub ręczne uruchomienie tego zadania) aktualizuje oficjalne wtyczki do najnowszej wersji poprawki, np. 1.0.1 → 1.0.2, oraz instaluje zoptymalizowane kompilacje zainstalowanej wersji, gdy są dostępne. Wersje mniejsze i główne pozostają w gestii administratora.",
+    "Gdy włączone, zaplanowane zadanie „Odświeżanie katalogu wtyczek” (lub jego ręczne uruchomienie) aktualizuje oficjalne wtyczki do najnowszej wersji poprawki, np. 1.0.1 → 1.0.2, oraz instaluje zoptymalizowane kompilacje zainstalowanej wersji, gdy są dostępne. Zmiany wersji pomocniczej i głównej pozostają w gestii administratora.",
   "settings.pluginsUpdateAll": "Aktualizuj wszystkie",
   "settings.pluginsUpdatingAll": "Aktualizowanie wszystkich…",
   "settings.host": "Host",
@@ -8932,20 +8939,20 @@ const pl: LocaleDictionary = {
   "form.indexerRateLimitSeconds": "Minimalna liczba sekund między zapytaniami",
   "form.indexerRateLimitSecondsPlaceholder": "Bez opóźnienia",
   "form.indexerRateLimitSecondsInvalid":
-    "Minimalna liczba sekund między zapytaniami musi być liczbą całkowitą albo pusta, jeśli bez opóźnienia.",
+    "Minimalna liczba sekund między zapytaniami musi być liczbą całkowitą lub pozostać pusta (bez opóźnienia).",
   "form.indexerMaxQueriesPerMinute": "Maks. zapytań na minutę",
   "form.indexerMaxQueriesPerMinutePlaceholder": "Bez limitu",
   "form.indexerMaxQueriesPerMinuteInvalid":
-    "Maks. liczba zapytań na minutę musi być liczbą całkowitą co najmniej 1 albo pusta, jeśli bez limitu.",
+    "Maks. liczba zapytań na minutę musi być liczbą całkowitą co najmniej 1 lub pozostać pusta (bez limitu).",
   "form.indexerMaxRequestsPerMonth": "Maks. żądań na miesiąc",
   "form.indexerMaxGrabsPerMonth": "Maks. pobrań na miesiąc",
   "form.indexerMonthlyLimitPlaceholder": "Bez limitu",
   "form.indexerMonthlyLimitHelp":
-    "Liczy tylko ruch zaobserwowany przez tę instancję Scryera. Pobranie jest rezerwowane przed pobraniem wydania i pozostaje policzone, jeśli jego wynik jest niepewny. Limity zerują się o 00:00 UTC pierwszego dnia każdego miesiąca.",
+    "Liczy tylko ruch zaobserwowany przez tę instancję Scryera. Pobranie jest liczone z góry, zanim wydanie zostanie ściągnięte, i pozostaje policzone, jeśli jego wynik jest niepewny. Limity zerują się o 00:00 UTC pierwszego dnia każdego miesiąca.",
   "form.indexerMaxRequestsPerMonthInvalid":
-    "Maks. liczba żądań na miesiąc musi być liczbą całkowitą co najmniej 1 albo pusta, jeśli bez limitu.",
+    "Maks. liczba żądań na miesiąc musi być liczbą całkowitą co najmniej 1 lub pozostać pusta (bez limitu).",
   "form.indexerMaxGrabsPerMonthInvalid":
-    "Maks. liczba pobrań na miesiąc musi być liczbą całkowitą co najmniej 1 albo pusta, jeśli bez limitu.",
+    "Maks. liczba pobrań na miesiąc musi być liczbą całkowitą co najmniej 1 lub pozostać pusta (bez limitu).",
   "form.providerTypePlaceholder": "Typ dostawcy",
   "form.subtitleProviderValidation": "Nazwa i typ dostawcy są wymagane.",
   "form.subtitleProviderFacetsRequired":
@@ -9020,7 +9027,7 @@ const pl: LocaleDictionary = {
   "qualityProfile.audioCodecBlocklistDefault":
     "Domyślnie żadne kodeki audio nie są blokowane.",
   "qualityProfile.noSelectedItems": "Nic nie wybrano.",
-  "qualityProfile.aboutSection": "O: {{title}}",
+  "qualityProfile.aboutSection": "Informacje: {{title}}",
   "qualityProfile.useDefaultQualityFallback":
     "Użyj domyślnej jakości zapasowej",
   "qualityProfile.defaultCategoryProfiles": "Domyślne profile kategorii",
@@ -9144,7 +9151,7 @@ const pl: LocaleDictionary = {
   "mediaFile.discTitleChapterCount": "Rozdziały: {{count}}",
   "mediaFile.discTitleAudioCount": "Ścieżki audio: {{count}}",
   "mediaFile.discTitleNotSelectable": "Inspekcja: {{status}}",
-  "mediaFile.discTitleMissing": "Już nie ma go na płycie",
+  "mediaFile.discTitleMissing": "Nie ma go już na płycie",
   "mediaFile.discPlaying": "Odtwarzany",
   "mediaFile.discUseTitle": "Użyj tego tytułu",
   "mediaFile.discStreamsAndChapters": "Strumienie i rozdziały",
@@ -9201,8 +9208,8 @@ const pl: LocaleDictionary = {
   "mediaFile.streamUnknownCodec": "nieznany kodek",
   "mediaFile.streamLanguage": "Język",
   "mediaFile.streamProfileLevel": "Profil / poziom",
-  "mediaFile.streamBitrate": "Bitrate",
-  "mediaFile.streamEstimatedBitrate": "Szacowany bitrate",
+  "mediaFile.streamBitrate": "Przepływność",
+  "mediaFile.streamEstimatedBitrate": "Szacowana przepływność",
   "mediaFile.streamDimensions": "Wymiary",
   "mediaFile.streamPixelFormat": "Format pikseli / głębia",
   "mediaFile.streamFieldOrder": "Kolejność pól",
@@ -9314,7 +9321,7 @@ const pl: LocaleDictionary = {
   "mediaIssue.unexpectedPreviewScope":
     "Podgląd nie wskazuje dokładnie jednego pliku multimedialnego, więc tego pliku nie można usunąć.",
   "mediaIssue.reviewSaved":
-    "Zapisano przegląd. Przełącz na Wszystkie zgłoszenia, aby zobaczyć stan wykonania.",
+    "Zapisano przegląd. Przełącz na „Wszystkie zgłoszenia”, aby zobaczyć stan wykonania.",
   "mediaIssue.recycleBinUnavailable":
     "Kosz jest włączony, ale nie można go użyć, więc niczego nie usunięto. Sprawdź jego ustawienia lub oznacz plik jako zły i go zachowaj.",
   "mediaIssue.remediationUnavailable":
@@ -9411,15 +9418,15 @@ const pl: LocaleDictionary = {
     "Stosuj skonfigurowany tryb pliku i grupę przy importach w systemach Unix. Grupy liczbowe są traktowane jako GID.",
   "settings.fileChmodLabel": "chmod plików",
   "settings.folderChmodLabel": "chmod folderów",
-  "settings.chownGroupLabel": "Grupa właściciela",
+  "settings.chownGroupLabel": "Grupa właścicielska",
   "settings.fileChmodDeriveFromFolder": "Wyprowadź z chmod folderów",
   "settings.chmodPresetOwnerWriteEveryoneRead":
-    "Właściciel zapis, pozostali odczyt",
+    "Właściciel: zapis, pozostali: odczyt",
   "settings.chmodPresetOwnerGroupWriteOtherRead":
-    "Właściciel i grupa zapis, inni odczyt",
-  "settings.chmodPresetOwnerGroupWrite": "Właściciel i grupa zapis",
-  "settings.chmodPresetOwnerWriteGroupRead": "Właściciel zapis, grupa odczyt",
-  "settings.chmodPresetEveryoneWrite": "Wszyscy zapis",
+    "Właściciel i grupa: zapis, inni: odczyt",
+  "settings.chmodPresetOwnerGroupWrite": "Właściciel i grupa: zapis",
+  "settings.chmodPresetOwnerWriteGroupRead": "Właściciel: zapis, grupa: odczyt",
+  "settings.chmodPresetEveryoneWrite": "Wszyscy: zapis",
   "settings.chmodPresetCustom": "Niestandardowe",
   "settings.sidecarFilesTitle": "Pliki towarzyszące",
   "settings.libraryFullHashBackfillTitle": "Obliczanie skrótów w tle",
@@ -9438,7 +9445,7 @@ const pl: LocaleDictionary = {
   "settings.identityStorageTitle": "Tożsamość i magazyn",
   "settings.mediaProfilesTitle": "Profile mediów",
   "settings.mediaProfilesHelp":
-    "Pozostaw Dziedzicz ustawienie katalogu, aby podążać za katalogiem, lub nadpisz dla biblioteki. Ustalona wartość jest pokazana pod każdą kontrolką.",
+    "Pozostaw „Dziedzicz ustawienie katalogu”, aby podążać za katalogiem, lub nadpisz dla biblioteki. Ustalona wartość jest pokazana pod każdą kontrolką.",
   "settings.importBehaviorTitle": "Zachowanie importu",
   "settings.libraryUnsavedChanges": "Niezapisane zmiany",
   "settings.nfoWriteOnImportLabel": "Zapisuj NFO przy imporcie",
@@ -9473,7 +9480,8 @@ const pl: LocaleDictionary = {
   "status.foundNzb": "Wyniki NZBGeek: {{count}}.",
   "status.renamePreviewGenerated":
     "Podgląd zmiany nazw gotowy. Pliki do zmiany nazwy: {{renamable}} z {{total}}.",
-  "status.renameQueued": "Zmiana nazw w tle; postęp widać w Aktywności.",
+  "status.renameQueued":
+    "Zmiana nazw w tle; postęp widać w sekcji „Aktywność”.",
   "status.releaseMissingCandidateToken":
     "Wybranemu wydaniu brakuje zweryfikowanego tokenu kandydata.",
   "status.searchResultsExpired":
@@ -9502,7 +9510,7 @@ const pl: LocaleDictionary = {
     "Nie udało się przygotować podglądu zmiany nazw dla tytułów: {{failed}}.",
   "status.bulkRenameFailed": "Nie udało się zmienić nazw zaznaczonych tytułów.",
   "status.bulkRenameQueued":
-    "Zmiana nazw tytułów w tle ({{count}}); postęp widać w Aktywności.",
+    "Zmiana nazw tytułów w tle ({{count}}); postęp widać w sekcji „Aktywność”.",
   "status.bulkRenameForbidden":
     "Nie masz uprawnień do zmiany nazw tytułów w każdej zaznaczonej bibliotece.",
   "status.titleMatchUpdated": "Zaktualizowano dopasowanie dla {{name}}.",
@@ -9529,7 +9537,7 @@ const pl: LocaleDictionary = {
   "status.failedToLoad": "Nie udało się wczytać danych.",
   "status.failedToUpdate": "Nie udało się zaktualizować elementu.",
   "status.managePermissionsRequired":
-    "Do edycji uprawnień wymagane jest uprawnienie Zarządzanie uprawnieniami.",
+    "Do edycji uprawnień wymagane jest uprawnienie „Zarządzanie uprawnieniami”.",
   "status.indexerCreated": "Zapisano indekser.",
   "status.indexerUpdated": "Zaktualizowano indekser.",
   "status.indexerSynced":
@@ -9564,7 +9572,7 @@ const pl: LocaleDictionary = {
   "plugins.failure.invalidApiKey":
     "Usługa odrzuciła klucz API. Sprawdź klucz i spróbuj ponownie.",
   "plugins.failure.invalidPasskey":
-    "Usługa odrzuciła passkey. Sprawdź passkey i spróbuj ponownie.",
+    "Usługa odrzuciła klucz passkey. Sprawdź go i spróbuj ponownie.",
   "plugins.failure.invalidCookie":
     "Usługa odrzuciła ciasteczko sesji. Skopiuj świeże ciasteczko z przeglądarki i spróbuj ponownie.",
   "plugins.failure.captchaRequired":
@@ -9572,7 +9580,7 @@ const pl: LocaleDictionary = {
   "plugins.failure.twoFactorRequired":
     "Usługa wymaga kodu dwuskładnikowego przy tym logowaniu. Użyj zamiast tego klucza API lub hasła aplikacji.",
   "plugins.failure.accountBanned":
-    "Usługa zbanowała to konto. Skontaktuj się z usługą, aby to rozwiązać.",
+    "Usługa zbanowała to konto. Skontaktuj się z obsługą usługi, aby to wyjaśnić.",
   "plugins.failure.accountDisabled":
     "Usługa wyłączyła to konto. Sprawdź konto na stronie usługi.",
   "plugins.failure.endpointNotFound":
@@ -9622,7 +9630,7 @@ const pl: LocaleDictionary = {
   "status.downloadClientCreated": "Zapisano klienta pobierania.",
   "status.downloadClientUpdated": "Zaktualizowano klienta pobierania.",
   "status.downloadClientDeletedWithMappings":
-    "Usunięto klienta pobierania {{name}}. Indeksery przywrócone do ustawienia Automatycznie: {{count}}.",
+    "Usunięto klienta pobierania {{name}}. Indeksery przywrócone do ustawienia „Automatycznie”: {{count}}.",
   "status.indexerDownloadClientMappingSaving":
     "Zapisywanie kierowania do klienta pobierania…",
   "status.indexerDownloadClientMappingSaved":
@@ -9806,14 +9814,14 @@ const pl: LocaleDictionary = {
   "requests.requestedRequiredAudio": "Wymagane: {{languages}}",
   "requests.requestedPreferredAudio": "Preferowane: {{languages}}",
   "requests.requestedMonitorType": "Wnioskowane monitorowanie",
-  "requests.libraryDefaultProfile": "Domyślny biblioteki",
+  "requests.libraryDefaultProfile": "Domyślny dla biblioteki",
   "requests.updated": "Zaktualizowano",
   "requests.status.pending": "Oczekuje",
   "requests.status.approved": "Zatwierdzona",
   "requests.status.canceled": "Anulowana",
   "status.requestApproved": "Zatwierdzono {{name}}.",
   "status.requestApprovedSearchFailed":
-    "Zatwierdzono {{name}}, ale nie zlecono wyszukiwania poszukiwanych: {{error}}",
+    "Zatwierdzono {{name}}, ale nie udało się zlecić wyszukiwania: {{error}}",
   "status.requestDismissed": "Odrzucono prośbę o {{name}}.",
   "status.requestUpdated": "Zaktualizowano prośbę o {{name}}.",
   "status.requestCanceled": "Anulowano prośbę o {{name}}.",
@@ -9845,7 +9853,7 @@ const pl: LocaleDictionary = {
   "wanted.searchNoAcceptableReleases":
     "Wyszukiwanie zakończone; nie znaleziono akceptowalnych wydań.",
   "wanted.searchSnapshotMissing":
-    "Odpowiedź wyszukiwania była niekompletna. Sprawdź Aktywność przed ponowną próbą.",
+    "Odpowiedź wyszukiwania była niekompletna. Przed ponowną próbą sprawdź sekcję „Aktywność”.",
   "wanted.searchInvalidSeason":
     "Nie udało się zidentyfikować tego sezonu. Odśwież tytuł i spróbuj ponownie.",
   "wanted.searchJobComplete":
@@ -9880,13 +9888,13 @@ const pl: LocaleDictionary = {
     "Paczka poniżej progu brakujących",
   "wanted.decision.packForSingleEpisode": "Paczka dla jednego odcinka",
   "wanted.decision.upgradeRejected": "Ulepszenie odrzucone",
-  "wanted.decision.pendingDelay": "Oczekujące opóźnienie",
+  "wanted.decision.pendingDelay": "Oczekuje (opóźnienie)",
   "wanted.decision.alreadyActive": "Już aktywne",
   "wanted.decision.queuedItemBlocksUpgrade": "Oczekiwanie na bieżące pobranie",
   "wanted.decision.acceptInitial": "Akceptacja początkowa",
   "wanted.decision.acceptUpgrade": "Akceptacja ulepszenia",
   "wanted.decision.rejectInsufficientDelta": "Niewystarczająca różnica",
-  "wanted.decision.rejectCooldown": "Okres karencji",
+  "wanted.decision.rejectCooldown": "Przerwa",
   "wanted.decision.rejectNotAllowed": "Niedozwolone",
   "wanted.loadingDecisions": "Wczytywanie decyzji o wydaniach…",
   "wanted.noDecisions": "Nie zapisano jeszcze decyzji o wydaniach.",
@@ -9983,9 +9991,9 @@ const pl: LocaleDictionary = {
   "settings.notificationTestFailed": "Powiadomienie testowe nie powiodło się.",
   "settings.notificationProviderType": "Typ dostawcy",
   "settings.notificationNoProviders":
-    "Nie zainstalowano wtyczek powiadomień. Najpierw zainstaluj wtyczkę powiadomień na stronie Wtyczki.",
+    "Nie zainstalowano wtyczek powiadomień. Najpierw zainstaluj wtyczkę powiadomień na stronie „Wtyczki”.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import ukończony to zwykły wyzwalacz skanowania Jellyfin / Silo po imporcie. Dostępne są tu tylko zdarzenia Jellyfin / Silo, które mogą odświeżyć bibliotekę.",
+    "„Import ukończony” to zwykły wyzwalacz skanowania Jellyfin / Silo po imporcie. Dostępne są tu tylko zdarzenia Jellyfin / Silo, które mogą odświeżyć bibliotekę.",
   "settings.notificationEvent.grab": "Pobrano wydanie",
   "settings.notificationEvent.download": "Pobieranie nieudane",
   "settings.notificationEvent.upgrade": "Zaimportowano ulepszenie",
@@ -10102,7 +10110,7 @@ const pl: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Żądania przywracania muszą być wysyłane osobno. Przeładuj stronę i spróbuj ponownie.",
   "setup.restoreRefusal.restartFailed":
-    "Przywracanie zostało przygotowane, ale Scryer nie mógł się do niego ponownie uruchomić. Ponowienie przywracania wykona ponowne uruchomienie bez drugiego przygotowywania kopii, albo uruchom Scryera ponownie, aby dokończyć.",
+    "Przywracanie zostało przygotowane, ale Scryer nie mógł się ponownie uruchomić w przywróconej instancji. Ponowienie przywracania wykona ponowne uruchomienie bez drugiego przygotowywania kopii; możesz też ponownie uruchomić Scryera, aby dokończyć.",
   "setup.restoreCreatedAt": "Utworzono",
   "setup.restoreSourceVersion": "Wersja źródłowa",
   "setup.restoreSourceEngine": "Silnik źródłowy",
@@ -10152,7 +10160,7 @@ const pl: LocaleDictionary = {
     "Odświeża serwer multimediów, gdy Scryer coś zaimportuje. Wybierz ten, którego używasz.",
   "setup.rulePacksHeading": "Pakiety reguł",
   "setup.rulePacksHint":
-    "Reguły punktacji społeczności, które pomagają Scryerowi wybrać najlepsze wydanie. Możesz je później dostosować w Ustawienia → Reguły.",
+    "Reguły punktacji społeczności, które pomagają Scryerowi wybrać najlepsze wydanie. Możesz je później dostosować w sekcji „Ustawienia → Reguły”.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Punktuje wydania według zaleceń TRaSH Guides dotyczących grup wydających, dźwięku, HDR, rozmiaru i niechcianych wydań.",
@@ -10178,7 +10186,7 @@ const pl: LocaleDictionary = {
   "setup.mediaPathsNotReachableWarning":
     "Niektóre ścieżki mediów nie są jeszcze osiągalne. Zostały zapisane i można je później zmienić w Ustawieniach.",
   "setup.mediaPathsStoredRootsLoaded":
-    "Wczytano zapisane foldery twoich bibliotek i zastąpiły one listę. Przejrzyj foldery, a potem ponownie naciśnij Dalej.",
+    "Wczytano zapisane foldery twoich bibliotek i zastąpiły one listę. Przejrzyj foldery, a potem ponownie naciśnij „Dalej”.",
   "setup.mediaPathsVerificationUnavailable":
     "Nie udało się zweryfikować tych ścieżek. Możesz kontynuować i zmienić je później w Ustawieniach.",
   "setup.downloadClientTitle": "Dodaj klienta pobierania",
@@ -10333,7 +10341,7 @@ const pl: LocaleDictionary = {
   "setup.sourcesLoading": "Wczytywanie klientów i indekserów…",
   "setup.duplicatesMerged": "Duplikaty scalone między instancjami",
   "setup.summaryLibraries": "Biblioteki",
-  "setup.summaryLibrariesDetail": "W filmach, serialach i anime",
+  "setup.summaryLibrariesDetail": "Filmy, seriale i anime",
   "setup.summaryInstancesConnected": "Połączone instancje",
   "setup.summaryInstancesConnectedDetail":
     "Sonarr: {{sonarr}} · Radarr: {{radarr}}",
@@ -10348,7 +10356,7 @@ const pl: LocaleDictionary = {
   "setup.sourceImportInvalidRequest":
     "Wybrane źródło jest niedostępne. Odśwież wykrywanie źródeł i wybierz je ponownie.",
   "setup.sourceImportSelectionChanged":
-    "Wysłany wybór źródeł jest ustalony. Ponów nieudane źródła z Podsumowania.",
+    "Wysłany wybór źródeł jest ustalony. Nieudane źródła ponów w kroku „Podsumowanie”.",
   "setup.sourceImportNotOwned":
     "Ten import źródła jest niedostępny dla twojego konta.",
   "setup.sourceImportQueueFull":
@@ -10407,14 +10415,14 @@ const pl: LocaleDictionary = {
     "Stan monitorowania każdego zaimportowanego tytułu został zapisany w twoich bibliotekach.",
   "setup.importFinalizeFailedTitle": "Kończenie importu nie powiodło się",
   "setup.importFileEvidence":
-    "Szczegóły wydań z {{source}}: bezpośrednio dla plików: {{direct}}, z historii pobierania dla kolejnych: {{history}}.",
+    "{{source}} dostarczył szczegóły wydań bezpośrednio dla plików: {{direct}}, a na podstawie historii pobierania dla kolejnych: {{history}}.",
   "setup.importFileEvidencePartial":
     "Nie udało się odczytać części szczegółów plików lub historii pobierania. Skanowanie użyje dostępnych szczegółów wydań.",
   "settings.libraryScanArrEvidence":
     "Szczegóły wydań pochodzą z plików Arr (pliki: {{direct}}) i z powiązanej historii (kolejne: {{history}}). Pominięte konflikty: {{conflicts}}.",
   "setup.titlesApplied": "Tytuły: {{applied}} / {{total}}",
   "setup.importUnmappedRootsNotice":
-    "Niektóre wykryte foldery źródłowe nadal potrzebują biblioteki. Wróć do kroku Biblioteki, aby je przypisać przed zakończeniem.",
+    "Niektóre wykryte foldery źródłowe nadal potrzebują biblioteki. Przed zakończeniem wróć do kroku „Biblioteki”, aby je przypisać.",
   "settings.runSetupWizard": "Uruchom kreator konfiguracji",
   "history.title": "Historia",
   "history.empty": "Brak zdarzeń w historii",
@@ -10530,8 +10538,8 @@ const pl: LocaleDictionary = {
   "settings.autoBackupsDisabledMissingKeyToastTitle":
     "Automatyczne kopie zapasowe zostały wyłączone",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
-    "Automatyczne kopie zapasowe wymagają teraz zapisanego klucza kopii. Otwórz Kopie zapasowe, aby ustawić klucz i włączyć je ponownie.",
-  "settings.autoBackupsDisabledMissingKeyToastAction": "Otwórz Kopie zapasowe",
+    "Automatyczne kopie zapasowe wymagają teraz zapisanego klucza kopii. Otwórz sekcję „Kopie zapasowe”, aby ustawić klucz i włączyć je ponownie.",
+  "settings.autoBackupsDisabledMissingKeyToastAction": "Otwórz kopie zapasowe",
   "settings.autoBackupsTime": "Godzina codziennej kopii",
   "settings.autoBackupsHour": "Godzina",
   "settings.autoBackupsMinute": "Minuta",
@@ -10585,7 +10593,7 @@ const pl: LocaleDictionary = {
   "settings.backupLocationResetTitle":
     "Użyć domyślnego folderu kopii zapasowych?",
   "settings.backupLocationResetConfirm":
-    "Nowe kopie zapasowe będą zapisywane w {{path}}. Istniejące kopie pozostaną na miejscu i będą ukryte, dopóki nie przełączysz z powrotem.",
+    "Nowe kopie zapasowe będą zapisywane w {{path}}. Istniejące kopie pozostaną na miejscu i będą ukryte, dopóki nie przełączysz się z powrotem.",
   "settings.backupLocationPickerTitle": "Wybierz folder kopii zapasowych",
   "settings.backupLocationSaved": "Zapisano lokalizację kopii zapasowych.",
   "settings.backupsEmpty": "Nie utworzono jeszcze kopii zapasowych.",
@@ -10786,8 +10794,8 @@ const pl: LocaleDictionary = {
   "appUpgrade.runStatus.queued": "W kolejce",
   "appUpgrade.runStatus.discovering": "Przygotowywanie",
   "appUpgrade.runStatus.running": "W toku",
-  "appUpgrade.runStatus.completed": "Ukończono",
-  "appUpgrade.runStatus.warning": "Ukończono z ostrzeżeniami",
+  "appUpgrade.runStatus.completed": "Ukończona",
+  "appUpgrade.runStatus.warning": "Ukończona z ostrzeżeniami",
   "appUpgrade.runStatus.failed": "Nieudana",
   "appUpgrade.phase.checking": "Sprawdzanie",
   "appUpgrade.phase.downloading": "Pobieranie",
@@ -10833,7 +10841,7 @@ const pl: LocaleDictionary = {
   "settings.lifecycleNavHistory": "Historia",
   "settings.lifecycleRuleAction": "Akcje",
   "settings.lifecycleActionSequence": "Sekwencja akcji",
-  "settings.lifecycleSequenceObserveOnly": "Tylko próba",
+  "settings.lifecycleSequenceObserveOnly": "Tylko tryb próbny",
   "settings.lifecycleSequenceHistoryWaiting":
     "oczekiwanie na wcześniejszy krok",
   "settings.lifecycleSequenceHistorySearchRequested": "zlecono wyszukiwanie",
@@ -10852,7 +10860,7 @@ const pl: LocaleDictionary = {
   "settings.lifecycleRuleScheduleHelp":
     "Każda reguła działa według własnego harmonogramu. Przebieg ocenia regułę, a potem stosuje jej kandydatów, których okres karencji minął. Zmiana harmonogramu zachowuje stan reguły. Czasy dzienne, tygodniowe i cron używają czasu lokalnego serwera.",
   "settings.lifecycleRuleScheduleManualHelp":
-    "Ta reguła nigdy nie działa sama. Uruchom ją z Przebiegów i historii.",
+    "Ta reguła nigdy nie działa sama. Uruchom ją w sekcji „Przebiegi i historia”.",
   "settings.lifecycleRuleLibraries": "Objęte biblioteki",
   "settings.lifecycleRuleLibrariesHelp":
     "Pozostaw puste, aby stosować do wszystkich bibliotek.",
@@ -10910,11 +10918,11 @@ const pl: LocaleDictionary = {
   "settings.lifecycleRuleDeleted": "Usunięto regułę cyklu życia {{name}}.",
   "settings.lifecycleRuleState": "Stan",
   "settings.lifecycleRuleStateHelp":
-    "Wyłączone reguły nigdy nie są oceniane. Próba zapisuje kandydatów, nie podejmując wobec nich działań. Włączone reguły działają na swoich kandydatach po upływie każdego okresu karencji.",
+    "Wyłączone reguły nigdy nie są oceniane. W trybie próbnym reguła zapisuje kandydatów, nie podejmując wobec nich działań. Włączone reguły działają na swoich kandydatach po upływie każdego okresu karencji.",
   "settings.lifecycleRuleStateUpdated": "Zaktualizowano {{name}}.",
   "settings.lifecycleRuleStateDisabled": "Wyłączona",
-  "settings.lifecycleRuleStateDisabledHelp": "Nigdy nie oceniana.",
-  "settings.lifecycleRuleStateDryRun": "Próba",
+  "settings.lifecycleRuleStateDisabledHelp": "Nigdy nieoceniana.",
+  "settings.lifecycleRuleStateDryRun": "Tryb próbny",
   "settings.lifecycleRuleStateDryRunHelp":
     "Zapisuje kandydatów; nie podejmuje działań.",
   "settings.lifecycleRuleStateEnabled": "Włączona",
@@ -10943,22 +10951,22 @@ const pl: LocaleDictionary = {
   "settings.lifecycleCandidatesEmptyLifecycleOff":
     "Reguły cyklu życia nie są włączone w tej instancji, więc nie pokazano kandydatów.",
   "settings.lifecycleCandidatesEmptyAllDisabled":
-    "Każda reguła jest wyłączona, więc nic nie jest oceniane. Najpierw ustaw regułę na Próbę.",
+    "Każda reguła jest wyłączona, więc nic nie jest oceniane. Najpierw przełącz regułę w „Tryb próbny”.",
   "settings.lifecycleArmDestructiveIntro":
     "{{name}} usuwa pliki. Po włączeniu działa na poniższych kandydatach po upływie każdego okresu karencji, chyba że akcje są wstrzymane.",
   "settings.lifecycleArmDestructiveTitle": "Włączyć regułę, która usuwa pliki?",
   "settings.lifecycleArmDestructiveLoading":
-    "Liczenie kandydatów, których ta reguła już zatrzymuje…",
+    "Liczenie kandydatów, których ta reguła już ma…",
   "settings.lifecycleArmDestructiveCount":
     "Kandydaci, wobec których można podjąć działanie: {{count}}.",
   "settings.lifecycleArmDestructiveNoCandidates":
-    "Ta reguła nie zatrzymuje teraz kandydatów, wobec których można podjąć działanie.",
+    "Ta reguła nie ma teraz kandydatów, wobec których można podjąć działanie.",
   "settings.lifecycleArmDestructiveCountChanged":
-    "Liczba kandydatów się zmieniła: ta reguła zatrzymuje ich teraz {{count}}. Potwierdź bieżącą liczbę, aby kontynuować.",
+    "Liczba kandydatów się zmieniła: ta reguła ma ich teraz {{count}}. Potwierdź bieżącą liczbę, aby kontynuować.",
   "settings.lifecycleArmDestructiveAcknowledge":
     "Włącz usuwanie plików dla tytułów: {{count}}.",
   "settings.lifecycleArmDestructiveConfirm": "Włącz",
-  "settings.lifecycleCandidatesTitle": "Wkrótce odejdą",
+  "settings.lifecycleCandidatesTitle": "Wkrótce znikną",
   "settings.lifecycleCandidatesSubtitle":
     "Tytuły dopasowane przez regułę, od najbliższego terminu. Wobec żadnego z nich nie podjęto jeszcze działań.",
   "settings.lifecycleCandidatesFilterRule": "Reguła",
@@ -11110,7 +11118,7 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Czy jest to główny profil jakości tytułu",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decyduje o akcjach dla całego tytułu na wszystkich plikach; "quality_profile" decyduje o akcjach plików, wyszukiwania, profilu jakości i napisów tylko dla plików tego profilu',
+    "„title” decyduje o akcjach dla całego tytułu na wszystkich plikach; „quality_profile” decyduje o akcjach plików, wyszukiwania, profilu jakości i napisów tylko dla plików tego profilu",
   "settings.refLifecycleSectionSeason": "Sezon (tylko głowy sezonu)",
   "settings.refLifecycleSeasonId": "Identyfikator rozstrzyganego sezonu.",
   "settings.refLifecycleSeasonFacts":
@@ -11197,9 +11205,9 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleFactsRequestLeaseState":
     "Łączny stan dzierżaw próśb obiektu: none, dormant, active lub expired",
   "settings.refLifecycleFactsRequestLeaseExpiresAt":
-    "Kiedy wygasa ostatnia żywa dzierżawa obiektu",
+    "Kiedy wygasa ostatnia obowiązująca dzierżawa obiektu",
   "settings.refLifecycleFactsActiveRetentionClaims":
-    "Ile dzierżaw próśb nadal zatrzymuje obiekt",
+    "Ile dzierżaw próśb nadal blokuje obiekt",
   "settings.refLifecycleFactsListsAddedByList":
     "Czy obiekt dodała do biblioteki lista, a nie osoba",
   "settings.refLifecycleFactsListsOnEnabledList":
@@ -11305,9 +11313,9 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleFactsRequestLeaseStateValue":
     "none, gdy dla obiektu nigdy nie zapisano dzierżawy prośby, dormant, gdy dzierżawa czeka na pierwszy import, active, gdy dzierżawa trwa, oraz expired, gdy każda dzierżawa wygasła. Dzierżawa zwolniona lub przekształcona jest wycofana, a nie wykorzystana, więc nie zmienia stanu na expired. Wygaśnięcie jest mierzone względem czasu oceny, więc dzierżawa jest odczytywana jako wygasła w chwili zamknięcia jej okna.",
   "settings.refLifecycleFactsRequestLeaseExpiresAtValue":
-    "Znacznik czasu RFC3339 najpóźniejszego wygaśnięcia spośród żywych dzierżaw; absent z przyczyną no_live_lease, gdy nic nie zatrzymuje obiektu",
+    "Znacznik czasu RFC3339 najpóźniejszego wygaśnięcia spośród obowiązujących dzierżaw; absent z przyczyną no_live_lease, gdy nic nie blokuje obiektu",
   "settings.refLifecycleFactsActiveRetentionClaimsValue":
-    "Liczba dzierżaw nadal zatrzymujących obiekt, łącznie z uśpionymi",
+    "Liczba dzierżaw nadal blokujących obiekt, łącznie z uśpionymi",
   "settings.refLifecycleFactsListsAddedByListValue":
     "True, gdy tytuł utworzyła synchronizacja listy; unknown z przyczyną list_store_unreadable, gdy nie można było odczytać magazynu list",
   "settings.refLifecycleFactsListsOnEnabledListValue":
@@ -11359,7 +11367,7 @@ const pl: LocaleDictionary = {
     "Czas trwania w minutach według dostawcy metadanych",
   "settings.refLifecycleFactsOriginalLanguage": "Oryginalny język tytułu",
   "settings.refLifecycleFactsSeriesStatus":
-    "Status serialu według dostawcy metadanych, np. kontynuowany lub zakończony",
+    "Status serialu według dostawcy metadanych, np. continuing lub ended",
   "settings.refLifecycleFactsFirstAired":
     "Data pierwszej emisji serialu (RRRR-MM-DD)",
   "settings.refLifecycleFactsNetwork": "Stacja emitująca serial",
@@ -11370,7 +11378,7 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleFactsReleaseDate": "Data premiery filmu (RRRR-MM-DD)",
   "settings.refLifecycleFactsDaysSinceAdded": "Pełne dni od dodania obiektu",
   "settings.refLifecycleFactsMaxVideoHeight":
-    "Najwyższy strumień wideo spośród plików obiektu, w pikselach",
+    "Największa wysokość strumienia wideo spośród plików obiektu, w pikselach",
   "settings.refLifecycleFactsSeasonCount":
     "Liczba sezonów serialu, bez odcinków specjalnych",
   "settings.refLifecycleFactsAiredEpisodeCount":
@@ -11423,9 +11431,9 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
     "Udział wyemitowanych odcinków tego najdalszego sezonu odtworzonych przez proszącego, od 0 do 100; unknown, gdy sezon ma odcinek, którego emisji nie da się ustalić",
   "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
-    "Sezon odcinka, który proszący odtworzył lub odtwarza najpóźniej",
+    "Sezon odcinka, który proszący ostatnio odtworzył lub właśnie odtwarza",
   "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
-    "Numer odcinka, który proszący odtworzył lub odtwarza najpóźniej, w obrębie jego sezonu",
+    "Numer odcinka, który proszący ostatnio odtworzył lub właśnie odtwarza, w obrębie jego sezonu",
   "settings.refLifecycleFactsWatchProgressByUser":
     "Jeden wpis na połączonego użytkownika, który odtworzył odcinek w zakresie, z jego postępem",
   "settings.refLifecycleFileAudioCodec":
@@ -11554,7 +11562,7 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleFactsCertificationLabelValue":
     "Amerykańska etykieta klasyfikacji; absent z przyczyną no_us_certification, gdy jej nie ma, unknown z przyczyną metadata_not_stored, dopóki metadane tytułu nie zostaną zapisane od czasu, gdy Scryer zaczął je przechowywać, lub ponownie po ponownym dopasowaniu, oraz z przyczyną metadata_unreadable, gdy nie można było odczytać magazynu",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Ta etykieta jako liczba, od najniższej; absent z przyczyną no_us_certification, gdy nie ma amerykańskiej etykiety, oraz unrankable_certification, gdy Scryer jej nie klasyfikuje, unknown z przyczyną metadata_not_stored, dopóki metadane tytułu nie zostaną zapisane od czasu, gdy Scryer zaczął je przechowywać, lub ponownie po ponownym dopasowaniu, oraz z przyczyną metadata_unreadable, gdy nie można było odczytać magazynu",
+    "Ta etykieta jako liczba, od najniższej; absent z przyczyną no_us_certification, gdy nie ma amerykańskiej etykiety, oraz unrankable_certification, gdy Scryer nie nadaje jej rangi, unknown z przyczyną metadata_not_stored, dopóki metadane tytułu nie zostaną zapisane od czasu, gdy Scryer zaczął je przechowywać, lub ponownie po ponownym dopasowaniu, oraz z przyczyną metadata_unreadable, gdy nie można było odczytać magazynu",
   "settings.refLifecycleFactsAwardCountValue":
     "Liczba zdobytych nagród; znane zero, gdy nie zdobył żadnej, unknown z przyczyną metadata_not_stored, dopóki metadane tytułu nie zostaną zapisane od czasu, gdy Scryer zaczął je przechowywać, lub ponownie po ponownym dopasowaniu, oraz z przyczyną metadata_unreadable, gdy nie można było odczytać magazynu",
   "settings.refLifecycleFactsAwardsValue":
@@ -11801,7 +11809,7 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) zwraca pełne dni między znacznikiem czasu RFC3339 a czasem oceny, więc days_since(input.facts.added_at) > 180 oznacza dodanie ponad 180 dni temu.",
   "settings.refLifecycleActionsNotify":
-    "notify wysyła wiadomość raz, po tym jak inne akcje reguły faktycznie coś zmieniły, lub od razu, gdy notify jest jedyną akcją reguły. Nic nie jest wysyłane, gdy każda akcja była już zastosowana. Podglądy i próby nigdy jej nie wysyłają.",
+    "notify wysyła wiadomość raz, po tym jak inne akcje reguły faktycznie coś zmieniły, lub od razu, gdy notify jest jedyną akcją reguły. Nic nie jest wysyłane, gdy każda akcja była już zastosowana. Podglądy i przebiegi w trybie próbnym nigdy jej nie wysyłają.",
   "settings.refLifecycleActionsConflicts":
     "Kolidujące akcje zatrzymują obiekt z przyczyną, zamiast stosować którąkolwiek. Dotyczy to jednego obiektu, np. monitor z unmonitor albo ten sam tag jednocześnie dodawany i usuwany, a także tytułu względem jego sezonów lub odcinków i sezonu względem jego odcinków, np. monitorowania serialu przy jednoczesnym usuwaniu plików jednego z jego sezonów.",
   "settings.refLifecycleTagActionsTitle": "Akcje tagów",
@@ -11816,27 +11824,27 @@ const pl: LocaleDictionary = {
   "settings.lifecycleTemplateGraceBadge": "Karencja: {{count}} d",
   "settings.lifecycleTemplateNoGraceBadge": "Bez karencji",
   "settings.lifecycleTemplateNeedsProfileBadge": "Podaj profil docelowy",
-  "settings.lifecycleTemplateDeadWantedTitle": "Martwe poszukiwane pozycje",
+  "settings.lifecycleTemplateDeadWantedTitle": "Martwe wpisy poszukiwanych",
   "settings.lifecycleTemplateDeadWantedDescription":
     "Tytuły, które nadal monitorujesz, a dla których nigdy nie pojawił się plik. Fakty są zwykłymi wartościami, więc tytuł, którego stanu monitorowania lub pliku Scryer nie widzi, jest zatrzymywany zamiast dopasowany. Po 30-dniowej karencji zakres zostaje wyłączony z monitorowania, a wszystko, co już jest na dysku, pozostaje nietknięte.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Starzenie biblioteki",
   "settings.lifecycleTemplateLibraryAgingDescription":
-    'Uwaga: ten szablon usuwa tytuł i jego pliki. Wszystko, co ma plik, wygasa, chyba że ma tag "keep". Najpierw trwa 180-dniowa karencja, a zabezpieczenia instancji oraz uzbrojenie tej reguły muszą się zgadzać, zanim cokolwiek zostanie usunięte.',
+    "Uwaga: ten szablon usuwa tytuł i jego pliki. Wszystko, co ma plik, wygasa, chyba że ma tag „keep”. Najpierw trwa 180-dniowa karencja, a zabezpieczenia instancji oraz uzbrojenie tej reguły muszą się zgadzać, zanim cokolwiek zostanie usunięte.",
   "settings.lifecycleTemplateAddedLongAgoTitle": "Dodane ponad 180 dni temu",
   "settings.lifecycleTemplateAddedLongAgoDescription":
     "Pasuje do tytułów dodanych ponad 180 dni temu. Zakres zostaje wyłączony z monitorowania, a pliki pozostają. Tytuł bez zapisanej daty dodania nie pasuje.",
   "settings.lifecycleTemplateOversizedTitle": "Zbyt duże wydania",
   "settings.lifecycleTemplateOversizedDescription":
-    'Tytuły, których pliki mają łącznie ponad 40 GB. Przenosi tytuł do wskazanego profilu jakości i wyszukuje ponownie. Przed zapisaniem zastąp symbol zastępczy "Compact 1080p" jednym ze swoich profili.',
+    "Tytuły, których pliki mają łącznie ponad 40 GB. Przenosi tytuł do wskazanego profilu jakości i wyszukuje ponownie. Przed zapisaniem zastąp symbol zastępczy „Compact 1080p” jednym ze swoich profili.",
   "settings.lifecycleTemplateFourKPurgeTitle": "Czystka 4K",
   "settings.lifecycleTemplateFourKPurgeDescription":
-    'Każdy tytuł mający plik 2160p. Po 7-dniowej karencji przechodzi do wskazanego profilu jakości i jest wyszukiwany ponownie. Przed zapisaniem zastąp w źródle symbol zastępczy "Compact 1080p" jednym ze swoich profili.',
+    "Każdy tytuł mający plik 2160p. Po 7-dniowej karencji przechodzi do wskazanego profilu jakości i jest wyszukiwany ponownie. Przed zapisaniem zastąp w źródle symbol zastępczy „Compact 1080p” jednym ze swoich profili.",
   "settings.lifecycleTemplateRequestedExpiryTitle": "Wygasanie mediów z próśb",
   "settings.lifecycleTemplateRequestedExpiryDescription":
-    'Uwaga: ten szablon usuwa tytuł i jego pliki. Tytuły, które pochodzą z prośby, wygasają po 120 dniach, chyba że mają tag "keep".',
+    "Uwaga: ten szablon usuwa tytuł i jego pliki. Tytuły, które pochodzą z prośby, wygasają po 120 dniach, chyba że mają tag „keep”.",
   "settings.lifecycleTemplateDepartedRequesterTitle": "Proszący, który odszedł",
   "settings.lifecycleTemplateDepartedRequesterDescription":
-    'Uwaga: ten szablon usuwa tytuł i jego pliki. Pasuje do tytułów, o które poprosił jeden wskazany użytkownik — przed zapisaniem zmień symbol zastępczy "departed-user" na właściwą nazwę użytkownika, w przeciwnym razie nic nie będzie pasować.',
+    "Uwaga: ten szablon usuwa tytuł i jego pliki. Pasuje do tytułów, o które poprosił jeden wskazany użytkownik — przed zapisaniem zmień symbol zastępczy „departed-user” na właściwą nazwę użytkownika, w przeciwnym razie nic nie będzie pasować.",
   "settings.lifecycleTemplateSystemAddedTitle":
     "Czyszczenie dodanych przez system",
   "settings.lifecycleTemplateSystemAddedDescription":
@@ -11885,10 +11893,10 @@ const pl: LocaleDictionary = {
   "settings.requestRules": "Reguły próśb",
   "settings.noRequestRulesFound": "Brak reguł próśb.",
   "settings.requestRulesDefault":
-    "Bez włączonej reguły prośby członków z automatycznym zatwierdzaniem są zatwierdzane, a każda inna prośba czeka na przegląd.",
+    "Bez włączonej reguły prośby członków z uprawnieniem „Automatyczne zatwierdzanie” są zatwierdzane, a każda inna prośba czeka na przegląd.",
   "settings.requestRuleEnabledUpdated": "Zaktualizowano {{name}}.",
   "settings.requestRuleRequesterFieldsHint":
-    "Ta reguła odczytuje pola proszącego i do zapisania wymaga uprawnień Zarządzanie.",
+    "Ta reguła odczytuje pola proszącego, więc do zapisania wymaga uprawnienia „Zarządzanie uprawnieniami”.",
   "settings.requestRuleLibraries": "Objęte biblioteki",
   "settings.requestRuleLibrariesAll": "Wszystkie biblioteki",
   "settings.requestRuleLibrariesHelp":
@@ -11934,7 +11942,7 @@ const pl: LocaleDictionary = {
   "settings.requestPreviewInputUnavailable":
     "Nie udało się odczytać dokumentu wejściowego.",
   "settings.requestPreviewUndefinedTags":
-    "Zdefiniuj je w Ustawienia › Tagi, zanim będzie można je zastosować.",
+    "Zdefiniuj je w „Ustawienia › Tagi”, zanim będzie można je zastosować.",
   "settings.requestDecisionsTitle": "Ostatnie decyzje",
   "settings.requestNavRules": "Reguły",
   "settings.requestNavTry": "Wypróbuj prośbę",
@@ -11952,13 +11960,13 @@ const pl: LocaleDictionary = {
   "settings.requestDecisionHeld": "zatrzymana",
   "settings.requestTemplateGallery": "Reguły startowe",
   "settings.requestTemplateGalleryTagNote":
-    "Szablon, który nadaje tag, wymaga zdefiniowania tego tagu w Ustawienia › Tagi; niezdefiniowane są pomijane przy rozstrzyganiu prośby.",
+    "Szablon, który nadaje tag, wymaga zdefiniowania tego tagu w „Ustawienia › Tagi”; niezdefiniowane są pomijane przy rozstrzyganiu prośby.",
   "settings.requestTemplateApply": "Wczytaj do edytora",
   "settings.requestTemplatePersonTargetedBadge": "Wymienia osoby",
   "settings.requestTemplateNamedRequestersTitle":
     "Wskazani proszący, media dla rodzin",
   "settings.requestTemplateNamedRequestersDescription":
-    "Zatwierdza prośby trzech wskazanych osób, gdy klasyfikacja jest rodzinna, i taguje te najbardziej przyjazne rodzinie. Nazwy to symbole zastępcze: przed zapisaniem zastąp je za pomocą wyboru konta.",
+    "Zatwierdza prośby trzech wskazanych osób, gdy klasyfikacja jest rodzinna, i oznacza tagiem te najbardziej przyjazne rodzinie. Nazwy to symbole zastępcze: przed zapisaniem zastąp je za pomocą wyboru konta.",
   "settings.requestTemplateShortLeaseTitle":
     "Krótkie dzierżawy od jednej osoby",
   "settings.requestTemplateShortLeaseDescription":
@@ -11973,9 +11981,9 @@ const pl: LocaleDictionary = {
   "settings.requestTemplateMonthlyQuotaDescription":
     "Wysyła prośbę do przeglądu, gdy proszący ma już pięć zatwierdzonych w ostatnich trzydziestu dniach. Nigdy nie odrzuca; prosi osobę o sprawdzenie.",
   "settings.requestTemplateHoldApprovalListsTitle":
-    "Wstrzymuj prośby z list członków z zasadą Zatwierdzanie",
+    "Wstrzymuj prośby z list członków z zasadą „Zatwierdzanie”",
   "settings.requestTemplateHoldApprovalListsDescription":
-    "Wysyła prośbę z listy do przeglądu, gdy właściciel listy ma zasadę list Zatwierdzanie. Prośby ręczne pozostają nietknięte.",
+    "Wysyła prośbę z listy do przeglądu, gdy właściciel listy ma zasadę list „Zatwierdzanie”. Prośby ręczne pozostają nietknięte.",
   "settings.requestTemplateDenyPersonalListAbove1080pTitle":
     "Odrzucaj prośby z list osobistych powyżej 1080p",
   "settings.requestTemplateDenyPersonalListAbove1080pDescription":
@@ -12104,7 +12112,7 @@ const pl: LocaleDictionary = {
   "requests.voteManual": "przegląd",
   "requests.voteAbstain": "brak zdania",
   "requests.voteNone": "brak głosu",
-  "requests.voteFailed": "nie uruchomiono",
+  "requests.voteFailed": "błąd uruchomienia",
   "requests.fallbackRuleManual": "Reguła poprosiła, aby osoba to sprawdziła.",
   "requests.fallbackHeld":
     "Reguła nie mogła zdecydować, ponieważ coś, co odczytuje, było nieznane.",
@@ -12114,7 +12122,7 @@ const pl: LocaleDictionary = {
     "Nie udało się uruchomić: {{rules}}, więc prośba trafiła do osoby.",
   "requests.fallbackNoRuleMatched": "Żadna reguła nie pasowała do tej prośby.",
   "requests.fallbackLibraryPermission":
-    "Zatwierdzone dzięki uprawnieniu proszącego Automatyczne zatwierdzanie próśb.",
+    "Zatwierdzone dzięki uprawnieniu proszącego „Automatyczne zatwierdzanie próśb”.",
   "requests.approvedLease": "Zachowaj przez",
   "requests.approvedLeaseKeepForever": "Na zawsze, zgodnie z prośbą",
   "requests.approvedLeaseKeepRequested": "{{count}} dni, zgodnie z prośbą",
@@ -12125,12 +12133,12 @@ const pl: LocaleDictionary = {
   "requests.approvedAudioLanguages": "Języki audio",
   "requests.approvedTags": "Tagi",
   "requests.approvedTagsHelp":
-    "Stosowane do tytułu po zatwierdzeniu. Wstępnie wypełnione tym, co nadały reguły; dodaj lub usuń dowolny tag zdefiniowany przez administratora w Ustawienia > Tagi.",
+    "Stosowane do tytułu po zatwierdzeniu. Wstępnie wypełnione tym, co nadały reguły; dodaj lub usuń dowolny tag zdefiniowany przez administratora w „Ustawienia > Tagi”.",
   "requests.approvedTagsNone": "Nie zostaną zastosowane żadne tagi.",
   "requests.claimsShow": "Przechowywanie",
   "requests.claimsHide": "Ukryj przechowywanie",
-  "requests.claimsEmpty": "Nic nie zatrzymuje tego tytułu.",
-  "requests.claimExpiresAt": "Zatrzymany do {{date}}",
+  "requests.claimsEmpty": "Ten tytuł nie jest objęty żadną blokadą.",
+  "requests.claimExpiresAt": "Blokada do {{date}}",
   "requests.claimDurationDays":
     "{{count}} dni, począwszy od pierwszego importu",
   "requests.claimDurationDays.one":
@@ -12139,28 +12147,27 @@ const pl: LocaleDictionary = {
     "{{count}} dni, począwszy od pierwszego importu",
   "requests.claimDurationDays.many":
     "{{count}} dni, począwszy od pierwszego importu",
-  "requests.claimReleasedReason": "Zwolniono: {{reason}}",
+  "requests.claimReleasedReason": "Zdjęto: {{reason}}",
   "requests.claimStateDormant": "Oczekuje na import",
-  "requests.claimStateActive": "Zatrzymuje",
-  "requests.claimStateExpired": "Wygasło",
-  "requests.claimStateReleased": "Zwolnione",
-  "requests.claimStateConverted": "Zastąpione",
+  "requests.claimStateActive": "Aktywna",
+  "requests.claimStateExpired": "Wygasła",
+  "requests.claimStateReleased": "Zdjęta",
+  "requests.claimStateConverted": "Zastąpiona",
   "requests.claimExtend": "Przedłuż",
-  "requests.claimExtendTitle": "Przedłuż to zatrzymanie",
-  "requests.claimExtendUntil": "Zatrzymaj do",
+  "requests.claimExtendTitle": "Przedłuż tę blokadę",
+  "requests.claimExtendUntil": "Blokada do",
   "requests.claimMakePermanent": "Zachowaj na stałe",
-  "requests.claimRelease": "Zwolnij",
-  "requests.claimReleaseTitle": "Zwolnij to zatrzymanie",
+  "requests.claimRelease": "Zdejmij",
+  "requests.claimReleaseTitle": "Zdejmij tę blokadę",
   "requests.claimReleaseReason": "Przyczyna",
-  "requests.claimReleaseReasonPlaceholder":
-    "Dlaczego to zatrzymanie jest znoszone",
+  "requests.claimReleaseReasonPlaceholder": "Dlaczego blokada jest zdejmowana",
   "requests.claimReleaseReasonHelp":
-    "Przyczyna jest wymagana; zostaje zapisana przy zatrzymaniu.",
+    "Przyczyna jest wymagana; zostanie zapisana przy blokadzie.",
   "status.requestApprovedClaimFailed":
     "Zatwierdzono {{name}}, ale nic go nie zatrzymuje: {{error}}",
-  "status.claimExtended": "Przedłużono zatrzymanie.",
-  "status.claimMadePermanent": "Tytuł jest teraz zatrzymany na stałe.",
-  "status.claimReleased": "Zwolniono zatrzymanie.",
+  "status.claimExtended": "Przedłużono blokadę.",
+  "status.claimMadePermanent": "Tytuł jest teraz objęty blokadą na stałe.",
+  "status.claimReleased": "Zdjęto blokadę.",
   "settings.refReqSectionInput": "— Rozstrzygana prośba",
   "settings.refReqInputSchemaVersion":
     "Wersja kształtu tego dokumentu; zmienia się tylko przy dodaniu pól",
@@ -12171,7 +12178,7 @@ const pl: LocaleDictionary = {
     "Dzień tygodnia w UTC, małymi literami i po angielsku (monday … sunday)",
   "settings.refReqNowHourUtc": "Godzina dnia w UTC, od 0 do 23",
   "settings.refReqSectionRequester":
-    "— Osoba, która złożyła prośbę. Dopasowanie odczytujące którekolwiek z tych pól wymaga do zapisania uprawnień do zarządzania uprawnieniami",
+    "— Osoba, która złożyła prośbę. Dopasowanie odczytujące którekolwiek z tych pól wymaga do zapisania uprawnienia do zarządzania uprawnieniami",
   "settings.refReqRequesterUserId": "Identyfikator konta proszącego",
   "settings.refReqRequesterUsername": "Nazwa użytkownika konta proszącego",
   "settings.refReqRequesterAccountKind":
@@ -12238,7 +12245,7 @@ const pl: LocaleDictionary = {
   "settings.refReqRequestListOwnerListPolicy":
     "Zasada list właściciela: auto, approval lub none; approval, gdy nic nie zapisano",
   "settings.refReqRequestListRank":
-    "Pozycja elementu na liście; brak, gdy lista go nie klasyfikuje",
+    "Pozycja elementu na liście; brak, gdy lista nie nadaje mu pozycji",
   "settings.refReqRequestListIsWatchlist":
     "True, gdy lista jest własną listą do obejrzenia właściciela na połączonym koncie",
   "settings.refReqRequestListSourceType":
@@ -12369,7 +12376,7 @@ const pl: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Amerykańska etykieta klasyfikacji; absent, gdy metadane nie zawierają klasyfikacji amerykańskiej",
   "settings.refReqFactsCertificationRankValue":
-    "Ta etykieta jako liczba, od najniższej; absent, gdy etykieta jest taka, której Scryer nie klasyfikuje",
+    "Ta etykieta jako liczba, od najniższej; absent, gdy jest to etykieta, której Scryer nie nadaje rangi",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "True, gdy Common Sense Media poleca tytuł dla jego przedziału wiekowego",
   "settings.refReqFactsGenresValue":
@@ -12503,15 +12510,15 @@ const pl: LocaleDictionary = {
   "move.destinationMixedSourceLibraries":
     "Zaznaczenie obejmuje kilka bibliotek; przenoś po jednej bibliotece.",
   "move.destinationCrossLibraryNotice":
-    "Te tytuły opuszczą bieżącą bibliotekę i staną się częścią {{library}}.",
-  "move.transferIntoLibrary": "Przeniesienie do {{library}}.",
+    "Te tytuły opuszczą bieżącą bibliotekę i staną się częścią biblioteki {{library}}.",
+  "move.transferIntoLibrary": "Przeniesienie do biblioteki {{library}}.",
   "move.sameNameWarning":
     "{{library}} ma już tytuł o nazwie „{{title}}”. Scryer nigdy nie scala według nazwy, więc to przeniesienie pozostawi dwa tytuły o tej nazwie.",
   "move.ambiguousDestinationHelp":
     "Kilka tytułów w bibliotece docelowej ma tę samą tożsamość co ten tytuł, a Scryer nie będzie między nimi zgadywać. Najpierw rozstrzygnij tożsamość w bibliotece docelowej, a potem przenieś ten tytuł ponownie.",
   "move.ambiguousCandidateShared": "Wspólne: {{identities}}",
   "move.mergeStatement":
-    "Scala z „{{title}}”. Oba stają się jednym tytułem: tożsamość tego tytułu zostaje wchłonięta, a ustawienia „{{title}}” wygrywają.",
+    "Zostanie scalony z „{{title}}”. Oba staną się jednym tytułem: tożsamość tego tytułu zostanie wchłonięta, a ustawienia „{{title}}” mają pierwszeństwo.",
   "move.mergeSummaryHeading": "Co robi to scalenie",
   "move.mergeNoDetails": "To scalenie nie przenosi niczego więcej.",
   "move.mergeBlockedHeading":
@@ -12530,7 +12537,7 @@ const pl: LocaleDictionary = {
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED":
     "Inny plik w tym przeniesieniu jest już głównym dla tych odcinków, więc te są zachowywane jako dodatkowe kopie.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED_TITLE":
-    "Inny plik w tym przeniesieniu jest już główny, więc ten jest zachowywany jako dodatkowa kopia.",
+    "Inny plik w tym przeniesieniu jest już głównym, więc ten jest zachowywany jako dodatkowa kopia.",
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "Te pliki są tu wymienione pod dwoma odcinkami, które w miejscu docelowym są jednym odcinkiem. Tam każdy jest wymieniony raz.",
   "move.mergeRoleUnnamedFile": "plik {{id}}",
@@ -12543,19 +12550,19 @@ const pl: LocaleDictionary = {
   "move.methodManaged": "Scryer przenosi pliki",
   "move.methodManual": "Sam przeniosę pliki",
   "move.manualLoading": "Wczytywanie instrukcji folderów...",
-  "move.manualInstructions": "Przenieś pliki, a potem wróć i kliknij Dalej.",
+  "move.manualInstructions": "Przenieś pliki, a potem wróć i kliknij „Dalej”.",
   "move.changeDestination": "Zmień miejsce docelowe",
   "move.manualMappingChanged":
-    "Lokalizacje katalogu się zmieniły. Przejrzyj zaktualizowane foldery przed ponownym kliknięciem Dalej.",
+    "Lokalizacje katalogu się zmieniły. Przejrzyj zaktualizowane foldery przed ponownym kliknięciem „Dalej”.",
   "move.manualStructure":
-    "Użyj poniższych folderów docelowych, zachowując nazwy plików i względne katalogi. Dalej aktualizuje katalog i zakłada, że przeniosłeś pliki; Scryer ich nie sprawdzi ani nie zmieni.",
+    "Użyj poniższych folderów docelowych, zachowując nazwy plików i względne katalogi. „Dalej” aktualizuje katalog i zakłada, że pliki zostały przeniesione; Scryer ich nie sprawdzi ani nie zmieni.",
   "move.manualSource": "Bieżący folder",
   "move.manualDestination": "Przenieś do folderu",
   "move.retryInstructions": "Wczytaj instrukcje ponownie",
   "move.previewFailed": "Nie udało się wyświetlić podglądu przeniesienia.",
   "move.planChanged":
     "Plan zmienił się od podglądu. Przejrzyj nowy plan przed potwierdzeniem.",
-  "move.rePreview": "Podgląd ponownie",
+  "move.rePreview": "Ponów podgląd",
   "move.summaryTitles": "Tytuły",
   "move.summaryFiles": "Pliki",
   "move.summarySize": "Łączny rozmiar",
@@ -12646,17 +12653,17 @@ const pl: LocaleDictionary = {
   "move.retryFailed": "Nie udało się ponowić operacji.",
   "move.abandonAction": "Porzuć",
   "move.abandonRequested":
-    "Porzucono. Jej tytuły i foldery główne zostały zwolnione; ukończone tytuły są bez zmian, a Ponów przeniesie resztę, gdy magazyn wróci.",
+    "Porzucono. Jej tytuły i foldery główne zostały zwolnione; ukończone tytuły są bez zmian, a „Ponów” przeniesie resztę, gdy magazyn wróci.",
   "move.abandonNotPossible": "Ta operacja już została zatrzymana.",
   "move.abandonFailed": "Nie udało się porzucić operacji.",
   "move.stalledNoRunner": "Brak wykonawcy",
   "move.stalledGuidance":
-    "Żaden wykonawca nie pracuje nad tą operacją. Jeśli magazyn wrócił, naciśnij Wznów. Jeśli nie wróci, naciśnij Porzuć, aby zwolnić jej tytuły i foldery główne; potem dostępne będzie Ponów.",
+    "Żaden wykonawca nie pracuje nad tą operacją. Jeśli magazyn wrócił, naciśnij „Wznów”. Jeśli nie wróci, naciśnij „Porzuć”, aby zwolnić jej tytuły i foldery główne; potem dostępne będzie „Ponów”.",
   "move.planAgainAction": "Zaplanuj ponownie",
   "move.planAgainTitleAction": "Zaplanuj ten tytuł ponownie",
   "move.planAgainFailed": "Nie udało się otworzyć okna przenoszenia.",
   "move.planAgainCatalogBlocked":
-    "Tytuły pominięte w ponownym planowaniu, ponieważ aktualizacja ich katalogu nie zakończyła się po weryfikacji plików: {{count}}; Ponów je dokończy.",
+    "Tytuły pominięte w „Zaplanuj ponownie”, ponieważ aktualizacja ich katalogu nie zakończyła się po weryfikacji plików: {{count}}; „Ponów” je dokończy.",
   "move.reason.ownership_conflict":
     "Inna operacja nadal jest właścicielem części tych tytułów lub folderów głównych. Poczekaj, aż się zakończy (lub ją anuluj), a potem ponów.",
   "move.reason.storage_error":
@@ -12664,7 +12671,7 @@ const pl: LocaleDictionary = {
   "move.reason.verification_mismatch":
     "Skopiowany plik nie zgadzał się ze źródłem. Źródło jest nienaruszone, a kopia nie jest uznawana za wiarygodną. Ponów; jeśli ten sam plik znów zawiedzie, sprawdź dysk docelowy.",
   "move.reason.stale_plan":
-    "Po wykonaniu podglądu coś zmieniło się w planie. Ukończone tytuły są spójne. Zaplanuj przeniesienie ponownie, aby kontynuować z nowym podglądem.",
+    "Po wykonaniu podglądu zmieniło się coś, na czym opierał się plan. Ukończone tytuły są spójne. Zaplanuj przeniesienie ponownie, aby kontynuować z nowym podglądem.",
   "move.reason.merge_unavailable":
     "Ten tytuł nie może już zostać scalony z miejscem docelowym. Napraw tytuł docelowy (lub go odznacz), a potem zaplanuj przeniesienie ponownie.",
   "move.reason.catalog_write_failed":
@@ -12699,7 +12706,7 @@ const pl: LocaleDictionary = {
   "move.operationState.PREPARING": "Przygotowywanie",
   "move.operationState.MOVING": "Przenoszenie",
   "move.operationState.VERIFYING": "Weryfikowanie",
-  "move.transferDismiss": "Odrzuć",
+  "move.transferDismiss": "Zamknij",
   "move.operationState.RECONCILING": "Finalizowanie",
   "move.operationState.CLEANING_UP": "Finalizowanie",
   "move.operationState.COMPLETED": "Ukończono",
@@ -12729,10 +12736,11 @@ const pl: LocaleDictionary = {
   "move.toastDoneSubtitle": "Przenoszenie ukończone · tytuły: {{count}}",
   "move.toastWarningsSubtitle": "Ukończono z ostrzeżeniami · tytuły: {{count}}",
   "move.toastWarningsChip":
-    "Niektóre tytuły wymagają sprawdzenia w Aktywności.",
+    "Niektóre tytuły wymagają sprawdzenia w sekcji „Aktywność”.",
   "move.toastFailedSubtitle": "Przenoszenie nieudane",
   "move.toastCanceledSubtitle": "Przenoszenie anulowane",
-  "move.startedHeading": "Przenoszenie rozpoczęte. Śledź je w Aktywności.",
+  "move.startedHeading":
+    "Przenoszenie rozpoczęte. Śledź je w sekcji „Aktywność”.",
   "move.viewInActivity": "Pokaż w Aktywności",
   "rootChange.rowAction": "Zmień folder główny",
   "rootChange.unavailableWhileUnsaved":
@@ -12760,7 +12768,7 @@ const pl: LocaleDictionary = {
   "rootChange.startFailed":
     "Nie udało się rozpocząć tej zmiany folderu głównego.",
   "rootChange.startedHeading":
-    "Zmiana folderu głównego rozpoczęta. Śledź ją w Aktywności.",
+    "Zmiana folderu głównego rozpoczęta. Śledź ją w sekcji „Aktywność”.",
   "rootChange.viewInActivity": "Pokaż w Aktywności",
   "rootChange.identityKeepsRoot":
     "Ten folder główny zachowuje tożsamość i wszystkie przypisania tytułów (liczba: {titles}).",
@@ -12803,7 +12811,7 @@ const pl: LocaleDictionary = {
   "rootChange.contentUnknown": "Niewyjaśnione",
   "rootChange.contentSampled": "Wymieniono tu tylko pierwsze wpisy.",
   "rootChange.unknownContentHelp":
-    "{bytes} zawartości, której nic nie śledzi. Nigdy nie jest przenoszona ani usuwana i utrzymuje starą lokalizację.",
+    "{bytes} zawartości, której nic nie śledzi. Nigdy nie jest przenoszona ani usuwana, a stara lokalizacja przez nią pozostaje.",
   "rootChange.retirementHeading": "Stara lokalizacja po wszystkim",
   "rootChange.retirementEmptyDirectoriesOnly":
     "Usuwane są tylko puste katalogi: {count}.",
@@ -12838,9 +12846,9 @@ const pl: LocaleDictionary = {
   "rootChange.reason.default_root_transferred":
     "Docelowy folder główny staje się domyślnym w tej bibliotece.",
   "rootChange.reason.moves_into_unused_folder":
-    "Przenosi do folderu, którego nic nie zajmuje.",
+    "Trafia do folderu, którego nic nie zajmuje.",
   "rootChange.reason.merges_with_destination_title":
-    "Scala z tytułem docelowym o tej samej tożsamości.",
+    "Zostaje scalony z tytułem docelowym o tej samej tożsamości.",
   "rootChange.reason.folder_name_uniqued":
     "Nazwa folderu jest zajęta w miejscu docelowym, więc ten otrzymuje nową nazwę.",
   "rootChange.reason.catalog_only_consolidation":
@@ -12905,12 +12913,12 @@ const pl: LocaleDictionary = {
   "indexerSearch.error.cursor":
     "Indekser powtórzył kursor strony i nie może kontynuować tego wyszukiwania.",
   "indexerSearch.error.offset":
-    "To kontynuowanie wyszukiwania jest nieprawidłowe. Rozpocznij wyszukiwanie od nowa.",
+    "Ta kontynuacja wyszukiwania jest nieprawidłowa. Rozpocznij wyszukiwanie od nowa.",
   "indexerSearch.error.cancelled": "To wyszukiwanie zostało anulowane.",
   "indexerSearch.error.expired":
     "Ta strona wygasła. Rozpocznij wyszukiwanie od nowa.",
   "indexerSearch.error.limited":
-    "Wszystkie wybrane indeksery odpoczywają. Spróbuj ponownie później.",
+    "Wszystkie wybrane indeksery mają przerwę. Spróbuj ponownie później.",
   "indexerSearch.error.unavailable":
     "Żaden wybrany indekser nie mógł odpowiedzieć na to wyszukiwanie.",
   "indexerSearch.unit.gib": "GiB",
@@ -12927,7 +12935,7 @@ const pl: LocaleDictionary = {
   "indexerSearch.health.elapsed": "{{seconds}} s",
   "indexerSearch.health.stillSearching": "Nadal szuka: {{count}} z {{total}}",
   "indexerSearch.health.failed": "nieudane",
-  "indexerSearch.health.coolingDown": "odpoczywa",
+  "indexerSearch.health.coolingDown": "przerwa",
   "indexerSearch.health.partial": "{{count}} · częściowo",
   "indexerSearch.health.skipped": "pominięty",
   "indexerSearch.health.retryFailed": "Ponów nieudane",
@@ -13007,7 +13015,7 @@ const pl: LocaleDictionary = {
   "indexerSearch.detail.notAvailable": "Nie podano",
   "indexerSearch.detail.leechers": "Leecherzy",
   "indexerSearch.detail.volumeFactors": "Współczynnik pobierania / wysyłania",
-  "indexerSearch.detail.minimumSeedRatio": "Minimalny udział seedowania",
+  "indexerSearch.detail.minimumSeedRatio": "Minimalny współczynnik udziału",
   "indexerSearch.detail.minimumSeedTime": "Minimalny czas seedowania",
   "indexerSearch.age.hours": "{{count}} godz.",
   "indexerSearch.age.days": "{{count}} d",
@@ -13092,7 +13100,7 @@ const pl: LocaleDictionary = {
   "settings.titleTagLabelInvalid":
     "Etykieta nie może zawierać znaków sterujących.",
   "settings.titleTagRenameSummary":
-    "Zmieniono nazwę na {{label}}. Przepisano tytuły: {{titles}}, filmy serii: {{seriesMovies}} i profile opóźnienia: {{delayProfiles}}.",
+    "Zmieniono nazwę na {{label}}. Przepisano tytuły: {{titles}}, filmy seriali: {{seriesMovies}} i profile opóźnienia: {{delayProfiles}}.",
   "settings.titleTagRenameWarning":
     "Źródła reguł nigdy nie są przepisywane, więc odwołania w regułach, które nadal wskazują starą etykietę {{label}} ({{count}}), przestaną pasować: {{references}}.",
   "settings.titleTagReferenceLifecycleRuleSets":
@@ -13106,7 +13114,7 @@ const pl: LocaleDictionary = {
   "title.tagsAdd": "Dodaj tag…",
   "title.tagsRemove": "Usuń {{label}}",
   "title.tagsEmptyRegistry":
-    "Nie zdefiniowano jeszcze żadnych tagów. Administrator definiuje je w Ustawienia > Tagi.",
+    "Nie zdefiniowano jeszcze żadnych tagów. Administrator definiuje je w „Ustawienia > Tagi”.",
   "title.bulkAddTags": "Dodaj tagi",
   "title.bulkAddedQualityProfiles": "Dodane profile jakości",
   "title.bulkQualityProfileSkipped":
@@ -13130,12 +13138,12 @@ const pl: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "Wymaga uwagi",
   "title.catalogFilters.needsAttentionHint":
     "Zawiera plik, którego skanowanie się nie powiodło lub który wymaga przeglądu, więc coś trzeba sprawdzić, zanim będzie użyteczny.",
-  "settings.titleTagSeriesMovieCount": "Filmy serii",
+  "settings.titleTagSeriesMovieCount": "Filmy seriali",
   "settings.lifecycleActionAddTags": "Dodaj tagi",
   "settings.lifecycleActionRemoveTags": "Usuń tagi",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "Oznaczone do usunięcia",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    "Uwaga: ten szablon usuwa tytuł i jego pliki. Pasuje do wszystkiego, co ma tag „remove”, po tygodniu karencji, więc ręczne otagowanie tytułu jest całym wyzwalaczem, a zdjęcie tagu w ciągu tygodnia odwołuje usunięcie. Najpierw zdefiniuj „remove” w Ustawienia > Tagi.",
+    "Uwaga: ten szablon usuwa tytuł i jego pliki. Pasuje do wszystkiego, co ma tag „remove”, po tygodniu karencji, więc ręczne otagowanie tytułu jest całym wyzwalaczem, a zdjęcie tagu w ciągu tygodnia odwołuje usunięcie. Najpierw zdefiniuj „remove” w „Ustawienia > Tagi”.",
   "settings.lifecycleTemplateFlagForReviewTitle": "Oznacz do przeglądu",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "Dodaje tag needs-review do wszystkiego, co zaimportowano ponad rok temu, aby ktoś mógł zdecydować, co z tym zrobić. Nic nie jest usuwane.",
@@ -13166,7 +13174,7 @@ const pl: LocaleDictionary = {
   "mediaInfo.bitDepth": "Głębia bitowa",
   "mediaInfo.hdr": "HDR",
   "mediaInfo.threeD": "3D",
-  "mediaInfo.frameRate": "Liczba klatek",
+  "mediaInfo.frameRate": "Klatki na sekundę",
   "mediaInfo.videoBitrate": "Przepływność wideo",
   "mediaInfo.pixelFormat": "Format pikseli",
   "mediaInfo.fieldOrder": "Kolejność pól",
@@ -13176,7 +13184,7 @@ const pl: LocaleDictionary = {
   "mediaInfo.contentLight": "Jasność treści MaxCLL / MaxFALL",
   "mediaInfo.masteringDisplay": "Luminancja wyświetlacza masteringowego",
   "mediaInfo.dolbyVision": "Profil Dolby Vision",
-  "mediaInfo.sceneName": "Nazwa sceniczna",
+  "mediaInfo.sceneName": "Nazwa ze sceny",
   "mediaInfo.releaseGroup": "Grupa wydająca",
   "mediaInfo.sourceType": "Źródło",
   "mediaInfo.parsedResolution": "Odczytana rozdzielczość",
@@ -13261,9 +13269,9 @@ const pl: LocaleDictionary = {
   "lists.kind.series": "Seriale",
   "lists.kind.anime": "Anime",
   "lists.mode.add": "Dodaj",
-  "lists.mode.hold": "Zatrzymaj do zatwierdzenia",
+  "lists.mode.hold": "Wstrzymaj do zatwierdzenia",
   "lists.mode.request": "Poproś",
-  "lists.mode.discover": "Tylko pokazuj w Odkrywaj",
+  "lists.mode.discover": "Tylko pokazuj w „Odkrywaj”",
   "lists.modeHelp.add":
     "Dodaje nowe tytuły z monitorowaniem wybranym dla każdego rodzaju. Monitorowane tytuły są wyszukiwane, niemonitorowane nie.",
   "lists.modeHelp.hold":
@@ -13272,7 +13280,7 @@ const pl: LocaleDictionary = {
   "lists.modeHelp.discover":
     "Zapisuje tytuły z listy bez dodawania czegokolwiek.",
   "lists.mode.discoverUnavailable":
-    "Dostępne, gdy listy pojawią się w Odkrywaj.",
+    "Dostępne, gdy listy pojawią się w „Odkrywaj”.",
   "lists.onLeave.keep": "Zachowaj tytuł",
   "lists.onLeave.log": "Zapisz w dzienniku",
   "lists.onLeave.unmonitor": "Przestań monitorować tytuł",
@@ -13285,27 +13293,28 @@ const pl: LocaleDictionary = {
   "lists.membershipState.inLibrary": "W bibliotece",
   "lists.membershipState.added": "Dodano",
   "lists.membershipState.requested": "Poproszono",
-  "lists.membershipState.held": "Zatrzymane do zatwierdzenia",
+  "lists.membershipState.held": "Wstrzymane do zatwierdzenia",
   "lists.membershipState.rejected": "Odrzucono",
   "lists.membershipState.filtered": "Odfiltrowane",
   "lists.membershipState.excluded": "Wykluczone",
   "lists.membershipState.unresolved": "Nie dopasowano",
   "lists.membershipState.blockedPermission": "Niedozwolone",
-  "lists.membershipState.discover": "Tylko Odkrywaj",
+  "lists.membershipState.discover": "Tylko w „Odkrywaj”",
   "lists.membershipState.pending": "Oczekuje",
   "lists.reason.mediaTypeNotIncluded":
     "Ta lista nie jest ustawiona na zachowywanie tego rodzaju tytułów.",
   "lists.reason.noRoute": "Nie wybrano biblioteki dla tego rodzaju tytułów.",
   "lists.reason.duplicateTarget": "Inny wpis na tej liście to ten sam tytuł.",
   "lists.reason.specials": "Odcinki specjalne z tej listy nie są zachowywane.",
-  "lists.reason.filler": "Pominięty przez ustawienie fillerów.",
+  "lists.reason.filler": "Pominięty przez ustawienie odcinków wypełniających.",
   "lists.reason.recap": "Pominięty przez ustawienie podsumowań.",
   "lists.reason.rating": "Jego ocena jest poniżej minimum.",
   "lists.reason.missingRating": "Nie ma oceny do porównania z minimum.",
   "lists.reason.genre": "Ma gatunek lub motyw, który ta lista pomija.",
   "lists.reason.missingGenre":
     "Jego gatunki nie są jeszcze znane, więc filtr gatunków nie może go przepuścić.",
-  "lists.reason.adult": "To tytuł dla dorosłych, które ta lista pomija.",
+  "lists.reason.adult":
+    "To tytuł dla dorosłych, a takie tytuły ta lista pomija.",
   "lists.reason.missingAdult":
     "Nie wiadomo jeszcze, czy to tytuł dla dorosłych, więc filtr treści dla dorosłych nie może go przepuścić.",
   "lists.reason.releaseYear": "Jego rok premiery jest poza zakresem.",
@@ -13323,7 +13332,7 @@ const pl: LocaleDictionary = {
   "lists.reason.sequelWithoutBase":
     "To kontynuacja tytułu, którego nie ma w bibliotece.",
   "lists.reason.ambiguousSeriesMovie":
-    "Może to być więcej niż jeden film z serii, więc nie został dopasowany.",
+    "Może to być więcej niż jeden film serialu, więc nie został dopasowany.",
   "lists.reason.notPermitted":
     "Właściciel listy nie może go dodać ani o niego poprosić.",
   "lists.reason.refused": "Dodanie zostało odrzucone.",
@@ -13337,7 +13346,7 @@ const pl: LocaleDictionary = {
   "lists.counts.inLibrary": "W bibliotece",
   "lists.counts.added": "Dodane",
   "lists.counts.requested": "Poproszone",
-  "lists.counts.held": "Zatrzymane",
+  "lists.counts.held": "Wstrzymane",
   "lists.counts.filtered": "Odfiltrowane",
   "lists.counts.excluded": "Wykluczone",
   "lists.counts.unresolved": "Nie dopasowano",
@@ -13384,7 +13393,7 @@ const pl: LocaleDictionary = {
   "lists.filter.unresolved": "Wymaga poprawy: {{label}}",
   "lists.filter.excludeAdult": "Wyklucz tytuły dla dorosłych",
   "lists.filter.excludeAdultHelp":
-    "Pomija tytuły oznaczone jako dla dorosłych. Tytuł, którego szczegóły nie są jeszcze znane, jest pomijany, dopóki nie będą.",
+    "Pomija tytuły oznaczone jako dla dorosłych. Tytuł, którego szczegóły nie są jeszcze znane, jest pomijany, dopóki nie zostaną ustalone.",
   "title.tagsCreateSelect": "Utwórz „{{label}}” i zaznacz",
   "title.tagsSearch": "Wyszukaj lub utwórz tag…",
   "lists.filter.ratingScale": "Źródło oceny",
@@ -13451,7 +13460,7 @@ const pl: LocaleDictionary = {
   "settings.collectionPosters.help":
     "Plakaty, które Scryer rysuje dla list pokazywanych w Plex jako kolekcje: logo dostawcy na wybranym kolorze, z nazwą listy lub krótszą etykietą. Scryer ponownie przesyła plakat tylko wtedy, gdy zmienisz tutaj jego projekt; plakat zmieniony w Plex pozostaje do tego czasu nietknięty.",
   "settings.collectionPosters.empty":
-    "Żadne listy nie są jeszcze pokazywane w Plex jako kolekcje. Włącz to dla listy na stronie Listy.",
+    "Żadne listy nie są jeszcze pokazywane w Plex jako kolekcje. Włącz to dla wybranej listy na stronie „Listy”.",
   "settings.collectionPosters.enabled": "Rysuj plakat tej kolekcji",
   "settings.collectionPosters.background": "Tło",
   "settings.collectionPosters.label": "Etykieta",
@@ -13484,7 +13493,7 @@ const pl: LocaleDictionary = {
   "lists.detail.noCap": "Bez limitu",
   "lists.detail.openAtProvider": "Otwórz u dostawcy",
   "lists.detail.pausedUntil":
-    "Dostawca poprosił Scryer o zwolnienie. Synchronizacja zostanie wznowiona po {{time}}.",
+    "Dostawca poprosił Scryera o zwolnienie tempa. Synchronizacja zostanie wznowiona po {{time}}.",
   "lists.detail.titles": "Tytuły ({{count}})",
   "lists.detail.title": "Tytuł",
   "lists.detail.state": "Stan",
@@ -13497,10 +13506,10 @@ const pl: LocaleDictionary = {
   "lists.detail.noRuns": "Brak synchronizacji.",
   "lists.detail.olderRuns": "Pokaż starsze synchronizacje",
   "lists.detail.runCounts":
-    "Na liście: {{total}} · dodane: {{added}} · zatrzymane: {{held}}",
+    "Na liście: {{total}} · dodane: {{added}} · wstrzymane: {{held}}",
   "lists.unfollow.title": "Przestać obserwować {{name}}?",
   "lists.unfollow.description":
-    "Scryer przestanie synchronizować tę listę. Tytuły pozostaną w bibliotece, a oczekujące prośby w Prośbach.",
+    "Scryer przestanie synchronizować tę listę. Tytuły pozostaną w bibliotece, a oczekujące prośby w sekcji „Prośby”.",
   "lists.status.followed": "Obserwujesz {{name}}.",
   "lists.status.updated": "Zapisano {{name}}.",
   "lists.status.unfollowed": "Przestano obserwować {{name}}.",
@@ -13583,7 +13592,7 @@ const pl: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Dostawca teraz nie odpowiada. Spróbuj ponownie później.",
   "lists.refusal.accountAuthRateLimited":
-    "Dostawca poprosił Scryer o zwolnienie. Odczekaj minutę i spróbuj ponownie.",
+    "Dostawca poprosił Scryera o zwolnienie tempa. Odczekaj minutę i spróbuj ponownie.",
   "lists.refusal.accountAuthReconnectRequired":
     "Dostawca nie akceptuje już tego logowania. Rozpocznij łączenie od nowa.",
   "lists.refusal.accountAuthRelayUnavailable":
@@ -13608,7 +13617,7 @@ const pl: LocaleDictionary = {
   "lists.exclusions.idsLabel": "Identyfikatory zewnętrzne",
   "lists.exclusions.idsHelp": "Oddziel przecinkami, w postaci źródło:id.",
   "lists.exclusions.scopeLabel": "Dotyczy",
-  "lists.exclusions.scopeAll": "Wszystkich list",
+  "lists.exclusions.scopeAll": "Wszystkie listy",
   "lists.exclusions.scopeList": "Tylko {{name}}",
   "lists.exclusions.add": "Wyklucz",
   "lists.exclusions.added": "{{name}} jest wykluczony z list.",
@@ -13623,11 +13632,11 @@ const pl: LocaleDictionary = {
   "lists.exclusions.deleteNoIds":
     "Usunięto {{name}}, ale nie ma on identyfikatorów zewnętrznych, które można wykluczyć z list.",
   "lists.exclusions.deleteFailed":
-    "Usunięto {{name}}, ale wykluczenie go z list nie powiodło się. Dodaj wykluczenie na stronie Listy.",
+    "Usunięto {{name}}, ale wykluczenie go z list nie powiodło się. Dodaj wykluczenie na stronie „Listy”.",
   "lists.exclusions.bulkDeleteNoIds":
     "Usunięte tytuły bez identyfikatorów zewnętrznych do wykluczenia z list: {{count}}.",
   "lists.exclusions.bulkDeleteFailed":
-    "Nie udało się wykluczyć z list części usuniętych tytułów ({{count}}). Dodaj te wykluczenia na stronie Listy.",
+    "Nie udało się wykluczyć z list części usuniętych tytułów ({{count}}). Dodaj te wykluczenia na stronie „Listy”.",
   "lists.policy.heading": "Zasady list członków",
   "lists.policy.help":
     "Określa, jak osobiste listy członków zamieniają się w prośby.",
@@ -13667,7 +13676,7 @@ const pl: LocaleDictionary = {
   "lists.accounts.reconnect": "Połącz ponownie",
   "lists.accounts.connectAnother": "Połącz kolejne konto",
   "lists.accounts.connectAnotherHint":
-    "Dostawca łączy to konto, na którym jesteś u niego zalogowany. Aby dodać inne, zaloguj się na nie w oknie dostawcy.",
+    "Dostawca łączy konto, które jest u niego zalogowane. Aby dodać inne, zaloguj się na nie w oknie dostawcy.",
   "lists.accounts.notConnected": "Niepołączone",
   "lists.accounts.needsReconnect": "Wymaga ponownego połączenia",
   "lists.accounts.waiting":
@@ -13686,9 +13695,9 @@ const pl: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Nie udało się teraz sprawdzić zatwierdzenia. Próby trwają do wygaśnięcia sesji.",
   "lists.accounts.originNotAllowed":
-    "Łączenie konta jest niedostępne z tego adresu. Jeśli Scryer jest dostępny przez opublikowany port kontenera, odwrotne proxy lub nazwę hosta, poproś administratora o ustawienie publicznego adresu URL Scryera; w przeciwnym razie otwórz Scryer pod localhost lub adresem, na którym nasłuchuje.",
+    "Łączenie konta jest niedostępne z tego adresu. Jeśli Scryer jest dostępny przez opublikowany port kontenera, odwrotne proxy lub nazwę hosta, poproś administratora o ustawienie publicznego adresu URL Scryera; w przeciwnym razie otwórz Scryera pod adresem localhost lub adresem, na którym nasłuchuje.",
   "lists.accounts.linkExpired":
-    "Ta sesja łączenia konta wygasła. Rozpocznij nowe połączenie na stronie Listy.",
+    "Ta sesja łączenia konta wygasła. Rozpocznij nowe połączenie na stronie „Listy”.",
   "lists.accounts.popupBlocked":
     "Zezwól na wyskakujące okna, aby zatwierdzić to konto, a potem połącz ponownie.",
   "lists.accounts.finishing": "Kończenie łączenia konta…",
@@ -13718,7 +13727,7 @@ const pl: LocaleDictionary = {
   "script.editor.inline": "Wbudowany",
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
-    "Interpreter, który uruchamia skrypt. Ścieżki interpreterów ustawisz w Ustawienia > Skrypty.",
+    "Interpreter, który uruchamia skrypt. Ścieżki interpreterów ustawisz w „Ustawienia > Skrypty”.",
   "script.editor.format": "Formatuj wcięcia",
   "script.editor.formatHelp":
     "Popraw wcięcia skryptu według wybranego języka (Shift+Alt+F).",
@@ -13771,7 +13780,7 @@ const pl: LocaleDictionary = {
   "script.schedule.kind.cron": "Cron",
   "script.schedule.runOnStartup": "Uruchamiaj także przy starcie Scryera",
   "script.schedule.manualHelp":
-    "Zadanie jest uruchamiane tylko po wybraniu Uruchom teraz.",
+    "Zadanie jest uruchamiane tylko po wybraniu „Uruchom teraz”.",
   "script.schedule.every": "Co",
   "script.schedule.unit": "Jednostka",
   "script.schedule.unit.minutes": "Minuty",
@@ -13858,7 +13867,7 @@ const pl: LocaleDictionary = {
   "episodeAssign.refusal.notEpisodic":
     "Do odcinków można przypisywać tylko pliki seriali i anime.",
   "episodeAssign.refusal.unsupportedFile":
-    "Tego pliku nie można przenosić między odcinkami. Pliki filmów serii i obrazy płyt zachowują swoje miejsce.",
+    "Tego pliku nie można przenosić między odcinkami. Pliki filmów serialu i obrazy płyt zachowują swoje miejsce.",
   "episodeAssign.refusal.destinationOccupied":
     "Inny plik ma już nazwę, jaką tworzy ten odcinek. Przenieś go lub usuń i spróbuj ponownie.",
   "episodeAssign.refusal.renameRefused":
@@ -13891,11 +13900,11 @@ const pl: LocaleDictionary = {
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
     "Zatrzymane: od ostatniego odczytu ulubionych konto na serwerze multimediów oznaczyło jako ulubiony ten element albo serial lub sezon sprawdzanych odcinków.",
   "settings.lifecycleExecutionReason.ruleNotEligible":
-    "Zatrzymane: zanim działanie zostało wykonane, reguła została wyłączona, przełączona na próbę lub rozbrojona albo zamknęła się jej bramka bezpieczeństwa.",
+    "Zatrzymane: zanim działanie zostało wykonane, reguła została wyłączona, przełączona w tryb próbny lub rozbrojona albo zamknęła się jej bramka bezpieczeństwa.",
   "settings.lifecycleExecutionReason.noMatchAtExecution":
     "Nie wykonano: przy ponownym sprawdzeniu tuż przed działaniem tytuł nie pasuje już do reguły.",
   "settings.lifecycleExecutionReason.unknownAtExecution":
-    "Zatrzymane: przy ponownym sprawdzeniu tuż przed działaniem reguła nie mogła zdecydować. Zostanie sprawdzone ponownie przy następnym uruchomieniu.",
+    "Zatrzymane: przy ponownym sprawdzeniu tuż przed działaniem reguła nie mogła zdecydować. Zostanie to sprawdzone ponownie przy następnym uruchomieniu.",
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Zatrzymane: tytuł ma pobranie, pobieranie lub import w toku.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
@@ -13944,7 +13953,7 @@ const pl: LocaleDictionary = {
   "settings.notificationEvent.lifecycleRuleNotified":
     "Powiadomienie reguły cyklu życia",
   "settings.lifecycleExecutionReason.tagNotDefined":
-    "Zatrzymane: tag zapisywany przez tę regułę nie jest już zdefiniowany w Ustawienia › Tagi.",
+    "Zatrzymane: tag zapisywany przez tę regułę nie jest już zdefiniowany w „Ustawienia › Tagi”.",
   "settings.lifecycleExecutionReason.tagPatchConflict":
     "Zatrzymane: inna reguła dodałaby tag, który ta reguła usuwa, lub usunęłaby tag, który ta dodaje.",
   "settings.lifecycleExecutionReason.monitoringConflict":
@@ -13968,7 +13977,7 @@ const pl: LocaleDictionary = {
   "settings.lifecycleExecutionCause.blockedItems":
     "Niektóre pliki wymagają decyzji, zanim będą mogły zostać przeniesione.",
   "settings.lifecycleExecutionCause.insufficientSpace":
-    "Miejsce docelowe nie ma miejsca na te pliki.",
+    "W miejscu docelowym brakuje miejsca na te pliki.",
   "error.ruleActionRequired":
     "Zdefiniuj co najmniej jedno działanie, na przykład unmonitor, delete_files lub add_tags, aby ta reguła mogła coś zrobić.",
   "error.ruleActionHeadFunction":
@@ -13976,9 +13985,9 @@ const pl: LocaleDictionary = {
   "error.ruleMixesReportAndRequestHeads":
     "Reguła rozstrzyga prośby o media albo zgłoszenia wadliwych plików, nie oba naraz. Przenieś głowy zgłoszeń (mark_bad, reject_report) do osobnej reguły.",
   "error.ruleForeignDataReference":
-    "Ta reguła odczytuje dane spoza własnego pakietu. Użyj zamiast tego input.",
+    "Ta reguła odczytuje dane spoza własnego pakietu. Użyj zamiast tego „input”.",
   "error.ruleWithTargetNotAllowed":
-    'Ta reguła nie może zastąpić {{path}} za pomocą "with". Jej decyzja musi opierać się na tym, co zaobserwował Scryer.',
+    "Ta reguła nie może zastąpić {{path}} za pomocą „with”. Jej decyzja musi opierać się na tym, co zaobserwował Scryer.",
   "error.ruleHeadDefinedAsFunction":
     "{{path}} ma dla Scryera znaczenie i nie może być funkcją. Zapisz to jako regułę.",
   "error.ruleQualityProfileUnknown":
@@ -14051,7 +14060,7 @@ const pl: LocaleDictionary = {
   "uiText.forced": "[Wymuszone]",
   "uiText.default": "[Domyślne]",
   "uiText.matchFilesToEpisodesOrSeriesMoviesFor":
-    "Dopasuj pliki do odcinków lub filmów serii dla",
+    "Dopasuj pliki do odcinków lub filmów serialu dla",
   "uiText.openDownloadClientsSettings": "Otwórz ustawienia klientów pobierania",
   "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles":
     "To pobranie zawiera archiwa. Wypakuj je przed przypisaniem plików multimedialnych.",
@@ -14079,7 +14088,7 @@ const pl: LocaleDictionary = {
   "uiText.publicJellyfinBaseURL": "Publiczny bazowy adres URL Jellyfin",
   "uiText.createJellyfinPluginClient": "Utwórz klienta wtyczki Jellyfin",
   "uiText.jellyfinPluginOAuthClientReconciliationPending":
-    "Uzgadnianie klienta OAuth wtyczki Jellyfin oczekuje",
+    "Oczekuje na uzgodnienie klienta OAuth wtyczki Jellyfin",
   "uiText.retryClientList": "Ponów wczytanie listy klientów",
   "uiText.managedApplications": "Zarządzane aplikacje",
   "uiText.managedByScryer": "Zarządzane przez Scryera",
@@ -14113,9 +14122,9 @@ const pl: LocaleDictionary = {
   "uiText.loadingAPIKeys": "Wczytywanie kluczy API…",
   "uiText.noAPIKeysYet": "Brak kluczy API.",
   "uiText.expires": "Wygasa",
-  "uiText.sponsorButton": "Przycisk Wesprzyj",
+  "uiText.sponsorButton": "Przycisk „Wesprzyj”",
   "uiText.showTheSponsorLinkInTheNavigationFooter":
-    "Pokazuj link Wesprzyj w stopce nawigacji.",
+    "Pokazuj link „Wesprzyj” w stopce nawigacji.",
   "uiText.connectedApps": "Połączone aplikacje",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
     "Integracje OAuth upoważnione do dostępu do Scryera w twoim imieniu.",
@@ -14267,7 +14276,7 @@ const pl: LocaleDictionary = {
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Ogranicz klucze API do użytkowników z dostępem do ustawień systemu",
   "uiAttr.Require_MFA_for_Emby_login": "Wymagaj MFA przy logowaniu przez Emby",
-  "uiAttr.Show_Sponsor_button": "Pokazuj przycisk Wesprzyj",
+  "uiAttr.Show_Sponsor_button": "Pokazuj przycisk „Wesprzyj”",
   "uiAttr.Permissions": "Uprawnienia",
   "uiAttr.Block_releases_over_100_GiB": "Blokuj wydania ponad 100 GiB",
   "uiAttr.My_Webhook": "Mój webhook",
@@ -14301,7 +14310,7 @@ const pl: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Żadne elementy kolejki nie pasują do tych filtrów.",
   "requests.myTitle": "Moje prośby",
-  "requests.status.dismissed": "Odrzucone",
+  "requests.status.dismissed": "Odrzucona",
   "label.movie": "Film",
   "label.all": "Wszystkie",
   "calendar.locale": "pl",
@@ -14351,35 +14360,35 @@ const pl: LocaleDictionary = {
   "oauth.ui.Save_application": "Zapisz aplikację",
   "oauth.ui.Create_application": "Utwórz aplikację",
   "oauth.ui.Delete_application": "Usuń aplikację",
-  "rules.template.freeleech-bonus.title": "Wzmocnij wydania freeleech",
+  "rules.template.freeleech-bonus.title": "Premiuj wydania freeleech",
   "rules.template.freeleech-bonus.description":
     "Dodaj 500 punktów wydaniom freeleech z indekserów Torznab",
-  "rules.template.halfleech-bonus.title": "Wzmocnij wydania half-leech",
+  "rules.template.halfleech-bonus.title": "Premiuj wydania half-leech",
   "rules.template.halfleech-bonus.description":
     "Dodaj 200 punktów wydaniom half-leech (50% pobierania)",
   "rules.template.well-seeded-bonus.title":
     "Preferuj dobrze seedowane torrenty",
   "rules.template.well-seeded-bonus.description":
-    "Wzmocnij wydania z 10+ seedami, ukaraj te z mniej niż 3. Liczby to te, które indekser podał przy znalezieniu lub pobraniu wydania",
+    "Premiuj wydania z 10+ seedami, karz te z mniej niż 3. Liczby to te, które indekser podał przy znalezieniu lub pobraniu wydania",
   "rules.template.block-exe-torrents.title": "Bez torrentów .exe",
   "rules.template.block-exe-torrents.description":
     "Mocno ukaraj torrenty, których tytuł zawiera rozszerzenie pliku wykonywalnego",
-  "rules.template.prefer-web-dl.title": "Preferuj WEB-DL zamiast WEBRip",
+  "rules.template.prefer-web-dl.title": "Preferuj WEB-DL przed WEBRip",
   "rules.template.prefer-web-dl.description":
-    "Wzmocnij wydania ze źródła WEB-DL o 100 punktów",
+    "Premiuj wydania ze źródła WEB-DL o 100 punktów",
   "rules.template.prefer-hevc.title": "Preferuj HEVC",
   "rules.template.prefer-hevc.description":
-    "Wzmocnij wydania HEVC o 100 punktów i ukaraj x264 w 4K o 200",
+    "Premiuj wydania HEVC o 100 punktów i karz x264 w 4K o 200",
   "rules.template.size-limits.title":
     "Preferuj kompaktowe wydania, karz zbyt duże",
   "rules.template.size-limits.description":
-    "Wzmocnij wydania poniżej 5 GiB; zastosuj -10000 powyżej 100 GiB",
+    "Premiuj wydania poniżej 5 GiB; zastosuj -10000 powyżej 100 GiB",
   "rules.template.prefer-atmos-audio.title": "Preferuj dźwięk Atmos",
   "rules.template.prefer-atmos-audio.description":
     "Dodaj niewielką premię dla wydań Atmos i lekką karę, gdy brakuje Atmos",
   "rules.template.release-group-scores.title": "Preferuj grupy wydające",
   "rules.template.release-group-scores.description":
-    "Wzmocnij wydania z wymienionych grup; użyj ujemnego wyniku, aby je zamiast tego karać",
+    "Premiuj wydania z wymienionych grup; użyj ujemnego wyniku, aby je zamiast tego karać",
   "rules.template.block-old-releases.title": "Karz wydania starsze niż 1 rok",
   "rules.template.block-old-releases.description":
     "Mocno ukaraj wydania, które w chwili znalezienia lub pobrania miały ponad 365 dni. Wiek jest zamrażany przy pobraniu, więc plik nigdy nie staje się stary przez leżenie w bibliotece. Wydanie o nieznanym wieku nie jest karane",
@@ -14387,7 +14396,7 @@ const pl: LocaleDictionary = {
     "Karz wydania zaciemnione lub przetagowane",
   "rules.template.block-obfuscated-retagged.description":
     "Mocno ukaraj wydania ze znormalizowanymi sygnałami zaciemnienia lub przetagowania",
-  "rules.template.block-hardcoded-subs.title": "Karz wypalone napisy",
+  "rules.template.block-hardcoded-subs.title": "Karz za wypalone napisy",
   "rules.template.block-hardcoded-subs.description":
     "Mocno ukaraj wydania z wypalonymi (wtopionymi w obraz) napisami",
   "rules.category.All": "Wszystkie",
@@ -14454,7 +14463,7 @@ const pl: LocaleDictionary = {
     "Ocenia aktualność lokalnego odkrywania i odświeża migawki odkrywania z SMG.",
   "jobs.builtin.ArtworkEncoding.name": "Kodowanie grafik",
   "jobs.builtin.ArtworkEncoding.description":
-    "Koduje oczekujące grafiki w nocy; Uruchom teraz pomija nocne okno.",
+    "Koduje oczekujące grafiki w nocy; „Uruchom teraz” pomija nocne okno.",
   "jobs.builtin.TitleImageCacheRefresh.name":
     "Odświeżanie pamięci podręcznej obrazów tytułów",
   "jobs.builtin.TitleImageCacheRefresh.description":
@@ -14509,10 +14518,10 @@ const pl: LocaleDictionary = {
     "Importuje ukończone pobranie do jego biblioteki.",
   "jobs.builtin.ManualImport.name": "Import ręczny",
   "jobs.builtin.ManualImport.description":
-    "Importuje pliki wybrane w imporcie ręcznym.",
+    "Importuje pliki wybrane w sekcji „Import ręczny”.",
   "jobs.builtin.WantedWalk.name": "Przegląd poszukiwanych",
   "jobs.builtin.WantedWalk.description":
-    "Przeszukuje indeksery w poszukiwaniu poszukiwanych elementów, na które przyszła pora.",
+    "Przeszukuje indeksery pod kątem poszukiwanych elementów, na które przyszła pora.",
   "jobs.builtin.PosterOverlayReconcile.name": "Przebieg nakładek plakatów",
   "jobs.builtin.PosterOverlayReconcile.description":
     "Aktualizuje każdą nakładkę plakatu zgodnie z jej tytułem i biblioteką.",
@@ -14555,11 +14564,11 @@ const pl: LocaleDictionary = {
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Oceniane ponownie podczas synchronizacji RSS",
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo harmonogramu dla każdego indeksera (cel 15 minut)",
+    "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: 15 minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Według interwału z ustawień napisów",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
-    "Koduje oczekujące grafiki. Uruchom teraz pomija nocne okno. Oczekiwanie na grafiki.",
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na grafiki.",
   "providerConfig.Known_provider": "Znany dostawca",
   "providerConfig.Base_URL": "Bazowy URL",
   "providerConfig.API_Key": "Klucz API",
@@ -14595,7 +14604,7 @@ const pl: LocaleDictionary = {
   "providerConfig.Proxy": "Proxy",
   "providerConfig.Enable_RSS": "Włącz RSS",
   "providerConfig.Enable_search": "Włącz wyszukiwanie",
-  "providerConfig.Seed_ratio": "Udział seedowania",
+  "providerConfig.Seed_ratio": "Współczynnik udziału",
   "providerConfig.Seed_time": "Czas seedowania",
   "providerConfig.Minimum_seeders": "Minimalna liczba seedów",
   "providerConfig.about": "O {{label}}",
@@ -14645,9 +14654,9 @@ const pl: LocaleDictionary = {
   "apiKeys.ui.Revoking": "Unieważnianie…",
   "apiKeys.ui.Revoke": "Unieważnij",
   "jobs.artworkWait.nightly":
-    "Koduje oczekujące grafiki. Uruchom teraz pomija nocne okno. Oczekiwanie na nocne okno.",
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na nocne okno.",
   "jobs.artworkWait.scan":
-    "Koduje oczekujące grafiki. Uruchom teraz pomija nocne okno. Oczekiwanie na skanowanie bibliotek.",
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na skanowanie bibliotek.",
   "auth.mfaVerify": "Zweryfikuj",
   "auth.mfaVerifying": "Weryfikowanie",
   "oauth.authorizeClient": "Autoryzuj {{name}}",
@@ -14666,13 +14675,13 @@ const pl: LocaleDictionary = {
     "Serwer zwrócił błąd ({{status}} {{statusText}}).",
   "routeError.technicalDetails": "Szczegóły techniczne",
   "routeError.retry": "Ponów",
-  "mediaFile.bitDepthValue": "{{depth}} bit",
+  "mediaFile.bitDepthValue": "{{depth}}-bit",
   "qualityProfile.decisionOrder": "Kolejność decyzji",
   "qualityProfile.decisionOrderInfo":
     "Gdy dwa wydania przechodzą przez ten profil, Scryer sprawdza te kroki od góry. Decyduje pierwszy krok, który je rozróżnia. Wynik zawsze decyduje na końcu.",
   "qualityProfile.decisionGateQualityTier": "Poziom jakości",
   "qualityProfile.decisionGateQualityTierDescription":
-    "Wygrywa wydanie z poziomu wyżej w preferencjach jakości tego profilu.",
+    "Wygrywa wydanie z poziomu umieszczonego wyżej w preferencjach jakości tego profilu.",
   "qualityProfile.decisionGateRevision": "PROPER/REPACK",
   "qualityProfile.decisionGateRevisionDescription":
     "W obrębie tego samego poziomu i grupy wydającej wygrywa nowszy PROPER lub REPACK.",
@@ -14755,7 +14764,7 @@ const pl: LocaleDictionary = {
   "ruleOutput.lifecycle.notify.placeholder": "Treść powiadomienia",
   "ruleOutput.request.approve": "Zatwierdź",
   "ruleOutput.request.deny": "Odrzuć",
-  "ruleOutput.request.manual": "Zatrzymaj do przeglądu",
+  "ruleOutput.request.manual": "Wstrzymaj do przeglądu",
   "ruleOutput.request.set_quality_profile": "Profil jakości",
   "ruleOutput.request.set_lease_days": "Dzierżawa",
   "ruleOutput.request.set_lease_days.placeholder":
@@ -14777,7 +14786,7 @@ const pl: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Jeden kod przyczyny w wierszu",
   "settings.proxyReachThrough": "Połączenie przez",
   "settings.proxyReachThroughHelp":
-    "Scryer wysyła żądania do tego solvera przez wybrane proxy transportowe lub tunel. Bezpośrednio oznacza połączenie z solverem z własnej sieci Scryera.",
+    "Scryer wysyła żądania do tego solvera przez wybrane proxy transportowe lub tunel. Opcja „Bezpośrednio” łączy się z solverem z własnej sieci Scryera.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Z solverem wyzwań nie można łączyć się przez inny solver wyzwań.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -14801,7 +14810,7 @@ const pl: LocaleDictionary = {
     "Filmy, seriale i anime mają każde swoją bibliotekę: co masz, czego brakuje i co jest w drodze.",
   "tours.onboarding.discover.title": "Odkrywaj i proś",
   "tours.onboarding.discover.body":
-    "Przeglądaj propozycje oparte na twoich bibliotekach, poproś o tytuł i śledź każdą prośbę w Prośbach.",
+    "Przeglądaj propozycje oparte na twoich bibliotekach, poproś o tytuł i śledź każdą prośbę w sekcji „Prośby”.",
   "tours.onboarding.lists.title": "Listy",
   "tours.onboarding.lists.body":
     "Obserwuj listy od dostawców, takich jak Trakt, lub swoją listę do obejrzenia w Plex. Scryer utrzymuje je w synchronizacji i dodaje ich tytuły lub prosi o nie za ciebie.",
@@ -14820,10 +14829,10 @@ const pl: LocaleDictionary = {
     "Reguły punktują wydania, więc Scryer preferuje te, których chcesz, i pomija te, których nie chcesz.",
   "tours.onboarding.mediaServers.title": "Serwery multimediów",
   "tours.onboarding.mediaServers.body":
-    "Połącz Jellyfin / Silo, Plex lub Emby, aby Scryer wiedział, co obejrzałeś. Aby serwer odświeżał się, gdy Scryer coś zaimportuje, zainstaluj też wtyczkę tego serwera z Wtyczek.",
+    "Połącz Jellyfin / Silo, Plex lub Emby, aby Scryer wiedział, co już zostało obejrzane. Aby serwer odświeżał się, gdy Scryer coś zaimportuje, zainstaluj też wtyczkę tego serwera z sekcji „Wtyczki”.",
   "tours.onboarding.notifications.title": "Powiadomienia",
   "tours.onboarding.notifications.body":
-    "Otrzymuj informacje o pobraniach, importach i wszystkim, co wymaga uwagi, tam, gdzie chcesz. Dodaj usługi z tego panelu Wtyczek. Jest tu też Jellyfin / Silo, Plex i Emby: serwer odświeża się po imporcie dopiero po zainstalowaniu jego wtyczki z tego panelu, nawet jeśli jest już połączony w Serwerach multimediów.",
+    "Otrzymuj informacje o pobraniach, importach i wszystkim, co wymaga uwagi, tam, gdzie chcesz. Dodaj usługi z tego panelu „Wtyczki”. Są tu też Jellyfin / Silo, Plex i Emby: serwer odświeża się po imporcie dopiero po zainstalowaniu jego wtyczki z tego panelu, nawet jeśli jest już połączony w sekcji „Serwery multimediów”.",
   "tours.onboarding.plugins.title": "Wtyczki",
   "tours.onboarding.plugins.body":
     "Wtyczki dodają indeksery, klientów pobierania i usługi powiadomień. Instaluj je i aktualizuj tutaj.",
@@ -14842,7 +14851,7 @@ const pl: LocaleDictionary = {
     "{{names}} zachowuje swoją nazwę, a plik pozostaje na dysku.",
   "deletePreview.linkedFilm.bothNames": "Usuń obie nazwy",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Usuwa też plik filmu {{names}}, który pozostaje w bibliotece. Plik znika z dysku.",
+    "Usuwa też plik filmu {{names}}; sam tytuł pozostaje w bibliotece. Plik znika z dysku.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Usuwa też plik filmu {{names}}. Oba tytuły pozostają.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -14867,7 +14876,7 @@ const pl: LocaleDictionary = {
   "title.filmLink.addShareWith": "Współdziel plik, który ma już {{name}}",
   "title.filmLink.addShareHint": "Jeden plik na dysku obsługuje oba tytuły.",
   "error.reason.FILM_LINK_NOT_SAME_FILM":
-    "Ten film nie jest filmem wskazanym przez film serii.",
+    "Ten film nie jest filmem wskazanym przez film serialu.",
   "error.reason.FILM_LINK_ALREADY_PAIRED":
     "Jeden z tych tytułów jest już sparowany z innym wpisem dla tego filmu.",
   "error.reason.FILM_LINK_BOTH_SIDES_HAVE_FILES":
@@ -14910,9 +14919,10 @@ const pl: LocaleDictionary = {
     "Drugi tytuł lub jego plik już nie istnieje.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Nie udało się obsłużyć współdzielonego pliku filmu z powodu nieoczekiwanego błędu.",
-  "settings.overlays.showDeletionDates": "Pokazuj daty usunięcia cyklu życia",
+  "settings.overlays.showDeletionDates":
+    "Pokazuj daty usunięcia przez reguły cyklu życia",
   "settings.overlays.showDeletionDatesHelp":
-    "Tytuły, sezony i odcinki, które reguła cyklu życia wkrótce usunie, mają znaczek „odejdzie za N dni” na serwerach multimediów z włączonym wysyłaniem plakatów oraz w Scryerze. Nie wymaga to włączenia nakładek biblioteki.",
+    "Tytuły, sezony i odcinki, które reguła cyklu życia wkrótce usunie, mają znaczek „Znika za N dni” na serwerach multimediów z włączonym wysyłaniem plakatów oraz w Scryerze. Nie wymaga to włączenia nakładek biblioteki.",
   "filterBuilder.matchAria": "Jak łączą się warunki ocen",
   "filterBuilder.matchAll": "Wszystkie",
   "filterBuilder.matchAny": "Dowolny",
@@ -15058,7 +15068,7 @@ const pl: LocaleDictionary = {
   "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
     "Masz już tutaj zapisany filtr o tej nazwie.",
   "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
-    "Osiągnięto maksymalną liczbę zapisanych filtrów dozwoloną tutaj. Usuń jeden, aby zapisać kolejny.",
+    "Masz już tutaj maksymalną dozwoloną liczbę zapisanych filtrów. Usuń jeden, aby zapisać kolejny.",
   "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
     "Ten zapisany filtr już nie istnieje.",
   "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
@@ -15071,7 +15081,7 @@ const pl: LocaleDictionary = {
   "savedFilters.unreadable":
     "Zapisany przez nowszą wersję Scryera; nie można go tu zastosować.",
   "discovery.originalTitle": "Tytuł oryginalny",
-  "savedFilters.openDiscoverWithThis": "Otwieraj Odkrywaj z tymi filtrami",
+  "savedFilters.openDiscoverWithThis": "Otwieraj „Odkrywaj” z tymi filtrami",
   "pageFilters.button": "Filtry",
   "pageFilters.clearAll": "Wyczyść wszystko",
   "pageFilters.sectionItem": "Element",
@@ -15187,7 +15197,7 @@ const pl: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Profil jakości",
   "qualityProfiles.library.remove": "Usuń {{name}}",
   "qualityProfiles.library.removeDescription":
-    "Tytuły przestaną szukać dla {{name}}. Jego poszukiwane elementy i oczekujące wydania zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte. Jeśli dodasz go później ponownie, te pliki nie zostaną do niego przypisane z powrotem.",
+    "Tytuły przestaną szukać wydań dla profilu {{name}}. Jego poszukiwane elementy i oczekujące wydania zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte. Jeśli dodasz go później ponownie, te pliki nie zostaną do niego przypisane z powrotem.",
   "qualityProfiles.library.removeTitle": "Usunąć ten profil jakości?",
   "qualityProfiles.library.saveFailed":
     "Nie udało się zapisać dodatkowych profili jakości.",
@@ -15219,7 +15229,7 @@ const pl: LocaleDictionary = {
   "qualityProfiles.title.keepFiles": "Przechowuj pliki dla {{name}}",
   "qualityProfiles.title.offConfirm": "Przestań przechowywać pliki",
   "qualityProfiles.title.offDescription":
-    "Ten tytuł przestanie szukać dla {{name}}. Poszukiwane elementy i oczekujące wydania tytułu dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte.",
+    "Ten tytuł przestanie szukać wydań dla profilu {{name}}. Poszukiwane elementy i oczekujące wydania tytułu dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte.",
   "qualityProfiles.title.offTitle": "Przestać przechowywać pliki dla {{name}}?",
   "qualityProfiles.title.ownChoice": "Ustaw dla tego tytułu",
   "qualityProfiles.title.saveFailed":
@@ -15238,7 +15248,7 @@ const pl: LocaleDictionary = {
   "notifications.titleWithCount": "Powiadomienia ({{count}})",
   "notifications.empty": "Na razie nic tu nie ma",
   "notifications.emptyHint":
-    "Tutaj pojawiają się odrzucone komunikaty i zadania przeniesione do tła.",
+    "Tutaj pojawiają się zamknięte komunikaty i zadania przeniesione do tła.",
   "notifications.background": "Działa w tle",
   "notifications.recent": "Ostatnie",
   "notifications.clearAll": "Wyczyść wszystko",
@@ -15278,7 +15288,7 @@ const pl: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Instaluj nowsze wydania ffmpeg Scryera, gdy zostaną opublikowane. Zainstalowana kompilacja pozostaje w użyciu, dopóki nowa nie zostanie zweryfikowana.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
-    "Ten komputer jest małym hostem, więc transkoduje tylko na zdalnych workerach i hostach SSH.",
+    "Ten komputer jest małym hostem, więc transkoduje tylko na zdalnych procesach roboczych i hostach SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
     "ffmpeg Scryera nie jest zainstalowany.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
@@ -15353,7 +15363,7 @@ const pl: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "Konwertuj pliki pozyskane przez ten profil jakości za pomocą profilu transkodowania.",
   "transcoding.qualityProfile.noProfiles":
-    "Brak profili transkodowania. Utwórz profil w Automatyzacja, Transkodowanie.",
+    "Brak profili transkodowania. Utwórz go w sekcji „Automatyzacja”, w zakładce „Transkodowanie”.",
   "transcoding.qualityProfile.noTranscode": "Nie transkoduj",
   "transcoding.qualityProfile.original": "Plik oryginalny",
   "transcoding.original.placeholder": "Wybierz zachowanie lub usunięcie",
@@ -15364,7 +15374,7 @@ const pl: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Oryginalny plik jest zachowywany, gdy jego kodowanie trafi do biblioteki.",
   "transcoding.originalHelp.DELETE":
-    "Gdy kodowanie zostanie zweryfikowane i trafi do biblioteki, oryginalny plik jest usuwany, do kosza, jeśli jest włączony.",
+    "Gdy kodowanie zostanie zweryfikowane i trafi do biblioteki, oryginalny plik jest usuwany (do kosza, jeśli kosz jest włączony).",
   "transcoding.mediaInfo.sectionSource": "Zakodowano z",
   "transcoding.mediaInfo.kind": "Utworzone przez",
   "transcoding.mediaInfo.kind.TRANSCODE": "Transkodowanie Scryera",
@@ -15374,7 +15384,8 @@ const pl: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Jakość",
   "transcoding.record.button": "Informacje o transkodowaniu",
   "transcoding.record.title": "Informacje o transkodowaniu",
-  "transcoding.record.description": "Czym Scryer utworzył ten plik.",
+  "transcoding.record.description":
+    "Czego Scryer użył do utworzenia tego pliku.",
   "transcoding.record.none":
     "Dla tego pliku nie przechowuje się zapisu transkodowania.",
   "transcoding.record.sectionProfile": "Ustawienia profilu",
@@ -15393,7 +15404,7 @@ const pl: LocaleDictionary = {
   "transcoding.record.presetSource.PROFILE":
     "{{preset}}, ustawiony przez profil",
   "transcoding.record.presetSource.EFFORT_DEFAULT":
-    "{{preset}}, domyślny kodera dla wybranego nakładu",
+    "{{preset}}, domyślny dla kodera przy wybranym nakładzie pracy",
   "transcoding.record.hdr.SDR": "Nie HDR",
   "transcoding.record.hdr.KEPT": "HDR zachowane",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
@@ -15411,7 +15422,7 @@ const pl: LocaleDictionary = {
   "transcoding.record.contentType.ACTION": "Akcja",
   "transcoding.record.contentType.STANDARD": "Standardowa",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
-    "W typie mediów Anime",
+    "W typie mediów „Anime”",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
     "Ma identyfikator katalogu anime",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
@@ -15448,18 +15459,18 @@ const pl: LocaleDictionary = {
   "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
     "Siła variance boost SVT-AV1",
   "transcoding.record.argumentsCutByWorker":
-    "Worker skrócił to polecenie, aby zmieściło się w limicie raportu.",
+    "Proces roboczy skrócił to polecenie, aby zmieściło się w limicie raportu.",
   "transcoding.record.argumentsCutByScryer":
     "Scryer uruchomił pełne polecenie; ten zapis przechowuje je skrócone, aby zmieściło się w limicie.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Tak, jak uruchomił je Scryer",
   "transcoding.record.origin.AWAITING_REPORT":
-    "Worker nie zgłosił jeszcze uruchomionych argumentów",
+    "Proces roboczy nie zgłosił jeszcze uruchomionych argumentów",
   "transcoding.record.notReportedYet": "Jeszcze nie zgłoszono",
   "transcoding.record.origin.NOT_REPORTED":
-    "Worker nie zgłosił argumentów dla tego uruchomienia",
+    "Proces roboczy nie zgłosił argumentów dla tego uruchomienia",
   "transcoding.record.notReported": "Nie zgłoszono",
   "transcoding.record.origin.REPORTED_BY_WORKER":
-    "Tak, jak uruchomił je worker",
+    "Tak, jak uruchomił je proces roboczy",
   "transcoding.record.commandLine": "Wiersz polecenia",
   "transcoding.record.noArguments": "Nie zapisano jeszcze argumentów.",
   "transcoding.record.refused":
@@ -15467,7 +15478,7 @@ const pl: LocaleDictionary = {
   "transcoding.record.executor": "Uruchomiono na",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg Scryera",
   "transcoding.record.executor.SSH_HOST": "Host SSH",
-  "transcoding.record.executor.REMOTE_WORKER": "Zdalny worker",
+  "transcoding.record.executor.REMOTE_WORKER": "Zdalny proces roboczy",
   "transcoding.record.encoderLibrary": "Biblioteka kodera",
   "transcoding.record.ffmpegVersion": "Wersja ffmpeg",
   "transcoding.record.ffmpegRelease": "Wydanie ffmpeg",
@@ -15481,7 +15492,7 @@ const pl: LocaleDictionary = {
   "transcoding.field.bitDepth": "Głębia bitowa",
   "transcoding.field.bitratePerChannel": "Przepływność na kanał",
   "transcoding.field.channels": "Kanały",
-  "transcoding.field.effort": "Nakład",
+  "transcoding.field.effort": "Nakład pracy",
   "transcoding.field.encoder": "Koder",
   "transcoding.field.ffmpegAudio": "Ustawienia audio ffmpeg",
   "transcoding.field.ffmpegVideo": "Ustawienia wideo ffmpeg",
@@ -15498,20 +15509,20 @@ const pl: LocaleDictionary = {
   "transcoding.field.rav1e": "Ustawienia rav1e",
   "transcoding.field.resolution": "Rozdzielczość",
   "transcoding.help.effort":
-    "Większy nakład daje mniejszy plik przy tej samej jakości, ale trwa dłużej.",
+    "Większy nakład pracy daje mniejszy plik przy tej samej jakości, ale trwa dłużej.",
   "transcoding.help.byContent":
     "Scryer odróżnia anime i animację od filmów aktorskich i dodaje własne dostrojenie kodera dla takiego obrazu. Jakość, przepływność i szybkość pozostają bez zmian.",
   "transcoding.help.expertBlank":
     "Pozostaw pole puste, aby użyć wartości domyślnej kodera.",
   "transcoding.help.qualityScale": "10 to najwyższa jakość i największy plik.",
   "transcoding.help.resolution":
-    "Jak w źródle zachowuje oryginalny rozmiar klatki.",
+    "Opcja „Jak w źródle” zachowuje oryginalny rozmiar klatki.",
   "transcoding.help.simpleVideo":
-    "Na poziomie Prosty HDR jest obsługiwane automatycznie, a Scryer wybiera głębię bitową, nakład i sprzęt.",
-  "transcoding.encoder.REMOTE_WORKER": "Zdalny worker",
+    "Na poziomie „Prosty” HDR jest obsługiwane automatycznie, a Scryer wybiera głębię bitową, nakład pracy i sprzęt.",
+  "transcoding.encoder.REMOTE_WORKER": "Zdalny proces roboczy",
   "transcoding.encoder.IN_SCRYER": "W Scryerze",
   "transcoding.encoderHelp.REMOTE_WORKER":
-    "Worker uruchomiony na innym komputerze koduje za pomocą ffmpeg, używając koderów sprzętowych, jeśli je ma.",
+    "Proces roboczy uruchomiony na innym komputerze koduje za pomocą ffmpeg, używając koderów sprzętowych, jeśli je ma.",
   "transcoding.encoderHelp.IN_SCRYER":
     "Scryer sam koduje AV1 na komputerze, na którym działa.",
   "transcoding.level.SIMPLE": "Prosty",
@@ -15520,9 +15531,9 @@ const pl: LocaleDictionary = {
   "transcoding.levelHelp.SIMPLE":
     "Wybierz preset jakości; resztę wybierze Scryer.",
   "transcoding.levelHelp.INTERMEDIATE":
-    "Ustaw jakość od 1 do 10 i wybierz HDR, głębię bitową, nakład i sprzęt.",
+    "Ustaw jakość od 1 do 10 i wybierz HDR, głębię bitową, nakład pracy i sprzęt.",
   "transcoding.levelHelp.EXPERT":
-    "Wszystko z poziomu Średniozaawansowany oraz własne ustawienia kodera.",
+    "Wszystko z poziomu „Średniozaawansowany” oraz własne ustawienia kodera.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Jak w źródle",
@@ -15537,8 +15548,8 @@ const pl: LocaleDictionary = {
   "transcoding.hdr.TO_SDR": "Konwertuj do SDR",
   "transcoding.hdr.KEEP": "Zachowaj HDR",
   "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "Zachowaj HDR, pomiń Dolby Vision",
-  "transcoding.bitDepth.TEN": "10 bit",
-  "transcoding.bitDepth.EIGHT": "8 bit",
+  "transcoding.bitDepth.TEN": "10-bit",
+  "transcoding.bitDepth.EIGHT": "8-bit",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Jak w źródle",
   "transcoding.effort.SLOW": "Wolno (mniejszy plik)",
   "transcoding.effort.NORMAL": "Normalnie",
@@ -15557,7 +15568,7 @@ const pl: LocaleDictionary = {
   "transcoding.lossless.CONVERT": "Konwertuj ścieżki bezstratne",
   "transcoding.audioLanguages.ALL": "Wszystkie języki",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
-    "Oryginalny i preferowane języki",
+    "Język oryginalny i preferowane",
   "transcoding.rav1eTune.PSNR": "PSNR",
   "transcoding.rav1eTune.PSYCHOVISUAL": "Psychowizualne",
   "transcoding.expert.encoder": "Koder",
@@ -15589,7 +15600,7 @@ const pl: LocaleDictionary = {
   "transcoding.expert.maxKeyframeInterval":
     "Maksymalny interwał klatek kluczowych",
   "transcoding.expert.lowLatency": "Małe opóźnienie",
-  "transcoding.expert.encoderDefault": "Domyślne kodera",
+  "transcoding.expert.encoderDefault": "Wartość domyślna kodera",
   "transcoding.refusal.audioBitrateNotOffered":
     "Ta przepływność audio nie jest dostępna.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
@@ -15634,42 +15645,43 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.windowWithoutDays":
     "Okno {{window}} nie ma wybranych dni.",
   "transcoding.refusal.workerAlreadyRevoked":
-    "Ten worker jest już unieważniony.",
+    "Ten proces roboczy jest już unieważniony.",
   "transcoding.refusal.workerLimitReached":
-    "Maksymalna liczba workerów, które możesz zarejestrować: {{max}}.",
-  "transcoding.refusal.workerNameTaken": "Worker o tej nazwie już istnieje.",
-  "transcoding.refusal.workerNotFound": "Ten worker już nie istnieje.",
+    "Możesz zarejestrować najwyżej tyle procesów roboczych: {{max}}.",
+  "transcoding.refusal.workerNameTaken":
+    "Proces roboczy o tej nazwie już istnieje.",
+  "transcoding.refusal.workerNotFound": "Ten proces roboczy już nie istnieje.",
   "transcoding.health.scratchNotWritable":
     "Folder roboczy nie przeszedł testu zapisu.",
   "transcoding.health.scratchBelowFloor":
-    "Folder roboczy ma mniej wolnego miejsca, niż potrzebuje worker.",
+    "Folder roboczy ma mniej wolnego miejsca, niż potrzebuje proces roboczy.",
   "transcoding.health.ffmpegMissing": "Nie znaleziono ffmpeg.",
   "transcoding.health.noUsableEncoder":
-    "ffmpeg workera nie oferuje żadnego kodera, którego Scryer może użyć.",
+    "ffmpeg procesu roboczego nie oferuje żadnego kodera, którego Scryer może użyć.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
-    "Worker ma używać tylko sprzętu, ale żaden koder sprzętowy nie przeszedł testu.",
+    "Proces roboczy ma używać tylko sprzętu, ale żaden koder sprzętowy nie przeszedł testu.",
   "transcoding.health.clockSkew":
-    "Zegar workera różni się od zegara Scryera bardziej, niż pozwala połączenie.",
+    "Zegar procesu roboczego różni się od zegara Scryera bardziej, niż pozwala połączenie.",
   "transcoding.health.sourceGuardUnavailable":
-    "Worker nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
+    "Proces roboczy nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
   "transcoding.health.ffmpegTooOld":
-    "ffmpeg {{release}} workera jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc worker nie dostaje zadań.",
+    "ffmpeg {{release}} procesu roboczego jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc proces roboczy nie dostaje zadań.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "ffmpeg workera nie podaje numeru wydania. Scryer wymaga ffmpeg {{minimum}} lub nowszego, więc worker nie dostaje zadań.",
-  "transcoding.workers.title": "Workery",
+    "ffmpeg procesu roboczego nie podaje numeru wydania. Scryer wymaga ffmpeg {{minimum}} lub nowszego, więc proces roboczy nie dostaje zadań.",
+  "transcoding.workers.title": "Procesy robocze",
   "transcoding.workers.help":
-    "Worker to komputer, który wykonuje kodowania ffmpeg dla Scryera. Zarejestruj go tutaj, a następnie przekaż mu jego token.",
-  "transcoding.workers.empty": "Brak zarejestrowanych workerów.",
-  "transcoding.workers.register": "Zarejestruj workera",
+    "Proces roboczy działa na komputerze, który wykonuje kodowania ffmpeg dla Scryera. Zarejestruj go tutaj, a następnie przekaż mu jego token.",
+  "transcoding.workers.empty": "Brak zarejestrowanych procesów roboczych.",
+  "transcoding.workers.register": "Zarejestruj proces roboczy",
   "transcoding.workers.registerHelp":
-    "Nazwij workera. Scryer pokaże wtedy jednorazowo token do jego połączenia.",
+    "Nazwij proces roboczy. Scryer pokaże wtedy jednorazowo token do jego połączenia.",
   "transcoding.workers.tokenTitle": "Token dla {{name}}",
   "transcoding.workers.tokenHelp":
-    "Przekaż ten token workerowi, aby go połączyć. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
+    "Przekaż ten token procesowi roboczemu, aby go połączyć. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.enrolmentHelp":
-    "Przekaż ten ciąg rejestracji workerowi, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
+    "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
-    "Łącze workerów nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+    "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
   "transcoding.workers.connected": "Połączony",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
@@ -15681,10 +15693,10 @@ const pl: LocaleDictionary = {
   "transcoding.workers.revoke": "Unieważnij",
   "transcoding.workers.revokeTitle": "Unieważnić {{name}}?",
   "transcoding.workers.revokeHelp":
-    "Worker nie będzie mógł się już połączyć. Pozostanie na tej liście, dopóki go nie usuniesz.",
+    "Proces roboczy nie będzie mógł się już połączyć. Pozostanie na tej liście, dopóki go nie usuniesz.",
   "transcoding.workers.removeTitle": "Usunąć {{name}}?",
   "transcoding.workers.removeHelp":
-    "Worker zniknie z tej listy i nie będzie mógł się już połączyć.",
+    "Proces roboczy zniknie z tej listy i nie będzie mógł się już połączyć.",
   "transcoding.workers.runtime": "Działa jako",
   "transcoding.workers.runtime.CONTAINER": "Kontener",
   "transcoding.workers.runtime.NATIVE": "Natywnie",
@@ -15700,13 +15712,14 @@ const pl: LocaleDictionary = {
   "transcoding.workers.cpuWithThreads": "{{model}} (wątki: {{threads}})",
   "transcoding.workers.memory": "Pamięć",
   "transcoding.workers.scratch": "Miejsce robocze",
-  "transcoding.workers.scratchFreeOfTotal": "{{free}} wolne z {{total}}",
+  "transcoding.workers.scratchFreeOfTotal": "wolne: {{free}} z {{total}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegFound": "Znaleziono",
   "transcoding.workers.ffmpegNotFound": "Nie znaleziono",
   "transcoding.workers.ffmpegNoRelease": "Brak numeru wydania",
-  "transcoding.workers.ffmpegSource.BUNDLED": "Dołączony do workera",
-  "transcoding.workers.ffmpegSource.OPERATOR": "Wybrany w ustawieniach workera",
+  "transcoding.workers.ffmpegSource.BUNDLED": "Dołączony do procesu roboczego",
+  "transcoding.workers.ffmpegSource.OPERATOR":
+    "Wybrany w ustawieniach procesu roboczego",
   "transcoding.workers.ffmpegSource.PATH": "Znaleziony w ścieżce systemowej",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Kompilacja Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Nieznane źródło",
@@ -15721,9 +15734,9 @@ const pl: LocaleDictionary = {
     "Za nowy dla tego Scryera; zaktualizuj Scryera",
   "transcoding.workers.standing.latestUnknown": "Najnowsza wersja nieznana",
   "transcoding.refusal.tooManyParkedJobs":
-    "Nie dostaje zadań: ten worker ma zbyt wiele odłożonych zadań. Zwolnij je, aby znów mógł przyjmować zadania.",
+    "Nie dostaje zadań: ten proces roboczy ma zbyt wiele odłożonych zadań. Zwolnij je, aby znów mógł przyjmować zadania.",
   "transcoding.refusal.parkedAfterFailedPasses":
-    "Nie dostaje zadań: ten worker kilka razy z rzędu zawiódł przy różnych zadaniach. Znów dostanie zadania po następnym zgłoszeniu.",
+    "Nie dostaje zadań: ten proces roboczy kilka razy z rzędu zawiódł przy różnych zadaniach. Znów dostanie zadania po następnym zgłoszeniu.",
   "transcoding.refusal.subtitleUnsupported":
     "Ten plik ma ścieżkę napisów, której transkodowanie nie może przenieść: TTML, teletekst lub format nieznany Scryerowi.",
   "transcoding.notice.losesHdr10Plus":
@@ -15739,13 +15752,14 @@ const pl: LocaleDictionary = {
   "transcoding.notice.hdrMasteringNotWritten":
     "Koder {{encoder}} nie otrzymuje dla tego źródła metadanych masteringu HDR ani poziomów jasności.",
   "transcoding.refusal.parkedJobNotFound":
-    "Worker nie ma już tego odłożonego zadania.",
+    "Proces roboczy nie ma już tego odłożonego zadania.",
   "transcoding.workers.parkedBadge": "Odłożone zadania: {{count}}",
   "transcoding.workers.parkedJobs": "Odłożone zadania",
-  "transcoding.workers.parkedTitle": "Odłożone zadania na {{name}}",
+  "transcoding.workers.parkedTitle": "Odłożone zadania procesu {{name}}",
   "transcoding.workers.parkedHelp":
-    "Worker odłożył te zadania, bo raz po raz zawodził na nich w ten sam sposób. Zwolnij zadanie, aby mogło zostać przyjęte ponownie.",
-  "transcoding.workers.parkedEmpty": "Ten worker nie ma odłożonych zadań.",
+    "Proces roboczy odłożył te zadania, bo raz po raz zawodził na nich w ten sam sposób. Zwolnij zadanie, aby mogło zostać przyjęte ponownie.",
+  "transcoding.workers.parkedEmpty":
+    "Ten proces roboczy nie ma odłożonych zadań.",
   "transcoding.workers.parkedJob": "Zadanie",
   "transcoding.workers.parkedJobGone": "Zadanie, które już nie istnieje",
   "transcoding.workers.parkedRun": "Uruchomienie",
@@ -15755,20 +15769,20 @@ const pl: LocaleDictionary = {
   "transcoding.workers.parkedRelease": "Zwolnij",
   "transcoding.workers.parkedReleaseTitle": "Zwolnić to zadanie?",
   "transcoding.workers.parkedReleaseHelp":
-    "Zadanie przestanie się liczyć dla {{name}}, a worker może przyjąć je ponownie.",
+    "Zadanie przestanie się liczyć dla {{name}}, a proces roboczy może przyjąć je ponownie.",
   "transcoding.workers.parkedReason.panicLoop":
-    "Worker raz po raz panikował na tym zadaniu.",
+    "W procesie roboczym raz po raz występował błąd krytyczny (panic) przy tym zadaniu.",
   "transcoding.workers.parkedReason.crashLoop":
-    "Worker raz po raz ulegał awarii na tym zadaniu.",
+    "Proces roboczy raz po raz ulegał awarii na tym zadaniu.",
   "transcoding.workers.parkedReason.unknown": "Powód nieznany temu Scryerowi.",
   "transcoding.workers.capabilities": "Możliwości",
   "transcoding.capabilities.title": "Możliwości {{name}}",
   "transcoding.capabilities.help":
-    "Co ffmpeg i sprzęt tego workera zgłosiły przy ostatnim zgłoszeniu.",
+    "Dane zgłoszone przez ffmpeg i sprzęt tego procesu roboczego przy ostatnim kontakcie.",
   "transcoding.capabilities.none":
-    "Ten worker nie zgłosił jeszcze swoich możliwości.",
+    "Ten proces roboczy nie zgłosił jeszcze swoich możliwości.",
   "transcoding.capabilities.unavailable":
-    "Worker nie mógł odczytać tych list ffmpeg: {{listings}}",
+    "Proces roboczy nie mógł odczytać tych list ffmpeg: {{listings}}",
   "transcoding.capabilities.build": "Kompilacja ffmpeg",
   "transcoding.capabilities.licence": "Licencja",
   "transcoding.capabilities.compiler": "Kompilator",
@@ -15845,7 +15859,7 @@ const pl: LocaleDictionary = {
   "error.proxyUsedByEnabledTranscodeSshHostsNamed":
     "Włączony host SSH transkodowania {{name}} jest osiągany przez to proxy. Najpierw go wyłącz lub wybierz dla niego inne proxy.",
   "transcoding.refusal.mappingTooMany":
-    "Maksymalna liczba mapowań magazynu dla workera lub hosta SSH: {{max}}.",
+    "Maksymalna liczba mapowań magazynu dla procesu roboczego lub hosta SSH: {{max}}.",
   "transcoding.refusal.mappingPathRequired":
     "Mapowanie {{row}}, {{side}}: podaj ścieżkę.",
   "transcoding.refusal.mappingPathTooLong":
@@ -15902,7 +15916,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.sshHostProbeOutputTooLarge":
     "Polecenie testowe wypisało więcej bajtów niż dozwolone ({{max}}).",
   "transcoding.refusal.sshHostProbeTimedOut":
-    "Test nie zakończył się w dozwolonym czasie (sekundy: {{seconds}}).",
+    "Test nie zakończył się w ciągu {{seconds}} s.",
   "transcoding.refusal.sshHostScratchDirMissing":
     "Folder roboczy nie istnieje na hoście.",
   "transcoding.refusal.sshHostScratchDirNotWritable":
@@ -15964,18 +15978,18 @@ const pl: LocaleDictionary = {
   "transcoding.threads.help":
     "Ile wątków CPU ten komputer przydziela kodowaniu na dekodowanie, filtry i kodowanie programowe. SVT-AV1 ustawia równoległość poziomami, a nie wątkami, więc w jego przypadku liczba jest przybliżona.",
   "transcoding.threads.olderWorker":
-    "Worker zbyt stary, aby odczytać to ustawienie, wykonuje kodowania bez niego.",
+    "Proces roboczy zbyt stary, aby odczytać to ustawienie, wykonuje kodowania bez niego.",
   "transcoding.threads.automatic":
-    "Automatycznie: każda część kodowania wybiera dla tego komputera",
+    "Automatycznie: każdy etap kodowania sam dobiera wartość dla tego komputera",
   "transcoding.threads.count": "Ustaw liczbę wątków",
   "transcoding.threads.countLabel": "Wątki",
   "transcoding.refusal.threadsOutOfBounds":
     "Podaj liczbę wątków od 1 do {{max}}.",
   "transcoding.refusal.threadsCountMismatch":
-    "Wybierz automatycznie lub podaj całkowitą liczbę wątków.",
+    "Wybierz opcję „Automatycznie” lub podaj całkowitą liczbę wątków.",
   "transcoding.sshHosts.title": "Hosty SSH",
   "transcoding.sshHosts.help":
-    "Komputer, do którego Scryer łączy się przez proxy tunelu SSH, aby uruchamiać ffmpeg. Każdy host wykonuje jedno kodowanie naraz, jak worker.",
+    "Komputer, do którego Scryer łączy się przez proxy tunelu SSH, aby uruchamiać ffmpeg. Każdy host wykonuje jedno kodowanie naraz, jak proces roboczy.",
   "transcoding.sshHosts.add": "Dodaj host SSH",
   "transcoding.sshHosts.edit": "Edytuj host SSH",
   "transcoding.sshHosts.empty": "Nie dodano hostów SSH.",

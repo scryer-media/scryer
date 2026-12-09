@@ -20,12 +20,12 @@ const ro: LocaleDictionary = {
     "Această redenumire de folder ar lăsa un fișier de film suplimentar în afara folderului titlului. Păstrați numele folderului sau mutați titlul împreună cu fișierele suplimentare înainte de redenumire.",
   "pendingImports.conflict.taskMissing":
     "Această sarcină de rezolvare nu mai este disponibilă. Verificați operațiunile ei de locație în Activitate sau închideți acest panou de progres.",
-  "pendingImports.conflict.hideProgress": "Ascundeți progresul",
-  "pendingImports.conflict.showFiles": "Afișați fișierele",
+  "pendingImports.conflict.hideProgress": "Ascunde progresul",
+  "pendingImports.conflict.showFiles": "Afișează fișierele",
   "pendingImports.conflict.sampledFiles":
     "Se afișează doar un eșantion de căi; numărătorile includ toate fișierele.",
   "pendingImports.conflict.ownershipHelp":
-    "Acest titlu deține deja {{folder}}. Previzualizați Adoptați tot sau Păstrați unul pentru a-i rezolva folderele, ori folosiți Corectați potrivirea dacă acest folder aparține altui titlu.",
+    "Acest titlu deține deja {{folder}}. Previzualizați „Adoptă tot” sau „Păstrează unul” pentru a-i rezolva folderele, ori folosiți „Corectează potrivirea” dacă acest folder aparține altui titlu.",
   "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
     "Selectați conflictele de foldere în așteptare de rezolvat.",
   "error.reason.LOCATION_CONFLICT_NOT_FOUND":
@@ -61,16 +61,16 @@ const ro: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
     "Un folder din conflict conține un film care numește alt titlu. Mutați fiecare film în propriul folder, apoi reîmprospătați previzualizarea.",
   "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
-    "Acest titlu este împărțit în părți, așa că păstrarea unui singur fișier le-ar elimina pe celelalte. Folosiți Adoptă tot.",
-  "pendingImports.conflict.select": "Selectați conflictul",
-  "pendingImports.conflict.adoptAll": "Adoptați tot",
-  "pendingImports.conflict.keepOne": "Păstrați unul",
-  "pendingImports.conflict.title": "Rezolvați conflictele de foldere",
+    "Acest titlu este împărțit în părți, așa că păstrarea unui singur fișier le-ar elimina pe celelalte. Folosiți „Adoptă tot”.",
+  "pendingImports.conflict.select": "Selectează conflictul",
+  "pendingImports.conflict.adoptAll": "Adoptă tot",
+  "pendingImports.conflict.keepOne": "Păstrează unul",
+  "pendingImports.conflict.title": "Rezolvă conflictele de foldere",
   "pendingImports.conflict.policy": "Politică media",
   "pendingImports.conflict.leftovers": "Fișiere rămase",
-  "pendingImports.conflict.preserveAll": "Păstrați toate fișierele",
-  "pendingImports.conflict.mediaOnly": "Păstrați doar fișierele media",
-  "pendingImports.conflict.preview": "Reîmprospătați previzualizarea",
+  "pendingImports.conflict.preserveAll": "Păstrează toate fișierele",
+  "pendingImports.conflict.mediaOnly": "Păstrează doar fișierele media",
+  "pendingImports.conflict.preview": "Reîmprospătează previzualizarea",
   "pendingImports.conflict.sampled":
     "Acesta este un eșantion. Numărătorile includ întreaga selecție.",
   "pendingImports.conflict.titleColumn": "Titlu",
@@ -82,11 +82,11 @@ const ro: LocaleDictionary = {
   "pendingImports.conflict.filesBytes": "{{count}} de fișiere · {{bytes}}",
   "pendingImports.conflict.filesBytes.one": "{{count}} fișier · {{bytes}}",
   "pendingImports.conflict.filesBytes.few": "{{count}} fișiere · {{bytes}}",
-  "pendingImports.conflict.apply": "Aplicați rezolvarea",
+  "pendingImports.conflict.apply": "Aplică rezolvarea",
   "pendingImports.conflict.permanentTitle": "Ștergeți fișierele definitiv?",
   "pendingImports.conflict.permanentDescription":
     "Nu este configurat niciun coș de reciclare. Fișierele previzualizate ({{count}}, {{bytes}}) vor fi șterse definitiv. Acțiunea nu poate fi anulată.",
-  "pendingImports.conflict.permanentConfirm": "Ștergeți definitiv",
+  "pendingImports.conflict.permanentConfirm": "Șterge definitiv",
   "pendingImports.conflict.previewFailed":
     "Aceste conflicte nu au putut fi previzualizate. Încercați din nou.",
   "pendingImports.conflict.applyFailed":
@@ -97,13 +97,13 @@ const ro: LocaleDictionary = {
     "Rezolvare încheiată: {{settled}} din {{total}} rezolvate; eșuate {{failed}}.",
   "pendingImports.conflict.progressUnavailable":
     "Progresul nu este disponibil temporar. Sarcina din fundal poate continua; verificați Activitate.",
-  "pendingImports.conflict.operation": "Vedeți operațiunea {{id}}",
+  "pendingImports.conflict.operation": "Vezi operațiunea {{id}}",
   "pendingImports.conflict.selectPage":
-    "Selectați conflictele de pe această pagină",
+    "Selectează conflictele de pe această pagină",
   "pendingImports.conflict.selected": "Selectate: {{count}}",
   "pendingImports.conflict.selectedConflicts":
     "Conflicte de foldere: {{count}}",
-  "pendingImports.conflict.resolveSelected": "Rezolvați selecția",
+  "pendingImports.conflict.resolveSelected": "Rezolvă selecția",
   "move.operationType.FOLDER_CONSOLIDATION": "Consolidarea folderelor",
   "move.operationType.FOLDER_KEEP_ONE": "Păstrarea unui singur folder",
   "settings.copyVerificationTitle": "Verificarea copierii",
@@ -116,7 +116,7 @@ const ro: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_IO_FAILED":
     "Media nu a putut fi citită. Verificați accesul la sursă și reîncercați.",
   "error.reason.MEDIA_PROBE_MALFORMED":
-    "Structura media este deformată. Revizuiți fișierul sursă înainte de import.",
+    "Structura media nu este validă. Revizuiți fișierul sursă înainte de import.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Media este criptată și nu a putut fi verificată.",
   "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
@@ -156,18 +156,18 @@ const ro: LocaleDictionary = {
     "Acest element este un fișier marcat ca defect pentru titlul său. Confirmați pentru a-l restaura și a-i elimina marcajul.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer nu se poate conecta la gateway-ul de metadate, deoarece ceasul sistemului este decalat cu mai mult de 5 minute. Sincronizați ceasul sistemului și reporniți Scryer.",
-  "initialAuth.title": "Configurați accesul la Scryer",
+  "initialAuth.title": "Configurează accesul la Scryer",
   "initialAuth.description":
     "Înainte de a continua, alegeți dacă această instanță necesită autentificare.",
   "initialAuth.choose": "Cum ar trebui să acceseze oamenii Scryer?",
-  "initialAuth.passwordMode": "Solicitați o parolă de administrator",
-  "initialAuth.noAuthMode": "Continuați fără autentificare",
+  "initialAuth.passwordMode": "Solicită o parolă de administrator",
+  "initialAuth.noAuthMode": "Continuă fără autentificare",
   "initialAuth.environment":
     "Mediul de pornire restricționează modul de autentificare disponibil.",
   "initialAuth.admin":
     "Setați parola pentru admin. Folosiți cel puțin {{minLength}} caractere.",
   "initialAuth.password": "Parolă nouă",
-  "initialAuth.confirm": "Confirmați parola",
+  "initialAuth.confirm": "Confirmă parola",
   "initialAuth.mismatch": "Parolele nu se potrivesc.",
   "initialAuth.acknowledge":
     "Înțeleg că oricine are voie să acceseze această instanță neautentificată poate acționa ca administrator. Restricțiile de rețea existente se aplică în continuare.",
@@ -182,25 +182,24 @@ const ro: LocaleDictionary = {
   "initialAuth.networkEnvironment":
     "Această instalare fixează adresa lui Scryer cu SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Fără autentificare, oricine din rețeaua dvs. care poate accesa Scryer primește acces complet de administrator, iar accesul neautentificat de pe alte computere este depreciat. Dacă alte computere trebuie să folosească Scryer, alegeți „Solicitați o parolă de administrator”.",
-  "initialAuth.restartTitle": "Reporniți Scryer",
+    "Fără autentificare, oricine din rețeaua dvs. care poate accesa Scryer primește acces complet de administrator, iar accesul neautentificat de pe alte computere este depreciat. Dacă alte computere trebuie să folosească Scryer, alegeți „Solicită o parolă de administrator”.",
+  "initialAuth.restartTitle": "Repornește Scryer",
   "initialAuth.restartBody":
     "Configurarea este salvată. Alte computere pot accesa Scryer după repornire.",
-  "initialAuth.restartNow": "Reporniți acum",
-  "initialAuth.restartLater": "Reporniți mai târziu",
+  "initialAuth.restartNow": "Repornește acum",
+  "initialAuth.restartLater": "Repornește mai târziu",
   "initialAuth.restarting": "Se repornește Scryer…",
   "initialAuth.restartUnreachable":
     "Scryer nu a răspuns timp de 45 de secunde. Verificați ieșirea serverului, apoi reîncărcați această pagină.",
   "initialAuth.code": "Cod de configurare",
   "initialAuth.codeHelp":
     "Găsiți codul de unică folosință în consola serverului sau în ieșirea containerului/serviciului. Pe desktop, deschideți logs/console.log din folderul de date al lui Scryer. Repornirea lui Scryer înlocuiește codul.",
-  "initialAuth.continue": "Salvați parola și continuați",
-  "initialAuth.continueWithout":
-    "Confirmați lipsa autentificării și continuați",
+  "initialAuth.continue": "Salvează parola și continuă",
+  "initialAuth.continueWithout": "Confirmă lipsa autentificării și continuă",
   "initialAuth.saving": "Se salvează…",
   "initialAuth.loadFailed":
     "Starea configurării autentificării nu a putut fi încărcată. Reîncercați pentru a continua.",
-  "initialAuth.retry": "Reîncercați",
+  "initialAuth.retry": "Reîncearcă",
   "initialAuth.saveFailed":
     "Configurarea autentificării nu a putut fi salvată.",
   "initialAuth.required":
@@ -219,10 +218,10 @@ const ro: LocaleDictionary = {
     "Confirmați că doriți să continuați fără autentificare.",
   "initialAuth.sessionExpired":
     "Această sesiune temporară a expirat. Conectați-vă din nou pentru a continua.",
-  "initialAuth.replacementTitle": "Alegeți o parolă nouă",
+  "initialAuth.replacementTitle": "Alege o parolă nouă",
   "initialAuth.replacementDescription":
     "Conectarea a folosit o parolă temporară de administrator. Înlocuiți-o cu o parolă diferită pe care doar dvs. o cunoașteți.",
-  "initialAuth.showPasswords": "Afișați parolele",
+  "initialAuth.showPasswords": "Afișează parolele",
   "initialAuth.signOut": "Deconectare",
   "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
     "Contul extern nu a putut fi legat.",
@@ -388,7 +387,7 @@ const ro: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION":
     "Redirecționării artefactului de descărcare îi lipsea locația.",
   "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED":
-    "Lansarea nu are niciun artefact de descărcare de preluat.",
+    "Lansarea nu are niciun artefact de descărcare.",
   "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED":
     "URL-ul de descărcare a fost rezolvat, dar rezultatul nu a fost un NZB, un URI magnet sau un fișier torrent.",
   "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID":
@@ -1340,7 +1339,7 @@ const ro: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
     "Folderul de dezarhivare al descărcării conține ceva ce Scryer nu a creat pentru ea; este lăsat pe loc. Goliți-l, apoi reîncercați importul.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
-    "O dezarhivare anterioară a arhivelor descărcării a eșuat; următoarea încercare nu este încă programată.",
+    "O dezarhivare anterioară a arhivelor descărcării a eșuat; următoarea încercare nu a venit încă.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
     "Dezarhivarea arhivelor descărcării a eșuat; importul va încerca din nou mai târziu.",
   "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
@@ -1860,7 +1859,7 @@ const ro: LocaleDictionary = {
   "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
     "Tipul furnizorului nu poate fi gol.",
   "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
-    "Indexatorii Prowlarr nu pot folosi rezolvatoare de provocări; Prowlarr se ocupă de provocări.",
+    "Indexatorii Prowlarr nu pot folosi servicii de rezolvare a provocărilor; Prowlarr se ocupă de provocări.",
   "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE":
     "Părinților de administrare Prowlarr nu li se poate atribui un profil de partajare.",
   "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT":
@@ -2614,7 +2613,7 @@ const ro: LocaleDictionary = {
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
     "Prelungirea rezervării trebuie să fie în viitor.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
-    "Prelungirea rezervării trebuie să lungească o rezervare finită activă.",
+    "Prelungirea rezervării trebuie să lungească o perioadă de păstrare finită și activă.",
   "error.reason.MEDIA_COLLECTION_NOT_FOUND": "Colecția nu a putut fi găsită.",
   "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
     "Trebuie furnizat cel puțin un câmp al colecției.",
@@ -2767,7 +2766,7 @@ const ro: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
     "Profilul de calitate aprobat este obligatoriu.",
   "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
-    "Prelungirea rezervării trebuie să extindă o rezervare finită în viitor.",
+    "Prelungirea rezervării trebuie să extindă în viitor o perioadă de păstrare finită.",
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Nu dețineți această cerere media.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
@@ -3070,7 +3069,7 @@ const ro: LocaleDictionary = {
     "Tokenul de reîmprospătare este revocat.",
   "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
     "Sesiunea tokenului de reîmprospătare nu mai este validă.",
-  "error.reason.OAUTH_TOKEN_MALFORMED": "Tokenul OAuth este malformat.",
+  "error.reason.OAUTH_TOKEN_MALFORMED": "Tokenul OAuth nu are un format valid.",
   "error.reason.OAUTH_USER_NO_LONGER_EXISTS":
     "Utilizatorul OAuth nu mai există.",
   "error.reason.PLUGIN_ALREADY_INSTALLED": "Acest plugin este deja instalat.",
@@ -3573,7 +3572,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
     "Revendicare necunoscută de capacitate a actorului.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
-    "Admin este dezactivat prin SCRYER_DISABLE_DEFAULT_ADMIN; eliminați acea setare și reporniți înainte de a folosi administratorul implicit.",
+    "Contul Admin este dezactivat prin SCRYER_DISABLE_DEFAULT_ADMIN; eliminați acea setare și reporniți înainte de a folosi administratorul implicit.",
   "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
     "Parola de administrator este obligatorie.",
   "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
@@ -3655,7 +3654,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER":
     "Starea de autentificare a utilizatorului curent nu poate fi schimbată.",
   "error.reason.SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
-    "Admin nu poate fi creat cât timp SCRYER_DISABLE_DEFAULT_ADMIN este true.",
+    "Contul Admin nu poate fi creat cât timp SCRYER_DISABLE_DEFAULT_ADMIN este true.",
   "error.reason.SECURITY_CANNOT_DELETE_CURRENT_USER":
     "Utilizatorul curent nu poate fi șters.",
   "error.reason.SECURITY_CANNOT_DELETE_DEFAULT_ADMIN":
@@ -3665,11 +3664,11 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR":
     "Ultimul administrator complet nu poate fi retrogradat.",
   "error.reason.SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR":
-    "Admin nu poate fi dezactivat fără un alt administrator utilizabil.",
+    "Contul Admin nu poate fi dezactivat fără un alt administrator utilizabil.",
   "error.reason.SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR":
     "Ultimul administrator complet utilizabil nu poate fi dezactivat.",
   "error.reason.SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
-    "Admin nu poate fi creat sau selectat cât timp SCRYER_DISABLE_DEFAULT_ADMIN este true.",
+    "Contul Admin nu poate fi creat sau selectat cât timp SCRYER_DISABLE_DEFAULT_ADMIN este true.",
   "error.reason.SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS":
     "Nu vă puteți elimina propriul acces la administrarea utilizatorilor sau a permisiunilor.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
@@ -3790,8 +3789,8 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
     "Utilizatorul verificării autentificării nu este disponibil.",
   "error.reason.SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN":
-    "Token malformat pentru descărcarea backupului.",
-  "error.reason.SECURITY_MALFORMED_TOKEN": "Token malformat.",
+    "Tokenul de descărcare a backupului nu are un format valid.",
+  "error.reason.SECURITY_MALFORMED_TOKEN": "Tokenul nu are un format valid.",
   "error.reason.SECURITY_MANUAL_BACKUP_ALREADY_RUNNING":
     "Un backup manual rulează deja.",
   "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
@@ -4218,7 +4217,7 @@ const ro: LocaleDictionary = {
     "Trimiterea descărcării nu a putut fi găsită.",
   "error.reason.WORKFLOW_IMPORT_NOT_FOUND": "Importul nu a putut fi găsit.",
   "error.reason.WORKFLOW_IMPORT_RELEASE_STALE":
-    "Importul s-a schimbat în timp ce i se cerea eliberarea; reîmprospătați coada.",
+    "Importul s-a schimbat în timp ce i se cerea eliberarea surselor; reîmprospătați coada.",
   "error.reason.WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND":
     "Descărcarea pentru reîncercarea importului nu a putut fi găsită.",
   "error.reason.WORKFLOW_IMPORT_RUNNING":
@@ -4598,7 +4597,7 @@ const ro: LocaleDictionary = {
   "httpRelease.refusal.removed":
     "Această lansare a fost eliminată de furnizorul ei.",
   "httpRelease.refusal.unsupportedTransport":
-    "Această lansare nu este oferită într-o formă pe care descărcătorul HTTP o poate prelua.",
+    "Această lansare nu este oferită într-o formă pe care descărcătorul HTTP o poate obține.",
   "httpRelease.refusal.separateTracks":
     "Această lansare este oferită doar ca piste audio și video separate, care nu pot fi combinate.",
   "httpRelease.refusal.noMediaResource":
@@ -4628,7 +4627,7 @@ const ro: LocaleDictionary = {
   "palette.ember": "Jar",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirus",
-  "palette.choose": "Alegeți paleta de culori",
+  "palette.choose": "Alege paleta de culori",
   "palette.saveFailed":
     "Aspectul nu a putut fi salvat. Selecția anterioară a fost restaurată.",
   "titleDelete.refusal.selection": "Selectați titluri fără duplicate.",
@@ -4661,7 +4660,7 @@ const ro: LocaleDictionary = {
     "Câte lansări se descarcă în același timp (de la 1 la 8).",
   "settings.downloadClientHttpMaxConnectionsPerHost": "Conexiuni per gazdă",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
-    "Câte descărcări pot prelua simultan de pe același server (de la 1 la 8).",
+    "Câte descărcări pot obține date simultan de la același server (de la 1 la 8).",
   "settings.downloadClientHttpBandwidthLimit":
     "Limită de lățime de bandă (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
@@ -4760,7 +4759,7 @@ const ro: LocaleDictionary = {
     "Această modificare face ca cheile de acces înregistrate să nu mai funcționeze. Confirmați pentru a salva.",
   "settings.publicUrlPasskeyRestart":
     "Cheile de acces preiau o modificare a URL-ului public după repornirea Scryer.",
-  "settings.publicUrlClear": "Ștergeți URL-ul public",
+  "settings.publicUrlClear": "Șterge URL-ul public",
   "settings.publicUrlSaved": "URL-ul public a fost salvat.",
   "settings.publicUrlLoadError": "URL-ul public nu a putut fi încărcat.",
   "settings.publicUrlSaveError": "URL-ul public nu a putut fi salvat.",
@@ -4785,14 +4784,14 @@ const ro: LocaleDictionary = {
     "Aceste comenzi sunt dezactivate deoarece SCRYER_BIND din configurația de lansare a Scryer suprascrie această setare. Rulările de dezvoltare pornite cu cargo xtask serve o setează automat. Schimbați adresa în configurația de lansare și reporniți Scryer sau eliminați suprascrierea pentru a o administra aici.",
   "settings.networkPinnedContainer":
     "Accesul din rețea este stabilit de porturile pe care le publică containerul dvs., așa că nu poate fi schimbat aici.",
-  "settings.networkClear": "Folosiți valoarea implicită",
+  "settings.networkClear": "Folosește valoarea implicită",
   "settings.networkSaved": "Accesul din rețea a fost salvat.",
   "settings.networkLoadError": "Accesul din rețea nu a putut fi încărcat.",
   "settings.networkSaveError": "Accesul din rețea nu a putut fi salvat.",
   "settings.networkPendingSource": "După repornire",
   "settings.networkRestartPending":
     "Scryer va asculta pe {{address}} după repornire.",
-  "settings.networkRestartNow": "Reporniți acum",
+  "settings.networkRestartNow": "Repornește acum",
   "settings.networkRestarting": "Se repornește Scryer…",
   "settings.networkRestartUnreachable":
     "Scryer nu a răspuns de 45 de secunde. Dacă ați schimbat cine îl poate accesa, deschideți-l la noua adresă ({{address}}) sau verificați ieșirea serverului.",
@@ -4826,7 +4825,7 @@ const ro: LocaleDictionary = {
     "Scryer nu a putut număra cheile de acces înregistrate; presupuneți că unii utilizatori vor fi blocați.",
   "settings.publicUrlPasskeyWarningRecovery":
     "Pentru a restabili accesul, un administrator care se mai poate autentifica poate deschide {{users}} și folosi {{reset}} pentru fiecare utilizator blocat; sau readuceți URL-ul public la valoarea anterioară și reporniți Scryer; sau porniți Scryer cu SCRYER_RECOVERY_ADMIN_PASSWORD pentru a vă autentifica drept administrator de recuperare.",
-  "settings.publicUrlPasskeyWarningConfirm": "Salvați oricum",
+  "settings.publicUrlPasskeyWarningConfirm": "Salvează oricum",
   "settings.pluginSettings": "Setări plugin",
   "settings.pluginSettingsLoadFailed":
     "Setările pluginului nu au putut fi încărcate.",
@@ -4836,8 +4835,8 @@ const ro: LocaleDictionary = {
     "O parolă pe linie. Încercate doar când o arhivă necesită o parolă.",
   "settings.pluginSecretSaved":
     "O valoare este salvată. Introduceți una nouă sau ștergeți-o.",
-  "settings.showEnteredPasswords": "Afișați parolele introduse",
-  "settings.hideEnteredPasswords": "Ascundeți parolele introduse",
+  "settings.showEnteredPasswords": "Afișează parolele introduse",
+  "settings.hideEnteredPasswords": "Ascunde parolele introduse",
   "settings.pluginSettingsSaveFailed":
     "Setările pluginului nu au putut fi salvate.",
   "settings.regoValidationUnavailable":
@@ -4888,7 +4887,7 @@ const ro: LocaleDictionary = {
   "settings.trustedProxiesTitle":
     "Proxy-uri de încredere pentru limitarea ratei",
   "settings.trustedProxiesHelp":
-    "Se are încredere în X-Forwarded-For doar de la aceste adrese de proxy când se identifică clienții pentru limitarea ratei. Acest lucru nu schimbă regulile de autentificare, accesul local sau excepțiile de la limitarea ratei. Modificările se aplică imediat.",
+    "X-Forwarded-For este luat în considerare doar de la aceste adrese de proxy când se identifică clienții pentru limitarea ratei. Acest lucru nu schimbă regulile de autentificare, accesul local sau excepțiile de la limitarea ratei. Modificările se aplică imediat.",
   "settings.trustedProxiesAddresses":
     "Adrese IPv4, IPv6 sau CIDR (una pe linie sau separate prin virgulă)",
   "settings.trustedProxiesEmptyHelp":
@@ -4896,7 +4895,7 @@ const ro: LocaleDictionary = {
   "settings.trustedProxiesSavedSource": "Sursă: setări salvate",
   "settings.trustedProxiesEnvironmentSource":
     "Sursă: mediu (implicit niciun proxy de încredere)",
-  "settings.trustedProxiesReset": "Folosiți mediul/valoarea implicită",
+  "settings.trustedProxiesReset": "Folosește mediul/valoarea implicită",
   "settings.trustedProxiesSaved":
     "Politica proxy-urilor de încredere a fost aplicată.",
   "settings.trustedProxiesLoadError":
@@ -4906,8 +4905,8 @@ const ro: LocaleDictionary = {
   "mediaInfo.discIntactImport":
     "Imaginea discului este importată ca un singur fișier. Pentru episoade, mapați explicit fiecare titlu al discului.",
   "mediaInfo.discReviewRequired": "Analiza discului necesită verificare",
-  "mediaInfo.discImportMovie": "Importați filmul",
-  "mediaInfo.discSkip": "Omiteți (neatribuit)",
+  "mediaInfo.discImportMovie": "Importă filmul",
+  "mediaInfo.discSkip": "Omite (neatribuit)",
   "mediaInfo.discAutomaticChoice": "Automat: cel mai lung titlu",
   "mediaInfo.discNoTitles":
     "Nu au fost găsite titluri de disc acceptate. Sursa va rămâne pe loc.",
@@ -4924,34 +4923,34 @@ const ro: LocaleDictionary = {
     "Caută automat și pune în coadă cea mai recentă lansare potrivită pentru acest element.",
   "help.interactiveSearchTooltip":
     "Caută acum acest element și deschide selectorul de lansări pentru a alege ce se pune în coadă.",
-  "series.searchSeason": "Căutați pachetul de sezon",
+  "series.searchSeason": "Caută pachetul de sezon",
   "help.seasonSearchTooltip":
     "Caută în indexatori o lansare de tip pachet de sezon pentru acest sezon.",
-  "series.interactiveSearchSeason": "Căutați sezonul",
+  "series.interactiveSearchSeason": "Caută sezonul",
   "help.seasonInteractiveSearchTooltip":
-    "Caută acum întregul sezon și alegeți ce lansare se pune în coadă.",
-  "label.refresh": "Reîmprospătați",
-  "label.loadMore": "Încărcați mai multe",
+    "Caută acum întregul sezon pentru a alege ce lansare se pune în coadă.",
+  "label.refresh": "Reîmprospătează",
+  "label.loadMore": "Încarcă mai multe",
   "label.refreshing": "Se reîmprospătează…",
-  "label.retry": "Reîncercați",
-  "label.save": "Salvați",
+  "label.retry": "Reîncearcă",
+  "label.save": "Salvează",
   "label.saving": "Se salvează…",
   "label.loading": "Se încarcă…",
-  "label.moveUp": "Mutați în sus",
-  "label.moveDown": "Mutați în jos",
-  "label.update": "Actualizați",
+  "label.moveUp": "Mută în sus",
+  "label.moveDown": "Mută în jos",
+  "label.update": "Actualizează",
   "label.name": "Nume",
-  "label.load": "Încărcați",
-  "label.edit": "Editați",
-  "label.delete": "Ștergeți",
+  "label.load": "Încarcă",
+  "label.edit": "Editează",
+  "label.delete": "Șterge",
   "label.account": "Cont",
   "label.actions": "Acțiuni",
   "label.advanced": "Avansat",
   "label.custom": "Personalizat",
-  "label.create": "Creați",
-  "label.cancel": "Anulați",
-  "folderBrowser.selectPath": "Selectați calea",
-  "folderBrowser.go": "Mergeți",
+  "label.create": "Creează",
+  "label.cancel": "Anulează",
+  "folderBrowser.selectPath": "Selectează calea",
+  "folderBrowser.go": "Mergi",
   "folderBrowser.descriptionFileOrFolder":
     "Răsfoiți căile de pe gazda Scryer și selectați un fișier sau un folder.",
   "folderBrowser.descriptionFile":
@@ -4962,16 +4961,16 @@ const ro: LocaleDictionary = {
   "folderBrowser.emptyFilesAndFolders": "Niciun fișier sau subdirector",
   "folderBrowser.emptyFolders": "Niciun subdirector",
   "folderBrowser.error": "Calea nu poate fi răsfoită.",
-  "folderBrowser.browseRoot": "Răsfoiți /",
-  "folderBrowser.selectFolder": "Selectați folderul",
+  "folderBrowser.browseRoot": "Răsfoiește /",
+  "folderBrowser.selectFolder": "Selectează folderul",
   "folderBrowser.newFolder": "Folder nou",
   "folderBrowser.newFolderName": "Nume folder",
-  "folderBrowser.create": "Creați",
+  "folderBrowser.create": "Creează",
   "folderBrowser.newFolderFailed": "Folderul nu a putut fi creat.",
-  "label.discard": "Renunțați la modificări",
-  "label.clear": "Ștergeți",
-  "label.add": "Adăugați",
-  "label.remove": "Eliminați",
+  "label.discard": "Renunță la modificări",
+  "label.clear": "Șterge",
+  "label.add": "Adaugă",
+  "label.remove": "Elimină",
   "label.yes": "Da",
   "label.no": "Nu",
   "label.filter": "Filtru",
@@ -4980,19 +4979,19 @@ const ro: LocaleDictionary = {
   "label.filters": "Filtre",
   "label.enabled": "Activat",
   "label.disabled": "Dezactivat",
-  "label.createEnabled": "Creați activat",
-  "label.createDisabled": "Creați dezactivat",
+  "label.createEnabled": "Creează și activează",
+  "label.createDisabled": "Creează fără activare",
   "unit.seconds": "secunde",
-  "label.enable": "Activați",
-  "label.disable": "Dezactivați",
+  "label.enable": "Activează",
+  "label.disable": "Dezactivează",
   "label.version": "Versiune",
   "label.type": "Tip",
   "label.title": "Titlu",
   "label.status": "Stare",
   "label.duration": "Durată",
   "label.output": "Ieșire",
-  "label.testConnection": "Testați conexiunea",
-  "external.openOn": "Deschideți pe {{site}}",
+  "label.testConnection": "Testează conexiunea",
+  "external.openOn": "Deschide pe {{site}}",
   "label.unknown": "Necunoscut",
   "label.multiEpisodePack": "Pachet cu mai multe episoade",
   "label.multiEpisodePackHint":
@@ -5026,7 +5025,7 @@ const ro: LocaleDictionary = {
   "nav.securityAccess": "Securitate și acces",
   "nav.mobileTitle": "Navigare Scryer",
   "nav.mobileDescription": "Navigarea principală Scryer",
-  "nav.mobileTrigger": "Deschideți navigarea",
+  "nav.mobileTrigger": "Deschide navigarea",
   "nav.group.overview": "Prezentare generală",
   "nav.group.catalogs": "Cataloage",
   "nav.group.discover": "Descoperire",
@@ -5053,8 +5052,8 @@ const ro: LocaleDictionary = {
   "dashboard.pluginUpdateCount.few": "{{count}} actualizări de pluginuri",
   "dashboard.pluginUpdateCountOne": "1 actualizare de plugin",
   "dashboard.pluginBreaking": "Incompatibilă",
-  "dashboard.pluginUpdateAll": "Actualizați tot",
-  "dashboard.pluginManage": "Administrați",
+  "dashboard.pluginUpdateAll": "Actualizează tot",
+  "dashboard.pluginManage": "Administrează",
   "dashboard.statLibrary": "Bibliotecă",
   "dashboard.statWindow": "24h",
   "dashboard.metricMovies": "filme",
@@ -5070,8 +5069,8 @@ const ro: LocaleDictionary = {
   "dashboard.storage": "Stocare",
   "dashboard.activeQueue": "Coadă activă",
   "dashboard.viewAll": "Toate",
-  "dashboard.approveRequest": "Aprobați {{name}}",
-  "dashboard.dismissRequest": "Respingeți {{name}}",
+  "dashboard.approveRequest": "Aprobă {{name}}",
+  "dashboard.dismissRequest": "Respinge {{name}}",
   "dashboard.upgradeBadge": "Îmbunătățire",
   "dashboard.newImportBadge": "Import nou",
   "dashboard.emptyRequests": "Nu există cereri în așteptare.",
@@ -5156,13 +5155,13 @@ const ro: LocaleDictionary = {
     "Alegeți ce acțiuni urmărește acest panou și cum se numește.",
   "dashboard.lifecycleUpcomingName": "Nume panou",
   "dashboard.lifecycleUpcomingAllActions": "Toate acțiunile",
-  "dashboard.layout.edit": "Editați tabloul de bord",
+  "dashboard.layout.edit": "Editează tabloul de bord",
   "dashboard.layout.editing": "Se editează tabloul de bord",
   "dashboard.layout.editHint":
     "Trageți panourile pentru a le muta și trageți de o margine sau de un colț pentru a le redimensiona.",
   "dashboard.layout.editHintStacked": "Trageți panourile pentru a le reordona.",
   "dashboard.layout.panels": "Panouri",
-  "dashboard.layout.reset": "Resetați la implicit",
+  "dashboard.layout.reset": "Resetează la implicit",
   "dashboard.layout.resetConfirmTitle": "Resetați tabloul de bord?",
   "dashboard.layout.resetConfirmDescription":
     "Fiecare dimensiune de ecran revine la aspectul implicit. Aranjamentul salvat este eliminat.",
@@ -5173,14 +5172,14 @@ const ro: LocaleDictionary = {
   "dashboard.layout.trayDescription":
     "Trageți un panou pe tabloul de bord sau adăugați-l la final.",
   "dashboard.layout.placed": "Pe tabloul de bord",
-  "dashboard.layout.addPanel": "Adăugați {{name}}",
-  "dashboard.layout.dragPanel": "Trageți {{name}} pe tabloul de bord",
-  "dashboard.layout.movePanel": "Mutați {{name}}",
-  "dashboard.layout.removePanel": "Eliminați {{name}}",
-  "dashboard.layout.configurePanel": "Configurați {{name}}",
-  "dashboard.layout.applyPanelSettings": "Aplicați",
+  "dashboard.layout.addPanel": "Adaugă {{name}}",
+  "dashboard.layout.dragPanel": "Trage {{name}} pe tabloul de bord",
+  "dashboard.layout.movePanel": "Mută {{name}}",
+  "dashboard.layout.removePanel": "Elimină {{name}}",
+  "dashboard.layout.configurePanel": "Configurează {{name}}",
+  "dashboard.layout.applyPanelSettings": "Aplică",
   "dashboard.layout.empty":
-    "Nu există panouri pe tabloul de bord. Deschideți Panouri pentru a adăuga.",
+    "Nu există panouri pe tabloul de bord. Deschideți „Panouri” pentru a adăuga câteva.",
   "dashboard.layout.saved": "Aspectul tabloului de bord a fost salvat.",
   "dashboard.layout.saveFailed":
     "Aspectul tabloului de bord nu a putut fi salvat.",
@@ -5204,24 +5203,24 @@ const ro: LocaleDictionary = {
     "Un panou din acest aspect are setări pe care serverul nu le poate stoca.",
   "discovery.failedToLoad": "Descoperirea nu a putut fi încărcată",
   "discovery.featured": "Recomandate",
-  "discovery.add": "Adăugați",
-  "discovery.request": "Solicitați",
+  "discovery.add": "Adaugă",
+  "discovery.request": "Solicită",
   "discovery.requested": "Solicitat",
-  "discovery.openFilters": "Deschideți filtrele",
-  "discovery.closeFilters": "Închideți filtrele",
+  "discovery.openFilters": "Deschide filtrele",
+  "discovery.closeFilters": "Închide filtrele",
   "discovery.filters": "Filtre",
   "discovery.contentType": "Tip de conținut",
   "discovery.type.movies": "Filme",
   "discovery.type.series": "Seriale",
   "discovery.type.anime": "Anime",
   "discovery.genres": "Genuri",
-  "discovery.selectGenres": "Selectați genuri...",
+  "discovery.selectGenres": "Selectează genuri...",
   "discovery.tags": "Etichete",
-  "discovery.selectTags": "Selectați etichete...",
+  "discovery.selectTags": "Selectează etichete...",
   "discovery.emptyTitle": "Încă nu există elemente de descoperit",
   "discovery.emptyDescription":
     "Fluxurile de descoperire vor apărea aici după ce sincronizarea are date.",
-  "discovery.clearAll": "Ștergeți tot",
+  "discovery.clearAll": "Șterge tot",
   "discovery.releaseYear": "Anul lansării",
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nou pe streaming",
@@ -5241,14 +5240,14 @@ const ro: LocaleDictionary = {
   "discovery.section.recommended": "Recomandate",
   "discovery.notInterested": "Nu mă interesează",
   "discovery.hiddenTitles": "Titluri ascunse",
-  "discovery.showHidden": "Afișați ascunsele",
+  "discovery.showHidden": "Afișează ascunsele",
   "discovery.updatePending": "Actualizare în așteptare",
   "discovery.updatePendingHint":
     "Modificările noi din bibliotecă vor apărea după următoarea sincronizare.",
   "settings.profile": "Profil",
   "settings.general": "General",
   "settings.backups": "Backupuri",
-  "settings.enableFormLogin": "Activați autentificarea",
+  "settings.enableFormLogin": "Activează autentificarea",
   "settings.securityLoginSettings": "Setări de autentificare",
   "settings.securityPasswordMinLength": "Lungimea minimă a parolei",
   "settings.securitySessionDuration": "Autentificare valabilă timp de",
@@ -5256,39 +5255,39 @@ const ro: LocaleDictionary = {
     "Durata sesiunii trebuie să fie un număr întreg de la 1 la 365 de zile.",
   "settings.securityPasswordMinLengthInvalid":
     "Lungimea minimă a parolei trebuie să fie de cel puțin {{min}}.",
-  "settings.openMediaServers": "Deschideți serverele media",
-  "settings.securitySkipLocalIps": "Omiteți pentru IP-uri locale",
+  "settings.openMediaServers": "Deschide serverele media",
+  "settings.securitySkipLocalIps": "Omite pentru IP-uri locale",
   "settings.securitySkipLocalIpsHelp":
     "Când este activat, apelanții din 10.0.0.0/8, 172.16.0.0/12 sau 192.168.0.0/16 pot accesa Scryer fără autentificare.",
-  "settings.securityMcpEnabled": "Permiteți serverul MCP",
+  "settings.securityMcpEnabled": "Permite serverul MCP",
   "settings.securityMcpEnabledHelp":
     "Permite agenților de programare să folosească abilitățile Scryer prin MCP la /mcp cu o cheie API. Când este oprit, fiecare cerere MCP este refuzată; cheile API continuă să funcționeze cu API-ul GraphQL.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED este setat și decide dacă serverul MCP răspunde. Alegerea salvată se aplică după eliminarea variabilei.",
   "settings.securityLocalTrust": "Încrederea în rețeaua locală",
   "settings.securityLocalTrustHelp":
-    "Modul administrator deschis și Omiteți pentru IP-uri locale au încredere într-o cerere pe baza adresei de la care vine. Aceste setări restrâng această încredere.",
+    "„Mod administrator deschis” și „Omite pentru IP-uri locale” acordă încredere unei cereri pe baza adresei de la care vine. Aceste setări restrâng această încredere.",
   "settings.securityLocalTrustProxyWarning":
     "Nesigur în spatele unui proxy invers care nu transmite adresele clienților. Atunci fiecare cerere sosește de la adresa locală a proxy-ului și sare peste autentificare.",
   "settings.securityAuthlessProxyWarning":
     "Fără autentificare, Scryer admite orice apelant de la o adresă locală. În spatele unui proxy invers care nu transmite adresele clienților, fiecare vizitator sosește de la adresa locală a proxy-ului și primește acces complet.",
   "settings.securityRestrictLocalTrustToProxies":
-    "Aveți încredere în adresele transmise doar de la proxy-urile de încredere",
+    "Acceptă adresele transmise doar de la proxy-urile de încredere",
   "settings.securityRestrictLocalTrustToProxiesHelp":
     "Când este pornit, un proxy de încredere din listă contează ca local doar când transmite o adresă de client locală, iar antetele de redirecționare de la orice alt apelant nu sunt de încredere. Apelanții locali care se conectează direct contează în continuare ca locali. Necesită cel puțin un proxy de încredere.",
   "settings.securityLocalTrustAllowedHosts": "Nume de gazdă permise",
   "settings.securityLocalTrustAllowedHostsHelp":
     "Cererile de încredere pe baza adresei trebuie să numească o adresă IP, localhost, gazda URL-ului public sau unul dintre aceste nume de gazdă. Acest lucru blochează DNS rebinding. Un nume pe linie; lăsați gol pentru a opri verificarea.",
   "settings.securityMfaConfigStepUp":
-    "Solicitați verificare MFA suplimentară pentru modificările de configurare",
+    "Solicită verificare MFA suplimentară pentru modificările de configurare",
   "settings.securityMfaConfigStepUpHelp":
     "Când este activat, modificările de configurare ale sistemului și ale tipurilor media necesită o verificare MFA recentă.",
   "settings.securityMfaPasswordLogin":
-    "Solicitați MFA pentru autentificarea cu parolă",
+    "Solicită MFA pentru autentificarea cu parolă",
   "settings.securityMfaPasswordLoginHelp":
     "Când este activat, autentificarea Scryer cu nume de utilizator și parolă necesită un cod unic. Cheile de acces nu se schimbă.",
   "settings.securityTotpJellyfinLogin":
-    "Solicitați MFA pentru autentificarea Jellyfin",
+    "Solicită MFA pentru autentificarea Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
     "Când este activat, autentificarea cu parola Jellyfin transmisă necesită cheia de acces Scryer înregistrată a utilizatorului sau factorul din aplicația de autentificare.",
   "settings.securitySavedPreference": "Preferință salvată",
@@ -5303,11 +5302,11 @@ const ro: LocaleDictionary = {
   "settings.securityConfirmDescription":
     "Introduceți parola înainte ca Scryer să înceapă să ceară autentificare.",
   "settings.securityConfirmPassword": "Parolă",
-  "settings.securityConfirmAction": "Activați",
-  "settings.securitySetAdminPasswordTitle": "Setați parola de administrator",
+  "settings.securityConfirmAction": "Activează",
+  "settings.securitySetAdminPasswordTitle": "Setează parola de administrator",
   "settings.securitySetAdminPasswordDescription":
     "Contul dvs. nu are încă o parolă. Alegeți una acum și Scryer va activa autentificarea cu ea.",
-  "settings.securitySetAdminPasswordAction": "Setați parola și activați",
+  "settings.securitySetAdminPasswordAction": "Setează parola și activează",
   "settings.securitySetAdminPasswordMinLength":
     "Cel puțin {{count}} de caractere.",
   "settings.securitySetAdminPasswordMinLength.one":
@@ -5324,19 +5323,19 @@ const ro: LocaleDictionary = {
     "Dezactivați autentificarea prin formular?",
   "settings.securityDisableConfirmDescription":
     "Scryer va reveni la modul administrator deschis după reîncărcare.",
-  "settings.securityDisableConfirmAction": "Dezactivați",
+  "settings.securityDisableConfirmAction": "Dezactivează",
   "settings.securityCredentialsInvalid": "Parolă nevalidă.",
   "settings.securityCredentialsInsufficient":
     "Acel cont nu poate administra setările.",
-  "settings.mfaStepUpTitle": "Verificați-vă pentru a deschide setările",
+  "settings.mfaStepUpTitle": "Verifică-te pentru a deschide setările",
   "settings.securityAccessControl": "Controlul accesului",
-  "profile.apiKeyMfaTitle": "Verificați-vă pentru a crea o cheie API",
+  "profile.apiKeyMfaTitle": "Verifică-te pentru a crea o cheie API",
   "profile.apiKeyMfaDescription":
     "Introduceți un cod din aplicația de autentificare sau un cod de recuperare pentru a continua crearea cheii API.",
   "profile.apiKeyMfaCode": "Cod de autentificare sau de recuperare",
   "settings.mfaStepUpDescription":
     "Introduceți un cod din aplicația de autentificare înainte de a vedea sau modifica setările de configurare.",
-  "settings.mfaStepUpSubmit": "Continuați",
+  "settings.mfaStepUpSubmit": "Continuă",
   "settings.mfaStepUpVerifying": "Se verifică...",
   "settings.mfaStepUpVerified": "Accesul la setări a fost verificat.",
   "settings.mfaStepUpFailed":
@@ -5347,7 +5346,7 @@ const ro: LocaleDictionary = {
     "Starea verificării pentru setări nu a putut fi încărcată",
   "settings.mfaStepUpPolicyLoadFailedDescription":
     "Reîncercați înainte de a vedea sau modifica setările de configurare.",
-  "settings.mfaStepUpPolicyRetry": "Reîncercați",
+  "settings.mfaStepUpPolicyRetry": "Reîncearcă",
   "settings.securityEnabledSuccess":
     "Autentificarea prin formular a fost activată.",
   "settings.securityDisabledSuccess":
@@ -5361,7 +5360,7 @@ const ro: LocaleDictionary = {
   "settings.externalAuthLoginEnabled": "Autentificare activată",
   "settings.mediaServerLoginRequiresFormLogin":
     "Activați autentificarea prin formular înainte de a activa autentificarea prin serverul media.",
-  "settings.openSecuritySettings": "Deschideți setările de securitate",
+  "settings.openSecuritySettings": "Deschide setările de securitate",
   "settings.externalAuthLinkingEnabled": "Legare activată",
   "settings.externalAccountInvites": "Invitații pentru conturi externe",
   "settings.externalAccountInviteRequired":
@@ -5372,7 +5371,7 @@ const ro: LocaleDictionary = {
     "Invitația pentru cont extern nu a putut fi creată.",
   "settings.mediaServerUser": "Utilizator server media",
   "settings.mediaServerUserSearchPlaceholder":
-    "Căutați utilizatori ai serverului media",
+    "Caută utilizatori ai serverului media",
   "settings.mediaServerUserSearchFailed":
     "Căutarea utilizatorilor serverului media a eșuat.",
   "settings.mediaServerUserPickerEmpty":
@@ -5390,7 +5389,7 @@ const ro: LocaleDictionary = {
   "settings.externalAccountInviteCreatedAt": "Creată",
   "settings.externalAccountInviteLastLogin": "Ultima autentificare",
   "settings.provider": "Furnizor",
-  "settings.createInvite": "Creați invitația",
+  "settings.createInvite": "Creează invitația",
   "settings.users": "Utilizatori",
   "settings.indexers": "Indexatori",
   "settings.indexerSearch": "Căutare în indexatori",
@@ -5404,7 +5403,7 @@ const ro: LocaleDictionary = {
   "indexerClients.rotateConfirmTitle": "Rotiți cheia pentru {{name}}?",
   "indexerClients.revokeConfirmTitle": "Revocați cheia pentru {{name}}?",
   "indexerClients.mfaTitle":
-    "Verificați-vă pentru a modifica clienții de indexator",
+    "Verifică-te pentru a modifica clienții de indexator",
   "indexerClients.mfaDescription":
     "Introduceți un cod din aplicația de autentificare sau un cod de recuperare pentru a continua modificarea clienților de indexator.",
   "indexerClients.secretOnce":
@@ -5417,21 +5416,21 @@ const ro: LocaleDictionary = {
   "indexerClients.outcome.caps": "Răspuns de capabilități pregătit",
   "indexerClients.outcome.search": "Răspuns de căutare pregătit",
   "indexerClients.outcome.partial": "Răspuns parțial de căutare pregătit",
-  "indexerClients.outcome.artifact": "Descărcare preluată",
+  "indexerClients.outcome.artifact": "Descărcare obținută",
   "indexerClients.outcome.refused": "Cerere refuzată",
   "indexerClients.outcome.unavailable": "Cerere temporar indisponibilă",
   "indexerClients.outcome.failed": "Cererea a eșuat",
   "indexerClients.outcome.unknown": "Rezultat indisponibil",
-  "indexerClients.edit": "Editați clientul",
-  "indexerClients.rotate": "Rotiți cheia",
-  "indexerClients.revoke": "Revocați cheia",
-  "indexerClients.create": "Creați clientul",
+  "indexerClients.edit": "Editează clientul",
+  "indexerClients.rotate": "Rotește cheia",
+  "indexerClients.revoke": "Revocă cheia",
+  "indexerClients.create": "Creează clientul",
   "indexerClients.name": "Nume client",
   "indexerClients.protocols": "Protocoale permise",
   "indexerClients.grants": "Indexatori acordați",
   "indexerClients.allCategories":
-    "Permiteți toate categoriile pe acest indexator",
-  "indexerClients.grantAll": "Acordați toți indexatorii",
+    "Permite toate categoriile pe acest indexator",
+  "indexerClients.grantAll": "Acordă toți indexatorii",
   "indexerClients.grantIndexer": "Indexator",
   "indexerClients.granted": "Acordat",
   "indexerClients.grantAllCategories": "Toate categoriile",
@@ -5442,9 +5441,9 @@ const ro: LocaleDictionary = {
   "indexerClients.categories": "Categorii permise",
   "indexerClients.noCategories":
     "Nicio categorie selectată: acest indexator nu va returna niciun rezultat clientului.",
-  "indexerClients.save": "Salvați clientul",
+  "indexerClients.save": "Salvează clientul",
   "indexerClients.keyChangeWarning":
-    "Cheia curentă și linkurile ei de preluare vor înceta imediat să funcționeze. Actualizați instrumentul cu o cheie nouă pentru a restabili accesul.",
+    "Cheia curentă și linkurile ei de descărcare vor înceta imediat să funcționeze. Actualizați instrumentul cu o cheie nouă pentru a restabili accesul.",
   "indexerClients.error.session":
     "Autentificați-vă cu contul dvs. pentru a administra clienții de indexator. Omiterea autentificării pentru IP-uri locale nu acoperă cheile clienților.",
   "indexerClients.error.permissions":
@@ -5468,17 +5467,17 @@ const ro: LocaleDictionary = {
   "settings.proxyPassword": "Parolă",
   "settings.proxyCredentialsStored": "Date de autentificare setate",
   "settings.proxyCredentialUnchanged": "Neschimbat",
-  "settings.proxyClearCredentials": "Ștergeți datele de autentificare stocate",
+  "settings.proxyClearCredentials": "Șterge datele de autentificare stocate",
   "settings.proxyCredentialsHelp":
     "Datele de autentificare sunt stocate criptat și nu mai sunt afișate niciodată. Lăsați ambele câmpuri goale dacă proxy-ul nu are nevoie de ele.",
   "settings.proxyCredentialsStoredHelp":
     "Pentru acest proxy sunt stocate date de autentificare. Lăsați câmpurile goale pentru a le păstra sau introduceți valori noi pentru a le înlocui.",
-  "settings.proxyRemoteDns": "Rezolvați DNS la proxy",
+  "settings.proxyRemoteDns": "Rezolvă DNS la proxy",
   "settings.proxyRemoteDnsHelp":
     "Rezolvarea DNS la proxy este comportamentul socks5h: proxy-ul caută numele de gazdă de destinație în locul acestui calculator.",
   "settings.proxiesHelp":
-    "Proxy-urile transportă traficul indexatorilor și al clienților de descărcare cărora le sunt atribuite. Un rezolvitor răspunde la provocările de browser, un proxy standard este un salt HTTP sau SOCKS, iar un tunel își apelează propriul transport.",
-  "settings.proxyFamilySolver": "Rezolvitor",
+    "Proxy-urile transportă traficul indexatorilor și al clienților de descărcare cărora le sunt atribuite. Un serviciu de rezolvare a provocărilor răspunde la provocările de browser, un proxy standard este un salt HTTP sau SOCKS, iar un tunel își apelează propriul transport.",
+  "settings.proxyFamilySolver": "Rezolvare provocări",
   "settings.proxyFamilyStandard": "Standard",
   "settings.proxyFamilyTunnel": "Tunel",
   "settings.proxyFamilyOther": "Altul",
@@ -5487,21 +5486,21 @@ const ro: LocaleDictionary = {
   "settings.proxyHealthHealthy": "Funcțional",
   "settings.proxyHealthUnhealthy": "Cu probleme",
   "settings.proxyEmpty": "Nu este configurat niciun proxy.",
-  "settings.proxyTest": "Testați",
-  "settings.proxyTestTitle": "Testați {{name}}",
+  "settings.proxyTest": "Testează",
+  "settings.proxyTestTitle": "Testează {{name}}",
   "settings.proxyTestUrl": "URL de test",
   "settings.proxyTestDescription":
-    "Preia acest URL prin proxy-ul salvat și afișează IP-ul public raportat de punctul final.",
+    "Accesează acest URL prin proxy-ul salvat și afișează IP-ul public raportat de punctul final.",
   "settings.proxyTestSolverDescription":
-    "Cere rezolvitorului să preia acest URL și afișează IP-ul lui de ieșire. Aceasta verifică preluarea, dar nu verifică rezolvarea provocărilor sau ruta folosită de restul traficului Scryer.",
+    "Cere serviciului de rezolvare a provocărilor să acceseze acest URL și afișează IP-ul lui de ieșire. Aceasta verifică accesarea, dar nu verifică rezolvarea provocărilor sau ruta folosită de restul traficului Scryer.",
   "settings.proxyTestRunning": "Se testează conexiunea de ieșire…",
   "settings.proxyTestExitIp": "IP de ieșire al proxy-ului",
-  "settings.proxyTestSolverIp": "IP de ieșire al rezolvitorului",
+  "settings.proxyTestSolverIp": "IP de ieșire al serviciului de rezolvare",
   "settings.proxyTestNoIp": "Răspunsul nu conținea un IP recunoscut.",
   "settings.proxyTimeout": "Timp limită",
-  "settings.proxyCreateNew": "Conectați un proxy",
-  "settings.proxyCreate": "Creați proxy-ul",
-  "settings.proxyUpdate": "Actualizați proxy-ul",
+  "settings.proxyCreateNew": "Conectează un proxy",
+  "settings.proxyCreate": "Creează proxy-ul",
+  "settings.proxyUpdate": "Actualizează proxy-ul",
   "settings.proxyDeleteConfirmDescription": "Ștergeți proxy-ul {{name}}?",
   "settings.proxyValidation": "Sunt necesare un nume și un URL de bază.",
   "settings.proxyEndpoint": "Punct final",
@@ -5513,7 +5512,7 @@ const ro: LocaleDictionary = {
   "settings.proxyMissingHelp": "Proxy-ul atribuit nu a fost găsit.",
   "settings.proxyDisabledHelp": "Proxy-ul atribuit este dezactivat.",
   "settings.proxyDisabledSuffix": "(dezactivat)",
-  "settings.proxyClearPassword": "Ștergeți parola stocată",
+  "settings.proxyClearPassword": "Șterge parola stocată",
   "settings.proxyTunnelAuthHelp":
     "SSH necesită un nume de utilizator și o cheie privată Ed25519 sau ML-DSA. Autentificarea cu parolă nu este acceptată.",
   "settings.proxyPrivateKey": "Cheie privată",
@@ -5522,7 +5521,7 @@ const ro: LocaleDictionary = {
   "settings.proxyPrivateKeyStored": "Cheie privată setată",
   "settings.proxyPrivateKeyUnchanged":
     "O cheie privată este stocată. Lipiți una nouă pentru a o înlocui.",
-  "settings.proxyClearPrivateKey": "Ștergeți cheia privată stocată",
+  "settings.proxyClearPrivateKey": "Șterge cheia privată stocată",
   "settings.proxyPrivateKeyPassphrase": "Fraza de acces a cheii",
   "settings.proxyPrivateKeyPassphraseHelp":
     "Necesară doar când cheia privată este protejată cu o frază de acces.",
@@ -5530,15 +5529,15 @@ const ro: LocaleDictionary = {
   "settings.proxyHostKeyPinnedAt": "Fixată {{time}}.",
   "settings.proxyHostKeyUnpinned":
     "Încă nefixată. Prima conexiune reușită fixează cheia gazdei serverului.",
-  "settings.proxyHostKeyReset": "Resetați cheia gazdei",
+  "settings.proxyHostKeyReset": "Resetează cheia gazdei",
   "settings.proxyHostKeyResetDescription":
-    "Uită cheia gazdei fixată. Următoarea conexiune acceptă și fixează orice oferă serverul, așa că faceți acest lucru doar când știți că cheia serverului s-a schimbat cu adevărat.",
+    "Cheia gazdei fixată este uitată. Următoarea conexiune acceptă și fixează orice oferă serverul, așa că faceți acest lucru doar când știți că cheia serverului s-a schimbat cu adevărat.",
   "settings.proxyValidationTunnelUsername":
     "Un tunel necesită un nume de utilizator.",
   "settings.proxyValidationTunnelAuth":
     "Un tunel SSH necesită o cheie privată Ed25519 sau ML-DSA.",
   "settings.downloadClientProxyHelp":
-    "Poate fi atribuit orice tip de proxy. Un rezolvitor de provocări nu are efect asupra unui client nativ, ale cărui cereri nu sunt făcute de un oaspete plugin.",
+    "Poate fi atribuit orice tip de proxy. Un serviciu de rezolvare a provocărilor nu are efect asupra unui client nativ, ale cărui cereri nu sunt făcute de un plugin.",
   "status.proxyCreated": "Proxy-ul a fost creat.",
   "status.proxyUpdated": "Proxy-ul a fost actualizat.",
   "status.proxyDeleted": "Proxy-ul {{name}} a fost șters.",
@@ -5561,7 +5560,7 @@ const ro: LocaleDictionary = {
   "settings.proxyPresharedKeyUnchanged":
     "O cheie partajată în prealabil este stocată. Lipiți una nouă pentru a o înlocui.",
   "settings.proxyClearPresharedKey":
-    "Ștergeți cheia partajată în prealabil stocată",
+    "Șterge cheia partajată în prealabil stocată",
   "settings.proxyTunnelAddresses": "Adrese",
   "settings.proxyTunnelAddressesHelp":
     "Linia `Address` din secțiunea `[Interface]`, de exemplu 10.6.0.2/32. Una pe linie sau separate prin virgulă.",
@@ -5579,12 +5578,12 @@ const ro: LocaleDictionary = {
     "Lipiți-o în secțiunea `[Peer]` a serverului ca linia ei `PublicKey`.",
   "settings.proxyTunnelPublicKeyPending":
     "Salvată după stocarea cheii private.",
-  "settings.proxyTunnelPublicKeyCopy": "Copiați",
-  "settings.proxyImportConfig": "Importați o configurație WireGuard",
+  "settings.proxyTunnelPublicKeyCopy": "Copiază",
+  "settings.proxyImportConfig": "Importă o configurație WireGuard",
   "settings.proxyImportConfigHelp":
     "Lipiți întreaga configurație primită de la furnizorul VPN sau alegeți fișierul .conf, iar câmpurile de mai jos sunt completate din ea. Fiecare câmp acceptă și o singură linie lipită separat.",
-  "settings.proxyImportConfigApply": "Completați formularul",
-  "settings.proxyImportConfigFile": "Alegeți un fișier",
+  "settings.proxyImportConfigApply": "Completează formularul",
+  "settings.proxyImportConfigFile": "Alege un fișier",
   "status.proxyImportConfigFilled":
     "Formularul a fost completat din configurația WireGuard.",
   "status.proxyImportConfigUnreadable":
@@ -5624,7 +5623,7 @@ const ro: LocaleDictionary = {
   "facetSettings.scoringPersona": "Persona de evaluare",
   "facetSettings.scoringPersonaOverrideLabel": "Suprascriere persona",
   "facetSettings.scoringPersonaUseDefault":
-    "Folosiți valoarea implicită a profilului",
+    "Folosește valoarea implicită a profilului",
   "facetSettings.scoringBehavior": "Comportament de evaluare",
   "facetSettings.scoringBehaviorHint":
     "Cum sunt evaluate lansările la căutare. Stabilit de persona. Editați profilul de calitate pentru control detaliat.",
@@ -5671,12 +5670,12 @@ const ro: LocaleDictionary = {
   "settings.libraryNameLabel": "Numele bibliotecii",
   "settings.libraryNamePlaceholder": "Copii",
   "settings.libraryNewButton": "Bibliotecă nouă",
-  "settings.librarySaveAndScanButton": "Salvați și scanați",
-  "settings.librarySaveOnlyButton": "Doar salvați",
-  "settings.libraryDeleteButton": "Ștergeți biblioteca",
+  "settings.librarySaveAndScanButton": "Salvează și scanează",
+  "settings.librarySaveOnlyButton": "Salvează doar",
+  "settings.libraryDeleteButton": "Șterge biblioteca",
   "settings.libraryDeleteConfirm":
     "Ștergeți {{name}}? Fișierele media de pe disc nu vor fi eliminate.",
-  "settings.libraryRemoveRootsTitle": "Eliminați folderele rădăcină",
+  "settings.libraryRemoveRootsTitle": "Elimină folderele rădăcină",
   "settings.libraryRemoveRootsConfirm":
     "Eliminarea {{paths}} elimină din catalog și toate titlurile de sub ea. Fișierele media de pe disc nu vor fi eliminate.",
   "settings.libraryRemoveRootsEntry": "{{path}} ({{count}} de titluri)",
@@ -5710,15 +5709,15 @@ const ro: LocaleDictionary = {
   "settings.libraryEffectiveMetadataLanguage": "Efectiv: {{value}}",
   "settings.librarySeasonFoldersLabel": "Foldere de sezon",
   "settings.libraryEffectiveSeasonFolders": "Efectiv: {{value}}",
-  "settings.libraryInheritGlobal": "Moșteniți valoarea implicită globală",
-  "settings.useSeasonFoldersLabel": "Folosiți foldere de sezon",
+  "settings.libraryInheritGlobal": "Moștenește valoarea implicită globală",
+  "settings.useSeasonFoldersLabel": "Folosește foldere de sezon",
   "settings.useSeasonFoldersHelp":
     "Plasează fișierele episoadelor în folderul sezonului lor sau în folderul de episoade speciale.",
   "settings.libraryQualityProfileLabel": "Profil de calitate",
   "settings.libraryRequestQualityProfilesLabel": "Profiluri pentru cereri",
   "settings.libraryRequestQualityProfilesHelp":
     "Lăsați gol pentru ca cererile să folosească profilul de calitate al bibliotecii.",
-  "settings.libraryInheritFacet": "Moșteniți valoarea implicită a catalogului",
+  "settings.libraryInheritFacet": "Moștenește valoarea implicită a catalogului",
   "settings.libraryCustomRouting": "Rutare personalizată a bibliotecii",
   "settings.libraryEffectiveProfile": "Efectiv: {{value}}",
   "settings.libraryScoringPersonaLabel": "Persona de evaluare",
@@ -5728,11 +5727,11 @@ const ro: LocaleDictionary = {
     "Nu este configurat niciun folder rădăcină. Adăugați cel puțin o cale.",
   "settings.rootFoldersHelp":
     "Folderele rădăcină sunt directoarele de nivel superior în care sunt stocate fișierele media. Folderul implicit este folosit pentru titlurile noi.",
-  "settings.rootFolderAdd": "Adăugați un folder rădăcină",
-  "settings.rootFolderEdit": "Editați folderul rădăcină",
+  "settings.rootFolderAdd": "Adaugă un folder rădăcină",
+  "settings.rootFolderEdit": "Editează folderul rădăcină",
   "settings.rootFolderConflict":
     "Acest folder rădăcină este deja folosit de {{libraries}}.",
-  "settings.rootFolderSetDefault": "Setați ca implicit",
+  "settings.rootFolderSetDefault": "Setează ca implicit",
   "settings.rootFolderInvalid": "Nevalid",
   "settings.rootFolderInvalidTooltip":
     "Scryer nu a putut răsfoi acest folder rădăcină de pe gazdă.",
@@ -5742,13 +5741,13 @@ const ro: LocaleDictionary = {
   "settings.unsavedLibraryChangesConfirm":
     "Renunțați la modificările nesalvate ale bibliotecii și părăsiți această pagină?",
   "settings.libraryScanTitle": "Scanarea bibliotecii",
-  "settings.libraryScanButton": "Scanați biblioteca",
+  "settings.libraryScanButton": "Scanează biblioteca",
   "settings.libraryScanRunning": "Se scanează biblioteca…",
   "settings.libraryScanSummary":
     "Importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
   "settings.libraryScanFailed": "Scanarea bibliotecii a eșuat.",
-  "settings.libraryScanCancel": "Anulați",
-  "settings.libraryScanRunInBackground": "Rulați în fundal",
+  "settings.libraryScanCancel": "Anulează",
+  "settings.libraryScanRunInBackground": "Rulează în fundal",
   "settings.libraryScanCancelFailed":
     "Scanarea bibliotecii nu a putut fi anulată.",
   "settings.libraryScanCanceledSummary":
@@ -5777,10 +5776,10 @@ const ro: LocaleDictionary = {
   "settings.libraryScanBadgeReview": "De verificat",
   "settings.libraryScanBadgeFailed": "Eșuat",
   "settings.libraryScanBadgeCanceled": "Anulat",
-  "settings.libraryScanViewTitles": "Vedeți {{count}} de titluri",
-  "settings.libraryScanViewTitles.one": "Vedeți {{count}} titlu",
-  "settings.libraryScanViewTitles.few": "Vedeți {{count}} titluri",
-  "settings.libraryScanReviewUnmatched": "Verificați nepotrivitele ({{count}})",
+  "settings.libraryScanViewTitles": "Vezi {{count}} de titluri",
+  "settings.libraryScanViewTitles.one": "Vezi {{count}} titlu",
+  "settings.libraryScanViewTitles.few": "Vezi {{count}} titluri",
+  "settings.libraryScanReviewUnmatched": "Verifică nepotrivitele ({{count}})",
   "jobs.title": "Sarcini",
   "jobs.schedule": "Program",
   "jobs.never": "Niciodată",
@@ -5804,17 +5803,17 @@ const ro: LocaleDictionary = {
   "jobs.column.nextRun": "Următoarea rulare",
   "jobs.column.lastRun": "Ultima rulare",
   "jobs.column.status": "Stare",
-  "jobs.action.run": "Rulați",
+  "jobs.action.run": "Rulează",
   "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
     "Acest program nu mai este valid, așa că scriptul nu va rula conform lui. Editați scriptul pentru a alege un program nou.",
   "jobs.scheduleReason.unknown":
     "Acest program nu poate fi evaluat, așa că scriptul nu va rula conform lui.",
-  "jobs.action.runNow": "Rulați acum",
+  "jobs.action.runNow": "Rulează acum",
   "jobs.cancelSearchRequested":
     "Anularea a fost solicitată. Pasul de căutare curent se va termina înainte ca pașii rămași să se oprească.",
   "jobs.cancelSearchNotRunning": "Această căutare nu mai rulează.",
   "jobs.cancelSearchFailed": "Căutarea nu a putut fi anulată.",
-  "jobs.action.runArtworkNow": "Rulați acum (în afara programului)",
+  "jobs.action.runArtworkNow": "Rulează acum (în afara programului)",
   "jobs.status.idle": "Inactivă",
   "jobs.status.queued": "În coadă",
   "jobs.status.discovering": "Descoperire",
@@ -5842,18 +5841,18 @@ const ro: LocaleDictionary = {
   "jobs.custom.title": "Sarcinile dvs.",
   "jobs.custom.description":
     "Scripturi pe care le rulați după un program sau la cerere.",
-  "jobs.custom.add": "Adăugați o sarcină",
-  "jobs.custom.addTitle": "Adăugați o sarcină",
-  "jobs.custom.editTitle": "Editați sarcina",
+  "jobs.custom.add": "Adaugă o sarcină",
+  "jobs.custom.addTitle": "Adaugă o sarcină",
+  "jobs.custom.editTitle": "Editează sarcina",
   "jobs.custom.editorDescription":
     "Scrieți un script sau indicați unul de pe disc, apoi alegeți când rulează.",
   "jobs.custom.empty":
     "Încă nu există sarcini. Adăugați un script pentru a-l rula după un program.",
-  "jobs.custom.edit": "Editați sarcina",
-  "jobs.custom.enable": "Activați sarcina",
-  "jobs.custom.disable": "Dezactivați sarcina",
+  "jobs.custom.edit": "Editează sarcina",
+  "jobs.custom.enable": "Activează sarcina",
+  "jobs.custom.disable": "Dezactivează sarcina",
   "jobs.custom.disabled": "Dezactivată",
-  "jobs.custom.delete": "Ștergeți sarcina",
+  "jobs.custom.delete": "Șterge sarcina",
   "jobs.custom.capturedOutput": "Ieșire capturată",
   "jobs.custom.noOutput": "Încă nu există rulări cu ieșire capturată.",
   "jobs.custom.started": "Pornită",
@@ -5863,7 +5862,7 @@ const ro: LocaleDictionary = {
   "deletePreview.error": "Previzualizarea ștergerii nu a putut fi pregătită.",
   "deletePreview.folderUnknown":
     "Scryer nu poate stabili ce folder conține fișierele acestui titlu, așa că nu va șterge nimic de pe disc.",
-  "deletePreview.removeFromCatalogOnly": "Eliminați doar din catalog",
+  "deletePreview.removeFromCatalogOnly": "Elimină doar din catalog",
   "deletePreview.files": "Fișiere",
   "deletePreview.media": "Media",
   "deletePreview.subtitles": "Subtitrări",
@@ -5888,9 +5887,9 @@ const ro: LocaleDictionary = {
   "settings.qualityProfileOverridesLabel":
     "Suprascrieri ale profilului de calitate pe categorii",
   "settings.qualityProfileOverrideHelp":
-    "Folosiți moștenirea pentru a reveni la valoarea implicită globală pentru această categorie de conținut.",
-  "settings.qualityProfileInheritLabel": "Moșteniți global",
-  "settings.qualityProfileInheritNamed": "Moșteniți global ({{name}})",
+    "Alegeți „Moștenește global” pentru a reveni la valoarea implicită globală pentru această categorie de conținut.",
+  "settings.qualityProfileInheritLabel": "Moștenește global",
+  "settings.qualityProfileInheritNamed": "Moștenește global ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Catalogul profilurilor de calitate nu este JSON valid.",
   "settings.qualityProfileUnknown":
@@ -5904,13 +5903,13 @@ const ro: LocaleDictionary = {
   "settings.audioPreferredLanguages": "Limbi preferate",
   "settings.audioPreferredLanguagesHint":
     "În ordinea preferinței. O lansare care are prima limbă se clasează deasupra uneia care o are doar pe a doua și așa mai departe. Un fișier fără niciuna dintre ele rămâne o țintă de îmbunătățire.",
-  "settings.audioPreferredMoveUp": "Mutați {{language}} în sus",
-  "settings.audioPreferredMoveDown": "Mutați {{language}} în jos",
+  "settings.audioPreferredMoveUp": "Mută {{language}} în sus",
+  "settings.audioPreferredMoveDown": "Mută {{language}} în jos",
   "settings.audioOptionalLanguages": "Limbi opționale",
   "settings.audioOptionalLanguagesHint":
     "De dorit. Între lansări de aceeași calitate, câștigă cea care are mai multe dintre aceste limbi.",
   "settings.audioOptionalKeepSearching":
-    "Continuați căutarea pentru limbile opționale",
+    "Continuă căutarea pentru limbile opționale",
   "settings.audioOptionalKeepSearchingHint":
     "Când este pornit, un fișier căruia îi lipsesc limbi opționale rămâne o țintă de îmbunătățire. Când este oprit, astfel de lansări îl înlocuiesc totuși când sunt găsite, dar nu sunt căutate.",
   "settings.downloadClientRoutingSaved":
@@ -5922,7 +5921,7 @@ const ro: LocaleDictionary = {
   "settings.acquisitionSaved": "Setările de obținere au fost salvate.",
   "settings.acquisitionIntro":
     "RSS este calea de obținere în regim stabil: fiecare element dorit este căutat activ o dată per indexator, apoi urmărit prin RSS. Completarea activă este ritmată și finită.",
-  "settings.acquisitionEnabled": "Activați obținerea automată",
+  "settings.acquisitionEnabled": "Activează obținerea automată",
   "settings.acquisitionEnabledHelp":
     "Rulează bucla de obținere în fundal: treceri de căutare pentru convergență și potrivire RSS.",
   "qualityProfile.minUpgradeScoreDelta":
@@ -6008,9 +6007,9 @@ const ro: LocaleDictionary = {
   "settings.delayProfileExisting": "Profiluri de întârziere existente",
   "settings.delayProfileNone":
     "Nu este configurat niciun profil de întârziere. Lansările vor fi preluate imediat.",
-  "settings.delayProfileCreate": "Creați profilul",
-  "settings.delayProfileCreateNew": "Creați un profil de întârziere nou",
-  "settings.delayProfileEdit": "Editați profilul",
+  "settings.delayProfileCreate": "Creează profilul",
+  "settings.delayProfileCreateNew": "Creează un profil de întârziere nou",
+  "settings.delayProfileEdit": "Editează profilul",
   "settings.delayProfileConfirmDiscardTitle":
     "Renunțați la modificările curente ale profilului de întârziere?",
   "settings.delayProfileConfirmDiscardDescription":
@@ -6042,7 +6041,7 @@ const ro: LocaleDictionary = {
   "settings.delayProfileBypassHelp":
     "Dacă o lansare pe protocolul preferat are un scor egal cu sau peste acest prag, este preluată imediat, indiferent de întârziere.",
   "settings.delayProfileBypassHighestQualityLabel":
-    "Ocoliți întârzierea pentru cea mai înaltă calitate",
+    "Ocolește întârzierea pentru cea mai înaltă calitate",
   "settings.delayProfileBypassHighestQualityHelp":
     "Preia imediat lansarea eligibilă de cea mai înaltă calitate când este pe protocolul preferat.",
   "settings.delayProfileFacetsLabel": "Se aplică la",
@@ -6069,9 +6068,9 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileExisting": "Profiluri de partajare existente",
   "settings.seedingProfileNone":
     "Nu este configurat niciun profil de partajare. Torrentele sunt preluate fără obiective de partajare Scryer și urmează limitele proprii ale clientului de descărcare.",
-  "settings.seedingProfileCreate": "Creați profilul",
-  "settings.seedingProfileCreateNew": "Creați un profil de partajare nou",
-  "settings.seedingProfileEdit": "Editați profilul",
+  "settings.seedingProfileCreate": "Creează profilul",
+  "settings.seedingProfileCreateNew": "Creează un profil de partajare nou",
+  "settings.seedingProfileEdit": "Editează profilul",
   "settings.seedingProfileConfirmDiscardTitle":
     "Renunțați la modificările curente ale profilului de partajare?",
   "settings.seedingProfileConfirmDiscardDescription":
@@ -6103,7 +6102,7 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersRoutingHelp":
     "Un profil atribuit doar printr-o intrare de rutare a clienților de descărcare nu își aplică minimul: verificarea rulează înainte de alegerea unui client, așa că se uită la profilul indexatorului, apoi la un profil importat din Prowlarr, apoi la profilul implicit.",
   "settings.seedingProfileMinimumSeedersInheritHelp":
-    "Un câmp gol moștenește setarea Număr minim implicit de seederi, nu o valoare importată din Prowlarr — atribuirea acestui profil unui indexator administrat de Prowlarr înlocuiește acel minim importat.",
+    "Un câmp gol moștenește setarea „Număr minim implicit de seederi”, nu o valoare importată din Prowlarr — atribuirea acestui profil unui indexator administrat de Prowlarr înlocuiește acel minim importat.",
   "settings.seedingProfileMinimumSeedersPlaceholder":
     "Lăsați gol pentru a folosi valoarea implicită a sistemului",
   "settings.seedingProfileMinimumSeedersOffBadge":
@@ -6128,7 +6127,7 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileSeasonPackModeLabel":
     "Obiective pentru pachete de sezon",
   "settings.seedingProfileSeasonPackModeHelp":
-    "Moștenire folosește obiectivele de mai sus și pentru pachetele de sezon. Suprascriere aplică în schimb obiectivele pentru pachete de sezon.",
+    "„Moștenire” folosește obiectivele de mai sus și pentru pachetele de sezon. „Suprascriere” aplică în schimb obiectivele pentru pachete de sezon.",
   "settings.seedingProfileSeasonPackInherit": "Moștenire",
   "settings.seedingProfileSeasonPackOverride": "Suprascriere",
   "settings.seedingProfileSeasonPackRatioLabel":
@@ -6138,26 +6137,26 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Folosit doar în modul de suprascriere. Un raport de 0.00 nu impune nicio obligație de partajare; minimele respectate ale trackerelor îl pot ridica. Un câmp gol lasă acel obiectiv pe seama clientului de descărcare.",
   "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respectați minimele trackerelor",
+    "Respectă minimele trackerelor",
   "settings.seedingProfileHonorTrackerMinimumsHelp":
     "Ridică obiectivele stabilite la raportul și timpul de partajare minime declarate de o lansare, astfel încât trackerele private să nu înregistreze un hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "După import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Dacă Scryer continuă să administreze torrentul după ce fișierele au fost importate.",
   "settings.seedingProfilePostImportTrackingPark":
-    "Continuați administrarea până la atingerea obiectivelor",
+    "Continuă administrarea până la atingerea obiectivelor",
   "settings.seedingProfilePostImportTrackingHandOff":
-    "Predați clientului de descărcare",
+    "Predă clientului de descărcare",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Predat",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
     "După import, Scryer nu mai administrează acest torrent: intrarea rămâne în client, nu este niciodată eliminată automat și iese din coadă. Obiectivele de partajare și acțiunea la atingerea obiectivului nu se mai aplică — preiau limitele proprii ale clientului. Fișierele sunt în continuare importate prin legătură fixă sau copiere cât timp torrentul este partajat.",
   "settings.seedingProfileGoalMetActionLabel": "Când obiectivul este atins",
   "settings.seedingProfileGoalMetActionHelp":
     "Ce se întâmplă cu torrentul după ce obiectivul de partajare este atins.",
-  "settings.seedingProfileGoalMetRemoveEntry": "Eliminați intrarea",
-  "settings.seedingProfileGoalMetStopSeeding": "Opriți partajarea",
-  "settings.seedingProfileGoalMetKeep": "Continuați partajarea",
-  "settings.seedingProfileNeverRemoveLabel": "Nu eliminați niciodată",
+  "settings.seedingProfileGoalMetRemoveEntry": "Elimină intrarea",
+  "settings.seedingProfileGoalMetStopSeeding": "Oprește partajarea",
+  "settings.seedingProfileGoalMetKeep": "Continuă partajarea",
+  "settings.seedingProfileNeverRemoveLabel": "Nu elimina niciodată",
   "settings.seedingProfileNeverRemoveHelp":
     "Blochează orice eliminare automată pentru torrentele preluate cu acest profil, chiar și după atingerea obiectivului. Trebuie să le eliminați dvs.",
   "settings.seedingProfileNeverRemoveBadge": "Nu se elimină niciodată",
@@ -6167,7 +6166,7 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileDefaultHelp":
     "Folosit pentru preluările de torrente când nici indexatorul, nici intrarea de rutare a clientului de descărcare nu numește un profil.",
   "settings.seedingProfileDefaultNone":
-    "Fără implicit — folosiți limitele proprii ale clientului",
+    "Fără implicit — folosește limitele proprii ale clientului",
   "settings.seedingProfileDefaultBadge": "Implicit",
   "settings.seedingProfileMissing": "Profil lipsă „{{id}}”",
   "settings.seedingProfileSaved": "Profilul de partajare a fost salvat.",
@@ -6189,18 +6188,18 @@ const ro: LocaleDictionary = {
     "Administrat de Prowlarr · minimum 1 seeder",
   "settings.seedingProfileProwlarrManagedMinimumOff":
     "Administrat de Prowlarr · verificarea seederilor oprită",
-  "settings.seedingProfileInherit": "Moșteniți implicitul",
+  "settings.seedingProfileInherit": "Moștenește implicitul",
   "settings.seedingProfileInheritProwlarrMinimum":
-    "Moșteniți implicitul · minimum Prowlarr {{count}} de seederi",
+    "Moștenește implicitul · minimum Prowlarr {{count}} de seederi",
   "settings.seedingProfileInheritProwlarrMinimum.one":
-    "Moșteniți implicitul · minimum Prowlarr {{count}} seeder",
+    "Moștenește implicitul · minimum Prowlarr {{count}} seeder",
   "settings.seedingProfileInheritProwlarrMinimum.few":
-    "Moșteniți implicitul · minimum Prowlarr {{count}} seederi",
+    "Moștenește implicitul · minimum Prowlarr {{count}} seederi",
   "settings.seedingProfileInheritProwlarrMinimumOne":
-    "Moșteniți implicitul · minimum Prowlarr 1 seeder",
+    "Moștenește implicitul · minimum Prowlarr 1 seeder",
   "settings.seedingProfileInheritProwlarrMinimumOff":
-    "Moșteniți implicitul · verificarea seederilor Prowlarr oprită",
-  "settings.seedingProfileRoutingInherit": "Moșteniți implicitul global",
+    "Moștenește implicitul · verificarea seederilor Prowlarr oprită",
+  "settings.seedingProfileRoutingInherit": "Moștenește implicitul global",
   "settings.seedingProfileColumn": "Profil de partajare",
   "settings.seedingProfileIndexerLabel": "Profil de partajare pentru {{name}}",
   "settings.seedingProfileRoutingLabel": "Profil de partajare pentru {{name}}",
@@ -6209,18 +6208,18 @@ const ro: LocaleDictionary = {
   "status.indexerSeedingProfileSaved":
     "Profilul de partajare a fost salvat pentru „{{name}}”.",
   "settings.mediaServersSection": "Conexiuni la servere media",
-  "settings.mediaServerCreate": "Salvați serverul media",
-  "settings.mediaServerCreateNew": "Conectați un server media nou",
-  "settings.mediaServerUpdate": "Actualizați serverul media",
+  "settings.mediaServerCreate": "Salvează serverul media",
+  "settings.mediaServerCreateNew": "Conectează un server media nou",
+  "settings.mediaServerUpdate": "Actualizează serverul media",
   "settings.mediaServerConfirmDiscardTitle":
     "Renunțați la modificările curente ale serverului media?",
   "settings.mediaServerConfirmDiscardDescription":
     "Modificările curente ale serverului media se vor pierde.",
   "settings.mediaServerAuthCapabilities": "Permisiuni",
   "settings.mediaServerAutoAddEnabled":
-    "Adăugați automat utilizatorii noi verificați",
+    "Adaugă automat utilizatorii noi verificați",
   "settings.mediaServerRefreshOffer":
-    "Reîmprospătați biblioteca acestui server când Scryer importă, redenumește, șterge sau mută fișiere media",
+    "Reîmprospătează biblioteca acestui server când Scryer importă, redenumește, șterge sau mută fișiere media",
   "settings.mediaServerRefreshOfferHelp":
     "Abonează această conexiune în Notificări la: {{events}}. O puteți modifica sau elimina acolo.",
   "settings.mediaServerRefreshPluginMissing":
@@ -6290,7 +6289,7 @@ const ro: LocaleDictionary = {
   "settings.plexServerSelected": "Server Plex selectat",
   "settings.plexServerMissing": "Server Plex neselectat",
   "settings.discoverPlexServers":
-    "Autentificați-vă cu Plex pentru a găsi servere",
+    "Autentifică-te cu Plex pentru a găsi servere",
   "settings.plexServer": "Server Plex",
   "settings.plexServerDiscoveryEmpty":
     "Plex nu a returnat niciun server accesibil.",
@@ -6298,17 +6297,17 @@ const ro: LocaleDictionary = {
     "Autentificați-vă cu Plex și selectați un server înainte de a activa autentificarea Plex, legarea sau adăugarea automată.",
   "settings.setupViaApiKey": "Configurare prin cheie API",
   "settings.loginAsAdmin": "Autentificare ca administrator",
-  "settings.clearSavedApiKey": "Ștergeți cheia API salvată",
+  "settings.clearSavedApiKey": "Șterge cheia API salvată",
   "settings.adminUsername": "Nume de utilizator administrator",
   "settings.adminPassword": "Parolă administrator",
-  "settings.downloadClientCreate": "Conectați un client de descărcare",
-  "settings.downloadClientCreateNew": "Conectați un client de descărcare",
-  "settings.downloadClientUpdate": "Actualizați clientul de descărcare",
+  "settings.downloadClientCreate": "Conectează un client de descărcare",
+  "settings.downloadClientCreateNew": "Conectează un client de descărcare",
+  "settings.downloadClientUpdate": "Actualizează clientul de descărcare",
   "settings.downloadClientConfirmDiscardTitle":
     "Renunțați la modificările curente ale clientului de descărcare?",
   "settings.downloadClientConfirmDiscardDescription":
     "Modificările curente ale clientului de descărcare se vor pierde.",
-  "settings.downloadClientUseSsl": "Folosiți SSL",
+  "settings.downloadClientUseSsl": "Folosește SSL",
   "settings.downloadClientUrlBase": "Bază URL",
   "settings.downloadClientUrlPreview": "URL de bază calculat",
   "settings.downloadClientCategory": "Categorie",
@@ -6322,10 +6321,10 @@ const ro: LocaleDictionary = {
   "settings.downloadClientPriorityLow": "Mică",
   "settings.downloadClientPriorityVeryLow": "Foarte mică",
   "settings.downloadClientPriority": "Prioritate",
-  "settings.downloadClientRemoveCompleted": "Eliminați finalizatele",
-  "settings.downloadClientRemoveFailed": "Eliminați eșuatele",
+  "settings.downloadClientRemoveCompleted": "Elimină finalizatele",
+  "settings.downloadClientRemoveFailed": "Elimină eșuatele",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "Eliminați eșuatele acoperă descărcările care au eșuat în client. Un torrent al cărui import a fost refuzat de Scryer este întotdeauna curățat ca unul importat: este partajat până la obiectiv, apoi clientul îl elimină.",
+    "„Elimină eșuatele” acoperă descărcările care au eșuat în client. Un torrent al cărui import a fost refuzat de Scryer este întotdeauna curățat ca unul importat: este partajat până la obiectiv, apoi clientul îl elimină.",
   "settings.downloadClientUseSslInfo":
     "Folosiți SSL/TLS la conectarea la acest client de descărcare.",
   "settings.downloadClientFilesystemPathMapping":
@@ -6341,7 +6340,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClientRemotePathMappingsLocalLabel": "Cale locală",
   "settings.downloadClientRemotePathMappingsLocalHelp":
     "Calea pe care Scryer trebuie să o folosească pe acest calculator.",
-  "settings.downloadClientRemotePathMappingsAdd": "Adăugați o mapare",
+  "settings.downloadClientRemotePathMappingsAdd": "Adaugă o mapare",
   "settings.downloadClientRemotePathMappingsEmptyState":
     "Încă nu este configurată nicio mapare de căi. Adăugați una doar dacă Scryer nu poate citi calea raportată de clientul de descărcare.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Exemplu",
@@ -6379,12 +6378,12 @@ const ro: LocaleDictionary = {
   "settings.indexerRoutingCategories": "Categorii",
   "settings.indexerRoutingGloballyEnabled": "Activat global",
   "settings.indexerRoutingEnabled": "Activat",
-  "settings.indexerRoutingCategoriesPlaceholder": "Selectați categorii",
+  "settings.indexerRoutingCategoriesPlaceholder": "Selectează categorii",
   "settings.indexerRoutingNoIndexers": "Nu au fost găsiți indexatori.",
   "settings.indexerRoutingCustomCategories": "Coduri personalizate",
   "settings.indexerRoutingCustomCategoryPlaceholder":
     "Id numeric din capabilitățile indexatorului",
-  "settings.indexerRoutingCustomCategoryAdd": "Adăugați",
+  "settings.indexerRoutingCustomCategoryAdd": "Adaugă",
   "settings.indexerRoutingIndexerCategories": "Și pe acest indexator",
   "settings.indexerCategorySeries": "Seriale",
   "settings.indexerCategoryMovies": "Filme",
@@ -6431,16 +6430,16 @@ const ro: LocaleDictionary = {
   "settings.renameTemplateNoExtensionTitle": "Salvați fără {ext}?",
   "settings.renameTemplateNoExtensionDescription":
     "Acest șablon de redenumire nu are tokenul {ext}. Scryer va adăuga extensia fiecărui fișier la sfârșitul numelui.",
-  "settings.renameTemplateNoExtensionConfirm": "Salvați oricum",
+  "settings.renameTemplateNoExtensionConfirm": "Salvează oricum",
   "settings.renameTemplatePlaceholder": "Substituent",
   "settings.renameTemplateRequired": "Șablonul de redenumire este obligatoriu.",
   "settings.renameCollisionPolicyLabel": "Politică la coliziuni",
-  "settings.renameCollisionPolicySkip": "Omiteți",
+  "settings.renameCollisionPolicySkip": "Omite",
   "settings.renameCollisionPolicyError": "Eroare",
-  "settings.renameCollisionPolicyReplaceIfBetter": "Înlocuiți dacă e mai bun",
+  "settings.renameCollisionPolicyReplaceIfBetter": "Înlocuiește dacă e mai bun",
   "settings.renameMissingMetadataPolicyLabel": "Politică pentru metadate lipsă",
-  "settings.renameMissingMetadataPolicyFallbackTitle": "Reveniți la titlu",
-  "settings.renameMissingMetadataPolicySkip": "Omiteți",
+  "settings.renameMissingMetadataPolicyFallbackTitle": "Revino la titlu",
+  "settings.renameMissingMetadataPolicySkip": "Omite",
   "settings.renameSectionTitle": "Redenumirea fișierelor",
   "settings.renameReferenceTitle": "Referință",
   "settings.renameReferenceTokens": "Tokenuri",
@@ -6525,9 +6524,9 @@ const ro: LocaleDictionary = {
   "settings.renameValidationUnsupportedOptionalFallback":
     "Grupurile opționale nu acceptă ramuri alternative",
   "settings.mediaSettingsSaved": "Setările media au fost salvate.",
-  "rename.previewButton": "Previzualizați redenumirea",
+  "rename.previewButton": "Previzualizează redenumirea",
   "rename.previewing": "Se previzualizează…",
-  "rename.applyButton": "Aplicați redenumirea",
+  "rename.applyButton": "Aplică redenumirea",
   "rename.applying": "Se aplică…",
   "rename.currentPath": "Curent",
   "rename.proposedPath": "Propus",
@@ -6557,11 +6556,11 @@ const ro: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Curățarea operațională a datelor temporare de obținere rulează în continuare, iar aceasta nu controlează istoricul păstrat de SABnzbd, NZBGet sau Weaver.",
   "settings.featuresHeader": "Funcții",
-  "settings.apiExplorerLabel": "Activați exploratorul API",
+  "settings.apiExplorerLabel": "Activează exploratorul API",
   "settings.apiExplorerHelp":
     "Adaugă GraphiQL la elementul de navigare API pentru utilizatorii cu Administrarea setărilor de sistem. Cererile rulează cu permisiunile de bibliotecă ale cheii API sau ale OAuth.",
   "apiExplorer.accessMode": "Acces ca",
-  "apiExplorer.renameTab": "Redenumiți fila",
+  "apiExplorer.renameTab": "Redenumește fila",
   "apiExplorer.tabName": "Numele filei",
   "apiExplorer.apiKey": "Cheie API",
   "apiExplorer.oauth": "Aplicație OAuth",
@@ -6571,7 +6570,7 @@ const ro: LocaleDictionary = {
     "Doar permisiunile dvs. de bibliotecă. Setările aplicației și operațiunile de cont nu sunt disponibile.",
   "apiExplorer.sessionHelp":
     "Folosește sesiunea curentă. Nu sunt necesare date de autentificare sau configurarea unui client.",
-  "settings.experimentalFeaturesLabel": "Activați funcțiile experimentale",
+  "settings.experimentalFeaturesLabel": "Activează funcțiile experimentale",
   "settings.experimentalFeaturesHelp":
     "Funcțiile experimentale se pot schimba oricând, fără notificare. Facem tot posibilul să păstrăm compatibilitatea cu modificările anterioare, dar nu o putem garanta.",
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
@@ -6583,7 +6582,7 @@ const ro: LocaleDictionary = {
   "settings.disabledFacetsLastEnabled":
     "Cel puțin un tip media trebuie să rămână pornit.",
   "settings.srrdbFilenameRecoveryLabel":
-    "Recuperați numele de fișiere obfuscate de pe srrdb.com",
+    "Recuperează numele de fișiere obfuscate de pe srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
     "Când un import automat din SABnzbd sau NZBGet conține fișiere video cu nume obfuscate, Scryer trimite suma de control CRC-32 și dimensiunea fiecărui fișier la srrdb.com, un serviciu terț, pentru a căuta numele original. Nu se trimite nimic altceva despre biblioteca dvs. sau despre fișier. Fișierele de pe disc nu sunt niciodată redenumite.",
   "discovery.personalizedDisabled":
@@ -6637,15 +6636,15 @@ const ro: LocaleDictionary = {
   "discovery.browseBy.lgbtq": "LGBTQ+",
   "discovery.browseBy.samurai": "Samurai",
   "discovery.browseBy.magical-girl": "Fete magice",
-  "discovery.browseBy.genreHeading": "Răsfoiți după gen",
-  "discovery.browseBy.themeHeading": "Răsfoiți după temă",
+  "discovery.browseBy.genreHeading": "Răsfoiește după gen",
+  "discovery.browseBy.themeHeading": "Răsfoiește după temă",
   "discovery.browseBy.titleCount": "{{count}} de titluri",
   "discovery.browseBy.titleCount.one": "{{count}} titlu",
   "discovery.browseBy.titleCount.few": "{{count}} titluri",
-  "discovery.railScroll.right": "{{heading}}: derulați la dreapta",
-  "discovery.railScroll.left": "{{heading}}: derulați la stânga",
-  "discovery.section.seeAll": "Vedeți tot",
-  "discovery.section.seeAllLabel": "Vedeți tot: {{section}}",
+  "discovery.railScroll.right": "{{heading}}: derulează la dreapta",
+  "discovery.railScroll.left": "{{heading}}: derulează la stânga",
+  "discovery.section.seeAll": "Vezi tot",
+  "discovery.section.seeAllLabel": "Vezi tot: {{section}}",
   "discovery.section.backToDiscovery": "Înapoi la Descoperire",
   "discovery.section.titleCount": "{{count}} de titluri",
   "discovery.section.titleCount.one": "{{count}} titlu",
@@ -6656,10 +6655,10 @@ const ro: LocaleDictionary = {
   "discovery.section.sort.rating": "Rating",
   "discovery.section.sort.releaseDate": "Data lansării",
   "discovery.section.sort.title": "Titlu",
-  "discovery.section.hideOwned": "Ascundeți deținute",
-  "discovery.section.hideRequested": "Ascundeți solicitate",
+  "discovery.section.hideOwned": "Ascunde deținute",
+  "discovery.section.hideRequested": "Ascunde solicitate",
   "discovery.section.empty": "Niciun titlu nu corespunde acestor filtre.",
-  "discovery.section.loadMore": "Încărcați mai multe",
+  "discovery.section.loadMore": "Încarcă mai multe",
   "discovery.section.preferenceSaveFailed":
     "Preferința pentru grilă nu a putut fi salvată.",
   "discovery.rail.becauseYouLike.action": "Pentru că vă place acțiunea",
@@ -6735,8 +6734,8 @@ const ro: LocaleDictionary = {
   "discovery.rail.becauseYouLike.samurai": "Pentru că vă plac samuraii",
   "discovery.rail.becauseYouLike.magical-girl":
     "Pentru că vă plac fetele magice",
-  "settings.keepHistoryForever": "Păstrați istoricul pentru totdeauna",
-  "settings.historyRetentionDaysHeader": "Păstrați istoricul timp de",
+  "settings.keepHistoryForever": "Păstrează istoricul pentru totdeauna",
+  "settings.historyRetentionDaysHeader": "Păstrează istoricul timp de",
   "settings.historyRetentionDaysSuffix": "zile",
   "settings.securitySessionDurationSuffix": "zile",
   "settings.generalSaved": "Setările generale au fost salvate.",
@@ -6760,7 +6759,7 @@ const ro: LocaleDictionary = {
     "SCRYER_IMAGE_CACHE_MAX_BYTES este activ. Valoarea lui este cea efectivă; limita salvată se aplică după eliminarea suprascrierii din mediu.",
   "settings.imageCacheMaxSizeValidation":
     "Dimensiunea maximă a cache-ului de imagini trebuie să fie de cel puțin 1 MiB.",
-  "settings.clearImageCache": "Goliți cache-ul de imagini",
+  "settings.clearImageCache": "Golește cache-ul de imagini",
   "settings.clearingImageCache": "Se golește cache-ul de imagini…",
   "settings.imageCacheClearQueued":
     "Resetarea cache-ului de imagini a fost pusă în coadă.",
@@ -6774,8 +6773,8 @@ const ro: LocaleDictionary = {
     "Folosiți aceasta doar dacă aveți încredere în autoritatea de certificare",
   "settings.pluginHttpTrustWarningBody":
     "Aceste certificate extind încrederea HTTPS pentru cererile de ieșire ale pluginurilor. Încărcați doar fișiere de autoritate de certificare pe care le controlați sau în care aveți încredere explicit.",
-  "settings.pluginHttpTrustUploadButton": "Încărcați certificate de încredere",
-  "settings.pluginHttpTrustClearButton": "Ștergeți tot",
+  "settings.pluginHttpTrustUploadButton": "Încarcă certificate de încredere",
+  "settings.pluginHttpTrustClearButton": "Șterge tot",
   "settings.pluginHttpTrustEmpty":
     "Nu au fost încărcate certificate de încredere suplimentare.",
   "settings.pluginHttpTrustEntryLabel": "Certificat de încredere",
@@ -6787,27 +6786,26 @@ const ro: LocaleDictionary = {
     "Certificatul încărcat nu a putut fi analizat.",
   "settings.pluginHttpTrustUploadReadError":
     "Fișierul de certificat încărcat nu a putut fi procesat.",
-  "settings.languageChangeTitle": "Schimbați limba",
+  "settings.languageChangeTitle": "Schimbă limba",
   "settings.languageChangeWarning":
     "Trecerea la {{language}} va descărca din nou metadatele pentru toate titlurile din bibliotecă (nume, descrieri, titluri de sortare) în noua limbă. Interfața se va schimba imediat, dar poate dura până la 24 de ore ca tot conținutul să se schimbe.",
-  "settings.languageChangeConfirm": "Schimbați limba",
+  "settings.languageChangeConfirm": "Schimbă limba",
   "settings.metadataRehydrationStarted":
     "Reîncărcarea metadatelor a pornit. Titlurile se vor actualiza în fundal.",
   "settings.metadataLanguageMismatch":
-    "Titlurile și descrierile sunt preluate în {{current}}.",
-  "settings.metadataLanguageApply": "Folosiți {{language}} pentru metadate",
+    "Titlurile și descrierile sunt obținute în {{current}}.",
+  "settings.metadataLanguageApply": "Folosește {{language}} pentru metadate",
   "theme.label": "Temă",
   "theme.light": "Luminoasă",
   "theme.dark": "Întunecată",
   "theme.system": "Sistem",
-  "search.globalPlaceholder":
-    "Căutați filme, seriale, anime, acțiuni și setări…",
+  "search.globalPlaceholder": "Caută filme, seriale, anime, acțiuni și setări…",
   "search.globalPlaceholderNoLibrary":
-    "Căutați filme, seriale, anime, acțiuni și setări…",
+    "Caută filme, seriale, anime, acțiuni și setări…",
   "search.overlayPlaceholder":
-    "Căutați în biblioteci, acțiuni, setări și în orice altă parte…",
+    "Caută în biblioteci, acțiuni, setări și în orice altă parte…",
   "search.overlayPlaceholderNoLibrary":
-    "Căutați filme, seriale, anime, acțiuni și setări…",
+    "Caută filme, seriale, anime, acțiuni și setări…",
   "search.shortcutHint": "⌘K",
   "search.shortcutHintControl": "Ctrl+K",
   "search.title": "Căutare globală",
@@ -6833,13 +6831,12 @@ const ro: LocaleDictionary = {
   "search.resultCountOther.few": "{{count}} rezultate",
   "search.monitored": "Monitorizat",
   "search.unmonitored": "Nemonitorizat",
-  "search.view": "Vedeți",
-  "search.viewAll": "Vedeți tot",
-  "search.add": "Adăugați",
-  "search.addToAnotherLibrary": "Adăugați în altă bibliotecă",
-  "search.requestForAnotherLibrary": "Solicitați pentru altă bibliotecă",
-  "search.chooseLibraryToView":
-    "Alegeți o bibliotecă în care să vedeți {{name}}",
+  "search.view": "Vezi",
+  "search.viewAll": "Vezi tot",
+  "search.add": "Adaugă",
+  "search.addToAnotherLibrary": "Adaugă în altă bibliotecă",
+  "search.requestForAnotherLibrary": "Solicită pentru altă bibliotecă",
+  "search.chooseLibraryToView": "Alege o bibliotecă în care să vezi {{name}}",
   "search.footerTip":
     "Nu găsiți? Încercați alt termen sau verificați indexatorii.",
   "search.searchTips": "Sfaturi de căutare",
@@ -6869,14 +6866,14 @@ const ro: LocaleDictionary = {
   "search.alreadyCataloged": "Deja în catalog",
   "search.cataloged": "În catalog",
   "search.unavailable": "Indisponibil",
-  "search.configureAdd": "Configurați opțiunile de adăugare",
+  "search.configureAdd": "Configurează opțiunile de adăugare",
   "search.addConfigLibrary": "Bibliotecă",
   "search.addConfigQualityProfile": "Profil de calitate",
   "search.addConfigRequiredAudio": "Limbă audio obligatorie",
   "search.addConfigPreferredAudio": "Limbă audio preferată",
-  "search.addConfigAudioChoose": "Alegeți limbile",
+  "search.addConfigAudioChoose": "Alege limbile",
   "search.addConfigAudioRequireNone": "Nicio cerință",
-  "search.addConfigInheritLibrary": "Moșteniți de la bibliotecă",
+  "search.addConfigInheritLibrary": "Moștenește de la bibliotecă",
   "search.addConfigRootFolder": "Folder rădăcină",
   "search.addConfigSeasonFolder": "Folder de sezon",
   "search.addConfigMinAvailabilityNoReleaseDate":
@@ -6901,9 +6898,9 @@ const ro: LocaleDictionary = {
   "monitorSelection.specials": "Episoade speciale",
   "monitorSelection.season": "Sezonul {{number}}",
   "monitorSelection.seasonNamed": "Sezonul {{number}}: {{name}}",
-  "monitorSelection.selectAll": "Selectați tot",
-  "monitorSelection.clear": "Goliți",
-  "monitorSelection.retry": "Reîncercați",
+  "monitorSelection.selectAll": "Selectează tot",
+  "monitorSelection.clear": "Golește",
+  "monitorSelection.retry": "Reîncearcă",
   "monitorSelection.loading": "Se încarcă sezoanele…",
   "monitorSelection.loadFailed":
     "Sezoanele acestui titlu nu au putut fi încărcate.",
@@ -6916,7 +6913,7 @@ const ro: LocaleDictionary = {
   "monitorSelection.summaryPrefix": "Solicitat: {{selection}}",
   "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Se adaugă…",
-  "search.request": "Solicitați",
+  "search.request": "Solicită",
   "search.requesting": "Se solicită…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serial",
@@ -6926,17 +6923,17 @@ const ro: LocaleDictionary = {
   "toast.catalogAddedAutoSearch": "Căutarea automată a fost pusă în coadă.",
   "toast.releaseGrabbed": "Lansare preluată",
   "toast.titleImported": "Titlu importat",
-  "toast.viewInCatalog": "Vedeți în catalog",
-  "toast.viewInActivity": "Vedeți în activitate",
+  "toast.viewInCatalog": "Vezi în catalog",
+  "toast.viewInActivity": "Vezi în activitate",
   "label.back": "Înapoi",
-  "label.close": "Închideți",
-  "label.dismiss": "Respingeți",
-  "label.copy": "Copiați",
+  "label.close": "Închide",
+  "label.dismiss": "Respinge",
+  "label.copy": "Copiază",
   "label.copied": "Copiat",
   "pwa.offline": "Sunteți offline. Unele funcții pot fi indisponibile.",
-  "pwa.installApp": "Instalați Scryer",
+  "pwa.installApp": "Instalează Scryer",
   "pwa.iosInstallHint":
-    "Atingeți butonul de partajare și selectați „Adăugați pe ecranul principal” pentru a instala.",
+    "Atingeți butonul de partajare și selectați „Adaugă pe ecranul principal” pentru a instala.",
   "smgUpgrade.deprecatedTitle": "Se recomandă actualizarea Scryer",
   "smgUpgrade.deprecatedBody":
     "Această versiune Scryer se apropie de sfârșitul suportului. Actualizați în curând pentru a continua să folosiți Scryer.",
@@ -6948,14 +6945,14 @@ const ro: LocaleDictionary = {
   "smgUpdate.title": "Este disponibilă o actualizare Scryer",
   "smgUpdate.body": "Rulați {{current}}. Cea mai recentă este {{latest}}.",
   "smgUpdate.releaseNotes": "Note de lansare",
-  "title.addAndQueue": "Adăugați titlul și puneți în coadă",
-  "title.addToCatalog": "Adăugați în catalog",
+  "title.addAndQueue": "Adaugă titlul și pune în coadă",
+  "title.addToCatalog": "Adaugă în catalog",
   "title.name": "Numele titlului",
-  "title.namePlaceholder": "Căutați în TVDB după titlu",
+  "title.namePlaceholder": "Caută în TVDB după titlu",
   "title.facet": "Tip media",
-  "title.manageMovies": "Administrați filmele",
-  "title.manageSeries": "Administrați serialele",
-  "title.manageAnime": "Administrați anime",
+  "title.manageMovies": "Administrează filmele",
+  "title.manageSeries": "Administrează serialele",
+  "title.manageAnime": "Administrează anime",
   "title.monitored": "Monitorizat",
   "title.unmonitored": "Nemonitorizat",
   "title.ended": "Încheiat",
@@ -6965,18 +6962,18 @@ const ro: LocaleDictionary = {
   "title.notFound": "Titlul nu a fost găsit.",
   "title.noPoster": "Fără poster",
   "title.addedAt": "Adăugat {{date}}",
-  "title.monitorAction": "Monitorizați",
-  "title.unmonitorAction": "Opriți monitorizarea",
-  "title.renameAction": "Redenumiți",
-  "title.moveAction": "Mutați",
-  "title.filterPlaceholder": "Filtrați titlurile administrate",
+  "title.monitorAction": "Monitorizează",
+  "title.unmonitorAction": "Oprește monitorizarea",
+  "title.renameAction": "Redenumește",
+  "title.moveAction": "Mută",
+  "title.filterPlaceholder": "Filtrează titlurile administrate",
   "title.loading": "Nu sunt date încărcate",
   "title.noManaged": "Nu au fost găsite titluri pentru această secțiune.",
   "title.statusTemplate": "Titluri încărcate: {{count}}.",
   "title.contextPanelTitle": "Detaliile titlului",
   "title.contextTitleList": "Lista de titluri",
   "title.contextListDisclosure": "Listă",
-  "title.showTitleList": "Afișați lista",
+  "title.showTitleList": "Afișează lista",
   "title.sortBy": "Sortare după",
   "title.sortAscending": "Crescător",
   "title.sortDescending": "Descrescător",
@@ -6984,7 +6981,7 @@ const ro: LocaleDictionary = {
   "title.sameFilmAsMovieTitle": "Urmărit și ca film: {{titles}}.",
   "title.sameFilmBeforeAdd": "Deja urmărit ca film al serialului {{titles}}.",
   "title.sameFilmMarker": "Urmărit și ca film",
-  "title.hideTitleList": "Ascundeți lista",
+  "title.hideTitleList": "Ascunde lista",
   "title.contextForYouTitle": "Descoperire",
   "title.contextForYouTop": "Top",
   "title.contextPopular": "Populare",
@@ -6994,7 +6991,7 @@ const ro: LocaleDictionary = {
   "title.contextForYouGenre": "Pentru că vă place {{genre}}",
   "title.contextForYouTag": "Pentru că vă place {{tag}}",
   "title.contextForYouAcclaimed": "Apreciate - nu sunt în biblioteca dvs.",
-  "title.contextForYouCompleteCollection": "Completați colecția",
+  "title.contextForYouCompleteCollection": "Completează colecția",
   "title.contextForYouReasonTop": "Potrivire puternică cu biblioteca",
   "title.contextForYouReasonWeekly": "Semnal săptămânal al bibliotecii",
   "title.contextForYouReasonGenre": "Se potrivește cu raftul dvs. {{genre}}",
@@ -7011,19 +7008,19 @@ const ro: LocaleDictionary = {
   "title.dubCastLanguage": "Limbă",
   "title.contextMoreLikeThis": "Mai multe asemănătoare",
   "title.contextBlockedReleases": "Lansări blocate",
-  "title.clearBlockedRelease": "Eliminați {{releaseName}} din lista de blocare",
+  "title.clearBlockedRelease": "Elimină {{releaseName}} din lista de blocare",
   "title.clearBlockedReleaseHint":
     "Eliminați această lansare din lista de blocare, astfel încât să poată fi preluată din nou",
   "title.markedBadFile": "Marcat ca defect",
   "title.badFileEntry": "Fișier defect ({{size}})",
   "title.unmarkBadFile":
-    "Anulați marcajul de fișier defect pentru {{releaseName}}",
-  "title.unmarkBadFileAction": "Anulați marcajul de defect",
+    "Anulează marcajul de fișier defect pentru {{releaseName}}",
+  "title.unmarkBadFileAction": "Anulează marcajul de defect",
   "title.unmarkBadFileHint":
     "Anulați marcajul acestui fișier, astfel încât același conținut să poată fi importat din nou.",
   "title.contextAdded": "Adăugat",
   "title.columns": "Coloane",
-  "title.toggleColumns": "Comutați coloanele",
+  "title.toggleColumns": "Comută coloanele",
   "title.table.groupCore": "De bază",
   "title.table.groupRatings": "Evaluări",
   "title.table.groupMedia": "Media",
@@ -7053,7 +7050,7 @@ const ro: LocaleDictionary = {
   "title.viewModePoster": "Vedere postere",
   "title.viewModeGraph": "Vedere grafic",
   "libraryGraph.regionLabel": "Graficul bibliotecii",
-  "libraryGraph.resetView": "Încadrați graficul",
+  "libraryGraph.resetView": "Încadrează graficul",
   "libraryGraph.clustersLabel": "Grupuri",
   "libraryGraph.clusterAroundTitle": "În jurul lui {{title}}",
   "libraryGraph.unplaced": "Toate celelalte",
@@ -7090,25 +7087,25 @@ const ro: LocaleDictionary = {
     "Graficul bibliotecii. Folosiți tastele săgeți pentru a vă deplasa între titlurile unui grup și Enter pentru a deschide unul.",
   "title.bulkSelectionCount": "Selectate: {{count}}",
   "title.bulkSelectionPanelTitle": "Selecție multiplă",
-  "title.bulkEditTitle": "Editați titlurile selectate",
+  "title.bulkEditTitle": "Editează titlurile selectate",
   "title.bulkEditDescription":
     "Aplicați modificări titlurilor selectate ({{count}}).",
-  "title.bulkDeleteTitle": "Ștergeți titlurile selectate",
+  "title.bulkDeleteTitle": "Șterge titlurile selectate",
   "title.bulkDeleteDescription":
     "Eliminați din catalog titlurile selectate ({{count}}).",
-  "title.bulkRenameTitle": "Redenumiți titlurile selectate",
+  "title.bulkRenameTitle": "Redenumește titlurile selectate",
   "title.bulkRenameDescription":
     "Previzualizați și aplicați redenumirile pentru titlurile selectate ({{count}}).",
-  "title.selectTitle": "Selectați {{name}}",
-  "title.selectAllTitles": "Selectați toate titlurile vizibile",
+  "title.selectTitle": "Selectează {{name}}",
+  "title.selectAllTitles": "Selectează toate titlurile vizibile",
   "title.seasonMonitored": "Sezon monitorizat",
   "title.episodeMonitored": "Episod monitorizat",
   "title.seriesMovieMonitored": "Film al serialului monitorizat",
-  "title.deleteFilesOnDisk": "Ștergeți definitiv fișierele de pe disc",
+  "title.deleteFilesOnDisk": "Șterge definitiv fișierele de pe disc",
   "title.seasonsAndEpisodes": "Sezoane și episoade",
   "title.noTrackedSeasons":
     "Încă nu este urmărit niciun sezon pentru acest serial.",
-  "title.fetchingData": "Se preiau datele",
+  "title.fetchingData": "Se obțin datele",
   "title.files": "Fișiere",
   "title.noFilesTracked": "Niciun fișier urmărit.",
   "title.noFilesTrackedHint":
@@ -7119,7 +7116,7 @@ const ro: LocaleDictionary = {
     "Unul sau mai multe foldere rădăcină nu sunt valide.",
   "title.invalidRootFoldersHint":
     "Corectați folderele rădăcină de date configurate în setările tipului media înainte de a rula o scanare a bibliotecii.",
-  "title.configureRootFoldersButton": "Configurați folderele rădăcină de date",
+  "title.configureRootFoldersButton": "Configurează folderele rădăcină de date",
   "title.descriptionUnavailable": "Nicio descriere disponibilă.",
   "title.canon": "Canonic",
   "title.mixed": "Mixt",
@@ -7163,7 +7160,7 @@ const ro: LocaleDictionary = {
     "Căutarea necesită un client de descărcare",
   "title.searchNeedsDownloadClientDescription":
     "Configurați cel puțin un client de descărcare înainte de a folosi căutarea sau căutarea interactivă din pagina acestui titlu.",
-  "title.searchNeedsDownloadClientAction": "Deschideți Clienți de descărcare",
+  "title.searchNeedsDownloadClientAction": "Deschide Clienți de descărcare",
   "title.qualityProfile": "Profil de calitate",
   "title.rootFolder": "Folder rădăcină",
   "title.catalogFilters.allRootFolders": "Toate folderele rădăcină",
@@ -7172,44 +7169,44 @@ const ro: LocaleDictionary = {
   "title.catalogFilters.maximumYear": "Anul maxim al lansării",
   "title.catalogFilters.loadError":
     "Opțiunile de filtrare nu au putut fi reîmprospătate.",
-  "title.catalogFilters.retry": "Reîncercați opțiunile de filtrare",
+  "title.catalogFilters.retry": "Reîncearcă opțiunile de filtrare",
   "title.defaultRootFolder": "Implicit ({{path}})",
-  "title.inheritDefault": "Moșteniți implicitul",
+  "title.inheritDefault": "Moștenește implicitul",
   "title.inheritQualityProfile": "Moștenit ({{name}})",
   "title.monitoredSection": "{{facet}} monitorizate",
-  "title.searchReleasesAction": "Căutați lansări",
-  "title.queueLatest": "Puneți în coadă cea mai recentă",
+  "title.searchReleasesAction": "Caută lansări",
+  "title.queueLatest": "Pune în coadă cea mai recentă",
   "title.preferredAudioLanguages": "Limbi audio preferate",
   "title.requiredAudioLanguages": "Limbi audio obligatorii",
   "title.originalAudioLanguagePerTitle": "Limba originală (per titlu)",
   "title.requiredAudioLanguagesFacetInfo":
     "Aceste limbi sunt impuse la alegerea lansărilor și la validarea importului pentru acest tip media.",
-  "title.fixMatchHeading": "Corectați potrivirea metadatelor",
-  "title.fixMatchAction": "Corectați potrivirea",
+  "title.fixMatchHeading": "Corectează potrivirea metadatelor",
+  "title.fixMatchAction": "Corectează potrivirea",
   "title.fixMatchDescriptionMovie":
     "Reparați potrivirea TVDB pentru acest film. Titlul local și denumirea folderului rămân la fel.",
   "title.fixMatchDescriptionSeries":
     "Reparați potrivirea TVDB pentru acest titlu. Titlul local și denumirea folderului rămân la fel.",
-  "title.fixMatchDialogTitle": "Corectați potrivirea",
+  "title.fixMatchDialogTitle": "Corectează potrivirea",
   "title.fixMatchDialogDescription":
     "Reparați potrivirea TVDB pentru {{name}}. Titlul local și numele folderului rămân la fel. Serialele și anime-urile își vor reconstrui intern sezoanele și episoadele.",
   "title.fixMatchUnnamed": "acest titlu",
-  "title.fixMatchSearchPlaceholder": "Căutați titluri TVDB",
+  "title.fixMatchSearchPlaceholder": "Caută titluri TVDB",
   "title.fixMatchCurrentTvdbId": "ID TVDB curent",
   "title.fixMatchCurrentTvdbNone": "niciunul",
   "title.fixMatchSearching": "Se caută în metadate…",
   "title.fixMatchNoResults": "Nu au fost găsite potriviri de metadate.",
   "title.fixMatchSelected": "Selectat",
-  "title.fixMatchChoose": "Alegeți",
+  "title.fixMatchChoose": "Alege",
   "title.fixMatchApplying": "Se corectează potrivirea…",
-  "title.fixMatchApply": "Aplicați potrivirea",
+  "title.fixMatchApply": "Aplică potrivirea",
   "title.fixMatchSearchFailed": "Căutarea în metadate a eșuat.",
   "title.fixMatchApplyFailed": "Corectarea potrivirii titlului a eșuat.",
-  "title.changeFolderHeading": "Schimbați folderul",
+  "title.changeFolderHeading": "Schimbă folderul",
   "title.changeFolderDescription":
     "Corectați ce folder existent deține acest titlu. Niciun fișier nu este mutat.",
-  "title.changeFolderAction": "Schimbați folderul",
-  "title.changeFolderDialogTitle": "Schimbați folderul",
+  "title.changeFolderAction": "Schimbă folderul",
+  "title.changeFolderDialogTitle": "Schimbă folderul",
   "title.changeFolderDialogDescription":
     "Alegeți folderul care aparține lui {{name}}. Scryer reatribuie proprietatea și rescanează folderul; niciun fișier nu este mutat.",
   "title.changeFolderLibrary": "Bibliotecă",
@@ -7227,7 +7224,7 @@ const ro: LocaleDictionary = {
   "title.changeFolderBrowseEmpty": "Nu există subfoldere aici.",
   "title.changeFolderBrowseFailed": "Listarea folderelor a eșuat.",
   "title.changeFolderUp": "Un nivel mai sus",
-  "title.changeFolderOpen": "Deschideți",
+  "title.changeFolderOpen": "Deschide",
   "title.changeFolderSelectPrompt":
     "Selectați un folder pentru a previzualiza modificarea.",
   "title.changeFolderPreviewLoading": "Se verifică folderul selectat…",
@@ -7248,14 +7245,14 @@ const ro: LocaleDictionary = {
     "Niciun fișier nu va fi mutat. Se schimbă doar potrivirea folderului și asocierile media derivate din ea.",
   "title.changeFolderConflictHeading": "Acest folder aparține deja altui titlu",
   "title.changeFolderChooseResolution":
-    "Alegeți Schimbați folderele între ele sau Preluați folderul pentru a continua.",
-  "title.changeFolderSwapAction": "Schimbați folderele între ele",
+    "Alegeți „Schimbă folderele între ele” sau „Preia folderul” pentru a continua.",
+  "title.changeFolderSwapAction": "Schimbă folderele între ele",
   "title.changeFolderSwapExplanation":
     "{{owner}} primește folderul curent al acestui titlu, iar acest titlu primește {{folder}}. Ambele titluri sunt rescanate.",
-  "title.changeFolderTakeOverAction": "Preluați folderul",
+  "title.changeFolderTakeOverAction": "Preia folderul",
   "title.changeFolderTakeOverExplanation":
     "Acest titlu primește {{folder}}. {{owner}} rămâne fără folder, devine nepotrivit și trebuie reparat în Importuri în așteptare.",
-  "title.changeFolderConfirm": "Schimbați folderul",
+  "title.changeFolderConfirm": "Schimbă folderul",
   "title.changeFolderApplying": "Se schimbă folderul…",
   "title.changeFolderApplyFailed": "Schimbarea potrivirii folderului a eșuat.",
   "title.changeFolderOutcomeAssigned": "{{name}} deține acum {{folder}}.",
@@ -7278,10 +7275,10 @@ const ro: LocaleDictionary = {
   "pendingImports.empty":
     "Nu există importuri în așteptare pentru acest tip media.",
   "pendingImports.path": "Cale",
-  "pendingImports.searchPlaceholder": "Căutați titluri în metadate",
+  "pendingImports.searchPlaceholder": "Caută titluri în metadate",
   "pendingImports.searchYearLabel": "An",
   "pendingImports.searchYearPlaceholder": "An",
-  "pendingImports.searchYearClear": "Ștergeți anul",
+  "pendingImports.searchYearClear": "Șterge anul",
   "pendingImports.searchYearHint":
     "Anul provine din scanare. Ștergeți-l pentru a lărgi căutarea când anul din numele fișierului este greșit.",
   "pendingImports.searching": "Se caută în metadate…",
@@ -7289,17 +7286,17 @@ const ro: LocaleDictionary = {
   "pendingImports.searchRequestFailed":
     "Căutarea în metadate a eșuat: {{error}}",
   "pendingImports.noSearchResults": "Nu au fost găsite potriviri de metadate.",
-  "pendingImports.searchAction": "Căutați și potriviți",
-  "pendingImports.match": "Potriviți",
+  "pendingImports.searchAction": "Caută și potrivește",
+  "pendingImports.match": "Potrivește",
   "pendingImports.alreadyInLibrary": "Deja în această bibliotecă",
-  "pendingImports.attachToExistingTitle": "Atașați la un titlu existent",
+  "pendingImports.attachToExistingTitle": "Atașează la un titlu existent",
   "pendingImports.attachSuccess":
     "Importul în așteptare a fost atașat la {{name}}.",
   "pendingImports.ignoredSection": "Importuri ignorate",
-  "pendingImports.ignore": "Ignorați",
+  "pendingImports.ignore": "Ignoră",
   "pendingImports.ignoreConfirmTitle": "Ignorați importul?",
-  "pendingImports.selectItem": "Selectați {{name}}",
-  "pendingImports.selectAll": "Selectați toate importurile",
+  "pendingImports.selectItem": "Selectează {{name}}",
+  "pendingImports.selectAll": "Selectează toate importurile",
   "pendingImports.bulkIgnoreConfirmTitle": "Ignorați importurile selectate?",
   "pendingImports.bulkIgnoreConfirmDescription":
     "Mutați importurile selectate ({{count}}) în Importuri ignorate?",
@@ -7326,10 +7323,10 @@ const ro: LocaleDictionary = {
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Proprietatea folderului schimbată de utilizator",
   "pendingImports.folderOwnershipChangedHelp":
-    "Acest folder a fost dat altui titlu, așa că acest titlu nu mai are unul. Deschideți titlul și folosiți Schimbați folderul pentru a-l îndrepta spre folderul corect sau folosiți Ignorați pentru a ascunde acest element.",
+    "Acest folder a fost dat altui titlu, așa că acest titlu nu mai are unul. Deschideți titlul și folosiți „Schimbă folderul” pentru a-l îndrepta spre folderul corect sau folosiți „Ignoră” pentru a ascunde acest element.",
   "pendingImports.ownershipConflictHelp":
     "Acest titlu este atribuit lui {{folder}}. Mutați fișierele acestui folder acolo sau ștergeți folderul duplicat, apoi rescanați.",
-  "pendingImports.bindEpisodes": "Legați episoadele",
+  "pendingImports.bindEpisodes": "Leagă episoadele",
   "pendingImports.bindPreviewLoadFailed":
     "Încărcarea previzualizării legării a eșuat",
   "pendingImports.bindFailed": "Legarea importului în așteptare a eșuat.",
@@ -7340,15 +7337,15 @@ const ro: LocaleDictionary = {
   "pendingImports.parsedHintSeason": " sezonul {{season}}",
   "pendingImports.parsedHintEpisodes": " • episoadele {{episodes}}",
   "pendingImports.parsedHintAbsolute": " • absolut {{absolute}}",
-  "pendingImports.useSuggested": "Folosiți sugestia",
+  "pendingImports.useSuggested": "Folosește sugestia",
   "pendingImports.specials": "Episoade speciale",
   "pendingImports.seasonNumber": "Sezonul {{number}}",
-  "pendingImports.selectSeason": "Selectați sezonul",
-  "pendingImports.bindSelectedEpisodes": "Legați episoadele selectate",
+  "pendingImports.selectSeason": "Selectează sezonul",
+  "pendingImports.bindSelectedEpisodes": "Leagă episoadele selectate",
   "pendingImports.episodeNumberLabel": "Episodul {{number}}",
   "tvdb.searchResults": "Rezultatele căutării în metadate",
   "tvdb.searchPrompt": "Căutați în metadate introducând un titlu mai sus.",
-  "tvdb.searchByTvdb": "Căutați în metadate",
+  "tvdb.searchByTvdb": "Caută în metadate",
   "nzb.searchResultsFor": "Rezultate NZB pentru {{name}}",
   "nzb.audioLanguagePreferred": "Limbă preferată",
   "nzb.audioLanguagePreferredRank": "Limba preferată nr. {{rank}}",
@@ -7359,13 +7356,13 @@ const ro: LocaleDictionary = {
   "nzb.noResultsYet": "Încă nicio lansare potrivită.",
   "nzb.currentFile": "Fișierul curent",
   "nzb.searchFailed": "Căutarea lansărilor a eșuat.",
-  "nzb.queue": "Puneți în coadă",
+  "nzb.queue": "Pune în coadă",
   "nzb.movieAvailabilityWarning": "Căutarea automată așteaptă: {{reason}}",
-  "nzb.queueAdditionalFile": "Puneți în coadă ca fișier suplimentar",
+  "nzb.queueAdditionalFile": "Pune în coadă ca fișier suplimentar",
   "nzb.noConsideredResults":
     "Nicio lansare nu a trecut de profilul de calitate.",
-  "nzb.showScoringLog": "Afișați jurnalul de punctaj",
-  "nzb.hideScoringLog": "Ascundeți jurnalul de punctaj",
+  "nzb.showScoringLog": "Afișează jurnalul de punctaj",
+  "nzb.hideScoringLog": "Ascunde jurnalul de punctaj",
   "nzb.score": "Punctaj",
   "nzb.recommended": "Recomandat",
   "nzb.size": "Dimensiune",
@@ -7384,12 +7381,12 @@ const ro: LocaleDictionary = {
   "activity.jobs.runsInScryer": "Rulează în Scryer",
   "activity.jobs.runsOnWorker": "Rulează pe {{worker}}",
   "activity.jobs.finishesAt": "Se estimează finalizarea {{value}}",
-  "activity.jobs.pause": "Întrerupeți",
-  "activity.jobs.resume": "Reluați",
-  "activity.jobs.cancel": "Anulați",
+  "activity.jobs.pause": "Întrerupe",
+  "activity.jobs.resume": "Reia",
+  "activity.jobs.cancel": "Anulează",
   "activity.jobs.controlFailed": "Sarcina nu a putut fi modificată.",
   "activity.jobs.services.title": "Servicii de fundal",
-  "activity.jobs.services.wantedWalk": "Parcurgerea dorite",
+  "activity.jobs.services.wantedWalk": "Parcurgerea elementelor dorite",
   "activity.jobs.services.titleHydration": "Metadatele titlurilor",
   "activity.jobs.services.posterOverlays": "Suprapuneri pe postere",
   "activity.jobs.services.mediaServerPlayback": "Potrivire cu serverul media",
@@ -7424,7 +7421,7 @@ const ro: LocaleDictionary = {
   "activity.jobs.filter.allStates": "Toate stările",
   "activity.jobs.filter.starter": "Pornită de",
   "activity.jobs.filter.allStarters": "Oricine",
-  "activity.jobs.filter.servicePasses": "Afișați trecerile serviciilor",
+  "activity.jobs.filter.servicePasses": "Afișează trecerile serviciilor",
   "activity.jobs.starter.user": "Un utilizator",
   "activity.jobs.starter.schedule": "Program",
   "activity.jobs.starter.system": "Scryer",
@@ -7468,27 +7465,27 @@ const ro: LocaleDictionary = {
   "activity.jobs.imageOutcome.collectionSyncFailed":
     "Posterele au fost actualizate, dar sincronizarea colecțiilor cu serverele media a eșuat",
   "activity.jobs.queuePosition": "Nr. {{position}} la rând · {{reason}}",
-  "transcoding.job.reason.passFailed": "Codarea a eșuat în mod repetat.",
+  "transcoding.job.reason.passFailed": "Codificarea a eșuat în mod repetat.",
   "transcoding.job.reason.passEnd.ffmpegFailed":
-    "Codarea a eșuat în mod repetat: ffmpeg s-a oprit cu o eroare.",
+    "Codificarea a eșuat în mod repetat: ffmpeg s-a oprit cu o eroare.",
   "transcoding.job.reason.passEnd.stalled":
-    "Codarea a eșuat în mod repetat: ffmpeg nu a progresat prea mult timp.",
+    "Codificarea a eșuat în mod repetat: ffmpeg nu a mai progresat de prea mult timp.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Codarea a eșuat în mod repetat: lucrătorul nu a putut trimite rezultatul către Scryer.",
+    "Codificarea a eșuat în mod repetat: lucrătorul nu a putut trimite rezultatul către Scryer.",
   "transcoding.job.reason.passEnd.workerError":
-    "Codarea a eșuat în mod repetat: lucrătorul nu a putut porni sau supraveghea ffmpeg.",
+    "Codificarea a eșuat în mod repetat: lucrătorul nu a putut porni sau supraveghea ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
-    "Codarea a eșuat în mod repetat: citirea sursei a eșuat în timpul codării.",
+    "Codificarea a eșuat în mod repetat: citirea sursei a eșuat în timpul codificării.",
   "transcoding.job.reason.passEnd.scratchLow":
-    "Codarea a eșuat în mod repetat: spațiul temporar al lucrătorului a scăzut prea mult.",
+    "Codificarea a eșuat în mod repetat: spațiul din folderul de lucru al lucrătorului a scăzut prea mult.",
   "transcoding.job.reason.passEnd.workerPanicked":
-    "Codarea a eșuat în mod repetat: lucrătorul însuși a eșuat în timp ce o rula.",
+    "Codificarea a eșuat în mod repetat: lucrătorul însuși a eșuat în timp ce o rula.",
   "transcoding.job.reason.passEnd.sshRunStalled":
-    "Codarea a eșuat în mod repetat: ffmpeg de pe gazdă nu a progresat prea mult timp.",
+    "Codificarea a eșuat în mod repetat: ffmpeg de pe gazdă nu a mai progresat de prea mult timp.",
   "transcoding.job.reason.passEnd.sshRunScratchFull":
-    "Codarea a eșuat în mod repetat: folderul temporar de transcodare al Scryer a rămas fără spațiu.",
+    "Codificarea a eșuat în mod repetat: folderul de lucru pentru transcodare al Scryer a rămas fără spațiu.",
   "transcoding.job.reason.passRefused":
-    "Lucrătorul a refuzat să ruleze codarea.",
+    "Lucrătorul a refuzat să ruleze codificarea.",
   "transcoding.job.reason.workerRefused": "Lucrătorul nu a acceptat sarcina.",
   "transcoding.job.reason.sourceSizeOutOfRange":
     "Fișierul sursă este mai mare sau mai mic decât acceptă un lucrător.",
@@ -7503,9 +7500,9 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.assemblyFailed":
     "Unirea bucăților într-un singur fișier a eșuat.",
   "transcoding.job.reason.scratchUnavailable":
-    "Folderul temporar de transcodare al Scryer nu a putut fi folosit.",
+    "Folderul de lucru pentru transcodare al Scryer nu a putut fi folosit.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Se așteaptă spațiu liber în folderul temporar de transcodare al Scryer.",
+    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
   "transcoding.job.reason.pausedByOperator": "Întreruptă de un administrator.",
   "transcoding.job.reason.pausedBySchedule":
     "Întreruptă în afara programului de transcodare.",
@@ -7530,9 +7527,9 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.guardBitDepth":
     "Encoderul nu poate scrie adâncimea de biți a profilului pentru această sursă.",
   "transcoding.job.reason.guardFilter":
-    "ffmpeg-ului lucrătorului îi lipsește un filtru de care codarea are nevoie.",
+    "ffmpeg-ului lucrătorului îi lipsește un filtru de care codificarea are nevoie.",
   "transcoding.job.reason.guardSubtitle":
-    "ffmpeg-ul lucrătorului nu poate converti o pistă de subtitrare de care codarea are nevoie.",
+    "ffmpeg-ul lucrătorului nu poate converti o pistă de subtitrare de care codificarea are nevoie.",
   "transcoding.job.reason.waitingInQueue": "Se așteaptă sarcinile anterioare.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Se așteaptă reconectarea lucrătorului său.",
@@ -7559,8 +7556,8 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.runPanicked":
     "Transcodarea s-a oprit din cauza unei erori interne în Scryer.",
   "transcoding.job.reason.ffmpegCrashed":
-    "ffmpeg s-a blocat în timpul codării, așa că transcodarea nu a mai fost încercată. Originalul a rămas neschimbat.",
-  "transcoding.job.phase.encoding": "Codare",
+    "ffmpeg s-a blocat în timpul codificării, așa că transcodarea nu a mai fost încercată. Originalul a rămas neschimbat.",
+  "transcoding.job.phase.encoding": "Codificare",
   "transcoding.job.phase.assembling": "Unirea bucăților",
   "transcoding.job.phase.placing": "Verificare și plasare",
   "transcoding.job.source.mapped":
@@ -7570,7 +7567,7 @@ const ro: LocaleDictionary = {
     "Citește sursa prin conexiune: {{reason}}",
   "transcoding.job.sourceFallback.invalid": "calea mapată nu este utilizabilă",
   "transcoding.job.sourceFallback.inScratch":
-    "calea mapată se află în folderul temporar al lucrătorului",
+    "calea mapată se află în folderul de lucru al lucrătorului",
   "transcoding.job.sourceFallback.notFound": "fișierul mapat nu a fost găsit",
   "transcoding.job.sourceFallback.notAFile": "calea mapată nu este un fișier",
   "transcoding.job.sourceFallback.permissionDenied":
@@ -7589,7 +7586,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.sourceFallback.sourceUnreadable":
     "Scryer nu a putut citi sursa pentru a o dovedi",
   "transcoding.job.sourceFallback.proofMalformed":
-    "dovada de conținut stocată a sursei este malformată",
+    "dovada de conținut stocată a sursei nu are un format valid",
   "activity.importFilter.pending": "În așteptare",
   "activity.importFilter.blocked": "Blocate",
   "activity.importFilter.failed": "Eșuate",
@@ -7601,8 +7598,8 @@ const ro: LocaleDictionary = {
   "activity.activityFilter.warning": "Avertisment",
   "activity.historyFilter.all": "Toate",
   "activity.scryerSubmitted": "Trimis de Scryer",
-  "activity.selectAllImportItems": "Selectați toate elementele de import",
-  "activity.selectImportItem": "Selectați elementul de import",
+  "activity.selectAllImportItems": "Selectează toate elementele de import",
+  "activity.selectImportItem": "Selectează elementul de import",
   "activity.selectedImportCount": "Selectate: {{count}}",
   "activity.importEmpty": "Niciun element de import.",
   "activity.activityEmpty": "Nicio descărcare activă.",
@@ -7629,8 +7626,8 @@ const ro: LocaleDictionary = {
   "activity.refreshTimedOut": "Reîmprospătarea a expirat",
   "activity.refreshBehind":
     "Reîmprospătarea cozii nu a ajuns la cea mai recentă actualizare. Reîncercați.",
-  "activity.retry": "Reîncercați",
-  "activity.loadMore": "Încărcați mai multe",
+  "activity.retry": "Reîncearcă",
+  "activity.loadMore": "Încarcă mai multe",
   "activity.staleData":
     "Se afișează ultimul rezultat reușit. Reîmprospătarea a eșuat.",
   "activity.countUnknown":
@@ -7643,7 +7640,7 @@ const ro: LocaleDictionary = {
   "queue.state.failed": "Eșuat",
   "queue.state.ignored": "Ignorat",
   "queue.state.unknown": "Necunoscut",
-  "queue.retryImportNow": "Reîncercați importul acum",
+  "queue.retryImportNow": "Reîncearcă importul acum",
   "queue.retryImportNowSuccess": "Importul va rula în curând.",
   "queue.retryImportNowFailed": "Reîncercarea importului a eșuat.",
   "queue.manualImport": "Import manual",
@@ -7655,24 +7652,24 @@ const ro: LocaleDictionary = {
   "queue.manualImportFailed": "Importul manual a eșuat.",
   "queue.manualImportMultipleEpisodes": "Mai multe episoade în acest fișier",
   "queue.manualImportMultipleEpisodesLabel":
-    "Atribuiți mai multe episoade acestui fișier",
-  "queue.manualImportApplySuggestions": "Aplicați sugestiile la toate",
+    "Atribuie mai multe episoade acestui fișier",
+  "queue.manualImportApplySuggestions": "Aplică sugestiile la toate",
   "queue.manualImportVerdict.UPGRADE": "Îmbunătățire",
   "queue.manualImportVerdict.EQUAL": "Aceeași calitate",
   "queue.manualImportVerdict.DOWNGRADE": "Degradare",
   "queue.manualImportVerdict.NO_CURRENT_FILE": "Fișier nou",
   "queue.manualImportVerdictEstimated": "estimat",
   "queue.manualImportApplySuggestionsSelected":
-    "Aplicați sugestiile la cele selectate",
-  "queue.manualImportSelectAll": "Selectați tot",
-  "queue.manualImportSelectNone": "Deselectați tot",
-  "queue.manualImportSelectInvert": "Inversați selecția",
-  "queue.manualImportSelectMatching": "Selectați potrivirile",
+    "Aplică sugestiile la cele selectate",
+  "queue.manualImportSelectAll": "Selectează tot",
+  "queue.manualImportSelectNone": "Deselectează tot",
+  "queue.manualImportSelectInvert": "Inversează selecția",
+  "queue.manualImportSelectMatching": "Selectează potrivirile",
   "queue.manualImportSelectMatchingLabel": "Numele fișierului conține…",
   "queue.manualImportSelectedCount": "Selectate: {{count}}",
-  "queue.manualImportSkipSelected": "Omiteți selectatele",
-  "queue.manualImportAssignSelected": "Atribuiți ținta celor selectate…",
-  "queue.removeFailed": "Eliminați eșuatele",
+  "queue.manualImportSkipSelected": "Omite selectatele",
+  "queue.manualImportAssignSelected": "Atribuie ținta celor selectate…",
+  "queue.removeFailed": "Elimină eșuatele",
   "queue.manualImportTooltip":
     "Importul manual este disponibil pentru elementele din coadă care necesită atenție.",
   "queue.releaseTitle": "Lansare",
@@ -7680,9 +7677,9 @@ const ro: LocaleDictionary = {
   "queue.blockReasonFallbackUnassigned":
     "Importul automat nu a putut identifica un titlu din bibliotecă. Atribuiți un titlu pentru a continua.",
   "queue.blockReasonFallbackEpisodic":
-    "Importul automat nu a putut stabili o mapare unică de sezon și episod. Deschideți Import manual și atribuiți sezonul și episodul corecte.",
+    "Importul automat nu a putut stabili o mapare unică de sezon și episod. Deschideți „Import manual” și atribuiți sezonul și episodul corecte.",
   "queue.blockReasonFallbackReview":
-    "Importul automat necesită verificarea operatorului. Deschideți Import manual și confirmați maparea fișierelor pentru a continua.",
+    "Importul automat necesită verificarea operatorului. Deschideți „Import manual” și confirmați maparea fișierelor pentru a continua.",
   "queue.seeding.stateSeeding": "Partajare",
   "queue.seeding.stateGoalMet": "Obiectiv de partajare atins",
   "queue.seeding.stateHeldPrivate": "Partajare · privat",
@@ -7693,32 +7690,31 @@ const ro: LocaleDictionary = {
   "queue.seeding.privateTooltip":
     "Tracker privat. Scryer nu elimină niciodată singur acest torrent din client decât dacă se atinge obiectivul unui profil de partajare.",
   "queue.errorCode": "Cod de eroare",
-  "queue.showDetails": "Afișați detaliile",
-  "queue.hideDetails": "Ascundeți detaliile",
-  "queue.assignTitle": "Atribuiți titlul",
-  "queue.reassignTitle": "Schimbați titlul",
-  "queue.assignTitleTitle": "Atribuiți titlul descărcării",
+  "queue.showDetails": "Afișează detaliile",
+  "queue.hideDetails": "Ascunde detaliile",
+  "queue.assignTitle": "Atribuie titlul",
+  "queue.reassignTitle": "Schimbă titlul",
+  "queue.assignTitleTitle": "Atribuie titlul descărcării",
   "queue.assignTitleDescription":
     "Alegeți titlul din bibliotecă căruia îi aparține această descărcare blocată. Scryer va reverifica importul după atribuire.",
-  "queue.assignTitlePlaceholder": "Căutați titluri...",
+  "queue.assignTitlePlaceholder": "Caută titluri...",
   "queue.assignTitleResults": "Titluri potrivite",
   "queue.assignTitleEmpty": "Nu au fost găsite titluri potrivite.",
-  "queue.assignTitleSearchHint": "Tastați numele unui titlu pentru a căuta…",
+  "queue.assignTitleSearchHint": "Tastează numele unui titlu pentru a căuta…",
   "queue.assignTitleQueued":
     "Titlul a fost atribuit. Importul va fi reevaluat.",
   "queue.assignTitleFailed": "Atribuirea titlului a eșuat.",
   "queue.assignTitleBeforeImport":
     "Atribuiți un titlu înainte de a porni importul manual.",
-  "queue.ignore": "Ignorați",
-  "queue.dismissImportWarning":
-    "Respingeți avertismentul — continuați partajarea",
-  "queue.resumeImportTracking": "Reluați urmărirea importului",
+  "queue.ignore": "Ignoră",
+  "queue.dismissImportWarning": "Respinge avertismentul — continuă partajarea",
+  "queue.resumeImportTracking": "Reia urmărirea importului",
   "queue.state.importDismissed": "Avertisment de import respins",
   "activity.importFilter.dismissed": "Avertismente respinse",
   "queue.importTrackingFailed":
     "Urmărirea importului nu a putut fi modificată.",
   "queue.importDismissedSuccess":
-    "Avertismentul a fost respins. Intrarea din clientul de descărcare, partajarea și fișierele au rămas neschimbate. O găsiți la Avertismente respinse pentru a relua urmărirea.",
+    "Avertismentul a fost respins. Intrarea din clientul de descărcare, partajarea și fișierele au rămas neschimbate. O găsiți la „Avertismente respinse” pentru a relua urmărirea.",
   "queue.importTrackingResumed":
     "Urmărirea importului a fost reluată. Verificările normale de import se aplică în continuare.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
@@ -7731,7 +7727,7 @@ const ro: LocaleDictionary = {
     "Această descărcare a fost deja importată, a eșuat sau a fost ignorată, așa că avertismentul ei nu se mai poate schimba.",
   "queue.ignoreSuccess": "Descărcarea a fost ignorată.",
   "queue.ignoreFailed": "Ignorarea descărcării a eșuat.",
-  "queue.releaseHeldSources": "Eliberați sursele reținute",
+  "queue.releaseHeldSources": "Eliberează sursele reținute",
   "queue.releaseHeldSourcesConfirmTitle": "Eliberați sursele reținute?",
   "queue.releaseHeldSourcesConfirmDescription":
     "Importul pentru {{download}} din {{client}} s-a încheiat, dar sursele sale sunt încă reținute. Eliberarea anulează reținerea pentru fiecare import al acestei descărcări. Folderele temporare de extragere sunt eliminate doar când fiecare video din ele a fost importat și nimic altceva nu le folosește.",
@@ -7778,8 +7774,8 @@ const ro: LocaleDictionary = {
   "queue.releaseHeldSourcesPreservedLookupIncomplete":
     "nu toate folderele au putut fi verificate",
   "queue.markFailedSearchAgain":
-    "Listă de blocare, ștergeți datele și căutați din nou",
-  "queue.markFailedOnly": "Listă de blocare și ștergeți datele",
+    "Adaugă în lista de blocare, șterge datele și caută din nou",
+  "queue.markFailedOnly": "Adaugă în lista de blocare și șterge datele",
   "queue.markFailedSearchSuccess":
     "Adăugarea în lista de blocare și eliminarea datelor au fost solicitate; reobținerea este activată.",
   "queue.markFailedOnlySuccess":
@@ -7789,10 +7785,10 @@ const ro: LocaleDictionary = {
   "queue.bulkIgnorePartial":
     "Descărcări ignorate: {{count}}; eșuate: {{failed}}.",
   "queue.bulkIgnoreFailed": "Ignorarea descărcărilor selectate a eșuat.",
-  "queue.pause": "Întrerupeți",
+  "queue.pause": "Întrerupe",
   "queue.pauseSuccess": "Descărcarea a fost întreruptă.",
   "queue.pauseFailed": "Întreruperea descărcării a eșuat.",
-  "queue.resume": "Reluați",
+  "queue.resume": "Reia",
   "queue.resumeSuccess": "Descărcarea a fost reluată.",
   "queue.passwordRetryAccepted":
     "Parola a fost actualizată și reîncercarea a fost acceptată.",
@@ -7808,8 +7804,8 @@ const ro: LocaleDictionary = {
     "Eliminarea din programul de descărcare a fost pusă în coadă.",
   "queue.deleteFailed":
     "Eliminarea descărcării din programul de descărcare a eșuat.",
-  "queue.removeFromDownloader": "Eliminați din programul de descărcare",
-  "queue.deleteConfirmTitle": "Eliminați din programul de descărcare",
+  "queue.removeFromDownloader": "Elimină din programul de descărcare",
+  "queue.deleteConfirmTitle": "Elimină din programul de descărcare",
   "queue.deleteConfirmDescription":
     "Eliminați această descărcare din programul de descărcare? Va fi ignorată după ce programul de descărcare confirmă eliminarea.",
   "queue.bulkDeleteQueued":
@@ -7818,10 +7814,10 @@ const ro: LocaleDictionary = {
     "Eliminare pusă în coadă (descărcări: {{count}}); eșuate: {{failed}}.",
   "queue.bulkDeleteFailed": "Ștergerea descărcărilor selectate a eșuat.",
   "queue.bulkDeleteConfirmTitle":
-    "Eliminați selectatele din programul de descărcare",
+    "Elimină selectatele din programul de descărcare",
   "queue.bulkDeleteConfirmDescription":
     "Eliminați descărcările selectate ({{count}}) din programul de descărcare? Fișierele lor rămân pe disc. Vor fi ignorate după ce eliminarea reușește.",
-  "queue.removeDialog.deleteFiles": "Ștergeți fișierele descărcate",
+  "queue.removeDialog.deleteFiles": "Șterge fișierele descărcate",
   "queue.removeDialog.filesDeleted":
     "Clientul de descărcare șterge fișierele acestei descărcări odată cu ea.",
   "queue.removeDialog.filesKept":
@@ -7836,17 +7832,17 @@ const ro: LocaleDictionary = {
     "Punerea manuală în coadă nu este disponibilă pentru acest rezultat.",
   "queue.belowMinimumSeeders":
     "Prea puțini seederi pentru minimul acestui indexator.",
-  "importHistory.retry": "Reîncercați importul",
+  "importHistory.retry": "Reîncearcă importul",
   "importHistory.retryHelp":
     "Reevaluați fișierele descărcate existente folosind titlul și profilul de calitate curente.",
-  "importHistory.retryWithPassword": "Reîncercați cu parolă",
+  "importHistory.retryWithPassword": "Reîncearcă cu parolă",
   "importHistory.passwordRequired": "Parolă necesară",
   "importHistory.passwordPlaceholder": "Parola arhivei",
-  "importHistory.showPassword": "Afișați parola",
-  "importHistory.hidePassword": "Ascundeți parola",
+  "importHistory.showPassword": "Afișează parola",
+  "importHistory.hidePassword": "Ascunde parola",
   "importHistory.retrySuccess": "Reîncercarea importului a pornit",
   "system.title": "Starea sistemului",
-  "system.diagnosticsBundle.download": "Descărcați pachetul de diagnosticare",
+  "system.diagnosticsBundle.download": "Descarcă pachetul de diagnosticare",
   "system.diagnosticsBundle.preparing": "Se pregătește diagnosticarea…",
   "system.diagnosticsBundle.helper":
     "Jurnale, metrici și un rezumat al setărilor într-un singur fișier pentru dezvoltator. Pachetul este curățat de date sensibile în măsura posibilului și poate fi partajat într-un tichet Discord, dar nu este recomandat să îl partajați în issue-uri GitHub sau în canale Discord publice.",
@@ -7882,7 +7878,7 @@ const ro: LocaleDictionary = {
   "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Utilizatori cunoscuți",
   "settings.user": "Utilizator",
-  "settings.createUser": "Creați un utilizator",
+  "settings.createUser": "Creează un utilizator",
   "settings.username": "Nume de utilizator",
   "settings.password": "Parolă",
   "settings.passwordMinLengthError":
@@ -7890,8 +7886,8 @@ const ro: LocaleDictionary = {
   "settings.permissions": "Permisiuni",
   "settings.noUsers": "Nu sunt încărcați utilizatori.",
   "settings.temporaryPassword": "Parolă temporară",
-  "settings.resetPassword": "Resetați parola",
-  "settings.setTemporaryPassword": "Setați o parolă temporară",
+  "settings.resetPassword": "Resetează parola",
+  "settings.setTemporaryPassword": "Setează o parolă temporară",
   "settings.temporaryPasswordHelp":
     "Utilizatorul trebuie să înlocuiască această parolă după autentificarea locală. Trimiteți-o pe un canal separat și sigur.",
   "settings.passwordChangeRequired": "Schimbarea parolei este obligatorie",
@@ -7907,21 +7903,21 @@ const ro: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Dezactivat până la {{time}}",
   "settings.indexerCoolingDownUntil": "În pauză · se reia {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Indexatorul a cerut Scryer să încetinească. Căutarea se reia automat.",
+    "Indexatorul i-a cerut lui Scryer să încetinească. Căutarea se reia automat.",
   "settings.indexerLastError": "Eroare {{time}}",
   "settings.indexerLastSearched": "Căutat {{time}}",
   "settings.indexerNoActivity": "Nicio activitate",
-  "settings.indexerSyncNow": "Sincronizați acum",
-  "settings.indexerUpdate": "Actualizați indexatorul",
-  "settings.indexerCreate": "Conectați un indexator",
-  "settings.indexerCreateNew": "Conectați un indexator",
+  "settings.indexerSyncNow": "Sincronizează acum",
+  "settings.indexerUpdate": "Actualizează indexatorul",
+  "settings.indexerCreate": "Conectează un indexator",
+  "settings.indexerCreateNew": "Conectează un indexator",
   "settings.indexerManagedParentHint":
     "Configurațiile părinte Prowlarr servesc doar la administrare. Modurile de căutare provin de la indexatorii copil sincronizați.",
   "settings.indexerConfirmDiscardTitle":
     "Renunțați la modificările curente ale indexatorului?",
   "settings.indexerConfirmDiscardDescription":
     "Modificările curente ale indexatorului se vor pierde.",
-  "settings.indexerFilterPlaceholder": "Filtrați după tipul furnizorului",
+  "settings.indexerFilterPlaceholder": "Filtrează după tipul furnizorului",
   "settings.noIndexersFound": "Nu au fost găsiți indexatori.",
   "settings.indexerConfig": "Configurarea furnizorului",
   "settings.indexerDynamicFieldsLoading":
@@ -7955,30 +7951,30 @@ const ro: LocaleDictionary = {
   "settings.indexerDownloadClientAutomatic": "Automat",
   "settings.indexerDownloadClientLoading": "Se încarcă clienții de descărcare…",
   "settings.indexerDownloadClientLoadRetry":
-    "Reîncercați încărcarea clienților de descărcare",
+    "Reîncearcă încărcarea clienților de descărcare",
   "settings.indexerDownloadClientCatalogStale":
     "Opțiunile pentru clienții de descărcare pot fi învechite.",
   "settings.indexerDownloadClientSelectionInvalid":
-    "Alegeți Automat sau un client de descărcare compatibil cu acest indexator.",
+    "Alegeți „Automat” sau un client de descărcare compatibil cu acest indexator.",
   "settings.indexerDownloadClientNotApplicable": "Nu se aplică",
   "settings.indexerDownloadClientDisabled": "Dezactivat",
   "settings.indexerDownloadClientDisabledWarning":
     "{{name}} este dezactivat. Preluările vor eșua până când este activat.",
-  "settings.indexerDownloadClientChooseAutomatic": "Alegeți Automat",
+  "settings.indexerDownloadClientChooseAutomatic": "Alege Automat",
   "settings.indexerDownloadClientInvalidOption": "Nevalid: {{name}}",
   "settings.indexerDownloadClientInvalidMissing":
-    "Clientul de descărcare mapat lipsește. Alegeți un client valid sau Automat.",
+    "Clientul de descărcare mapat lipsește. Alegeți un client valid sau „Automat”.",
   "settings.indexerDownloadClientInvalidIncompatible":
     "Clientul de descărcare mapat nu este compatibil cu acest indexator.",
   "settings.indexerDownloadClientInvalidUnavailable":
-    "Clientul de descărcare mapat nu este disponibil. Alegeți un client valid sau Automat.",
+    "Clientul de descărcare mapat nu este disponibil. Alegeți un client valid sau „Automat”.",
   "settings.downloadClientDeleteConfirmDescription":
-    "Ștergeți {{name}}? Toți indexatorii mapați la el vor reveni la Automat.",
+    "Ștergeți {{name}}? Toți indexatorii mapați la el vor reveni la „Automat”.",
   "settings.mfa": "MFA",
   "settings.passkey": "Cheie de acces",
   "settings.setUp": "Configurat",
   "settings.notSetUp": "Neconfigurat",
-  "settings.resetMfa": "Resetați factorii de autentificare",
+  "settings.resetMfa": "Resetează factorii de autentificare",
   "settings.resetMfaConfirm":
     "Resetați factorii de autentificare pentru {{name}}? Toate sesiunile active și factorii de autentificare înregistrați vor fi revocați. Utilizatorul va avea nevoie din nou de credențialele principale. Dacă politica de autentificare cere MFA, va trebui să înregistreze o cheie de acces sau un autentificator nou; altfel, următoarea autentificare cu parolă va reuși fără înregistrare.",
   "settings.loginEnabled": "Autentificare activată",
@@ -7989,8 +7985,8 @@ const ro: LocaleDictionary = {
   "settings.accountOrigin.mediaServerLoginUnknown":
     "Creat prin autentificarea la serverul media",
   "settings.linkedMediaServer": "Legat de {{provider}}",
-  "settings.enableLogin": "Activați autentificarea",
-  "settings.disableLogin": "Dezactivați autentificarea",
+  "settings.enableLogin": "Activează autentificarea",
+  "settings.disableLogin": "Dezactivează autentificarea",
   "settings.disableLoginConfirm":
     "Dezactivați autentificarea pentru {{name}}? Credențialele și factorii vor fi păstrați, dar sesiunile existente vor fi revocate.",
   "settings.rules": "Reguli personalizate",
@@ -8000,11 +7996,11 @@ const ro: LocaleDictionary = {
     "Pachete doar de punctaj derivate din TRaSH Guides. Selectați un pachet pentru a aplica politica regională predefinită.",
   "settings.trashPackFrenchConflict":
     "„{{name}}” este deja activat. Dezactivați-l înainte de a activa alt pachet francez.",
-  "settings.ruleCreate": "Creați regula",
-  "settings.ruleCreateNew": "Creați o regulă nouă",
-  "settings.ruleCopyAsCustom": "Copiați ca regulă personalizată",
-  "settings.ruleUpdate": "Actualizați regula",
-  "settings.ruleApplyTemplate": "Aplicați șablonul",
+  "settings.ruleCreate": "Creează regula",
+  "settings.ruleCreateNew": "Creează o regulă nouă",
+  "settings.ruleCopyAsCustom": "Copiază ca regulă personalizată",
+  "settings.ruleUpdate": "Actualizează regula",
+  "settings.ruleApplyTemplate": "Aplică șablonul",
   "settings.ruleConfirmDiscardTitle":
     "Renunțați la modificările curente ale regulii?",
   "settings.ruleConfirmDiscardDescription":
@@ -8027,28 +8023,28 @@ const ro: LocaleDictionary = {
   "settings.communityRulePacksAllInstalled":
     "Toate pachetele de reguli ale comunității sunt deja instalate.",
   "settings.rulePackAuthor": "Autor",
-  "settings.rulePackInstall": "Instalați",
+  "settings.rulePackInstall": "Instalează",
   "settings.rulePackInstalling": "Se instalează…",
   "settings.rulePackTagFilter": "Filtru de etichete",
   "settings.rulePackTagFilterAll": "Toate titlurile",
   "settings.ruleLibraryCommunityEmpty":
     "Nu sunt disponibile pachete de reguli ale comunității. Reîmprospătați registrul de pluginuri pentru a verifica pachete noi.",
-  "settings.arrImportAction": "Importați din Arr",
+  "settings.arrImportAction": "Importă din Arr",
   "settings.ruleAiPrompt": "Prompt AI",
-  "settings.ruleAiPromptTitle": "Creați o regulă cu AI",
+  "settings.ruleAiPromptTitle": "Creează o regulă cu AI",
   "settings.ruleAiPromptDescription":
     "Descrieți rezultatul dorit, apoi copiați promptul într-un asistent AI.",
   "settings.ruleAiPromptOutcome": "Rezultatul dorit",
   "settings.ruleAiPromptOutcomePlaceholder":
-    "De exemplu: Acordați 100 de puncte lansărilor cu audio în japoneză.",
-  "settings.ruleAiPromptCopy": "Copiați promptul",
+    "De exemplu: Acordă 100 de puncte lansărilor cu audio în japoneză.",
+  "settings.ruleAiPromptCopy": "Copiază promptul",
   "settings.ruleAiPromptCopied": "Copiat",
-  "settings.arrImportTitle": "Importați formate personalizate Arr",
+  "settings.arrImportTitle": "Importă formate personalizate Arr",
   "settings.arrImportSource": "Aplicația sursă",
   "settings.arrImportJson": "JSON de formate personalizate",
   "settings.arrImportJsonPlaceholder":
-    "Lipiți un format personalizat sau o listă de formate personalizate.",
-  "settings.arrImportReviewAction": "Revizuiți formatele",
+    "Lipește un format personalizat sau o listă de formate personalizate.",
+  "settings.arrImportReviewAction": "Revizuiește formatele",
   "settings.arrImportReview": "Formate personalizate gata de tradus: {{count}}",
   "settings.arrImportNoFormats":
     "Nu au fost găsite formate personalizate valide în acest JSON.",
@@ -8065,7 +8061,7 @@ const ro: LocaleDictionary = {
   "settings.arrImportScoreRequired":
     "Introduceți un punctaj întreg pentru {{name}} înainte de traducere.",
   "settings.arrImportSuggestedScore": "Punctaj sugerat: {{score}}.",
-  "settings.arrImportUseSuggestion": "Folosiți sugestia",
+  "settings.arrImportUseSuggestion": "Folosește sugestia",
   "settings.arrImportScoreReasonExported":
     "Folosește punctajul inclus în export.",
   "settings.arrImportScoreReasonDefault":
@@ -8078,7 +8074,7 @@ const ro: LocaleDictionary = {
     "Formatul pare să identifice materiale suplimentare sau mostre.",
   "settings.arrImportAmbiguousScore":
     "Acest format are mai multe punctaje sugerate. Alegeți punctajul pe care doriți să îl aplicați.",
-  "settings.arrImportTranslate": "Traduceți în Rego",
+  "settings.arrImportTranslate": "Tradu în Rego",
   "settings.arrImportTranslationFailed":
     "Traducerea a eșuat. JSON-ul lipit este încă disponibil pentru revizuire sau reîncercare.",
   "settings.arrImportResultSummary":
@@ -8087,15 +8083,15 @@ const ro: LocaleDictionary = {
   "settings.arrImportDraftDescription":
     "Importate din JSON de formate personalizate Arr.",
   "settings.arrImportDiagnostics": "Note de traducere",
-  "settings.arrImportApply": "Folosiți ciorna importată",
+  "settings.arrImportApply": "Folosește ciorna importată",
   "settings.arrImportDialogDescription":
     "Importați formate personalizate Sonarr sau Radarr ca reguli de punctaj.",
   "settings.arrImportTabConnect": "Conectare",
   "settings.arrImportTabPaste": "Lipire JSON",
   "settings.arrImportBaseUrl": "URL de bază",
   "settings.arrImportApiKey": "Cheie API",
-  "settings.arrImportStart": "Porniți importul",
-  "settings.arrImportStartAnother": "Importați din nou",
+  "settings.arrImportStart": "Pornește importul",
+  "settings.arrImportStartAnother": "Importă din nou",
   "settings.arrImportRunning": "Se importă formatele personalizate…",
   "settings.arrImportRunFailed":
     "Importul s-a oprit înainte de a putea salva vreo regulă.",
@@ -8113,13 +8109,13 @@ const ro: LocaleDictionary = {
   "settings.arrImportDuplicateProfiles":
     "Nume de profiluri de calitate pe care sursa le repetă cu punctaje diferite: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
-  "settings.maintainerrImportAction": "Migrați din Maintainerr",
-  "settings.maintainerrImportTitle": "Migrați din Maintainerr",
+  "settings.maintainerrImportAction": "Migrează din Maintainerr",
+  "settings.maintainerrImportTitle": "Migrează din Maintainerr",
   "settings.maintainerrImportDescription":
     "Scryer citește grupurile de reguli dintr-un Maintainerr care rulează și salvează fiecare grup ca regulă de ciclu de viață.",
   "settings.maintainerrImportBaseUrl": "URL Maintainerr",
-  "settings.maintainerrImportStart": "Porniți importul",
-  "settings.maintainerrImportStartAnother": "Importați din nou",
+  "settings.maintainerrImportStart": "Pornește importul",
+  "settings.maintainerrImportStartAnother": "Importă din nou",
   "settings.maintainerrImportRunning": "Se importă grupurile de reguli…",
   "settings.maintainerrImportRunningCount":
     "Se importă grupurile de reguli… {{done}} din {{total}}",
@@ -8147,7 +8143,8 @@ const ro: LocaleDictionary = {
     "Grupul are mai multe reguli decât încap într-o regulă de ciclu de viață.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
     "Tipul media al grupului nu este unul asupra căruia acționează Scryer.",
-  "settings.maintainerrImportCode.ruleInvalid": "O regulă este malformată.",
+  "settings.maintainerrImportCode.ruleInvalid":
+    "O regulă nu are un format valid.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "O regulă compară cu o altă proprietate care lipsește.",
   "settings.maintainerrImportCode.ruleUsernameMissing":
@@ -8296,7 +8293,7 @@ const ro: LocaleDictionary = {
   "settings.refReleaseSizeBytes":
     "Dimensiunea fișierului în octeți (folosiți scryer.size_gib() pentru conversie)",
   "settings.refReleaseAgeDays":
-    "Zile întregi de la momentul publicării la indexator până la preluarea lansării. Un fapt al listării indexatorului, fixat la preluare: vârsta la preluare, care nu se mai schimbă după aceea. O lansare încă nepreluată este datată până acum. null când momentul publicării este necunoscut și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
+    "Zile întregi de la momentul publicării la indexator până la preluarea lansării. Un fapt al listării indexatorului, fixat la preluare: vârsta la preluare, care nu se mai schimbă după aceea. Pentru o lansare încă nepreluată, vârsta se calculează până acum. null când momentul publicării este necunoscut și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseThumbsUp":
     "Voturi pozitive la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseThumbsDown":
@@ -8308,17 +8305,17 @@ const ro: LocaleDictionary = {
   "settings.ruleTestListingProtocol": "Protocol de descărcare",
   "settings.ruleTestModeLabel": "Ce testați",
   "settings.ruleTestModeRelease": "Numele lansării",
-  "settings.ruleTestModeStoredFile": "Testați un fișier stocat",
+  "settings.ruleTestModeStoredFile": "Testează un fișier stocat",
   "settings.ruleTestStoredFile": "Fișier stocat",
   "settings.ruleTestStoredFileHelp":
     "Punctat cu dimensiunea proprie a fișierului și faptele listării indexatorului fixate la preluare.",
   "settings.ruleTestStoredFileSelectTitle":
-    "Selectați mai întâi un titlu din bibliotecă",
+    "Selectează mai întâi un titlu din bibliotecă",
   "settings.ruleTestStoredFileLoading": "Se încarcă fișierele…",
-  "settings.ruleTestStoredFilePlaceholder": "Selectați un fișier",
+  "settings.ruleTestStoredFilePlaceholder": "Selectează un fișier",
   "settings.ruleTestStoredFileNone":
     "Niciun fișier pentru acest titlu sau episod",
-  "settings.ruleTestStoredFileFilter": "Filtrați fișierele",
+  "settings.ruleTestStoredFileFilter": "Filtrează fișierele",
   "settings.ruleTestStoredFileLoadFailed":
     "Fișierele acestui titlu nu au putut fi încărcate.",
   "settings.ruleTestListingFacts": "Faptele listării",
@@ -8385,15 +8382,15 @@ const ro: LocaleDictionary = {
     "Alegeri explicite ale profilului; null lasă neschimbată valoarea implicită a personei",
   "settings.refSectionScoringOverrides": "— Suprascrieri de punctaj",
   "settings.refOverrideX265":
-    "Permiteți HEVC non-4K; null moștenește valoarea implicită a personei",
+    "Permite HEVC non-4K; null moștenește valoarea implicită a personei",
   "settings.refOverrideDolbyVision":
-    "Respingeți Dolby Vision fără strat de rezervă; null moștenește valoarea implicită a personei",
+    "Respinge Dolby Vision fără strat de rezervă; null moștenește valoarea implicită a personei",
   "settings.refOverrideCompact":
-    "Preferați codările compacte; null moștenește valoarea implicită a personei",
+    "Preferă codările compacte; null moștenește valoarea implicită a personei",
   "settings.refOverrideLossless":
-    "Preferați audio fără pierderi; null moștenește valoarea implicită a personei",
+    "Preferă audio fără pierderi; null moștenește valoarea implicită a personei",
   "settings.refOverrideUpscaled":
-    "Penalizați lansările scalate în sus; null moștenește valoarea implicită a personei",
+    "Penalizează lansările scalate în sus; null moștenește valoarea implicită a personei",
   "settings.refCtxCoverageTotalRuntime":
     "Durata combinată în minute pentru acoperirea lansării, când este cunoscută",
   "settings.refCtxCoverageMemberRuntime":
@@ -8533,7 +8530,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.navCollections": "Liste și colecții",
   "settings.overlays.navSync": "Setări de sincronizare",
   "settings.overlays.collectionsDescription":
-    "Postere pentru listele afișate în Plex ca colecții. Alegeți ce liste devin colecții, și ordinea lor, din pagina Liste.",
+    "Postere pentru listele afișate în Plex ca colecții. Alegeți din pagina „Liste” ce liste devin colecții și în ce ordine.",
   "settings.overlays.description":
     "Insigne de calitate (rezoluție, HDR, audio, ediție) desenate peste postere pe baza fișierelor media proprii ale fiecărui titlu. Originalele sunt păstrate, iar posterele se reconstruiesc automat după importuri și îmbunătățiri.",
   "settings.overlays.loadError":
@@ -8548,7 +8545,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.failedCount": "Randare eșuată: {{count}}.",
   "settings.overlays.noArtworkCount":
     "Fără imagine de poster pe care să se deseneze încă: {{count}}; se randează după ce metadatele furnizează un poster.",
-  "settings.overlays.rebuild": "Reconstruiți acum",
+  "settings.overlays.rebuild": "Reconstruiește acum",
   "settings.overlays.rebuildQueued":
     "Reconstruirea suprapunerilor a pornit. Posterele neschimbate sunt omise.",
   "settings.overlays.passRunning":
@@ -8556,8 +8553,8 @@ const ro: LocaleDictionary = {
   "settings.overlays.passQueued": "Reconstruirea a fost pusă în coadă.",
   "settings.overlays.pushTitle": "Servere media",
   "settings.overlays.pushHelp":
-    "Încarcă fiecare poster cu suprapunere la elementul de pe server cu care este potrivit titlul său. Posterele Plex sunt blocate, iar Plex este lăsat în pace în orele sale programate de întreținere. O conexiune Jellyfin detectată ca Silo primește posterele prin API-ul propriu al Silo. Un poster pe care îl schimbați ulterior pe server este lăsat neatins. Oprirea unui server pune la loc fiecare poster fără suprapunere.",
-  "settings.overlays.pushFor": "Trimiteți posterele la {{server}}",
+    "Încarcă fiecare poster cu suprapunere la elementul de pe server cu care este potrivit titlul său. Posterele Plex sunt blocate, iar Plex nu este accesat în orele sale programate de întreținere. O conexiune Jellyfin detectată ca Silo primește posterele prin API-ul propriu al Silo. Un poster pe care îl schimbați ulterior pe server este lăsat neatins. Oprirea unui server pune la loc fiecare poster fără suprapunere.",
+  "settings.overlays.pushFor": "Trimite posterele la {{server}}",
   "settings.overlays.pushOn": "Posterele vor fi trimise la {{server}}.",
   "settings.overlays.pushOff":
     "Posterele fără suprapunere vor fi puse la loc în {{server}}.",
@@ -8574,7 +8571,7 @@ const ro: LocaleDictionary = {
     "Inaccesibil: conexiunea este oprită sau nu are credențial.",
   "settings.overlays.pushSilo": "Silo",
   "settings.overlays.pushNoServers":
-    "Încă nu există conexiuni la servere media. Adăugați una la Servere media.",
+    "Încă nu există conexiuni la servere media. Adăugați una la „Servere media”.",
   "settings.overlays.pushLoadError":
     "Serverele media nu au putut fi încărcate.",
   "settings.overlays.refusal.unavailable":
@@ -8611,8 +8608,8 @@ const ro: LocaleDictionary = {
   "settings.overlays.refusal.episodeFacetUnsupported":
     "Suprapunerile pentru episoade sunt doar pentru biblioteci de seriale și anime.",
   "settings.overlays.refusal.episodeStillFetchFailed":
-    "Cadrul episodului nu a putut fi preluat. Se reîncearcă mai târziu.",
-  "settings.overlays.revertAll": "Readuceți toate la originale",
+    "Cadrul episodului nu a putut fi descărcat. Se reîncearcă mai târziu.",
+  "settings.overlays.revertAll": "Readu toate la originale",
   "settings.overlays.revertConfirmTitle":
     "Readuceți fiecare poster la original?",
   "settings.overlays.revertConfirm":
@@ -8642,9 +8639,9 @@ const ro: LocaleDictionary = {
   "settings.overlays.episodeStillsHelp":
     "Scryer păstrează o copie a cadrului fiecărui episod pentru a desena pe el suprapunerile. Numărarea citește fiecare episod din aceste biblioteci, așa că rulează doar când cereți.",
   "settings.overlays.episodeStillsFailed":
-    "Preluări eșuate: {{count}}. Cel mai des: {{reason}}",
-  "settings.overlays.episodeStillsNoFailures": "Nicio preluare eșuată.",
-  "settings.overlays.episodeStillsCount": "Numărați episoadele",
+    "Cadre nedescărcate: {{count}}. Cel mai des: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures": "Nicio descărcare eșuată.",
+  "settings.overlays.episodeStillsCount": "Numără episoadele",
   "settings.overlays.episodeStillsCounting": "Se numără…",
   "settings.overlays.episodeStillsCounts":
     "Episoade cu fișier: {{withFile}}. Cadre păstrate: {{ready}}. În așteptare: {{pending}}.",
@@ -8652,7 +8649,7 @@ const ro: LocaleDictionary = {
     "Progresul cadrelor episoadelor nu a putut fi încărcat.",
   "settings.overlays.episodeStillsCountError":
     "Episoadele nu au putut fi numărate.",
-  "settings.overlays.turnOn": "Porniți",
+  "settings.overlays.turnOn": "Pornește",
   "settings.overlays.builtinTemplate": "Integrat",
   "settings.overlays.countdownTitle": "Numărătoare inversă până la ștergere",
   "settings.overlays.countdownTemplate": "Șablon de numărătoare inversă",
@@ -8684,11 +8681,11 @@ const ro: LocaleDictionary = {
   "settings.overlays.templateSvg": "SVG",
   "settings.overlays.templateHelp":
     "Versiunea formatului de șablon: {{version}}. Câmpuri: {{fields}}.",
-  "settings.overlays.validate": "Verificați șablonul",
-  "settings.overlays.addBadge": "Adăugați insignă",
+  "settings.overlays.validate": "Verifică șablonul",
+  "settings.overlays.addBadge": "Adaugă insignă",
   "settings.overlays.badges": "Insigne",
   "settings.overlays.noBadges": "Încă nu există insigne. Adăugați una mai sus.",
-  "settings.overlays.removeBadge": "Eliminați insigna",
+  "settings.overlays.removeBadge": "Elimină insigna",
   "settings.overlays.badgeKindResolution": "Rezoluție",
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
@@ -8696,7 +8693,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.badgeKindStatus": "Starea serialului",
   "settings.overlays.badgeKindRatings": "Evaluări",
   "settings.overlays.ratingSources": "Surse",
-  "settings.overlays.ratingSourcesNone": "Alegeți sursele",
+  "settings.overlays.ratingSourcesNone": "Alege sursele",
   "settings.overlays.ratingsHelp":
     "Fiecare sursă primește o casetă cu logoul și scorul ei. Casetele pentru sursele de la care un titlu nu are scor sunt omise, iar restul se strâng. Previzualizarea arată scorurile titlului de previzualizare.",
   "settings.overlays.ratingLayout": "Logo",
@@ -8712,7 +8709,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.textFitOff": "Dimensiune fixă",
   "settings.overlays.textFitShrink": "Micșorare pentru încadrare",
   "settings.overlays.textFitWrap": "Încadrare pe rânduri, cel mult {{lines}}",
-  "settings.overlays.formatLogos": "Afișați logourile formatelor",
+  "settings.overlays.formatLogos": "Afișează logourile formatelor",
   "settings.overlays.formatLogosHelp":
     "Desenează Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD și IMAX ca logouri, dimensionate după text. Celelalte valori rămân text.",
   "settings.overlays.badgeKindCodec": "Codec video",
@@ -8736,8 +8733,8 @@ const ro: LocaleDictionary = {
     "Niciun șablon personalizat pentru episoade. Bibliotecile folosesc șablonul integrat pentru episoade.",
   "settings.overlays.episodeTemplate": "Șablon pentru episoade",
   "settings.overlays.episodeTemplateFor":
-    "Șablon pentru episoade pentru {{library}}",
-  "settings.overlays.duplicateTemplate": "Duplicați",
+    "Șablonul de episod pentru {{library}}",
+  "settings.overlays.duplicateTemplate": "Duplică",
   "settings.overlays.templateCopyName": "{{name}} (copie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
     "Bibliotecile care folosesc „{{name}}” trec la șablonul integrat pentru episoade, iar imaginile episoadelor lor sunt redesenate.",
@@ -8746,7 +8743,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.previewOnMovies": "Filme",
   "settings.overlays.previewOnSeries": "Seriale",
   "settings.overlays.previewOnAnime": "Anime",
-  "settings.overlays.previewShuffle": "Amestecați",
+  "settings.overlays.previewShuffle": "Amestecă",
   "settings.overlays.previewLibraryPosterTitle":
     "Afișat pe {{title}} din biblioteca dvs.",
   "settings.overlays.previewCatalogPosterTitle":
@@ -8755,18 +8752,18 @@ const ro: LocaleDictionary = {
   "settings.overlays.badgeText": "Text",
   "settings.overlays.badgeTextHelp":
     "Text fix și substituenți de câmp, de exemplu {{example}}.",
-  "settings.overlays.showWhen": "Afișați când",
-  "settings.overlays.hideWhen": "Ascundeți când",
+  "settings.overlays.showWhen": "Afișează când",
+  "settings.overlays.hideWhen": "Ascunde când",
   "settings.overlays.conditionHelp":
-    "Insigna apare pentru valorile bifate la Afișați când, cu excepția celor bifate la Ascundeți când. Ascunderea are prioritate.",
+    "Insigna apare pentru valorile bifate la „Afișează când”, cu excepția celor bifate la „Ascunde când”. Ascunderea are prioritate.",
   "settings.overlays.conditionTextOnly":
     "Aceste condiții folosesc o sintaxă pe care listele derulante nu o pot afișa, așa că sunt editate ca text: un câmp (are o valoare), field=a|b sau field!=a|b, cu ; între clauze.",
-  "settings.overlays.conditionField": "Afișați pentru",
+  "settings.overlays.conditionField": "Afișează pentru",
   "settings.overlays.conditionFieldNone": "Întotdeauna (fără condiție)",
   "settings.overlays.conditionAll": "Toate",
   "settings.overlays.conditionNever": "Niciodată",
   "settings.overlays.editionValuesHelp":
-    "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați Afișați când gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
+    "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",
@@ -8783,10 +8780,10 @@ const ro: LocaleDictionary = {
   "settings.overlays.alignRight": "Dreapta",
   "settings.overlays.coordinatesHelp":
     "Pozițiile și dimensiunile sunt pe o grilă {{width}} x {{height}} care se scalează la fiecare poster. Trageți o insignă în previzualizare pentru a o muta.",
-  "settings.overlays.editAsSvg": "Editați ca SVG",
+  "settings.overlays.editAsSvg": "Editează ca SVG",
   "settings.overlays.unsupportedTemplate":
     "Acest șablon folosește SVG pe care editorul vizual nu îl poate afișa, așa că poate fi editat doar ca SVG mai jos.",
-  "settings.overlays.resetToBuiltin": "Reîncepeți de la șablonul integrat",
+  "settings.overlays.resetToBuiltin": "Reîncepe de la șablonul integrat",
   "settings.overlays.preview": "Previzualizare",
   "settings.overlays.previewRendering": "Se randează previzualizarea",
   "settings.overlays.previewLibraryPoster":
@@ -8812,9 +8809,9 @@ const ro: LocaleDictionary = {
     "Scryer caută la acest furnizor doar pentru tipurile de conținut selectate. Recomandările pluginului stabilesc aceste valori implicite, dar nu vă restrâng opțiunile.",
   "settings.subtitleProviderEmpty":
     "Încă nu este configurat niciun furnizor de subtitrări.",
-  "settings.subtitleProviderCreate": "Adăugați un furnizor de subtitrări",
-  "settings.subtitleProviderCreateNew": "Creați un furnizor de subtitrări nou",
-  "settings.subtitleProviderEdit": "Editați furnizorul de subtitrări",
+  "settings.subtitleProviderCreate": "Adaugă un furnizor de subtitrări",
+  "settings.subtitleProviderCreateNew": "Creează un furnizor de subtitrări nou",
+  "settings.subtitleProviderEdit": "Editează furnizorul de subtitrări",
   "settings.subtitleProviderConfirmDiscardTitle":
     "Renunțați la modificările curente ale furnizorului de subtitrări?",
   "settings.subtitleProviderConfirmDiscardDescription":
@@ -8832,11 +8829,11 @@ const ro: LocaleDictionary = {
   "settings.subtitleProviderSecretStored":
     "Valoarea stocată se păstrează dacă nu este înlocuită",
   "settings.sub.languages": "Limbile subtitrărilor",
-  "settings.sub.languagePickerAriaLabel": "Selectați limbile subtitrărilor",
-  "settings.sub.languagePickerSelect": "Selectați limbile...",
-  "settings.sub.languagePickerSearch": "Căutați limbi...",
+  "settings.sub.languagePickerAriaLabel": "Selectează limbile subtitrărilor",
+  "settings.sub.languagePickerSelect": "Selectează limbile...",
+  "settings.sub.languagePickerSearch": "Caută limbi...",
   "settings.sub.languagePickerEmpty": "Nu au fost găsite limbi",
-  "settings.sub.languagePickerRemove": "Eliminați {{language}}",
+  "settings.sub.languagePickerRemove": "Elimină {{language}}",
   "settings.sub.hiPreference": "Pentru persoane cu deficiențe de auz",
   "settings.sub.forcedOnly": "Doar subtitrări forțate",
   "settings.sub.minScoreSeries": "Procent minim de potrivire pentru seriale",
@@ -8845,15 +8842,15 @@ const ro: LocaleDictionary = {
     "Subtitrările sub acest procent de potrivire sunt omise. Serialele au nevoie de un prag mai mare, deoarece potrivirea la nivel de episod trebuie să fie exactă.",
   "settings.sub.searchInterval": "Interval de căutare (ore)",
   "settings.sub.autoDownload": "Descărcare automată la import",
-  "settings.sub.excludeAi": "Excludeți subtitrările traduse cu AI",
-  "settings.sub.excludeMachine": "Excludeți subtitrările traduse automat",
-  "settings.sub.syncEnabled": "Corectați automat sincronizarea subtitrărilor",
+  "settings.sub.excludeAi": "Exclude subtitrările traduse cu AI",
+  "settings.sub.excludeMachine": "Exclude subtitrările traduse automat",
+  "settings.sub.syncEnabled": "Corectează automat sincronizarea subtitrărilor",
   "settings.sub.syncEnabledHelp":
     "Folosește analiza audio pentru a corecta decalajul de sincronizare din subtitrările descărcate.",
   "settings.sub.syncThresholdSeries":
-    "Corectați automat la sau sub acest procent (seriale)",
+    "Corectează automat la sau sub acest procent (seriale)",
   "settings.sub.syncThresholdMovie":
-    "Corectați automat la sau sub acest procent (filme)",
+    "Corectează automat la sau sub acest procent (filme)",
   "settings.sub.syncThresholdHelp":
     "Subtitrările cu punctaj scăzut au mai multe șanse să aibă probleme de sincronizare. Subtitrările peste acest procent de potrivire sunt considerate bine sincronizate.",
   "settings.sub.syncMaxOffset": "Corecție maximă (secunde)",
@@ -8864,7 +8861,7 @@ const ro: LocaleDictionary = {
     "Instalați {{plugin}} pentru a debloca setările de corectare automată a sincronizării.",
   "settings.sub.syncPluginLoadingCatalog":
     "Se verifică catalogul de pluginuri...",
-  "settings.sub.syncPluginInstall": "Instalați pluginul",
+  "settings.sub.syncPluginInstall": "Instalează pluginul",
   "settings.sub.syncPluginInstalling": "Se instalează...",
   "settings.sub.syncPluginUnavailable":
     "Enhanced Subtitle Sync nu este disponibil în catalogul de pluginuri.",
@@ -8899,7 +8896,7 @@ const ro: LocaleDictionary = {
   "settings.pp.priority": "Prioritate",
   "settings.pp.priorityHelp": "Numărul mai mic rulează primul.",
   "settings.pp.facets": "Se aplică la",
-  "settings.pp.debug": "Capturați ieșirea scriptului",
+  "settings.pp.debug": "Capturează ieșirea scriptului",
   "settings.pp.runHistory": "Istoricul rulărilor",
   "settings.pp.noRuns": "Încă nicio execuție.",
   "settings.pp.outputNotCaptured":
@@ -8911,7 +8908,7 @@ const ro: LocaleDictionary = {
   "settings.pp.updated": "Scriptul a fost actualizat.",
   "settings.pp.deleted": "Scriptul a fost șters.",
   "settings.pp.toggled": "Script {{state}}.",
-  "settings.pp.createNewScript": "Creați un script nou",
+  "settings.pp.createNewScript": "Creează un script nou",
   "settings.pp.confirmDiscardTitle":
     "Renunțați la modificările curente ale scriptului de post-procesare?",
   "settings.pp.confirmDiscardDescription":
@@ -8919,17 +8916,17 @@ const ro: LocaleDictionary = {
   "settings.pp.inlineShellConfirmTitle": "Permiteți scriptul shell inline?",
   "settings.pp.inlineShellConfirmDescription":
     "Scripturile de post-procesare inline rulează prin shell-ul serverului după importuri. Salvați doar scripturi pe care le-ați verificat și în care aveți încredere.",
-  "settings.pp.inlineShellConfirm": "Permiteți shell inline",
+  "settings.pp.inlineShellConfirm": "Permite shell inline",
   "settings.plugins": "Pluginuri",
   "settings.scripts": "Scripturi",
   "settings.pluginRuntimeMemoryEstimate":
     "Utilizarea estimată a memoriei de rulare a pluginurilor",
-  "settings.pluginsRefresh": "Reîmprospătați catalogul",
+  "settings.pluginsRefresh": "Reîmprospătează catalogul",
   "settings.pluginAutoUpdateEnabled":
-    "Actualizați automat patch-urile pluginurilor",
+    "Actualizează automat patch-urile pluginurilor",
   "settings.pluginAutoUpdateEnabledHelp":
-    "Când este activat, Reîmprospătarea catalogului de pluginuri programată (sau rularea manuală a acelei sarcini) actualizează pluginurile oficiale la cea mai recentă versiune patch, de ex. 1.0.1 → 1.0.2, și instalează versiuni optimizate ale versiunii instalate când există. Versiunile minore și majore rămân la decizia operatorului.",
-  "settings.pluginsUpdateAll": "Actualizați tot",
+    "Când este activat, sarcina programată „Reîmprospătarea catalogului de pluginuri” (sau rularea manuală a acesteia) actualizează pluginurile oficiale la cea mai recentă versiune patch, de ex. 1.0.1 → 1.0.2, și instalează versiuni optimizate ale versiunii instalate când există. Versiunile minore și majore rămân la decizia operatorului.",
+  "settings.pluginsUpdateAll": "Actualizează tot",
   "settings.pluginsUpdatingAll": "Se actualizează tot…",
   "settings.host": "Gazdă",
   "settings.port": "Port",
@@ -8937,7 +8934,7 @@ const ro: LocaleDictionary = {
   "settings.externalUrl": "URL extern",
   "settings.externalUrlHint":
     "URL-ul văzut de browser, folosit pentru legăturile de redare Jellyfin sau Emby.",
-  "label.watchIn": "Vizionați în",
+  "label.watchIn": "Vizionează în",
   "settings.pluginsInstalled": "Instalate",
   "settings.pluginsAvailable": "Disponibile",
   "settings.pluginsNoInstalled": "Niciun plugin instalat.",
@@ -8954,14 +8951,14 @@ const ro: LocaleDictionary = {
   "settings.pluginCategoryNotification": "Notificare",
   "settings.pluginCategorySubtitleProvider": "Furnizor de subtitrări",
   "settings.pluginOfficialOnly": "Doar oficiale",
-  "settings.pluginInstall": "Instalați",
+  "settings.pluginInstall": "Instalează",
   "settings.pluginInstalling": "Se instalează…",
   "settings.pluginInstallDownloading": "Se descarcă",
   "settings.pluginInstallVerifying": "Se verifică",
   "settings.pluginInstallInstalling": "Se instalează",
-  "settings.pluginUninstall": "Dezinstalați",
-  "settings.pluginRevertToBundled": "Reveniți la versiunea inclusă",
-  "settings.pluginRevert": "Reveniți",
+  "settings.pluginUninstall": "Dezinstalează",
+  "settings.pluginRevertToBundled": "Revino la versiunea inclusă",
+  "settings.pluginRevert": "Revino",
   "settings.pluginUninstallWarning":
     "Dezinstalarea acestui plugin îi șterge definitiv toate setările. Pentru a păstra setările, dezactivați pluginul în schimb.",
   "settings.pluginRevertToBundledWarning":
@@ -8977,12 +8974,12 @@ const ro: LocaleDictionary = {
   "settings.pluginBlockedNotRunning": "Nu rulează",
   "settings.pluginSource": "Sursă",
   "settings.pluginDocs": "Documentație",
-  "settings.pluginInstallManually": "Instalați manual",
+  "settings.pluginInstallManually": "Instalează manual",
   "settings.pluginManualUploadTitle": "Încărcare fișier local",
   "settings.pluginManualUploadHelp":
     "Încărcați o versiune locală a unui plugin pentru iterații rapide. Scryer acceptă fișiere .wasm brute și pachete .wasm.zst.",
-  "settings.pluginManualUploadSelect": "Alegeți fișierul pluginului",
-  "settings.pluginManualUploadInstall": "Revizuiți și instalați fișierul",
+  "settings.pluginManualUploadSelect": "Alege fișierul pluginului",
+  "settings.pluginManualUploadInstall": "Revizuiește și instalează fișierul",
   "settings.pluginManualUploadNoFile": "Niciun fișier de plugin selectat.",
   "settings.pluginManualUploadFormats": "Formate acceptate: .wasm și .wasm.zst",
   "settings.pluginManualFileUnsupported":
@@ -8993,18 +8990,18 @@ const ro: LocaleDictionary = {
     "Urmează să rulați cod de plugin local neverificat în Scryer. Instalați doar fișiere pe care le-ați construit dvs. sau în care aveți încredere explicit.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Înțeleg că acest plugin va rula cod personalizat cu permisiunile declarate în manifestul său.",
-  "settings.pluginManualUploadConfirmAction": "Instalați pluginul local",
+  "settings.pluginManualUploadConfirmAction": "Instalează pluginul local",
   "settings.pluginManualRepoTitle": "Instalare din depozit GitHub",
   "settings.pluginManualRepoHelp":
     "Instalați un plugin neverificat direct dintr-un depozit GitHub de pluginuri care publică formatul de catalog de pluginuri Scryer.",
   "settings.pluginManualRepoUrl": "Depozit GitHub de pluginuri",
-  "settings.pluginInspectManual": "Inspectați depozitul",
+  "settings.pluginInspectManual": "Inspectează depozitul",
   "settings.pluginOverride": "Suprascriere",
   "settings.pluginVersion": "v{{version}}",
   "settings.pluginUpdateAvailable": "Actualizare: v{{version}}",
-  "settings.pluginUpgrade": "Actualizați la v{{version}}",
+  "settings.pluginUpgrade": "Actualizează la v{{version}}",
   "settings.pluginOptimizedBuildAvailable": "Versiune optimizată disponibilă",
-  "settings.pluginInstallOptimizedBuild": "Instalați versiunea optimizată",
+  "settings.pluginInstallOptimizedBuild": "Instalează versiunea optimizată",
   "status.pluginInstalled": "Pluginul „{{name}}” a fost instalat.",
   "status.pluginInstallAlreadyInProgress":
     "Pluginul „{{name}}” se instalează sau se actualizează deja.",
@@ -9034,7 +9031,7 @@ const ro: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Preluări maxime pe lună",
   "form.indexerMonthlyLimitPlaceholder": "Fără limită",
   "form.indexerMonthlyLimitHelp":
-    "Numără doar traficul observat de această instanță Scryer. O preluare este rezervată înainte de preluarea lansării și rămâne numărată dacă rezultatul ei este incert. Limitele se resetează la 00:00 UTC în prima zi a fiecărei luni.",
+    "Numără doar traficul observat de această instanță Scryer. O preluare este rezervată înainte de descărcarea lansării și rămâne numărată dacă rezultatul ei este incert. Limitele se resetează la 00:00 UTC în prima zi a fiecărei luni.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Cererile maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9052,8 +9049,8 @@ const ro: LocaleDictionary = {
   "form.indexerValidation":
     "Numele, tipul furnizorului și URL-ul de bază sunt obligatorii.",
   "qualityProfile.noProfilesFound": "Nu au fost găsite profiluri.",
-  "qualityProfile.createNewProfile": "Creați un profil de calitate nou",
-  "qualityProfile.editProfile": "Editați profilul de calitate",
+  "qualityProfile.createNewProfile": "Creează un profil de calitate nou",
+  "qualityProfile.editProfile": "Editează profilul de calitate",
   "qualityProfile.confirmDiscardTitle":
     "Renunțați la modificările curente ale profilului de calitate?",
   "qualityProfile.confirmDiscardDescription":
@@ -9064,12 +9061,12 @@ const ro: LocaleDictionary = {
   "qualityProfile.qualityPreference": "Preferința de calitate",
   "qualityProfile.qualityPreferenceHelp":
     "Cea mai mare preferință prima. Lansările sunt comparate după această ordine la pasul nivelului de calitate din ordinea deciziei. Nivelurile noi sunt adăugate la preferința cea mai mică.",
-  "qualityProfile.moveQualityTierUp": "Mutați {{value}} în sus",
-  "qualityProfile.moveQualityTierDown": "Mutați {{value}} în jos",
-  "qualityProfile.dragQualityTier": "Trageți pentru a reordona {{value}}",
+  "qualityProfile.moveQualityTierUp": "Mută {{value}} în sus",
+  "qualityProfile.moveQualityTierDown": "Mută {{value}} în jos",
+  "qualityProfile.dragQualityTier": "Trage pentru a reordona {{value}}",
   "qualityProfile.noQualityTiersSelected": "Niciun nivel de calitate selectat.",
-  "qualityProfile.removeQualityTier": "Eliminați nivelul de calitate {{value}}",
-  "qualityProfile.addQualityTier": "Adăugați {{value}} la selecție",
+  "qualityProfile.removeQualityTier": "Elimină nivelul de calitate {{value}}",
+  "qualityProfile.addQualityTier": "Adaugă {{value}} la selecție",
   "qualityProfile.availableQualityTiers": "Niveluri de calitate disponibile",
   "qualityProfile.allQualityTiersSelected":
     "Toate nivelurile de calitate cunoscute sunt selectate.",
@@ -9089,7 +9086,7 @@ const ro: LocaleDictionary = {
     "Permiteți lansările Dolby Vision. Unele ecrane nu pot reda corect conținutul Dolby Vision, așa că s-ar putea să nu fie dorit de toată lumea.",
   "qualityProfile.preferRemux": "Remux preferat",
   "qualityProfile.preferRemuxInfo":
-    "Remuxurile sunt copii la calitate completă ale suporturilor fizice. Este util mai ales cu persona Audiofil.",
+    "Remuxurile sunt copii la calitate completă ale suporturilor fizice. Este util mai ales cu persona „Audiofil”.",
   "qualityProfile.allowBdDisk": "Disc BD",
   "qualityProfile.allowBdDiskInfo":
     "Permiteți lansărilor de tip imagine BD/disc (lansări de tip ISO/disc Blu-ray) să treacă de profil.",
@@ -9115,15 +9112,15 @@ const ro: LocaleDictionary = {
   "qualityProfile.noSelectedItems": "Nimic selectat.",
   "qualityProfile.aboutSection": "Despre {{title}}",
   "qualityProfile.useDefaultQualityFallback":
-    "Folosiți calitatea implicită de rezervă",
+    "Folosește calitatea implicită de rezervă",
   "qualityProfile.defaultCategoryProfiles": "Profiluri implicite pe categorii",
   "qualityProfile.scoringAndPreferences": "Punctaj și preferințe",
   "qualityProfile.scoringAndPreferencesInfo":
     "Controlați cum sunt clasate și filtrate lansările. Setați o persona de punctaj, preferințe și comportamentul de îmbunătățire.",
-  "qualityProfile.facetPersonaUseDefault": "Folosiți implicitul",
+  "qualityProfile.facetPersonaUseDefault": "Folosește implicitul",
   "qualityProfile.scoringPersona": "Persona de punctaj",
   "qualityProfile.scoringPersonaInfo":
-    "Ponderi de punctaj predefinite care prioritizează diferite calități ale lansărilor. Echilibrat este recomandat pentru majoritatea utilizatorilor.",
+    "Ponderi de punctaj predefinite care prioritizează diferite calități ale lansărilor. „Echilibrat” este recomandat pentru majoritatea utilizatorilor.",
   "qualityProfile.personaBalanced": "Echilibrat",
   "qualityProfile.personaAudiophile": "Audiofil",
   "qualityProfile.personaEfficient": "Eficient",
@@ -9131,20 +9128,20 @@ const ro: LocaleDictionary = {
   "qualityProfile.scoringOverrides": "Suprascrieri de punctaj",
   "qualityProfile.scoringOverridesInfo":
     "Suprascrieți anumite comportamente de punctaj indiferent de persona selectată. Lăsați „Implicit” pentru a folosi setarea personei.",
-  "qualityProfile.overrideAllowX265Non4k": "Permiteți x265 sub 4K",
+  "qualityProfile.overrideAllowX265Non4k": "Permite x265 sub 4K",
   "qualityProfile.overrideAllowX265Non4kInfo":
     "Permiteți lansările codate x265/HEVC la rezoluții sub 4K. Unele dispozitive au dificultăți cu x265 la rezoluții mai mici.",
   "qualityProfile.overrideBlockDvNoFallback":
-    "Blocați DV fără strat de rezervă",
+    "Blochează DV fără strat de rezervă",
   "qualityProfile.overrideBlockDvNoFallbackInfo":
     "Blocați lansările Dolby Vision fără strat de rezervă HDR10, care pot apărea verzi/mov pe ecranele fără DV.",
-  "qualityProfile.overridePreferCompact": "Preferați codările compacte",
+  "qualityProfile.overridePreferCompact": "Preferă codările compacte",
   "qualityProfile.overridePreferCompactInfo":
     "Recompensați codările mai mici, eficiente ca lățime de bandă. Util pentru stocare limitată sau streaming pe conexiuni mai lente.",
-  "qualityProfile.overridePreferLossless": "Preferați audio fără pierderi",
+  "qualityProfile.overridePreferLossless": "Preferă audio fără pierderi",
   "qualityProfile.overridePreferLosslessInfo":
     "Acordați puncte bonus lansărilor cu piste audio fără pierderi (TrueHD, FLAC, DTS-HD MA).",
-  "qualityProfile.overrideBlockUpscaled": "Blocați scalarea în sus cu AI",
+  "qualityProfile.overrideBlockUpscaled": "Blochează scalarea în sus cu AI",
   "qualityProfile.overrideBlockUpscaledInfo":
     "Blocați lansările scalate în sus cu AI. Aceste lansări au adesea artefacte și nu sunt la rezoluție nativă reală.",
   "qualityProfile.cutoffTier": "Nivel limită",
@@ -9155,7 +9152,7 @@ const ro: LocaleDictionary = {
   "qualityProfile.minScoreToGrabInfo":
     "Preluați doar lansările cu punctaj egal sau peste acest prag. Lăsați gol pentru niciun minim.",
   "qualityProfile.minScorePlaceholder": "Fără minim",
-  "qualityProfile.confirmDeleteTitle": "Ștergeți profilul de calitate",
+  "qualityProfile.confirmDeleteTitle": "Șterge profilul de calitate",
   "qualityProfile.confirmDeleteDescription":
     "Sigur doriți să ștergeți profilul de calitate „{{name}}”? Acțiunea nu poate fi anulată.",
   "qualityProfile.deleteDisabledInUse":
@@ -9185,13 +9182,12 @@ const ro: LocaleDictionary = {
   "seriesOverview.selectColumn": "Selectare",
   "seriesOverview.layoutSeasonOther": "Alte episoade",
   "seriesOverview.officialEpisodeNumber": "Număr oficial: {{number}}",
-  "seriesOverview.selectEpisodeForDelete": "Selectați {{name}}",
+  "seriesOverview.selectEpisodeForDelete": "Selectează {{name}}",
   "seriesOverview.selectSeasonForDelete":
-    "Selectați toate episoadele din {{name}}",
-  "seriesOverview.deleteSelectedEpisodeFiles":
-    "Ștergeți selectatele ({{count}})",
+    "Selectează toate episoadele din {{name}}",
+  "seriesOverview.deleteSelectedEpisodeFiles": "Șterge selectatele ({{count}})",
   "seriesOverview.deleteEpisodeFilesTitle":
-    "Ștergeți fișierele episoadelor selectate",
+    "Șterge fișierele episoadelor selectate",
   "seriesOverview.deleteEpisodeFilesDescription":
     "Aceasta șterge definitiv fișierele de pe disc pentru episoadele selectate. Înregistrările episoadelor sunt păstrate.",
   "seriesOverview.deleteEpisodeFilesSummary":
@@ -9214,13 +9210,13 @@ const ro: LocaleDictionary = {
   "scoring.customRule": "Regulă personalizată",
   "scoring.systemRule": "Regulă de sistem",
   "scoring.rejected": "Respins",
-  "scoring.refreshOne": "Reîmprospătați punctajul",
-  "scoring.refreshSelected": "Reîmprospătați punctajele",
+  "scoring.refreshOne": "Reîmprospătează punctajul",
+  "scoring.refreshSelected": "Reîmprospătează punctajele",
   "scoring.refreshFailed":
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Suplimentar",
-  "mediaFile.makePrimary": "Faceți principal",
+  "mediaFile.makePrimary": "Fă principal",
   "mediaFile.audioCount": "Audio: {{count}}",
   "mediaFile.commentary": "Comentariu",
   "mediaFile.audioDescription": "Descriere audio",
@@ -9243,11 +9239,11 @@ const ro: LocaleDictionary = {
   "mediaFile.discTitleNotSelectable": "Inspecție {{status}}",
   "mediaFile.discTitleMissing": "Nu mai este pe disc",
   "mediaFile.discPlaying": "Se redă",
-  "mediaFile.discUseTitle": "Folosiți acest titlu",
+  "mediaFile.discUseTitle": "Folosește acest titlu",
   "mediaFile.discStreamsAndChapters": "Fluxuri și capitole",
   "mediaFile.discTechnicalDetails": "Detalii tehnice",
   "mediaFile.discTitleIdentity": "Titlul {{id}}",
-  "mediaFile.discInspectTitles": "Inspectați fluxurile și capitolele titlului",
+  "mediaFile.discInspectTitles": "Inspectează fluxurile și capitolele titlului",
   "mediaFile.discAngleInventory":
     "Unghiuri: {{count}}. Inspecția media acoperă primul unghi când este disponibil.",
   "mediaFile.discTitleAliases": "ID-uri de titlu echivalente: {{ids}}",
@@ -9260,10 +9256,10 @@ const ro: LocaleDictionary = {
   "mediaFile.discTitleChaptersUnknown":
     "Nu au fost recuperate metadate de capitole pentru acest titlu.",
   "mediaFile.discChapterIdentity": "Capitolul {{id}}",
-  "mediaFile.discEpisodeMapping": "Mapați titlurile discului la episoade",
+  "mediaFile.discEpisodeMapping": "Mapează titlurile discului la episoade",
   "mediaFile.discMappingScope":
     "Alegeți câte un episod pentru fiecare titlu de redare creat. Titlurile nemapate nu fac episoadele disponibile. ISO-ul rămâne un singur fișier.",
-  "mediaFile.discMappingSave": "Salvați mapările episoadelor",
+  "mediaFile.discMappingSave": "Salvează mapările episoadelor",
   "mediaFile.discMappingFailed": "Mapările episoadelor nu au putut fi salvate",
   "mediaFile.discMappingLoading": "Se încarcă episoadele…",
   "mediaFile.discMappingNone": "Niciun episod",
@@ -9319,7 +9315,7 @@ const ro: LocaleDictionary = {
   "mediaFile.streamSampleRate": "Rată de eșantionare / format",
   "mediaFile.streamSampleDepth": "Adâncimea eșantionului",
   "mediaFile.streamUnknownLayout": "dispunere necunoscută",
-  "mediaFile.diagnose": "Inspectați antetele structurale",
+  "mediaFile.diagnose": "Inspectează antetele structurale",
   "mediaFile.diagnosing": "Se inspectează antetele…",
   "mediaFile.diagnosticsFailed": "Acest fișier nu a putut fi inspectat",
   "mediaFile.diagnosticsScope":
@@ -9334,16 +9330,16 @@ const ro: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated":
     "Unele intervale sau avertismente au fost omise pentru că s-a atins limita raportului.",
   "mediaFile.subtitleCount": "Subtitrări: {{count}}",
-  "mediaFile.delete": "Ștergeți fișierul",
-  "mediaFile.markBad": "Marcați ca defect",
-  "mediaFile.markBadFile": "Marcați ca defect: {{file}}",
+  "mediaFile.delete": "Șterge fișierul",
+  "mediaFile.markBad": "Marchează ca defect",
+  "mediaFile.markBadFile": "Marchează ca defect: {{file}}",
   "mediaFile.numberedVersion": "Versiunea fișierului {{number}}",
   "mediaFile.markBadDescription":
     "Raportați {{file}} ca defect. Regulile de raportare sau un operator decid ce urmează.",
-  "mediaFile.markBadOnly": "Doar marcați ca defect",
+  "mediaFile.markBadOnly": "Marchează doar ca defect",
   "mediaFile.markBadOnlyHint":
     "Păstrați fișierul pe disc și marcați-l ca defect, astfel încât același fișier să nu mai fie importat pentru acest titlu.",
-  "mediaFile.markBadDeleteSearch": "Marcați ca defect, ștergeți și căutați",
+  "mediaFile.markBadDeleteSearch": "Marchează ca defect, șterge și caută",
   "mediaFile.markBadDeleteSearchHint":
     "Cereți și unui operator să șteargă fișierul și să caute un înlocuitor.",
   "mediaFile.markBadReason": "Ce problemă are acest fișier?",
@@ -9354,7 +9350,7 @@ const ro: LocaleDictionary = {
   "mediaIssue.reason.audioOutOfSync": "Audio desincronizat",
   "mediaIssue.reason.poorQuality": "Mult mai slab decât sugerează calitatea sa",
   "mediaIssue.reason.other": "Altceva",
-  "mediaFile.submitBadReport": "Trimiteți raportul",
+  "mediaFile.submitBadReport": "Trimite raportul",
   "mediaFile.markBadSubmitted": "Raportul de media defectă a fost trimis",
   "mediaFile.markBadApplied": "Fișierul a fost marcat ca defect",
   "mediaFile.markBadDeleting":
@@ -9363,7 +9359,7 @@ const ro: LocaleDictionary = {
     "Raportul nu a putut fi trimis. Verificați dacă această versiune este încă disponibilă și încercați din nou.",
   "mediaIssue.reviewTitle": "Revizuirea media defecte",
   "mediaIssue.reviewHint":
-    "Un fișier marcat ca defect poate fi demarcat din lansările blocate ale titlului său.",
+    "Marcajul unui fișier marcat ca defect poate fi anulat din lansările blocate ale titlului său.",
   "mediaIssue.library": "Bibliotecă",
   "mediaIssue.reviewStatus": "Starea revizuirii",
   "mediaIssue.pending": "În așteptarea revizuirii",
@@ -9379,8 +9375,8 @@ const ro: LocaleDictionary = {
     "Rapoartele nu au putut fi încărcate. Reîmprospătați pentru a încerca din nou.",
   "mediaIssue.previousPage": "Pagina anterioară",
   "mediaIssue.nextPage": "Pagina următoare",
-  "mediaIssue.viewReport": "Vedeți raportul",
-  "mediaIssue.hideReport": "Ascundeți raportul",
+  "mediaIssue.viewReport": "Vezi raportul",
+  "mediaIssue.hideReport": "Ascunde raportul",
   "mediaIssue.episodes": "Episoade",
   "mediaIssue.requestedAction": "Acțiune solicitată",
   "mediaIssue.approvedAction": "Acțiune efectuată",
@@ -9394,7 +9390,7 @@ const ro: LocaleDictionary = {
     "Descărcarea înlocuitorului a fost pusă în coadă",
   "mediaIssue.replacementImported": "Înlocuitorul a fost importat",
   "mediaIssue.searching": "Căutarea înlocuitorului",
-  "mediaIssue.delete": "Ștergeți",
+  "mediaIssue.delete": "Șterge",
   "mediaIssue.deleteTitle": "Ștergeți acest fișier și căutați din nou?",
   "mediaIssue.deleteHint":
     "Fișierul este marcat ca defect și șters, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
@@ -9402,26 +9398,26 @@ const ro: LocaleDictionary = {
     "Fișierul este marcat ca defect și mutat în coșul de reciclare, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
   "mediaIssue.deletePermanentHint":
     "Coșul de reciclare este oprit. Fișierul este marcat ca defect și șters definitiv, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
-  "mediaIssue.deleteAndSearch": "Ștergeți și căutați",
-  "mediaIssue.markBadKeepFile": "Marcați ca defect, păstrați fișierul",
+  "mediaIssue.deleteAndSearch": "Șterge și caută",
+  "mediaIssue.markBadKeepFile": "Marchează ca defect, păstrează fișierul",
   "mediaIssue.markBadTitle": "Marcați acest fișier ca defect?",
   "mediaIssue.markBadHint":
     "Fișierul rămâne pe disc. Același fișier nu mai este importat pentru acest titlu.",
   "mediaIssue.rejectTitle": "Respingeți acest raport?",
   "mediaIssue.hardLinkedPair":
     "Acest fișier are o legătură fixă cu copia sa din folderul de descărcare, așa că ambele nume indică aceleași date. Ștergerea eliberează spațiu doar dacă dispar ambele nume. Ștergeți ambele nume sau anulați.",
-  "mediaIssue.deleteBothNames": "Ștergeți ambele nume",
+  "mediaIssue.deleteBothNames": "Șterge ambele nume",
   "mediaIssue.unexpectedPreviewScope":
     "Previzualizarea nu identifică exact un singur fișier media, așa că acest fișier nu poate fi șters.",
   "mediaIssue.reviewSaved":
-    "Revizuirea a fost salvată. Treceți la Toate rapoartele pentru a vedea starea execuției.",
+    "Revizuirea a fost salvată. Treceți la „Toate rapoartele” pentru a vedea starea execuției.",
   "mediaIssue.recycleBinUnavailable":
     "Coșul de reciclare este pornit, dar nu poate fi folosit, așa că nu s-a șters nimic. Verificați setările lui sau marcați fișierul ca defect și păstrați-l.",
   "mediaIssue.remediationUnavailable":
     "Acest raport nu este eligibil pentru acțiunea selectată.",
   "mediaIssue.reportedFileChanged":
     "Fișierul raportat nu mai corespunde raportului. Cereți un raport nou pentru fișierul curent.",
-  "mediaIssue.reject": "Respingeți",
+  "mediaIssue.reject": "Respinge",
   "mediaIssue.rejectHint":
     "Fișierul nu este marcat ca defect și nu se schimbă nimic pe disc.",
   "subtitle.batchProgress":
@@ -9430,7 +9426,7 @@ const ro: LocaleDictionary = {
     "Căutarea subtitrărilor s-a încheiat: descărcate {{downloaded}}, elemente cu avertismente {{warnings}}.",
   "subtitle.batchRunFailed":
     "Căutarea subtitrărilor a eșuat. Verificați detaliile sarcinii și reîncercați.",
-  "subtitle.batchSearch": "Căutați subtitrări",
+  "subtitle.batchSearch": "Caută subtitrări",
   "subtitle.batchQueued":
     "Căutarea subtitrărilor a fost pusă în coadă în fundal.",
   "subtitle.batchFailed": "Căutarea subtitrărilor nu a putut fi pusă în coadă.",
@@ -9440,9 +9436,9 @@ const ro: LocaleDictionary = {
     "Configurați limbile de subtitrare dorite înainte de căutare.",
   "subtitle.batchAlreadyRunning":
     "Un lot de subtitrări pentru episoade rulează deja.",
-  "subtitle.search": "Căutați subtitrări",
+  "subtitle.search": "Caută subtitrări",
   "subtitle.searching": "Se caută...",
-  "subtitle.download": "Descărcați",
+  "subtitle.download": "Descarcă",
   "subtitle.downloading": "Se descarcă...",
   "subtitle.noResults": "Nu au fost găsite subtitrări",
   "subtitle.score": "Punctaj",
@@ -9456,7 +9452,7 @@ const ro: LocaleDictionary = {
   "subtitle.providersRequiredTitle": "Este necesar un furnizor de subtitrări",
   "subtitle.providersRequiredBody":
     "Adăugați și activați cel puțin un furnizor de subtitrări înainte de a căuta subtitrări.",
-  "subtitle.providersRequiredAction": "Deschideți furnizorii de subtitrări",
+  "subtitle.providersRequiredAction": "Deschide furnizorii de subtitrări",
   "subtitle.providerUnavailableTitle":
     "Serviciul de subtitrări nu este disponibil",
   "subtitle.providerUnavailableBody":
@@ -9464,7 +9460,7 @@ const ro: LocaleDictionary = {
   "subtitle.subtitlesDisabledTitle": "Descărcarea subtitrărilor este oprită",
   "subtitle.subtitlesDisabledBody":
     "Porniți descărcarea subtitrărilor din setările de subtitrări înainte de a căuta subtitrări.",
-  "subtitle.blocklist": "Listă de blocare",
+  "subtitle.blocklist": "Adaugă în lista de blocare",
   "subtitle.blocklisted": "Subtitrarea a fost adăugată în lista de blocare",
   "subtitle.deleted": "Subtitrarea a fost ștearsă",
   "subtitle.onDisk": "Pe disc",
@@ -9473,11 +9469,11 @@ const ro: LocaleDictionary = {
   "subtitle.flags": "Indicatori",
   "subtitle.synced": "Sincronizat",
   "settings.fillerPolicyLabel": "Politica pentru episoadele filler",
-  "settings.fillerPolicyDownloadAll": "Descărcați toate episoadele",
-  "settings.fillerPolicySkipFiller": "Omiteți episoadele filler",
+  "settings.fillerPolicyDownloadAll": "Descarcă toate episoadele",
+  "settings.fillerPolicySkipFiller": "Omite episoadele filler",
   "settings.recapPolicyLabel": "Politica pentru episoadele de recapitulare",
-  "settings.recapPolicyDownloadAll": "Descărcați toate episoadele",
-  "settings.recapPolicySkipRecap": "Omiteți episoadele de recapitulare",
+  "settings.recapPolicyDownloadAll": "Descarcă toate episoadele",
+  "settings.recapPolicySkipRecap": "Omite episoadele de recapitulare",
   "settings.releaseNumberingLabel": "Numerotarea lansărilor",
   "settings.releaseNumberingAuto": "Automat",
   "settings.releaseNumberingOfficial": "Ordinea oficială",
@@ -9491,26 +9487,26 @@ const ro: LocaleDictionary = {
   "settings.libraryNumberingSameAsOfficial":
     "La fel ca cea oficială pentru acest serial",
   "settings.libraryNumberingSwitchTitle":
-    "Redenumiți fișierele pentru noua numerotare a bibliotecii",
+    "Redenumește fișierele pentru noua numerotare a bibliotecii",
   "settings.libraryNumberingSwitched":
     "Numerotarea bibliotecii a fost schimbată",
-  "settings.monitorSpecialsLabel": "Monitorizați episoadele speciale și OVA",
+  "settings.monitorSpecialsLabel": "Monitorizează episoadele speciale și OVA",
   "settings.monitorSpecialsDescription":
-    "Monitorizați automat episoadele speciale și OVA la adăugarea anime-urilor",
+    "Monitorizează automat episoadele speciale și OVA la adăugarea anime-urilor",
   "settings.interSeasonMoviesLabel": "Filme între sezoane",
   "settings.interSeasonMoviesDescription":
-    "Creați intrări narative pentru filmele canonice dintre sezoane",
-  "settings.monitorFillerMoviesLabel": "Monitorizați filmele filler",
+    "Creează intrări narative pentru filmele canonice dintre sezoane",
+  "settings.monitorFillerMoviesLabel": "Monitorizează filmele filler",
   "settings.monitorFillerMoviesDescription":
-    "Includeți în coada de descărcare filmele clasificate ca filler",
+    "Include în coada de descărcare filmele clasificate ca filler",
   "settings.importModeLabel": "Mod de import",
   "settings.importModeDescription":
     "Alegeți dacă Scryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
   "settings.importModeHardlinkCopy": "Legătură fixă / Copiere",
   "settings.importModeMove": "Mutare",
-  "settings.setPermissionsLinuxLabel": "Setați permisiunile Unix",
+  "settings.setPermissionsLinuxLabel": "Setează permisiunile Unix",
   "settings.setPermissionsLinuxDescription":
-    "Aplicați modul de fișier și grupul configurate la importurile Unix. Grupurile numerice sunt tratate ca GID-uri.",
+    "Aplică modul de fișier și grupul configurate la importurile Unix. Grupurile numerice sunt tratate ca GID-uri.",
   "settings.fileChmodLabel": "chmod pentru fișiere",
   "settings.folderChmodLabel": "chmod pentru foldere",
   "settings.chownGroupLabel": "Grup proprietar",
@@ -9527,13 +9523,13 @@ const ro: LocaleDictionary = {
   "settings.sidecarFilesTitle": "Fișiere însoțitoare",
   "settings.libraryFullHashBackfillTitle": "Hashing în fundal",
   "settings.libraryFullHashBackfillLabel":
-    "Calculați hash-ul fișierelor în fiecare noapte",
+    "Calculează hash-ul fișierelor în fiecare noapte",
   "settings.libraryFullHashBackfillDescription":
     "Citește o dată, peste noapte, fiecare fișier din această bibliotecă pentru a-i înregistra hash-ul complet al conținutului. Opriți această opțiune pentru bibliotecile de pe discuri pe care le țineți oprite; hash-ul unui fișier este citit atunci doar când o mutare, un import sau o verificare are nevoie de el.",
   "settings.libraryFullHashBackfillDisableTitle": "Opriți hashing-ul nocturn?",
   "settings.libraryFullHashBackfillDisableWarning":
     "Dezactivarea reduce capacitatea Scryer de a garanta că anumite mutări de fișiere sunt 100% sigure.",
-  "settings.libraryFullHashBackfillDisableConfirm": "Opriți",
+  "settings.libraryFullHashBackfillDisableConfirm": "Oprește",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Hashing-ul nocturn a fost pornit pentru această bibliotecă.",
   "settings.libraryFullHashBackfillDisabledStatus":
@@ -9541,17 +9537,17 @@ const ro: LocaleDictionary = {
   "settings.identityStorageTitle": "Identitate și stocare",
   "settings.mediaProfilesTitle": "Profiluri media",
   "settings.mediaProfilesHelp":
-    "Lăsați pe Moștenire implicit din catalog pentru a urma catalogul sau suprascrieți pentru fiecare bibliotecă. Valoarea rezultată apare sub fiecare control.",
+    "Lăsați „Moștenește valoarea implicită a catalogului” pentru a urma catalogul sau suprascrieți pentru fiecare bibliotecă. Valoarea rezultată apare sub fiecare control.",
   "settings.importBehaviorTitle": "Comportamentul importului",
   "settings.libraryUnsavedChanges": "Modificări nesalvate",
-  "settings.nfoWriteOnImportLabel": "Scrieți NFO la import",
+  "settings.nfoWriteOnImportLabel": "Scrie NFO la import",
   "settings.nfoWriteOnImportDescription":
-    "Scrieți fișiere de metadate .nfo compatibile cu Kodi/Jellyfin/Emby lângă media importate; un fișier .nfo existent nu este niciodată suprascris",
-  "settings.plexmatchWriteOnImportLabel": "Scrieți .plexmatch la import",
+    "Scrie fișiere de metadate .nfo compatibile cu Kodi/Jellyfin/Emby lângă media importate; un fișier .nfo existent nu este niciodată suprascris",
+  "settings.plexmatchWriteOnImportLabel": "Scrie .plexmatch la import",
   "settings.plexmatchWriteOnImportDescription":
-    "Scrieți fișiere indiciu Plex pentru potrivirea exactă a serialelor fără ghicirea numelor",
+    "Scrie fișiere indiciu Plex pentru potrivirea exactă a serialelor fără ghicirea numelor",
   "settings.minAvailabilityLabel": "Disponibilitate minimă",
-  "settings.minAvailability.default": "Folosiți implicitul bibliotecii",
+  "settings.minAvailability.default": "Folosește implicitul bibliotecii",
   "settings.minAvailability.announced": "Anunțat",
   "settings.minAvailability.in_cinemas": "În cinematografe",
   "settings.minAvailability.released": "Lansat",
@@ -9637,7 +9633,7 @@ const ro: LocaleDictionary = {
   "status.failedToLoad": "Încărcarea datelor a eșuat.",
   "status.failedToUpdate": "Actualizarea elementului a eșuat.",
   "status.managePermissionsRequired":
-    "Este necesară permisiunea Gestionare permisiuni pentru a edita permisiunile.",
+    "Este necesară permisiunea „Gestionarea permisiunilor” pentru a edita permisiunile.",
   "status.indexerCreated": "Indexatorul a fost salvat.",
   "status.indexerUpdated": "Indexatorul a fost actualizat.",
   "status.indexerSynced":
@@ -9655,7 +9651,7 @@ const ro: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Serviciul a respins datele de autentificare. Verificați cheia API, numele de utilizator sau parola.",
   "plugins.failure.rateLimited":
-    "Serviciul a cerut Scryer să încetinească. Încercați din nou peste puțin timp.",
+    "Serviciul i-a cerut lui Scryer să încetinească. Încercați din nou peste puțin timp.",
   "plugins.failure.upstreamUnavailable":
     "Serviciul nu a putut fi contactat sau nu a răspuns. Verificați adresa și încercați din nou.",
   "plugins.failure.unsupported": "Pluginul nu acceptă acest lucru.",
@@ -9732,7 +9728,7 @@ const ro: LocaleDictionary = {
   "status.downloadClientCreated": "Clientul de descărcare a fost salvat.",
   "status.downloadClientUpdated": "Clientul de descărcare a fost actualizat.",
   "status.downloadClientDeletedWithMappings":
-    "Clientul de descărcare {{name}} a fost șters. Indexatori readuși la Automat: {{count}}.",
+    "Clientul de descărcare {{name}} a fost șters. Indexatori readuși la „Automat”: {{count}}.",
   "status.indexerDownloadClientMappingSaving":
     "Se salvează rutarea clientului de descărcare…",
   "status.indexerDownloadClientMappingSaved":
@@ -9778,8 +9774,8 @@ const ro: LocaleDictionary = {
     "Folosită pentru selecție, navigarea activă, insigne și acțiunile principale.",
   "profile.highlightColorCustom": "Culoare personalizată",
   "profile.highlightColorModel": "Model de culoare",
-  "profile.highlightColorApply": "Aplicați culoarea",
-  "profile.highlightColorCancel": "Anulați",
+  "profile.highlightColorApply": "Aplică culoarea",
+  "profile.highlightColorCancel": "Anulează",
   "profile.highlightColorSaved": "Culoarea de evidențiere a fost actualizată.",
   "profile.highlightColorSaveFailed":
     "Actualizarea culorii de evidențiere a eșuat.",
@@ -9795,16 +9791,16 @@ const ro: LocaleDictionary = {
   "color.fuchsia": "Fucsia",
   "color.magenta": "Magenta",
   "color.crab": "Crab",
-  "profile.changePassword": "Schimbați parola",
+  "profile.changePassword": "Schimbă parola",
   "profile.currentPassword": "Parola curentă",
   "profile.newPassword": "Parola nouă",
-  "profile.confirmPassword": "Confirmați parola",
+  "profile.confirmPassword": "Confirmă parola",
   "profile.passwordMismatch": "Parolele nu se potrivesc",
   "profile.passwordUpdated": "Parola a fost actualizată cu succes.",
   "profile.passkeys": "Chei de acces",
   "profile.passkeysDescription":
     "Adăugați sau eliminați chei de acces pentru o autentificare mai rapidă pe dispozitivele dvs.",
-  "profile.passkeyAdd": "Adăugați o cheie de acces",
+  "profile.passkeyAdd": "Adaugă o cheie de acces",
   "profile.passkeyAdding": "Se adaugă cheia de acces…",
   "profile.passkeyLabel": "Cheie de acces",
   "profile.passkeyCreatedAt": "Creată",
@@ -9820,11 +9816,11 @@ const ro: LocaleDictionary = {
   "profile.totp": "Aplicație de autentificare",
   "profile.totpDescription":
     "Folosiți un cod unic din 1Password sau din altă aplicație de autentificare pentru verificarea suplimentară.",
-  "profile.totpStartEnrollment": "Configurați aplicația de autentificare",
-  "profile.totpOpenSetupLink": "Deschideți legătura de configurare",
+  "profile.totpStartEnrollment": "Configurează aplicația de autentificare",
+  "profile.totpOpenSetupLink": "Deschide legătura de configurare",
   "profile.totpSecret": "Cheie de configurare",
   "profile.totpCode": "Cod unic",
-  "profile.totpVerifyAndEnable": "Verificați și activați",
+  "profile.totpVerifyAndEnable": "Verifică și activează",
   "profile.totpEnabled": "Aplicația de autentificare a fost activată.",
   "profile.totpDisabled": "Aplicația de autentificare a fost deconectată.",
   "profile.totpEnabledAt": "Activată",
@@ -9833,7 +9829,7 @@ const ro: LocaleDictionary = {
   "profile.totpRecoveryCodes": "Coduri de recuperare",
   "profile.totpActionDescription":
     "Introduceți un cod de autentificare pentru a gestiona această aplicație de autentificare.",
-  "profile.totpDisable": "Deconectați aplicația de autentificare",
+  "profile.totpDisable": "Deconectează aplicația de autentificare",
   "profile.totpRegenerateRecoveryCodes": "Coduri de recuperare noi",
   "profile.totpRecoveryCodesRegenerated":
     "Codurile de recuperare au fost regenerate.",
@@ -9847,23 +9843,23 @@ const ro: LocaleDictionary = {
   "profile.linkedAccountConnection": "Conexiune",
   "profile.linkedAccountUnknownConnection": "Conexiune necunoscută",
   "profile.linkedAccountStatus": "Stare",
-  "profile.linkJellyfinAccount": "Conectați Jellyfin / Silo",
-  "profile.linkPlexAccount": "Conectați Plex",
+  "profile.linkJellyfinAccount": "Conectează Jellyfin / Silo",
+  "profile.linkPlexAccount": "Conectează Plex",
   "profile.linkAccountConnection": "Conexiune",
   "profile.linkAccountUsername": "Nume de utilizator",
-  "profile.linkAccountChooseAccount": "Alegeți un cont",
+  "profile.linkAccountChooseAccount": "Alege un cont",
   "profile.linkAccountAlreadyLinked": "{{username}} (deja conectat)",
   "profile.linkAccountPassword": "Parolă",
   "profile.linkAccountPasswordlessHint":
     "Lăsați gol dacă acest cont Jellyfin nu are parolă. Conturile fără parolă pot fi conectate, dar nu pot fi folosite pentru autentificarea în Scryer.",
-  "profile.linkAccountSubmit": "Conectați contul",
-  "profile.linkAccountCancel": "Anulați",
+  "profile.linkAccountSubmit": "Conectează contul",
+  "profile.linkAccountCancel": "Anulează",
   "profile.linkAccountNoConnections":
     "Nu este disponibilă nicio conexiune eligibilă.",
   "profile.linkAccountLinked": "Contul extern a fost conectat.",
   "profile.linkAccountFailed": "Conectarea contului extern a eșuat.",
-  "profile.signInWithPlexToLink": "Autentificați-vă cu Plex",
-  "profile.unlinkAccount": "Deconectați",
+  "profile.signInWithPlexToLink": "Autentifică-te cu Plex",
+  "profile.unlinkAccount": "Deconectează",
   "profile.linkedAccountUnlinked": "Contul conectat a fost eliminat.",
   "profile.linkedAccountUnlinkFailed": "Deconectarea contului a eșuat.",
   "auth.signIn": "Autentificare",
@@ -9886,7 +9882,7 @@ const ro: LocaleDictionary = {
   "auth.passkeyCancelled": "Cererea pentru cheia de acces a fost anulată.",
   "auth.totpCodeRequired":
     "Introduceți codul unic Scryer pentru a finaliza autentificarea.",
-  "auth.mfaSetupTitle": "Configurați MFA pentru Scryer",
+  "auth.mfaSetupTitle": "Configurează MFA pentru Scryer",
   "auth.mfaSetupDescription":
     "Autentificarea a reușit. Configurați acum codurile unice Scryer pentru ca autentificările viitoare să poată fi verificate.",
   "auth.mfaSetupStartFailed": "Configurarea MFA nu a putut porni.",
@@ -9894,7 +9890,7 @@ const ro: LocaleDictionary = {
   "auth.mfaSetupCancel": "Înapoi la autentificare",
   "auth.mfaRecoveryCodesDescription":
     "Păstrați aceste coduri de recuperare într-un loc sigur. Fiecare cod poate fi folosit o dată dacă nu aveți acces la aplicația de autentificare.",
-  "auth.continue": "Continuați",
+  "auth.continue": "Continuă",
   "auth.logoutButton": "Deconectare",
   "nav.wanted": "Dorite",
   "nav.requests": "Cereri",
@@ -9902,19 +9898,19 @@ const ro: LocaleDictionary = {
   "requests.emptyMine": "Nicio cerere pentru acest filtru.",
   "requests.mode.admin": "Coadă",
   "requests.mode.mine": "Ale mele",
-  "requests.approve": "Aprobați",
-  "requests.approveTitle": "Aprobați cererea",
+  "requests.approve": "Aprobă",
+  "requests.approveTitle": "Aprobă cererea",
   "requests.approvedQualityProfile": "Profil de calitate aprobat",
   "requests.approvedMonitorType": "Monitorizare aprobată",
-  "requests.dismiss": "Respingeți",
-  "requests.reopen": "Redeschideți",
+  "requests.dismiss": "Respinge",
+  "requests.reopen": "Redeschide",
   "requests.requesterFilter.label": "Solicitant",
   "requests.requesterFilter.all": "Toți solicitanții",
   "status.requestReopened": "Cererea pentru {{name}} a fost redeschisă.",
-  "requests.modify": "Modificați",
-  "requests.modifyTitle": "Modificați cererea",
-  "requests.saveChanges": "Salvați modificările",
-  "requests.cancelRequest": "Anulați cererea",
+  "requests.modify": "Modifică",
+  "requests.modifyTitle": "Modifică cererea",
+  "requests.saveChanges": "Salvează modificările",
+  "requests.cancelRequest": "Anulează cererea",
   "requests.requesters": "Solicitanți",
   "requests.requestedQualityProfile": "Profil de calitate solicitat",
   "requests.requestedAudioLanguages": "Limbi audio solicitate",
@@ -9935,7 +9931,7 @@ const ro: LocaleDictionary = {
   "wanted.title": "Elemente dorite",
   "wanted.refreshing": "Se reîmprospătează…",
   "wanted.filterTitle": "Filtru de titlu",
-  "wanted.filterTitlePlaceholder": "Filtrați titlurile…",
+  "wanted.filterTitlePlaceholder": "Filtrează titlurile…",
   "wanted.totalCount": "{{count}} de elemente",
   "wanted.totalCount.one": "{{count}} element",
   "wanted.totalCount.few": "{{count}} elemente",
@@ -9968,14 +9964,14 @@ const ro: LocaleDictionary = {
   "wanted.searchJobComplete":
     "Căutarea s-a încheiat: căutate {{processed}}, preluate {{grabbed}}, eșuate {{failed}}.",
   "wanted.searchJobCancelled":
-    "Căutarea a fost anulată după elemente: {{processed}}; preluate: {{grabbed}}.",
+    "Căutarea a fost anulată. Elemente procesate: {{processed}}; preluate: {{grabbed}}.",
   "wanted.colPhase": "Fază",
   "wanted.colLatestDecision": "Ultima decizie",
   "wanted.colScore": "Punctaj",
-  "wanted.searchNow": "Căutați acum",
+  "wanted.searchNow": "Caută acum",
   "wanted.pause": "Pauză",
-  "wanted.resume": "Reluați",
-  "wanted.actionRecoverMismatch": "Recuperați nepotrivirea",
+  "wanted.resume": "Reia",
+  "wanted.actionRecoverMismatch": "Recuperează nepotrivirea",
   "wanted.status.wanted": "Dorit",
   "wanted.status.grabbed": "Preluat",
   "wanted.status.completed": "Finalizat",
@@ -10013,15 +10009,15 @@ const ro: LocaleDictionary = {
     "Numără rândurile legate de acest domeniu; pachetele de sezon sunt numărate la episodul de ancorare al sezonului.",
   "wanted.loadingStandby": "Se încarcă candidații salvați…",
   "wanted.standbyCandidates": "Candidați de rezervă · {{count}}",
-  "wanted.downloadStandby": "Descărcați",
-  "wanted.downloadStandbyLabel": "Descărcați {{name}}",
+  "wanted.downloadStandby": "Descarcă",
+  "wanted.downloadStandbyLabel": "Descarcă {{name}}",
   "wanted.standbyConflictTitle": "Descărcări deja în curs",
   "wanted.standbyConflictDescription":
     "Puneți {{name}} în coadă alături de aceste descărcări sau anulați-le și puneți-o în coadă în locul lor.",
-  "wanted.standbyQueue": "Puneți în coadă",
+  "wanted.standbyQueue": "Pune în coadă",
   "wanted.standbyQueuedRefreshFailed":
     "Lansarea a fost pusă în coadă, dar lista nu a putut fi reîmprospătată. Reîmprospătați pagina pentru a vedea starea curentă.",
-  "wanted.standbyCancelAndQueue": "Anulați și puneți în coadă",
+  "wanted.standbyCancelAndQueue": "Anulează și pune în coadă",
   "wanted.standbyQueuedCancelFailed":
     "Lansarea a fost pusă în coadă, dar unele descărcări în conflict ({{count}}) nu au putut fi anulate și încă rulează.",
   "wanted.standbyRank": "Locul {{rank}}",
@@ -10057,7 +10053,7 @@ const ro: LocaleDictionary = {
   "waiting.noItems":
     "Niciun film monitorizat nu așteaptă să devină disponibil.",
   "cutoff.title": "Îmbunătățiri",
-  "cutoff.searchAll": "Căutați tot",
+  "cutoff.searchAll": "Caută tot",
   "cutoff.searchProgress": "Se caută {{current}} din {{total}}…",
   "cutoff.colTitleEpisode": "Titlu / Episod",
   "cutoff.colCurrentQuality": "Curentă",
@@ -10070,12 +10066,12 @@ const ro: LocaleDictionary = {
   "settings.notifications": "Notificări",
   "settings.notificationChannels": "Canale",
   "settings.notificationSubscriptions": "Abonamente",
-  "settings.notificationChannelCreate": "Adăugați un canal",
-  "settings.notificationChannelCreateNew": "Creați un canal nou",
-  "settings.notificationChannelUpdate": "Actualizați canalul",
-  "settings.notificationSubscriptionCreate": "Adăugați un abonament",
-  "settings.notificationSubscriptionCreateNew": "Creați un abonament nou",
-  "settings.notificationSubscriptionUpdate": "Actualizați abonamentul",
+  "settings.notificationChannelCreate": "Adaugă un canal",
+  "settings.notificationChannelCreateNew": "Creează un canal nou",
+  "settings.notificationChannelUpdate": "Actualizează canalul",
+  "settings.notificationSubscriptionCreate": "Adaugă un abonament",
+  "settings.notificationSubscriptionCreateNew": "Creează un abonament nou",
+  "settings.notificationSubscriptionUpdate": "Actualizează abonamentul",
   "settings.notificationChannelConfirmDiscardTitle":
     "Renunțați la modificările curente ale canalului?",
   "settings.notificationChannelConfirmDiscardDescription":
@@ -10103,7 +10099,7 @@ const ro: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Niciun plugin de notificare instalat. Instalați mai întâi un plugin de notificare din pagina Pluginuri.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Import finalizat este declanșatorul obișnuit pentru scanarea Jellyfin / Silo după import. Aici sunt disponibile doar evenimentele Jellyfin / Silo care pot reîmprospăta biblioteca.",
+    "„Import finalizat” este declanșatorul obișnuit pentru scanarea Jellyfin / Silo după import. Aici sunt disponibile doar evenimentele Jellyfin / Silo care pot reîmprospăta biblioteca.",
   "settings.notificationEvent.grab": "Lansare preluată",
   "settings.notificationEvent.download": "Descărcare eșuată",
   "settings.notificationEvent.upgrade": "Îmbunătățire importată",
@@ -10170,8 +10166,8 @@ const ro: LocaleDictionary = {
   "pending.role.fallback": "Rezervă",
   "pending.status.needsReview": "Necesită revizuire",
   "pending.phase.needsReview": "Revizuire",
-  "pending.forceGrab": "Preluați acum",
-  "pending.dismiss": "Respingeți",
+  "pending.forceGrab": "Preia acum",
+  "pending.dismiss": "Respinge",
   "pending.grabbed": "Lansarea a fost preluată.",
   "pending.grabRejected":
     "Preluare respinsă — lansarea este blocată sau indisponibilă.",
@@ -10200,15 +10196,15 @@ const ro: LocaleDictionary = {
     "Trageți și plasați aici un pachet de copie de rezervă",
   "setup.restoreDropTargetFormats":
     "Sunt acceptate doar copiile de rezervă criptate .enc.",
-  "setup.restoreSelectFile": "Selectați fișierul",
-  "setup.restoreClearFile": "Ștergeți selecția",
+  "setup.restoreSelectFile": "Selectează fișierul",
+  "setup.restoreClearFile": "Șterge selecția",
   "setup.restoreNoFile":
     "Alegeți un pachet de copie de rezervă pentru a continua.",
   "setup.restorePasswordRequired":
     "Introduceți parola pachetului înainte de a continua.",
-  "setup.restoreInspect": "Inspectați pachetul",
-  "setup.restoreApply": "Restaurați acum",
-  "setup.restoreChooseAnother": "Alegeți alt pachet",
+  "setup.restoreInspect": "Inspectează pachetul",
+  "setup.restoreApply": "Restaurează acum",
+  "setup.restoreChooseAnother": "Alege alt pachet",
   "setup.restoreSummaryTitle": "Conținutul pachetului",
   "setup.restoreConfirmDescription":
     "Aceasta înlocuiește baza de date a configurării noi, scrie secretele instanței restaurate și repornește Scryer în instanța restaurată.",
@@ -10292,22 +10288,22 @@ const ro: LocaleDictionary = {
   "setup.seriesPath": "Calea serialelor",
   "setup.animePath": "Calea anime",
   "setup.optional": "(opțional)",
-  "setup.browse": "Răsfoiți",
-  "setup.addMediaFolder": "Adăugați un folder",
-  "setup.removeMediaFolder": "Eliminați folderul",
+  "setup.browse": "Răsfoiește",
+  "setup.addMediaFolder": "Adaugă un folder",
+  "setup.removeMediaFolder": "Elimină folderul",
   "setup.mediaPathsNoneChosen":
     "Niciun folder ales, așa că această bibliotecă își păstrează folderele pe care le are.",
   "setup.mediaPathNotReachable": "Încă inaccesibil",
   "setup.mediaPathsNotReachableWarning":
     "Unele căi media nu sunt încă accesibile. Au fost salvate și pot fi schimbate ulterior în Setări.",
   "setup.mediaPathsStoredRootsLoaded":
-    "Folderele salvate ale bibliotecilor dvs. s-au încărcat și au înlocuit lista. Revizuiți folderele, apoi apăsați din nou Următorul.",
+    "Folderele salvate ale bibliotecilor dvs. s-au încărcat și au înlocuit lista. Revizuiți folderele, apoi apăsați din nou „Următorul”.",
   "setup.mediaPathsVerificationUnavailable":
     "Aceste căi nu au putut fi verificate. Puteți continua și le puteți schimba ulterior în Setări.",
-  "setup.downloadClientTitle": "Adăugați un client de descărcare",
+  "setup.downloadClientTitle": "Adaugă un client de descărcare",
   "setup.downloadClientDescription":
     "Scryer trimite descărcările către clientul preferat. Pluginurile instalate la pasul anterior vor apărea aici.",
-  "setup.indexerTitle": "Adăugați un indexator",
+  "setup.indexerTitle": "Adaugă un indexator",
   "setup.indexerDescription":
     "Indexatorii furnizează baza de date de lansări în care caută Scryer.",
   "setup.summaryTitle": "Totul este gata",
@@ -10319,17 +10315,17 @@ const ro: LocaleDictionary = {
   "setup.summaryIndexer": "Indexator",
   "setup.next": "Următorul",
   "setup.back": "Înapoi",
-  "setup.finish": "Finalizați configurarea",
+  "setup.finish": "Finalizează configurarea",
   "setup.importOnly": "Doar import",
   "setup.importAndScan": "Import și scanare",
   "setup.connectionSuccess": "Conexiune reușită",
   "setup.connectionFailed": "Conexiunea a eșuat",
   "setup.saved": "Salvat",
   "setup.required": "Acest câmp este obligatoriu",
-  "setup.skip": "Omiteți",
-  "setup.skipSetup": "Omiteți complet configurarea",
+  "setup.skip": "Omite",
+  "setup.skipSetup": "Omite complet configurarea",
   "setup.skipping": "Se omite…",
-  "setup.findApiKey": "Găsiți cheia API",
+  "setup.findApiKey": "Găsește cheia API",
   "setup.connectAndScan": "Conectare și scanare",
   "setup.connectError": "Conexiunea a eșuat",
   "setup.connected": "conectat",
@@ -10339,7 +10335,7 @@ const ro: LocaleDictionary = {
   "setup.summaryImportedIndexers": "Indexatori importați",
   "setup.monitorWarmupTitle": "Se pregătește importul stării de monitorizare",
   "setup.monitorWarmupDescription":
-    "Scryer preia starea de monitorizare în fundal, astfel încât pasul final de import să fie mai rapid.",
+    "Scryer obține starea de monitorizare în fundal, astfel încât pasul final de import să fie mai rapid.",
   "setup.monitorWarmupQueued": "Se așteaptă detaliile progresului…",
   "setup.monitorWarmupLoadingIndexers": "Se descoperă indexatorii",
   "setup.monitorWarmupLoadingMovies": "Se încarcă filmele",
@@ -10358,11 +10354,11 @@ const ro: LocaleDictionary = {
   "setup.stepLibraries": "Biblioteci",
   "setup.stepQuality": "Calitate",
   "setup.stepSources": "Surse",
-  "setup.continue": "Continuați",
-  "setup.finishImport": "Finalizați importul",
+  "setup.continue": "Continuă",
+  "setup.finishImport": "Finalizează importul",
   "setup.connectMultiTitle": "Conectare la Sonarr, Radarr și Prowlarr",
   "setup.connectMultiDescription":
-    "Adăugați URL-ul și cheia API pentru fiecare instanță din care trebuie să preia Scryer. Puteți conecta mai multe din fiecare — este necesară cel puțin una.",
+    "Adăugați URL-ul și cheia API pentru fiecare instanță din care trebuie să importe Scryer. Puteți conecta mai multe din fiecare — este necesară cel puțin una.",
   "setup.librariesTitle": "Biblioteci și mapare",
   "setup.librariesDescription":
     "Creați câte o bibliotecă pentru fiecare mod în care doriți să sortați conținutul, apoi mapați fiecare rădăcină sursă în ea.",
@@ -10374,53 +10370,53 @@ const ro: LocaleDictionary = {
     "Alegeți ce clienți de descărcare și indexatori să fie aduși.",
   "setup.importReadyTitle": "Gata de import",
   "setup.importReadyDescription":
-    "Revizuiți totul înainte ca Scryer să preia datele.",
-  "setup.addInstance": "Adăugați {{product}}",
+    "Revizuiți totul înainte ca Scryer să importe datele.",
+  "setup.addInstance": "Adaugă {{product}}",
   "setup.instanceName": "Numele instanței",
   "setup.unnamedInstance": "Instanță fără nume",
-  "setup.removeInstance": "Eliminați instanța",
+  "setup.removeInstance": "Elimină instanța",
   "setup.testing": "Se testează…",
   "setup.couldntConnect": "Nu s-a putut conecta",
-  "setup.enterUrlAndKey": "Introduceți URL-ul și cheia API pentru verificare",
+  "setup.enterUrlAndKey": "Introdu URL-ul și cheia API pentru verificare",
   "setup.apiKeyHelpHint": "Settings → General",
   "setup.secretDraftOtherUserWarning":
     "Alt utilizator are o ciornă de import salvată. Introducerea propriilor chei aici va înlocui credențialele salvate ale acestuia.",
   "setup.sourceRoots": "Rădăcini sursă",
-  "setup.addSourceRoot": "Adăugați o rădăcină sursă",
-  "setup.chooseFolder": "Alegeți folderul…",
+  "setup.addSourceRoot": "Adaugă o rădăcină sursă",
+  "setup.chooseFolder": "Alege folderul…",
   "setup.unmappedCountOne": "1 nemapată",
   "setup.unmappedCountMany": "Nemapate: {{count}}",
   "setup.allRootsMapped":
     "Toate rădăcinile sursă sunt mapate — trageți una înapoi aici pentru a o dezasocia",
   "setup.dragRootIntoLibrary": "Trageți fiecare rădăcină într-o bibliotecă",
   "setup.dropRootsHere": "Plasați rădăcinile aici",
-  "setup.removeSourceRoot": "Eliminați rădăcina sursă",
+  "setup.removeSourceRoot": "Elimină rădăcina sursă",
   "setup.manualRootPathAria": "Calea manuală a rădăcinii sursă",
-  "setup.renameLibraryAria": "Redenumiți {{name}}",
+  "setup.renameLibraryAria": "Redenumește {{name}}",
   "setup.previewLoading": "Se încarcă rădăcinile sursă din instanțele dvs.…",
   "setup.previewError": "Rădăcinile sursă nu au putut fi încărcate.",
-  "setup.retry": "Reîncercați",
+  "setup.retry": "Reîncearcă",
   "setup.noCompatibleLibrary": "Încă nicio bibliotecă compatibilă.",
-  "setup.createFacetLibrary": "Creați o bibliotecă {{facet}}",
-  "setup.addLibrary": "Adăugați o bibliotecă",
+  "setup.createFacetLibrary": "Creează o bibliotecă {{facet}}",
+  "setup.addLibrary": "Adaugă o bibliotecă",
   "setup.newLibraryFor": "Bibliotecă nouă pentru…",
-  "setup.cancel": "Anulați",
-  "setup.renameLibrary": "Redenumiți",
-  "setup.renameInstance": "Redenumiți",
-  "setup.deleteLibrary": "Ștergeți biblioteca",
-  "setup.remap": "Remapați",
-  "setup.assignToLibrary": "Atribuiți unei biblioteci",
-  "setup.moveToAnotherLibrary": "Mutați în altă bibliotecă",
-  "setup.assignSheetTitle": "Atribuiți unei biblioteci",
-  "setup.moveToUnassigned": "Mutați la neatribuite",
+  "setup.cancel": "Anulează",
+  "setup.renameLibrary": "Redenumește",
+  "setup.renameInstance": "Redenumește",
+  "setup.deleteLibrary": "Șterge biblioteca",
+  "setup.remap": "Remapează",
+  "setup.assignToLibrary": "Atribuie unei biblioteci",
+  "setup.moveToAnotherLibrary": "Mută în altă bibliotecă",
+  "setup.assignSheetTitle": "Atribuie unei biblioteci",
+  "setup.moveToUnassigned": "Mută la neatribuite",
   "setup.noPathSet": "(nicio cale setată)",
-  "setup.remapTitle": "Remapați calea",
+  "setup.remapTitle": "Remapează calea",
   "setup.remapExplain":
     "Scryer păstrează calea raportată de {{instance}} ca proveniență, pentru a putea reaplica corect starea de monitorizare. Dacă acele fișiere se află la altă cale pe gazda Scryer, setați-o mai jos.",
   "setup.remapAsReported": "Așa cum este raportată de sursă",
   "setup.remapScryerHostPath": "Calea pe gazda Scryer",
-  "setup.remapResetToSource": "Resetați la sursă",
-  "setup.remapSave": "Salvați remaparea",
+  "setup.remapResetToSource": "Resetează la sursă",
+  "setup.remapSave": "Salvează remaparea",
   "setup.mappedPathValidationChecking":
     "Se verifică dacă Scryer poate accesa fiecare cale sursă mapată…",
   "setup.invalidMappedPathTitle":
@@ -10429,7 +10425,7 @@ const ro: LocaleDictionary = {
     "Căi sursă mapate pe care Scryer nu le poate accesa: {{count}}",
   "setup.invalidMappedPathsHelp":
     "Aceste rădăcini sunt atribuite, dar căile lor nu sunt vizibile pentru Scryer. Remapați-o pe fiecare la folderul echivalent de pe gazda Scryer înainte de a continua.",
-  "setup.remapInvalidRootAria": "Remapați {{name}} din {{path}}",
+  "setup.remapInvalidRootAria": "Remapează {{name}} din {{path}}",
   "setup.library": "Bibliotecă",
   "setup.qualityProfile": "Profil de calitate",
   "setup.persona": "Persona",
@@ -10449,7 +10445,7 @@ const ro: LocaleDictionary = {
   "setup.merged": "COMBINATE",
   "setup.from": "DIN",
   "setup.passwordRequired": "Parola este obligatorie.",
-  "setup.indexerApiKeyHelpLink": "Găsiți cheia API a indexatorului",
+  "setup.indexerApiKeyHelpLink": "Găsește cheia API a indexatorului",
   "setup.provenanceSource": "Sursă",
   "setup.provenanceScryer": "Scryer",
   "setup.sourcesLoading": "Se încarcă clienții și indexatorii…",
@@ -10464,13 +10460,13 @@ const ro: LocaleDictionary = {
   "setup.summaryPathsRemapped": "Căi remapate",
   "setup.summaryPathsRemappedDetail":
     "Proveniența păstrată pentru starea de monitorizare",
-  "setup.summaryClientsMerged": "Combinați între instanțe",
-  "setup.summaryIndexersEnabled": "Acceptați și activați",
+  "setup.summaryClientsMerged": "Combinare între instanțe",
+  "setup.summaryIndexersEnabled": "Compatibili și activi",
   "setup.sourceImportProgress": "Se importă sursele",
   "setup.sourceImportInvalidRequest":
     "O sursă selectată nu este disponibilă. Reîmprospătați descoperirea surselor și selectați-o din nou.",
   "setup.sourceImportSelectionChanged":
-    "Selecțiile de surse trimise sunt fixe. Reîncercați sursele eșuate din Rezumat.",
+    "Selecțiile de surse trimise sunt fixe. Reîncercați sursele eșuate din pasul „Rezumat”.",
   "setup.sourceImportNotOwned":
     "Acest import de surse nu este disponibil pentru contul dvs.",
   "setup.sourceImportQueueFull":
@@ -10486,11 +10482,11 @@ const ro: LocaleDictionary = {
     "Configurația rezervată s-a schimbat. Revizuiți sursa înainte de a reîncerca.",
   "setup.sourceImportSourceNotReady":
     "Așteptați să se încheie descoperirea surselor înainte de a continua.",
-  "setup.sourceImportResume": "Reconectați-vă la progres",
+  "setup.sourceImportResume": "Reconectează-te la progres",
   "setup.sourceImportLoading": "Se încarcă progresul importului de surse",
   "setup.sourceImportCredential": "Credențial corectat pentru {{name}}",
-  "setup.sourceImportRetry": "Reîncercați sursele eșuate",
-  "setup.sourceImportSkip": "Omiteți această sursă",
+  "setup.sourceImportRetry": "Reîncearcă sursele eșuate",
+  "setup.sourceImportSkip": "Omite această sursă",
   "setup.sourceImportItemFailed":
     "Verificați conexiunea și credențialele, apoi reîncercați sau omiteți.",
   "setup.sourceImportState.queued": "În coadă",
@@ -10501,12 +10497,12 @@ const ro: LocaleDictionary = {
   "setup.sourceImportState.failed": "Eșuat",
   "setup.sourceImportState.interrupted": "Întrerupt",
   "setup.sourceImportState.skipped": "Omis",
-  "setup.fetchingMonitoredStatus": "Se preia starea de monitorizare…",
+  "setup.fetchingMonitoredStatus": "Se obține starea de monitorizare…",
   "setup.fetchingMonitoredStatusDetail":
-    "Se preia în fundal starea de monitorizare a fiecărui titlu din instanțele dvs.",
+    "Se obține în fundal starea de monitorizare a fiecărui titlu din instanțele dvs.",
   "setup.monitoredStatusSynced": "Starea de monitorizare a fost sincronizată",
   "setup.monitoredStatusSyncedDetail":
-    "Starea de monitorizare a fiecărui titlu a fost preluată din instanțele dvs.",
+    "Starea de monitorizare a fiecărui titlu a fost obținută din instanțele dvs.",
   "setup.importGateHint":
     "Importul nu se poate încheia până nu se finalizează sincronizarea stării de monitorizare.",
   "setup.importGateDoneHint": "Gata — acum puteți finaliza importul.",
@@ -10514,12 +10510,12 @@ const ro: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "Sincronizarea stării de monitorizare a eșuat",
   "setup.importWarmupFailedDetail":
-    "Scryer nu a putut finaliza preluarea stării de monitorizare din instanțele dvs. Verificați conexiunile și încercați din nou.",
+    "Scryer nu a putut finaliza obținerea stării de monitorizare din instanțele dvs. Verificați conexiunile și încercați din nou.",
   "setup.importWarmupRetrying": "Se repornește sincronizarea…",
   "setup.importWarmupSessionExpiredTitle": "Pregătirea importului a expirat",
   "setup.importWarmupSessionExpired":
     "Pregătirea importului nu mai este disponibilă — este posibil ca Scryer să fi repornit sau să fi stat inactiv prea mult. Reconectați-vă la instanțe pentru a porni un import nou.",
-  "setup.importReconnect": "Reconectați",
+  "setup.importReconnect": "Reconectează",
   "setup.applyingImport": "Se aplică importul…",
   "setup.applyingImportDetail":
     "Se scrie starea de monitorizare importată în biblioteci. Operațiunea continuă dacă părăsiți pagina.",
@@ -10535,12 +10531,12 @@ const ro: LocaleDictionary = {
     "Detaliile de lansare au provenit din fișierele Arr pentru fișiere: {{direct}}, și din istoricul asociat pentru încă: {{history}}. Conflicte omise: {{conflicts}}.",
   "setup.titlesApplied": "Titluri: {{applied}} / {{total}}",
   "setup.importUnmappedRootsNotice":
-    "Unele foldere sursă detectate încă au nevoie de o bibliotecă. Reveniți la pasul Biblioteci pentru a le mapa înainte de finalizare.",
-  "settings.runSetupWizard": "Rulați asistentul de configurare",
+    "Unele foldere sursă detectate încă au nevoie de o bibliotecă. Reveniți la pasul „Biblioteci” pentru a le mapa înainte de finalizare.",
+  "settings.runSetupWizard": "Rulează asistentul de configurare",
   "history.title": "Istoric",
   "history.empty": "Niciun eveniment în istoric",
   "history.loadError": "Istoricul nu a putut fi încărcat.",
-  "history.retry": "Reîncercați",
+  "history.retry": "Reîncearcă",
   "history.event": "Eveniment",
   "history.initial": "Inițial",
   "history.upgrade": "Îmbunătățire",
@@ -10577,8 +10573,8 @@ const ro: LocaleDictionary = {
   "history.downloadIgnored": "Ignorat",
   "history.downloadMissing": "Nu este vizibil în client",
   "history.actions": "Acțiuni",
-  "history.expandDetails": "Extindeți detaliile evenimentului",
-  "history.collapseDetails": "Restrângeți detaliile evenimentului",
+  "history.expandDetails": "Extinde detaliile evenimentului",
+  "history.collapseDetails": "Restrânge detaliile evenimentului",
   "history.collectionId": "ID colecție",
   "history.episodeCountSingle": "1 episod",
   "history.episodeCountMultiple": "{{count}} de episoade",
@@ -10587,7 +10583,7 @@ const ro: LocaleDictionary = {
   "history.unknownEvent": "Necunoscut",
   "history.noMore": "Nu mai sunt evenimente",
   "history.pageRange": "{{start}}–{{end}}",
-  "history.loadMore": "Încărcați mai multe",
+  "history.loadMore": "Încarcă mai multe",
   "history.placement": "Plasare",
   "history.placementHardLink": "Legătură fixă",
   "history.placementCopy": "Copiat",
@@ -10603,11 +10599,11 @@ const ro: LocaleDictionary = {
   "indexerErrors.title": "Istoricul erorilor indexatorilor",
   "indexerErrors.scopedTitle": "{{indexer}} — istoricul erorilor",
   "indexerErrors.history": "Istoricul erorilor",
-  "indexerErrors.refresh": "Reîmprospătați",
-  "indexerErrors.retry": "Reîncercați",
+  "indexerErrors.refresh": "Reîmprospătează",
+  "indexerErrors.retry": "Reîncearcă",
   "indexerErrors.loading": "Se încarcă erorile indexatorilor…",
   "indexerErrors.loadingResponse": "Se încarcă răspunsul capturat…",
-  "indexerErrors.loadMore": "Încărcați mai multe",
+  "indexerErrors.loadMore": "Încarcă mai multe",
   "indexerErrors.noMore": "Nu mai sunt răspunsuri capturate",
   "indexerErrors.loadError":
     "Istoricul erorilor indexatorilor nu a putut fi încărcat.",
@@ -10618,7 +10614,7 @@ const ro: LocaleDictionary = {
     "Nu au fost înregistrate erori ale indexatorilor în ultimele 30 de zile.",
   "indexerErrors.retentionNotice":
     "Erorile indexatorilor sunt păstrate 30 de zile. Răspunsurile HTTP includ antetele și corpul capturate; eșecurile de transport păstrează doar diagnosticul.",
-  "indexerErrors.occurred": "Produs",
+  "indexerErrors.occurred": "Momentul",
   "indexerErrors.indexer": "Indexator",
   "indexerErrors.operation": "Operațiune",
   "indexerErrors.http": "HTTP",
@@ -10626,8 +10622,8 @@ const ro: LocaleDictionary = {
   "indexerErrors.message": "Mesaj",
   "indexerErrors.contentType": "Tip de conținut",
   "indexerErrors.providerCode": "Codul furnizorului {{code}}",
-  "indexerErrors.expand": "Extindeți răspunsul capturat",
-  "indexerErrors.collapse": "Restrângeți răspunsul capturat",
+  "indexerErrors.expand": "Extinde răspunsul capturat",
+  "indexerErrors.collapse": "Restrânge răspunsul capturat",
   "indexerErrors.response": "Răspuns HTTP capturat",
   "indexerErrors.noHttpResponse":
     "Nu a fost primit niciun răspuns HTTP; acest eșec de transport are doar detalii de diagnostic.",
@@ -10643,14 +10639,14 @@ const ro: LocaleDictionary = {
   "indexerErrors.emptyBody": "Corpul răspunsului este gol.",
   "indexerErrors.binaryBody":
     "Acest răspuns de {{size}} nu este UTF-8 valid. Descărcați-l pentru a inspecta octeții capturați.",
-  "indexerErrors.downloadFullBody": "Descărcați corpul complet",
+  "indexerErrors.downloadFullBody": "Descarcă corpul complet",
   "settings.autoBackupsTitle": "Copii de rezervă automate",
   "settings.autoBackupsDisabledMissingKeyToastTitle":
     "Copiile de rezervă automate au fost dezactivate",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
-    "Copiile de rezervă automate necesită acum o cheie de copie de rezervă salvată. Deschideți Copii de rezervă pentru a seta o cheie și a le reactiva.",
+    "Copiile de rezervă automate necesită acum o cheie de copie de rezervă salvată. Deschideți „Copii de rezervă” pentru a seta o cheie și a le reactiva.",
   "settings.autoBackupsDisabledMissingKeyToastAction":
-    "Deschideți Copii de rezervă",
+    "Deschide „Copii de rezervă”",
   "settings.autoBackupsTime": "Ora copiei de rezervă zilnice",
   "settings.autoBackupsHour": "Oră",
   "settings.autoBackupsMinute": "Minut",
@@ -10660,7 +10656,7 @@ const ro: LocaleDictionary = {
   "settings.autoBackupsKeyLabel": "Cheia copiilor de rezervă automate",
   "settings.autoBackupsKeyHelpLabel":
     "Despre cheia copiilor de rezervă automate",
-  "settings.autoBackupsSetKey": "Setați cheia copiilor de rezervă automate",
+  "settings.autoBackupsSetKey": "Setează cheia copiilor de rezervă automate",
   "settings.autoBackupsKeyAlreadySetHint":
     "(cheia copiilor de rezervă este deja setată)",
   "settings.autoBackupsKeyCleared": "Cheia copiilor de rezervă a fost ștearsă.",
@@ -10677,28 +10673,28 @@ const ro: LocaleDictionary = {
     "Copiile de rezervă automate necesită o cheie salvată de cel puțin {{count}} caractere (fără spații).",
   "settings.autoBackupsKeyTooShort":
     "Cheile copiilor de rezervă automate trebuie să aibă cel puțin {{count}} caractere (fără spații).",
-  "settings.autoBackupsShowKey": "Afișați cheia copiilor de rezervă automate",
-  "settings.autoBackupsHideKey": "Ascundeți cheia copiilor de rezervă automate",
+  "settings.autoBackupsShowKey": "Afișează cheia copiilor de rezervă automate",
+  "settings.autoBackupsHideKey": "Ascunde cheia copiilor de rezervă automate",
   "settings.autoBackupsSaved":
     "Setările copiilor de rezervă automate au fost salvate.",
   "settings.backupLocationTitle": "Locația copiilor de rezervă",
   "settings.backupLocationCustomPath": "Folderul copiilor de rezervă",
-  "settings.backupLocationBrowse": "Răsfoiți",
+  "settings.backupLocationBrowse": "Răsfoiește",
   "settings.backupLocationEffectivePath": "Copiile de rezervă sunt salvate în",
-  "settings.backupLocationReset": "Folosiți implicitul",
+  "settings.backupLocationReset": "Folosește implicitul",
   "settings.backupLocationResetTitle":
     "Folosiți folderul implicit pentru copii de rezervă?",
   "settings.backupLocationResetConfirm":
     "Copiile de rezervă noi vor fi salvate în {{path}}. Copiile existente rămân unde sunt și sunt ascunse până când reveniți.",
   "settings.backupLocationPickerTitle":
-    "Selectați folderul copiilor de rezervă",
+    "Selectează folderul copiilor de rezervă",
   "settings.backupLocationSaved": "Locația copiilor de rezervă a fost salvată.",
   "settings.backupsEmpty": "Încă nu a fost creată nicio copie de rezervă.",
-  "settings.backupsCreate": "Creați o copie de rezervă",
-  "settings.backupsCreateTitle": "Creați un pachet de copie de rezervă",
+  "settings.backupsCreate": "Creează o copie de rezervă",
+  "settings.backupsCreateTitle": "Creează un pachet de copie de rezervă",
   "settings.backupsCreateDescription":
     "Protejați această copie de rezervă cu o parolă. Aceeași parolă este necesară la restaurare.",
-  "settings.backupsConfirmPassword": "Confirmați parola",
+  "settings.backupsConfirmPassword": "Confirmă parola",
   "settings.backupsPasswordMismatch": "Parolele nu se potrivesc",
   "settings.backupsQueued": "Crearea copiei de rezervă a pornit în fundal.",
   "settings.backupsDeletedCount": "Copii de rezervă șterse: {{count}}.",
@@ -10712,21 +10708,21 @@ const ro: LocaleDictionary = {
   "settings.backupsPlaintext": "Necriptat",
   "settings.backupsManual": "Manual",
   "settings.backupsAutomatic": "Automat",
-  "settings.backupsDownload": "Descărcați",
-  "settings.backupsDelete": "Ștergeți",
+  "settings.backupsDownload": "Descarcă",
+  "settings.backupsDelete": "Șterge",
   "settings.backupsDeleteConfirm":
     "Ștergeți acest pachet de copie de rezervă de pe server? Copiile descărcate nu vor fi afectate.",
-  "settings.backupsDeleteSelected": "Ștergeți selectatele",
+  "settings.backupsDeleteSelected": "Șterge selectatele",
   "settings.backupsDeleteSelectedConfirm":
     "Ștergeți de pe server pachetele de copie de rezervă selectate ({{count}})? Copiile descărcate nu vor fi afectate.",
-  "settings.backupsSelect": "Selectați {{name}}",
-  "settings.backupsSelectAll": "Selectați toate copiile de rezervă",
+  "settings.backupsSelect": "Selectează {{name}}",
+  "settings.backupsSelectAll": "Selectează toate copiile de rezervă",
   "settings.unsavedBackupChangesTitle":
     "Setări nesalvate ale copiilor de rezervă",
   "settings.unsavedBackupChangesConfirm":
     "Aveți modificări nesalvate în setările copiilor de rezervă. Plecați fără a salva?",
   "settings.recycleBin": "Coș de reciclare",
-  "settings.recycleBinEnabled": "Activați coșul de reciclare",
+  "settings.recycleBinEnabled": "Activează coșul de reciclare",
   "settings.recycleBinEnabledHelp":
     "Fișierele media șterse și înlocuite sunt mutate în coșul de reciclare înainte de eliminarea definitivă.",
   "settings.recycleBinEnabledReadonly":
@@ -10740,7 +10736,7 @@ const ro: LocaleDictionary = {
     "Păstrați folderul pe același sistem de fișiere ca fișierele media. Pe alt sistem de fișiere, reciclarea copiază fiecare fișier și apoi șterge originalul, ceea ce este mai lent și rupe legăturile fixe partajate cu clientul de descărcare.",
   "settings.recycleBinPathExistingItems":
     "Schimbarea folderului mută în noul folder elementele deja reciclate. Un element care nu poate fi mutat rămâne în folderul anterior și este listat aici după salvare.",
-  "settings.recycleBinRetentionDays": "Păstrați fișierele reciclate (zile)",
+  "settings.recycleBinRetentionDays": "Păstrează fișierele reciclate (zile)",
   "settings.recycleBinRetentionDaysHelp":
     "Fișierele reciclate sunt șterse definitiv după acest număr de zile.",
   "settings.recycleBinRetentionDaysInvalid":
@@ -10750,14 +10746,14 @@ const ro: LocaleDictionary = {
     "Încă nu este configurată nicio rădăcină de bibliotecă.",
   "settings.recycleBinValidationError":
     "Curățarea automată este în pauză până la remedierea acestei probleme: {{error}}",
-  "settings.recycleBinSection": "Gestionați fișierele media reciclate",
+  "settings.recycleBinSection": "Gestionează fișierele media reciclate",
   "settings.recycleBinLibraryFilter": "Biblioteci",
   "settings.recycleBinEmpty": "Coșul de reciclare este gol.",
   "settings.recycleBinNoManageableLibraries":
     "Nu sunt disponibile biblioteci pentru gestionarea elementelor din coșul de reciclare.",
-  "settings.recycleBinRestore": "Restaurați",
-  "settings.recycleBinDelete": "Ștergeți",
-  "settings.recycleBinEmptyAll": "Goliți coșul de reciclare",
+  "settings.recycleBinRestore": "Restaurează",
+  "settings.recycleBinDelete": "Șterge",
+  "settings.recycleBinEmptyAll": "Golește coșul de reciclare",
   "settings.recycleBinEmptyConfirm":
     "Ștergeți definitiv elementele din vizualizarea curentă a coșului de reciclare ({{count}})? Acțiunea nu poate fi anulată.",
   "settings.recycleBinReason": "Motiv",
@@ -10765,22 +10761,22 @@ const ro: LocaleDictionary = {
   "settings.recycleBinRecycled": "Reciclat",
   "settings.recycleBinScheduledDeletion": "Ștergere programată",
   "settings.recycleBinFilterPlaceholder":
-    "Filtrați după numele fișierului sau al titlului",
+    "Filtrează după numele fișierului sau al titlului",
   "settings.recycleBinFilterAria":
-    "Filtrați fișierele din coșul de reciclare după numele fișierului sau al titlului",
+    "Filtrează fișierele din coșul de reciclare după numele fișierului sau al titlului",
   "settings.recycleBinSelectedCount": "Selectate: {{count}}",
-  "settings.recycleBinRestoreSelected": "Restaurați selectatele",
-  "settings.recycleBinDeleteSelected": "Ștergeți selectatele",
-  "settings.recycleBinClearSelection": "Ștergeți selecția",
+  "settings.recycleBinRestoreSelected": "Restaurează selectatele",
+  "settings.recycleBinDeleteSelected": "Șterge selectatele",
+  "settings.recycleBinClearSelection": "Șterge selecția",
   "settings.recycleBinNoFilterMatches":
     "Niciun fișier din coșul de reciclare nu corespunde acestui filtru.",
   "settings.recycleBinSelectAllFiltered":
-    "Selectați toate fișierele filtrate din coșul de reciclare",
-  "settings.recycleBinSelectTitle": "Selectați {{title}}",
-  "settings.recycleBinSelectFile": "Selectați {{name}}",
+    "Selectează toate fișierele filtrate din coșul de reciclare",
+  "settings.recycleBinSelectTitle": "Selectează {{title}}",
+  "settings.recycleBinSelectFile": "Selectează {{name}}",
   "settings.recycleBinUnassociatedFiles": "Fișiere neasociate",
   "settings.recycleBinHistory": "Istoricul titlului asociat",
-  "settings.recycleBinHistoryFor": "Afișați istoricul asociat pentru {{name}}",
+  "settings.recycleBinHistoryFor": "Afișează istoricul asociat pentru {{name}}",
   "settings.recycleBinHistoryEmpty":
     "Nu este disponibil niciun istoric asociat în această instanță. Titlul sau evenimentele pot lipsi, ori intrarea poate fi anterioară legăturilor păstrate de fișiere și obținere.",
   "settings.recycleBinHistoryTruncated":
@@ -10800,7 +10796,7 @@ const ro: LocaleDictionary = {
   "settings.recycleBinDeleteQueuedOther":
     "Ștergere pusă în coadă pentru fișiere din coșul de reciclare: {{count}}.",
   "settings.recycleBinRestoreSelectedTitle":
-    "Restaurați fișierele din coșul de reciclare",
+    "Restaurează fișierele din coșul de reciclare",
   "settings.recycleBinRestoreOccupiedOne":
     "{{count}} destinație este ocupată. Alegeți dacă păstrați ambele fișiere sau mutați fișierul curent în coșul de reciclare înainte de restaurare.",
   "settings.recycleBinRestoreOccupiedOther":
@@ -10814,18 +10810,18 @@ const ro: LocaleDictionary = {
   "settings.recycleBinRestoreBadFileOther":
     "Elemente care sunt fișiere marcate ca defecte pentru titlurile lor: {{count}}.",
   "settings.recycleBinRestoreClearBadFiles":
-    "Restaurați-le oricum și demarcați-le. Este necesară permisiunea de a gestiona acele titluri.",
+    "Restaurează-le oricum și anulează-le marcajul. Este necesară permisiunea de a gestiona acele titluri.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "Ștergeți definitiv {{count}} fișier selectat din coșul de reciclare. Acțiunea nu poate fi anulată.",
   "settings.recycleBinDeleteSelectedConfirmOther":
     "Ștergeți definitiv fișierele selectate din coșul de reciclare ({{count}}). Acțiunea nu poate fi anulată.",
-  "settings.recycleBinKeepBothAndRestore": "Păstrați ambele și restaurați",
+  "settings.recycleBinKeepBothAndRestore": "Păstrează ambele și restaurează",
   "settings.recycleBinReplaceExistingAndRestore":
-    "Înlocuiți existentul și restaurați",
-  "settings.recycleBinKeepBoth": "Păstrați ambele",
+    "Înlocuiește existentul și restaurează",
+  "settings.recycleBinKeepBoth": "Păstrează ambele",
   "settings.recycleBinKeepBothDescription":
     "Restaurați fișierele în conflict cu sufixul -restored.",
-  "settings.recycleBinReplaceExisting": "Înlocuiți existentul",
+  "settings.recycleBinReplaceExisting": "Înlocuiește existentul",
   "settings.recycleBinReplaceExistingDescription":
     "Mutați fiecare fișier curent în coșul de reciclare, apoi restaurați fișierul selectat în locul lui.",
   "status.recycleBinSettingsSaved":
@@ -10842,10 +10838,10 @@ const ro: LocaleDictionary = {
     "Setările coșului de reciclare au fost salvate, dar unele elemente reciclate nu au putut fi mutate.",
   "appUpgrade.title": "Actualizarea aplicației",
   "appUpgrade.subtitle": "Gestionarea versiunii și a actualizărilor",
-  "appUpgrade.upgradeNow": "Actualizați acum",
+  "appUpgrade.upgradeNow": "Actualizează acum",
   "appUpgrade.confirmTitle": "Actualizați aplicația?",
   "appUpgrade.confirmDescription": "Actualizați la {{version}}?",
-  "appUpgrade.confirmAction": "Porniți actualizarea",
+  "appUpgrade.confirmAction": "Pornește actualizarea",
   "appUpgrade.restartNotice":
     "Scryer va reporni în timpul acestei actualizări.",
   "appUpgrade.uacNotice":
@@ -10936,7 +10932,7 @@ const ro: LocaleDictionary = {
   "nav.rules": "Reguli",
   "settings.rulesScoring": "Reguli de punctaj",
   "settings.lifecycleNavRules": "Reguli",
-  "settings.lifecycleNavTry": "Încercați o regulă",
+  "settings.lifecycleNavTry": "Încearcă o regulă",
   "settings.lifecycleNavHistory": "Istoric",
   "settings.lifecycleRuleAction": "Acțiuni",
   "settings.lifecycleActionSequence": "Secvență de acțiuni",
@@ -10945,30 +10941,30 @@ const ro: LocaleDictionary = {
   "settings.lifecycleSequenceHistorySearchRequested": "căutare solicitată",
   "settings.lifecycleSequenceHistorySearchAccepted": "acceptată",
   "settings.lifecycleSequenceHistoryJob": "sarcina {{id}}",
-  "settings.lifecycleSequenceStepUnmonitor": "Scoateți din monitorizare",
-  "settings.lifecycleSequenceStepDeleteFiles": "Ștergeți fișierele",
+  "settings.lifecycleSequenceStepUnmonitor": "Scoate din monitorizare",
+  "settings.lifecycleSequenceStepDeleteFiles": "Șterge fișierele",
   "settings.lifecycleSequenceStepChangeQualityProfile":
-    "Schimbați profilul de calitate",
+    "Schimbă profilul de calitate",
   "settings.lifecycleSequenceStepSearch": "Căutare",
-  "settings.lifecycleSequenceStepAddTags": "Adăugați etichete",
-  "settings.lifecycleSequenceStepRemoveTags": "Eliminați etichete",
+  "settings.lifecycleSequenceStepAddTags": "Adaugă etichete",
+  "settings.lifecycleSequenceStepRemoveTags": "Elimină etichete",
   "settings.lifecycleSequenceStepDeleteTitleAndFiles":
-    "Ștergeți titlul și fișierele",
+    "Șterge titlul și fișierele",
   "settings.lifecycleRuleGraceDays": "Zile de grație",
   "settings.lifecycleRuleGraceDaysHelp":
     "Zile după prima potrivire a fiecărui subiect până când acțiunea sa devine scadentă.",
   "settings.lifecycleRuleScheduleHelp":
     "Fiecare regulă rulează după propriul program. O rulare evaluează regula, apoi aplică acțiunea candidaților a căror perioadă de grație s-a încheiat. Schimbarea programului păstrează starea regulii. Orele zilnice, săptămânale și cron folosesc ora locală a serverului.",
   "settings.lifecycleRuleScheduleManualHelp":
-    "Această regulă nu rulează niciodată singură. Porniți-o din Rulări și istoric.",
+    "Această regulă nu rulează niciodată singură. Porniți-o din „Rulări și istoric”.",
   "settings.lifecycleRuleLibraries": "Biblioteci vizate",
   "settings.lifecycleRuleLibrariesHelp":
     "Lăsați gol pentru a aplica tuturor bibliotecilor.",
   "settings.lifecycleRuleLibrariesAll": "Toate bibliotecile",
-  "settings.lifecycleRuleCreate": "Creați regula de ciclu de viață",
-  "settings.lifecycleRuleUpdate": "Actualizați regula de ciclu de viață",
-  "settings.lifecycleRuleCopy": "Copiați ca regulă nouă",
-  "settings.lifecycleRuleCreateNew": "Creați o regulă de ciclu de viață nouă",
+  "settings.lifecycleRuleCreate": "Creează regula de ciclu de viață",
+  "settings.lifecycleRuleUpdate": "Actualizează regula de ciclu de viață",
+  "settings.lifecycleRuleCopy": "Copiază ca regulă nouă",
+  "settings.lifecycleRuleCreateNew": "Creează o regulă de ciclu de viață nouă",
   "settings.lifecycleRuleValidationRequired":
     "Numele, sursa potrivirii și o acțiune sunt obligatorii.",
   "settings.lifecycleRuleConfirmDiscardTitle":
@@ -10978,31 +10974,31 @@ const ro: LocaleDictionary = {
   "settings.lifecycleRuleDeleting":
     "Ștergeți regula de ciclu de viață {{name}}?",
   "settings.noLifecycleRulesFound": "Încă nu există reguli de ciclu de viață.",
-  "settings.lifecycleActionDoNothing": "Nu faceți nimic",
+  "settings.lifecycleActionDoNothing": "Nu face nimic",
   "settings.lifecycleActionUnmonitorScopeKeepFiles":
-    "Scoateți domeniul din monitorizare, păstrați fișierele",
+    "Scoate domeniul din monitorizare, păstrează fișierele",
   "settings.lifecycleActionDeleteTitleAndFiles":
-    "Ștergeți titlul și fișierele sale",
+    "Șterge titlul și fișierele sale",
   "settings.lifecycleActionUnmonitorTitleDeleteAllFiles":
-    "Scoateți titlul din monitorizare, ștergeți toate fișierele",
+    "Scoate titlul din monitorizare, șterge toate fișierele",
   "settings.lifecycleActionUnmonitorShowDeleteExistingFiles":
-    "Scoateți serialul din monitorizare, ștergeți fișierele existente",
+    "Scoate serialul din monitorizare, șterge fișierele existente",
   "settings.lifecycleActionUnmonitorScopeDeleteFiles":
-    "Scoateți domeniul din monitorizare, ștergeți-i fișierele",
+    "Scoate domeniul din monitorizare, șterge-i fișierele",
   "settings.lifecycleActionUnmonitorSeasonDeleteFilesThenDeleteShowIfEmpty":
-    "Scoateți sezonul din monitorizare, ștergeți-i fișierele, apoi ștergeți serialul dacă este gol",
+    "Scoate sezonul din monitorizare, șterge-i fișierele, apoi șterge serialul dacă este gol",
   "settings.lifecycleActionUnmonitorSeasonThenUnmonitorShowIfEmpty":
-    "Scoateți sezonul din monitorizare, apoi scoateți serialul din monitorizare dacă este gol",
+    "Scoate sezonul din monitorizare, apoi scoate serialul din monitorizare dacă este gol",
   "settings.lifecycleActionChangeQualityProfileAndSearchIfChanged":
-    "Schimbați profilul de calitate și căutați dacă s-a schimbat",
+    "Schimbă profilul de calitate și caută dacă s-a schimbat",
   "settings.lifecyclePreviewTitle": "Previzualizare",
   "settings.lifecyclePreviewSubtitle":
     "Rulați potrivirea pe titlurile, sezoanele sau episoadele din domeniul său. Previzualizarea raportează ce s-ar potrivi și nu schimbă nimic.",
   "settings.lifecyclePreviewLibrary": "Bibliotecă",
-  "settings.lifecyclePreviewLibraryPlaceholder": "Selectați o bibliotecă",
+  "settings.lifecyclePreviewLibraryPlaceholder": "Selectează o bibliotecă",
   "settings.lifecyclePreviewLimit": "Subiecte",
   "settings.lifecyclePreviewLimitHelp": "Cel mult {{max}} subiecte per rulare.",
-  "settings.lifecyclePreviewRun": "Rulați previzualizarea",
+  "settings.lifecyclePreviewRun": "Rulează previzualizarea",
   "settings.lifecyclePreviewRunning": "Se rulează previzualizarea...",
   "settings.lifecyclePreviewNoTitles": "Nu a fost evaluat niciun titlu.",
   "settings.lifecyclePreviewColOutcome": "Rezultat",
@@ -11014,7 +11010,7 @@ const ro: LocaleDictionary = {
   "settings.lifecyclePreviewMeta": "Evaluat {{time}} · potrivire {{hash}}",
   "settings.lifecyclePreviewRuleSelect": "Regulă",
   "settings.lifecyclePreviewRuleSelectPlaceholder":
-    "Selectați o regulă salvată",
+    "Selectează o regulă salvată",
   "settings.lifecycleRuleUpdated":
     "Regula de ciclu de viață a fost actualizată.",
   "settings.lifecycleRuleCreated":
@@ -11036,14 +11032,14 @@ const ro: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "Editată de la activare. Revizuiți candidații și activați-o din nou.",
   "settings.lifecycleRuleSystemOwned": "Integrată",
-  "settings.lifecycleRuleView": "Vedeți",
-  "settings.lifecycleRuleViewTitle": "Vedeți regula integrată",
+  "settings.lifecycleRuleView": "Vezi",
+  "settings.lifecycleRuleViewTitle": "Vezi regula integrată",
   "settings.lifecycleRuleSystemOwnedNote":
     "Această regulă vine cu Scryer și nu poate fi editată. Setați-i starea din lista de reguli.",
   "settings.lifecycleSwitchEnabled": "Ciclu de viață",
   "settings.lifecycleSwitchEnabledHelp":
-    "Evaluați regulile și afișați candidații lor în această instanță.",
-  "settings.lifecycleSwitchActionsPaused": "Puneți toate acțiunile pe pauză",
+    "Evaluează regulile și afișează candidații lor în această instanță.",
+  "settings.lifecycleSwitchActionsPaused": "Pune toate acțiunile pe pauză",
   "settings.lifecycleSwitchActionsPausedHelp":
     "Cât timp sunt pe pauză, regulile activate continuă să înregistreze candidați, dar nimic nu este scos din monitorizare, schimbat sau șters.",
   "settings.lifecycleSwitchesLocked":
@@ -11054,11 +11050,11 @@ const ro: LocaleDictionary = {
     "Reluați acțiunile ciclului de viață?",
   "settings.lifecycleUnpauseConfirmBody":
     "Regulile activate vor acționa asupra candidaților pe măsură ce expiră fiecare perioadă de grație, inclusiv regulile care șterg fișiere.",
-  "settings.lifecycleUnpauseConfirmAction": "Reluați acțiunile",
+  "settings.lifecycleUnpauseConfirmAction": "Reia acțiunile",
   "settings.lifecycleCandidatesEmptyLifecycleOff":
     "Regulile de ciclu de viață nu sunt pornite pentru această instanță, așa că nu se afișează candidați.",
   "settings.lifecycleCandidatesEmptyAllDisabled":
-    "Toate regulile sunt dezactivate, așa că nu se evaluează nimic. Setați mai întâi o regulă pe Simulare.",
+    "Toate regulile sunt dezactivate, așa că nu se evaluează nimic. Setați mai întâi o regulă pe „Simulare”.",
   "settings.lifecycleArmDestructiveIntro":
     "{{name}} șterge fișiere. Odată activată, acționează asupra candidaților de mai jos pe măsură ce expiră fiecare perioadă de grație, cu excepția cazului în care acțiunile sunt pe pauză.",
   "settings.lifecycleArmDestructiveTitle":
@@ -11076,12 +11072,12 @@ const ro: LocaleDictionary = {
   "settings.lifecycleArmDestructiveCountChanged":
     "Numărul de candidați s-a schimbat: această regulă deține acum {{count}}. Confirmați numărul curent pentru a continua.",
   "settings.lifecycleArmDestructiveAcknowledge":
-    "Activați ștergerea fișierelor pentru {{count}} de titluri.",
+    "Activează ștergerea fișierelor pentru {{count}} de titluri.",
   "settings.lifecycleArmDestructiveAcknowledge.one":
-    "Activați ștergerea fișierelor pentru {{count}} titlu.",
+    "Activează ștergerea fișierelor pentru {{count}} titlu.",
   "settings.lifecycleArmDestructiveAcknowledge.few":
-    "Activați ștergerea fișierelor pentru {{count}} titluri.",
-  "settings.lifecycleArmDestructiveConfirm": "Activați",
+    "Activează ștergerea fișierelor pentru {{count}} titluri.",
+  "settings.lifecycleArmDestructiveConfirm": "Activează",
   "settings.lifecycleCandidatesTitle": "Pleacă în curând",
   "settings.lifecycleCandidatesSubtitle":
     "Titluri potrivite de o regulă, cele mai apropiate de scadență primele. Asupra lor nu s-a acționat încă.",
@@ -11098,7 +11094,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleCandidatesHeldSince": "Reținut din {{time}}",
   "settings.lifecycleCandidatesEmpty":
     "Niciun candidat nu corespunde acestor filtre.",
-  "settings.lifecycleCandidateExclude": "Excludeți acest titlu",
+  "settings.lifecycleCandidateExclude": "Exclude acest titlu",
   "settings.lifecycleCandidateStateObserving": "În observare",
   "settings.lifecycleCandidateStatePendingAction": "Acțiune în așteptare",
   "settings.lifecycleCandidateStateDue": "Scadent",
@@ -11117,9 +11113,9 @@ const ro: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueDays": "întârziere {{count}} z",
   "settings.lifecycleRunScope": "Domeniu",
   "settings.lifecycleRunScopeAll": "Fiecare regulă",
-  "settings.lifecycleRunEvaluationNow": "Evaluați acum",
+  "settings.lifecycleRunEvaluationNow": "Evaluează acum",
   "settings.lifecycleRunEvaluationRunning": "Se evaluează…",
-  "settings.lifecycleRunActionsNow": "Rulați acțiunile acum",
+  "settings.lifecycleRunActionsNow": "Rulează acțiunile acum",
   "settings.lifecycleRunActionsRunning": "Se rulează acțiunile…",
   "settings.lifecycleRunActionsNeedsRule":
     "Alegeți mai sus o regulă pentru a acționa acum.",
@@ -11158,20 +11154,20 @@ const ro: LocaleDictionary = {
   "settings.lifecycleExclusionColReason": "Motiv",
   "settings.lifecycleExclusionColCreated": "Adăugată",
   "settings.lifecycleExclusionScopeGlobal": "Fiecare regulă",
-  "settings.lifecycleExclusionRemove": "Eliminați excluderea",
+  "settings.lifecycleExclusionRemove": "Elimină excluderea",
   "settings.lifecycleExclusionRemoved":
     "Excluderea pentru {{title}} a fost eliminată.",
   "settings.lifecycleExclusionRemoving":
     "Eliminați excluderea pentru {{title}}?",
-  "settings.lifecycleExcludeTitle": "Excludeți din regulile de ciclu de viață",
+  "settings.lifecycleExcludeTitle": "Exclude din regulile de ciclu de viață",
   "settings.lifecycleExcludeBody":
-    "{{title}} va fi exclus începând cu următoarea evaluare, iar candidatul său trece la exclus.",
+    "{{title}} va fi exclus începând cu următoarea evaluare, iar candidatul său trece în starea „Exclus”.",
   "settings.lifecycleExcludeScope": "Domeniu",
   "settings.lifecycleExcludeScopeGlobal": "Fiecare regulă",
   "settings.lifecycleExcludeReason": "Motiv",
   "settings.lifecycleExcludeReasonPlaceholder":
     "De ce este exclus acest titlu (opțional)",
-  "settings.lifecycleExcludeConfirm": "Excludeți",
+  "settings.lifecycleExcludeConfirm": "Exclude",
   "settings.lifecycleExcluded":
     "{{title}} a fost exclus din regulile de ciclu de viață.",
   "settings.refLifecycleTitle":
@@ -11195,14 +11191,14 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleSectionSubject":
     "— Titlul, sezonul sau episodul evaluat",
   "settings.lifecycleFileSummary": "Fișiere: {{count}} · {{size}}",
-  "settings.lifecycleTestTitle": "Alegeți un titlu de testat",
+  "settings.lifecycleTestTitle": "Alege un titlu de testat",
   "settings.lifecyclePreviewExcluded": "Exclus din acțiuni",
   "settings.lifecyclePreviewEstimatedDue": "Dacă s-ar potrivi acum: {{time}}",
   "settings.lifecyclePreviewDue": "Termenul de grație: {{time}}",
   "settings.lifecyclePreviewSubject": "Subiect de test",
   "settings.lifecyclePreviewSample": "Eșantion din bibliotecă",
   "settings.lifecycleRuleTemplate": "Șablon",
-  "settings.lifecycleRuleTemplatePlaceholder": "Porniți de la un șablon",
+  "settings.lifecycleRuleTemplatePlaceholder": "Pornește de la un șablon",
   "settings.lifecycleFileDeleted": "Șters",
   "settings.lifecycleFilePending": "În așteptare",
   "settings.lifecycleFileColPath": "Fișier",
@@ -11316,7 +11312,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByUserIds":
     "Utilizatorii care au vizionat subiectul. Pentru un sezon sau un serial întreg, doar utilizatorii care au vizionat fiecare episod difuzat din el, inclusiv episoadele cu fișiere lipsă. Episoadele viitoare sunt excluse; datele de difuzare nerezolvate sau semnalele incomplete sunt necunoscute. Un sezon sau un serial fără episoade difuzate nu este niciodată finalizat.",
   "settings.refLifecycleFactsLastWatchedAt":
-    "Când a fost redat ultima dată subiectul de oricine",
+    "Când a fost redat subiectul ultima dată, de oricine",
   "settings.refLifecycleFactsWatchedByUsernames":
     "Numele utilizatorilor care au vizionat subiectul",
   "settings.refLifecycleFactsWatchedByUsers":
@@ -11340,7 +11336,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsListsLeftAll":
     "Dacă fiecare listă care a listat vreodată subiectul l-a eliminat",
   "settings.refLifecycleFactsListsLeftAt":
-    "Când l-a eliminat ultima listă pe subiect",
+    "Când ultima listă a eliminat subiectul",
   "settings.refLifecycleFactsListsLastListName":
     "Lista publică din care subiectul a ieșit cel mai recent",
   "settings.refLifecycleFactsListsEnabledIds":
@@ -11411,11 +11407,11 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsEpisodeCountValue":
     "Numărul de episoade din domeniu",
   "settings.refLifecycleFactsEpisodeFileCountValue":
-    "Numărul dintre acele episoade care au un fișier",
+    "Numărul episoadelor dintre acestea care au un fișier",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
-    "Numărul dintre acele episoade care sunt monitorizate",
+    "Numărul episoadelor dintre acestea care sunt monitorizate",
   "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
-    "Numărul dintre acele episoade lăsate nemonitorizate de politica de filler sau de recapitulare; întotdeauna 0 pentru un titlu care nu este anime",
+    "Numărul episoadelor dintre acestea lăsate nemonitorizate de politica de filler sau de recapitulare; întotdeauna 0 pentru un titlu care nu este anime",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Locul 1 este cel mai nou episod descărcat eligibil, difuzat și nespecial. La date de difuzare egale se folosesc numerele sezonului și episodului, apoi ID-uri stabile.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -11641,7 +11637,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Scorul de popularitate; absent când furnizorul nu a dat nicio valoare",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Data lansării (YYYY-MM-DD): cea mai timpurie dată de lansare pe care Scryer o cunoaște pentru film, de orice tip și din orice piață. absent pentru un serial sau când datele de lansare preluate nu conțin niciuna; unknown cu motivul not_yet_collected cât timp filmul nu are dată și datele sale de lansare nu au fost preluate",
+    "Data lansării (YYYY-MM-DD): cea mai timpurie dată de lansare pe care Scryer o cunoaște pentru film, de orice tip și din orice piață. absent pentru un serial sau când datele de lansare obținute nu conțin niciuna; unknown cu motivul not_yet_collected cât timp filmul nu are dată și datele sale de lansare nu au fost obținute",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Zile întregi de la adăugarea subiectului, numărate față de ceasul evaluării",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11777,7 +11773,7 @@ const ro: LocaleDictionary = {
   "settings.ruleBuilderModeSimple": "Simplu",
   "settings.ruleBuilderUnavailable":
     "Sursa acestei reguli a fost editată manual sau nu provine din constructorul simplu, așa că poate fi editată doar ca Rego.",
-  "settings.ruleBuilderEditAsRego": "Editați ca Rego",
+  "settings.ruleBuilderEditAsRego": "Editează ca Rego",
   "settings.ruleBuilderEditAsRegoTitle": "Editați această regulă ca Rego?",
   "settings.ruleBuilderEditAsRegoIntro":
     "După ce editați codul, regula trebuie să rămână avansată și nu mai poate fi deschisă în modul Simplu, nici după salvare.",
@@ -11786,19 +11782,19 @@ const ro: LocaleDictionary = {
   "settings.ruleBuilderConditions": "Condiții",
   "settings.ruleBuilderJoinAll": "Toate condițiile se potrivesc",
   "settings.ruleBuilderJoinAny": "Oricare condiție se potrivește",
-  "settings.ruleBuilderAddCondition": "Adăugați o condiție",
+  "settings.ruleBuilderAddCondition": "Adaugă o condiție",
   "settings.ruleBuilderActionSubject": "Acționează asupra",
   "settings.ruleBuilderAction": "Acțiune",
-  "settings.ruleBuilderActionPlaceholder": "Alegeți o acțiune",
+  "settings.ruleBuilderActionPlaceholder": "Alege o acțiune",
   "settings.ruleBuilderActionConditions": "Doar când",
   "settings.ruleBuilderActionConditionsHelp":
     "Această acțiune rulează doar când se potrivesc și acestea, pe lângă condițiile regulii. Celelalte acțiuni nu sunt afectate.",
   "settings.ruleBuilderAddActionCondition":
-    "Adăugați o condiție doar pentru această acțiune",
-  "settings.ruleBuilderAddAction": "Adăugați o acțiune",
+    "Adaugă o condiție doar pentru această acțiune",
+  "settings.ruleBuilderAddAction": "Adaugă o acțiune",
   "settings.ruleBuilderProblemActionRequired": "Alegeți o acțiune.",
   "settings.ruleBuilderFact": "Fapt",
-  "settings.ruleBuilderFactPlaceholder": "Alegeți un fapt",
+  "settings.ruleBuilderFactPlaceholder": "Alege un fapt",
   "settings.ruleBuilderOperator": "Comparație",
   "settings.ruleBuilderValue": "Valoare",
   "settings.ruleBuilderDays": "Zile",
@@ -11806,19 +11802,19 @@ const ro: LocaleDictionary = {
     "Acțiunile rulează în ordinea listată. Acțiunile care nu pot fi combinate sunt dezactivate după ce se alege una în conflict.",
   "settings.ruleBuilderOutputConflict": "Nu poate fi combinată cu {{outputs}}.",
   "settings.ruleBuilderQualityProfilePlaceholder":
-    "Alegeți un profil de calitate",
-  "settings.ruleBuilderUserPlaceholder": "Alegeți un utilizator",
-  "settings.ruleBuilderListPlaceholder": "Alegeți o listă",
-  "settings.lifecycleBuilderLibraryPlaceholder": "Alegeți o bibliotecă",
-  "settings.lifecycleBuilderRootPlaceholder": "Alegeți un folder rădăcină",
-  "settings.ruleBuilderTagsPlaceholder": "Alegeți etichete",
+    "Alege un profil de calitate",
+  "settings.ruleBuilderUserPlaceholder": "Alege un utilizator",
+  "settings.ruleBuilderListPlaceholder": "Alege o listă",
+  "settings.lifecycleBuilderLibraryPlaceholder": "Alege o bibliotecă",
+  "settings.lifecycleBuilderRootPlaceholder": "Alege un folder rădăcină",
+  "settings.ruleBuilderTagsPlaceholder": "Alege etichete",
   "settings.ruleBuilderNoTags": "Încă nu a fost creată nicio etichetă.",
   "settings.ruleBuilderActionChoice": "Opțiune",
-  "settings.ruleBuilderActionChoicePlaceholder": "Alegeți o opțiune",
+  "settings.ruleBuilderActionChoicePlaceholder": "Alege o opțiune",
   "settings.ruleBuilderProblemActionChoiceRequired":
     "Alegeți o opțiune pentru această acțiune.",
   "settings.ruleBuilderTranscodeProfilePlaceholder":
-    "Alegeți un profil de transcodare",
+    "Alege un profil de transcodare",
   "settings.ruleBuilderNoTranscodeProfiles":
     "Încă nu a fost creat niciun profil de transcodare.",
   "settings.lifecycleSequenceStepTranscodeKeep":
@@ -11907,16 +11903,16 @@ const ro: LocaleDictionary = {
   "settings.scoringBuilderOutputs": "Punctaj",
   "settings.scoringBuilderOutputsHelp":
     "Alegeți una: adăugați puncte la punctajul lansării sau blocați lansarea. Codul denumește intrarea de punctaj în urmele deciziilor.",
-  "settings.scoringBuilderAdjustScore": "Ajustați punctajul",
-  "settings.scoringBuilderBlock": "Blocați lansarea",
+  "settings.scoringBuilderAdjustScore": "Ajustează punctajul",
+  "settings.scoringBuilderBlock": "Blochează lansarea",
   "settings.scoringBuilderCode": "Cod",
   "settings.scoringBuilderCodePlaceholder": "example_code",
   "settings.scoringBuilderPoints": "Puncte",
   "settings.requestBuilderOutputs": "Decizie și modificări",
   "settings.requestBuilderOutputsHelp":
     "Alegeți cel mult un vot: aprobare, respingere sau reținere pentru revizuire. O regulă poate și să schimbe ce scrie o aprobare, să adauge etichete sau să trimită o notificare, cu sau fără vot. Codurile de motiv pot însoți oricare dintre acestea.",
-  "settings.requestBuilderMonitorPlaceholder": "Alegeți monitorizarea",
-  "settings.requestBuilderLanguagesPlaceholder": "Alegeți limbile",
+  "settings.requestBuilderMonitorPlaceholder": "Alege monitorizarea",
+  "settings.requestBuilderLanguagesPlaceholder": "Alege limbile",
   "settings.requestDeclaredActionsTitle": "Ce poate face această regulă",
   "settings.requestDeclaredActionsNone": "Nimic declarat",
   "settings.requestRuleWarningsTitle": "Avertismente",
@@ -11950,12 +11946,12 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleTagOscillationNote":
     "Două reguli care scriu modificarea opusă pentru aceeași etichetă pe același titlu își rețin ambii candidați cu tag_patch_conflict, în loc să câștige cea care a rulat ultima. O regulă care adaugă o etichetă și alta care o elimină la o rulare ulterioară nu sunt prinse astfel: este o greșeală de scriere care schimbă eticheta înainte și înapoi la nesfârșit, așa că delimitați-le astfel încât să nu se poată potrivi amândouă.",
   "settings.lifecycleTemplateGallery": "Șabloane de pornire",
-  "settings.lifecycleTemplateApply": "Folosiți șablonul",
+  "settings.lifecycleTemplateApply": "Folosește șablonul",
   "settings.lifecycleTemplateFacetMovie": "Filme",
   "settings.lifecycleTemplateFacetShow": "Seriale",
   "settings.lifecycleTemplateGraceBadge": "Grație: {{count}} z",
   "settings.lifecycleTemplateNoGraceBadge": "Fără perioadă de grație",
-  "settings.lifecycleTemplateNeedsProfileBadge": "Numiți un profil țintă",
+  "settings.lifecycleTemplateNeedsProfileBadge": "Numește un profil țintă",
   "settings.lifecycleTemplateDeadWantedTitle": "Intrări dorite moarte",
   "settings.lifecycleTemplateDeadWantedDescription":
     "Titluri pe care încă le monitorizați și pentru care nu a sosit niciodată vreun fișier. Faptele sunt valori simple, așa că un titlu a cărui stare de monitorizare sau de fișier Scryer nu o poate vedea este reținut în loc să se potrivească. După o perioadă de grație de 30 de zile domeniul este scos din monitorizare, iar ce este deja pe disc rămâne neatins.",
@@ -11971,7 +11967,7 @@ const ro: LocaleDictionary = {
     "Titluri ale căror fișiere însumează peste 40 GB. Mută titlul pe un profil de calitate numit și caută din nou. Înlocuiți substituentul „Compact 1080p” cu unul dintre profilurile dvs. înainte de a salva.",
   "settings.lifecycleTemplateFourKPurgeTitle": "Curățare 4K",
   "settings.lifecycleTemplateFourKPurgeDescription":
-    "Orice titlu care are un fișier 2160p. După o perioadă de grație de 7 zile este mutat pe un profil de calitate numit și caută din nou. Înlocuiți substituentul „Compact 1080p” din sursă cu unul dintre profilurile dvs. înainte de a salva.",
+    "Orice titlu care are un fișier 2160p. După o perioadă de grație de 7 zile, titlul este mutat pe un profil de calitate numit și se caută din nou. Înlocuiți substituentul „Compact 1080p” din sursă cu unul dintre profilurile dvs. înainte de a salva.",
   "settings.lifecycleTemplateRequestedExpiryTitle": "Expirarea media cerute",
   "settings.lifecycleTemplateRequestedExpiryDescription":
     "Atenție: acest șablon șterge titlul și fișierele sale. Titlurile venite dintr-o cerere expiră după 120 de zile, cu excepția cazului în care poartă eticheta „keep”.",
@@ -11994,11 +11990,11 @@ const ro: LocaleDictionary = {
   "settings.lifecycleTemplateNoProfileDescription":
     "Titluri fără profil de calitate atribuit. Adaugă eticheta needs-review pentru ca o persoană să poată alege un profil; nu se schimbă nimic altceva.",
   "settings.lifecycleTemplateNewestEpisodesTitle":
-    "Păstrați cele mai noi 3 episoade descărcate",
+    "Păstrează cele mai noi 3 episoade descărcate",
   "settings.lifecycleTemplateNewestEpisodesDescription":
     "Atenție: acest șablon la nivel de episod scoate din monitorizare și șterge episoadele descărcate clasate mai vechi decât cele mai noi trei după data difuzării. Specialele, episoadele viitoare, fișierele lipsă și datele nerezolvate nu primesc loc, așa că nu se potrivesc. Episoadele protejate ocupă totuși locurile celor mai noi trei.",
   "settings.lifecycleTemplateNewestSeasonsTitle":
-    "Păstrați cele mai noi 2 sezoane descărcate",
+    "Păstrează cele mai noi 2 sezoane descărcate",
   "settings.lifecycleTemplateNewestSeasonsDescription":
     "Atenție: acest șablon la nivel de sezon scoate din monitorizare și șterge fișierele sezoanelor clasate mai vechi decât cele mai noi două după cel mai nou episod descărcat eligibil al fiecărui sezon. Specialele, episoadele viitoare, fișierele lipsă și datele nerezolvate nu primesc loc; sezoanele protejate ocupă totuși locuri.",
   "settings.lifecycleTemplateLeftEveryListTitle": "Ieșite din toate listele",
@@ -12011,33 +12007,33 @@ const ro: LocaleDictionary = {
   "settings.lifecycleTemplateRollingSeasonsTitle":
     "Sezonul următor când un solicitant a parcurs 80%",
   "settings.lifecycleTemplateRollingSeasonsDescription":
-    "Monitorizează un sezon după ce un solicitant a ajuns la 80% din episoadele difuzate ale sezonului anterior, de exemplu episodul 8 din 10, ceea ce îl și caută. Acest lucru se întâmplă în aproximativ 15 minute de când solicitantul începe acel episod. Cereți doar primul sezon, iar fiecare sezon următor vine pe măsură ce este vizionat. Un sezon pe care solicitantul l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
+    "Monitorizează un sezon după ce un solicitant a ajuns la 80% din episoadele difuzate ale sezonului anterior, de exemplu episodul 8 din 10, ceea ce declanșează și căutarea lui. Acest lucru se întâmplă în aproximativ 15 minute de când solicitantul începe acel episod. Cereți doar primul sezon, iar fiecare sezon următor vine pe măsură ce este vizionat. Un sezon pe care solicitantul l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
   "settings.lifecycleTemplatePulsarrPilotRollingTitle":
     "Pulsarr: Pilot Rolling",
   "settings.lifecycleTemplatePulsarrPilotRollingDescription":
-    "Pentru serialele adăugate cu tipul de monitorizare Pilot. După ce oricine vizionează începe pilotul, restul sezonului 1 este monitorizat, iar fiecare sezon ulterior este monitorizat când oricine vizionează este la două episoade de finalul sezonului dinaintea lui. Monitorizarea unui sezon îl și caută. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
+    "Pentru serialele adăugate cu tipul de monitorizare „Episodul pilot”. După ce oricine vizionează începe pilotul, restul sezonului 1 este monitorizat, iar fiecare sezon ulterior este monitorizat când oricine vizionează este la două episoade de finalul sezonului dinaintea lui. Monitorizarea unui sezon declanșează și căutarea lui. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Pentru serialele adăugate cu tipul de monitorizare Primul sezon. Fiecare sezon ulterior este monitorizat când oricine vizionează este la două episoade de finalul sezonului dinaintea lui, ceea ce îl și caută. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon deja monitorizat complet sau pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
+    "Pentru serialele adăugate cu tipul de monitorizare „Primul sezon”. Fiecare sezon ulterior este monitorizat când oricine vizionează este la două episoade de finalul sezonului dinaintea lui, ceea ce declanșează și căutarea lui. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon deja monitorizat complet sau pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
-    "Pentru serialele adăugate cu tipul de monitorizare Primul episod din fiecare sezon. După ce oricine vizionează începe primul episod al unui sezon, restul acelui sezon este monitorizat, ceea ce îl și caută. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
+    "Pentru serialele adăugate cu tipul de monitorizare „Primul episod din fiecare sezon”. După ce oricine vizionează începe primul episod al unui sezon, restul acelui sezon este monitorizat, ceea ce declanșează și căutarea lui. Acest lucru se întâmplă în aproximativ 15 minute de la începerea acelui episod. Un sezon pe care cineva l-a terminat deja rămâne neatins. Se reține ori de câte ori imaginea vizionărilor este incompletă. Nu se șterge nimic.",
   "settings.requestRules": "Reguli pentru cereri",
   "settings.noRequestRulesFound": "Încă nu există reguli pentru cereri.",
   "settings.requestRulesDefault":
-    "Fără nicio regulă activată, cererile membrilor cu Aprobare automată sunt aprobate, iar toate celelalte cereri așteaptă revizuirea.",
+    "Fără nicio regulă activată, cererile membrilor cu „Aprobare automată” sunt aprobate, iar toate celelalte cereri așteaptă revizuirea.",
   "settings.requestRuleEnabledUpdated": "S-a actualizat {{name}}.",
   "settings.requestRuleRequesterFieldsHint":
-    "Această regulă citește câmpuri ale solicitantului și necesită permisiuni de Gestionare pentru a fi salvată.",
+    "Această regulă citește câmpuri ale solicitantului și necesită permisiunea „Gestionarea permisiunilor” pentru a fi salvată.",
   "settings.requestRuleLibraries": "Biblioteci aplicate",
   "settings.requestRuleLibrariesAll": "Toate bibliotecile",
   "settings.requestRuleLibrariesHelp":
     "Lăsați gol pentru a se aplica tuturor bibliotecilor.",
-  "settings.requestRuleCopy": "Copiați regula",
-  "settings.requestRuleCreate": "Creați regula",
-  "settings.requestRuleUpdate": "Actualizați regula",
+  "settings.requestRuleCopy": "Copiază regula",
+  "settings.requestRuleCreate": "Creează regula",
+  "settings.requestRuleUpdate": "Actualizează regula",
   "settings.requestRuleCreateNew": "Regulă nouă pentru cereri",
   "settings.requestRuleCreated":
     "Regula pentru cereri a fost creată. Rămâne dezactivată până când o activați.",
@@ -12051,36 +12047,36 @@ const ro: LocaleDictionary = {
     "Renunțați la modificările nesalvate?",
   "settings.requestRuleConfirmDiscardDescription":
     "Criteriul de potrivire din editor nu a fost salvat. Dacă continuați, va fi înlocuit.",
-  "settings.requestPreviewTitle": "Încercați această regulă pe o cerere",
+  "settings.requestPreviewTitle": "Încearcă această regulă pe o cerere",
   "settings.requestPreviewSubtitle":
     "Rulează un criteriu de potrivire pe o cerere pe care o descrieți. Nu se trimite și nu se înregistrează nimic.",
   "settings.requestPreviewRuleSelect": "Regulă",
-  "settings.requestPreviewRuleSelectPlaceholder": "Alegeți o regulă",
+  "settings.requestPreviewRuleSelectPlaceholder": "Alege o regulă",
   "settings.requestPreviewUser": "Solicitant",
-  "settings.requestPreviewUserPlaceholder": "Alegeți un cont",
+  "settings.requestPreviewUserPlaceholder": "Alege un cont",
   "settings.requestPreviewLibrary": "Bibliotecă",
-  "settings.requestPreviewLibraryPlaceholder": "Alegeți o bibliotecă",
+  "settings.requestPreviewLibraryPlaceholder": "Alege o bibliotecă",
   "settings.requestPreviewProfile": "Profil de calitate",
-  "settings.requestPreviewProfilePlaceholder": "Alegeți un profil",
+  "settings.requestPreviewProfilePlaceholder": "Alege un profil",
   "settings.requestPreviewMonitor": "Monitorizare",
   "settings.requestPreviewLease": "Păstrare",
   "settings.requestPreviewLeaseDays": "Zile",
   "settings.requestPreviewMedia": "Media",
-  "settings.requestPreviewMediaPlaceholder": "Căutați un titlu",
+  "settings.requestPreviewMediaPlaceholder": "Caută un titlu",
   "settings.requestPreviewMediaSelected": "Se folosește {{title}}.",
-  "settings.requestPreviewRun": "Rulați previzualizarea",
+  "settings.requestPreviewRun": "Rulează previzualizarea",
   "settings.requestPreviewRunning": "Se rulează…",
   "settings.requestPreviewMetadataPartial": "Metadate incomplete",
   "settings.requestPreviewShowInput":
-    "Afișați intrarea văzută de criteriul de potrivire",
-  "settings.requestPreviewHideInput": "Ascundeți intrarea",
+    "Afișează intrarea văzută de criteriul de potrivire",
+  "settings.requestPreviewHideInput": "Ascunde intrarea",
   "settings.requestPreviewInputUnavailable":
     "Documentul de intrare nu a putut fi citit înapoi.",
   "settings.requestPreviewUndefinedTags":
     "Definiți-le în Setări › Etichete înainte de a putea fi aplicate.",
   "settings.requestDecisionsTitle": "Decizii recente",
   "settings.requestNavRules": "Reguli",
-  "settings.requestNavTry": "Încercați o cerere",
+  "settings.requestNavTry": "Încearcă o cerere",
   "settings.requestNavDecisions": "Decizii",
   "settings.requestDecisionsOutcomeFilter": "Rezultat",
   "settings.requestDecisionsOutcomeAll": "Orice rezultat",
@@ -12096,7 +12092,7 @@ const ro: LocaleDictionary = {
   "settings.requestTemplateGallery": "Reguli de pornire",
   "settings.requestTemplateGalleryTagNote":
     "Un șablon care emite o etichetă necesită ca acea etichetă să fie definită în Setări › Etichete; cele nedefinite sunt eliminate când se decide o cerere.",
-  "settings.requestTemplateApply": "Încărcați în editor",
+  "settings.requestTemplateApply": "Încarcă în editor",
   "settings.requestTemplatePersonTargetedBadge": "Numește persoane",
   "settings.requestTemplateNamedRequestersTitle":
     "Solicitanți numiți, media pentru familie",
@@ -12109,19 +12105,18 @@ const ro: LocaleDictionary = {
   "settings.requestTemplateLowResolutionTitle": "Cereri la rezoluție mică",
   "settings.requestTemplateLowResolutionDescription":
     "Aprobă cererile unei persoane numite când profilul de calitate ales atinge maximum 720p sau mai puțin.",
-  "settings.requestTemplateDenyAdultTitle":
-    "Respingeți conținutul pentru adulți",
+  "settings.requestTemplateDenyAdultTitle": "Respinge conținutul pentru adulți",
   "settings.requestTemplateDenyAdultDescription":
     "Respinge orice cerere pentru media pe care metadatele o marchează pentru adulți și înregistrează motivul. Nu numește pe nimeni, deci se aplică fiecărui solicitant.",
   "settings.requestTemplateMonthlyQuotaTitle": "Cotă lunară de aprobări",
   "settings.requestTemplateMonthlyQuotaDescription":
     "Trimite o cerere la revizuire după ce solicitantul a avut cinci aprobate în ultimele treizeci de zile. Nu respinge niciodată; cere unei persoane să verifice.",
   "settings.requestTemplateHoldApprovalListsTitle":
-    "Rețineți cererile din liste ale membrilor cu politica Aprobare",
+    "Reține cererile din liste ale membrilor cu politica „Aprobare”",
   "settings.requestTemplateHoldApprovalListsDescription":
-    "Trimite la revizuire o cerere dintr-o listă când proprietarul listei are politica de liste Aprobare. Cererile manuale rămân neatinse.",
+    "Trimite la revizuire o cerere dintr-o listă când proprietarul listei are politica de liste „Aprobare”. Cererile manuale rămân neatinse.",
   "settings.requestTemplateDenyPersonalListAbove1080pTitle":
-    "Respingeți cererile din liste personale peste 1080p",
+    "Respinge cererile din liste personale peste 1080p",
   "settings.requestTemplateDenyPersonalListAbove1080pDescription":
     "Respinge o cerere din lista personală a unui membru când profilul său de calitate trece de 1080p. Listele publice și cererile manuale rămân neatinse.",
   "settings.refReqTitle": "Referință pentru intrarea cererilor",
@@ -12255,7 +12250,7 @@ const ro: LocaleDictionary = {
   "requests.fallbackNoRuleMatched":
     "Nicio regulă nu s-a potrivit acestei cereri.",
   "requests.fallbackLibraryPermission":
-    "Aprobată prin permisiunea Aprobare automată a cererilor a solicitantului.",
+    "Aprobată prin permisiunea „Aprobare automată a cererilor” a solicitantului.",
   "requests.approvedLease": "Păstrare",
   "requests.approvedLeaseKeepForever": "Pentru totdeauna, cum s-a cerut",
   "requests.approvedLeaseKeepRequested": "{{count}} de zile, cum s-a cerut",
@@ -12267,7 +12262,7 @@ const ro: LocaleDictionary = {
     "Aplicate titlului când aprobați. Precompletate cu ce au emis regulile; adăugați sau eliminați orice etichetă definită de un administrator în Setări > Etichete.",
   "requests.approvedTagsNone": "Nu se va aplica nicio etichetă.",
   "requests.claimsShow": "Păstrare",
-  "requests.claimsHide": "Ascundeți păstrarea",
+  "requests.claimsHide": "Ascunde păstrarea",
   "requests.claimsEmpty": "Nimic nu reține acest titlu.",
   "requests.claimExpiresAt": "Reținut până la {{date}}",
   "requests.claimDurationDays":
@@ -12282,12 +12277,12 @@ const ro: LocaleDictionary = {
   "requests.claimStateExpired": "Expirată",
   "requests.claimStateReleased": "Eliberată",
   "requests.claimStateConverted": "Înlocuită",
-  "requests.claimExtend": "Prelungiți",
-  "requests.claimExtendTitle": "Prelungiți această reținere",
+  "requests.claimExtend": "Prelungește",
+  "requests.claimExtendTitle": "Prelungește această reținere",
   "requests.claimExtendUntil": "Reținere până la",
-  "requests.claimMakePermanent": "Păstrați permanent",
-  "requests.claimRelease": "Eliberați",
-  "requests.claimReleaseTitle": "Eliberați această reținere",
+  "requests.claimMakePermanent": "Păstrează permanent",
+  "requests.claimRelease": "Eliberează",
+  "requests.claimReleaseTitle": "Eliberează această reținere",
   "requests.claimReleaseReason": "Motiv",
   "requests.claimReleaseReasonPlaceholder": "De ce se ridică această reținere",
   "requests.claimReleaseReasonHelp":
@@ -12354,7 +12349,7 @@ const ro: LocaleDictionary = {
   "settings.refReqRequestLeaseDays":
     "Câte zile a cerut solicitantul să fie păstrată; null când a cerut pentru totdeauna",
   "settings.refReqRequestRequiredAudioLanguages":
-    "Limbile audio pe care solicitantul a spus că titlul trebuie să le aibă. null lasă decizia bibliotecii; o listă goală nu cere nicio cerință",
+    "Limbile audio pe care solicitantul a spus că titlul trebuie să le aibă. null lasă decizia bibliotecii; o listă goală înseamnă nicio cerință",
   "settings.refReqRequestPreferredAudioLanguages":
     "Limbile audio preferate de solicitant, în ordine. null lasă decizia bibliotecii",
   "settings.refReqRequestList":
@@ -12629,16 +12624,16 @@ const ro: LocaleDictionary = {
     "Totalul octeților din aceeași eșantionare; unknown ca pentru storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
     "Octeții disponibili înmulțiți cu 100 și împărțiți la totalul octeților, din aceeași eșantionare; unknown ca pentru storage_available_bytes",
-  "move.dialogTitle": "Mutați titlurile",
+  "move.dialogTitle": "Mută titlurile",
   "move.destinationLibrary": "Biblioteca de destinație",
   "move.destinationRoot": "Rădăcina de destinație",
-  "move.destinationRootPlaceholder": "Alegeți o rădăcină",
-  "move.actionHeading": "Mutați în…",
+  "move.destinationRootPlaceholder": "Alege o rădăcină",
+  "move.actionHeading": "Mută în…",
   "move.actionDescription":
     "Mutați fișierele acestui titlu în alt folder rădăcină sau în altă bibliotecă.",
-  "move.actionButton": "Mutați în…",
-  "move.kindRootHeading": "Mutați în altă rădăcină",
-  "move.kindLibraryHeading": "Mutați în altă bibliotecă",
+  "move.actionButton": "Mută în…",
+  "move.kindRootHeading": "Mută în altă rădăcină",
+  "move.kindLibraryHeading": "Mută în altă bibliotecă",
   "move.noOtherRoots":
     "Această bibliotecă nu are alt folder rădăcină în care să se mute. Adăugați unul în bibliotecă sau mutați titlul în altă bibliotecă.",
   "move.back": "Înapoi",
@@ -12688,19 +12683,19 @@ const ro: LocaleDictionary = {
   "move.methodManual": "Mut eu fișierele",
   "move.manualLoading": "Se încarcă instrucțiunile pentru foldere...",
   "move.manualInstructions":
-    "Mutați fișierele, apoi reveniți și apăsați Înainte.",
-  "move.changeDestination": "Schimbați destinația",
+    "Mutați fișierele, apoi reveniți și apăsați „Înainte”.",
+  "move.changeDestination": "Schimbă destinația",
   "move.manualMappingChanged":
-    "Locațiile din catalog s-au schimbat. Verificați folderele actualizate înainte de a apăsa din nou Înainte.",
+    "Locațiile din catalog s-au schimbat. Verificați folderele actualizate înainte de a apăsa din nou „Înainte”.",
   "move.manualStructure":
-    "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. Înainte actualizează catalogul și are încredere că ați mutat fișierele; Scryer nu le va verifica și nu le va modifica.",
+    "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. „Înainte” actualizează catalogul și are încredere că ați mutat fișierele; Scryer nu le va verifica și nu le va modifica.",
   "move.manualSource": "Folderul actual",
-  "move.manualDestination": "Mutați în folderul",
-  "move.retryInstructions": "Reîncărcați instrucțiunile",
+  "move.manualDestination": "Mută în folderul",
+  "move.retryInstructions": "Reîncarcă instrucțiunile",
   "move.previewFailed": "Previzualizarea mutării a eșuat.",
   "move.planChanged":
     "Planul s-a schimbat de la previzualizare. Verificați noul plan înainte de a confirma.",
-  "move.rePreview": "Previzualizați din nou",
+  "move.rePreview": "Previzualizează din nou",
   "move.summaryTitles": "Titluri",
   "move.summaryFiles": "Fișiere",
   "move.summarySize": "Dimensiune totală",
@@ -12708,9 +12703,9 @@ const ro: LocaleDictionary = {
   "move.blockedHeading": "Titluri care încă nu pot fi mutate: {{count}}",
   "move.blockedHelp":
     "Deselectați-le pentru a muta restul sau așteptați să li se termine lucrul.",
-  "move.deselect": "Deselectați",
+  "move.deselect": "Deselectează",
   "move.deselectedCount": "Titluri eliminate din această mutare: {{count}}.",
-  "move.restoreSelection": "Restabiliți selecția",
+  "move.restoreSelection": "Restabilește selecția",
   "move.titleFileSummary": "Fișiere: {{files}} · {{size}}",
   "move.freeSpaceRequired":
     "Necesită {{required}} la destinație; {{available}} liber.",
@@ -12721,18 +12716,18 @@ const ro: LocaleDictionary = {
   "move.freeSpaceNotProbed": "Volumul de destinație nu a putut fi măsurat.",
   "move.freeSpaceRecycleOtherVolume":
     "Coșul de reciclare este pe alt volum și necesită {{required}}.",
-  "move.typedConfirmationPrompt": "Tastați fraza pentru a confirma",
-  "move.confirm": "Începeți mutarea",
+  "move.typedConfirmationPrompt": "Tastează fraza pentru a confirma",
+  "move.confirm": "Începe mutarea",
   "move.startFailed": "Pornirea mutării a eșuat.",
   "move.operationLoading": "Se încarcă operațiunea…",
   "move.operationLoadFailed": "Încărcarea operațiunii a eșuat.",
   "move.operationMissing": "Acea operațiune nu mai există.",
   "move.operationProgress":
     "Titluri {{titles}} · Fișiere {{files}} · {{bytes}}",
-  "move.transferShowMore": "Afișați mai mult",
+  "move.transferShowMore": "Afișează mai mult",
   "move.groupShowing": "Se afișează {{shown}} din {{total}}",
-  "move.groupShowMore": "Afișați încă {{count}}",
-  "move.transferFilesForTitle": "Afișați fișierele pentru {{title}}",
+  "move.groupShowMore": "Afișează încă {{count}}",
+  "move.transferFilesForTitle": "Afișează fișierele pentru {{title}}",
   "move.transferFilePath": "Fișier",
   "move.transferCopyProgress": "Plasare",
   "move.transferPlacementAwaitingComparison": "Se așteaptă compararea",
@@ -12751,7 +12746,7 @@ const ro: LocaleDictionary = {
   "move.transferFileState.BLOCKED": "Blocat",
   "move.transferFileState.CANCELED": "Anulat",
   "move.transferFileState.NOT_PROCESSED": "Neprocesat",
-  "move.transferShowLess": "Afișați mai puțin",
+  "move.transferShowLess": "Afișează mai puțin",
   "move.transferOverallProgress": "Progres general",
   "move.transferEstimating": "Se estimează…",
   "move.transferDisconnected": "Se reconectează…",
@@ -12771,34 +12766,34 @@ const ro: LocaleDictionary = {
   "move.transferDetailPending": "Nu sunt disponibile alte detalii.",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} deduplicat față de {{to}}",
-  "move.cancelAction": "Anulați operațiunea",
+  "move.cancelAction": "Anulează operațiunea",
   "move.cancelRequested":
     "Anularea a fost solicitată; lucrul în curs se termină în siguranță.",
   "move.cancelNotPossible": "Această operațiune s-a terminat deja.",
   "move.cancelFailed": "Solicitarea anulării a eșuat.",
   "move.cancelDraining": "Se termină lucrul în curs",
-  "move.resumeAction": "Reluați",
+  "move.resumeAction": "Reia",
   "move.resumeRequested": "Se reia de la ultimul punct de control verificat.",
   "move.resumeNotPossible": "Această operațiune nu poate fi reluată.",
   "move.resumeFailed": "Reluarea operațiunii a eșuat.",
-  "move.retryAction": "Reîncercați",
+  "move.retryAction": "Reîncearcă",
   "move.retryRequested":
     "Se reîncearcă de la ultimul punct de control verificat.",
   "move.retryNotPossible": "Această operațiune nu poate fi reîncercată.",
   "move.retryFailed": "Reîncercarea operațiunii a eșuat.",
-  "move.abandonAction": "Abandonați",
+  "move.abandonAction": "Abandonează",
   "move.abandonRequested":
-    "Abandonată. Titlurile și rădăcinile sale sunt eliberate; titlurile terminate rămân neschimbate, iar Reîncercați mută restul după ce stocarea revine.",
+    "Abandonată. Titlurile și rădăcinile sale sunt eliberate; titlurile terminate rămân neschimbate, iar „Reîncearcă” mută restul după ce stocarea revine.",
   "move.abandonNotPossible": "Această operațiune s-a oprit deja.",
   "move.abandonFailed": "Abandonarea operațiunii a eșuat.",
   "move.stalledNoRunner": "Niciun executant",
   "move.stalledGuidance":
-    "Niciun executant nu lucrează la această operațiune. Dacă stocarea a revenit, apăsați Reluați. Dacă nu revine, apăsați Abandonați pentru a elibera titlurile și rădăcinile sale; după aceea este disponibil Reîncercați.",
-  "move.planAgainAction": "Planificați din nou",
-  "move.planAgainTitleAction": "Planificați din nou acest titlu",
+    "Niciun executant nu lucrează la această operațiune. Dacă stocarea a revenit, apăsați „Reia”. Dacă nu revine, apăsați „Abandonează” pentru a elibera titlurile și rădăcinile sale; după aceea este disponibil „Reîncearcă”.",
+  "move.planAgainAction": "Planifică din nou",
+  "move.planAgainTitleAction": "Planifică din nou acest titlu",
   "move.planAgainFailed": "Dialogul de mutare nu a putut fi deschis.",
   "move.planAgainCatalogBlocked":
-    "Titluri lăsate în afara opțiunii Planificați din nou: {{count}}, deoarece actualizarea catalogului lor nu s-a terminat după verificarea fișierelor; Reîncercați le termină.",
+    "Titluri lăsate în afara opțiunii „Planifică din nou”: {{count}}, deoarece actualizarea catalogului lor nu s-a terminat după verificarea fișierelor; „Reîncearcă” le termină.",
   "move.reason.ownership_conflict":
     "O altă operațiune încă deține unele dintre aceste titluri sau rădăcini. Așteptați să se termine (sau anulați-o), apoi reîncercați.",
   "move.reason.storage_error":
@@ -12841,7 +12836,7 @@ const ro: LocaleDictionary = {
   "move.operationState.PREPARING": "Se pregătește",
   "move.operationState.MOVING": "Se mută",
   "move.operationState.VERIFYING": "Se verifică",
-  "move.transferDismiss": "Închideți",
+  "move.transferDismiss": "Închide",
   "move.operationState.RECONCILING": "Se finalizează",
   "move.operationState.CLEANING_UP": "Se finalizează",
   "move.operationState.COMPLETED": "Finalizată",
@@ -12874,11 +12869,11 @@ const ro: LocaleDictionary = {
   "move.toastFailedSubtitle": "Mutarea a eșuat",
   "move.toastCanceledSubtitle": "Mutarea a fost anulată",
   "move.startedHeading": "Mutarea a început. Urmăriți-o în Activitate.",
-  "move.viewInActivity": "Vedeți în Activitate",
-  "rootChange.rowAction": "Schimbați rădăcina",
+  "move.viewInActivity": "Vezi în Activitate",
+  "rootChange.rowAction": "Schimbă rădăcina",
   "rootChange.unavailableWhileUnsaved":
     "Salvați sau renunțați mai întâi la modificările nesalvate ale rădăcinilor.",
-  "rootChange.dialogTitle": "Schimbați rădăcina",
+  "rootChange.dialogTitle": "Schimbă rădăcina",
   "rootChange.dialogDescription":
     "Tot ce se află pe {path} se mută. O operațiune pe întreaga rădăcină nu poate lăsa în urmă niciun titlu.",
   "rootChange.destinationHeading": "Unde merge această rădăcină",
@@ -12897,11 +12892,11 @@ const ro: LocaleDictionary = {
     "Previzualizarea acestei schimbări de rădăcină a eșuat.",
   "rootChange.previewing": "Se citește întreaga rădăcină.",
   "rootChange.preview": "Previzualizare",
-  "rootChange.confirm": "Începeți",
+  "rootChange.confirm": "Începe",
   "rootChange.startFailed": "Pornirea acestei schimbări de rădăcină a eșuat.",
   "rootChange.startedHeading":
     "Schimbarea rădăcinii a început. Urmăriți-o în Activitate.",
-  "rootChange.viewInActivity": "Vedeți în Activitate",
+  "rootChange.viewInActivity": "Vezi în Activitate",
   "rootChange.identityKeepsRoot":
     "Această rădăcină își păstrează identitatea și toate atribuirile de titluri ({titles}).",
   "rootChange.identityKeepsDefault":
@@ -12958,7 +12953,7 @@ const ro: LocaleDictionary = {
   "rootChange.verificationStatement":
     "Fișiere: {files} ({bytes}), verificate integral la destinație înainte ca orice sursă să fie reciclată.",
   "rootChange.insufficientSpace": "Destinația nu are cei {required} necesari.",
-  "rootChange.typedConfirmationPrompt": "Tastați fraza pentru a confirma",
+  "rootChange.typedConfirmationPrompt": "Tastează fraza pentru a confirma",
   "rootChange.reason.root_identity_retained":
     "Rădăcina își păstrează identitatea; se schimbă doar calea sa.",
   "rootChange.reason.catalog_only_root_change":
@@ -13023,10 +13018,10 @@ const ro: LocaleDictionary = {
     "Rădăcina de destinație nu poate fi citită acum, așa că planul nu poate ține cont de ce conține deja.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "O consolidare mută întotdeauna fișierele; „fișierele sunt deja acolo” nu este oferit aici.",
-  "indexerSearch.queryPlaceholder": "Căutați o lansare în toți indexatorii…",
+  "indexerSearch.queryPlaceholder": "Caută o lansare în toți indexatorii…",
   "indexerSearch.scope.indexers": "Indexatori",
   "indexerSearch.scope.indexersAll": "Toți ({{count}})",
-  "indexerSearch.scope.indexersSome": "Selectați: {{count}}",
+  "indexerSearch.scope.indexersSome": "Indexatori selectați: {{count}}",
   "indexerSearch.scope.indexersAllOption": "Toți indexatorii",
   "indexerSearch.scope.categories": "Categorii",
   "indexerSearch.advanced": "Avansat",
@@ -13057,7 +13052,7 @@ const ro: LocaleDictionary = {
   "indexerSearch.unit.days": "zile",
   "indexerSearch.unit.perIndexer": "per indexator",
   "indexerSearch.saveSearch": "Salvate",
-  "indexerSearch.saveCurrentSearch": "Salvați căutarea curentă",
+  "indexerSearch.saveCurrentSearch": "Salvează căutarea curentă",
   "indexerSearch.savedSearchesEmpty": "Încă nu există căutări salvate.",
   "indexerSearch.health.releases": "{{count}} de lansări",
   "indexerSearch.health.releases.one": "{{count}} lansare",
@@ -13069,7 +13064,7 @@ const ro: LocaleDictionary = {
   "indexerSearch.health.coolingDown": "în pauză de răcire",
   "indexerSearch.health.partial": "{{count}} · parțial",
   "indexerSearch.health.skipped": "omis",
-  "indexerSearch.health.retryFailed": "Reîncercați cele eșuate",
+  "indexerSearch.health.retryFailed": "Reîncearcă cele eșuate",
   "indexerSearch.skipReason.indexerDisabled": "Indexatorul este dezactivat",
   "indexerSearch.skipReason.temporarilyDisabled": "Dezactivat temporar",
   "indexerSearch.skipReason.temporarilyDisabledUntil":
@@ -13099,8 +13094,8 @@ const ro: LocaleDictionary = {
     "Reîmprospătarea capabilităților nu este disponibilă",
   "indexerSearch.caps.retryAfter":
     "Întârzierea de reîncercare a furnizorului: {{seconds}} secunde",
-  "indexerSearch.refine.title": "Rafinați",
-  "indexerSearch.refine.reset": "Resetați",
+  "indexerSearch.refine.title": "Rafinează",
+  "indexerSearch.refine.reset": "Resetează",
   "indexerSearch.facet.protocol": "Protocol",
   "indexerSearch.facet.resolution": "Rezoluție",
   "indexerSearch.facet.source": "Sursă",
@@ -13126,26 +13121,26 @@ const ro: LocaleDictionary = {
   "indexerSearch.column.indexer": "Indexator",
   "indexerSearch.column.size": "Dimensiune",
   "indexerSearch.column.age": "Vechime",
-  "indexerSearch.column.peers": "Peeri / Preluări",
-  "indexerSearch.row.select": "Selectați lansarea",
-  "indexerSearch.row.grab": "Preluați",
-  "indexerSearch.row.download": "Descărcați fișierul",
+  "indexerSearch.column.peers": "Parteneri / Preluări",
+  "indexerSearch.row.select": "Selectează lansarea",
+  "indexerSearch.row.grab": "Preia",
+  "indexerSearch.row.download": "Descarcă fișierul",
   "indexerSearch.download.unavailable":
     "Această lansare este un link magnet și nu are niciun fișier de descărcat",
-  "indexerSearch.row.expand": "Afișați detaliile",
-  "indexerSearch.row.collapse": "Ascundeți detaliile",
+  "indexerSearch.row.expand": "Afișează detaliile",
+  "indexerSearch.row.collapse": "Ascunde detaliile",
   "indexerSearch.row.grabs": "{{count}} de preluări",
   "indexerSearch.row.grabs.one": "{{count}} preluare",
   "indexerSearch.row.grabs.few": "{{count}} preluări",
   "indexerSearch.row.swarm":
-    "Seederi: {{seeders}} · leecheri: {{leechers}} · peeri: {{peers}}",
+    "Seederi: {{seeders}} · leecheri: {{leechers}} · parteneri: {{peers}}",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Torrent",
   "indexerSearch.protocol.http": "HTTP",
   "indexerSearch.detail.title": "Detaliile lansării",
   "indexerSearch.detail.publishDate": "Publicată",
   "indexerSearch.detail.releaseGroup": "Grup de lansare",
-  "indexerSearch.detail.openOnIndexer": "Deschideți la indexator",
+  "indexerSearch.detail.openOnIndexer": "Deschide la indexator",
   "indexerSearch.detail.notAvailable": "Neraportat",
   "indexerSearch.detail.leechers": "Leecheri",
   "indexerSearch.detail.volumeFactors": "Factor de descărcare / încărcare",
@@ -13156,18 +13151,18 @@ const ro: LocaleDictionary = {
   "indexerSearch.age.months": "{{count}} l",
   "indexerSearch.age.years": "{{count}} a",
   "indexerSearch.footer.selected": "Selectate: {{count}}",
-  "indexerSearch.footer.grabSelected": "Preluați selecția",
-  "indexerSearch.footer.downloadSelected": "Descărcați ({{count}})",
+  "indexerSearch.footer.grabSelected": "Preia selecția",
+  "indexerSearch.footer.downloadSelected": "Descarcă ({{count}})",
   "indexerSearch.empty.prompt":
     "Introduceți o interogare și căutați în indexatorii dvs.",
   "indexerSearch.empty.searching": "Se caută în indexatori…",
   "indexerSearch.empty.noResults": "Nicio lansare nu s-a potrivit.",
-  "grabDialog.title.one": "Preluați lansarea",
-  "grabDialog.title.many": "Preluați lansările ({{count}})",
+  "grabDialog.title.one": "Preia lansarea",
+  "grabDialog.title.many": "Preia lansările ({{count}})",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "Lansări selectate: {{count}}",
-  "grabDialog.assign.label": "Atribuiți titlului",
-  "grabDialog.assign.placeholder": "Căutați în titlurile bibliotecii…",
+  "grabDialog.assign.label": "Atribuie titlului",
+  "grabDialog.assign.placeholder": "Caută în titlurile bibliotecii…",
   "grabDialog.assign.count": "Titluri: {{shown}} din {{total}}",
   "grabDialog.assign.loading": "Se caută titluri…",
   "grabDialog.assign.empty": "Niciun titlu din bibliotecă nu s-a potrivit.",
@@ -13187,13 +13182,14 @@ const ro: LocaleDictionary = {
   "grabDialog.routing.group.one": "{{count}} lansare",
   "grabDialog.routing.group.few": "{{count}} lansări",
   "grabDialog.category": "Categorie",
-  "grabDialog.category.default": "Implicită clientului",
+  "grabDialog.category.default": "Implicita clientului",
   "grabDialog.footer.partial": "Trimise: {{count}}",
-  "grabDialog.cta.grab": "Preluați",
+  "grabDialog.cta.grab": "Preia",
   "grabDialog.client": "Client de descărcare",
-  "grabDialog.client.placeholder": "Alegeți un client de descărcare",
+  "grabDialog.client.placeholder": "Alege un client de descărcare",
   "grabDialog.client.none": "Niciun client de descărcare nu este activat.",
-  "grabDialog.option.replace": "Înlocuiți fișierul existent cu această lansare",
+  "grabDialog.option.replace":
+    "Înlocuiește fișierul existent cu această lansare",
   "grabDialog.option.acknowledge":
     "Înțeleg că această lansare este respinsă de {{codes}}",
   "grabDialog.conflict": "{{name}} are deja o descărcare în curs.",
@@ -13217,9 +13213,9 @@ const ro: LocaleDictionary = {
   "settings.titleTagDescriptionPlaceholder":
     "La ce servește această etichetă (opțional)",
   "settings.titleTagTitleCount": "Titluri",
-  "settings.titleTagCreate": "Definiți eticheta",
-  "settings.titleTagCreateNew": "Definiți o etichetă nouă",
-  "settings.titleTagEdit": "Editați eticheta",
+  "settings.titleTagCreate": "Definește eticheta",
+  "settings.titleTagCreateNew": "Definește o etichetă nouă",
+  "settings.titleTagEdit": "Editează eticheta",
   "settings.titleTagSaved": "Eticheta a fost salvată.",
   "settings.titleTagSaveError": "Eticheta nu a putut fi salvată.",
   "settings.titleTagDeleteError": "Eticheta nu a putut fi ștearsă.",
@@ -13227,7 +13223,7 @@ const ro: LocaleDictionary = {
   "settings.titleTagDeleted.one": "S-a șters {{label}} de pe {{count}} titlu.",
   "settings.titleTagDeleted.few":
     "S-a șters {{label}} de pe {{count}} titluri.",
-  "settings.titleTagDeleteConfirmTitle": "Ștergeți eticheta",
+  "settings.titleTagDeleteConfirmTitle": "Șterge eticheta",
   "settings.titleTagDeleteConfirm":
     "{{label}} se află pe {{count}} de titluri. Ștergerea ei o elimină de pe fiecare dintre ele și din orice profil de întârziere care filtrează după ea. Regulile care o numesc nu se mai potrivesc.",
   "settings.titleTagDeleteConfirm.one":
@@ -13271,20 +13267,20 @@ const ro: LocaleDictionary = {
     "{{count}} seturi de reguli pentru cereri",
   "title.tagsLabel": "Etichete",
   "title.tagsNone": "Fără etichete",
-  "title.tagsAdd": "Adăugați o etichetă…",
-  "title.tagsRemove": "Eliminați {{label}}",
+  "title.tagsAdd": "Adaugă o etichetă…",
+  "title.tagsRemove": "Elimină {{label}}",
   "title.tagsEmptyRegistry":
     "Încă nu este definită nicio etichetă. Un administrator le definește în Setări > Etichete.",
-  "title.bulkAddTags": "Adăugați etichete",
+  "title.bulkAddTags": "Adaugă etichete",
   "title.bulkAddedQualityProfiles": "Profiluri de calitate adăugate",
   "title.bulkQualityProfileSkipped":
     "Titluri lăsate neschimbate ({{count}}): {{reason}}",
   "title.bulkQualityProfileSkippedOther": "Modificarea nu li se aplică.",
-  "title.bulkRemoveTags": "Eliminați etichete",
+  "title.bulkRemoveTags": "Elimină etichete",
   "title.catalogFilters.themes": "Teme",
-  "title.catalogFilters.selectThemes": "Selectați teme...",
+  "title.catalogFilters.selectThemes": "Selectează teme...",
   "title.catalogFilters.userTags": "Etichete",
-  "title.catalogFilters.selectUserTags": "Selectați etichete...",
+  "title.catalogFilters.selectUserTags": "Selectează etichete...",
   "title.catalogFilters.incompleteFiles": "Lipsă sau parțial",
   "title.catalogFilters.onDiskFiles": "Complet sau necesită atenție",
   "title.catalogFilters.presenceMissing": "Lipsă",
@@ -13299,13 +13295,13 @@ const ro: LocaleDictionary = {
   "title.catalogFilters.needsAttentionHint":
     "Conține un fișier a cărui scanare a eșuat sau care necesită revizuire, așa că ceva trebuie verificat înainte să fie utilizabil.",
   "settings.titleTagSeriesMovieCount": "Filme de serial",
-  "settings.lifecycleActionAddTags": "Adăugați etichete",
-  "settings.lifecycleActionRemoveTags": "Eliminați etichete",
+  "settings.lifecycleActionAddTags": "Adaugă etichete",
+  "settings.lifecycleActionRemoveTags": "Elimină etichete",
   "settings.lifecycleTemplateTaggedForRemovalTitle":
     "Etichetate pentru eliminare",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    "Atenție: acest șablon șterge titlul și fișierele sale. Potrivește orice poartă eticheta „remove”, după o perioadă de grație de o săptămână, așa că etichetarea manuală a unui titlu este tot declanșatorul, iar eliminarea etichetei în acea săptămână anulează ștergerea. Definiți mai întâi „remove” în Setări > Etichete.",
-  "settings.lifecycleTemplateFlagForReviewTitle": "Marcați pentru revizuire",
+    "Atenție: acest șablon șterge titlul și fișierele sale. Potrivește orice poartă eticheta „remove”, după o perioadă de grație de o săptămână, așa că singurul declanșator este etichetarea manuală a unui titlu, iar eliminarea etichetei în acea săptămână anulează ștergerea. Definiți mai întâi „remove” în Setări > Etichete.",
+  "settings.lifecycleTemplateFlagForReviewTitle": "Marchează pentru revizuire",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "Adaugă eticheta needs-review la orice a fost importat acum mai mult de un an, astfel încât o persoană să poată decide ce să facă. Nu se șterge nimic.",
   "mediaFile.allInfo": "Info",
@@ -13345,7 +13341,7 @@ const ro: LocaleDictionary = {
   "mediaInfo.contentLight": "Lumina conținutului MaxCLL / MaxFALL",
   "mediaInfo.masteringDisplay": "Luminanța ecranului de mastering",
   "mediaInfo.dolbyVision": "Profil Dolby Vision",
-  "mediaInfo.sceneName": "Nume scene",
+  "mediaInfo.sceneName": "Nume de scenă",
   "mediaInfo.releaseGroup": "Grup de lansare",
   "mediaInfo.sourceType": "Sursă",
   "mediaInfo.parsedResolution": "Rezoluție interpretată",
@@ -13397,13 +13393,13 @@ const ro: LocaleDictionary = {
   "lists.tab.exclusions": "Excluderi",
   "lists.exclusions.commandDescription":
     "Titluri pe care nicio listă nu le poate adăuga.",
-  "lists.action.retry": "Încercați din nou",
-  "lists.action.syncAll": "Sincronizați tot",
-  "lists.action.syncNow": "Sincronizați acum",
-  "lists.action.unfollow": "Nu mai urmăriți",
-  "lists.url.label": "Urmăriți o listă după URL",
-  "lists.url.placeholder": "Lipiți URL-ul unei liste sau al unui top",
-  "lists.url.submit": "Verificați lista",
+  "lists.action.retry": "Încearcă din nou",
+  "lists.action.syncAll": "Sincronizează tot",
+  "lists.action.syncNow": "Sincronizează acum",
+  "lists.action.unfollow": "Nu mai urmări",
+  "lists.url.label": "Urmărește o listă după URL",
+  "lists.url.placeholder": "Lipește URL-ul unei liste sau al unui top",
+  "lists.url.submit": "Verifică lista",
   "lists.url.help": "Lipiți adresa unei liste de la un furnizor acceptat.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
@@ -13417,10 +13413,10 @@ const ro: LocaleDictionary = {
   "lists.table.mode": "Mod",
   "lists.table.lastSync": "Ultima sincronizare",
   "lists.table.neverSynced": "Nesincronizată încă",
-  "lists.catalog.heading": "Răsfoiți liste",
+  "lists.catalog.heading": "Răsfoiește liste",
   "lists.catalog.providers": "Furnizori de liste",
   "lists.catalog.empty": "Nu este instalat niciun furnizor de liste.",
-  "lists.catalog.follow": "Urmăriți",
+  "lists.catalog.follow": "Urmărește",
   "lists.catalog.followed": "Urmărită",
   "lists.catalog.every": "Se sincronizează la fiecare {{interval}}",
   "lists.catalog.auth.memberAccount": "Cont de membru",
@@ -13444,10 +13440,10 @@ const ro: LocaleDictionary = {
     "Înregistrează titlurile listei fără a adăuga nimic.",
   "lists.mode.discoverUnavailable":
     "Disponibil după ce listele apar în Descoperire.",
-  "lists.onLeave.keep": "Păstrați titlul",
-  "lists.onLeave.log": "Înregistrați în jurnal",
-  "lists.onLeave.unmonitor": "Opriți monitorizarea titlului",
-  "lists.onLeave.tag": "Etichetați titlul",
+  "lists.onLeave.keep": "Păstrează titlul",
+  "lists.onLeave.log": "Înregistrează în jurnal",
+  "lists.onLeave.unmonitor": "Oprește monitorizarea titlului",
+  "lists.onLeave.tag": "Etichetează titlul",
   "lists.syncState.ok": "Sincronizată",
   "lists.syncState.new": "Nesincronizată încă",
   "lists.syncState.waiting": "Așteaptă sincronizarea",
@@ -13518,9 +13514,9 @@ const ro: LocaleDictionary = {
   "lists.counts.excluded": "Excluse",
   "lists.counts.unresolved": "Nu s-au putut potrivi",
   "lists.counts.empty": "Nimic sincronizat încă",
-  "lists.follow.title": "Urmăriți lista",
-  "lists.follow.editTitle": "Editați lista",
-  "lists.follow.submit": "Urmăriți lista",
+  "lists.follow.title": "Urmărește lista",
+  "lists.follow.editTitle": "Editează lista",
+  "lists.follow.submit": "Urmărește lista",
   "lists.follow.sourceHeading": "Detaliile listei",
   "lists.follow.order": "Ordinea listei",
   "lists.follow.orderHint":
@@ -13530,7 +13526,7 @@ const ro: LocaleDictionary = {
   "lists.follow.order.added": "Data adăugării",
   "lists.follow.order.released": "Data lansării",
   "lists.follow.name": "Nume",
-  "lists.follow.kinds": "Includeți",
+  "lists.follow.kinds": "Include",
   "lists.follow.modeHeading": "Când apare un titlu nou",
   "lists.follow.routesHeading": "Unde merg titlurile",
   "lists.follow.filtersHeading": "Filtre",
@@ -13554,17 +13550,17 @@ const ro: LocaleDictionary = {
   "lists.filter.any": "Cel puțin una",
   "lists.filter.match": "Potrivire cu minimele de evaluare",
   "lists.filter.canonical": "Genuri/teme excluse",
-  "lists.filter.searchCanonical": "Căutați genuri și teme…",
+  "lists.filter.searchCanonical": "Caută genuri și teme…",
   "lists.filter.vocabularyError":
     "Genurile și temele canonice nu sunt disponibile.",
-  "lists.filter.retry": "Reîncercați",
+  "lists.filter.retry": "Reîncearcă",
   "lists.filter.unavailable": "Indisponibil: {{label}}",
   "lists.filter.unresolved": "Necesită corectare: {{label}}",
-  "lists.filter.excludeAdult": "Excludeți titlurile pentru adulți",
+  "lists.filter.excludeAdult": "Exclude titlurile pentru adulți",
   "lists.filter.excludeAdultHelp":
     "Lasă deoparte titlurile marcate pentru adulți. Un titlu ale cărui detalii nu sunt încă cunoscute este lăsat deoparte până când sunt.",
-  "title.tagsCreateSelect": "Creați „{{label}}” și selectați",
-  "title.tagsSearch": "Căutați sau creați o etichetă…",
+  "title.tagsCreateSelect": "Creează „{{label}}” și selectează",
+  "title.tagsSearch": "Caută sau creează o etichetă…",
   "lists.filter.ratingScale": "Sursa evaluării",
   "lists.filter.ratingPlaceholder": "Oricare",
   "lists.filter.scale.tmdb": "TMDB",
@@ -13572,16 +13568,16 @@ const ro: LocaleDictionary = {
   "lists.filter.releaseYear": "Anul lansării",
   "lists.filter.yearFrom": "De la",
   "lists.filter.yearTo": "Până la",
-  "lists.filter.excludeGenres": "Omiteți genurile",
+  "lists.filter.excludeGenres": "Omite genurile",
   "lists.filter.excludeGenresPlaceholder": "horror, documentary",
   "lists.filter.languages": "Limbi originale",
   "lists.filter.languagesPlaceholder": "en, ja",
   "lists.filter.releasedOnly": "Doar titluri lansate",
   "lists.filter.releasedOnlyHelp":
-    "Omiteți titlurile care încă nu au fost lansate. Sunt verificate din nou la fiecare sincronizare.",
+    "Omite titlurile care încă nu au fost lansate. Sunt verificate din nou la fiecare sincronizare.",
   "lists.preview.heading": "Previzualizare",
   "lists.preview.nextSyncHeading": "Următoarea sincronizare ar adăuga",
-  "lists.preview.run": "Previzualizați",
+  "lists.preview.run": "Previzualizează",
   "lists.preview.failed": "Lista nu a putut fi previzualizată.",
   "lists.preview.total": "Pe listă",
   "lists.preview.inLibrary": "În bibliotecă",
@@ -13597,14 +13593,14 @@ const ro: LocaleDictionary = {
   "lists.detail.coverage": "Acoperire",
   "lists.detail.settings": "Setări",
   "lists.plexCollection.heading": "Colecție Plex",
-  "lists.plexCollection.toggle": "Afișați această listă în Plex ca o colecție",
+  "lists.plexCollection.toggle": "Afișează această listă în Plex ca o colecție",
   "lists.plexCollection.help":
     "Colecția poartă numele listei. Titlurile intră în ea cât timp sunt pe listă și o părăsesc când ies de pe listă. Colecțiile create de dvs. în Plex nu sunt modificate niciodată.",
   "lists.plexCollection.status":
     "Elemente Plex în colecție: {{pushed}}, din titlurile de pe listă: {{titles}}.",
   "lists.plexCollection.failed":
     "Elemente care nu au putut fi actualizate ({{count}}): {{error}}",
-  "lists.plexCollection.syncNow": "Sincronizați acum colecțiile Plex",
+  "lists.plexCollection.syncNow": "Sincronizează acum colecțiile Plex",
   "lists.plexCollection.syncQueued":
     "Sincronizarea colecțiilor Plex a început.",
   "lists.plexCollection.saveFailed":
@@ -13618,8 +13614,8 @@ const ro: LocaleDictionary = {
     "Fiecare furnizor are un bloc de numere, de la !1000_ la !9000_, iar listele sale se sortează în interiorul lui. Mutarea unei liste o păstrează în blocul furnizorului său; mutarea unui furnizor îi mută întregul bloc. Modificările făcute în Plex sunt înlocuite data viitoare când ordinea se schimbă aici.",
   "lists.plexCollection.orderEmpty":
     "Încă nu este afișată nicio listă în Plex ca o colecție.",
-  "lists.plexCollection.moveUp": "Mutați în sus",
-  "lists.plexCollection.moveDown": "Mutați în jos",
+  "lists.plexCollection.moveUp": "Mută în sus",
+  "lists.plexCollection.moveDown": "Mută în jos",
   "lists.plexCollection.moveFailed":
     "Ordinea colecțiilor nu a putut fi modificată.",
   "settings.collectionPosters.title": "Postere de colecție",
@@ -13630,8 +13626,8 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.help":
     "Postere desenate de Scryer pentru listele afișate în Plex ca colecții: sigla furnizorului pe o culoare la alegere, cu numele listei sau o etichetă mai scurtă. Scryer încarcă din nou un poster doar când îi schimbați designul aici; un poster modificat în Plex rămâne neatins până atunci.",
   "settings.collectionPosters.empty":
-    "Încă nu este afișată nicio listă în Plex ca o colecție. Activați una din lista sa de pe pagina Liste.",
-  "settings.collectionPosters.enabled": "Desenați posterul acestei colecții",
+    "Încă nu este afișată nicio listă în Plex ca o colecție. Activați opțiunea pentru o listă de pe pagina Liste.",
+  "settings.collectionPosters.enabled": "Desenează posterul acestei colecții",
   "settings.collectionPosters.background": "Fundal",
   "settings.collectionPosters.label": "Etichetă",
   "settings.collectionPosters.labelHelp":
@@ -13640,8 +13636,8 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.logoSource.provider": "Sigla furnizorului",
   "settings.collectionPosters.logoSource.custom": "Imaginea mea",
   "settings.collectionPosters.logoSource.none": "Niciuna",
-  "settings.collectionPosters.logoUpload": "Încărcați imaginea",
-  "settings.collectionPosters.logoReplace": "Înlocuiți imaginea",
+  "settings.collectionPosters.logoUpload": "Încarcă imaginea",
+  "settings.collectionPosters.logoReplace": "Înlocuiește imaginea",
   "settings.collectionPosters.logoHelp":
     "PNG, JPEG sau WebP de până la 2 MB, scalat pentru a încăpea deasupra etichetei. Un fundal transparent arată cel mai bine.",
   "settings.collectionPosters.logoMissing":
@@ -13654,7 +13650,7 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.noLogo":
     "Scryer nu are o siglă pentru acest furnizor.",
   "settings.collectionPosters.resetColour": "Culoarea furnizorului",
-  "settings.collectionPosters.save": "Salvați posterul",
+  "settings.collectionPosters.save": "Salvează posterul",
   "settings.collectionPosters.saved":
     "Posterul a fost salvat; ajunge în Plex la următoarea sincronizare a colecțiilor.",
   "settings.collectionPosters.saveFailed": "Posterul nu a putut fi salvat.",
@@ -13663,9 +13659,9 @@ const ro: LocaleDictionary = {
   "lists.detail.interval": "Program",
   "lists.detail.nextSync": "Următoarea sincronizare",
   "lists.detail.noCap": "Fără limită",
-  "lists.detail.openAtProvider": "Deschideți la furnizor",
+  "lists.detail.openAtProvider": "Deschide la furnizor",
   "lists.detail.pausedUntil":
-    "Furnizorul a cerut Scryer să încetinească. Sincronizarea se reia după {{time}}.",
+    "Furnizorul i-a cerut lui Scryer să încetinească. Sincronizarea se reia după {{time}}.",
   "lists.detail.titles": "Titluri ({{count}})",
   "lists.detail.title": "Titlu",
   "lists.detail.state": "Stare",
@@ -13676,7 +13672,7 @@ const ro: LocaleDictionary = {
   "lists.detail.nextPage": "Următor",
   "lists.detail.history": "Istoricul sincronizărilor",
   "lists.detail.noRuns": "Încă nu există sincronizări.",
-  "lists.detail.olderRuns": "Afișați sincronizările mai vechi",
+  "lists.detail.olderRuns": "Afișează sincronizările mai vechi",
   "lists.detail.runCounts":
     "Pe listă: {{total}} · adăugate: {{added}} · reținute: {{held}}",
   "lists.unfollow.title": "Nu mai urmăriți {{name}}?",
@@ -13763,7 +13759,7 @@ const ro: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Furnizorul nu răspunde acum. Încercați din nou mai târziu.",
   "lists.refusal.accountAuthRateLimited":
-    "Furnizorul a cerut Scryer să încetinească. Așteptați un minut, apoi încercați din nou.",
+    "Furnizorul i-a cerut lui Scryer să încetinească. Așteptați un minut, apoi încercați din nou.",
   "lists.refusal.accountAuthReconnectRequired":
     "Furnizorul nu mai acceptă această autentificare. Începeți conectarea din nou.",
   "lists.refusal.accountAuthRelayUnavailable":
@@ -13780,9 +13776,9 @@ const ro: LocaleDictionary = {
     "URI-ul de redirecționare nu este un URL valid.",
   "lists.refusal.providerAppIncomplete":
     "O aplicație de furnizor necesită un ID de client, un secret acolo unde furnizorul îl cere și un URI de callback valid pentru cont.",
-  "lists.exclusions.addHeading": "Excludeți un titlu",
+  "lists.exclusions.addHeading": "Exclude un titlu",
   "lists.exclusions.titleLabel": "Titlu",
-  "lists.exclusions.titlePlaceholder": "Căutați un titlu",
+  "lists.exclusions.titlePlaceholder": "Caută un titlu",
   "lists.exclusions.yearLabel": "An",
   "lists.exclusions.kindLabel": "Tip",
   "lists.exclusions.idsLabel": "ID-uri externe",
@@ -13790,16 +13786,16 @@ const ro: LocaleDictionary = {
   "lists.exclusions.scopeLabel": "Se aplică la",
   "lists.exclusions.scopeAll": "Toate listele",
   "lists.exclusions.scopeList": "Doar {{name}}",
-  "lists.exclusions.add": "Excludeți",
+  "lists.exclusions.add": "Exclude",
   "lists.exclusions.added": "{{name}} este exclus din liste.",
   "lists.exclusions.removed": "{{name}} poate fi adăugat din nou de liste.",
   "lists.exclusions.empty": "Niciun titlu nu este exclus.",
   "lists.exclusions.created": "Adăugată",
-  "lists.exclusions.remove": "Eliminați excluderea pentru {{name}}",
+  "lists.exclusions.remove": "Elimină excluderea pentru {{name}}",
   "lists.exclusions.removeTitle": "Eliminați excluderea pentru {{name}}?",
   "lists.exclusions.removeDescription":
     "Listele pot adăuga din nou acest titlu la următoarea sincronizare.",
-  "lists.exclusions.deleteCheckbox": "Excludeți-l și din liste",
+  "lists.exclusions.deleteCheckbox": "Exclude-l și din liste",
   "lists.exclusions.deleteNoIds":
     "{{name}} a fost eliminat, dar nu are ID-uri externe pentru a fi exclus din liste.",
   "lists.exclusions.deleteFailed":
@@ -13827,15 +13823,15 @@ const ro: LocaleDictionary = {
   "lists.providerSettings.secretEmpty": "Nesetat",
   "lists.providerSettings.secretPlaceholder":
     "Lăsați gol pentru a păstra valoarea stocată",
-  "lists.providerSettings.clearSecret": "Ștergeți",
-  "lists.providerSettings.keepSecret": "Păstrați",
-  "lists.providerSettings.save": "Salvați setările",
+  "lists.providerSettings.clearSecret": "Șterge",
+  "lists.providerSettings.keepSecret": "Păstrează",
+  "lists.providerSettings.save": "Salvează setările",
   "lists.providerSettings.saved": "Setările furnizorului au fost salvate.",
   "lists.tab.personal": "Personale",
   "lists.accounts.heading": "Conturile dvs.",
   "lists.accounts.copy":
     "Conectați un cont pentru a urmări listele private și listele de urmărit. Doar dvs. puteți vedea conturile și listele dvs. personale.",
-  "lists.accounts.connect": "Conectați",
+  "lists.accounts.connect": "Conectează",
   "lists.accounts.installProviders":
     "Instalați și activați mai jos un furnizor de liste personale, apoi conectați-vă contul aici.",
   "lists.plugins.heading": "Pluginuri de furnizori de liste",
@@ -13844,8 +13840,8 @@ const ro: LocaleDictionary = {
   "profile.listAccounts": "Conturi pentru liste personale",
   "profile.mediaServerAccounts": "Conturi de server media",
   "lists.accounts.connected": "Conectat",
-  "lists.accounts.reconnect": "Reconectați",
-  "lists.accounts.connectAnother": "Conectați alt cont",
+  "lists.accounts.reconnect": "Reconectează",
+  "lists.accounts.connectAnother": "Conectează alt cont",
   "lists.accounts.connectAnotherHint":
     "Furnizorul conectează contul care este autentificat acolo. Pentru a adăuga altul, autentificați-vă cu el în fereastra furnizorului.",
   "lists.accounts.notConnected": "Neconectat",
@@ -13873,9 +13869,9 @@ const ro: LocaleDictionary = {
     "Permiteți ferestrele pop-up pentru a aproba acest cont, apoi conectați-vă din nou.",
   "lists.accounts.finishing": "Se finalizează conectarea contului…",
   "lists.accounts.linked": "Contul a fost conectat.",
-  "lists.accounts.returnToLists": "Reveniți la listele dvs. personale",
-  "lists.accounts.unlink": "Disociați contul",
-  "lists.accounts.confirmUnlink": "Confirmați disocierea",
+  "lists.accounts.returnToLists": "Revino la listele personale",
+  "lists.accounts.unlink": "Disociază contul",
+  "lists.accounts.confirmUnlink": "Confirmă disocierea",
   "lists.accounts.unlinkHelp":
     "Disocierea elimină abonamentele care folosesc acest cont. Fișierele din biblioteca dvs. se păstrează.",
   "lists.accounts.unlinked": "Contul a fost disociat.",
@@ -13884,7 +13880,7 @@ const ro: LocaleDictionary = {
     "Aplicațiile implicite ale proiectului funcționează fără înregistrare. Opțional, înregistrați propria aplicație Trakt, AniList sau MyAnimeList pentru a vă conecta direct din această instanță.",
   "lists.providerApps.simklDefault":
     "Simkl folosește aplicația implicită a proiectului.",
-  "lists.providerApps.useOwn": "Folosiți propria aplicație de furnizor",
+  "lists.providerApps.useOwn": "Folosește propria aplicație de furnizor",
   "lists.providerApps.clientId": "ID client",
   "lists.providerApps.clientSecret": "Secret client",
   "lists.providerApps.traktSecretHint":
@@ -13899,7 +13895,7 @@ const ro: LocaleDictionary = {
   "script.editor.interpreter": "Interpretor",
   "script.editor.interpreterHelp":
     "Interpretorul care rulează scriptul. Setați căile interpretoarelor în Setări > Scripturi.",
-  "script.editor.format": "Formatați indentarea",
+  "script.editor.format": "Formatează indentarea",
   "script.editor.formatHelp":
     "Reindentați scriptul folosind limbajul selectat (Shift+Alt+F).",
   "script.editor.assistanceHint":
@@ -13927,7 +13923,7 @@ const ro: LocaleDictionary = {
   "script.editor.inlineHelp": "Scriptul rulează cu limbajul selectat mai sus.",
   "script.editor.filePathHelp":
     "Calea absolută către un script de pe gazda Scryer.",
-  "script.editor.selectFile": "Selectați fișierul script",
+  "script.editor.selectFile": "Selectează fișierul script",
   "script.editor.fileRequired":
     "Selectați un fișier script înainte de a salva.",
   "script.editor.required": "Sunt necesare un nume și un script.",
@@ -13949,9 +13945,9 @@ const ro: LocaleDictionary = {
   "script.schedule.kind.daily": "Zilnic",
   "script.schedule.kind.weekly": "Săptămânal",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Rulați și la pornirea Scryer",
+  "script.schedule.runOnStartup": "Rulează și la pornirea Scryer",
   "script.schedule.manualHelp":
-    "Sarcina rulează doar când alegeți Rulați acum.",
+    "Sarcina rulează doar când alegeți „Rulează acum”.",
   "script.schedule.every": "La fiecare",
   "script.schedule.unit": "Unitate",
   "script.schedule.unit.minutes": "Minute",
@@ -14002,8 +13998,8 @@ const ro: LocaleDictionary = {
   "settings.scriptInterpreters.powershellHelp":
     "Scripturile PowerShell rulează cu pwsh, adică PowerShell 7.",
   "settings.scriptInterpreters.saved": "Căile interpretoarelor au fost salvate",
-  "episodeAssign.action": "Reatribuiți",
-  "episodeAssign.dialogTitle": "Atribuiți unui episod",
+  "episodeAssign.action": "Reatribuie",
+  "episodeAssign.dialogTitle": "Atribuie unui episod",
   "episodeAssign.dialogDescription":
     "Alegeți episodul căruia îi aparține {{name}}. Scryer redenumește fișierul pentru acel episod și îl mută la locul său.",
   "episodeAssign.pendingDescription":
@@ -14013,21 +14009,21 @@ const ro: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Se încarcă episoadele…",
   "episodeAssign.loadFailed": "Încărcarea episoadelor a eșuat.",
   "episodeAssign.unchanged": "Fișierul este deja atribuit acestui episod.",
-  "episodeAssign.apply": "Atribuiți și redenumiți",
+  "episodeAssign.apply": "Atribuie și redenumește",
   "episodeAssign.originalReleaseName": "Numele original al lansării",
   "episodeAssign.applying": "Se atribuie…",
   "episodeAssign.replaceTitle": "Acest episod are deja un fișier",
   "episodeAssign.replaceDescription":
     "Atribuirea acestui fișier îl face fișierul principal al episodului. Fișierul actual rămâne pe disc ca fișier suplimentar.",
-  "episodeAssign.replaceApply": "Înlocuiți și atribuiți",
+  "episodeAssign.replaceApply": "Înlocuiește și atribuie",
   "episodeAssign.success": "Fișierul a fost atribuit și redenumit.",
   "episodeAssign.failed": "Atribuirea fișierului a eșuat.",
   "episodeAssign.seasonGroup": "Sezonul {{season}}",
-  "episodeAssign.filterPlaceholder": "Filtrați episoadele…",
-  "episodeAssign.filterLabel": "Filtrați episoadele",
+  "episodeAssign.filterPlaceholder": "Filtrează episoadele…",
+  "episodeAssign.filterLabel": "Filtrează episoadele",
   "episodeAssign.listLabel": "Episoade",
   "episodeAssign.noMatches": "Niciun episod potrivit.",
-  "episodeAssign.selectPlaceholder": "Selectați un episod…",
+  "episodeAssign.selectPlaceholder": "Selectează un episod…",
   "episodeAssign.refusal.noEpisodes": "Alegeți cel puțin un episod.",
   "episodeAssign.refusal.outsideTitle": "Acel episod aparține altui titlu.",
   "episodeAssign.refusal.primaryConflict":
@@ -14230,12 +14226,12 @@ const ro: LocaleDictionary = {
   "uiText.forced": "[Forțată]",
   "uiText.default": "[Implicită]",
   "uiText.matchFilesToEpisodesOrSeriesMoviesFor":
-    "Potriviți fișierele cu episoade sau filme de serial pentru",
+    "Potrivește fișierele cu episoade sau filme de serial pentru",
   "uiText.openDownloadClientsSettings":
-    "Deschideți setările Clienți de descărcare",
+    "Deschide setările Clienți de descărcare",
   "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles":
     "Această descărcare conține arhive. Extrageți-le înainte de a mapa fișierele media.",
-  "uiText.extractArchivesPreview": "Extrageți arhivele și previzualizați",
+  "uiText.extractArchivesPreview": "Extrage arhivele și previzualizează",
   "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension":
     "Fișierele video din această descărcare nu au o extensie recunoscută.",
   "uiText.queueing": "Se pune în coadă...",
@@ -14258,10 +14254,10 @@ const ro: LocaleDictionary = {
     "Acest client nu are niciun URL de callback înregistrat. Editați-l pentru a adăuga callback-ul pluginului.",
   "uiText.publicJellyfinBaseURL": "URL de bază public Jellyfin",
   "uiText.createJellyfinPluginClient":
-    "Creați clientul pentru pluginul Jellyfin",
+    "Creează clientul pentru pluginul Jellyfin",
   "uiText.jellyfinPluginOAuthClientReconciliationPending":
     "Reconcilierea clientului OAuth al pluginului Jellyfin este în așteptare",
-  "uiText.retryClientList": "Reîncercați lista de clienți",
+  "uiText.retryClientList": "Reîncearcă lista de clienți",
   "uiText.managedApplications": "Aplicații gestionate",
   "uiText.managedByScryer": "Gestionat de Scryer",
   "uiText.customApplications": "Aplicații personalizate",
@@ -14279,16 +14275,16 @@ const ro: LocaleDictionary = {
   "uiText.embyServer": "Server Emby",
   "uiText.remote": "· la distanță",
   "uiText.allowUsersToSignInThroughEmbyConnect":
-    "Permiteți utilizatorilor să se autentifice prin Emby Connect",
-  "uiText.testConnect": "Testați Connect",
+    "Permite utilizatorilor să se autentifice prin Emby Connect",
+  "uiText.testConnect": "Testează Connect",
   "uiText.defaultPermissions": "Permisiuni implicite",
   "uiText.allowed": "Permis",
   "uiText.denied": "Refuzat",
   "uiText.aPIKeys": "Chei API",
-  "uiText.copyThisKeyNow": "Copiați această cheie acum",
+  "uiText.copyThisKeyNow": "Copiază această cheie acum",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
     "Pentru securitatea dvs., Scryer nu o va mai afișa.",
-  "uiText.copyKey": "Copiați cheia",
+  "uiText.copyKey": "Copiază cheia",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Crearea cheilor API este dezactivată de politica de securitate actuală.",
   "uiText.loadingAPIKeys": "Se încarcă cheile API…",
@@ -14303,22 +14299,22 @@ const ro: LocaleDictionary = {
   "uiText.noConnectedApps": "Nicio aplicație conectată.",
   "uiText.authorized": "Autorizat:",
   "uiText.lastUsed": "Ultima utilizare:",
-  "uiText.revoke": "Revocați",
-  "uiText.linkEmbyAccount": "Asociați contul Emby",
-  "uiText.verifyAccountSecurity": "Verificați securitatea contului",
+  "uiText.revoke": "Revocă",
+  "uiText.linkEmbyAccount": "Asociază contul Emby",
+  "uiText.verifyAccountSecurity": "Verifică securitatea contului",
   "uiText.verifyACurrentFactorBeforeManagingPasskeysTOTPOrRecoveryCodes":
     "Verificați un factor actual înainte de a gestiona cheile de acces, TOTP sau codurile de recuperare.",
   "uiText.tOTPOrRecoveryCode": "TOTP sau cod de recuperare",
-  "uiText.verifyPassword": "Verificați parola",
-  "uiText.verifyWithPasskey": "Verificați cu cheia de acces",
-  "uiText.verifyCode": "Verificați codul",
+  "uiText.verifyPassword": "Verifică parola",
+  "uiText.verifyWithPasskey": "Verifică cu cheia de acces",
+  "uiText.verifyCode": "Verifică codul",
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "Acest cont nu are niciun factor de reautentificare disponibil. Deconectați-vă și autentificați-vă din nou, apoi reîncercați modificarea de securitate a contului.",
   "uiText.managedByThePackAuthor": "Gestionat de autorul pachetului.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "Pentru a notifica un server media (de ex. Jellyfin), creați mai întâi o",
   "uiText.mediaServerConnection": "conexiune la server media",
-  "uiText.enterDetailsManually": "Introduceți detaliile manual",
+  "uiText.enterDetailsManually": "Introdu detaliile manual",
   "uiText.bundle": "Pachet",
   "uiText.filesystem": "Sistem de fișiere",
   "uiText.serviceHealth": "Starea serviciului",
@@ -14340,20 +14336,20 @@ const ro: LocaleDictionary = {
   "uiText.eventsLoaded": "evenimente încărcate",
   "uiText.movie": "film",
   "uiText.wantedItem": "Element dorit",
-  "uiText.confirmItSYou": "Confirmați că sunteți dvs.",
+  "uiText.confirmItSYou": "Confirmă că ești tu",
   "uiText.completeAnEnrolledAuthenticationFactorToFinishSigningIn":
     "Completați un factor de autentificare înregistrat pentru a finaliza autentificarea.",
   "uiText.useAnAuthenticatorOrRecoveryCodeInstead":
-    "Folosiți în schimb un autentificator sau un cod de recuperare",
+    "Folosește în schimb un autentificator sau un cod de recuperare",
   "uiText.canTUseYourPasskeyContactAnAdministratorToRecoverYourAccount":
     "Nu puteți folosi cheia de acces? Contactați un administrator pentru a vă recupera contul.",
   "uiText.backToSignIn": "Înapoi la autentificare",
   "uiText.protectYourAccountWithAPasskeyOrAnAuthenticatorApp":
     "Protejați-vă contul cu o cheie de acces sau o aplicație de autentificare.",
-  "uiText.createAPasskey": "Creați o cheie de acces",
+  "uiText.createAPasskey": "Creează o cheie de acces",
   "uiText.useAnAuthenticatorAppInstead":
-    "Folosiți în schimb o aplicație de autentificare",
-  "uiText.keepMeSignedIn": "Păstrați-mă autentificat",
+    "Folosește în schimb o aplicație de autentificare",
+  "uiText.keepMeSignedIn": "Păstrează-mă autentificat",
   "uiText.signInWithEmby": "Autentificare cu Emby",
   "uiText.completingAuthorization": "Se finalizează autorizarea…",
   "uiText.scopes": "Domenii de acces",
@@ -14361,8 +14357,8 @@ const ro: LocaleDictionary = {
   "uiText.jellyfinAccountLinking": "Asocierea contului Jellyfin",
   "uiText.accountLinkingNotGrantedNoEligibleJellyfinConnection":
     "Asocierea contului nu a fost acordată: nicio conexiune Jellyfin eligibilă.",
-  "uiText.retryValidation": "Reîncercați validarea",
-  "uiText.deny": "Refuzați",
+  "uiText.retryValidation": "Reîncearcă validarea",
+  "uiText.deny": "Refuză",
   "uiText.isReadyToApply": "este gata de aplicat.",
   "uiText.installedRulePacks": "Pachete de reguli instalate",
   "uiText.pack": "Pachet",
@@ -14370,7 +14366,7 @@ const ro: LocaleDictionary = {
   "uiText.autoUpdate": "Actualizare automată",
   "uiText.available": "disponibil",
   "uiText.updateFailed": "Actualizarea a eșuat",
-  "uiText.check": "Verificați",
+  "uiText.check": "Verifică",
   "uiText.removedUpstream": "Eliminat la sursă",
   "uiText.serviceIsRestarting": "Serviciul repornește…",
   "uiText.noArt": "Fără imagini",
@@ -14382,7 +14378,7 @@ const ro: LocaleDictionary = {
   "uiText.state": "Stare:",
   "uiText.pageNotFound": "Pagina nu a fost găsită",
   "uiText.thePageYouRequestedDoesNotExist": "Pagina cerută nu există.",
-  "uiText.goToHome": "Mergeți la Acasă",
+  "uiText.goToHome": "Mergi la Acasă",
   "uiText.liveServiceOutput": "Ieșirea serviciului în timp real",
   "uiText.buffered": "în buffer",
   "uiText.line": "Linie",
@@ -14409,23 +14405,23 @@ const ro: LocaleDictionary = {
     "Doar previzualizarea punctajului. Nu salvează această ciornă, nu admite o descărcare și nu creează istoric.",
   "uiAttr.18_and_over": "18 ani și peste",
   "uiAttr.My_Indexer": "Indexatorul meu",
-  "uiAttr.Select_provider": "Selectați furnizorul",
+  "uiAttr.Select_provider": "Selectează furnizorul",
   "uiAttr.My_Download_Client": "Clientul meu de descărcare",
   "uiAttr.Social_links": "Linkuri sociale",
-  "uiAttr.Cancel_import": "Anulați importul",
+  "uiAttr.Cancel_import": "Anulează importul",
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
     "Aceasta oprește importul aflat în coadă sau activ. Fișierele sursă se păstrează și se elimină doar rezultatul temporar al importului.",
   "uiAttr.Calendar_monitoring_filter":
     "Filtrul de monitorizare al calendarului",
   "uiAttr.Calendar_media_types": "Tipurile media ale calendarului",
-  "uiAttr.Refresh_requests": "Reîmprospătați cererile",
+  "uiAttr.Refresh_requests": "Reîmprospătează cererile",
   "uiAttr.Request_filters": "Filtre de cereri",
   "uiAttr.Level": "Nivel",
-  "uiAttr.Filter_log_text": "Filtrați textul jurnalului...",
+  "uiAttr.Filter_log_text": "Filtrează textul jurnalului...",
   "uiAttr.App": "Aplicație",
   "uiAttr.Replace_in_progress_download": "Înlocuiți descărcarea în curs?",
   "uiAttr.API_explorer": "Explorator API",
-  "uiAttr.Search_movies_shows_and_anime": "Căutați filme, seriale și anime",
+  "uiAttr.Search_movies_shows_and_anime": "Caută filme, seriale și anime",
   "uiAttr.Library_title": "Titlu din bibliotecă",
   "uiAttr.Episode": "Episod",
   "uiAttr.Unknown": "Necunoscut",
@@ -14434,7 +14430,7 @@ const ro: LocaleDictionary = {
   "uiAttr.Expires": "Expiră",
   "uiAttr.Revoke_API_key": "Revocați cheia API?",
   "uiAttr.Copy_Jellyfin_plugin_callback_URL":
-    "Copiați URL-ul de callback al pluginului Jellyfin",
+    "Copiază URL-ul de callback al pluginului Jellyfin",
   "uiAttr.Example_integration": "Integrare exemplu",
   "uiAttr.Enabled": "Activat",
   "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application":
@@ -14442,21 +14438,21 @@ const ro: LocaleDictionary = {
   "uiAttr.Delete_OAuth_application": "Ștergeți aplicația OAuth?",
   "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone":
     "Ștergerea acestei aplicații îi revocă imediat autorizările și tokenurile OAuth existente. Acțiunea nu poate fi anulată.",
-  "uiAttr.Copy_OAuth_client_ID": "Copiați ID-ul clientului OAuth",
+  "uiAttr.Copy_OAuth_client_ID": "Copiază ID-ul clientului OAuth",
   "uiAttr.Current_password": "Parola actuală",
   "uiAttr.TOTP_or_recovery_code": "TOTP sau cod de recuperare",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
-    "Restricționați cheile API la utilizatorii cu acces la setările de sistem",
+    "Restricționează cheile API la utilizatorii cu acces la setările de sistem",
   "uiAttr.Require_MFA_for_Emby_login":
-    "Solicitați MFA pentru autentificarea Emby",
-  "uiAttr.Show_Sponsor_button": "Afișați butonul Sponsorizare",
+    "Solicită MFA pentru autentificarea Emby",
+  "uiAttr.Show_Sponsor_button": "Afișează butonul Sponsorizare",
   "uiAttr.Permissions": "Permisiuni",
-  "uiAttr.Block_releases_over_100_GiB": "Blocați lansările de peste 100 GiB",
+  "uiAttr.Block_releases_over_100_GiB": "Blochează lansările de peste 100 GiB",
   "uiAttr.My_Webhook": "Webhook-ul meu",
   "uiAttr.Installed_rule_packs": "Pachete de reguli instalate",
-  "uiAttr.Apply_rule_pack_update": "Aplicați actualizarea pachetului de reguli",
-  "uiAttr.Uninstall_rule_pack": "Dezinstalați pachetul de reguli",
-  "uiAttr.Select_a_server": "Selectați un server",
+  "uiAttr.Apply_rule_pack_update": "Aplică actualizarea pachetului de reguli",
+  "uiAttr.Uninstall_rule_pack": "Dezinstalează pachetul de reguli",
+  "uiAttr.Select_a_server": "Selectează un server",
   "uiAttr.Preparing_authorization": "Se pregătește autorizarea",
   "uiAttr.Granted_scopes": "Domenii de acces acordate",
   "uiAttr.Authenticator_or_recovery_code":
@@ -14473,7 +14469,7 @@ const ro: LocaleDictionary = {
   "requests.type.title": "Cereri de titluri",
   "requests.type.reports": "Raportări de media defecte",
   "requests.type.report": "Raportare de media defecte",
-  "requests.loadOlderReports": "Încărcați raportările mai vechi",
+  "requests.loadOlderReports": "Încarcă raportările mai vechi",
   "requests.noMatchingQueueItems":
     "Niciun element din coadă nu corespunde acestor filtre.",
   "requests.myTitle": "Cererile mele",
@@ -14524,50 +14520,49 @@ const ro: LocaleDictionary = {
     "Introduceți un URL HTTPS public pentru a deduce callback-ul exact.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
     "Folosește politica nativă de callback integrată în Scryer.",
-  "oauth.ui.Register_an_application": "Înregistrați o aplicație",
-  "oauth.ui.Save_application": "Salvați aplicația",
-  "oauth.ui.Create_application": "Creați aplicația",
-  "oauth.ui.Delete_application": "Ștergeți aplicația",
-  "rules.template.freeleech-bonus.title": "Avantajați lansările freeleech",
+  "oauth.ui.Register_an_application": "Înregistrează o aplicație",
+  "oauth.ui.Save_application": "Salvează aplicația",
+  "oauth.ui.Create_application": "Creează aplicația",
+  "oauth.ui.Delete_application": "Șterge aplicația",
+  "rules.template.freeleech-bonus.title": "Avantajează lansările freeleech",
   "rules.template.freeleech-bonus.description":
     "Adaugă 500 de puncte lansărilor freeleech de la indexatorii Torznab",
-  "rules.template.halfleech-bonus.title": "Avantajați lansările half-leech",
+  "rules.template.halfleech-bonus.title": "Avantajează lansările half-leech",
   "rules.template.halfleech-bonus.description":
     "Adaugă 200 de puncte lansărilor half-leech (50% descărcare)",
-  "rules.template.well-seeded-bonus.title":
-    "Preferați torrentele bine partajate",
+  "rules.template.well-seeded-bonus.title": "Preferă torrentele bine partajate",
   "rules.template.well-seeded-bonus.description":
     "Avantajează lansările cu 10+ seederi și penalizează pe cele cu mai puțin de 3. Numărătorile sunt cele listate de indexator când lansarea a fost găsită sau preluată",
   "rules.template.block-exe-torrents.title": "Fără torrente .exe",
   "rules.template.block-exe-torrents.description":
     "Penalizează puternic torrentele al căror titlu numește o extensie de fișier executabil",
-  "rules.template.prefer-web-dl.title": "Preferați WEB-DL în locul WEBRip",
+  "rules.template.prefer-web-dl.title": "Preferă WEB-DL în locul WEBRip",
   "rules.template.prefer-web-dl.description":
     "Avantajează cu 100 de puncte lansările cu sursă WEB-DL",
-  "rules.template.prefer-hevc.title": "Preferați HEVC",
+  "rules.template.prefer-hevc.title": "Preferă HEVC",
   "rules.template.prefer-hevc.description":
     "Avantajează cu 100 de puncte lansările HEVC și penalizează cu 200 x264 la 4K",
   "rules.template.size-limits.title":
-    "Preferați lansările compacte, penalizați-le pe cele supradimensionate",
+    "Preferă lansările compacte, penalizează-le pe cele supradimensionate",
   "rules.template.size-limits.description":
     "Avantajează lansările sub 5 GiB; aplică -10000 peste 100 GiB",
-  "rules.template.prefer-atmos-audio.title": "Preferați audio Atmos",
+  "rules.template.prefer-atmos-audio.title": "Preferă audio Atmos",
   "rules.template.prefer-atmos-audio.description":
     "Adaugă un mic bonus pentru lansările Atmos și o penalizare ușoară când Atmos lipsește",
   "rules.template.release-group-scores.title":
-    "Preferați anumite grupuri de lansare",
+    "Preferă anumite grupuri de lansare",
   "rules.template.release-group-scores.description":
     "Avantajează lansările grupurilor listate; folosiți un punctaj negativ pentru a le penaliza în schimb",
   "rules.template.block-old-releases.title":
-    "Penalizați lansările mai vechi de 1 an",
+    "Penalizează lansările mai vechi de 1 an",
   "rules.template.block-old-releases.description":
     "Penalizează puternic lansările care aveau peste 365 de zile când au fost găsite sau preluate. Vechimea este înghețată la preluare, așa că un fișier nu devine niciodată vechi stând în bibliotecă. O lansare a cărei vechime nu este cunoscută nu este penalizată",
   "rules.template.block-obfuscated-retagged.title":
-    "Penalizați lansările obfuscate sau reetichetate",
+    "Penalizează lansările obfuscate sau reetichetate",
   "rules.template.block-obfuscated-retagged.description":
     "Penalizează puternic lansările cu semnale normalizate de obfuscare sau reetichetare",
   "rules.template.block-hardcoded-subs.title":
-    "Penalizați subtitrările încorporate",
+    "Penalizează subtitrările încorporate",
   "rules.template.block-hardcoded-subs.description":
     "Penalizează puternic lansările cu subtitrări încorporate (arse în imagine)",
   "rules.category.All": "Toate",
@@ -14603,7 +14598,7 @@ const ro: LocaleDictionary = {
     "Sincronizează părinții Prowlarr gestionați și activați și reconciliază indexatorii copii.",
   "jobs.builtin.RssSync.name": "Sincronizare RSS",
   "jobs.builtin.RssSync.description":
-    "Preia fluxurile RSS de la indexatorii activați și evaluează lansările noi.",
+    "Obține fluxurile RSS de la indexatorii activați și evaluează lansările noi.",
   "jobs.builtin.SubtitleSearch.name": "Căutare de subtitrări",
   "jobs.builtin.SubtitleSearch.description":
     "Caută subtitrările lipsă pentru media monitorizate.",
@@ -14635,7 +14630,7 @@ const ro: LocaleDictionary = {
     "Evaluează prospețimea descoperirii locale și reîmprospătează instantaneele de descoperire SMG.",
   "jobs.builtin.ArtworkEncoding.name": "Codificarea imaginilor",
   "jobs.builtin.ArtworkEncoding.description":
-    "Codifică peste noapte imaginile în așteptare; Rulați acum ignoră fereastra nocturnă.",
+    "Codifică peste noapte imaginile în așteptare; „Rulează acum” ignoră fereastra nocturnă.",
   "jobs.builtin.TitleImageCacheRefresh.name":
     "Reîmprospătarea cache-ului de imagini ale titlurilor",
   "jobs.builtin.TitleImageCacheRefresh.description":
@@ -14707,7 +14702,7 @@ const ro: LocaleDictionary = {
     "Potrivește titlurile și episoadele bibliotecii cu elementele lor de pe fiecare server media.",
   "jobs.builtin.TitleHydration.name": "Reîmprospătarea metadatelor titlurilor",
   "jobs.builtin.TitleHydration.description":
-    "Preia metadatele pentru titlurile scadente.",
+    "Obține metadatele pentru titlurile scadente.",
   "jobs.builtin.BackupRestore.name": "Restaurarea copiei de rezervă",
   "jobs.builtin.BackupRestore.description":
     "Verifică o copie de rezervă încărcată sau o pregătește pentru a înlocui datele acestei instanțe la următoarea repornire.",
@@ -14744,7 +14739,7 @@ const ro: LocaleDictionary = {
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Conform intervalului din setările de subtitrări",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
-    "Codifică imaginile în așteptare. Rulați acum ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
   "providerConfig.Known_provider": "Furnizor cunoscut",
   "providerConfig.Base_URL": "URL de bază",
   "providerConfig.API_Key": "Cheie API",
@@ -14765,9 +14760,9 @@ const ro: LocaleDictionary = {
   "providerConfig.None": "Niciunul",
   "providerConfig.Timeout": "Timp limită",
   "providerConfig.Request_timeout": "Timp limită pentru cereri",
-  "providerConfig.Use_SSL": "Folosiți SSL",
-  "providerConfig.Verify_SSL": "Verificați SSL",
-  "providerConfig.Verify_SSL_certificate": "Verificați certificatul SSL",
+  "providerConfig.Use_SSL": "Folosește SSL",
+  "providerConfig.Verify_SSL": "Verifică SSL",
+  "providerConfig.Verify_SSL_certificate": "Verifică certificatul SSL",
   "providerConfig.URL_Base": "Bază URL",
   "providerConfig.URL_base": "Bază URL",
   "providerConfig.URL_Path": "Cale URL",
@@ -14778,24 +14773,24 @@ const ro: LocaleDictionary = {
   "providerConfig.Search_limit": "Limită de căutare",
   "providerConfig.Page_size": "Dimensiunea paginii",
   "providerConfig.Proxy": "Proxy",
-  "providerConfig.Enable_RSS": "Activați RSS",
-  "providerConfig.Enable_search": "Activați căutarea",
+  "providerConfig.Enable_RSS": "Activează RSS",
+  "providerConfig.Enable_search": "Activează căutarea",
   "providerConfig.Seed_ratio": "Raport de partajare",
   "providerConfig.Seed_time": "Timp de partajare",
-  "providerConfig.Minimum_seeders": "Seederi minimi",
+  "providerConfig.Minimum_seeders": "Număr minim de seederi",
   "providerConfig.about": "Despre {{label}}",
-  "providerConfig.browse": "Răsfoiți {{label}}",
-  "providerConfig.select": "Selectați {{label}}",
+  "providerConfig.browse": "Răsfoiește {{label}}",
+  "providerConfig.select": "Selectează {{label}}",
   "jobs.artworkWindow":
     "Zilnic {{start}}–{{end}}, ora locală a gazdei; acum la gazdă {{clock}}",
-  "uiAttr.Replace_download": "Înlocuiți descărcarea",
-  "uiAttr.Keep_current": "Păstrați-o pe cea actuală",
-  "uiAttr.Revoke_key": "Revocați cheia",
-  "uiAttr.Cancel": "Anulați",
+  "uiAttr.Replace_download": "Înlocuiește descărcarea",
+  "uiAttr.Keep_current": "Păstrează-o pe cea actuală",
+  "uiAttr.Revoke_key": "Revocă cheia",
+  "uiAttr.Cancel": "Anulează",
   "uiAttr.All": "Toate",
   "uiAttr.Global": "Global",
-  "uiAttr.Apply_update": "Aplicați actualizarea",
-  "uiAttr.Uninstall": "Dezinstalați",
+  "uiAttr.Apply_update": "Aplică actualizarea",
+  "uiAttr.Uninstall": "Dezinstalează",
   "uiAttr.Back": "Înapoi",
   "permissions.MANAGE_USERS": "Gestionarea utilizatorilor",
   "permissions.MANAGE_PERMISSIONS": "Gestionarea permisiunilor",
@@ -14809,8 +14804,8 @@ const ro: LocaleDictionary = {
   "permissions.REQUEST": "Cereri",
   "permissions.AUTO_APPROVE_REQUESTS": "Aprobare automată a cererilor",
   "permissions.MANAGE_SUBTITLES": "Gestionarea subtitrărilor",
-  "permissions.selectAll": "Selectați tot",
-  "permissions.unselectAll": "Deselectați tot",
+  "permissions.selectAll": "Selectează tot",
+  "permissions.unselectAll": "Deselectează tot",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",
@@ -14821,26 +14816,26 @@ const ro: LocaleDictionary = {
   "apiKeys.ui.Enter_a_name_for_this_API_key":
     "Introduceți un nume pentru această cheie API.",
   "apiKeys.ui.API_key_copied": "Cheia API a fost copiată",
-  "apiKeys.ui.Copy_API_key": "Copiați cheia API",
+  "apiKeys.ui.Copy_API_key": "Copiază cheia API",
   "apiKeys.ui.30_days": "30 de zile",
   "apiKeys.ui.90_days": "90 de zile",
   "apiKeys.ui.1_year": "1 an",
   "apiKeys.ui.Never": "Niciodată",
   "apiKeys.ui.Creating": "Se creează…",
-  "apiKeys.ui.Create_API_key": "Creați cheia API",
+  "apiKeys.ui.Create_API_key": "Creează cheia API",
   "apiKeys.ui.Revoking": "Se revocă…",
-  "apiKeys.ui.Revoke": "Revocați",
+  "apiKeys.ui.Revoke": "Revocă",
   "jobs.artworkWait.nightly":
-    "Codifică imaginile în așteptare. Rulați acum ignoră fereastra nocturnă. Se așteaptă fereastra nocturnă.",
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă fereastra nocturnă.",
   "jobs.artworkWait.scan":
-    "Codifică imaginile în așteptare. Rulați acum ignoră fereastra nocturnă. Se așteaptă scanările bibliotecii.",
-  "auth.mfaVerify": "Verificați",
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă scanările bibliotecii.",
+  "auth.mfaVerify": "Verifică",
   "auth.mfaVerifying": "Se verifică",
-  "oauth.authorizeClient": "Autorizați {{name}}",
-  "oauth.authorizeIntegration": "Autorizați integrarea",
+  "oauth.authorizeClient": "Autorizează {{name}}",
+  "oauth.authorizeIntegration": "Autorizează integrarea",
   "oauth.ui.ready": "gata",
   "oauth.ui.exactCallback": "Callback exact: {{url}}",
-  "oauth.ui.editApplication": "Editați {{name}}",
+  "oauth.ui.editApplication": "Editează {{name}}",
   "apiKeys.ui.Action": "Acțiune",
   "apiKeys.ui.Managed": "Gestionată",
   "apiKeys.ui.Actor": "Actor",
@@ -14851,7 +14846,7 @@ const ro: LocaleDictionary = {
   "routeError.serverStatusText":
     "Serverul a returnat o eroare ({{status}} {{statusText}}).",
   "routeError.technicalDetails": "Detalii tehnice",
-  "routeError.retry": "Reîncercați",
+  "routeError.retry": "Reîncearcă",
   "mediaFile.bitDepthValue": "{{depth}} biți",
   "qualityProfile.decisionOrder": "Ordinea deciziei",
   "qualityProfile.decisionOrderInfo":
@@ -14875,13 +14870,12 @@ const ro: LocaleDictionary = {
   "qualityProfile.decisionGateScoreDescription":
     "Câștigă punctajul mai mare. Punctajul este întotdeauna pasul final.",
   "qualityProfile.decisionScoreLocked": "Întotdeauna ultimul",
-  "qualityProfile.decisionStepRemove":
-    "Eliminați {{value}} din ordinea deciziei",
-  "qualityProfile.decisionStepAdd": "Adăugați {{value}} în ordinea deciziei",
+  "qualityProfile.decisionStepRemove": "Elimină {{value}} din ordinea deciziei",
+  "qualityProfile.decisionStepAdd": "Adaugă {{value}} în ordinea deciziei",
   "qualityProfile.decisionAvailableSteps": "Pași nefolosiți",
   "qualityProfile.decisionAllStepsInUse": "Toți pașii sunt folosiți.",
   "qualityProfile.decisionWarningTierAbsent":
-    "Fără pasul nivelului de calitate, o lansare de nivel inferior poate înlocui un fișier de nivel superior, iar nivelul prag nu se aplică. Doar punctajul prag oprește căutarea îmbunătățirilor; fără nici un punctaj prag, profilul este satisfăcut odată ce are un fișier.",
+    "Fără pasul nivelului de calitate, o lansare de nivel inferior poate înlocui un fișier de nivel superior, iar nivelul prag nu se aplică. Doar punctajul prag oprește căutarea îmbunătățirilor; fără niciun punctaj prag, profilul este satisfăcut odată ce are un fișier.",
   "qualityProfile.decisionNoteTierBelowLanguage":
     "Un pas de limbă vine înaintea nivelului de calitate, așa că o lansare de nivel inferior într-o limbă preferată poate înlocui un fișier de nivel superior.",
   "qualityProfile.decisionNoteRevisionAbsent":
@@ -14897,53 +14891,54 @@ const ro: LocaleDictionary = {
   "qualityProfile.cutoffScoreInfo":
     "După ce fișierul de pe disc atinge acest punctaj, profilul nu mai caută îmbunătățiri. Lăsați gol pentru niciun prag de punctaj.",
   "qualityProfile.cutoffScorePlaceholder": "Fără punctaj prag",
-  "qualityProfile.decisionStepDrag": "Trageți pentru a reordona {{value}}",
-  "qualityProfile.decisionStepMoveUp": "Mutați {{value}} în sus",
-  "qualityProfile.decisionStepMoveDown": "Mutați {{value}} în jos",
-  "ruleOutput.lifecycle.add_tags": "Adăugați etichete",
-  "ruleOutput.lifecycle.remove_tags": "Eliminați etichete",
-  "ruleOutput.lifecycle.set_quality_profile": "Schimbați profilul de calitate",
-  "ruleOutput.lifecycle.monitor": "Monitorizați",
-  "ruleOutput.lifecycle.search": "Căutați",
-  "ruleOutput.lifecycle.fetch_subtitles": "Obțineți subtitrări",
-  "ruleOutput.lifecycle.move_to_library": "Mutați în bibliotecă",
-  "ruleOutput.lifecycle.move_to_root": "Mutați în folderul rădăcină",
-  "ruleOutput.lifecycle.unmonitor": "Opriți monitorizarea",
-  "ruleOutput.lifecycle.delete_files": "Ștergeți fișierele",
-  "ruleOutput.lifecycle.delete_title": "Ștergeți titlul și fișierele",
-  "ruleOutput.lifecycle.notify": "Notificați",
-  "ruleOutput.lifecycle.monitor_season": "Monitorizați sezonul",
+  "qualityProfile.decisionStepDrag": "Trage pentru a reordona {{value}}",
+  "qualityProfile.decisionStepMoveUp": "Mută {{value}} în sus",
+  "qualityProfile.decisionStepMoveDown": "Mută {{value}} în jos",
+  "ruleOutput.lifecycle.add_tags": "Adaugă etichete",
+  "ruleOutput.lifecycle.remove_tags": "Elimină etichete",
+  "ruleOutput.lifecycle.set_quality_profile": "Schimbă profilul de calitate",
+  "ruleOutput.lifecycle.monitor": "Monitorizează",
+  "ruleOutput.lifecycle.search": "Caută",
+  "ruleOutput.lifecycle.fetch_subtitles": "Obține subtitrări",
+  "ruleOutput.lifecycle.move_to_library": "Mută în bibliotecă",
+  "ruleOutput.lifecycle.move_to_root": "Mută în folderul rădăcină",
+  "ruleOutput.lifecycle.unmonitor": "Oprește monitorizarea",
+  "ruleOutput.lifecycle.delete_files": "Șterge fișierele",
+  "ruleOutput.lifecycle.delete_title": "Șterge titlul și fișierele",
+  "ruleOutput.lifecycle.notify": "Notifică",
+  "ruleOutput.lifecycle.monitor_season": "Monitorizează sezonul",
   "ruleOutput.lifecycle.fetch_season_subtitles":
-    "Obțineți subtitrările sezonului",
-  "ruleOutput.lifecycle.unmonitor_season": "Opriți monitorizarea sezonului",
-  "ruleOutput.lifecycle.delete_season_files": "Ștergeți fișierele sezonului",
-  "ruleOutput.lifecycle.notify_season": "Notificați despre sezon",
-  "ruleOutput.lifecycle.monitor_episode": "Monitorizați episodul",
+    "Obține subtitrările sezonului",
+  "ruleOutput.lifecycle.unmonitor_season": "Oprește monitorizarea sezonului",
+  "ruleOutput.lifecycle.delete_season_files": "Șterge fișierele sezonului",
+  "ruleOutput.lifecycle.notify_season": "Notifică despre sezon",
+  "ruleOutput.lifecycle.monitor_episode": "Monitorizează episodul",
   "ruleOutput.lifecycle.fetch_episode_subtitles":
-    "Obțineți subtitrările episodului",
-  "ruleOutput.lifecycle.unmonitor_episode": "Opriți monitorizarea episodului",
-  "ruleOutput.lifecycle.delete_episode_files": "Ștergeți fișierele episodului",
-  "ruleOutput.lifecycle.notify_episode": "Notificați despre episod",
-  "ruleOutput.lifecycle.transcode": "Transcodați",
-  "ruleOutput.lifecycle.transcode.keep": "Păstrați originalul",
-  "ruleOutput.lifecycle.transcode.replace": "Înlocuiți originalul",
-  "ruleOutput.lifecycle.transcode_keep": "Transcodați, păstrând originalul",
-  "ruleOutput.lifecycle.transcode_replace": "Transcodați, înlocuind originalul",
+    "Obține subtitrările episodului",
+  "ruleOutput.lifecycle.unmonitor_episode": "Oprește monitorizarea episodului",
+  "ruleOutput.lifecycle.delete_episode_files": "Șterge fișierele episodului",
+  "ruleOutput.lifecycle.notify_episode": "Notifică despre episod",
+  "ruleOutput.lifecycle.transcode": "Transcodează",
+  "ruleOutput.lifecycle.transcode.keep": "Păstrează originalul",
+  "ruleOutput.lifecycle.transcode.replace": "Înlocuiește originalul",
+  "ruleOutput.lifecycle.transcode_keep": "Transcodează, păstrând originalul",
+  "ruleOutput.lifecycle.transcode_replace":
+    "Transcodează, înlocuind originalul",
   "ruleOutput.lifecycle.transcode_season_keep":
-    "Transcodați sezonul, păstrând originalul",
+    "Transcodează sezonul, păstrând originalul",
   "ruleOutput.lifecycle.transcode_season_replace":
-    "Transcodați sezonul, înlocuind originalul",
+    "Transcodează sezonul, înlocuind originalul",
   "ruleOutput.lifecycle.transcode_episode_keep":
-    "Transcodați episodul, păstrând originalul",
+    "Transcodează episodul, păstrând originalul",
   "ruleOutput.lifecycle.transcode_episode_replace":
-    "Transcodați episodul, înlocuind originalul",
+    "Transcodează episodul, înlocuind originalul",
   "ruleSubject.lifecycle.title": "Titlu",
   "ruleSubject.lifecycle.season": "Sezon",
   "ruleSubject.lifecycle.episode": "Episod",
   "ruleOutput.lifecycle.notify.placeholder": "Textul notificării",
-  "ruleOutput.request.approve": "Aprobați",
-  "ruleOutput.request.deny": "Respingeți",
-  "ruleOutput.request.manual": "Rețineți pentru revizuire",
+  "ruleOutput.request.approve": "Aprobă",
+  "ruleOutput.request.deny": "Respinge",
+  "ruleOutput.request.manual": "Reține pentru revizuire",
   "ruleOutput.request.set_quality_profile": "Profil de calitate",
   "ruleOutput.request.set_lease_days": "Perioadă de păstrare",
   "ruleOutput.request.set_lease_days.placeholder":
@@ -14955,39 +14950,39 @@ const ro: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Limbi audio obligatorii",
   "ruleOutput.request.set_preferred_audio_languages": "Limbi audio preferate",
   "ruleOutput.request.disable_quality_profiles":
-    "Dezactivați profiluri de calitate",
-  "ruleOutput.request.add_tags": "Adăugați etichete",
-  "ruleOutput.request.notify": "Notificați",
-  "ruleOutput.request.mark_bad": "Marcați fișierul ca defect",
-  "ruleOutput.request.reject_report": "Respingeți raportarea",
+    "Dezactivează profiluri de calitate",
+  "ruleOutput.request.add_tags": "Adaugă etichete",
+  "ruleOutput.request.notify": "Notifică",
+  "ruleOutput.request.mark_bad": "Marchează fișierul ca defect",
+  "ruleOutput.request.reject_report": "Respinge raportarea",
   "ruleOutput.request.notify.placeholder": "Textul notificării",
   "ruleOutput.request.reasons": "Coduri de motiv",
   "ruleOutput.request.reasons.placeholder": "Un cod de motiv pe linie",
   "settings.proxyReachThrough": "Acces prin",
   "settings.proxyReachThroughHelp":
-    "Scryer trimite cererile către acest rezolvitor prin proxy-ul de transport sau tunelul ales. Direct accesează rezolvitorul din rețeaua proprie a Scryer.",
+    "Scryer trimite cererile către acest serviciu de rezolvare a provocărilor prin proxy-ul de transport sau tunelul ales. „Direct” accesează serviciul din rețeaua proprie a Scryer.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
-    "Un rezolvitor de provocări nu poate fi accesat prin alt rezolvitor de provocări.",
+    "Un serviciu de rezolvare a provocărilor nu poate fi accesat prin alt astfel de serviciu.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
-    "Un rezolvitor de provocări nu poate fi accesat prin el însuși.",
+    "Un serviciu de rezolvare a provocărilor nu poate fi accesat prin el însuși.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_NOT_FOUND":
-    "Proxy-ul sau tunelul prin care se accesează rezolvitorul nu a fost găsit.",
+    "Proxy-ul sau tunelul prin care se accesează serviciul de rezolvare a provocărilor nu a fost găsit.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_DISABLED":
-    "Proxy-ul sau tunelul prin care se accesează rezolvitorul este dezactivat.",
+    "Proxy-ul sau tunelul prin care se accesează serviciul de rezolvare a provocărilor este dezactivat.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_REQUIRES_SOLVER":
-    "Doar un rezolvitor de provocări poate fi accesat prin alt proxy.",
+    "Doar un serviciu de rezolvare a provocărilor poate fi accesat prin alt proxy.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
-    "Unul sau mai mulți rezolvitori de provocări sunt accesați prin acest proxy. Modificați-i mai întâi.",
+    "Unul sau mai multe servicii de rezolvare a provocărilor sunt accesate prin acest proxy. Modificați-le mai întâi.",
   "tours.onboarding.welcome.title": "Bun venit în Scryer",
   "tours.onboarding.welcome.body":
-    "Scryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți sări oricând.",
-  "tours.onboarding.search.title": "Căutați orice",
+    "Scryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți omite oricând.",
+  "tours.onboarding.search.title": "Caută orice",
   "tours.onboarding.search.body":
     "Găsiți un titlu, o setare sau o acțiune de oriunde. Apăsați ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
   "tours.onboarding.libraries.title": "Bibliotecile dvs.",
   "tours.onboarding.libraries.body":
     "Filmele, serialele și anime-urile au fiecare câte o bibliotecă: ce aveți, ce lipsește și ce este pe drum.",
-  "tours.onboarding.discover.title": "Descoperiți și cereți",
+  "tours.onboarding.discover.title": "Descoperă și cere",
   "tours.onboarding.discover.body":
     "Răsfoiți sugestii bazate pe bibliotecile dvs., cereți un titlu și urmăriți fiecare cerere în Cereri.",
   "tours.onboarding.lists.title": "Liste",
@@ -14998,8 +14993,8 @@ const ro: LocaleDictionary = {
     "Descărcările și importurile pe măsură ce au loc și tot ce necesită o decizie din partea dvs.",
   "tours.onboarding.indexers.title": "Indexatori și clienți de descărcare",
   "tours.onboarding.indexers.body":
-    "Scryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le prelua. Clienții de descărcare sunt chiar mai jos.",
-  "tours.onboarding.indexers.action": "Adăugați un indexator",
+    "Scryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le descărca. Clienții de descărcare sunt chiar mai jos.",
+  "tours.onboarding.indexers.action": "Adaugă un indexator",
   "tours.onboarding.qualityProfiles.title": "Profiluri de calitate",
   "tours.onboarding.qualityProfiles.body":
     "Un profil de calitate stabilește ce calități poate avea un titlu și când Scryer continuă să caute o lansare mai bună.",
@@ -15016,7 +15011,7 @@ const ro: LocaleDictionary = {
   "tours.onboarding.plugins.body":
     "Pluginurile adaugă indexatori, clienți de descărcare și servicii de notificare. Instalați-le și actualizați-le aici.",
   "tours.stepOf": "Pasul {{current}} din {{total}}",
-  "tours.skip": "Săriți turul",
+  "tours.skip": "Sari peste tur",
   "tours.back": "Înapoi",
   "tours.next": "Înainte",
   "tours.done": "Gata",
@@ -15025,10 +15020,10 @@ const ro: LocaleDictionary = {
   "deletePreview.linkedFilm.heading":
     "Acest fișier de film este comun cu {{names}}.",
   "deletePreview.linkedFilm.anotherTitle": "alt titlu",
-  "deletePreview.linkedFilm.thisNameOnly": "Eliminați doar acest nume",
+  "deletePreview.linkedFilm.thisNameOnly": "Elimină doar acest nume",
   "deletePreview.linkedFilm.thisNameOnlyHint":
     "{{names}} își păstrează numele, iar fișierul rămâne pe disc.",
-  "deletePreview.linkedFilm.bothNames": "Eliminați ambele nume",
+  "deletePreview.linkedFilm.bothNames": "Elimină ambele nume",
   "deletePreview.linkedFilm.bothNamesTitleHint":
     "Elimină și fișierul de film al lui {{names}}, care rămâne în bibliotecă. Fișierul este șters de pe disc.",
   "deletePreview.linkedFilm.bothNamesFileHint":
@@ -15047,18 +15042,19 @@ const ro: LocaleDictionary = {
   "title.filmLink.broken":
     "Aceste titluri nu mai folosesc un singur fișier pe disc.",
   "title.filmLink.none": "Fiecare titlu are propriul fișier pe disc.",
-  "title.filmLink.link": "Folosiți un fișier comun",
-  "title.filmLink.unlink": "Opriți folosirea în comun",
+  "title.filmLink.link": "Folosește un fișier comun",
+  "title.filmLink.unlink": "Oprește folosirea în comun",
   "title.filmLink.linkedStatus":
     "Cele două titluri folosesc acum un singur fișier.",
   "title.filmLink.unlinkedStatus":
     "Cele două titluri nu mai folosesc un fișier comun. Ambele nume rămân.",
   "title.filmLink.addRefused":
     "Filmul a fost adăugat, dar fișierul său nu a fost pus în comun: {{reason}}",
-  "title.filmLink.addHeading": "Folosiți în comun un fișier aflat deja pe disc",
-  "title.filmLink.addNone": "Nu folosiți un fișier comun",
+  "title.filmLink.addHeading":
+    "Folosește în comun un fișier aflat deja pe disc",
+  "title.filmLink.addNone": "Nu folosi un fișier comun",
   "title.filmLink.addShareWith":
-    "Folosiți în comun fișierul pe care îl are deja {{name}}",
+    "Folosește în comun fișierul pe care îl are deja {{name}}",
   "title.filmLink.addShareHint":
     "Un singur fișier de pe disc deservește ambele titluri.",
   "error.reason.FILM_LINK_NOT_SAME_FILM":
@@ -15106,26 +15102,25 @@ const ro: LocaleDictionary = {
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Fișierul de film comun nu a putut fi gestionat din cauza unei erori neașteptate.",
   "settings.overlays.showDeletionDates":
-    "Afișați datele de ștergere din ciclul de viață",
+    "Afișează datele de ștergere din ciclul de viață",
   "settings.overlays.showDeletionDatesHelp":
     "Titlurile, sezoanele și episoadele pe care o regulă de ciclu de viață urmează să le șteargă afișează o insignă „pleacă în N zile” pe serverele media cu trimiterea posterelor activată și în Scryer. Nu necesită activarea suprapunerilor unei biblioteci.",
   "filterBuilder.matchAria": "Cum se combină condițiile de evaluare",
   "filterBuilder.matchAll": "Toate",
   "filterBuilder.matchAny": "Oricare",
-  "filterBuilder.exclude": "Excludeți",
+  "filterBuilder.exclude": "Exclude",
   "filterBuilder.not": "Nu",
-  "filterBuilder.search": "Căutați...",
+  "filterBuilder.search": "Caută...",
   "filterBuilder.any": "Oricare",
-  "filterBuilder.excludeAria": "Excludeți {{label}}",
+  "filterBuilder.excludeAria": "Exclude {{label}}",
   "filterBuilder.nothingExcluded": "Nimic exclus",
-  "filterBuilder.chipInclude": "Faceți clic pentru a include",
-  "filterBuilder.chipIncluded": "Inclus; faceți clic pentru a exclude",
-  "filterBuilder.chipExcluded": "Exclus; faceți clic pentru a goli",
+  "filterBuilder.chipInclude": "Fă clic pentru a include",
+  "filterBuilder.chipIncluded": "Inclus; fă clic pentru a exclude",
+  "filterBuilder.chipExcluded": "Exclus; fă clic pentru a goli",
   "filterBuilder.legendInclude": "Includere",
   "filterBuilder.legendExclude": "Excludere",
-  "filterBuilder.legendCycle":
-    "Faceți clic din nou pe o etichetă pentru a comuta",
-  "filterBuilder.removeCondition": "Eliminați condiția",
+  "filterBuilder.legendCycle": "Fă clic din nou pe o etichetă pentru a comuta",
+  "filterBuilder.removeCondition": "Elimină condiția",
   "filterBuilder.atLeast": "cel puțin",
   "filterBuilder.atMost": "cel mult",
   "filterBuilder.exactly": "exact",
@@ -15154,18 +15149,17 @@ const ro: LocaleDictionary = {
   "filterBuilder.dayCount": "Număr de zile",
   "filterBuilder.date": "Dată",
   "filterBuilder.endDate": "Data de sfârșit",
-  "filterBuilder.minimumVotes": "Adăugați un minim de voturi",
+  "filterBuilder.minimumVotes": "Adaugă un minim de voturi",
   "filterBuilder.minimumVotesAria": "Minim de voturi",
   "filterBuilder.votesSuffix": "voturi sau mai multe",
-  "filterBuilder.removeMinimumVotes": "Eliminați minimul de voturi",
+  "filterBuilder.removeMinimumVotes": "Elimină minimul de voturi",
   "filterBuilder.unitMinutes": "min",
   "filterBuilder.yes": "Da",
   "filterBuilder.no": "Nu",
   "title.catalogFilters.sectionRatings": "Evaluări",
   "title.catalogFilters.ratingSource": "Sursa evaluării",
-  "title.catalogFilters.addRating": "Adăugați o evaluare",
-  "title.catalogFilters.hideUnrated":
-    "Ascundeți titlurile fără aceste evaluări",
+  "title.catalogFilters.addRating": "Adaugă o evaluare",
+  "title.catalogFilters.hideUnrated": "Ascunde titlurile fără aceste evaluări",
   "title.catalogFilters.legacyMinimumRating": "Evaluare minimă {{value}}",
   "title.catalogFilters.sectionAbout": "Despre",
   "title.catalogFilters.originalLanguage": "Limba originală",
@@ -15174,7 +15168,7 @@ const ro: LocaleDictionary = {
   "title.catalogFilters.network": "Rețea TV",
   "title.catalogFilters.ageRating": "Clasificare",
   "title.catalogFilters.sectionDates": "Date",
-  "title.catalogFilters.addDate": "Adăugați o dată",
+  "title.catalogFilters.addDate": "Adaugă o dată",
   "title.catalogFilters.dateRelease": "Lansare",
   "title.catalogFilters.dateDigitalRelease": "Lansare digitală",
   "title.catalogFilters.dateFirstAired": "Prima difuzare",
@@ -15195,46 +15189,46 @@ const ro: LocaleDictionary = {
   "title.catalogFilters.hasMissingSeason": "Lipsește un sezon",
   "title.catalogFilters.releaseGroup": "Grup de lansare",
   "title.catalogFilters.sectionNumbers": "Dimensiuni și numărători",
-  "title.catalogFilters.addNumber": "Adăugați o dimensiune sau numărătoare",
+  "title.catalogFilters.addNumber": "Adaugă o dimensiune sau numărătoare",
   "title.catalogFilters.sizeOnDisk": "Dimensiune pe disc",
   "title.catalogFilters.averageEpisodeSize": "Dimensiunea medie a episodului",
   "title.catalogFilters.seasonCount": "Număr de sezoane",
   "title.catalogFilters.episodeProgress": "Episoade pe disc",
   "title.catalogFilters.runtime": "Durată",
   "title.catalogFilters.sectionText": "Text",
-  "title.catalogFilters.addText": "Adăugați text",
+  "title.catalogFilters.addText": "Adaugă text",
   "title.catalogFilters.textTitle": "Titlu",
   "title.catalogFilters.textPath": "Cale",
   "title.catalogFilters.textFileName": "Nume de fișier",
   "savedFilters.mine": "Filtrele mele salvate",
-  "savedFilters.manage": "Gestionați",
+  "savedFilters.manage": "Gestionează",
   "savedFilters.loadFailed": "Filtrele salvate nu au putut fi încărcate.",
   "savedFilters.none": "Niciun filtru salvat",
   "savedFilters.defaultMarker": "Implicit",
-  "savedFilters.save": "Salvați filtrul",
-  "savedFilters.saveTitle": "Salvați aceste filtre",
+  "savedFilters.save": "Salvează filtrul",
+  "savedFilters.saveTitle": "Salvează aceste filtre",
   "savedFilters.saveHint":
     "Doar dvs. vedeți filtrele salvate, pe orice dispozitiv pe care vă autentificați.",
   "savedFilters.namePlaceholder": "Numele filtrului",
-  "savedFilters.openWithThis": "Deschideți acest catalog cu aceste filtre",
-  "savedFilters.keepView": "Păstrați vizualizarea și sortarea actuale",
+  "savedFilters.openWithThis": "Deschide acest catalog cu aceste filtre",
+  "savedFilters.keepView": "Păstrează vizualizarea și sortarea actuale",
   "savedFilters.unsaved": "Aceste filtre au modificări nesalvate.",
-  "savedFilters.update": "Actualizați",
-  "savedFilters.saveAsNew": "Salvați ca nou",
-  "savedFilters.revert": "Reveniți",
+  "savedFilters.update": "Actualizează",
+  "savedFilters.saveAsNew": "Salvează ca nou",
+  "savedFilters.revert": "Renunță la modificări",
   "savedFilters.saveFailed": "Filtrul nu a putut fi salvat.",
   "savedFilters.title": "Filtre salvate",
   "savedFilters.description":
     "Filtrele salvate pe orice pagină. Fiecare funcționează pe orice pagină care îi poate folosi condițiile. Doar dvs. le vedeți.",
   "savedFilters.restoreLast":
-    "Când un catalog nu are un filtru implicit, redeschideți-l cu filtrele și sortarea folosite ultima dată",
+    "Când un catalog nu are un filtru implicit, redeschide-l cu filtrele și sortarea folosite ultima dată",
   "savedFilters.restoreFailed": "Setarea nu a putut fi salvată.",
   "savedFilters.conditionCount": "Condiții: {{count}}",
   "savedFilters.noConditions": "Nicio condiție",
   "savedFilters.keepsView": "Păstrează vizualizarea și sortarea",
-  "savedFilters.rename": "Redenumiți",
+  "savedFilters.rename": "Redenumește",
   "savedFilters.renameAria": "Numele filtrului salvat",
-  "savedFilters.confirmDelete": "Ștergeți filtrul",
+  "savedFilters.confirmDelete": "Șterge filtrul",
   "savedFilters.defaultFailed": "Filtrul implicit nu a putut fi schimbat.",
   "savedFilters.deleteFailed": "Filtrul nu a putut fi șters.",
   "savedFilters.empty":
@@ -15269,10 +15263,9 @@ const ro: LocaleDictionary = {
   "savedFilters.unreadable":
     "Salvat de o versiune mai nouă a Scryer; nu poate fi aplicat aici.",
   "discovery.originalTitle": "Titlu original",
-  "savedFilters.openDiscoverWithThis":
-    "Deschideți Descoperire cu aceste filtre",
+  "savedFilters.openDiscoverWithThis": "Deschide Descoperire cu aceste filtre",
   "pageFilters.button": "Filtre",
-  "pageFilters.clearAll": "Goliți tot",
+  "pageFilters.clearAll": "Golește tot",
   "pageFilters.sectionItem": "Element",
   "pageFilters.itemType": "Tipul elementului",
   "pageFilters.itemMovie": "Film",
@@ -15291,15 +15284,15 @@ const ro: LocaleDictionary = {
   "pageFilters.actorAnonymous": "Anonim",
   "pageFilters.actorSystem": "Sistem",
   "pageFilters.eventTime": "Ora evenimentului",
-  "pageFilters.addEventTime": "Adăugați ora evenimentului",
-  "savedFilters.openPageWithThis": "Deschideți această pagină cu aceste filtre",
+  "pageFilters.addEventTime": "Adaugă ora evenimentului",
+  "savedFilters.openPageWithThis": "Deschide această pagină cu aceste filtre",
   "savedFilters.notApplicable":
     "Acest filtru acoperă doar tipuri media pe care nu le puteți vedea aici.",
   "error.reason.INTERFACE_FILTER_BLANK": "Intrările filtrului nu pot fi goale.",
   "title.catalogFilters.minimumAge": "Vârstă minimă",
   "title.catalogFilters.certificationLevel": "Nivel de clasificare",
   "unit.years": "ani",
-  "filterBuilder.choose": "Alegeți",
+  "filterBuilder.choose": "Alege",
   "savedFilters.skippedHere": "Condiții care nu se aplică aici: {{count}}",
   "savedFilters.savedOn": "Salvat pe {{page}}",
   "savedFilters.defaultFor": "Implicit pe:",
@@ -15372,10 +15365,10 @@ const ro: LocaleDictionary = {
   "qualityProfiles.mainFallback": "Profil de calitate principal",
   "qualityProfiles.wanted": "Dorit",
   "qualityProfiles.noFileYet": "Încă niciun fișier.",
-  "qualityProfiles.moveAction": "Mutați la alt profil de calitate",
+  "qualityProfiles.moveAction": "Mută la alt profil de calitate",
   "qualityProfiles.import.asDownloaded": "Ca la descărcare",
   "qualityProfiles.import.fileLabel": "Profil de calitate pentru {{file}}",
-  "qualityProfiles.library.addLabel": "Adăugați un profil de calitate",
+  "qualityProfiles.library.addLabel": "Adaugă un profil de calitate",
   "qualityProfiles.library.empty":
     "Niciun profil de calitate suplimentar. Titlurile păstrează fișiere doar pentru profilul de calitate principal.",
   "qualityProfiles.library.heading": "Profiluri de calitate suplimentare",
@@ -15384,7 +15377,7 @@ const ro: LocaleDictionary = {
   "qualityProfiles.library.loadFailed":
     "Profilurile de calitate suplimentare nu au putut fi încărcate.",
   "qualityProfiles.library.profileLabel": "Profil de calitate",
-  "qualityProfiles.library.remove": "Eliminați {{name}}",
+  "qualityProfiles.library.remove": "Elimină {{name}}",
   "qualityProfiles.library.removeDescription":
     "Titlurile nu mai caută pentru {{name}}. Elementele sale dorite și lansările în așteptare sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Fișierele deja păstrate pentru el rămân pe disc; nu se șterge nimic. Dacă îl adăugați din nou mai târziu, acele fișiere nu îi sunt reatribuite.",
   "qualityProfiles.library.removeTitle": "Eliminați acest profil de calitate?",
@@ -15397,7 +15390,7 @@ const ro: LocaleDictionary = {
   "qualityProfiles.merge.unnamedFile": "Fișier fără nume",
   "qualityProfiles.move.arrivedAsAdditional":
     "Acel profil de calitate avea deja un fișier principal, așa că acesta este păstrat ca suplimentar.",
-  "qualityProfiles.move.confirm": "Mutați",
+  "qualityProfiles.move.confirm": "Mută",
   "qualityProfiles.move.description":
     "Alegeți pentru ce profil de calitate este păstrat {{file}}. Fișierul este redenumit corespunzător.",
   "qualityProfiles.move.destination": "Profil de calitate",
@@ -15407,7 +15400,7 @@ const ro: LocaleDictionary = {
     "{{name}} nu mai are acum un fișier principal.",
   "qualityProfiles.move.nothingDeleted":
     "Nu se șterge nimic. Se schimbă doar profilul de calitate și numele acestui fișier.",
-  "qualityProfiles.move.title": "Mutați la alt profil de calitate",
+  "qualityProfiles.move.title": "Mută la alt profil de calitate",
   "qualityProfiles.refusal.importNotOnTitleNamed":
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
@@ -15416,15 +15409,15 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.heading": "Profiluri de calitate",
   "qualityProfiles.title.help":
     "Alegeți pentru ce profiluri de calitate adăugate păstrează acest titlu fișiere. Profilul de calitate principal se aplică întotdeauna.",
-  "qualityProfiles.title.keepFiles": "Păstrați fișiere pentru {{name}}",
-  "qualityProfiles.title.offConfirm": "Nu mai păstrați fișiere",
+  "qualityProfiles.title.keepFiles": "Păstrează fișiere pentru {{name}}",
+  "qualityProfiles.title.offConfirm": "Nu mai păstra fișiere",
   "qualityProfiles.title.offDescription":
     "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Fișierele deja păstrate pentru el rămân pe disc; nu se șterge nimic.",
   "qualityProfiles.title.offTitle": "Nu mai păstrați fișiere pentru {{name}}?",
   "qualityProfiles.title.ownChoice": "Setat pentru acest titlu",
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
-  "qualityProfiles.title.useLibrary": "Folosiți setarea bibliotecii",
+  "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Numele profilurilor de calitate ale acestui titlu nu au putut fi citite, așa că fișierele sale își păstrează numele actuale.",
   "settings.renameFunctionQualityProfileTitle": "Profil de calitate",
@@ -15441,7 +15434,7 @@ const ro: LocaleDictionary = {
     "Mesajele închise și sarcinile trimise în fundal apar aici.",
   "notifications.background": "Rulează în fundal",
   "notifications.recent": "Recente",
-  "notifications.clearAll": "Goliți tot",
+  "notifications.clearAll": "Golește tot",
   "transcoding.title": "Transcodare",
   "transcoding.unavailable":
     "Transcodarea este disponibilă când funcțiile experimentale sunt activate.",
@@ -15460,9 +15453,9 @@ const ro: LocaleDictionary = {
     "Versiunea {{version}} este disponibilă.",
   "transcoding.managedFfmpeg.upToDate": "La zi.",
   "transcoding.managedFfmpeg.lastChecked": "Ultima verificare: {{time}}.",
-  "transcoding.managedFfmpeg.check": "Căutați actualizări",
-  "transcoding.managedFfmpeg.install": "Instalați ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Actualizați la {{version}}",
+  "transcoding.managedFfmpeg.check": "Caută actualizări",
+  "transcoding.managedFfmpeg.install": "Instalează ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Actualizează la {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Se instalează ffmpeg-ul Scryer în fundal.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -15507,12 +15500,12 @@ const ro: LocaleDictionary = {
     "Această versiune de Scryer nu poate verifica versiunile ffmpeg, așa că nu instalează niciuna.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Executabilul acestei versiuni lipsește. Reinstalați-o pentru a folosi din nou ffmpeg-ul Scryer.",
-  "transcoding.managedFfmpeg.reinstall": "Reinstalați {{version}}",
+  "transcoding.managedFfmpeg.reinstall": "Reinstalează {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Această versiune a ffmpeg-ului Scryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
-  "transcoding.settings.addWindow": "Adăugați un interval",
+  "transcoding.settings.addWindow": "Adaugă un interval",
   "transcoding.settings.allowedAlways": "Transcodarea poate rula acum.",
   "transcoding.settings.allowedUntil":
     "Transcodarea poate rula acum, până la {{time}}.",
@@ -15523,10 +15516,10 @@ const ro: LocaleDictionary = {
     "Transcodarea este în afara programului său până la {{time}}.",
   "transcoding.settings.noWindows":
     "Niciun interval: transcodarea poate rula oricând.",
-  "transcoding.settings.paused": "Întrerupeți transcodarea",
+  "transcoding.settings.paused": "Întrerupe transcodarea",
   "transcoding.settings.pausedHelp":
     "Codificările în curs se întrerup, iar cele din coadă așteaptă până când dezactivați această opțiune.",
-  "transcoding.settings.removeWindow": "Eliminați intervalul",
+  "transcoding.settings.removeWindow": "Elimină intervalul",
   "transcoding.settings.saved": "Setările de transcodare au fost salvate.",
   "transcoding.settings.schedule": "Program",
   "transcoding.settings.scheduleHelp":
@@ -15540,7 +15533,7 @@ const ro: LocaleDictionary = {
   "transcoding.profile.deleteHelp":
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
-  "transcoding.profile.edit": "Editați",
+  "transcoding.profile.edit": "Editează",
   "transcoding.profile.empty": "Încă niciun profil de transcodare.",
   "transcoding.profile.intro":
     "Un profil de transcodare spune cum se convertește un fișier. Alegeți-l într-un profil de calitate pentru a-l folosi.",
@@ -15555,13 +15548,13 @@ const ro: LocaleDictionary = {
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
   "transcoding.qualityProfile.noProfiles":
     "Încă niciun profil de transcodare. Creați unul în Automatizare, Transcodare.",
-  "transcoding.qualityProfile.noTranscode": "Nu transcodați",
+  "transcoding.qualityProfile.noTranscode": "Nu transcoda",
   "transcoding.qualityProfile.original": "Fișierul original",
-  "transcoding.original.placeholder": "Alegeți păstrare sau ștergere",
+  "transcoding.original.placeholder": "Alege păstrarea sau ștergerea",
   "transcoding.qualityProfile.profile": "Profil de transcodare",
   "transcoding.qualityProfile.saved": "Alegerea de transcodare a fost salvată.",
-  "transcoding.original.KEEP": "Păstrați originalul",
-  "transcoding.original.DELETE": "Ștergeți originalul",
+  "transcoding.original.KEEP": "Păstrează originalul",
+  "transcoding.original.DELETE": "Șterge originalul",
   "transcoding.originalHelp.KEEP":
     "Fișierul original este păstrat după ce codificarea sa ajunge în bibliotecă.",
   "transcoding.originalHelp.DELETE":
@@ -15687,7 +15680,7 @@ const ro: LocaleDictionary = {
   "transcoding.field.format": "Format",
   "transcoding.field.hardware": "Hardware",
   "transcoding.field.byContent":
-    "Alegeți setările codificatorului după tipul de conținut",
+    "Alege setările codificatorului după tipul de conținut",
   "transcoding.field.hdr": "HDR",
   "transcoding.field.languages": "Limbi",
   "transcoding.field.level": "Nivel",
@@ -15705,9 +15698,9 @@ const ro: LocaleDictionary = {
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
   "transcoding.help.resolution":
-    "La fel ca sursa păstrează dimensiunea originală a cadrului.",
+    "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
-    "La nivelul Simplu, HDR este gestionat automat, iar Scryer alege adâncimea de biți, efortul și hardware-ul.",
+    "La nivelul „Simplu”, HDR este gestionat automat, iar Scryer alege adâncimea de biți, efortul și hardware-ul.",
   "transcoding.encoder.REMOTE_WORKER": "Lucrător la distanță",
   "transcoding.encoder.IN_SCRYER": "În Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15722,7 +15715,7 @@ const ro: LocaleDictionary = {
   "transcoding.levelHelp.INTERMEDIATE":
     "Setați calitatea de la 1 la 10 și alegeți HDR, adâncimea de biți, efortul și hardware-ul.",
   "transcoding.levelHelp.EXPERT":
-    "Tot ce este în Intermediar, plus setările proprii ale codificatorului.",
+    "Tot ce este în „Intermediar”, plus setările proprii ale codificatorului.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "La fel ca sursa",
@@ -15734,10 +15727,10 @@ const ro: LocaleDictionary = {
   "transcoding.qualityPreset.BALANCED": "Echilibrat",
   "transcoding.qualityPreset.SMALL_FILE": "Fișier mai mic",
   "transcoding.hdr.AUTOMATIC": "Automat",
-  "transcoding.hdr.TO_SDR": "Convertiți în SDR",
-  "transcoding.hdr.KEEP": "Păstrați HDR",
+  "transcoding.hdr.TO_SDR": "Convertește în SDR",
+  "transcoding.hdr.KEEP": "Păstrează HDR",
   "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
-    "Păstrați HDR, renunțați la Dolby Vision",
+    "Păstrează HDR, renunță la Dolby Vision",
   "transcoding.bitDepth.TEN": "10 biți",
   "transcoding.bitDepth.EIGHT": "8 biți",
   "transcoding.bitDepth.SAME_AS_SOURCE": "La fel ca sursa",
@@ -15747,15 +15740,15 @@ const ro: LocaleDictionary = {
   "transcoding.hardware.PREFER_GPU": "Preferă GPU",
   "transcoding.hardware.GPU_ONLY": "Doar GPU",
   "transcoding.hardware.CPU_ONLY": "Doar CPU",
-  "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertiți fiecare pistă",
-  "transcoding.audioAction.ADD_STEREO_TRACK": "Adăugați o pistă stereo",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "Convertește fiecare pistă",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "Adaugă o pistă stereo",
   "transcoding.audioFormat.OPUS": "Opus",
   "transcoding.audioFormat.AAC": "AAC",
   "transcoding.audioChannels.STEREO": "Stereo",
   "transcoding.audioChannels.SAME_AS_SOURCE": "La fel ca sursa",
   "transcoding.audioChannels.SURROUND_51": "Surround 5.1",
-  "transcoding.lossless.KEEP": "Păstrați pistele fără pierderi",
-  "transcoding.lossless.CONVERT": "Convertiți pistele fără pierderi",
+  "transcoding.lossless.KEEP": "Păstrează pistele fără pierderi",
+  "transcoding.lossless.CONVERT": "Convertește pistele fără pierderi",
   "transcoding.audioLanguages.ALL": "Toate limbile",
   "transcoding.audioLanguages.ORIGINAL_AND_USER":
     "Limba originală și limbile preferate",
@@ -15852,7 +15845,7 @@ const ro: LocaleDictionary = {
   "transcoding.health.clockSkew":
     "Ceasul lucrătorului diferă de cel al Scryer mai mult decât permite conexiunea.",
   "transcoding.health.sourceGuardUnavailable":
-    "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu preia sarcini.",
+    "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -15861,7 +15854,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.help":
     "Un lucrător este o mașină care rulează codificări ffmpeg pentru Scryer. Înregistrați-l aici, apoi dați-i tokenul.",
   "transcoding.workers.empty": "Niciun lucrător înregistrat.",
-  "transcoding.workers.register": "Înregistrați un lucrător",
+  "transcoding.workers.register": "Înregistrează un lucrător",
   "transcoding.workers.registerHelp":
     "Denumiți lucrătorul. Scryer afișează apoi, o singură dată, un token pentru conectarea lui.",
   "transcoding.workers.tokenTitle": "Token pentru {{name}}",
@@ -15878,8 +15871,8 @@ const ro: LocaleDictionary = {
   "transcoding.workers.busy": "Codifică",
   "transcoding.workers.idle": "Inactiv",
   "transcoding.workers.takesNoJobs": "Nu primește sarcini",
-  "transcoding.workers.rename": "Redenumiți",
-  "transcoding.workers.revoke": "Revocați",
+  "transcoding.workers.rename": "Redenumește",
+  "transcoding.workers.revoke": "Revocă",
   "transcoding.workers.revokeTitle": "Revocați {{name}}?",
   "transcoding.workers.revokeHelp":
     "Lucrătorul nu se mai poate conecta. Rămâne în această listă până când îl eliminați.",
@@ -15922,7 +15915,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.standing.latestUnknown":
     "Cea mai recentă versiune este necunoscută",
   "transcoding.refusal.tooManyParkedJobs":
-    "Nu primește sarcini: acest lucrător are prea multe sarcini puse deoparte. Eliberați-le ca să poată prelua din nou sarcini.",
+    "Nu primește sarcini: acest lucrător are prea multe sarcini puse deoparte. Eliberați-le ca să poată primi din nou sarcini.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "Nu primește sarcini: acest lucrător a eșuat de mai multe ori la rând pe sarcini diferite. Primește din nou sarcini după următorul raport.",
   "transcoding.refusal.subtitleUnsupported":
@@ -15945,7 +15938,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.parkedJobs": "Sarcini puse deoparte",
   "transcoding.workers.parkedTitle": "Sarcini puse deoparte pe {{name}}",
   "transcoding.workers.parkedHelp":
-    "Lucrătorul a pus deoparte aceste sarcini după ce a eșuat pe ele în același mod iar și iar. Eliberați o sarcină pentru a putea fi preluată din nou.",
+    "Lucrătorul a pus deoparte aceste sarcini după ce a eșuat pe ele în același mod iar și iar. Eliberați o sarcină pentru a putea fi luată din nou.",
   "transcoding.workers.parkedEmpty":
     "Acest lucrător nu are sarcini puse deoparte.",
   "transcoding.workers.parkedJob": "Sarcină",
@@ -15954,14 +15947,14 @@ const ro: LocaleDictionary = {
   "transcoding.workers.parkedReason": "Motiv",
   "transcoding.workers.parkedStrikes": "Eșecuri la rând",
   "transcoding.workers.parkedAt": "Pusă deoparte",
-  "transcoding.workers.parkedRelease": "Eliberați",
+  "transcoding.workers.parkedRelease": "Eliberează",
   "transcoding.workers.parkedReleaseTitle": "Eliberați această sarcină?",
   "transcoding.workers.parkedReleaseHelp":
-    "Sarcina nu mai este socotită în contul lui {{name}}, iar lucrătorul o poate prelua din nou.",
+    "Sarcina nu mai este socotită în contul lui {{name}}, iar lucrătorul o poate lua din nou.",
   "transcoding.workers.parkedReason.panicLoop":
-    "Lucrătorul a intrat în panică pe ea iar și iar.",
+    "Lucrătorul a intrat în panică la această sarcină iar și iar.",
   "transcoding.workers.parkedReason.crashLoop":
-    "Lucrătorul s-a blocat pe ea iar și iar.",
+    "Lucrătorul s-a oprit brusc la această sarcină iar și iar.",
   "transcoding.workers.parkedReason.unknown":
     "Un motiv necunoscut pentru acest Scryer.",
   "transcoding.workers.capabilities": "Capabilități",
@@ -16044,9 +16037,9 @@ const ro: LocaleDictionary = {
   "transcoding.capabilities.listing.UNKNOWN": "Listă necunoscută",
   "transcoding.capabilities.vendor.virtio": "GPU virtual",
   "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
-    "Gazde SSH de transcodare sunt accesate prin acest proxy.",
+    "Unele gazde SSH de transcodare sunt accesate prin acest proxy.",
   "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
-    "Gazde SSH de transcodare activate sunt accesate prin acest proxy.",
+    "Unele gazde SSH de transcodare activate sunt accesate prin acest proxy.",
   "error.proxyUsedByTranscodeSshHostsNamed":
     "Gazda SSH de transcodare {{name}} este accesată prin acest proxy. Alegeți mai întâi alt proxy pentru ea sau eliminați-o.",
   "error.proxyUsedByEnabledTranscodeSshHostsNamed":
@@ -16163,8 +16156,8 @@ const ro: LocaleDictionary = {
     "Înainte de a folosi un fișier mapat, mașina verifică dacă este același fișier pe care îl are Scryer. Dacă diferă sau nu poate fi citit, fișierul este trimis în schimb prin conexiune.",
   "transcoding.mappings.empty":
     "Nicio mapare de stocare. Fișierele sunt trimise prin conexiune.",
-  "transcoding.mappings.add": "Adăugați o mapare",
-  "transcoding.mappings.removeRow": "Eliminați maparea {{row}}",
+  "transcoding.mappings.add": "Adaugă o mapare",
+  "transcoding.mappings.removeRow": "Elimină maparea {{row}}",
   "transcoding.mappings.scryerPath": "Cale în Scryer",
   "transcoding.mappings.hostPath": "Cale pe această mașină",
   "transcoding.mappings.path": "Cale",
@@ -16177,21 +16170,21 @@ const ro: LocaleDictionary = {
     "Un lucrător prea vechi pentru a citi această setare își rulează codificările fără ea.",
   "transcoding.threads.automatic":
     "Automat: fiecare parte a codificării alege pentru această mașină",
-  "transcoding.threads.count": "Setați un număr de fire",
+  "transcoding.threads.count": "Setează un număr de fire",
   "transcoding.threads.countLabel": "Fire",
   "transcoding.refusal.threadsOutOfBounds":
     "Introduceți un număr de fire de la 1 la {{max}}.",
   "transcoding.refusal.threadsCountMismatch":
-    "Alegeți automat sau introduceți un număr întreg de fire.",
+    "Alegeți „Automat” sau introduceți un număr întreg de fire.",
   "transcoding.sshHosts.title": "Gazde SSH",
   "transcoding.sshHosts.help":
     "O mașină pe care Scryer o accesează printr-un proxy de tunel SSH pentru a rula ffmpeg. Fiecare gazdă rulează câte o codificare odată, ca un lucrător.",
-  "transcoding.sshHosts.add": "Adăugați o gazdă SSH",
-  "transcoding.sshHosts.edit": "Editați gazda SSH",
+  "transcoding.sshHosts.add": "Adaugă o gazdă SSH",
+  "transcoding.sshHosts.edit": "Editează gazda SSH",
   "transcoding.sshHosts.empty": "Nicio gazdă SSH adăugată.",
   "transcoding.sshHosts.noProxies":
     "O gazdă SSH este accesată printr-un proxy de tunel SSH și încă nu este configurat niciunul.",
-  "transcoding.sshHosts.openProxies": "Configurați proxy-uri",
+  "transcoding.sshHosts.openProxies": "Configurează proxy-uri",
   "transcoding.sshHosts.enabledFor": "{{name}} activat",
   "transcoding.sshHosts.through": "Prin {{proxy}}",
   "transcoding.sshHosts.proxyMissing": "un proxy care nu mai există",
@@ -16202,7 +16195,7 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.dialogHelp":
     "Scryer se conectează cu utilizatorul, cheia și cheia de gazdă fixată ale proxy-ului.",
   "transcoding.sshHosts.proxy": "Proxy de tunel SSH",
-  "transcoding.sshHosts.proxyPlaceholder": "Alegeți un proxy",
+  "transcoding.sshHosts.proxyPlaceholder": "Alege un proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (dezactivat)",
   "transcoding.sshHosts.proxyHelp":
     "Sunt listate doar proxy-urile de tunel SSH.",
@@ -16215,7 +16208,7 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Eliminați {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Gazda și mapările sale de stocare ies din această listă. Nimic nu se modifică pe gazdă.",
-  "transcoding.sshHosts.test": "Testați",
+  "transcoding.sshHosts.test": "Testează",
   "transcoding.sshHosts.capabilitiesHelp":
     "Ce a raportat ffmpeg-ul acestei gazde la ultimul test: compilarea, listele și opțiunile codificatoarelor. Hardware-ul nu este testat pe gazdele SSH.",
   "transcoding.sshHosts.neverTested": "Încă netestată.",

@@ -5726,11 +5726,11 @@ const nb: LocaleDictionary = {
   "jobs.status.cancelling": "Avbryter",
   "jobs.status.cancelled": "Avbrutt",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
-    "{{workspaces}} nedlastingsarbeidsmappe(r) holder {{bytes}} byte med utpakkede arkiver",
+    "Nedlastingsarbeidsmapper ({{workspaces}}) holder {{bytes}} byte med utpakkede arkiver",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
-    "{{blocked}} nedlasting(er) kunne ikke pakkes ut i noe forsøk; prøv importen på nytt for å forsøke igjen",
+    "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "{{unmarked}} element(er) i .scry-ex-mappene i bibliotekrøttene ble ikke laget av Scryer og blir liggende",
+    "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -6396,10 +6396,12 @@ const nb: LocaleDictionary = {
   "rename.currentPath": "Nåværende",
   "rename.proposedPath": "Foreslått",
   "rename.planSummary":
-    "{{total}} element(er), {{renamable}} kan få nytt navn, {{noop}} uendret, {{conflicts}} konflikter, {{errors}} feil",
+    "Elementer: {{total}}, kan få nytt navn: {{renamable}}, uendret: {{noop}}, konflikter: {{conflicts}}, feil: {{errors}}",
   "rename.noRenamableFiles": "Ingen filer trenger nytt navn.",
   "rename.blockedFiles":
-    "{{count}} fil(er) kan ikke få nytt navn og hindrer at denne tittelen får nytt navn.",
+    "{{count}} filer kan ikke få nytt navn og hindrer at denne tittelen får nytt navn.",
+  "rename.blockedFiles.one":
+    "{{count}} fil kan ikke få nytt navn og hindrer at denne tittelen får nytt navn.",
   "rename.sampleNote":
     "Viser de første {{shown}} av {{renamable}} filer som skal få nytt navn.",
   "settings.sectionTitle": "Innstillinger • {{section}}",
@@ -6973,27 +6975,47 @@ const nb: LocaleDictionary = {
   "title.contextReleaseSearchSummaryDetailed":
     "{{releaseCount}} utgivelser · {{searched}}/{{total}} indeksere søkt i",
   "title.contextReleaseSearchIndexerFailures":
-    "{{count}} indekser(e) mislyktes: {{names}}",
+    "{{count}} indeksere mislyktes: {{names}}",
+  "title.contextReleaseSearchIndexerFailures.one":
+    "{{count}} indekser mislyktes: {{names}}",
   "title.contextReleaseSearchIndexerSkipped":
-    "{{count}} indekser(e) hoppet over: {{names}}",
+    "{{count}} indeksere hoppet over: {{names}}",
+  "title.contextReleaseSearchIndexerSkipped.one":
+    "{{count}} indekser hoppet over: {{names}}",
   "title.contextReleaseSearchIndexerPartlySearched":
-    "{{count}} indekser(e) delvis søkt i, over søkebudsjettet: {{names}}",
+    "{{count}} indeksere delvis søkt i, over søkebudsjettet: {{names}}",
+  "title.contextReleaseSearchIndexerPartlySearched.one":
+    "{{count}} indekser delvis søkt i, over søkebudsjettet: {{names}}",
   "title.contextReleaseSearchIndexerRetryAfter":
     "{{name}}: kan spørres igjen om {{seconds}} s",
   "title.contextReleaseSearchUnroutable.noUsenetClient":
-    "{{count}} Usenet-utgivelse(r) skjult, ingen aktivert Usenet-nedlastingsklient: {{names}}",
+    "{{count}} Usenet-utgivelser skjult, ingen aktivert Usenet-nedlastingsklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noUsenetClient.one":
+    "{{count}} Usenet-utgivelse skjult, ingen aktivert Usenet-nedlastingsklient: {{names}}",
   "title.contextReleaseSearchUnroutable.noTorrentClient":
-    "{{count}} torrentutgivelse(r) skjult, ingen aktivert torrent-nedlastingsklient: {{names}}",
+    "{{count}} torrentutgivelser skjult, ingen aktivert torrent-nedlastingsklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noTorrentClient.one":
+    "{{count}} torrentutgivelse skjult, ingen aktivert torrent-nedlastingsklient: {{names}}",
   "title.contextReleaseSearchUnroutable.noHttpClient":
-    "{{count}} direktenedlastingsutgivelse(r) skjult, ingen aktivert HTTP-nedlastingsklient: {{names}}",
+    "{{count}} direktenedlastingsutgivelser skjult, ingen aktivert HTTP-nedlastingsklient: {{names}}",
+  "title.contextReleaseSearchUnroutable.noHttpClient.one":
+    "{{count}} direktenedlastingsutgivelse skjult, ingen aktivert HTTP-nedlastingsklient: {{names}}",
   "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
-    "{{count}} Usenet-utgivelse(r) skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+    "{{count}} Usenet-utgivelser skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+  "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable.one":
+    "{{count}} Usenet-utgivelse skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
   "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
-    "{{count}} torrentutgivelse(r) skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+    "{{count}} torrentutgivelser skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+  "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable.one":
+    "{{count}} torrentutgivelse skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
   "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
-    "{{count}} direktenedlastingsutgivelse(r) skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+    "{{count}} direktenedlastingsutgivelser skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
+  "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable.one":
+    "{{count}} direktenedlastingsutgivelse skjult, programtillegget til en aktivert nedlastingsklient er ikke lastet inn: {{names}}",
   "title.contextReleaseSearchUnroutable.unknown":
-    "{{count}} utgivelse(r) skjult, ingen aktivert nedlastingsklient godtar dem: {{names}}",
+    "{{count}} utgivelser skjult, ingen aktivert nedlastingsklient godtar dem: {{names}}",
+  "title.contextReleaseSearchUnroutable.unknown.one":
+    "{{count}} utgivelse skjult, ingen aktivert nedlastingsklient godtar den: {{names}}",
   "title.noReleasesFound": "Fant ingen utgivelser for {{name}}.",
   "title.searchNeedsDownloadClientTitle": "Søk krever en nedlastingsklient",
   "title.searchNeedsDownloadClientDescription":
@@ -7958,7 +7980,7 @@ const nb: LocaleDictionary = {
   "settings.maintainerrImportRunFailed":
     "Importen stoppet før alle regelgruppene var lagret.",
   "settings.maintainerrImportCounts":
-    "{{total}} regelgruppe(r): {{saved}} lagret, {{untranslated}} lagret uten oversetting, {{skipped}} hoppet over, {{failed}} ikke importert",
+    "Regelgrupper: {{total}} ({{saved}} lagret, {{untranslated}} lagret uten oversetting, {{skipped}} hoppet over, {{failed}} ikke importert)",
   "settings.maintainerrImportStateSaved": "Lagret, deaktivert",
   "settings.maintainerrImportStateSavedFailedTranslation":
     "Lagret uten oversetting, deaktivert",
@@ -13951,7 +13973,7 @@ const nb: LocaleDictionary = {
   "uiText.more": "flere",
   "uiText.noSubs": "Ingen tekst",
   "uiText.mON": "Overv.",
-  "uiText.oAuthApplications": "OAuth-programmer",
+  "uiText.oAuthApplications": "OAuth-apper",
   "uiText.jellyfinPluginOAuth": "OAuth for Jellyfin-programtillegget",
   "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":
     "Opprett en frittstående OAuth-klient for Jellyfin-programtillegget. Dette krever ikke en tilkobling til en Jellyfin-medieserver eller kontokobling.",
@@ -13971,11 +13993,11 @@ const nb: LocaleDictionary = {
   "uiText.jellyfinPluginOAuthClientReconciliationPending":
     "Avstemming av OAuth-klienten for Jellyfin-programtillegget venter",
   "uiText.retryClientList": "Last inn klientlisten på nytt",
-  "uiText.managedApplications": "Administrerte programmer",
+  "uiText.managedApplications": "Administrerte apper",
   "uiText.managedByScryer": "Administrert av Scryer",
-  "uiText.customApplications": "Egendefinerte programmer",
+  "uiText.customApplications": "Egendefinerte apper",
   "uiText.noCustomOAuthApplicationsAreRegistered":
-    "Ingen egendefinerte OAuth-programmer er registrert.",
+    "Ingen egendefinerte OAuth-apper er registrert.",
   "uiText.displayName": "Visningsnavn",
   "uiText.hTTPSCallbackURLs": "HTTPS-callback-URL-er",
   "uiText.oneExactHTTPSURLPerLine": "Én nøyaktig HTTPS-URL per linje.",
@@ -14146,10 +14168,10 @@ const nb: LocaleDictionary = {
   "uiAttr.Example_integration": "Eksempelintegrasjon",
   "uiAttr.Enabled": "Aktivert",
   "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application":
-    "Deaktivering tilbakekaller umiddelbart alle eksisterende tilganger og tokener for dette programmet.",
-  "uiAttr.Delete_OAuth_application": "Slette OAuth-program?",
+    "Deaktivering tilbakekaller umiddelbart alle eksisterende tilganger og tokener for denne appen.",
+  "uiAttr.Delete_OAuth_application": "Slette OAuth-app?",
   "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone":
-    "Sletting av dette programmet tilbakekaller umiddelbart de eksisterende OAuth-tilgangene og -tokenene. Dette kan ikke angres.",
+    "Sletting av denne appen tilbakekaller umiddelbart de eksisterende OAuth-tilgangene og -tokenene. Dette kan ikke angres.",
   "uiAttr.Copy_OAuth_client_ID": "Kopier OAuth-klient-ID",
   "uiAttr.Current_password": "Nåværende passord",
   "uiAttr.TOTP_or_recovery_code": "TOTP eller gjenopprettingskode",
@@ -14201,8 +14223,8 @@ const nb: LocaleDictionary = {
   "calendar.typeLabel": "Type: {{type}}",
   "calendar.notMonitored": "(Ikke overvåket)",
   "calendar.dateAtTime": "{{date}} kl. {{time}}",
-  "oauth.ui.OAuth_application_updated": "OAuth-programmet er oppdatert.",
-  "oauth.ui.OAuth_application_created": "OAuth-programmet er opprettet.",
+  "oauth.ui.OAuth_application_updated": "OAuth-appen er oppdatert.",
+  "oauth.ui.OAuth_application_created": "OAuth-appen er opprettet.",
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "Skriv inn en gyldig offentlig HTTPS-basis-URL for Jellyfin.",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
@@ -14210,11 +14232,11 @@ const nb: LocaleDictionary = {
   "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
     "OAuth-klienten for Jellyfin-programtillegget er allerede konfigurert.",
   "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
-    "Resultatet av opprettingen er usikkert. Laster inn OAuth-programmene på nytt før en ny oppretting tillates.",
+    "Resultatet av opprettingen er usikkert. Laster inn OAuth-appene på nytt før en ny oppretting tillates.",
   "oauth.ui.Jellyfin_plugin_OAuth_client_created":
     "OAuth-klienten for Jellyfin-programtillegget er opprettet.",
   "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
-    "OAuth-programmet er slettet, og tilgangene er tilbakekalt.",
+    "OAuth-appen er slettet, og tilgangene er tilbakekalt.",
   "oauth.ui.reconciling_the_created_client":
     "avstemmer den opprettede klienten",
   "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing":
@@ -14232,10 +14254,10 @@ const nb: LocaleDictionary = {
     "Skriv inn en offentlig HTTPS-URL for å utlede den nøyaktige callback-URL-en.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
     "Bruker Scryers innebygde policy for egne callback-URL-er.",
-  "oauth.ui.Register_an_application": "Registrer et program",
-  "oauth.ui.Save_application": "Lagre program",
-  "oauth.ui.Create_application": "Opprett program",
-  "oauth.ui.Delete_application": "Slett program",
+  "oauth.ui.Register_an_application": "Registrer en app",
+  "oauth.ui.Save_application": "Lagre app",
+  "oauth.ui.Create_application": "Opprett app",
+  "oauth.ui.Delete_application": "Slett app",
   "rules.template.freeleech-bonus.title": "Løft freeleech-utgivelser",
   "rules.template.freeleech-bonus.description":
     "Legg til 500 poeng for freeleech-utgivelser fra Torznab-indeksere",

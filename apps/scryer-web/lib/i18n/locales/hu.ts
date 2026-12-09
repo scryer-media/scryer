@@ -127,7 +127,7 @@ const hu: LocaleDictionary = {
   "media.extentStructure.aviIndex": "AVI-index",
   "media.extentStructure.unknown": "ismeretlen szerkezet",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
-    "Ez a fájl hibásként van megjelölve a címnél, ezért nem lett importálva.",
+    "Ez a fájl hibásként van megjelölve a címnél, ezért a Scryer nem importálta.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "A cím hibás fájljait nem sikerült ellenőrizni, ezért az importálás ellenőrzésre vár.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
@@ -296,7 +296,7 @@ const hu: LocaleDictionary = {
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "A cím mappája figyelmet igényel",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
-    "A listaszolgáltató kevesebb kérést kért.",
+    "A listaszolgáltató kevesebb kérést kér.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "A listaszolgáltató nem érhető el.",
   "error.reason.LIST_SOURCE_FAILED":
     "A szolgáltató nem adott vissza olvasható listát.",
@@ -357,11 +357,11 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
     "Már fut egy másik keresés. A keresés indítása előtt várja meg, amíg befejeződik, vagy szakítsa meg.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
-    "A letöltési csomag átirányítási ciklusa kimerült.",
+    "A letöltési csomag átirányításainak kerete elfogyott.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
     "A letöltési csomag túllépte az átirányítási korlátot.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
-    "A letöltési csomag átirányítása körbeért.",
+    "A letöltési csomag átirányítása hurokba került.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
     "A letöltési csomag átirányításainak HTTP(S) vagy magnet URL-t kell használniuk.",
   "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE":
@@ -429,9 +429,9 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE":
     "A letöltési könyvtár nem érhető el.",
   "error.reason.ACQUISITION_DOWNLOAD_NOT_PAUSABLE":
-    "Egy letöltés nem szüneteltethető.",
+    "A letöltés nem szüneteltethető.",
   "error.reason.ACQUISITION_DOWNLOAD_NOT_RESUMABLE":
-    "Egy letöltés nem folytatható.",
+    "A letöltés nem folytatható.",
   "error.reason.ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH":
     "A proxyn át letöltött URL nem egyezik a hozzárendelt indexelő eredetével.",
   "error.reason.ACQUISITION_DOWNLOAD_PROXY_DISABLED":
@@ -450,7 +450,7 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
     "A letöltési csomag átirányításainak HTTP(S) URL-t kell használniuk.",
   "error.reason.ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED":
-    "Ez a letöltés már be lett küldve a HTTP-letöltőnek.",
+    "Ezt a letöltést már beküldték a HTTP-letöltőnek.",
   "error.reason.ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND":
     "A HTTP-letöltés nem található.",
   "error.reason.ACQUISITION_HTTP_QUEUE_NOT_WRITABLE":
@@ -525,7 +525,7 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
     "Az NZB letöltési tartalma nem tűnt XML-nek.",
   "error.reason.ACQUISITION_NZB_ROOT_INVALID":
-    "Az NZB letöltési tartalmának gyökéreleme <nzb> kell legyen.",
+    "Az NZB letöltési tartalmának gyökéreleme csak <nzb> lehet.",
   "error.reason.ACQUISITION_NZB_TEXT_DECODE_FAILED":
     "Az NZB XML-szövegének dekódolása sikertelen.",
   "error.reason.ACQUISITION_NZB_TRAILING_CONTENT":
@@ -535,11 +535,11 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_OUTPUT_FILENAME_INVALID":
     "A kimeneti név nem egyszerű fájlnév.",
   "error.reason.ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED":
-    "Feladatazonosító és csere jelszó szükséges.",
+    "Feladatazonosító és új jelszó szükséges.",
   "error.reason.ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE":
     "A beszerzés szüneteltetve van a kiadás által lefedett tartalomnál. Keresés előtt folytassa.",
   "error.reason.ACQUISITION_PAUSED_WHILE_SEARCH_WAITING":
-    "A beszerzés szüneteltetve lett, amíg ez a keresés várakozott. Keresés előtt folytassa.",
+    "A beszerzést szüneteltették, miközben ez a keresés várakozott. Keresés előtt folytassa.",
   "error.reason.ACQUISITION_PROWLARR_AUTH_FAILED":
     "A Prowlarr elutasította a beállított hitelesítő adatokat.",
   "error.reason.ACQUISITION_PROWLARR_CONFIG_INVALID":
@@ -569,7 +569,7 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_RELEASE_URL_INVALID":
     "A kiadás URL-jének HTTP, HTTPS vagy érvényes magnet formátumúnak kell lennie.",
   "error.reason.ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED":
-    "Csere jelszó szükséges.",
+    "Új jelszó szükséges.",
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID":
     "A feloldott NZB-bájtok érvénytelenek.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
@@ -579,11 +579,11 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
     "Ez a keresett elem nem található. Frissítse az oldalt.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED":
-    "A keresést indító szereplő le van tiltva.",
+    "A keresést végrehajtó le van tiltva.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
-    "A keresést indító szereplő már nem létezik.",
+    "A keresést végrehajtó már nem létezik.",
   "error.reason.ACQUISITION_SEARCH_ACTOR_UNAVAILABLE":
-    "A keresést indító szereplő nem érhető el.",
+    "A keresést végrehajtó nem érhető el.",
   "error.reason.ACQUISITION_SEARCH_FACET_INVALID":
     "Érvénytelen mentett keresési médiatípus.",
   "error.reason.ACQUISITION_SEARCH_FACET_REQUIRED":
@@ -648,7 +648,7 @@ const hu: LocaleDictionary = {
   "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
     "A környezetből betöltött API-kulcsokat a SCRYER_DEV_API_KEYS kezeli.",
   "error.reason.API_KEY_EXPIRED_REVOKED":
-    "Az API-kulcs lejárt vagy vissza lett vonva.",
+    "Az API-kulcs lejárt, vagy visszavonták.",
   "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
     "Az API-kulcs címkéje nem tartalmazhat vezérlőkaraktereket.",
   "error.reason.API_KEY_LABEL_REQUIRED": "Az API-kulcs címkéje kötelező.",
@@ -758,7 +758,7 @@ const hu: LocaleDictionary = {
   "error.reason.CATALOG_LISTED_BOTH_ADD_REMOVE":
     "Egy címke hozzáadásra és eltávolításra is szerepel; válasszon egyet.",
   "error.reason.CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD":
-    "Ez a kiadás magnet-hivatkozás, nincs letölthető fájlja.",
+    "Ez a kiadás magnet link, nincs letölthető fájlja.",
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Ennél a médiafájlnál már fut egy törlés.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
@@ -976,7 +976,7 @@ const hu: LocaleDictionary = {
   "error.reason.DATASTORE_RESTORED_EXPLANATION_INVALID":
     "Nem sikerült kódolni a visszaállított kiadásmagyarázatot.",
   "error.reason.DATASTORE_RESTORED_EXPLANATION_NULL":
-    "Egy meglévő visszaállított kiadásmagyarázat null értékként lett kódolva.",
+    "Egy meglévő visszaállított kiadásmagyarázat null értékként van kódolva.",
   "error.reason.DATASTORE_RESTORED_JSON_INVALID":
     "A visszaállított érték érvénytelen JSON-t tartalmaz.",
   "error.reason.DATASTORE_RESTORED_REQUIRED_VALUE_NULL":
@@ -1080,7 +1080,7 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_IMPORT_INTERRUPTED":
     "A szabályimportálás befejezés előtt megszakadt.",
   "error.reason.RULE_IMPORT_ALREADY_EXISTS":
-    "Már létezik ilyen nevű szabály, ezért ki lett hagyva.",
+    "Már létezik ilyen nevű szabály, ezért a Scryer kihagyta.",
   "error.reason.RULE_IMPORT_ITEM_FAILED":
     "Ezt a szabályt nem sikerült importálni.",
   "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
@@ -1088,19 +1088,19 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "A forrás több csatlakoztatott alkalmazásra hivatkozik, mint amennyit egy importálás beolvas.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Ez az egyéni formátum olyan feltételeket használ, amelyeket a Scryer nem tud átalakítani, ezért nem lett szabály mentve.",
+    "Ez az egyéni formátum olyan feltételeket használ, amelyeket a Scryer nem tud átalakítani, ezért nem mentett szabályt.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
-    "Ezt az egyéni formátumot nem sikerült beolvasni, ezért nem lett szabály mentve.",
+    "Ezt az egyéni formátumot nem sikerült beolvasni, ezért a Scryer nem mentett szabályt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
     "A minőségi profilok eltérően pontozzák ezt a formátumot, és a Scryer némelyiküket nem tudja egyetlen Scryer-minőségi profilhoz rendelni. A szabály pontszáma 0, amíg át nem nézi.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "A Scryer a saját beállításaiból nem tudta előkészíteni az importálást. Nem lett szabály mentve.",
+    "A Scryer a saját beállításaiból nem tudta előkészíteni az importálást. Nem mentett szabályt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
     "A pontszám az azonos nevű Scryer-minőségi profilt követi.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Minden minőségi profil 0 pontot ad erre a formátumra, ezért a szabály pontszáma 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
-    "Ezt a szabálycsoportot nem sikerült átalakítani, ezért kézzel befejezendő kiinduló szabályként lett mentve.",
+    "Ezt a szabálycsoportot nem sikerült átalakítani, ezért a Scryer kézzel befejezendő kiinduló szabályként mentette.",
   "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
     "A Maintainerr több adatot küldött, mint amennyit egy importálás beolvas.",
   "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
@@ -1191,7 +1191,7 @@ const hu: LocaleDictionary = {
   "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
     "Az ilyen keresési azonosítójú API-kulcsot nem a környezet kezeli.",
   "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
-    "A hitelesítési munkamenet érvénytelenítve lett.",
+    "A hitelesítési munkamenetet érvénytelenítették.",
   "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED": "Az Emby-fiók le van tiltva.",
   "error.reason.IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED":
     "Az Emby-rendszergazda nem listázhatja az API-kulcsokat.",
@@ -1335,7 +1335,7 @@ const hu: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
     "A letöltés archívumainak kibontása minden kísérletnél sikertelen volt; az újbóli próbálkozáshoz indítsa újra az importálást.",
   "error.reason.ARCHIVE_EXTRACTION_HELD":
-    "A letöltés archívumainak kibontása korábban le lett tiltva; az újbóli próbálkozáshoz indítsa újra az importálást.",
+    "A letöltés archívumainak kibontása korábban blokkolt állapotba került; az újbóli próbálkozáshoz indítsa újra az importálást.",
   "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
     "Letöltve, de a fájl nem volt jobb a könyvtárban már meglévőnél. Minden indexelőnél tiltva, hogy ne töltődjön le újra.",
   "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
@@ -1391,7 +1391,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
     "A rögzített takarításhoz nem tartozik érvényes útválasztási hozzárendelés.",
   "error.reason.IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS":
-    "A takarítási helymeghatározó újra fel lett használva, vagy az azonossága nem egyértelmű.",
+    "A takarítási helymeghatározót újra felhasználták, vagy az azonossága nem egyértelmű.",
   "error.reason.IMPORT_CLEANUP_STATE_INVALID":
     "A rögzített takarítási állapot érvénytelen.",
   "error.reason.IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT":
@@ -1409,17 +1409,17 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
     "A kliens eltérő letöltésazonosságot adott vissza; frissítsen, és próbálja újra.",
   "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
-    "A befejezett letöltés még nem lett észlelve; szabadítsa fel újra, ha már észlelve lett.",
+    "A Scryer még nem észlelte a befejezett letöltést; ha már észlelte, próbálja újra a felszabadítást.",
   "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
     "A befejezett forrásnak nincs megbízható letöltésazonossága; használjon kézi importálást.",
   "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
     "A másolat a célhelyen maradt, mert a forrás már nem tartalmazza a fájlt.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
-    "Nem sikerült megállapítani, hogy a meglévő célfájl maga a forrásfájl-e. Semmi sem lett eltávolítva. Ha megőrzött útvonal látható, a forrás ott van a saját neve helyett.",
+    "Nem sikerült megállapítani, hogy a meglévő célfájl maga a forrásfájl-e. A Scryer semmit sem távolított el. Ha megőrzött útvonal látható, a forrás ott van a saját neve helyett.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
-    "A meglévő célfájl maga a forrásfájl, így a forrás eltávolítása az egyetlen példányt távolítaná el. Semmi sem lett eltávolítva.",
+    "A meglévő célfájl maga a forrásfájl, így a forrás eltávolítása az egyetlen példányt távolítaná el. A Scryer semmit sem távolított el.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
-    "A célhelyen már van egy fájl, amelyet nem ez az importálás helyezett oda. Semmi sem lett lecserélve.",
+    "A célhelyen már van egy fájl, amelyet nem ez az importálás helyezett oda. A Scryer ott semmit sem cserélt le.",
   "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
     "A lemezimportálás céljainak pontosan egyezniük kell a kifejezett epizód-hozzárendeléseivel.",
   "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
@@ -1451,7 +1451,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID":
     "A letöltőkliens tartalmának takarításához beállított kliensazonosító szükséges.",
   "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID":
-    "A letöltőkliens tartalmának útvonala abszolút kell legyen.",
+    "A letöltőkliens tartalmának útvonala csak abszolút lehet.",
   "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK":
     "A letöltőkliens tartalmának útvonala nem fájl, könyvtár vagy szimbolikus hivatkozás.",
   "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT":
@@ -1507,7 +1507,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
     "A fájltartalom tulajdonlása nincs ellenőrizve; a forrás és a klienses bejegyzés megmarad.",
   "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
-    "Nem sikerült feloldani a letöltésindítást, amelyből ez a letöltés származik; szabadítsa fel újra, ha már feloldható.",
+    "Nem sikerült feloldani a letöltésindítást, amelyből ez a letöltés származik; próbálja újra a felszabadítást, ha már feloldható.",
   "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
     "Az importált videónak nincs fájlnévtöve.",
   "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
@@ -1538,13 +1538,13 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Egy kézi importálási hozzárendelés célja epizód vagy kapcsolt film lehet, de nem mindkettő.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
-    "Egy kézi importálási hozzárendelés célja epizód vagy kapcsolt film kell legyen.",
+    "Egy kézi importálási hozzárendelés célja csak epizód vagy kapcsolt film lehet.",
   "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
     "A kézi importálás útvonala nem érhető el.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
-    "A kézi importálási kérés szereplője már nem létezik.",
+    "A kézi importálási kérés végrehajtója már nem létezik.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
-    "A kézi importálási kérésből hiányzik a szereplő.",
+    "A kézi importálási kérésből hiányzik a végrehajtó.",
   "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE":
     "Egy kézi importálási sorozatfilm-cél nem ehhez a címhez tartozik.",
   "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE":
@@ -1562,11 +1562,11 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
     "A kézi importálás címe nem egyezik azzal a Scryer-beküldéssel, amely ezt a letöltést indította.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
-    "A kézzel választott cím nem az a cím, amelyhez ez a letöltés be lett küldve.",
+    "A kézzel választott cím nem az a cím, amelyhez ezt a letöltést beküldték.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
     "Egy hozzárendelt lemezepizód már nem az importálás címéhez tartozik.",
   "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
-    "A médiafájl megváltozott, mielőtt az importálás metaadatai közzé lettek volna téve.",
+    "A médiafájl megváltozott, mielőtt a Scryer közzétette volna az importálás metaadatait.",
   "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
   "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
     "Ez a fájl nem frissíthető biztonságosan, mert egyetlen beállított médiagyökér sem oldható fel.",
@@ -1616,7 +1616,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
-    "A mentett lemezkijelölés megváltozott, mielőtt az importálás metaadatai közzé lettek volna téve.",
+    "A mentett lemezkijelölés megváltozott, mielőtt a Scryer közzétette volna az importálás metaadatait.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
     "A scene-feliratok összesített mérete túllépte a korlátot; a munkaterület megmaradt.",
   "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
@@ -1812,9 +1812,9 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
     "A percenkénti lekérdezések maximuma az egyes felügyelt indexelőkön állítható be, nem az őket szinkronizáló indexelőn.",
   "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
-    "Elérte ennek az indexelőnek a helyben beállított havi kéréskorlátját.",
+    "Ez az indexelő elérte a helyben beállított havi kéréskorlátját.",
   "error.reason.INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED":
-    "Elérte ennek az indexelőnek a helyben beállított havi letöltésindítási korlátját.",
+    "Ez az indexelő elérte a helyben beállított havi letöltésindítási korlátját.",
   "error.reason.INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE":
     "Az indexelő havi használatát nem sikerült tartósan ellenőrizni; a kérés elutasítva.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
@@ -1828,17 +1828,17 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE":
     "Ehhez a szolgáltatótípushoz nem érhető el indexelőszolgáltató.",
   "error.reason.INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE":
-    "Titkos kulcs jelmondata csak SSH-alagutakhoz adható meg.",
+    "Privát kulcs jelmondata csak SSH-alagutakhoz adható meg.",
   "error.reason.INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY":
     "Gazdagépkulcsot csak SSH-alagút-proxyk rögzítenek.",
   "error.reason.INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY":
-    "Titkos kulcs csak alagutakhoz adható meg.",
+    "Privát kulcs csak alagutakhoz adható meg.",
   "error.reason.INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT":
     "A jelszavas újrapróbáláshoz pontosan meghatározott letöltőkliens szükséges.",
   "error.reason.INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS":
     "A bővítmény érvénytelen konfigurációs mezőket adott vissza.",
   "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
-    "A titkos kulcsnak -----BEGIN kezdetű és -----végződésű PEM-blokknak kell lennie.",
+    "A privát kulcsnak -----BEGIN kezdetű és ----- végződésű PEM-blokknak kell lennie.",
   "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
     "Ez a szolgáltatótípus nem támogatja a felügyelt gyermekek szinkronizálását.",
   "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
@@ -1905,11 +1905,11 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
     "A SOCKS5-proxy alap-URL-jének socks5 vagy socks5h sémát kell használnia.",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
-    "Az SSH titkos kulcsát nem sikerült beolvasni.",
+    "Az SSH privát kulcsát nem sikerült beolvasni.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Az SSH-alagutak nem fogadnak el jelszót; használjon Ed25519 vagy ML-DSA titkos kulcsot.",
+    "Az SSH-alagutak nem fogadnak el jelszót; használjon Ed25519 vagy ML-DSA privát kulcsot.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Az SSH-alagutakhoz Ed25519 vagy ML-DSA titkos kulcs szükséges.",
+    "Az SSH-alagutakhoz Ed25519 vagy ML-DSA privát kulcs szükséges.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Az SSH-alagutakhoz felhasználónév szükséges.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -1935,7 +1935,7 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
     "A WireGuard alap-URL-jének wireguard sémát kell használnia.",
   "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
-    "Partner nyilvános kulcsa, előre megosztott kulcs, alagútcímek, DNS-szerverek, MTU és keepalive csak WireGuard-alagutakhoz adható meg.",
+    "A peer nyilvános kulcsa, az előre megosztott kulcs, az alagútcímek, a DNS-szerverek, az MTU és a keepalive csak WireGuard-alagutakhoz adható meg.",
   "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID":
     "A WireGuard-kulcsok érvénytelenek.",
   "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
@@ -1943,9 +1943,9 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET":
     "A WireGuard-alagutaknak nincs visszaállítható gazdagépkulcsa.",
   "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION":
-    "A WireGuard-alagutakhoz szükséges a partner nyilvános kulcsa a `[Peer]` szakaszból.",
+    "A WireGuard-alagutakhoz szükséges a peer nyilvános kulcsa a `[Peer]` szakaszból.",
   "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY":
-    "A WireGuard-alagutakhoz titkos kulcs szükséges; a WireGuard-kulcsok 32 bájtos base64 értékek, pontosan úgy, ahogy a `wg genkey` kiírja őket (44 karakter, `=` a végén).",
+    "A WireGuard-alagutakhoz privát kulcs szükséges; a WireGuard-kulcsok 32 bájtos base64 értékek, pontosan úgy, ahogy a `wg genkey` kiírja őket (44 karakter, `=` a végén).",
   "error.reason.JOB_RELEASE_GRAB_JOBS_INVALID":
     "A kiadás-letöltésindítási feladatokat a letöltésindítási mutációból kell indítani.",
   "error.reason.JOB_TASK_FAILED": "A kért háttérfeladat sikertelen.",
@@ -2108,7 +2108,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
     "Ehhez a számozáshoz nem sikerült menteni az epizódelrendezést, ezért a számozás és a fájlok változatlanok maradtak.",
   "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
-    "A számozás megváltozott, de az epizódelrendezését nem sikerült menteni, és a korábbi számozást sem sikerült visszaállítani. Egyetlen fájl sem lett áthelyezve.",
+    "A számozás megváltozott, de az epizódelrendezését nem sikerült menteni, és a korábbi számozást sem sikerült visszaállítani. A Scryer egyetlen fájlt sem helyezett át.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Egy vagy több kijelölt epizód nem a célcímhez tartozik.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -2135,11 +2135,11 @@ const hu: LocaleDictionary = {
   "error.reason.LIBRARY_PENDING_IMPORT_ID_REQUIRED":
     "A függő importálás azonosítója kötelező.",
   "error.reason.LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE":
-    "Túl sok függő importálás egyszerre figyelmen kívül hagyásához.",
+    "Egyszerre nem hagyható figyelmen kívül ennyi függő importálás.",
   "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND":
     "A függő importálás nem található.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
-    "A függő importálás útvonala mappa, nem fájl, ezért nem köthető epizódokhoz; az elavult címkapcsolata törölve lett, ezért töltse be újra a függő importálásokat, és csatolja ismét a mappát egy címhez.",
+    "A függő importálás útvonala mappa, nem fájl, ezért nem köthető epizódokhoz; a Scryer törölte az elavult címkapcsolatát, ezért töltse be újra a függő importálásokat, és csatolja ismét a mappát egy címhez.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID":
     "A függő importálás útvonala hiányzik vagy érvénytelen.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE":
@@ -2371,7 +2371,7 @@ const hu: LocaleDictionary = {
     "Nincs igazolt célgyökér.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_UNPROVEN": "Nincs igazolt cél.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT":
-    "A létrehozott cél nem kapcsolódó tartalmat tartalmaz; a tulajdonlás rendezetlen marad.",
+    "A létrehozott célban nem kapcsolódó tartalom van; a tulajdonlás rendezetlen marad.",
   "error.reason.LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN":
     "A helyreállítás nem követ pontszakaszos útvonalakat.",
   "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE":
@@ -2474,11 +2474,11 @@ const hu: LocaleDictionary = {
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
     "Ebben a kijelölésben nincs áthelyezendő elem.",
   "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
-    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. A félretett helyén maradt, és semmi sem lett eltávolítva.",
+    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. A félretett helyén maradt, és a Scryer semmit sem távolított el.",
   "error.setAsideSourceKeptNamed":
-    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. Itt maradt: {{leftBehindPath}}, és semmi sem lett eltávolítva.",
+    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. Itt maradt: {{leftBehindPath}}, és a Scryer semmit sem távolított el.",
   "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
-    "A forrás megváltozott a takarítás előtt; megmaradt.",
+    "A forrás megváltozott a takarítás előtt; a Scryer megőrizte.",
   "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
     "A forrás megváltozott a fájl elhelyezése közben.",
   "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
@@ -2531,7 +2531,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVIE_HAS_NO_EPISODES":
     "A filmcímeknek nincs epizódleltáruk.",
   "error.reason.LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED":
-    "Ez a szabály konkrét személyekre vonatkozó adatokat olvas, ezért a mentéséhez jogosultságkezelési jogosultság kell. Kérjen meg egy rendszergazdát a mentésre, vagy írja át a szabályt ezek nélkül az adatok nélkül.",
+    "Ez a szabály konkrét személyekre vonatkozó adatokat olvas, ezért a mentéséhez jogosultságkezelési jogosultság kell. Kérjen meg egy rendszergazdát a mentésre, vagy írja át a szabályt ezen adatok nélkül.",
   "error.reason.LIFECYCLE_PREVIEW_TITLE_LIMIT_EXCEEDED":
     "Az előnézet legfeljebb 50 címet fogad.",
   "error.reason.LIFECYCLE_PREVIEW_SUBJECT_COUNT_OUT_OF_RANGE":
@@ -2589,9 +2589,9 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
     "A gyorsítótárazott JPEG meghaladja a forrás méretkorlátját.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
-    "Az igénylés meghosszabbításának a jövőbe kell esnie.",
+    "A megtartás meghosszabbításának a jövőbe kell esnie.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
-    "Az igénylés meghosszabbításának egy élő, véges megtartási időszakot kell meghosszabbítania.",
+    "Csak élő, véges megtartás hosszabbítható meg.",
   "error.reason.MEDIA_COLLECTION_NOT_FOUND": "A gyűjtemény nem található.",
   "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
     "Legalább egy gyűjteménymezőt meg kell adni.",
@@ -2666,7 +2666,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
     "A könyvtárgyökér nem távolítható el, amíg címek hivatkoznak rá.",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
-    "Az életciklus-igénylés már nem él.",
+    "Az életciklus-megtartás már nem él.",
   "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND": "A listafiók nem található.",
   "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
     "A listakizárás nem található.",
@@ -2691,7 +2691,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_MOVIE_IDENTITY_UNSUPPORTED":
     "A kiválasztott filmnek nincs támogatott azonossága.",
   "error.reason.MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET":
-    "A natív diagnosztika nincs befordítva ebbe a célplatformba.",
+    "Ehhez a célplatformhoz a natív diagnosztika nincs befordítva.",
   "error.reason.MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID":
     "Érvénytelen numerikus lemezcím-azonosság.",
   "error.reason.MEDIA_PENDING_IMPORT_UNRESOLVED":
@@ -2741,7 +2741,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
     "A jóváhagyott minőségi profil kötelező.",
   "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
-    "Az igénylés meghosszabbításának egy véges megtartási időszakot kell a jövőbe nyújtania.",
+    "A meghosszabbításnak a véges megtartást a jövőbe kell nyújtania.",
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Ez a médiakérés nem az Öné.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
@@ -2752,7 +2752,7 @@ const hu: LocaleDictionary = {
     "A könyvtár médiatípusa nem egyezik a kért média típusával.",
   "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "A könyvtár nem található.",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
-    "Az életciklus-igénylés nem található.",
+    "Az életciklus-megtartás nem található.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
     "Egy listás filmjóváhagyásnak meg kell tartania a kiválasztott filmet.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
@@ -2766,9 +2766,9 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
     "Csak elvetett médiakérés nyitható meg újra.",
   "error.reason.MEDIA_REQUEST_NOT_FOUND": "A kérés nem található.",
-  "error.reason.MEDIA_REQUEST_NOT_PENDING": "A kérés már nem függőben lévő.",
+  "error.reason.MEDIA_REQUEST_NOT_PENDING": "A kérés már nincs függőben.",
   "error.reason.MEDIA_REQUEST_NO_LONGER_PENDING":
-    "A médiakérés már nem függőben lévő.",
+    "A médiakérés már nincs függőben.",
   "error.reason.MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED":
     "Csak elvetett médiakérés nyitható meg újra.",
   "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED":
@@ -2785,7 +2785,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_RESOURCE_NOT_FOUND":
     "A médiakérés nem található.",
   "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
-    "A médiakérés már nem függőben lévő.",
+    "A médiakérés már nincs függőben.",
   "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
     "A cím már létezik a célkönyvtárban.",
   "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
@@ -2990,7 +2990,7 @@ const hu: LocaleDictionary = {
   "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH":
     "Az engedélyezési kód kötése nem egyezik.",
   "error.reason.OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED":
-    "Az engedélyezési kód lejárt, vagy már fel lett használva.",
+    "Az engedélyezési kód lejárt, vagy már felhasználták.",
   "error.reason.OAUTH_AUTHORIZATION_CODE_INVALID":
     "Az engedélyezési kód érvénytelen.",
   "error.reason.OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE":
@@ -3014,7 +3014,7 @@ const hu: LocaleDictionary = {
   "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
     "Az egyéni OAuth-átirányítási URI-knak abszolút HTTPS URL-eknek kell lenniük, hitelesítő adatok nélkül.",
   "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
-    "Az OAuth-engedély vissza lett vonva, vagy nem érhető el.",
+    "Az OAuth-engedélyt visszavonták, vagy nem érhető el.",
   "error.reason.OAUTH_INVALID_SCOPE":
     "A kért engedélyezési hatókör nem támogatott.",
   "error.reason.OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS":
@@ -3035,9 +3035,9 @@ const hu: LocaleDictionary = {
     "A frissítési token kliense nem egyezik.",
   "error.reason.OAUTH_REFRESH_TOKEN_INVALID": "A frissítési token érvénytelen.",
   "error.reason.OAUTH_REFRESH_TOKEN_REUSED":
-    "A frissítési token újra fel lett használva.",
+    "A frissítési tokent újra felhasználták.",
   "error.reason.OAUTH_REFRESH_TOKEN_REVOKED":
-    "A frissítési token vissza lett vonva.",
+    "A frissítési tokent visszavonták.",
   "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
     "A frissítési token munkamenete már nem érvényes.",
   "error.reason.OAUTH_TOKEN_MALFORMED": "Az OAuth-token formátuma hibás.",
@@ -3063,13 +3063,13 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL":
     "Egy bővítménycsomag-átirányítás érvénytelen Location URL-t tartalmazott.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
-    "A bővítménycsomag letöltése túl sokszor lett átirányítva.",
+    "A bővítménycsomag letöltését túl sokszor irányították át.",
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "A bővítménycsomag nem tekinthető megbízhatónak.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
     "Ez a bővítmény le van tiltva a Scryer ezen verzióján, ezért nem tesztelhető.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
-    "A bővítmények brotli-kibontása nincs befordítva ebbe a célplatformba.",
+    "Ehhez a célplatformhoz a bővítmények brotli-kibontása nincs befordítva.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ez egy beépített bővítmény; helyi build feltöltése előtt távolítsa el a letöltött felülírást.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -3081,7 +3081,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
     "A bővítménykatalógus-átirányítás catalog_version értékének nullánál nagyobbnak kell lennie.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
-    "A bővítménykatalógus-átirányításból nem lett használható katalógus.",
+    "A bővítménykatalógus-átirányítás nem vezetett használható katalógushoz.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
     "Érvénytelen bővítménykatalógus-átirányítási JSON.",
   "error.reason.PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE":
@@ -3105,7 +3105,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
     "Egy közösségi katalógusforrásnak pontosan egy bővítményt kell közzétennie.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN":
-    "A közösségi katalógusforrás más bővítményt tett közzé, mint amelyre jóvá lett hagyva.",
+    "A közösségi katalógusforrás más bővítményt tett közzé, mint amelyre a jóváhagyás szólt.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO":
     "A közösségi katalógusforrás aláírói tárolója nem egyezik a jóváhagyott tárolóval.",
   "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO":
@@ -3129,11 +3129,11 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "A bővítmény frissítését telepített összetevők akadályozzák.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
-    "A kibontott tartalom meghaladja a legnagyobb méretét.",
+    "A kibontott tartalom meghaladja a megengedett legnagyobb méretet.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
     "A kibontott méret korlátja meghaladja ennek a platformnak a legnagyobb pufferméretét.",
   "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
-    "A letöltött bővítmény leíróazonosítója nem egyezik a regisztrációs azonosítóval.",
+    "A letöltött bővítmény leíróazonosítója nem egyezik a nyilvántartásban szereplő azonosítóval.",
   "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED":
     "Hiányzik a kivonat algoritmusa.",
   "error.reason.PLUGIN_DIGEST_MISMATCH":
@@ -3146,9 +3146,9 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST":
     "A bővítménycsomag nem tartalmaz blake3-kivonatot.",
   "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS":
-    "A letöltött bővítmény típusa nem egyezik azzal, amit a regiszter vár.",
+    "A letöltött bővítmény típusa nem egyezik azzal, amit a nyilvántartás vár.",
   "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS":
-    "A letöltött bővítmény szolgáltatótípusa nem egyezik azzal, amit a regiszter vár.",
+    "A letöltött bővítmény szolgáltatótípusa nem egyezik azzal, amit a nyilvántartás vár.",
   "error.reason.PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE":
     "A letöltött bővítmény SDK-verziója nem egyezik a kiválasztott kiadáséval.",
   "error.reason.PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE":
@@ -3222,7 +3222,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "A hivatalos NZBgeek-bővítmény nem érhető el a beépített indexelőről való átálláshoz.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
-    "A tartalom meghaladja a legnagyobb méretét.",
+    "A tartalom meghaladja a megengedett legnagyobb méretet.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
     "A tartalom túl nagy a kibontott méretének ellenőrzéséhez.",
   "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
@@ -3232,7 +3232,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
     "A proxy le van tiltva ennél a letöltőkliensnél.",
   "error.reason.PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE":
-    "Egy bővítménykiadás csomagjának mérete nullánál nagyobb kell legyen.",
+    "Egy bővítménykiadás csomagjának mérete csak nullánál nagyobb lehet.",
   "error.reason.PLUGIN_RELEASE_ARTIFACT_INVALID":
     "Egy bővítménykiadás csomagjának tartalmaznia kell a wasm_digests mezőt.",
   "error.reason.PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS":
@@ -3293,7 +3293,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_SETTING_VALUE_INVALID":
     "Érvénytelen bővítménybeállítás-érték.",
   "error.reason.PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET":
-    "A bővítményaláírás ellenőrzése nincs befordítva ebbe a célplatformba.",
+    "Ehhez a célplatformhoz a bővítményaláírás ellenőrzése nincs befordítva.",
   "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
     "A bővítmény aláírói tárolója nem egyezik a forrástárolójával.",
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
@@ -3333,9 +3333,9 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_WASM_ARTIFACT_TOO_LARGE":
     "A bővítmény WASM-csomagja nagyobb a 128 MiB-os korlátnál.",
   "error.reason.PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET":
-    "A bővítmények zstd-tömörítése nincs befordítva ebbe a célplatformba.",
+    "Ehhez a célplatformhoz a bővítmények zstd-tömörítése nincs befordítva.",
   "error.reason.PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
-    "A bővítmények zstd-kibontása nincs befordítva ebbe a célplatformba.",
+    "Ehhez a célplatformhoz a bővítmények zstd-kibontása nincs befordítva.",
   "error.reason.PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED":
     "Ez a kliens nem támogatja a csomagletöltést.",
   "error.reason.PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE":
@@ -3393,7 +3393,7 @@ const hu: LocaleDictionary = {
   "error.reason.REQUEST_RULE_MEDIA_REQUEST_NOT_FOUND":
     "A médiakérés nem található.",
   "error.reason.REQUEST_RULE_PERSON_TARGETING_PERMISSION_REQUIRED":
-    "Ez a szabály konkrét személyekre vonatkozó adatokat olvas, ezért a mentéséhez jogosultságkezelési jogosultság kell. Kérjen meg egy rendszergazdát a mentésre, vagy írja át a szabályt ezek nélkül az adatok nélkül.",
+    "Ez a szabály konkrét személyekre vonatkozó adatokat olvas, ezért a mentéséhez jogosultságkezelési jogosultság kell. Kérjen meg egy rendszergazdát a mentésre, vagy írja át a szabályt ezen adatok nélkül.",
   "error.reason.REQUEST_RULE_TAG_LIMIT_EXCEEDED":
     "Egy kéréshez legfeljebb 16 címke tartozhat.",
   "error.reason.REQUEST_RULE_RULE_EVALUATION_FAILED":
@@ -3442,7 +3442,7 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nem sikerült felépíteni a szabálymotort.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
-    "Az indexelő nyelvei túl nagyok a pontozási előnézethez.",
+    "Az indexelő nyelvlistája túl nagy a pontozási előnézethez.",
   "error.reason.RULE_INPUT_RETIRED":
     "A szabály kivezetett bemeneti mezőt használ.",
   "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
@@ -3481,7 +3481,7 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_PUBLISHED_INVALID":
     "A közzététel idejének RFC 2822 vagy RFC 3339 szerinti időbélyegnek kell lennie.",
   "error.reason.RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW":
-    "A kiadás neve túl nagy a pontozási előnézethez.",
+    "A kiadás neve túl hosszú a pontozási előnézethez.",
   "error.reason.RULE_RULES_PACK_CANNOT_COPIED":
     "Ennek a csomagnak a szabályai nem másolhatók.",
   "error.reason.RULE_SET_FIELD_REQUIRED":
@@ -3537,7 +3537,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "A fióknak nincs beállított jelszava.",
   "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
-    "Ismeretlen szereplőképesség-állítás.",
+    "Ismeretlen végrehajtói képességállítás.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Az admin fiókot a SCRYER_DISABLE_DEFAULT_ADMIN letiltja; az alapértelmezett rendszergazda használata előtt távolítsa el ezt a beállítást, és indítsa újra.",
   "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
@@ -3551,7 +3551,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
     "Az Anonymous név a hitelesítés nélküli műveletek naplózási hozzárendelésének van fenntartva.",
   "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
-    "A hitelesítési munkamenet érvénytelenítve lett.",
+    "A hitelesítési munkamenetet érvénytelenítették.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
     "Ez a biztonsági mentési csomag titkosított, és jelszót igényel.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
@@ -3561,13 +3561,13 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "A biztonsági mentési csomag nem található.",
   "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
-    "Nincs elég szabad lemezterület a biztonsági mentés visszaállításhoz szükséges kicsomagolásához.",
+    "Nincs elég szabad lemezterület ahhoz, hogy a Scryer a visszaállításhoz kicsomagolja ezt a biztonsági mentést.",
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "A biztonsági mentési csomag létrehozása még folyamatban van.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
     "A biztonsági mentés táblái nem egyeznek azzal, amit a Scryer ezen verziója vissza tud állítani.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Ez a biztonsági mentés több bejegyzést tartalmaz, mint egy Scryer-mentés, ezért nem állítható vissza.",
+    "Ez a biztonsági mentés több bejegyzést tartalmaz, mint amennyi egy Scryer-mentésben lehet, ezért nem állítható vissza.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "A biztonsági mentés ellenőrzőösszeg-jegyzéke hiányos.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3583,7 +3583,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID":
     "Érvénytelen biztonságimentés-letöltési tokenfajta.",
   "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
-    "A biztonságimentés-letöltési token alanya nem egyezik a szereplővel.",
+    "A biztonságimentés-letöltési token alanya nem egyezik a végrehajtóval.",
   "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY":
     "A biztonságimentés-letöltési token alanya üres.",
   "error.reason.SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID":
@@ -3668,7 +3668,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND":
     "A felderíthető jelkulcs nem található.",
   "error.reason.SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED":
-    "Az Emby-fiók már kapcsolva van vagy meg lett hívva.",
+    "Az Emby-fiók már kapcsolva van, vagy már meghívták.",
   "error.reason.SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
     "Az Emby-kapcsolatnak nincs ellenőrzött szerverazonossága.",
   "error.reason.SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
@@ -3725,7 +3725,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_FAILED_START_PASSKEY_REGISTRATION":
     "Nem sikerült elindítani a jelkulcs regisztrálását.",
   "error.reason.SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED":
-    "A Jellyfin-fiók már kapcsolva van vagy meg lett hívva.",
+    "A Jellyfin-fiók már kapcsolva van, vagy már meghívták.",
   "error.reason.SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED":
     "A Jellyfin-kapcsolat engedélyezése megváltozott.",
   "error.reason.SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE":
@@ -3745,11 +3745,11 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN":
     "Az utolsó külső bejelentkezés nem bontható le helyi jelszó vagy jelkulcs nélkül.",
   "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED":
-    "A bejelentkezés-ellenőrzési kihívás már fel lett használva.",
+    "A bejelentkezés-ellenőrzési kihívást már felhasználták.",
   "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED":
     "A bejelentkezés-ellenőrzési kihívás lejárt.",
   "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED":
-    "A bejelentkezés-ellenőrzési kihívás érvénytelenítve lett.",
+    "A bejelentkezés-ellenőrzési kihívást érvénytelenítették.",
   "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE":
     "A bejelentkezés-ellenőrzési kihívás nem érhető el.",
   "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
@@ -3768,7 +3768,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
     "Az OAuth-engedély nem alkalmas Jellyfin-kapcsolásra.",
   "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
-    "Az OAuth-tokenek nem hordozhatnak szereplőképességeket.",
+    "Az OAuth-tokenek nem hordozhatnak végrehajtói képességeket.",
   "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
     "Az OAuth-tokenek nem hordozhatnak alkalmazásjogosultságokat.",
   "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID":
@@ -3786,7 +3786,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_PASSKEY_CHALLENGE_EXPIRED":
     "A jelkulcs-kihívás lejárt.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND":
-    "A jelkulcs-kihívás nincs szereplőhöz kötve.",
+    "A jelkulcs-kihívás nincs végrehajtóhoz kötve.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY":
     "A jelkulcs-kihívás nem hitelesítési folyamat.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_FOUND":
@@ -3794,7 +3794,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY":
     "A jelkulcs-kihívás nem regisztrációs folyamat.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED":
-    "A jelkulcs-kihívás munkamenete érvénytelenítve lett.",
+    "A jelkulcs-kihívás munkamenetét érvénytelenítették.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY":
     "A jelkulcs-kihívás hitelesítési folyamatot tárolt.",
   "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY":
@@ -3822,7 +3822,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
     "Érvénytelen jelkulcs-regisztrációs választartalom.",
   "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
-    "Érvénytelen jelszómódosítási regisztrációstoken-állítások.",
+    "Érvénytelen állítások a jelszómódosítási regisztrációs tokenben.",
   "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
     "Nem támogatott jelszóhash-verzió.",
   "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
@@ -3833,7 +3833,7 @@ const hu: LocaleDictionary = {
     "Ennél a fióknál a jelszavas újrahitelesítés nem érhető el.",
   "error.reason.SECURITY_PASSWORD_REQUIRED": "A jelszó kötelező.",
   "error.reason.SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED":
-    "A Plex-fiók már kapcsolva van vagy meg lett hívva.",
+    "A Plex-fiók már kapcsolva van, vagy már meghívták.",
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "A Plex-meghívókhoz ki kell választani egy Plex-felhasználót a választóból.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
@@ -3867,7 +3867,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST":
     "A kiadásjelölt tokenjének hatóköre nem egyezik a kéréssel.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
-    "A kiadásjelölt tokenjének alanya nem egyezik a szereplővel.",
+    "A kiadásjelölt tokenjének alanya nem egyezik a végrehajtóval.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST":
     "A kiadásjelölt tokenjének címe nem egyezik a kéréssel.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
@@ -3879,7 +3879,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
     "A recovery-admin felhasználónév a példány helyreállításának van fenntartva.",
   "error.reason.SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
-    "A korlátozott hitelesítési tokenek nem hordozhatnak szereplőképességeket.",
+    "A korlátozott hitelesítési tokenek nem hordozhatnak végrehajtói képességeket.",
   "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME":
     "A SCRYER_ADMIN_USERNAME ütközik egy meglévő felhasználónévvel; használja annak pontos tárolt írásmódját.",
   "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR":
@@ -3934,11 +3934,11 @@ const hu: LocaleDictionary = {
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE":
     "A címazonosítóknak pozitívnak kell lenniük.",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
-    "A beszerzés lekérdezési időköze legalább 1 másodperc kell legyen.",
+    "A beszerzés lekérdezési időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "A beszerzési küszöbértékek nem lehetnek negatívak.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
-    "A beszerzési bejárás időköze legalább 1 másodperc kell legyen.",
+    "A beszerzési bejárás időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
     "Az animespecifikus beállításokhoz animekönyvtár szükséges.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
@@ -3980,7 +3980,7 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
     "Az űrlapos bejelentkezés engedélyezése előtt állítson be egy engedélyezett, teljes jogú rendszergazdai bejelentkezést.",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
-    "A konvergencia ciklusonkénti hatókörplafonja legalább 1 kell legyen.",
+    "A konvergencia ciklusonkénti hatókörplafonjának legalább 1-nek kell lennie.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Ennek a médiatípusnak nincs alapértelmezett könyvtára.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
@@ -4006,9 +4006,9 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
     "Az űrlapos bejelentkezés nem kapcsolható ki, amíg a SCRYER_DISABLE_DEFAULT_ADMIN értéke true, mert a bejelentkezés nélküli működés az alapértelmezett admin fiókot használja; előbb távolítsa el ezt a beállítást, és indítsa újra.",
   "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
-    "Az előzmények megőrzése legalább 1 nap kell legyen.",
+    "Az előzmények megőrzési idejének legalább 1 napnak kell lennie.",
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
-    "A képgyorsítótár legnagyobb mérete legalább 1 MiB kell legyen.",
+    "A képgyorsítótár legnagyobb méretének legalább 1 MiB-nak kell lennie.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
     "Minden indexelő-útválasztási bejegyzésnek meg kell neveznie egy indexelőt.",
   "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
@@ -4037,11 +4037,11 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
     "A színnek #RRGGBB formátumú hexadecimális színnek kell lennie.",
   "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
-    "A jelszó minimális hossza legalább 8 kell legyen.",
+    "A jelszó minimális hosszának legalább 8-nak kell lennie.",
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "A jogosultsági csoport érvénytelen: a numerikus csoportazonosítója kívül esik a tartományon.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
-    "Válasszon personát, ha ez a beállítás nem a globálisból öröklődik.",
+    "Válasszon perszónát, ha ez a beállítás nem a globálisból öröklődik.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
     "A .plexmatch írása importáláskor csak sorozatoknál és animéknél érhető el.",
   "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
@@ -4083,7 +4083,7 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
     "A feliratok minimális pontszám-százalékai 0 és 100 között lehetnek.",
   "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
-    "A feliratkeresés időköze legalább 1 óra kell legyen.",
+    "A feliratkeresés időközének legalább 1 órának kell lennie.",
   "error.reason.SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE":
     "A feliratszinkronizálás legnagyobb eltolása nem lehet negatív.",
   "error.reason.SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE":
@@ -4466,7 +4466,7 @@ const hu: LocaleDictionary = {
   "error.reason.INTERFACE_QUALITY_PROFILE_NAME_REQUIRED":
     "Adja meg a minőségi profil nevét.",
   "error.reason.INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID":
-    "Csomaghoz a hiányzó epizódok minimális száma legalább 1 legyen.",
+    "Csomaghoz a hiányzó epizódok minimális számaként legalább 1-et adjon meg.",
   "error.reason.INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID":
     "Többévados csomagokhoz 0 és 100 közötti százalékot adjon meg.",
   "error.reason.INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED":
@@ -4548,7 +4548,7 @@ const hu: LocaleDictionary = {
   "error.authenticationRequired": "A folytatáshoz jelentkezzen be.",
   "error.internal": "Belső szerverhiba",
   "error.internalReference": "Belső szerverhiba. Hivatkozási azonosító: {{id}}",
-  "error.disconnected": "Kapcsolat bontva",
+  "error.disconnected": "Kapcsolat megszakadt",
   "httpRelease.refusal.detailsUnavailable":
     "Ennek a kiadásnak a részletei már nem érhetők el. A letöltés indításához keressen újra.",
   "httpRelease.refusal.live":
@@ -4574,7 +4574,7 @@ const hu: LocaleDictionary = {
   "httpRelease.refusal.publicationFailed":
     "A letöltést nem sikerült biztonságosan véglegesíteni ezen a fájlrendszeren. A részleges fájl megmaradt.",
   "httpRelease.refusal.recoveryUnverified":
-    "A meglévő kimenetet nem sikerült ehhez a letöltéshez ellenőrizni. Megmaradt további vizsgálatra.",
+    "A meglévő kimenetet nem sikerült ehhez a letöltéshez ellenőrizni. A Scryer megőrizte vizsgálatra.",
   "palette.title": "Színpaletta",
   "palette.description": "Válasszon megjelenést a fiókjához, minden eszközre.",
   "palette.scryerDefault": "Scryer alapértelmezett",
@@ -4607,7 +4607,7 @@ const hu: LocaleDictionary = {
   "queue.attention.downloadPasswordRetry":
     "Egy letöltés jelszavas újrapróbálása egyeztetésre vár. Távolítsa el ezt a letöltést, ha a kliensben már nincs meg a feladat.",
   "titleDelete.refusal.recycle":
-    "A cím törölve lett, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
+    "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":
     "A katalógus takarítása sikertelen. Újrapróbálás előtt kérjen friss előnézetet.",
   "settings.downloadClientHttpDownloadDir": "Letöltési mappa",
@@ -4652,7 +4652,7 @@ const hu: LocaleDictionary = {
   "error.reason.TORBOX_MONTHLY_LIMIT":
     "A TorBox-fiók elérte a havi letöltési korlátját.",
   "error.reason.TORBOX_HOURLY_LIMIT":
-    "Elérte az új TorBox-letöltések óránkénti korlátját.",
+    "Az új TorBox-letöltések óránkénti korlátja betelt.",
   "error.reason.TORBOX_DOWNLOAD_TOO_LARGE":
     "Ez a letöltés nagyobb, mint amit a TorBox-előfizetés megenged.",
   "error.reason.TORBOX_NOT_CACHED":
@@ -4682,7 +4682,7 @@ const hu: LocaleDictionary = {
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Ennek a TorBox-letöltésnek a fájlnevei nem menthetők ezen a rendszeren.",
   "error.reason.TORBOX_SOURCE_MISSING":
-    "Ennek a kiadásnak nincs a TorBoxnak elküldhető magnet-hivatkozása, torrentfájlja vagy NZB-je.",
+    "Ennek a kiadásnak nincs a TorBoxnak elküldhető magnet linkje, torrentfájlja vagy NZB-je.",
   "error.reason.TORBOX_ACTION_UNSUPPORTED":
     "A TorBox nem támogatja ezt a műveletet ennél a letöltésnél.",
   "error.reason.TORBOX_JOB_NOT_FOUND":
@@ -4722,7 +4722,7 @@ const hu: LocaleDictionary = {
   "settings.publicUrlSaved": "Nyilvános URL mentve.",
   "settings.publicUrlLoadError": "Nem sikerült betölteni a nyilvános URL-t.",
   "settings.publicUrlSaveError": "Nem sikerült menteni a nyilvános URL-t.",
-  "settings.publicUrlEffectiveValues": "Érvényes értékek",
+  "settings.publicUrlEffectiveValues": "Tényleges értékek",
   "settings.publicUrlColumnSetting": "Beállítás",
   "settings.publicUrlColumnValue": "Érték",
   "settings.publicUrlColumnSource": "Forrás",
@@ -4790,7 +4790,7 @@ const hu: LocaleDictionary = {
   "settings.pluginSettingsLoading": "Bővítménybeállítások betöltése…",
   "settings.additionalArchivePasswords": "További jelszavak",
   "settings.additionalArchivePasswordsHelp":
-    "Soronként egy jelszó. Csak akkor próbálja ki őket, ha egy archívum jelszót kér.",
+    "Soronként egy jelszó. A Scryer csak akkor próbálja ki őket, ha egy archívum jelszót kér.",
   "settings.pluginSecretSaved":
     "Van mentett érték. Adjon meg újat, vagy törölje.",
   "settings.showEnteredPasswords": "Beírt jelszavak megjelenítése",
@@ -4843,7 +4843,7 @@ const hu: LocaleDictionary = {
     "Nagy méretű címek áthelyezése egy megnevezett minőségi profilra.",
   "settings.trustedProxiesTitle": "Megbízható proxyk a sebességkorlátozáshoz",
   "settings.trustedProxiesHelp":
-    "Az X-Forwarded-For fejlécet csak ezektől a proxycímektől fogadja el a kliensek azonosításakor a sebességkorlátozáshoz. Ez nem módosítja a bejelentkezési szabályokat, a helyi hozzáférést vagy a sebességkorlát-kivételeket. A módosítások azonnal érvénybe lépnek.",
+    "A Scryer az X-Forwarded-For fejlécet csak ezektől a proxycímektől fogadja el a kliensek azonosításakor a sebességkorlátozáshoz. Ez nem módosítja a bejelentkezési szabályokat, a helyi hozzáférést vagy a sebességkorlát-kivételeket. A módosítások azonnal érvénybe lépnek.",
   "settings.trustedProxiesAddresses":
     "IPv4-, IPv6- vagy CIDR-címek (soronként egy vagy vesszővel elválasztva)",
   "settings.trustedProxiesEmptyHelp":
@@ -4858,7 +4858,7 @@ const hu: LocaleDictionary = {
   "settings.trustedProxiesSaveError":
     "Nem sikerült menteni a megbízható proxyk beállításait.",
   "mediaInfo.discIntactImport":
-    "A lemezkép egyetlen fájlként lesz importálva. Epizódokhoz minden szerkesztett címet kifejezetten rendeljen hozzá.",
+    "A Scryer a lemezképet egyetlen fájlként importálja. Epizódokhoz minden szerkesztett címet kifejezetten rendeljen hozzá.",
   "mediaInfo.discReviewRequired": "A lemezelemzést át kell nézni",
   "mediaInfo.discImportMovie": "Film importálása",
   "mediaInfo.discSkip": "Kihagyás (hozzárendeletlen)",
@@ -4934,8 +4934,8 @@ const hu: LocaleDictionary = {
   "label.filters": "Szűrők",
   "label.enabled": "Engedélyezve",
   "label.disabled": "Letiltva",
-  "label.createEnabled": "Létrehozás engedélyezve",
-  "label.createDisabled": "Létrehozás letiltva",
+  "label.createEnabled": "Létrehozás engedélyezett állapotban",
+  "label.createDisabled": "Létrehozás letiltott állapotban",
   "unit.seconds": "másodperc",
   "label.enable": "Engedélyezés",
   "label.disable": "Letiltás",
@@ -5026,7 +5026,7 @@ const hu: LocaleDictionary = {
   "dashboard.newImportBadge": "Új importálás",
   "dashboard.emptyRequests": "Nincs várakozó kérés.",
   "dashboard.emptyImports": "Egyetlen importálás sem igényel figyelmet.",
-  "dashboard.emptyImported": "Még semmi sincs importálva.",
+  "dashboard.emptyImported": "Még nincs importált elem.",
   "dashboard.emptyIndexers": "Nincs beállított indexelő.",
   "dashboard.emptyClients": "Nincs beállított letöltőkliens.",
   "dashboard.emptyStorage": "Nincs beállított gyökérmappa.",
@@ -5058,7 +5058,7 @@ const hu: LocaleDictionary = {
   "dashboard.storageLibrarySize": "{{size}} ebben a könyvtárban",
   "dashboard.storageRootSize": "{{size}} itt",
   "dashboard.storageRingHint":
-    "Ez a mappa a lemez {{folder}}%-át foglalja el. A lemez {{disk}}%-ban tele van.",
+    "Ez a mappa a lemez {{folder}}%-át foglalja el. A lemez {{disk}}%-a foglalt.",
   "dashboard.tagLow": "KEVÉS",
   "dashboard.tagCrit": "KRITIKUS",
   "dashboard.queueCount": "{{count}} aktív",
@@ -5105,7 +5105,7 @@ const hu: LocaleDictionary = {
   "dashboard.lifecycleUpcomingName": "Panel neve",
   "dashboard.lifecycleUpcomingAllActions": "Minden művelet",
   "dashboard.layout.edit": "Irányítópult szerkesztése",
-  "dashboard.layout.editing": "Irányítópult szerkesztése",
+  "dashboard.layout.editing": "Irányítópult szerkesztése folyamatban",
   "dashboard.layout.editHint":
     "Húzza a paneleket az áthelyezéshez, és húzzon egy szélt vagy sarkot az átméretezéshez.",
   "dashboard.layout.editHintStacked": "Húzza a paneleket az átrendezéshez.",
@@ -5154,7 +5154,7 @@ const hu: LocaleDictionary = {
   "discovery.featured": "Kiemelt",
   "discovery.add": "Hozzáadás",
   "discovery.request": "Kérés",
-  "discovery.requested": "Kérve",
+  "discovery.requested": "Kérés elküldve",
   "discovery.openFilters": "Szűrők megnyitása",
   "discovery.closeFilters": "Szűrők bezárása",
   "discovery.filters": "Szűrők",
@@ -5184,7 +5184,7 @@ const hu: LocaleDictionary = {
   "discovery.section.thisSeasonInAnime": "Az idei szezon animéi",
   "discovery.section.comingSoonMovies": "Hamarosan: filmek",
   "discovery.section.comingSoonSeries": "Hamarosan: sorozatok",
-  "discovery.section.topRatedForYou": "Legjobbra értékeltek Önnek",
+  "discovery.section.topRatedForYou": "Az Ön számára legjobbra értékeltek",
   "discovery.section.topRated": "Legjobbra értékeltek",
   "discovery.section.recommended": "Ajánlott",
   "discovery.notInterested": "Nem érdekel",
@@ -5203,14 +5203,14 @@ const hu: LocaleDictionary = {
   "settings.securitySessionDurationInvalid":
     "A munkamenet időtartama 1 és 365 nap közötti egész szám lehet.",
   "settings.securityPasswordMinLengthInvalid":
-    "A minimális jelszóhossz legalább {{min}} kell legyen.",
+    "A minimális jelszóhossz nem lehet kevesebb, mint {{min}}.",
   "settings.openMediaServers": "Médiaszerverek megnyitása",
   "settings.securitySkipLocalIps": "Kihagyás helyi IP-címeknél",
   "settings.securitySkipLocalIpsHelp":
     "Ha engedélyezve van, a 10.0.0.0/8, 172.16.0.0/12 vagy 192.168.0.0/16 tartományból érkező hívók bejelentkezés nélkül elérhetik a Scryert.",
   "settings.securityMcpEnabled": "MCP-szerver engedélyezése",
   "settings.securityMcpEnabledHelp":
-    "Lehetővé teszi, hogy kódolóügynökök API-kulccsal használják a Scryer képességeit MCP-n keresztül a /mcp címen. Kikapcsolva minden MCP-kérés elutasításra kerül; az API-kulcsok a GraphQL API-val továbbra is működnek.",
+    "Lehetővé teszi, hogy kódolóügynökök API-kulccsal használják a Scryer képességeit MCP-n keresztül a /mcp címen. Kikapcsolva a Scryer minden MCP-kérést elutasít; az API-kulcsok a GraphQL API-val továbbra is működnek.",
   "settings.securityMcpEnvOverride":
     "A SCRYER_MCP_ENABLED be van állítva, és ez dönti el, hogy az MCP-szerver válaszol-e. A mentett választás a változó eltávolítása után érvényes.",
   "settings.securityLocalTrust": "Helyi hálózat megbízhatósága",
@@ -5240,7 +5240,7 @@ const hu: LocaleDictionary = {
   "settings.securityTotpJellyfinLoginHelp":
     "Ha engedélyezve van, a Jellyfin-jelszó továbbításával történő bejelentkezéshez a felhasználó regisztrált Scryer-jelkulcsa vagy hitelesítő tényezője szükséges.",
   "settings.securitySavedPreference": "Mentett beállítás",
-  "settings.securityEffectiveMode": "Érvényes futási mód",
+  "settings.securityEffectiveMode": "Tényleges futási mód",
   "settings.securityOverrideTitle": "Telepítési felülírás aktív",
   "settings.securityOverrideDescription":
     "A környezeti konfiguráció jelenleg felülírja a mentett beállítást. Más futási módhoz módosítsa a telepítési konfigurációt, és indítsa újra a Scryert.",
@@ -5336,8 +5336,8 @@ const hu: LocaleDictionary = {
   "indexerClients.key": "Kulcs",
   "indexerClients.protocol.newznab": "Newznab",
   "indexerClients.protocol.torznab": "Torznab",
-  "indexerClients.rotateConfirmTitle": "Lecseréli {{name}} kulcsát?",
-  "indexerClients.revokeConfirmTitle": "Visszavonja {{name}} kulcsát?",
+  "indexerClients.rotateConfirmTitle": "Lecseréli a kulcsot ehhez: {{name}}?",
+  "indexerClients.revokeConfirmTitle": "Visszavonja a kulcsot ehhez: {{name}}?",
   "indexerClients.mfaTitle": "Ellenőrzés az indexelőkliensek módosításához",
   "indexerClients.mfaDescription":
     "Az indexelőkliensek módosításának folytatásához adjon meg hitelesítő- vagy helyreállítási kódot.",
@@ -5392,7 +5392,7 @@ const hu: LocaleDictionary = {
   "indexerClients.error.changed":
     "Ez a kliens megváltozott. Mentés előtt frissítse a kliensek listáját, és nyissa meg újra.",
   "indexerClients.error.name":
-    "Adjon meg 1–120 bájt hosszú klienstnevet vezérlőkarakterek nélkül.",
+    "Adjon meg 1–120 bájt hosszú kliensnevet vezérlőkarakterek nélkül.",
   "indexerClients.error.grant":
     "Meglévő egyedi indexelőket válasszon, mindegyiket egyszer, érvényes kategóriakorlátozásokkal.",
   "indexerClients.error.revision":
@@ -5440,7 +5440,7 @@ const hu: LocaleDictionary = {
   "settings.proxyValidation": "A név és az alap-URL kötelező.",
   "settings.proxyEndpoint": "Végpont",
   "settings.proxyEndpointHelp":
-    "ssh://gazdagép:port. Ha a portot elhagyja, a 22-es port lesz használva.",
+    "ssh://gazdagép:port. Ha a portot elhagyja, a Scryer a 22-es portot használja.",
   "settings.proxyAssignment": "Proxy",
   "settings.proxyDirect": "Közvetlen (proxy nélkül)",
   "settings.proxyMissing": "Hiányzó proxy",
@@ -5482,10 +5482,10 @@ const hu: LocaleDictionary = {
   "status.proxyHostKeyReset":
     "Gazdagépkulcs visszaállítva: {{name}}. A következő kapcsolat újra rögzíti a szervert.",
   "settings.proxyEndpointHelpWireguard":
-    "wireguard://gazdagép:port. Ha a portot elhagyja, az 51820-as port lesz használva.",
+    "wireguard://gazdagép:port. Ha a portot elhagyja, a Scryer az 51820-as portot használja.",
   "settings.proxyPrivateKeyHelpWireguard":
     "A WireGuard-kulcsok 32 bájtnyi base64 adatok, pontosan úgy, ahogy a `wg genkey` kiírja őket (44 karakter, `=` a végén)",
-  "settings.proxyPeerPublicKey": "Partner nyilvános kulcsa",
+  "settings.proxyPeerPublicKey": "A peer nyilvános kulcsa",
   "settings.proxyPeerPublicKeyHelp":
     "A `PublicKey` sor a szerver `[Peer]` szakaszából. A nyilvános kulcs nyilvános, ezért teljes egészében megjelenik.",
   "settings.proxyPresharedKey": "Előre megosztott kulcs",
@@ -5523,13 +5523,13 @@ const hu: LocaleDictionary = {
   "status.proxyImportConfigUnreadable":
     "Ez nem tűnik WireGuard-konfigurációnak.",
   "status.proxyImportConfigFirstPeer":
-    "Partnerek száma: {{count}}; csak az első lett importálva.",
+    "Peerek száma: {{count}}; a Scryer csak az elsőt importálta.",
   "status.proxyImportConfigIgnored":
     "Figyelmen kívül hagyva: {{keys}}, mert az alagútproxy nem használja.",
   "settings.proxyValidationWireguardPrivateKey":
     "A WireGuardhoz privát kulcs szükséges.",
   "settings.proxyValidationWireguardPeerPublicKey":
-    "A WireGuardhoz a partner nyilvános kulcsa szükséges.",
+    "A WireGuardhoz a peer nyilvános kulcsa szükséges.",
   "settings.proxyValidationWireguardAddresses":
     "A WireGuardhoz legalább egy interfészcím szükséges, például 10.6.0.2/32.",
   "settings.proxyValidationWireguardKeyShape":
@@ -5615,7 +5615,7 @@ const hu: LocaleDictionary = {
   "settings.librarySaveFailed": "Nem sikerült menteni a könyvtárat.",
   "settings.libraryDeleteFailed": "Nem sikerült törölni a könyvtárat.",
   "settings.libraryDeleteQueued":
-    "A könyvtár törlése folyamatban. A listában marad, amíg a címei el nem távolítódnak.",
+    "A könyvtár törlése folyamatban. A listában marad, amíg a Scryer el nem távolítja a címeit.",
   "settings.libraryDeleteProgressClearing":
     "Címrekordok törlése: {{processed}} / {{total}}",
   "settings.libraryDeleteProgressDeleting":
@@ -5623,17 +5623,17 @@ const hu: LocaleDictionary = {
   "settings.librarySettingsLoadFailed":
     "Nem sikerült betölteni a könyvtár beállításait.",
   "settings.libraryRequiredAudioLabel": "Kötelező hangsáv",
-  "settings.libraryEffectiveAudio": "Érvényes: {{value}}",
-  "settings.libraryEffectiveValue": "Érvényes: {{value}}",
+  "settings.libraryEffectiveAudio": "Tényleges: {{value}}",
+  "settings.libraryEffectiveValue": "Tényleges: {{value}}",
   "settings.searchLanguages": "Kiadáskeresési nyelvek",
   "settings.searchLanguagesHelp":
     "További keresendő kiadásnevek, sorrendben. Az automatikus keresések tartalékként használják őket; az interaktív keresések mindet kipróbálják.",
   "settings.searchAliases": "Egyéni kiadásnevek",
   "settings.searchAliasesHelp": "A neveket pontosvesszővel válassza el",
   "settings.libraryMetadataLanguageLabel": "Metaadatok nyelve",
-  "settings.libraryEffectiveMetadataLanguage": "Érvényes: {{value}}",
+  "settings.libraryEffectiveMetadataLanguage": "Tényleges: {{value}}",
   "settings.librarySeasonFoldersLabel": "Évadmappák",
-  "settings.libraryEffectiveSeasonFolders": "Érvényes: {{value}}",
+  "settings.libraryEffectiveSeasonFolders": "Tényleges: {{value}}",
   "settings.libraryInheritGlobal": "Globális alapértelmezés öröklése",
   "settings.useSeasonFoldersLabel": "Évadmappák használata",
   "settings.useSeasonFoldersHelp":
@@ -5641,12 +5641,12 @@ const hu: LocaleDictionary = {
   "settings.libraryQualityProfileLabel": "Minőségi profil",
   "settings.libraryRequestQualityProfilesLabel": "Kérési profilok",
   "settings.libraryRequestQualityProfilesHelp":
-    "Hagyja üresen, ha a kérések a könyvtár minőségi profilját használják.",
+    "Hagyja üresen, ha azt szeretné, hogy a kérések a könyvtár minőségi profilját használják.",
   "settings.libraryInheritFacet": "Katalógus-alapértelmezés öröklése",
   "settings.libraryCustomRouting": "Egyéni könyvtár-irányítás",
-  "settings.libraryEffectiveProfile": "Érvényes: {{value}}",
+  "settings.libraryEffectiveProfile": "Tényleges: {{value}}",
   "settings.libraryScoringPersonaLabel": "Pontozási perszóna",
-  "settings.libraryEffectivePersona": "Érvényes: {{value}}",
+  "settings.libraryEffectivePersona": "Tényleges: {{value}}",
   "settings.rootFoldersLabel": "Gyökérmappák",
   "settings.rootFoldersEmpty":
     "Nincs beállított gyökérmappa. Adjon meg legalább egy útvonalat.",
@@ -5661,7 +5661,7 @@ const hu: LocaleDictionary = {
   "settings.rootFolderInvalidTooltip":
     "A Scryer nem tudta böngészni ezt a gyökérmappát a gazdagépről.",
   "settings.rootFolderValidationUnavailable":
-    "A gyökérmappák ellenőrzése átmenetileg nem érhető el. A mentett útvonalak nincsenek érvénytelennek jelölve.",
+    "A gyökérmappák ellenőrzése átmenetileg nem érhető el. A Scryer nem jelölte érvénytelennek a mentett útvonalakat.",
   "settings.unsavedLibraryChangesTitle": "Nem mentett könyvtármódosítások",
   "settings.unsavedLibraryChangesConfirm":
     "Elveti a nem mentett könyvtármódosításokat, és elhagyja ezt az oldalt?",
@@ -5690,7 +5690,7 @@ const hu: LocaleDictionary = {
     "A(z) {{facet}} könyvtár átvizsgálása már fut.",
   "settings.libraryScanProgressCount": "{{current}} / {{total}}",
   "settings.libraryScanScanningSubtitle":
-    "{{count}} cím található · média elemzése…",
+    "Talált címek: {{count}} · média elemzése…",
   "settings.libraryScanDoneSubtitle": "Átvizsgálás kész · {{count}} cím",
   "settings.libraryScanIssuesSubtitle":
     "Befejezve, problémákkal · {{count}} cím",
@@ -5702,7 +5702,7 @@ const hu: LocaleDictionary = {
   "settings.libraryScanBadgeCanceled": "Megszakítva",
   "settings.libraryScanViewTitles": "{{count}} cím megtekintése",
   "settings.libraryScanReviewUnmatched":
-    "{{count}} egyeztetés nélküli átnézése",
+    "{{count}} egyeztetés nélküli elem átnézése",
   "jobs.title": "Feladatok",
   "jobs.schedule": "Ütemezés",
   "jobs.never": "Soha",
@@ -5713,7 +5713,7 @@ const hu: LocaleDictionary = {
   "jobs.noRunsYet": "Még nincs rögzített futás.",
   "jobs.healthCheckIssues": "Állapotellenőrzési problémák",
   "jobs.fullHashBackfillFailures":
-    "Fájlok, amelyek hash-ét nem sikerült kiszámítani",
+    "Fájlok, amelyeknek nem sikerült kiszámítani a hash-ét",
   "jobs.fullHashBackfillFailuresMore":
     "…és további {{count}}, amely nincs felsorolva",
   "jobs.nextRunPrefix": "Következő futás: {{value}}",
@@ -5819,7 +5819,7 @@ const hu: LocaleDictionary = {
   "settings.qualitySettingsSaved": "Minőségi beállítások mentve.",
   "settings.audioLanguagePreferences": "Hangsávnyelv-preferenciák",
   "settings.audioLanguagePreferencesInfo":
-    "A kiadások rangsorolása hangsávnyelv szerint, elutasítás nélkül. A kötelező nyelvekkel ellentétben az ezeket a nyelveket nem tartalmazó kiadás is letöltődik, ha nincs jobb, és lecserélődik, amint jobb jelenik meg.",
+    "A kiadások rangsorolása hangsávnyelv szerint, elutasítás nélkül. A kötelező nyelvekkel ellentétben a Scryer az ezeket a nyelveket nem tartalmazó kiadást is letölti, ha nincs jobb, és lecseréli, amint jobb jelenik meg.",
   "settings.libraryAudioLanguagePreferencesHelp":
     "Felülírások ehhez a könyvtárhoz. Üres lista vagy öröklés esetén a katalógus alapértelmezése érvényes.",
   "settings.audioPreferredLanguages": "Előnyben részesített nyelvek",
@@ -5833,7 +5833,7 @@ const hu: LocaleDictionary = {
   "settings.audioOptionalKeepSearching":
     "Keresés folytatása a nem kötelező nyelvekért",
   "settings.audioOptionalKeepSearchingHint":
-    "Bekapcsolva a nem kötelező nyelvekből hiányos fájl minőségjavítási cél marad. Kikapcsolva az ilyen kiadások megtalálásuk esetén továbbra is lecserélik, de nem történik keresés utánuk.",
+    "Bekapcsolva a nem kötelező nyelvekből hiányos fájl minőségjavítási cél marad. Kikapcsolva az ilyen kiadások megtalálásuk esetén továbbra is lecserélik, de a Scryer nem keres utánuk.",
   "settings.downloadClientRoutingSaved": "Letöltőkliens-irányítás mentve.",
   "settings.downloadClientRoutingSavedFor":
     "Letöltőkliens-irányítás mentve: „{{name}}”.",
@@ -5841,7 +5841,7 @@ const hu: LocaleDictionary = {
   "settings.acquisition": "Beszerzés",
   "settings.acquisitionSaved": "Beszerzési beállítások mentve.",
   "settings.acquisitionIntro":
-    "Az RSS az állandósult beszerzési útvonal: minden keresett elemet indexelőnként egyszer aktívan keres, utána RSS-en figyeli. Az aktív pótlás ütemezett és véges.",
+    "Az RSS az állandósult beszerzési útvonal: a Scryer minden keresett elemet indexelőnként egyszer aktívan keres, utána RSS-en figyeli. Az aktív pótlás ütemezett és véges.",
   "settings.acquisitionEnabled": "Automatikus beszerzés engedélyezése",
   "settings.acquisitionEnabledHelp":
     "Futtatja a háttérben zajló beszerzési ciklust: a konvergenciakereséseket és az RSS-egyeztetést.",
@@ -5852,19 +5852,19 @@ const hu: LocaleDictionary = {
   "qualityProfile.minMissingEpisodesForPack":
     "Hiányzó epizódok minimális száma csomaghoz",
   "qualityProfile.minMissingEpisodesForPackInfo":
-    "Évadcsomagot csak akkor keres, ha az évadból legalább ennyi epizód hiányzik. Alapértelmezés: 2. 1 esetén egy hiányzó epizód automatikus keresése csomagot is letölthet, amely már meglévő epizódokat is tartalmazhat.",
+    "A Scryer évadcsomagot csak akkor keres, ha az évadból legalább ennyi epizód hiányzik. Alapértelmezés: 2. 1 esetén egy hiányzó epizód automatikus keresése csomagot is letölthet, amely már meglévő epizódokat is tartalmazhat.",
   "qualityProfile.minMissingPercentForSeriesPack":
     "Hiányzó epizódok minimális aránya többévados csomaghoz (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
-    "Többévados csomag csak akkor jöhet szóba, ha a sorozat epizódjainak több mint ennyi százaléka hiányzik. Alapértelmezés: 30. 0 esetén bármely hiányzó epizód elég; 100 esetén többévados csomag sosem töltődik le.",
+    "Többévados csomag csak akkor jöhet szóba, ha a sorozat epizódjainak több mint ennyi százaléka hiányzik. Alapértelmezés: 30. 0 esetén bármely hiányzó epizód elég; 100 esetén a Scryer sosem tölt le többévados csomagot.",
   "settings.acquisitionConvergence": "Konvergencia és ütemezés",
   "settings.acquisitionPollIntervalSeconds": "Lekérdezési időköz (másodperc)",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Milyen gyakran ellenőrzi a letöltőklienseket sikertelen letöltések után.",
+    "Milyen gyakran ellenőrzi a Scryer a letöltőklienseket sikertelen letöltések után.",
   "settings.acquisitionWalkIntervalSeconds":
     "Keresési bejárás időköze (másodperc)",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Milyen gyakran ellenőrzi a könyvtárat hiányzó és javítható minőségű média után, és keres egy köteg címet. Cím hozzáadása, minőségi profil szerkesztése és hasonló módosítások azonnal elindítanak egy bejárást. A bejárás sosem fut gyakrabban a lekérdezési időköznél.",
+    "Milyen gyakran ellenőrzi a Scryer a könyvtárat hiányzó és javítható minőségű média után, és keres egy köteg címet. Cím hozzáadása, minőségi profil szerkesztése és hasonló módosítások azonnal elindítanak egy bejárást. A bejárás sosem fut gyakrabban a lekérdezési időköznél.",
   "settings.acquisitionWalkIntensity": "Keresési bejárás intenzitása",
   "settings.acquisitionWalkIntensityHelp":
     "Mennyit használhat a keresési bejárás a gépből. A Normál magától Csendesre vált, ha több mint 10 000 elem hiányzik vagy van a küszöbértéke alatt, így egy nagy könyvtár a háttérben marad. Az Intenzív sosem vált.",
@@ -5880,7 +5880,7 @@ const hu: LocaleDictionary = {
     "Egy pótlási ciklus kiértékelési felső határa. A tényleges kérési sebességet az indexelők sebességkorlátai határozzák meg, nem ez a szám.",
   "settings.acquisitionReconvergeDays": "Újrakonvergálás ennyi nap után",
   "settings.acquisitionReconvergeDaysHelp":
-    "A 0 kikapcsolja (ajánlott): a konvergált elemeket RSS-en figyeli. Csak vészhelyzeti újraellenőrzésként engedélyezze, ha egy hírfolyam hiányosnak bizonyul.",
+    "A 0 kikapcsolja (ajánlott): a Scryer a konvergált elemeket RSS-en figyeli. Csak vészhelyzeti újraellenőrzésként engedélyezze, ha egy hírfolyam hiányosnak bizonyul.",
   "settings.movieAvailability": "Filmek elérhetősége",
   "settings.libraryMovieAvailabilityDescription":
     "A filmes médiatípus elérhetőségi beállításainak felülírása ehhez a könyvtárhoz. Minden film továbbra is megadhatja saját minimális elérhetőségét.",
@@ -5923,7 +5923,7 @@ const hu: LocaleDictionary = {
   "settings.movieAvailability.reason.waiting_for_release_date":
     "Várakozás a megjelenési dátumra.",
   "settings.movieAvailability.reason.effective_release_date_out_of_range":
-    "Az érvényes megjelenési dátum a tartományon kívül esik.",
+    "A tényleges megjelenési dátum a tartományon kívül esik.",
   "settings.delayProfileExisting": "Meglévő késleltetési profilok",
   "settings.delayProfileNone":
     "Nincs beállított késleltetési profil. A kiadások letöltése azonnal elindul.",
@@ -5958,12 +5958,12 @@ const hu: LocaleDictionary = {
   "settings.delayProfileBypassPlaceholder":
     "Hagyja üresen, ha sosem kell megkerülni",
   "settings.delayProfileBypassHelp":
-    "Ha az előnyben részesített protokollon érkező kiadás pontszáma eléri vagy meghaladja ezt a küszöböt, a késleltetéstől függetlenül azonnal letöltődik.",
+    "Ha az előnyben részesített protokollon érkező kiadás pontszáma eléri vagy meghaladja ezt a küszöböt, a Scryer a késleltetéstől függetlenül azonnal letölti.",
   "settings.delayProfileBypassHighestQualityLabel":
     "Késleltetés megkerülése a legjobb minőségnél",
   "settings.delayProfileBypassHighestQualityHelp":
-    "A legjobb minőségű megfelelő kiadás azonnal letöltődik, ha az előnyben részesített protokollon érkezik.",
-  "settings.delayProfileFacetsLabel": "Érvényes ezekre",
+    "A Scryer azonnal letölti a legjobb minőségű megfelelő kiadást, ha az előnyben részesített protokollon érkezik.",
+  "settings.delayProfileFacetsLabel": "Hatókör",
   "settings.delayProfileFacetsHelp":
     "Mely tartalomtípusokra vonatkozik ez a profil. Ha mindet bejelöletlenül hagyja, minden típusra érvényes.",
   "settings.delayProfileLibrariesLabel": "Könyvtárak",
@@ -5986,7 +5986,7 @@ const hu: LocaleDictionary = {
   "settings.seedingProfiles": "Seedelési profilok",
   "settings.seedingProfileExisting": "Meglévő seedelési profilok",
   "settings.seedingProfileNone":
-    "Nincs beállított seedelési profil. A torrentek Scryer-féle seedelési célok nélkül töltődnek le, és a letöltőkliens saját korlátait követik.",
+    "Nincs beállított seedelési profil. A Scryer a torrenteket saját seedelési célok nélkül indítja el, ezek a letöltőkliens saját korlátait követik.",
   "settings.seedingProfileCreate": "Profil létrehozása",
   "settings.seedingProfileCreateNew": "Új seedelési profil létrehozása",
   "settings.seedingProfileEdit": "Profil szerkesztése",
@@ -6001,7 +6001,7 @@ const hu: LocaleDictionary = {
     "Hagyja üresen a kliens saját korlátjának használatához",
   "settings.seedingProfileRatioLabel": "Arány",
   "settings.seedingProfileRatioHelp":
-    "A seedelés leáll, amint eléri ezt a megosztási arányt. Seedelési kötelezettség nélkül adjon meg 0.00 értéket; a figyelembe vett trackerminimumok megemelhetik. Üresen hagyva a letöltőkliens saját korlátja érvényes.",
+    "A seedelés leáll, amint a megosztási arány eléri ezt az értéket. Seedelési kötelezettség nélkül adjon meg 0.00 értéket; a figyelembe vett trackerminimumok megemelhetik. Üresen hagyva a letöltőkliens saját korlátja érvényes.",
   "settings.seedingProfileNameRequired": "Adjon nevet a profilnak.",
   "settings.seedingProfileRatioInvalid":
     "Adjon meg nullát vagy nagyobb számot, vagy hagyja üresen.",
@@ -6067,7 +6067,7 @@ const hu: LocaleDictionary = {
     "Átadás a letöltőkliensnek",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Átadva",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "Importálás után a Scryer nem kezeli tovább ezt a torrentet: a bejegyzés a kliensben marad, sosem törlődik automatikusan, és kikerül a sorból. A seedelési célok és a cél teljesülésekor végzett művelet már nem érvényesek — a kliens saját korlátai lépnek életbe. A fájlok importálása seedelés közben is hardlinkkel vagy másolással történik.",
+    "Importálás után a Scryer nem kezeli tovább ezt a torrentet: a bejegyzés a kliensben marad, a Scryer sosem távolítja el automatikusan, és kikerül a sorból. A seedelési célok és a cél teljesülésekor végzett művelet már nem érvényesek — a kliens saját korlátai lépnek életbe. A Scryer seedelés közben is hardlinkkel vagy másolással importálja a fájlokat.",
   "settings.seedingProfileGoalMetActionLabel": "A cél teljesülésekor",
   "settings.seedingProfileGoalMetActionHelp":
     "Mi történjen a torrenttel, amikor eléri a seedelési célját.",
@@ -6139,7 +6139,7 @@ const hu: LocaleDictionary = {
   "settings.mediaServerSiloDetected": "Silo észlelve",
   "settings.mediaServerPathMappings": "Útvonal-leképezések",
   "settings.mediaServerPathMappingsHelp":
-    "Minden szabály szerverútvonal => Scryer-útvonal formában mentődik.",
+    "A Scryer minden szabályt szerverútvonal => Scryer-útvonal formában ment.",
   "settings.mediaServerValidation": "A név és az alap-URL kötelező.",
   "settings.noMediaServersFound": "Nem található médiaszerver-kapcsolat.",
   "settings.capabilities": "Képességek",
@@ -6149,13 +6149,13 @@ const hu: LocaleDictionary = {
   "settings.watchHistoryLastFullRead": "Utolsó teljes beolvasás: {{time}}",
   "settings.watchHistoryIncomplete": "Az utolsó beolvasás hiányos",
   "settings.watchHistoryIncompleteHelp":
-    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg minden engedélyezett médiaszerver teljes beolvasása meg nem történik. Ok: {{reason}}",
+    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a Scryer minden engedélyezett médiaszervert teljesen be nem olvasott. Ok: {{reason}}",
   "settings.watchHistorySignalCount":
     "{{count}} megtekintett elem {{accounts}} kapcsolt fiókból",
-  "settings.watchHistoryDisabled": "Letiltva nem olvassa be",
+  "settings.watchHistoryDisabled": "Letiltott állapotban nincs beolvasás",
   "settings.watchHistoryStale": "Elavult",
   "settings.watchHistoryStaleHelp":
-    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg minden engedélyezett médiaszerver nemrég teljesen be nem lett olvasva.",
+    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a Scryer nemrég nem olvasott be teljesen minden engedélyezett médiaszervert.",
   "settings.watchSyncReason.credentialMissing":
     "Ehhez a kapcsolathoz nincs mentett API-kulcs.",
   "settings.watchSyncReason.providerUnsupported":
@@ -6180,9 +6180,9 @@ const hu: LocaleDictionary = {
   "settings.watchSyncReason.itemsUnreadable":
     "Néhány megtekintett elemet nem sikerült beolvasni.",
   "settings.watchSyncReason.pagingNotHonoured":
-    "A médiaszerver nem oldalanként adta vissza a megtekintési előzményeket, ahogy kérték.",
+    "A médiaszerver nem oldalanként adta vissza a megtekintési előzményeket, ahogy a Scryer kérte.",
   "settings.watchSyncReason.filterNotHonoured":
-    "A médiaszerver megtekintetlen elemeket adott vissza, amikor megtekintetteket kértek.",
+    "A médiaszerver megtekintetlen elemeket adott vissza, amikor a Scryer megtekintetteket kért.",
   "settings.watchSyncReason.unmappedPlayedMovies":
     "Néhány megtekintett filmet nem sikerült könyvtári címhez egyeztetni.",
   "settings.watchSyncReason.unplacedFavorites":
@@ -6230,7 +6230,7 @@ const hu: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Befejezettek eltávolítása",
   "settings.downloadClientRemoveFailed": "Sikertelenek eltávolítása",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "A Sikertelenek eltávolítása a kliensben meghiúsult letöltésekre vonatkozik. Az a torrent, amelynek importálását a Scryer elutasította, mindig úgy takarítódik el, mint egy importált: eléri a seedelési célját, majd a kliens eltávolítja.",
+    "A Sikertelenek eltávolítása a kliensben meghiúsult letöltésekre vonatkozik. Azt a torrentet, amelynek importálását elutasította, a Scryer mindig úgy takarítja el, mint egy importáltat: a torrent eléri a seedelési célját, majd a kliens eltávolítja.",
   "settings.downloadClientUseSslInfo":
     "SSL/TLS használata a letöltőklienshez való csatlakozáskor.",
   "settings.downloadClientFilesystemPathMapping":
@@ -6239,7 +6239,7 @@ const hu: LocaleDictionary = {
     "Távoli útvonal-leképezésre ritkán van szükség. Csak akkor használja, ha a Scryer és ez a letöltőkliens ugyanazt a letöltési mappát különböző fájlrendszer-útvonalakon látja.",
   "settings.downloadClientRemotePathMappings": "Távoli útvonal-leképezések",
   "settings.downloadClientRemotePathMappingsHelp":
-    "Minden szabály TÁVOLI => HELYI formában mentődik.",
+    "A Scryer minden szabályt TÁVOLI => HELYI formában ment.",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "Távoli útvonal",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "A letöltőkliens által jelentett útvonal.",
@@ -6341,7 +6341,7 @@ const hu: LocaleDictionary = {
   "settings.renameCollisionPolicyError": "Hiba",
   "settings.renameCollisionPolicyReplaceIfBetter": "Csere, ha jobb",
   "settings.renameMissingMetadataPolicyLabel": "Hiányzó metaadatok kezelése",
-  "settings.renameMissingMetadataPolicyFallbackTitle": "Visszaesés a címre",
+  "settings.renameMissingMetadataPolicyFallbackTitle": "Tartalékként a cím",
   "settings.renameMissingMetadataPolicySkip": "Kihagyás",
   "settings.renameSectionTitle": "Fájlok átnevezése",
   "settings.renameReferenceTitle": "Referencia",
@@ -6480,7 +6480,7 @@ const hu: LocaleDictionary = {
   "settings.srrdbFilenameRecoveryLabel":
     "Álcázott fájlnevek helyreállítása az srrdb.com-ról",
   "settings.srrdbFilenameRecoveryHelp":
-    "Ha egy SABnzbd- vagy NZBGet-alapú automatikus importálás álcázott nevű videofájlokat tartalmaz, a Scryer minden fájl CRC-32 ellenőrzőösszegét és méretét elküldi az srrdb.com külső szolgáltatásnak az eredeti fájlnév kikereséséhez. A könyvtáráról vagy a fájlról semmi más nem kerül elküldésre. A lemezen lévő fájlok sosem lesznek átnevezve.",
+    "Ha egy SABnzbd- vagy NZBGet-alapú automatikus importálás álcázott nevű videofájlokat tartalmaz, a Scryer minden fájl CRC-32 ellenőrzőösszegét és méretét elküldi az srrdb.com külső szolgáltatásnak az eredeti fájlnév kikereséséhez. A Scryer semmi mást nem küld el a könyvtáráról vagy a fájlról, és a lemezen lévő fájlokat sosem nevezi át.",
   "discovery.personalizedDisabled":
     "A személyre szabott felfedezés ki van kapcsolva ennél a példánynál.",
   "discovery.browseBy.action": "Akció",
@@ -6548,7 +6548,7 @@ const hu: LocaleDictionary = {
   "discovery.section.sort.releaseDate": "Megjelenés dátuma",
   "discovery.section.sort.title": "Cím",
   "discovery.section.hideOwned": "Meglévők elrejtése",
-  "discovery.section.hideRequested": "Kértek elrejtése",
+  "discovery.section.hideRequested": "Kért címek elrejtése",
   "discovery.section.empty": "Egyetlen cím sem felel meg ezeknek a szűrőknek.",
   "discovery.section.loadMore": "Továbbiak betöltése",
   "discovery.section.preferenceSaveFailed":
@@ -6633,18 +6633,18 @@ const hu: LocaleDictionary = {
   "settings.verificationDepthSaved": "Ellenőrzési mélység mentve.",
   "settings.uiSaved": "Megjelenítési beállítások mentve.",
   "settings.historyRetentionValidation":
-    "Az előzmények megőrzési ideje legalább 1 nap kell legyen, hacsak nem őrzi meg őket örökre.",
+    "Ha nem őrzi meg örökre az előzményeket, a megőrzési időnek legalább 1 napnak kell lennie.",
   "settings.imageCacheTitle": "Képgyorsítótár",
   "settings.imageCacheMaxSizeLabel": "Képgyorsítótár mérete",
   "settings.imageCacheMbSuffix": "MiB",
   "settings.imageCacheEnvOverride":
-    "A SCRYER_IMAGE_CACHE_MAX_BYTES aktív. Ennek értéke érvényes; a mentett korlát a környezeti felülírás eltávolítása után lép életbe.",
+    "A SCRYER_IMAGE_CACHE_MAX_BYTES aktív, jelenleg ennek az értéke van érvényben; a mentett korlát a környezeti felülírás eltávolítása után lép életbe.",
   "settings.imageCacheMaxSizeValidation":
-    "A képgyorsítótár maximális mérete legalább 1 MiB kell legyen.",
+    "A képgyorsítótár maximális méretének legalább 1 MiB-nak kell lennie.",
   "settings.clearImageCache": "Képgyorsítótár ürítése",
   "settings.clearingImageCache": "Képgyorsítótár ürítése…",
   "settings.imageCacheClearQueued":
-    "A képgyorsítótár alaphelyzetbe állítása sorba állítva.",
+    "A képgyorsítótár alaphelyzetbe állítása sorban áll.",
   "settings.pluginHttpTrustTitle":
     "Megbízható tanúsítványok bővítmények HTTPS-kapcsolataihoz",
   "settings.pluginHttpTrustAdvancedLabel": "Speciális funkció",
@@ -6756,7 +6756,7 @@ const hu: LocaleDictionary = {
   "search.addConfigRootFolder": "Gyökérmappa",
   "search.addConfigSeasonFolder": "Évadmappa",
   "search.addConfigMinAvailabilityNoReleaseDate":
-    "Még nem ismert megjelenési dátum. Az automatikus keresések megvárják, amíg ismertté válik.",
+    "A megjelenési dátum még nem ismert. Az automatikus keresések megvárják, amíg ismertté válik.",
   "search.addConfigMonitorType": "Figyelés típusa",
   "search.addConfigNoQualityProfiles": "Nincs beállított minőségi profil.",
   "search.seasonFolder.enabled": "Engedélyezve",
@@ -6786,7 +6786,7 @@ const hu: LocaleDictionary = {
     "A speciális figyeléshez TVDB-egyezés szükséges, amely ennél a találatnál nincs.",
   "monitorSelection.emptyHint":
     "Válasszon legalább egy évadot vagy sorozathoz tartozó filmet.",
-  "monitorSelection.summaryPrefix": "Kérve: {{selection}}",
+  "monitorSelection.summaryPrefix": "Kért elemek: {{selection}}",
   "monitorSelection.summaryMovies": "Filmek: {{movies}}",
   "search.adding": "Hozzáadás…",
   "search.request": "Kérés",
@@ -6806,7 +6806,8 @@ const hu: LocaleDictionary = {
   "label.dismiss": "Elvetés",
   "label.copy": "Másolás",
   "label.copied": "Másolva",
-  "pwa.offline": "Nincs internetkapcsolat. Egyes funkciók nem érhetők el.",
+  "pwa.offline":
+    "Nincs internetkapcsolat. Egyes funkciók esetleg nem érhetők el.",
   "pwa.installApp": "A Scryer telepítése",
   "pwa.iosInstallHint":
     "A telepítéshez koppintson a megosztás gombra, és válassza a „Főképernyőhöz adás” lehetőséget.",
@@ -7061,7 +7062,7 @@ const hu: LocaleDictionary = {
     "A cím TVDB-egyezésének javítása. A helyi cím és a mappa neve változatlan marad.",
   "title.fixMatchDialogTitle": "Egyezés javítása",
   "title.fixMatchDialogDescription":
-    "{{name}} TVDB-egyezésének javítása. A helyi cím és a mappanév változatlan marad. Sorozatoknál és animéknél az évadok és epizódok belsőleg újraépülnek.",
+    "{{name}} TVDB-egyezésének javítása. A helyi cím és a mappanév változatlan marad. Sorozatoknál és animéknél a Scryer belsőleg újraépíti az évadokat és epizódokat.",
   "title.fixMatchUnnamed": "ez a cím",
   "title.fixMatchSearchPlaceholder": "TVDB-címek keresése",
   "title.fixMatchCurrentTvdbId": "Jelenlegi TVDB-azonosító",
@@ -7076,11 +7077,11 @@ const hu: LocaleDictionary = {
   "title.fixMatchApplyFailed": "Nem sikerült javítani a cím egyezését.",
   "title.changeFolderHeading": "Mappa módosítása",
   "title.changeFolderDescription":
-    "Annak javítása, melyik meglévő mappa tartozik ehhez a címhez. Fájlok nem mozognak.",
+    "Annak javítása, melyik meglévő mappa tartozik ehhez a címhez. A Scryer nem helyez át fájlokat.",
   "title.changeFolderAction": "Mappa módosítása",
   "title.changeFolderDialogTitle": "Mappa módosítása",
   "title.changeFolderDialogDescription":
-    "Válassza ki a(z) {{name}} címhez tartozó mappát. A Scryer átruházza a tulajdonjogot, és újra átvizsgálja a mappát; fájlok nem mozognak.",
+    "Válassza ki a(z) {{name}} címhez tartozó mappát. A Scryer átruházza a tulajdonjogot, és újra átvizsgálja a mappát; fájlokat nem helyez át.",
   "title.changeFolderLibrary": "Könyvtár",
   "title.changeFolderCurrentFolder": "Jelenlegi mappa",
   "title.changeFolderCurrentFolderUnknown":
@@ -7107,20 +7108,20 @@ const hu: LocaleDictionary = {
     "Ez a mappa már ehhez a címhez tartozik.",
   "title.changeFolderOwnershipAnother": "Ez a mappa ehhez tartozik: {{name}}.",
   "title.changeFolderNoOpHelp":
-    "Semmi sem kerül elküldésre. Válasszon másik mappát, vagy zárja be ezt a párbeszédablakot.",
+    "A Scryer semmit sem küld el. Válasszon másik mappát, vagy zárja be ezt a párbeszédablakot.",
   "title.changeFolderTrackedMediaCurrent":
     "Követett média a jelenlegi mappában: {{count}}",
   "title.changeFolderTrackedMediaSelected":
     "Követett média a kiválasztott mappában: {{count}}",
   "title.changeFolderNoFilesMoved":
-    "Fájlok nem mozognak. Csak a mappaegyezés és az abból származó médiatársítások változnak.",
+    "A Scryer nem helyez át fájlokat. Csak a mappaegyezés és az abból származó médiatársítások változnak.",
   "title.changeFolderConflictHeading":
     "Ez a mappa már egy másik címhez tartozik",
   "title.changeFolderChooseResolution":
     "A folytatáshoz válassza a Mappák cseréje vagy a Mappa átvétele lehetőséget.",
   "title.changeFolderSwapAction": "Mappák cseréje",
   "title.changeFolderSwapExplanation":
-    "{{owner}} megkapja e cím jelenlegi mappáját, ez a cím pedig ezt: {{folder}}. Mindkét cím újra átvizsgálásra kerül.",
+    "{{owner}} megkapja e cím jelenlegi mappáját, ez a cím pedig ezt: {{folder}}. A Scryer mindkét címet újra átvizsgálja.",
   "title.changeFolderTakeOverAction": "Mappa átvétele",
   "title.changeFolderTakeOverExplanation":
     "Ez a cím megkapja ezt: {{folder}}. {{owner}} mappa nélkül marad, egyeztetés nélkülivé válik, és a Függő importálások között javítani kell.",
@@ -7128,7 +7129,7 @@ const hu: LocaleDictionary = {
   "title.changeFolderApplying": "Mappa módosítása…",
   "title.changeFolderApplyFailed": "Nem sikerült módosítani a mappaegyezést.",
   "title.changeFolderOutcomeAssigned":
-    "{{name}} mostantól ehhez tartozik: {{folder}}.",
+    "{{folder}} mostantól ehhez tartozik: {{name}}.",
   "title.changeFolderOutcomeSwapped": "{{name}} és {{other}} mappát cserélt.",
   "title.changeFolderOutcomeAlreadyOwned":
     "{{name}} már birtokolta ezt a mappát; semmi sem változott.",
@@ -7222,7 +7223,7 @@ const hu: LocaleDictionary = {
   "tvdb.searchByTvdb": "Metaadatok keresése",
   "nzb.searchResultsFor": "NZB-találatok ehhez: {{name}}",
   "nzb.audioLanguagePreferred": "Előnyben részesített nyelv",
-  "nzb.audioLanguagePreferredRank": "Előnyben részesített nyelv #{{rank}}",
+  "nzb.audioLanguagePreferredRank": "{{rank}}. előnyben részesített nyelv",
   "nzb.audioLanguageNotPreferred": "Nincs előnyben részesített nyelv",
   "nzb.audioLanguageOptionalHits": "+{{count}} nem kötelező",
   "nzb.audioLanguageHint":
@@ -7335,7 +7336,7 @@ const hu: LocaleDictionary = {
   "activity.jobs.imageOutcome.outsideWindow":
     "Az éjszakai időablak zárultával leállt; a többi a következő időablakra vár",
   "activity.jobs.imageOutcome.imagesFailed":
-    "Néhány kép sikertelen volt; egy későbbi futás újrapróbálja őket",
+    "Néhány képet nem sikerült feldolgozni; egy későbbi futás újrapróbálja őket",
   "activity.jobs.imageOutcome.collectionSyncFailed":
     "A poszterek frissültek, de a gyűjtemények szinkronizálása a médiaszerverekkel sikertelen volt",
   "activity.jobs.queuePosition": "{{position}}. a sorban · {{reason}}",
@@ -7416,23 +7417,23 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.waitingForSourceForward":
     "Várakozás egy olyan gazdagépre, amely olvasni tudja a forrását. A továbbítást megnyitni nem tudó SSH-gazdagépek csak olyan feladatokat futtatnak, amelyek forrása rajtuk le van képezve.",
   "transcoding.job.reason.notWorthEncoding":
-    "Az átkódolt fájl nem kisebb az eredetinél, ezért nem került a könyvtárba.",
+    "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
-    "Az átkódolt fájl nem ment át az ellenőrzésen, ezért nem került a könyvtárba.",
+    "Az átkódolt fájl nem ment át az ellenőrzésen, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.placementFailed":
     "Az átkódolt fájlt nem sikerült a könyvtárba helyezni. Az eredeti változatlan maradt.",
   "transcoding.job.reason.destinationTaken":
-    "Ahová az átkódolt fájl kerülne, ott már van egy másik fájl. Semmi sem lett felülírva.",
+    "Ahová az átkódolt fájl kerülne, ott már van egy másik fájl. A Scryer semmit sem írt felül.",
   "transcoding.job.reason.originalNotChosen":
     "A minőségi profil nem határozza meg, hogy az eredeti megmaradjon-e vagy törlődjön, ezért az eredeti változatlan maradt.",
   "transcoding.job.reason.episodeUnlinked":
-    "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért az átkódolt változat nem került a helyére, és az eredeti változatlan maradt.",
+    "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért a Scryer nem helyezte el az átkódolt változatot, és az eredeti változatlan maradt.",
   "transcoding.job.reason.diedWithScryer":
     "A Scryer leállt, miközben maga futtatta ezt az átkódolást, ezért az átkódolás nem indult újra.",
   "transcoding.job.reason.runPanicked":
     "Az átkódolás a Scryer belső hibája miatt leállt.",
   "transcoding.job.reason.ffmpegCrashed":
-    "Az ffmpeg összeomlott a kódolás közben, ezért az átkódolás nem lett újrapróbálva. Az eredeti változatlan maradt.",
+    "Az ffmpeg összeomlott a kódolás közben, ezért a Scryer nem próbálta újra az átkódolást. Az eredeti változatlan maradt.",
   "transcoding.job.phase.encoding": "Kódolás",
   "transcoding.job.phase.assembling": "Darabok összefűzése",
   "transcoding.job.phase.placing": "Ellenőrzés és elhelyezés",
@@ -7579,7 +7580,7 @@ const hu: LocaleDictionary = {
   "queue.assignTitleEmpty": "Nem található egyező cím.",
   "queue.assignTitleSearchHint": "A kereséshez írja be egy cím nevét…",
   "queue.assignTitleQueued":
-    "Cím hozzárendelve. Az importálás újraértékelődik.",
+    "Cím hozzárendelve. A Scryer újraértékeli az importálást.",
   "queue.assignTitleFailed": "Nem sikerült hozzárendelni a címet.",
   "queue.assignTitleBeforeImport":
     "A kézi importálás indítása előtt rendeljen hozzá címet.",
@@ -7597,20 +7598,20 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Csak blokkolt importálás vethető el, és csak elvetett importálás folytatható. Frissítse a sort, és próbálja újra.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Ennek a letöltésnek nincs igazolt Scryer-letöltésindítási előzménye. Nem került tiltólistára, nem lett törölve, és pótló keresés sem indult.",
+    "Ennek a letöltésnek nincs igazolt Scryer-letöltésindítási előzménye. A Scryer nem tette tiltólistára, nem törölte, és pótló keresést sem indított.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Ez a kliensbejegyzés most egy másik letöltéshez tartozik. Frissítse a sort, és próbálja újra.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
-    "Ez a letöltés már importálva lett, sikertelen volt vagy figyelmen kívül lett hagyva, ezért a figyelmeztetése már nem módosítható.",
+    "Ez a letöltés már importált, sikertelen vagy figyelmen kívül hagyott állapotú, ezért a figyelmeztetése már nem módosítható.",
   "queue.ignoreSuccess": "Letöltés figyelmen kívül hagyva.",
   "queue.ignoreFailed": "Nem sikerült figyelmen kívül hagyni a letöltést.",
   "queue.releaseHeldSources": "Visszatartott források felszabadítása",
   "queue.releaseHeldSourcesConfirmTitle":
     "Felszabadítja a visszatartott forrásokat?",
   "queue.releaseHeldSourcesConfirmDescription":
-    "A(z) {{download}} importálása befejeződött itt: {{client}}, de a forrásai még vissza vannak tartva. A felszabadítás a letöltés minden importálásáról feloldja a visszatartást. Az ideiglenes kibontási mappák csak akkor törlődnek, ha minden bennük lévő videó importálva lett, és semmi más nem használja őket.",
+    "A(z) {{download}} importálása befejeződött itt: {{client}}, de a forrásai még vissza vannak tartva. A felszabadítás a letöltés minden importálásáról feloldja a visszatartást. A Scryer az ideiglenes kibontási mappákat csak akkor törli, ha minden bennük lévő videót importált, és semmi más nem használja őket.",
   "queue.releaseHeldSourcesClientRemoves":
-    "A(z) {{client}} a befejezett letöltések eltávolítására van beállítva. Amint a Scryer megerősíti az importálást, ez a letöltés és a fájljai törlődnek a letöltőkliensből.",
+    "A(z) {{client}} a befejezett letöltések eltávolítására van beállítva. Amint a Scryer megerősíti az importálást, a letöltőkliens eltávolítja ezt a letöltést és a fájljait.",
   "queue.releaseHeldSourcesClientKeeps":
     "A(z) {{client}} a befejezett letöltések megtartására van beállítva, ezért ez a letöltés a letöltőkliensben marad.",
   "queue.releaseHeldSourcesSuccess": "Visszatartott források felszabadítva.",
@@ -7621,23 +7622,23 @@ const hu: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonSourceCleanupIncomplete":
     "A források azért vannak visszatartva, mert az importálás által lecserélt fájlok eltávolítása nem fejeződött be.",
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
-    "Ennél a letöltésnél az archívumok kibontása sikertelen volt, és a kibontatlan archívumok sosem lettek importálva. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha minden benne lévő fájl igazoltan importálva lett; ami sosem lett importálva, azzal együtt törlődik.",
+    "Ennél a letöltésnél az archívumok kibontása sikertelen volt, és a Scryer sosem importálta a kibontatlan archívumokat. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a Scryer igazoltan importálta minden fájlját; ami importálatlan maradt, az a letöltéssel együtt törlődik.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "A Scryernek nincs feljegyzése arról, miért vannak visszatartva ezek a források. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha minden benne lévő fájl igazoltan importálva lett; ami benne sosem lett importálva, azzal együtt törlődik.",
+    "A Scryernek nincs feljegyzése arról, miért vannak visszatartva ezek a források. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a Scryer igazoltan importálta minden fájlját; ami benne importálatlan maradt, az a letöltéssel együtt törlődik.",
   "queue.releaseHeldSourcesTitles":
     "Ez a kiadás a következőket tartalmazza: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "A(z) {{client}} a befejezett letöltéseket a seedelési követelmények teljesülése után eltávolítja. Amint a Scryer megerősíti az importálást, ez a letöltés és a fájljai a seedelés végén törlődnek.",
+    "A(z) {{client}} a befejezett letöltéseket a seedelési követelmények teljesülése után eltávolítja. Amint a Scryer megerősíti az importálást, a kliens a seedelés végén eltávolítja ezt a letöltést és a fájljait.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
     "A Scryer nem tudta megállapítani, mit tesz a(z) {{client}} ezzel a letöltéssel a felszabadítás után.",
   "queue.releaseHeldSourcesAwaitingImport":
-    "Visszatartott források felszabadítva. A letöltés nincs teljesen importálva, ezért visszakerült az importáláshoz, és semmi sem lett törölve.",
+    "Visszatartott források felszabadítva. A letöltés nincs teljesen importálva, ezért visszakerült az importáláshoz, és a Scryer semmit sem törölt.",
   "queue.releaseHeldSourcesNotSettled":
     "Visszatartott források felszabadítva, de a letöltést nem sikerült frissíteni. A befejezéshez szabadítsa fel újra.",
   "queue.releaseHeldSourcesUnproven":
-    "Visszatartott források felszabadítva, de semmi sem igazolja, hogy a letöltés minden fájlja importálva lett, ezért nem lett importáltnak jelölve, és semmi sem lett eltakarítva. Importálja a többit, vagy távolítsa el saját maga.",
+    "Visszatartott források felszabadítva, de semmi sem igazolja, hogy a Scryer a letöltés minden fájlját importálta, ezért nem jelölte importáltnak, és semmit sem takarított el. Importálja a többit, vagy távolítsa el saját maga.",
   "queue.releaseHeldSourcesNotSettledNothingCleaned":
-    "Visszatartott források felszabadítva, de a letöltés nem lett lezárva, és semmi sem lett eltakarítva.",
+    "Visszatartott források felszabadítva, de a Scryer nem zárta le a letöltést, és semmit sem takarított el.",
   "queue.releaseHeldSourcesWorkspacesPreserved":
     "Néhány ideiglenes kibontási mappa megmaradt: {{reasons}}.",
   "queue.releaseHeldSourcesPreservedNotOwned":
@@ -7645,7 +7646,7 @@ const hu: LocaleDictionary = {
   "queue.releaseHeldSourcesPreservedUnsafe":
     "váratlan vagy olvashatatlan tartalom",
   "queue.releaseHeldSourcesPreservedHoldsUnimportedVideo":
-    "olyan videót tartalmaz, amely sosem lett importálva",
+    "importálatlan videót tartalmaz",
   "queue.releaseHeldSourcesPreservedInUse":
     "egy másik importálásnak még szüksége van rá",
   "queue.releaseHeldSourcesPreservedUnverified":
@@ -7655,8 +7656,9 @@ const hu: LocaleDictionary = {
     "a letöltés importálása nem igazolt",
   "queue.releaseHeldSourcesPreservedLookupIncomplete":
     "nem minden mappát sikerült ellenőrizni",
-  "queue.markFailedSearchAgain": "Tiltólistára, adatok törlése és új keresés",
-  "queue.markFailedOnly": "Tiltólistára és adatok törlése",
+  "queue.markFailedSearchAgain":
+    "Tiltólistára tétel, adatok törlése és új keresés",
+  "queue.markFailedOnly": "Tiltólistára tétel és adatok törlése",
   "queue.markFailedSearchSuccess":
     "Tiltólistára helyezés és adattörlés kérve; újrabeszerzés engedélyezve.",
   "queue.markFailedOnlySuccess":
@@ -7676,7 +7678,7 @@ const hu: LocaleDictionary = {
   "queue.passwordRetryRefused":
     "A letöltőkliens elutasította az újrapróbálást. A letöltés megmaradt.",
   "queue.passwordRetryUncertain":
-    "Az újrapróbálás eredménye bizonytalan. A letöltés az egyeztetésig megmarad; újabb újrapróbálás nem lett elküldve.",
+    "Az újrapróbálás eredménye bizonytalan. A letöltés az egyeztetésig megmarad; a Scryer nem küldött újabb újrapróbálást.",
   "queue.passwordRetryFailed":
     "A jelszavas újrapróbálást nem sikerült elindítani. Az aktuális állapot ellenőrzéséhez frissítse a feladatot.",
   "queue.resumeFailed": "Nem sikerült folytatni a letöltést.",
@@ -7686,7 +7688,7 @@ const hu: LocaleDictionary = {
   "queue.removeFromDownloader": "Eltávolítás a letöltőből",
   "queue.deleteConfirmTitle": "Eltávolítás a letöltőből",
   "queue.deleteConfirmDescription":
-    "Eltávolítja ezt a letöltést a letöltőből? Miután a letöltő megerősíti az eltávolítást, figyelmen kívül marad.",
+    "Eltávolítja ezt a letöltést a letöltőből? Miután a letöltő megerősíti az eltávolítást, a Scryer figyelmen kívül hagyja.",
   "queue.bulkDeleteQueued":
     "{{count}} letöltés eltávolítása a letöltőből sorba állítva.",
   "queue.bulkDeletePartial":
@@ -7694,7 +7696,7 @@ const hu: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Nem sikerült törölni a kijelölt letöltéseket.",
   "queue.bulkDeleteConfirmTitle": "Kijelöltek eltávolítása a letöltőből",
   "queue.bulkDeleteConfirmDescription":
-    "Eltávolít {{count}} kijelölt letöltést a letöltőből? A fájljaik a lemezen maradnak. A sikeres eltávolítás után figyelmen kívül maradnak.",
+    "Eltávolítja a(z) {{count}} kijelölt letöltést a letöltőből? A fájljaik a lemezen maradnak. A sikeres eltávolítás után a Scryer figyelmen kívül hagyja őket.",
   "queue.removeDialog.deleteFiles": "Letöltött fájlok törlése",
   "queue.removeDialog.filesDeleted":
     "A letöltőkliens a letöltéssel együtt annak fájljait is törli.",
@@ -7705,7 +7707,7 @@ const hu: LocaleDictionary = {
   "queue.seedingWarning.unknown":
     "A Scryer nem tudja megállapítani, hogy ez a torrent elérte-e a seedelési célját. Eltávolítása azonnal leállítja a seedelést.",
   "queue.markFailedConfirmDescription":
-    "A kiadás tiltólistára kerül, a letöltőkliens pedig törli a letöltést és a fájljait.",
+    "A Scryer tiltólistára teszi a kiadást, a letöltőkliens pedig törli a letöltést és a fájljait.",
   "queue.manualUnavailableForResult":
     "Ennél a találatnál a kézi sorba állítás nem érhető el.",
   "queue.belowMinimumSeeders":
@@ -7723,7 +7725,7 @@ const hu: LocaleDictionary = {
   "system.diagnosticsBundle.download": "Diagnosztikai csomag letöltése",
   "system.diagnosticsBundle.preparing": "Diagnosztika előkészítése…",
   "system.diagnosticsBundle.helper":
-    "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A csomag a lehetőségekhez mérten meg van tisztítva, és biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
+    "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A Scryer a csomagot a lehetőségekhez mérten megtisztítja, így biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
   "system.diagnosticsBundle.failed":
     "Nem sikerült letölteni a diagnosztikai csomagot.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -7769,7 +7771,7 @@ const hu: LocaleDictionary = {
   "settings.temporaryPasswordHelp":
     "A felhasználónak helyi bejelentkezés után le kell cserélnie ezt a jelszót. Biztonságos, külön csatornán juttassa el hozzá.",
   "settings.passwordChangeRequired": "Jelszócsere szükséges",
-  "settings.temporaryPasswordResetTitle": "Beállít ideiglenes jelszót?",
+  "settings.temporaryPasswordResetTitle": "Beállít egy ideiglenes jelszót?",
   "settings.temporaryPasswordResetDescription":
     "Ez visszavonja {{name}} aktív munkameneteit, és helyi bejelentkezés után új jelszó választását írja elő.",
   "settings.apiKey": "API-kulcs",
@@ -7846,14 +7848,14 @@ const hu: LocaleDictionary = {
   "settings.indexerDownloadClientInvalidUnavailable":
     "A hozzárendelt letöltőkliens nem érhető el. Válasszon érvényes klienst vagy az Automatikus lehetőséget.",
   "settings.downloadClientDeleteConfirmDescription":
-    "Törli ezt: {{name}}? A hozzá rendelt indexelők visszaállnak Automatikusra.",
+    "Törli ezt: {{name}}? A hozzá rendelt indexelők az Automatikus beállításra állnak vissza.",
   "settings.mfa": "MFA",
   "settings.passkey": "Jelkulcs",
   "settings.setUp": "Beállítva",
   "settings.notSetUp": "Nincs beállítva",
   "settings.resetMfa": "Hitelesítési tényezők visszaállítása",
   "settings.resetMfaConfirm":
-    "Visszaállítja {{name}} hitelesítési tényezőit? Minden aktív munkamenet és regisztrált hitelesítési tényező visszavonásra kerül. Újra az elsődleges hitelesítő adataira lesz szüksége. Ha a bejelentkezési szabályzat MFA-t ír elő, új jelkulcsot vagy hitelesítőt kell regisztrálnia; ellenkező esetben a következő jelszavas bejelentkezése regisztráció nélkül sikerül.",
+    "Visszaállítja {{name}} hitelesítési tényezőit? A Scryer minden aktív munkamenetét és regisztrált hitelesítési tényezőjét visszavonja. Újra az elsődleges hitelesítő adataira lesz szüksége. Ha a bejelentkezési szabályzat MFA-t ír elő, új jelkulcsot vagy hitelesítőt kell regisztrálnia; ellenkező esetben a következő jelszavas bejelentkezése regisztráció nélkül sikerül.",
   "settings.loginEnabled": "Bejelentkezés engedélyezve",
   "settings.loginDisabled": "Bejelentkezés letiltva",
   "settings.accountOrigin.scryer": "Scryer-fiók",
@@ -7865,7 +7867,7 @@ const hu: LocaleDictionary = {
   "settings.enableLogin": "Bejelentkezés engedélyezése",
   "settings.disableLogin": "Bejelentkezés letiltása",
   "settings.disableLoginConfirm":
-    "Letiltja {{name}} bejelentkezését? A hitelesítő adatai és tényezői megmaradnak, de a meglévő munkamenetei visszavonásra kerülnek.",
+    "Letiltja {{name}} bejelentkezését? A hitelesítő adatai és tényezői megmaradnak, de a Scryer visszavonja a meglévő munkameneteit.",
   "settings.rules": "Egyéni szabályok",
   "settings.noRulesFound": "Nincs beállított egyéni szabály.",
   "settings.trashPacksTitle": "TRaSH Guides nyelvi csomagok",
@@ -7905,7 +7907,7 @@ const hu: LocaleDictionary = {
   "settings.rulePackTagFilter": "Címkeszűrő",
   "settings.rulePackTagFilterAll": "Minden cím",
   "settings.ruleLibraryCommunityEmpty":
-    "Nincs elérhető közösségi szabálycsomag. Az új csomagok kereséséhez frissítse a bővítményjegyzéket.",
+    "Nincs elérhető közösségi szabálycsomag. Az új csomagok kereséséhez frissítse a bővítmény-nyilvántartást.",
   "settings.arrImportAction": "Importálás Arr-ból",
   "settings.ruleAiPrompt": "AI-prompt",
   "settings.ruleAiPromptTitle": "Szabály létrehozása AI-jal",
@@ -7949,7 +7951,7 @@ const hu: LocaleDictionary = {
   "settings.arrImportScoreReasonPenalty":
     "A formátum neve valami nemkívánatosat jelöl.",
   "settings.arrImportScoreReasonExtras":
-    "A formátum úgy tűnik, extrákat vagy mintákat jelöl.",
+    "Úgy tűnik, a formátum extrákat vagy mintákat jelöl.",
   "settings.arrImportAmbiguousScore":
     "Ennek a formátumnak több javasolt pontszáma van. Válassza ki az alkalmazni kívánt pontszámot.",
   "settings.arrImportTranslate": "Fordítás Regóra",
@@ -7997,7 +7999,7 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportRunningCount":
     "Szabálycsoportok importálása… {{done}} / {{total}}",
   "settings.maintainerrImportRunFailed":
-    "Az importálás leállt, mielőtt minden szabálycsoport mentésre került volna.",
+    "Az importálás leállt, mielőtt minden szabálycsoportot menthetett volna.",
   "settings.maintainerrImportCounts":
     "{{total}} szabálycsoport: {{saved}} mentve, {{untranslated}} fordítás nélkül mentve, {{skipped}} kihagyva, {{failed}} nincs importálva",
   "settings.maintainerrImportStateSaved": "Mentve, letiltva",
@@ -8076,7 +8078,7 @@ const hu: LocaleDictionary = {
   "settings.refSubtitle":
     "Kattintson a Rego-szabályok számára elérhető összes mező teljes referenciájának kibontásához.",
   "settings.refIntro":
-    "Minden szabály egy bemeneti objektumot kap öt felső szintű dokumentummal. A Rego-kód ezeket az input.release, input.profile, input.context, input.builtin_score és input.file útján éri el. Az input.file null, amikor egy indexelőtalálat pontozása történik, és akkor van kitöltve, amikor magát a fájlt elemezték: a letöltés utáni importálási ellenőrzéskor, valamint egy könyvtárban már meglévő fájl újrapontozásakor.",
+    "Minden szabály egy bemeneti objektumot kap öt felső szintű dokumentummal. A Rego-kód ezeket az input.release, input.profile, input.context, input.builtin_score és input.file útján éri el. Az input.file null, amikor a Scryer egy indexelőtalálatot pontoz, és akkor van kitöltve, amikor magát a fájlt elemezték: a letöltés utáni importálási ellenőrzéskor, valamint egy könyvtárban már meglévő fájl újrapontozásakor.",
   "settings.refColField": "Mező",
   "settings.refColType": "Típus",
   "settings.refColDescription": "Leírás",
@@ -8165,7 +8167,7 @@ const hu: LocaleDictionary = {
   "settings.refReleaseSizeBytes":
     "Fájlméret bájtban (átváltáshoz használja a scryer.size_gib() függvényt)",
   "settings.refReleaseAgeDays":
-    "Egész napok száma az indexelő közzétételi idejétől a letöltés indításáig. A letöltés indításakor rögzített indexelőlista-adat: a letöltésindításkori kor, amely utána nem változik. Egy még el nem indított kiadás kora a jelenhez mérődik. Null, ha a közzétételi idő ismeretlen, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
+    "Egész napok száma az indexelő közzétételi idejétől a letöltés indításáig. A letöltés indításakor rögzített indexelőlista-adat: a letöltésindításkori kor, amely utána nem változik. Egy még el nem indított kiadás korát a Scryer a jelenig számítja. Null, ha a közzétételi idő ismeretlen, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsUp":
     "Az indexelő pozitív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsDown":
@@ -8206,7 +8208,7 @@ const hu: LocaleDictionary = {
     "Indexelő nyelvei (vesszővel elválasztva)",
   "settings.ruleTestListingExtra": "További attribútumok (JSON-objektum)",
   "settings.ruleTestListingPublishedAtInvalid":
-    "A közzététel ideje dátum (2024-01-31), másodperccel és zónával megadott RFC 3339 idő (2024-01-31T12:00:00Z) vagy RFC 2822 dátum (Wed, 31 Jan 2024 12:00:00 +0000) lehet.",
+    "A közzététel idejének dátumnak (2024-01-31), másodperccel és zónával megadott RFC 3339 időnek (2024-01-31T12:00:00Z) vagy RFC 2822 dátumnak (Wed, 31 Jan 2024 12:00:00 +0000) kell lennie.",
   "settings.ruleTestListingVotesInvalid":
     "A szavazatoknak nulla vagy annál nagyobb egész számoknak kell lenniük.",
   "settings.ruleTestListingExtraInvalid":
@@ -8285,7 +8287,7 @@ const hu: LocaleDictionary = {
   "settings.refCtxInferredOriginalAudioLanguage":
     "Jelöletlen kiadásokhoz kikövetkeztetett normalizált eredeti hangnyelv",
   "settings.refCtxTags":
-    "A cím felhasználó által megadott címkéi kisbetűvel, a rendszergazda által a Beállításokban kezelt címkejegyzékből; a fenntartott scryer: beállítási bejegyzések kimaradnak",
+    "A cím felhasználó által megadott címkéi kisbetűvel, a rendszergazda által a Beállításokban kezelt címkenyilvántartásból; a fenntartott scryer: beállítási bejegyzések kimaradnak",
   "settings.refCtxHasExisting":
     "Igaz, ha egy fájl már betölti ezt a helyet. Csak a letöltés utáni importálási ellenőrzéskor van beállítva; indexelőtalálat pontozásakor mindig false",
   "settings.refCtxExistingScore":
@@ -8381,13 +8383,13 @@ const hu: LocaleDictionary = {
   "settings.refSandboxReadOnly":
     "Csak olvasható bemenet — a szabályok csak a bemeneti dokumentumot olvashatják. Nem módosíthatják az alkalmazás állapotát, és nem őrizhetnek meg adatot a kiértékelések között.",
   "settings.refSandboxOutputRestricted":
-    "A kimenet a score_entry-re korlátozódik — minden szabályból csak a score_entry leképezés kerül kiolvasásra. Minden más definíció vagy értékadás figyelmen kívül marad.",
+    "A kimenet a score_entry-re korlátozódik — a Scryer minden szabályból csak a score_entry leképezést olvassa ki. Minden más definíció vagy értékadás figyelmen kívül marad.",
   "settings.refSandboxIntegerOnly":
     "Csak egész pontszámváltozások — a score_entry értékeinek i32 tartományba eső egész számoknak kell lenniük. A lebegőpontos számokat az ellenőrzés elutasítja (átváltáshoz használja a round() vagy a ceil() függvényt).",
   "settings.refSandboxValidation":
-    "Mentés előtti ellenőrzés — a szabályok mentés előtt lefordításra kerülnek, és szintetikus bemeneten próbafuttatással tesztelődnek. Az érvénytelen szabályok elutasításra kerülnek.",
+    "Mentés előtti ellenőrzés — a Scryer mentés előtt lefordítja a szabályokat, és szintetikus bemeneten próbafuttatással teszteli őket. Az érvénytelen szabályokat elutasítja.",
   "settings.refSandboxErrorIsolation":
-    "Hibaelkülönítés — ha egy szabály futás közben hibázik, a többi szabály kiértékelése rendben folytatódik. Pontozás közben a hiba naplózásra kerül, és a szabály 0-val járul hozzá. A letöltés utáni importálási ellenőrzéskor a szabály hibája felülvizsgálatra visszatartja az importálást.",
+    "Hibaelkülönítés — ha egy szabály futás közben hibázik, a többi szabály kiértékelése rendben folytatódik. Pontozás közben a Scryer naplózza a hibát, és a szabály 0-val járul hozzá. A letöltés utáni importálási ellenőrzéskor a szabály hibája felülvizsgálatra visszatartja az importálást.",
   "settings.refSectionOutput": "A szabálykimenet formátuma",
   "settings.refOutputIntro":
     "A szabályoknak egy score_entry szabályt kell definiálniuk, amely szöveges kulcsok (pontozási kódok) és egész értékek (pontváltozások) leképezését adja vissza. A pozitív értékek növelik, a negatívak büntetik a kiadást, a scryer.block_score() pedig egy ellensúlyozható -10000-es büntetéssel járul hozzá. A jogosultság minden hozzájárulás után dől el; a kötelező profilkövetelmények továbbra is blokkolnak. A fájlalapú szabályok letöltés előtt magától értetődően semmit sem tesznek, mert az input.file a letöltés utáni kiértékelésig null.",
@@ -8419,10 +8421,9 @@ const hu: LocaleDictionary = {
   "settings.overlays.passQueued": "Újraépítés sorba állítva.",
   "settings.overlays.pushTitle": "Médiaszerverek",
   "settings.overlays.pushHelp":
-    "Minden overlayes posztert feltölt arra az elemre, amelyhez a címe a szerveren egyeztetve van. A Plex-poszterek zárolva lesznek, és a Plex ütemezett karbantartási óráiban a Scryer nem nyúl hozzá. A Siloként észlelt Jellyfin-kapcsolatra a Silo saját API-ján keresztül történik a feltöltés. Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor minden poszter overlay nélkül kerül vissza.",
+    "Minden overlayes posztert feltölt arra az elemre, amelyhez a címe a szerveren egyeztetve van. A Scryer zárolja a Plex-posztereket, és a Plex ütemezett karbantartási óráiban nem nyúl a Plexhez. A Siloként észlelt Jellyfin-kapcsolatra a Scryer a Silo saját API-ján keresztül tölt fel. Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor a Scryer minden posztert overlay nélkül tesz vissza.",
   "settings.overlays.pushFor": "Poszterek feltöltése ide: {{server}}",
-  "settings.overlays.pushOn":
-    "A poszterek feltöltésre kerülnek ide: {{server}}.",
+  "settings.overlays.pushOn": "A Scryer feltölti a postereket ide: {{server}}.",
   "settings.overlays.pushOff":
     "Az overlay nélküli poszterek visszakerülnek ide: {{server}}.",
   "settings.overlays.pushCounts": "{{count}} naprakész",
@@ -8476,11 +8477,11 @@ const hu: LocaleDictionary = {
   "settings.overlays.refusal.episodeFacetUnsupported":
     "Epizód-overlayek csak sorozat- és anime-könyvtárakhoz vannak.",
   "settings.overlays.refusal.episodeStillFetchFailed":
-    "Az epizód állóképét nem sikerült lekérni. Később újra megpróbálja.",
+    "Az epizód állóképét nem sikerült lekérni. A Scryer később újra megpróbálja.",
   "settings.overlays.revertAll": "Mind visszaállítása az eredetire",
   "settings.overlays.revertConfirmTitle": "Visszaállít minden posztert?",
   "settings.overlays.revertConfirm":
-    "Az overlayek minden könyvtárban kikapcsolnak, és minden poszter ismét az eredetiből lesz kiszolgálva. A renderelt overlayek törlődnek; az eredetik megmaradnak.",
+    "A Scryer minden könyvtárban kikapcsolja az overlayeket, és minden posztert ismét az eredetiből szolgál ki. A renderelt overlayek törlődnek; az eredetik megmaradnak.",
   "settings.overlays.reverted": "{{count}} poszter visszaállítva az eredetire.",
   "settings.overlays.librariesTitle": "Könyvtárak",
   "settings.overlays.library": "Könyvtár",
@@ -8534,7 +8535,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.renderingTitle": "Renderelés",
   "settings.overlays.reconcileHours": "Biztonsági ellenőrzés (óra)",
   "settings.overlays.reconcileHelp":
-    "Milyen gyakran ellenőrződik újra minden poszter kimaradt változások és új grafikák után kutatva. Az ellenőrzések csak éjszaka, hajnali 3 és reggel 9 óra között futnak.",
+    "Milyen gyakran ellenőrizze újra a Scryer az összes posztert kimaradt változások és új grafikák után kutatva. Az ellenőrzések csak éjszaka, hajnali 3 és reggel 9 óra között futnak.",
   "settings.overlays.settingsSaved": "Overlay-beállítások mentve.",
   "settings.overlays.settingsInvalid":
     "Mindkét beállításhoz adjon meg egy számot.",
@@ -8597,7 +8598,7 @@ const hu: LocaleDictionary = {
     "Nincsenek egyéni epizódsablonok. A könyvtárak a beépített epizódsablont használják.",
   "settings.overlays.episodeTemplate": "Epizódsablon",
   "settings.overlays.episodeTemplateFor": "Epizódsablon: {{library}}",
-  "settings.overlays.duplicateTemplate": "Másolat",
+  "settings.overlays.duplicateTemplate": "Duplikálás",
   "settings.overlays.templateCopyName": "{{name}} (másolat)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
     "A(z) „{{name}}” sablont használó könyvtárak a beépített epizódsablonra váltanak, és az epizódképeik újrarajzolódnak.",
@@ -8702,20 +8703,20 @@ const hu: LocaleDictionary = {
     "Az ennél kisebb egyezési százalékú feliratok kimaradnak. A sorozatoknak magasabb küszöb kell, mert az epizódszintű egyeztetésnek pontosnak kell lennie.",
   "settings.sub.searchInterval": "Keresési időköz (óra)",
   "settings.sub.autoDownload": "Automatikus letöltés importáláskor",
-  "settings.sub.excludeAi": "AI-fordította feliratok kizárása",
+  "settings.sub.excludeAi": "AI által fordított feliratok kizárása",
   "settings.sub.excludeMachine": "Gépi fordítású feliratok kizárása",
   "settings.sub.syncEnabled": "Feliratidőzítés automatikus javítása",
   "settings.sub.syncEnabledHelp":
     "Hangelemzéssel javítja a letöltött feliratok időzítési csúszását.",
   "settings.sub.syncThresholdSeries":
-    "Automatikus javítás e százalék alatt vagy ennél (sorozatok)",
+    "Automatikus javítás ennél a százaléknál vagy alatta (sorozatok)",
   "settings.sub.syncThresholdMovie":
-    "Automatikus javítás e százalék alatt vagy ennél (filmek)",
+    "Automatikus javítás ennél a százaléknál vagy alatta (filmek)",
   "settings.sub.syncThresholdHelp":
-    "Az alacsony pontszámú feliratoknál nagyobb az időzítési hibák esélye. Az ennél nagyobb egyezési százalékú feliratokat jól időzítettnek tekinti.",
+    "Az alacsony pontszámú feliratoknál nagyobb az időzítési hibák esélye. Az ennél nagyobb egyezési százalékú feliratokat a Scryer jól időzítettnek tekinti.",
   "settings.sub.syncMaxOffset": "Legnagyobb javítás (másodperc)",
   "settings.sub.syncMaxOffsetHelp":
-    "Az ennél nagyobb időzítésmódosítások kimaradnak, hogy ne rontson el egy valószínűleg már elég pontos feliratot.",
+    "A Scryer kihagyja az ennél nagyobb időzítésmódosításokat, hogy ne rontson el egy valószínűleg már elég pontos feliratot.",
   "settings.sub.syncPluginRequiredTitle": "Enhanced Subtitle Sync szükséges",
   "settings.sub.syncPluginRequiredDescription":
     "Az automatikus időzítésjavítási beállítások feloldásához telepítse ezt: {{plugin}}.",
@@ -8732,11 +8733,11 @@ const hu: LocaleDictionary = {
   "settings.sub.syncPluginLoadFailed":
     "Nem sikerült betölteni a bővítménykatalógust.",
   "settings.sub.syncPluginInstallFailed":
-    "Nem sikerült telepíteni ezt: {{plugin}}: {{error}}",
+    "{{plugin}} telepítése nem sikerült: {{error}}",
   "settings.postProcessing": "Utófeldolgozás",
   "settings.pp.title": "Utófeldolgozó szkriptek",
   "settings.pp.description":
-    "A szkriptek a média importálása után automatikusan futnak. A blokkoló szkriptek prioritási sorrendben futnak. Az elindít-és-elfelejt szkriptek párhuzamosan futnak, az importálási folyamat késleltetése nélkül.",
+    "A szkriptek a média importálása után automatikusan futnak. A blokkoló szkriptek prioritási sorrendben futnak. Az „Indítás és továbblépés” szkriptek párhuzamosan futnak, az importálási folyamat késleltetése nélkül.",
   "settings.pp.noScripts": "Nincs beállított utófeldolgozó szkript.",
   "settings.pp.name": "Szkript neve",
   "settings.pp.namePlaceholder": "pl. Plex értesítése",
@@ -8745,15 +8746,15 @@ const hu: LocaleDictionary = {
   "settings.pp.scriptType": "Szkript típusa",
   "settings.pp.filePath": "Fájl útvonala",
   "settings.pp.filePathHelp":
-    "Egy futtatható szkript abszolút útvonala a szerveren. Argumentumok, átirányítás és shell-kiterjesztés nem érvényesül.",
+    "Egy futtatható szkript abszolút útvonala a szerveren. A Scryer nem alkalmaz argumentumokat, átirányítást és shell-kiterjesztést.",
   "settings.pp.blocking": "Blokkoló",
-  "settings.pp.fireAndForget": "Elindít és elfelejt",
+  "settings.pp.fireAndForget": "Indítás és továbblépés",
   "settings.pp.executionMode": "Futtatási mód",
   "settings.pp.timeout": "Időkorlát (másodperc)",
   "settings.pp.timeoutLabel": "Időkorlát",
   "settings.pp.priority": "Prioritás",
   "settings.pp.priorityHelp": "A kisebb szám fut előbb.",
-  "settings.pp.facets": "Érvényes erre",
+  "settings.pp.facets": "Erre vonatkozik",
   "settings.pp.debug": "Szkriptkimenet rögzítése",
   "settings.pp.runHistory": "Futtatási előzmények",
   "settings.pp.noRuns": "Még nem volt futtatás.",
@@ -8761,7 +8762,7 @@ const hu: LocaleDictionary = {
     "A kimenet nincs rögzítve. A kimenet megtekintéséhez kapcsolja be a hibakeresési módot ennél a szkriptnél.",
   "settings.pp.envHeading": "Környezeti változók",
   "settings.pp.envDescription":
-    "A szkriptek a SCRYER_METADATA változóban egy JSON-tartalmat kapnak, valamint az alább látható kényelmi változókat. Az értékek null-ok lehetnek, ha a Scryer nem rendelkezik velük.",
+    "A szkriptek a SCRYER_METADATA változóban egy JSON-tartalmat kapnak, valamint az alább látható kényelmi változókat. Az értékek null értékűek lehetnek, ha a Scryer nem ismeri őket.",
   "settings.pp.created": "Szkript létrehozva.",
   "settings.pp.updated": "Szkript frissítve.",
   "settings.pp.deleted": "Szkript törölve.",
@@ -8821,7 +8822,7 @@ const hu: LocaleDictionary = {
   "settings.pluginUninstallWarning":
     "A bővítmény eltávolítása véglegesen törli minden beállítását. Ha meg szeretné tartani a beállításait, inkább tiltsa le a bővítményt.",
   "settings.pluginRevertToBundledWarning":
-    "Ez eltávolítja a(z) „{{name}}” letöltött felülíró változatát, és visszaáll a csomagban lévő beépített bővítményre.",
+    "Ez eltávolítja a(z) „{{name}}” letöltött felülíró változatát, és visszaállítja a csomagban lévő beépített bővítményt.",
   "settings.pluginBuiltin": "Beépített",
   "settings.pluginInstalled": "Telepítve",
   "settings.pluginOfficial": "Hivatalos",
@@ -8881,24 +8882,24 @@ const hu: LocaleDictionary = {
   "form.indexerRateLimitSeconds": "Lekérdezések közötti minimális másodperc",
   "form.indexerRateLimitSecondsPlaceholder": "Nincs késleltetés",
   "form.indexerRateLimitSecondsInvalid":
-    "A lekérdezések közötti minimális másodperc egész szám legyen, vagy üres a késleltetés nélküli működéshez.",
+    "A lekérdezések közötti minimális másodpercnek egész számnak kell lennie; késleltetés nélküli működéshez hagyja üresen.",
   "form.indexerMaxQueriesPerMinute": "Lekérdezések percenként legfeljebb",
   "form.indexerMaxQueriesPerMinutePlaceholder": "Nincs korlát",
   "form.indexerMaxQueriesPerMinuteInvalid":
-    "A percenkénti lekérdezések maximuma legalább 1 egész szám legyen, vagy üres a korlát nélküli működéshez.",
+    "A percenkénti lekérdezések maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.indexerMaxRequestsPerMonth": "Kérések havonta legfeljebb",
   "form.indexerMaxGrabsPerMonth": "Letöltésindítások havonta legfeljebb",
   "form.indexerMonthlyLimitPlaceholder": "Nincs korlát",
   "form.indexerMonthlyLimitHelp":
-    "Csak az ez a Scryer-példány által észlelt forgalmat számolja. Egy letöltésindítás a kiadás lekérése előtt lefoglalásra kerül, és bizonytalan kimenetel esetén is beszámít. A korlátok minden hónap elsején 00:00 UTC-kor nullázódnak.",
+    "Csak az ezen Scryer-példány által észlelt forgalmat számolja. A Scryer a letöltésindítást a kiadás lekérése előtt lefoglalja, és bizonytalan kimenetel esetén is beszámítja. A korlátok minden hónap elsején 00:00 UTC-kor nullázódnak.",
   "form.indexerMaxRequestsPerMonthInvalid":
-    "A havi kérések maximuma legalább 1 egész szám legyen, vagy üres a korlát nélküli működéshez.",
+    "A havi kérések maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.indexerMaxGrabsPerMonthInvalid":
-    "A havi letöltésindítások maximuma legalább 1 egész szám legyen, vagy üres a korlát nélküli működéshez.",
+    "A havi letöltésindítások maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.providerTypePlaceholder": "Szolgáltatótípus",
   "form.subtitleProviderValidation": "A név és a szolgáltatótípus kötelező.",
   "form.subtitleProviderFacetsRequired":
-    "Válasszon legalább egy tartalomtípust. A Scryer soha nem keres olyan szolgáltatónál, amelynek nincs ilyenje.",
+    "Válasszon legalább egy tartalomtípust. A Scryer soha nem keres olyan szolgáltatónál, amelyhez nincs kiválasztva tartalomtípus.",
   "form.apiKeyInputPlaceholder": "API-kulcs",
   "form.apiKeyStoredPlaceholder": "tárolva (a megtartáshoz hagyja üresen)",
   "form.usernamePlaceholder": "felhasználónév",
@@ -8918,7 +8919,7 @@ const hu: LocaleDictionary = {
     "Minőségi szintek és archív minőség",
   "qualityProfile.qualityPreference": "Minőségi sorrend",
   "qualityProfile.qualityPreferenceHelp":
-    "A legelőnyösebb elöl. A döntési sorrend minőségiszint-lépésében a kiadások e sorrend szerint kerülnek összehasonlításra. Az új szintek a legkevésbé előnyös helyre kerülnek.",
+    "A legelőnyösebb elöl. A döntési sorrend minőségiszint-lépésében a Scryer e sorrend szerint hasonlítja össze a kiadásokat. Az új szintek a legkevésbé előnyös helyre kerülnek.",
   "qualityProfile.moveQualityTierUp": "{{value}} feljebb mozgatása",
   "qualityProfile.moveQualityTierDown": "{{value}} lejjebb mozgatása",
   "qualityProfile.dragQualityTier": "Húzással átrendezhető: {{value}}",
@@ -8944,7 +8945,7 @@ const hu: LocaleDictionary = {
     "Dolby Vision kiadások engedélyezése. Egyes kijelzők nem tudják helyesen megjeleníteni a Dolby Vision tartalmat, ezért ez nem mindenkinek kívánatos.",
   "qualityProfile.preferRemux": "Remux előnyben",
   "qualityProfile.preferRemuxInfo":
-    "A remuxok fizikai adathordozók teljes minőségű másolatai. Főleg az Audiophile personával hasznos.",
+    "A remuxok fizikai adathordozók teljes minőségű másolatai. Főleg az Audiofil perszónával hasznos.",
   "qualityProfile.allowBdDisk": "BD-lemez",
   "qualityProfile.allowBdDiskInfo":
     "BD-/lemezkép-kiadások (ISO/Blu-ray lemez stílusú kiadások) átengedése a profilon.",
@@ -8974,7 +8975,7 @@ const hu: LocaleDictionary = {
   "qualityProfile.defaultCategoryProfiles": "Alapértelmezett kategóriaprofilok",
   "qualityProfile.scoringAndPreferences": "Pontozás és beállítások",
   "qualityProfile.scoringAndPreferencesInfo":
-    "A kiadások rangsorolásának és szűrésének szabályozása. Állítson be pontozási personát, preferenciákat és minőségjavítási viselkedést.",
+    "A kiadások rangsorolásának és szűrésének szabályozása. Állítson be pontozási perszónát, preferenciákat és minőségjavítási viselkedést.",
   "qualityProfile.facetPersonaUseDefault": "Alapértelmezés használata",
   "qualityProfile.scoringPersona": "Pontozási perszóna",
   "qualityProfile.scoringPersonaInfo":
@@ -8998,12 +8999,12 @@ const hu: LocaleDictionary = {
   "qualityProfile.overridePreferLossless": "Veszteségmentes hang előnyben",
   "qualityProfile.overridePreferLosslessInfo":
     "Pluszpontok a veszteségmentes hangsávot (TrueHD, FLAC, DTS-HD MA) tartalmazó kiadásoknak.",
-  "qualityProfile.overrideBlockUpscaled": "AI-jal felskálázott tiltása",
+  "qualityProfile.overrideBlockUpscaled": "AI-jal felskálázottak tiltása",
   "qualityProfile.overrideBlockUpscaledInfo":
     "AI-jal felskálázott kiadások tiltása. Ezek gyakran műtermékeket tartalmaznak, és nem valódi natív felbontásúak.",
   "qualityProfile.cutoffTier": "Küszöbszint",
   "qualityProfile.cutoffTierInfo":
-    "A minőségjavítás leáll, amint ez a minőségi szint (vagy jobb) letöltésre került. Megakadályozza a felesleges újraletöltéseket.",
+    "A minőségjavítás leáll, amint a Scryer ennek a minőségi szintnek (vagy jobbnak) elindította a letöltését. Megakadályozza a felesleges újraletöltéseket.",
   "qualityProfile.cutoffNone": "Nincs küszöb",
   "qualityProfile.minScoreToGrab": "Minimális pontszám a letöltéshez",
   "qualityProfile.minScoreToGrabInfo":
@@ -9028,7 +9029,7 @@ const hu: LocaleDictionary = {
   "episode.untitledRelease": "Cím nélküli kiadás",
   "episode.filler": "Töltelék",
   "episode.recap": "Összefoglaló",
-  "episode.titleTba": "Később",
+  "episode.titleTba": "Cím később",
   "episode.special": "Különkiadás",
   "episode.ova": "OVA",
   "episode.ona": "ONA",
@@ -9048,7 +9049,7 @@ const hu: LocaleDictionary = {
   "seriesOverview.deleteEpisodeFilesSummary":
     "{{files}} fájl {{episodes}} epizódban",
   "seriesOverview.deleteEpisodeFilesPreviewFailures":
-    "{{count}} fájlnak nem sikerült az előnézete, és a törlésük sikertelen lehet.",
+    "{{count}} fájl előnézete nem sikerült, és a törlésük sikertelen lehet.",
   "mediaFile.pendingScan": "Átvizsgálásra vár",
   "mediaFile.scanFailed": "Átvizsgálás sikertelen",
   "mediaFile.reviewRequired": "Felülvizsgálat szükséges",
@@ -9072,9 +9073,9 @@ const hu: LocaleDictionary = {
   "mediaFile.primary": "Elsődleges",
   "mediaFile.additional": "További",
   "mediaFile.makePrimary": "Elsődlegessé tétel",
-  "mediaFile.audioCount": "{{count}} hang",
+  "mediaFile.audioCount": "{{count}} hangsáv",
   "mediaFile.commentary": "Kommentár",
-  "mediaFile.audioDescription": "Hangalámondásos leírás",
+  "mediaFile.audioDescription": "Audionarráció",
   "mediaFile.hearingImpaired": "Hallássérülteknek",
   "mediaFile.program": "{{id}}. program",
   "mediaFile.discTitle": "Lemez lejátszási címe",
@@ -9087,7 +9088,7 @@ const hu: LocaleDictionary = {
     "Nem sikerült lejátszható címet választani. Válasszon egyet alább.",
   "mediaFile.discOutcomeIncomplete":
     "A kiválasztott cím vizsgálata nem fejeződött be ({{status}}). Válasszon teljes címet, vagy ellenőrizze újra a fájlt.",
-  "mediaFile.discChooseTitle": "Melyik cím legyen lejátszva",
+  "mediaFile.discChooseTitle": "Lejátszandó cím",
   "mediaFile.discAutomaticCurrent": "Jelenleg: {{id}}. cím",
   "mediaFile.discTitleChapterCount": "{{count}} fejezet",
   "mediaFile.discTitleAudioCount": "{{count}} hangsáv",
@@ -9190,7 +9191,7 @@ const hu: LocaleDictionary = {
     "{{file}} jelentése hibásként. A jelentési szabályok vagy egy rendszergazda döntik el, mi történik ezután.",
   "mediaFile.markBadOnly": "Csak hibásnak jelölés",
   "mediaFile.markBadOnlyHint":
-    "A fájl a lemezen marad, és hibásnak lesz jelölve, így ugyanez a fájl nem lesz újra importálva ehhez a címhez.",
+    "A fájl a lemezen marad, a Scryer pedig hibásnak jelöli, így ugyanezt a fájlt nem importálja újra ehhez a címhez.",
   "mediaFile.markBadDeleteSearch": "Hibásnak jelölés, törlés és keresés",
   "mediaFile.markBadDeleteSearchHint":
     "Egy rendszergazdát is megkér, hogy törölje a fájlt, és keressen helyette másikat.",
@@ -9203,7 +9204,7 @@ const hu: LocaleDictionary = {
   "mediaIssue.reason.poorQuality": "Sokkal rosszabb, mint amit a minősége ígér",
   "mediaIssue.reason.other": "Valami más",
   "mediaFile.submitBadReport": "Jelentés beküldése",
-  "mediaFile.markBadSubmitted": "Hibás média jelentés beküldve",
+  "mediaFile.markBadSubmitted": "A hibás médiáról szóló jelentés beküldve",
   "mediaFile.markBadApplied": "Fájl hibásnak jelölve",
   "mediaFile.markBadDeleting":
     "Fájl hibásnak jelölve. Törlés és csere keresése folyamatban.",
@@ -9221,7 +9222,8 @@ const hu: LocaleDictionary = {
   "mediaIssue.allReports": "Minden jelentés",
   "mediaIssue.noPending":
     "Ebben a könyvtárban nincs felülvizsgálatra váró jelentés.",
-  "mediaIssue.noReports": "Ebben a könyvtárban nincs hibás média jelentés.",
+  "mediaIssue.noReports":
+    "Ebben a könyvtárban nincs hibás médiáról szóló jelentés.",
   "mediaIssue.reportsFailed":
     "Nem sikerült betölteni a jelentéseket. Az újrapróbáláshoz frissítsen.",
   "mediaIssue.previousPage": "Előző oldal",
@@ -9236,23 +9238,23 @@ const hu: LocaleDictionary = {
   "mediaIssue.blocked": "Hibásnak jelölve",
   "mediaIssue.deleting": "Törlés",
   "mediaIssue.deleteFailed": "A törlés sikertelen",
-  "mediaIssue.noEligibleRelease": "Nincs megfelelő csere kiadás",
+  "mediaIssue.noEligibleRelease": "Nincs megfelelő cserekiadás",
   "mediaIssue.downloadQueued": "Csere letöltése sorba állítva",
   "mediaIssue.replacementImported": "Csere importálva",
   "mediaIssue.searching": "Csere keresése",
   "mediaIssue.delete": "Törlés",
   "mediaIssue.deleteTitle": "Törli ezt a fájlt, és újra keres?",
   "mediaIssue.deleteHint":
-    "A fájl hibásnak lesz jelölve és törlődik, a letöltési mappájában maradt esetleges másolattal együtt. A Scryer ezután cserét keres.",
+    "A Scryer hibásnak jelöli és törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
   "mediaIssue.deleteRecycleHint":
-    "A fájl hibásnak lesz jelölve és a lomtárba kerül, a letöltési mappájában maradt esetleges másolattal együtt. A Scryer ezután cserét keres.",
+    "A Scryer hibásnak jelöli a fájlt, és a letöltési mappájában maradt esetleges másolattal együtt a lomtárba helyezi, majd cserét keres.",
   "mediaIssue.deletePermanentHint":
-    "A lomtár ki van kapcsolva. A fájl hibásnak lesz jelölve és véglegesen törlődik, a letöltési mappájában maradt esetleges másolattal együtt. A Scryer ezután cserét keres.",
+    "A lomtár ki van kapcsolva. A Scryer hibásnak jelöli és véglegesen törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
   "mediaIssue.deleteAndSearch": "Törlés és keresés",
   "mediaIssue.markBadKeepFile": "Hibásnak jelölés, fájl megtartása",
   "mediaIssue.markBadTitle": "Hibásnak jelöli ezt a fájlt?",
   "mediaIssue.markBadHint":
-    "A fájl a lemezen marad. Ugyanez a fájl nem lesz újra importálva ehhez a címhez.",
+    "A fájl a lemezen marad. A Scryer ugyanezt a fájlt nem importálja újra ehhez a címhez.",
   "mediaIssue.rejectTitle": "Elutasítja ezt a jelentést?",
   "mediaIssue.hardLinkedPair":
     "Ez a fájl hardlinkkel kapcsolódik a letöltési mappában lévő másolatához, így mindkét név ugyanarra az adatra mutat. A törlés csak akkor szabadít fel helyet, ha mindkét név eltűnik. Törölje mindkét nevet, vagy szakítsa meg a műveletet.",
@@ -9262,14 +9264,14 @@ const hu: LocaleDictionary = {
   "mediaIssue.reviewSaved":
     "Felülvizsgálat mentve. A végrehajtás állapotának megtekintéséhez váltson a Minden jelentés nézetre.",
   "mediaIssue.recycleBinUnavailable":
-    "A lomtár be van kapcsolva, de nem használható, ezért semmi sem lett törölve. Ellenőrizze a beállításait, vagy jelölje a fájlt hibásnak, és tartsa meg.",
+    "A lomtár be van kapcsolva, de nem használható, ezért a Scryer semmit sem törölt. Ellenőrizze a beállításait, vagy jelölje a fájlt hibásnak, és tartsa meg.",
   "mediaIssue.remediationUnavailable":
-    "Ez a jelentés nem jogosult a kiválasztott műveletre.",
+    "Erre a jelentésre a kiválasztott művelet nem alkalmazható.",
   "mediaIssue.reportedFileChanged":
     "A jelentett fájl már nem egyezik a jelentéssel. Kérjen új jelentést a jelenlegi fájlról.",
   "mediaIssue.reject": "Elutasítás",
   "mediaIssue.rejectHint":
-    "A fájl nem lesz hibásnak jelölve, és a lemezen semmi sem változik.",
+    "A Scryer nem jelöli hibásnak a fájlt, és a lemezen semmi sem változik.",
   "subtitle.batchProgress":
     "Feliratok keresése: {{completed}} / {{total}} feldolgozva.",
   "subtitle.batchCompleted":
@@ -9327,7 +9329,7 @@ const hu: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatív sorrend",
   "settings.releaseNumberingDvd": "DVD-sorrend",
   "settings.releaseNumberingHelper":
-    "Hogyan legyenek értelmezve az epizódszámok a kiadások nevében.",
+    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat.",
   "settings.libraryNumberingLabel": "Könyvtári számozás",
   "settings.libraryNumberingOfficial": "Hivatalos évadok",
   "settings.libraryNumberingCommunity": "Közösségi évadok",
@@ -9371,7 +9373,7 @@ const hu: LocaleDictionary = {
   "settings.libraryFullHashBackfillLabel":
     "Fájlok hash-ének számítása éjszakánként",
   "settings.libraryFullHashBackfillDescription":
-    "Éjszaka egyszer beolvassa a könyvtár minden fájlját, hogy rögzítse a teljes tartalom hash-ét. Kapcsolja ki az olyan lemezeken lévő könyvtáraknál, amelyeket leállítva tart; ekkor egy fájl hash-e csak akkor olvasódik be, ha egy áthelyezésnek, importálásnak vagy ellenőrzésnek szüksége van rá.",
+    "Éjszaka egyszer beolvassa a könyvtár minden fájlját, hogy rögzítse a teljes tartalom hash-ét. Kapcsolja ki az olyan lemezeken lévő könyvtáraknál, amelyeket leállítva tart; ekkor a Scryer egy fájl hash-ét csak akkor olvassa be, ha egy áthelyezésnek, importálásnak vagy ellenőrzésnek szüksége van rá.",
   "settings.libraryFullHashBackfillDisableTitle":
     "Kikapcsolja az éjszakai hash-számítást?",
   "settings.libraryFullHashBackfillDisableWarning":
@@ -9389,7 +9391,7 @@ const hu: LocaleDictionary = {
   "settings.libraryUnsavedChanges": "Nem mentett módosítások",
   "settings.nfoWriteOnImportLabel": "NFO írása importáláskor",
   "settings.nfoWriteOnImportDescription":
-    "Kodi/Jellyfin/Emby-kompatibilis .nfo metaadatfájlok írása az importált média mellé; meglévő .nfo fájl soha nem lesz felülírva",
+    "Kodi/Jellyfin/Emby-kompatibilis .nfo metaadatfájlok írása az importált média mellé; a Scryer meglévő .nfo fájlt soha nem ír felül",
   "settings.plexmatchWriteOnImportLabel": ".plexmatch írása importáláskor",
   "settings.plexmatchWriteOnImportDescription":
     "Plex-tippfájlok írása a sorozatok pontos, névtalálgatás nélküli egyeztetéséhez",
@@ -9569,7 +9571,7 @@ const hu: LocaleDictionary = {
   "status.downloadClientCreated": "Letöltőkliens mentve.",
   "status.downloadClientUpdated": "Letöltőkliens frissítve.",
   "status.downloadClientDeletedWithMappings":
-    "Letöltőkliens törölve: {{name}}. {{count}} indexelő visszaállt Automatikusra.",
+    "Letöltőkliens törölve: {{name}}. {{count}} indexelő visszaállt az Automatikus beállításra.",
   "status.indexerDownloadClientMappingSaving":
     "Letöltőkliens-útválasztás mentése…",
   "status.indexerDownloadClientMappingSaved":
@@ -9665,7 +9667,7 @@ const hu: LocaleDictionary = {
   "profile.totpRecoveryRemaining": "Hátralévő helyreállító kódok",
   "profile.totpRecoveryCodes": "Helyreállító kódok",
   "profile.totpActionDescription":
-    "A hitelesítő kezeléséhez adjon meg egy hitelesítő kódot.",
+    "A hitelesítő kezeléséhez adjon meg egy hitelesítőkódot.",
   "profile.totpDisable": "Hitelesítő leválasztása",
   "profile.totpRegenerateRecoveryCodes": "Új helyreállító kódok",
   "profile.totpRecoveryCodesRegenerated": "Helyreállító kódok újragenerálva.",
@@ -9758,7 +9760,7 @@ const hu: LocaleDictionary = {
   "requests.status.canceled": "Visszavonva",
   "status.requestApproved": "Jóváhagyva: {{name}}.",
   "status.requestApprovedSearchFailed":
-    "Jóváhagyva: {{name}}, de a keresés nem lett sorba állítva: {{error}}",
+    "Jóváhagyva: {{name}}, de a Scryer nem állította sorba a keresést: {{error}}",
   "status.requestDismissed": "Kérés elvetve: {{name}}.",
   "status.requestUpdated": "Kérés frissítve: {{name}}.",
   "status.requestCanceled": "Kérés visszavonva: {{name}}.",
@@ -9776,10 +9778,10 @@ const hu: LocaleDictionary = {
   "wanted.convergence.searching": "Keresés {{covered}}/{{routed}}",
   "wanted.convergence.converged": "RSS figyelése",
   "wanted.convergence.convergedHint":
-    "Minden indexelőben keresett — az új kiadások RSS-en érkeznek. Az újraellenőrzéshez indítson keresést.",
+    "A Scryer minden indexelőben keresett — az új kiadások RSS-en érkeznek. Az újraellenőrzéshez indítson keresést.",
   "wanted.convergence.deferred": "Várakozás indexelőkvótára",
   "wanted.convergence.deferredHint":
-    "Minden hátralévő indexelő lassít, vagy elfogyott a kvótája; a keresés automatikusan folytatódik.",
+    "Minden hátralévő indexelő várakozási időben van, vagy elfogyott a kvótája; a keresés automatikusan folytatódik.",
   "wanted.convergence.queuedHot": "Sorban · friss",
   "wanted.convergence.queuedCold": "Sorban · régebbi",
   "wanted.searchJobStarted": "A keresés elindult.",
@@ -9821,13 +9823,13 @@ const hu: LocaleDictionary = {
   "wanted.decision.qualityBlocked": "Minőség tiltva",
   "wanted.decision.episodeAvailabilityBlocked": "Várakozás az adás dátumára",
   "wanted.decision.minimumSeeders": "Túl kevés seeder",
-  "wanted.decision.packBelowMissingThreshold": "A csomag a hiányküszöb alatt",
+  "wanted.decision.packBelowMissingThreshold": "Csomag a hiányküszöb alatt",
   "wanted.decision.packForSingleEpisode": "Csomag egyetlen epizódhoz",
   "wanted.decision.upgradeRejected": "Minőségjavítás elutasítva",
   "wanted.decision.pendingDelay": "Késleltetés függőben",
   "wanted.decision.alreadyActive": "Már aktív",
   "wanted.decision.queuedItemBlocksUpgrade": "Várakozás a jelenlegi letöltésre",
-  "wanted.decision.acceptInitial": "Első elfogadás",
+  "wanted.decision.acceptInitial": "Elfogadva első letöltésként",
   "wanted.decision.acceptUpgrade": "Minőségjavítás elfogadva",
   "wanted.decision.rejectInsufficientDelta": "Elégtelen különbség",
   "wanted.decision.rejectCooldown": "Várakozási idő",
@@ -9845,7 +9847,7 @@ const hu: LocaleDictionary = {
   "wanted.downloadStandbyLabel": "{{name}} letöltése",
   "wanted.standbyConflictTitle": "Már folyamatban lévő letöltések",
   "wanted.standbyConflictDescription":
-    "Állítsa sorba ezt: {{name}} ezek mellé a letöltések mellé, vagy szakítsa meg őket, és helyettük ezt állítsa sorba.",
+    "Állítsa sorba ezt a kiadást ({{name}}) a folyamatban lévő letöltések mellé, vagy szakítsa meg azokat, és helyettük ezt állítsa sorba.",
   "wanted.standbyQueue": "Sorba állítás",
   "wanted.standbyQueuedRefreshFailed":
     "A kiadás sorba került, de a listát nem sikerült frissíteni. Az aktuális állapot megtekintéséhez frissítse az oldalt.",
@@ -10045,7 +10047,7 @@ const hu: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "A visszaállítási kéréseket önállóan kell elküldeni. Töltse újra az oldalt, és próbálja újra.",
   "setup.restoreRefusal.restartFailed":
-    "A visszaállítás elő lett készítve, de a Scryer nem tudott vele újraindulni. A Visszaállítás újrapróbálása a biztonsági mentés ismételt előkészítése nélkül futtatja újra az újraindítást, vagy a befejezéshez indítsa újra a Scryert.",
+    "A Scryer előkészítette a visszaállítást, de nem tudott vele újraindulni. A Visszaállítás újrapróbálása a biztonsági mentés ismételt előkészítése nélkül futtatja újra az újraindítást; a befejezéshez a Scryert is újraindíthatja.",
   "setup.restoreCreatedAt": "Létrehozva",
   "setup.restoreSourceVersion": "Forrásverzió",
   "setup.restoreSourceEngine": "Forrásmotor",
@@ -10069,14 +10071,14 @@ const hu: LocaleDictionary = {
     "Mindenen lejátszható. H.264 a H.265 helyett, kerüli a Dolby Visiont, széles eszköztámogatás.",
   "setup.pluginsTitle": "Telepítse a használni kívánt szolgáltatókat",
   "setup.pluginsDescription":
-    "Néhány szolgáltatás, például a qBittorrent, bővítményként kerül hozzáadásra, mielőtt beállítható lenne a Scryerben.",
+    "Néhány szolgáltatást, például a qBittorrentet, bővítményként kell hozzáadni, mielőtt a Scryerben beállíthatná.",
   "setup.pluginsBuiltInTitle": "Már benne van",
   "setup.pluginsBuiltInDescription":
     "Az NZBGet és a SABnzbd további telepítés nélkül beállítható.",
   "setup.pluginsAvailableHint":
     "Telepítse a hivatalos bővítmények közül azokat, amelyeket ezen a gazdagépen használni tervez. Később a Beállításokban még módosíthatja őket.",
   "setup.pluginsNoneFound":
-    "Nem található bővítmény. Frissítse a jegyzéket, vagy folytassa a beépített szolgáltatókkal.",
+    "Nem található bővítmény. Frissítse a nyilvántartást, vagy folytassa a beépített szolgáltatókkal.",
   "setup.recommendedHeading": "Ajánlott",
   "setup.recommendedHint":
     "A legtöbb beállításhoz szükséges bővítmények. Telepítse azokat, amelyek illenek ahhoz, ahogyan a Scryert használja.",
@@ -10103,7 +10105,7 @@ const hu: LocaleDictionary = {
   "setup.rulePackSeadexReason":
     "Kapcsolja be, ha animét gyűjt. Azokat a kiadásokat részesíti előnyben, amelyeket a SeaDex a legjobb elérhetőként tart számon.",
   "setup.rulePackUnavailable":
-    "Jelenleg nem érhető el. Az újrapróbáláshoz frissítse a jegyzéket.",
+    "Jelenleg nem érhető el. Az újrapróbáláshoz frissítse a nyilvántartást.",
   "setup.otherPluginsHeading": "További bővítmények",
   "setup.mediaPathsTitle": "Hol tárolja a médiát?",
   "setup.mediaPathsDescription":
@@ -10119,7 +10121,7 @@ const hu: LocaleDictionary = {
     "Nincs kiválasztott mappa, így ez a könyvtár megtartja a meglévő mappáit.",
   "setup.mediaPathNotReachable": "Még nem érhető el",
   "setup.mediaPathsNotReachableWarning":
-    "Néhány médiaútvonal még nem érhető el. Mentésre kerültek, és később a Beállításokban módosíthatók.",
+    "Néhány médiaútvonal még nem érhető el. A Scryer elmentette őket, és később a Beállításokban módosíthatók.",
   "setup.mediaPathsStoredRootsLoaded":
     "A könyvtárai mentett mappái betöltődtek, és lecserélték a listát. Nézze át a mappákat, majd nyomja meg újra a Tovább gombot.",
   "setup.mediaPathsVerificationUnavailable":
@@ -10170,7 +10172,7 @@ const hu: LocaleDictionary = {
   "setup.monitorWarmupFailed":
     "A háttérben futó előkészítés hibába ütközött. A Scryer újrapróbálja, amikor elindítja az importálást.",
   "setup.monitorWarmupCanceled":
-    "A háttérben futó előkészítés megszakítva. Ha szükséges, a Scryer újraindítja.",
+    "A háttérben futó előkészítés megszakadt. Ha szükséges, a Scryer újraindítja.",
   "setup.importFinalizeFailed":
     "A Scryer nem tudta befejezni a figyelési állapot előkészítését ehhez az importáláshoz.",
   "setup.apiKeyMasked":
@@ -10189,7 +10191,7 @@ const hu: LocaleDictionary = {
     "Hozzon létre egy könyvtárat a tartalom minden kívánt rendezési módjához, majd rendeljen hozzá minden forrásgyökeret.",
   "setup.qualityPersonaTitle": "Minőség és perszóna",
   "setup.qualityPersonaDescription":
-    "Válassza ki a minőségi profilt és a hangolási personát minden hozzárendelt könyvtárhoz.",
+    "Válassza ki a minőségi profilt és a hangolási perszónát minden hozzárendelt könyvtárhoz.",
   "setup.sourcesTitle": "Kliensek és indexelők",
   "setup.sourcesDescription":
     "Válassza ki, mely letöltőklienseket és indexelőket hozza át.",
@@ -10275,7 +10277,7 @@ const hu: LocaleDictionary = {
   "setup.provenanceSource": "Forrás",
   "setup.provenanceScryer": "Scryer",
   "setup.sourcesLoading": "Kliensek és indexelők betöltése…",
-  "setup.duplicatesMerged": "Az ismétlődések példányokon át összevonva",
+  "setup.duplicatesMerged": "A példányok közötti duplikátumok összevonva",
   "setup.summaryLibraries": "Könyvtárak",
   "setup.summaryLibrariesDetail": "Filmek, sorozatok és anime között",
   "setup.summaryInstancesConnected": "Csatlakoztatott példányok",
@@ -10328,7 +10330,7 @@ const hu: LocaleDictionary = {
     "Az egyes címek figyelési állapotának lekérése a példányaiból a háttérben.",
   "setup.monitoredStatusSynced": "Figyelési állapot szinkronizálva",
   "setup.monitoredStatusSyncedDetail":
-    "Minden cím figyelési állapota le lett kérve a példányaiból.",
+    "A Scryer minden cím figyelési állapotát lekérte a példányaiból.",
   "setup.importGateHint":
     "Az importálás nem fejeződhet be, amíg a figyelési állapot szinkronizálása be nem fejeződik.",
   "setup.importGateDoneHint": "Kész — most befejezheti az importálást.",
@@ -10347,7 +10349,7 @@ const hu: LocaleDictionary = {
     "Az importált figyelési állapot beírása a könyvtáraiba. Akkor is folytatódik, ha elhagyja az oldalt.",
   "setup.importApplied": "Importálás alkalmazva",
   "setup.importAppliedDetail":
-    "Minden importált cím figyelési állapota be lett írva a könyvtáraiba.",
+    "A Scryer minden importált cím figyelési állapotát beírta a könyvtáraiba.",
   "setup.importFinalizeFailedTitle": "Az importálás befejezése sikertelen",
   "setup.importFileEvidence":
     "A(z) {{source}} {{direct}} fájlhoz közvetlenül, további {{history}} fájlhoz pedig a letöltési előzmények alapján adott kiadási adatokat.",
@@ -10451,7 +10453,7 @@ const hu: LocaleDictionary = {
   "indexerErrors.noHttpResponse":
     "Nem érkezett HTTP-válasz; ennél az átviteli hibánál csak diagnosztikai adatok vannak.",
   "indexerErrors.headers": "Válaszfejlécek",
-  "indexerErrors.noHeaders": "Nem rögzültek válaszfejlécek.",
+  "indexerErrors.noHeaders": "A Scryer nem rögzített válaszfejléceket.",
   "indexerErrors.body": "Választörzs",
   "indexerErrors.formatted": "Formázott",
   "indexerErrors.raw": "Nyers",
@@ -10465,7 +10467,7 @@ const hu: LocaleDictionary = {
   "indexerErrors.downloadFullBody": "Teljes törzs letöltése",
   "settings.autoBackupsTitle": "Automatikus biztonsági mentések",
   "settings.autoBackupsDisabledMissingKeyToastTitle":
-    "Az automatikus biztonsági mentések le lettek tiltva",
+    "A Scryer letiltotta az automatikus biztonsági mentéseket",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
     "Az automatikus biztonsági mentésekhez mostantól mentett biztonsági mentési kulcs szükséges. Nyissa meg a Biztonsági mentéseket, állítson be kulcsot, és kapcsolja be újra őket.",
   "settings.autoBackupsDisabledMissingKeyToastAction":
@@ -10483,9 +10485,9 @@ const hu: LocaleDictionary = {
   "settings.autoBackupsKeyCleared": "Mentési kulcs törölve.",
   "settings.autoBackupsClearKeyTitle": "Törli a mentési kulcsot?",
   "settings.autoBackupsClearKeyConfirm":
-    "A mentett automatikus mentési kulcs eltávolításra kerül. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
+    "A Scryer eltávolítja a mentett automatikus mentési kulcsot. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
   "settings.autoBackupsClearKeyConfirmBackupsOff":
-    "A mentett automatikus mentési kulcs eltávolításra kerül, és az automatikus mentések kikapcsolnak, amíg új kulcsot nem ment. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
+    "A Scryer eltávolítja a mentett automatikus mentési kulcsot, és az automatikus mentések kikapcsolva maradnak, amíg új kulcsot nem ment. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
   "settings.autoBackupsKeyClearedBackupsOff":
     "Mentési kulcs törölve. Az automatikus mentések kikapcsolva maradnak, amíg új kulcsot nem ment.",
   "settings.autoBackupsKeyHelp":
@@ -10505,7 +10507,7 @@ const hu: LocaleDictionary = {
   "settings.backupLocationResetTitle":
     "Az alapértelmezett mentési mappát használja?",
   "settings.backupLocationResetConfirm":
-    "Az új mentések ide kerülnek: {{path}}. A meglévő mentések a helyükön maradnak, és rejtve lesznek, amíg vissza nem vált.",
+    "Az új mentések ide kerülnek: {{path}}. A meglévő mentések a helyükön maradnak, és rejtve maradnak, amíg vissza nem vált.",
   "settings.backupLocationPickerTitle": "Mentési mappa kiválasztása",
   "settings.backupLocationSaved": "A biztonsági mentések helye mentve.",
   "settings.backupsEmpty": "Még nem készült biztonsági mentés.",
@@ -10551,7 +10553,7 @@ const hu: LocaleDictionary = {
   "settings.recycleBinPathPlaceholder":
     ".scryer-recycle minden könyvtárgyökérben",
   "settings.recycleBinPathHelp":
-    "Ha üresen hagyja, minden könyvtárgyökérben egy .scryer-recycle mappa lesz használva. Egyéni mappa csak minden könyvtárgyökéren kívüli abszolút útvonal lehet.",
+    "Ha üresen hagyja, a Scryer minden könyvtárgyökérben egy .scryer-recycle mappát használ. Egyéni mappának minden könyvtárgyökéren kívüli abszolút útvonalnak kell lennie.",
   "settings.recycleBinPathFilesystemWarning":
     "A mappát a médiával azonos fájlrendszeren tartsa. Más fájlrendszeren a lomtárba helyezés minden fájlt átmásol, majd törli az eredetit, ami lassabb, és megszakítja a letöltőklienssel közös hardlinkeket.",
   "settings.recycleBinPathExistingItems":
@@ -10596,7 +10598,7 @@ const hu: LocaleDictionary = {
   "settings.recycleBinHistoryFor":
     "{{name}} kapcsolódó előzményeinek megjelenítése",
   "settings.recycleBinHistoryEmpty":
-    "Ebben a példányban nincsenek kapcsolt előzmények. Lehet, hogy a cím vagy az események hiányoznak, vagy a bejegyzés régebbi a megőrzött fájl- és beszerzési kapcsolatoknál.",
+    "Ebben a példányban nincsenek kapcsolt előzmények. Lehet, hogy a cím vagy az események hiányoznak, vagy a bejegyzés régebbi, mint a fájl- és beszerzési kapcsolatok megőrzése.",
   "settings.recycleBinHistoryTruncated":
     "Ez az összegzés legfeljebb 50 kapcsolódó eseményt mutat a cím legutóbbi 5000 beszerzési és fájleseménye közül. A régebbi kapcsolódó előzmények kimaradhatnak.",
   "settings.recycleBinFileCountOne": "{{count}} fájl",
@@ -10625,7 +10627,7 @@ const hu: LocaleDictionary = {
   "settings.recycleBinRestoreBadFileOther":
     "{{count}} elem a címéhez hibásnak jelölt fájl.",
   "settings.recycleBinRestoreClearBadFiles":
-    "Visszaállítás mégis, a jelölés megszüntetésével. Ehhez az érintett címek kezelésére jogosultság szükséges.",
+    "Visszaállítás ennek ellenére, a jelölés megszüntetésével. Ehhez az érintett címek kezelésére jogosultság szükséges.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "{{count}} kijelölt lomtárfájl végleges törlése. Ez nem vonható vissza.",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -10636,7 +10638,7 @@ const hu: LocaleDictionary = {
     "Meglévő cseréje és visszaállítás",
   "settings.recycleBinKeepBoth": "Mindkettő megtartása",
   "settings.recycleBinKeepBothDescription":
-    "Az ütköző fájlok -restored utótaggal lesznek visszaállítva.",
+    "Az ütköző fájlok visszaállítása -restored utótaggal.",
   "settings.recycleBinReplaceExisting": "Meglévő cseréje",
   "settings.recycleBinReplaceExistingDescription":
     "Minden jelenlegi fájl a lomtárba kerül, majd a kijelölt fájl a helyére áll vissza.",
@@ -10810,7 +10812,8 @@ const hu: LocaleDictionary = {
   "settings.lifecyclePreviewLimitHelp": "Futásonként legfeljebb {{max}} elem.",
   "settings.lifecyclePreviewRun": "Előnézet futtatása",
   "settings.lifecyclePreviewRunning": "Előnézet futtatása...",
-  "settings.lifecyclePreviewNoTitles": "Egyetlen cím sem lett kiértékelve.",
+  "settings.lifecyclePreviewNoTitles":
+    "A Scryer egyetlen címet sem értékelt ki.",
   "settings.lifecyclePreviewColOutcome": "Eredmény",
   "settings.lifecyclePreviewColReasons": "Okkódok",
   "settings.lifecyclePreviewOutcomeMatch": "EGYEZIK",
@@ -10828,7 +10831,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleRuleDeleted": "A(z) {{name}} életciklus-szabály törölve.",
   "settings.lifecycleRuleState": "Állapot",
   "settings.lifecycleRuleStateHelp":
-    "A letiltott szabályok soha nem kerülnek kiértékelésre. A próbafuttatás rögzíti a jelölteket, de nem tesz velük semmit. Az engedélyezett szabályok minden türelmi idő lejártakor végrehajtják a műveletet a jelöltjeiken.",
+    "A Scryer a letiltott szabályokat soha nem értékeli ki. A próbafuttatás rögzíti a jelölteket, de nem tesz velük semmit. Az engedélyezett szabályok minden türelmi idő lejártakor végrehajtják a műveletet a jelöltjeiken.",
   "settings.lifecycleRuleStateUpdated": "{{name}} frissítve.",
   "settings.lifecycleRuleStateDisabled": "Letiltva",
   "settings.lifecycleRuleStateDisabledHelp": "Soha nem értékelődik ki.",
@@ -10862,7 +10865,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleCandidatesEmptyLifecycleOff":
     "Ezen a példányon az életciklus-szabályok nincsenek bekapcsolva, ezért nem jelennek meg jelöltek.",
   "settings.lifecycleCandidatesEmptyAllDisabled":
-    "Minden szabály le van tiltva, így semmi nem kerül kiértékelésre. Először állítson egy szabályt Próbafuttatás állapotba.",
+    "Minden szabály le van tiltva, így a Scryer semmit sem értékel ki. Először állítson egy szabályt Próbafuttatás állapotba.",
   "settings.lifecycleArmDestructiveIntro":
     "A(z) {{name}} fájlokat töröl. Engedélyezés után minden türelmi idő lejártakor végrehajtja a műveletet az alábbi jelölteken, hacsak a műveletek nem szünetelnek.",
   "settings.lifecycleArmDestructiveTitle":
@@ -10891,7 +10894,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleCandidatesColState": "Állapot",
   "settings.lifecycleCandidatesColFirstMatched": "Első egyezés",
   "settings.lifecycleCandidatesColDue": "Esedékes",
-  "settings.lifecycleCandidatesHeldSince": "Visszatartva ekkor óta: {{time}}",
+  "settings.lifecycleCandidatesHeldSince": "Visszatartás kezdete: {{time}}",
   "settings.lifecycleCandidatesEmpty":
     "Egyetlen jelölt sem felel meg ezeknek a szűrőknek.",
   "settings.lifecycleCandidateExclude": "Cím kizárása",
@@ -10918,9 +10921,9 @@ const hu: LocaleDictionary = {
   "settings.lifecycleRunActionsNow": "Műveletek futtatása most",
   "settings.lifecycleRunActionsRunning": "Műveletek futtatása…",
   "settings.lifecycleRunActionsNeedsRule":
-    "A azonnali végrehajtáshoz válasszon fent egy szabályt.",
+    "Az azonnali végrehajtáshoz válasszon fent egy szabályt.",
   "settings.lifecycleRunActionsHeldHelp":
-    "Az azonnali végrehajtás – mint minden ütemezett futás – először kiértékeli a szabályt, így a visszatartott címeket is újra megvizsgálja. Ha a kiértékelés olyan címet ad hozzá, amely már esedékes (például türelmi idő nélküli szabálynál), azon ugyanabban a futásban végrehajtódik a művelet, a törléseket is beleértve.",
+    "Az azonnali végrehajtás – mint minden ütemezett futás – először kiértékeli a szabályt, így a visszatartott címeket is újra megvizsgálja. Ha a kiértékelés olyan címet ad hozzá, amely már esedékes (például türelmi idő nélküli szabálynál), a Scryer ugyanabban a futásban végrehajtja rajta a műveletet, a törléseket is beleértve.",
   "error.reason.LIFECYCLE_ACTION_RUN_RULE_REQUIRED":
     "Válassza ki, melyik szabály hajtson végre műveletet. A szabályok csak a saját nevükben járnak el, így az azonnali végrehajtáshoz egy szabály kell.",
   "settings.lifecycleRunStarted": "Futás elindítva.",
@@ -10958,7 +10961,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExclusionRemoving": "Eltávolítja {{title}} kizárását?",
   "settings.lifecycleExcludeTitle": "Kizárás az életciklus-szabályokból",
   "settings.lifecycleExcludeBody":
-    "{{title}} a következő kiértékeléstől kezdve ki lesz zárva, és a jelöltje kizárt állapotba kerül.",
+    "A következő kiértékeléstől kezdve a Scryer kizárja ezt a címet: {{title}}; a jelöltje kizárt állapotba kerül.",
   "settings.lifecycleExcludeScope": "Hatókör",
   "settings.lifecycleExcludeScopeGlobal": "Minden szabály",
   "settings.lifecycleExcludeReason": "Ok",
@@ -10971,9 +10974,9 @@ const hu: LocaleDictionary = {
     "Minden életciklus-szabály elemenként egy bemeneti objektumot kap: az input.subject azonosítja a kiértékelt elemet, az input.library megmondja, hol található, az input.facts tartalmazza a tény-pillanatképet, a kiértékelési keret pedig magán az input objektumon van. Egy tény egyszerű érték, és a kulcs egyszerűen hiányzik, ha nincs mit jelenteni — ezért input.facts.monitored-ot írjon, ne állapotellenőrzést. Ha egy szabály olyan tényt olvas, amelyet a Scryer az adott elemnél nem tudott megfigyelni, a Scryer visszatartja az elemet Ön helyett; ezt a védelmet soha nem kell saját maga megírnia.",
   "settings.refLifecycleOutputTitle": "Szabály kimenete",
   "settings.refLifecycleOutputIntro":
-    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A nem pontosan ilyen alakú döntés elutasításra kerül, nem átalakításra.",
+    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A Scryer a nem pontosan ilyen alakú döntést elutasítja, és nem alakítja át.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — logikai érték. Akkor állítsa be, ha maga a szabály nem lát eleget a döntéshez; az unknown mindig felülírja az egyezést. A Scryer által nem megfigyelhető tényeket már kezeli a rendszer, így ez csak a saját megítéléseihez való.",
+    "unknown — logikai érték. Akkor állítsa be, ha maga a szabály nem lát eleget a döntéshez; az unknown mindig felülírja az egyezést. A nem megfigyelhető tényeket a Scryer már kezeli Ön helyett, így ez csak a saját megítéléseihez való.",
   "settings.refLifecycleOutputReasons":
     "reasons — legfeljebb 32 rövid gépi kódot tartalmazó lista vagy halmaz, egyenként legfeljebb 120 karakter, amelyek a döntést magyarázzák. A jelöltnél tárolódnak, és az előnézetben jelennek meg.",
   "settings.refLifecycleOutputNoPackage":
@@ -10989,7 +10992,7 @@ const hu: LocaleDictionary = {
   "settings.lifecyclePreviewExcluded": "Kizárva a műveletekből",
   "settings.lifecyclePreviewEstimatedDue": "Ha most egyezne: {{time}}",
   "settings.lifecyclePreviewDue": "Türelmi határidő: {{time}}",
-  "settings.lifecyclePreviewSubject": "Tesztelem",
+  "settings.lifecyclePreviewSubject": "Tesztelt elem",
   "settings.lifecyclePreviewSample": "Könyvtárminta",
   "settings.lifecycleRuleTemplate": "Sablon",
   "settings.lifecycleRuleTemplatePlaceholder": "Kezdés sablonból",
@@ -11076,7 +11079,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAt":
     "Mikor importáltak először fájlt az elemhez",
   "settings.refLifecycleFactsLastUpgradedAt":
-    "Mikor kapott az elem utoljára minőségjavítást. Még nincs gyűjtve, ezért mindig ismeretlen.",
+    "Mikor kapott az elem utoljára minőségjavítást. A Scryer még nem gyűjti, ezért mindig ismeretlen.",
   "settings.refLifecycleFactsHasFile":
     "Van-e az elemnek legalább egy fájlja a lemezen",
   "settings.refLifecycleFactsFileCount": "Hány fájlja van az elemnek a lemezen",
@@ -11096,7 +11099,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsSeasonPositionByAirDate":
     "Az évad helyezése a legújabb jogosult letöltött epizód szerint",
   "settings.refLifecycleFactsActiveDownloads":
-    "Van-e az elemnek folyamatban lévő letöltése. Még nincs gyűjtve, ezért mindig ismeretlen.",
+    "Van-e az elemnek folyamatban lévő letöltése. A Scryer még nem gyűjti, ezért mindig ismeretlen.",
   "settings.refLifecycleFactsWatchedByUserIds":
     "Az elemet megnézett felhasználók. Évadnál vagy teljes sorozatnál csak azok, akik minden leadott epizódot megnéztek benne, a hiányzó fájlú epizódokat is beleértve. A jövőbeli epizódok kimaradnak; a meg nem határozott adási dátumok vagy hiányos jelek ismeretlenek. A leadott epizód nélküli évad vagy sorozat soha nem számít befejezettnek.",
   "settings.refLifecycleFactsLastWatchedAt":
@@ -11157,7 +11160,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleSectionObsFiles":
     "— Fájlonként egy bejegyzés az input.observations.files.value-ban",
   "settings.refLifecycleObsObservedAt":
-    "Mikor lett megfigyelve az érték, ha a forrás rögzített időpontot",
+    "Mikor figyelték meg az értéket, ha a forrás rögzített időpontot",
   "settings.refLifecycleObsReason":
     "Állandó gépi kód, amely megmagyarázza, miért ismeretlen a tény, vagy miért nincs értéke egy absent ténynek",
   "settings.refLifecycleFactsMonitoredValue": "Igaz, ha az elem figyelt",
@@ -11182,7 +11185,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Az első importálás RFC3339 időbélyege",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Mindig unknown not_yet_collected okkal: a Scryer még nem rögzíti a minőségjavításokat, így az ezt olvasó szabály visszatartásra kerül",
+    "Mindig unknown not_yet_collected okkal: a Scryer még nem rögzíti a minőségjavításokat, így visszatartja az ezt olvasó szabályt",
   "settings.refLifecycleFactsHasFileValue":
     "Igaz, ha legalább egy fájl van a lemezen",
   "settings.refLifecycleFactsFileCountValue": "A lemezen lévő fájlok száma",
@@ -11203,7 +11206,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
     "Az 1. helyezés a legújabb jogosult, letöltött, leadott, nem különkiadás epizódot tartalmazó évad. A védett fájlok is elfoglalnak egy helyezést.",
   "settings.refLifecycleFactsActiveDownloadsValue":
-    "Mindig unknown not_yet_collected okkal: a letöltési állapot még nincs beolvasva, így az ezt olvasó szabály visszatartásra kerül",
+    "Mindig unknown not_yet_collected okkal: a Scryer még nem olvassa be a letöltési állapotot, így visszatartja az ezt olvasó szabályt",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Mindenki azonosítója, aki lejátszotta, rendezve és ismétlődés nélkül; az üres lista azt jelenti, hogy senki. Évadnál vagy sorozatnál egy személy csak akkor számít, ha minden leadott epizódot megnézett benne, a hiányzó fájlokat is beleértve. A jövőbeli epizódok kimaradnak; a hiányzó epizódelőzmények vagy meg nem határozott adási dátumok ismeretlenek. A megtekintési tények ismeretlenek, ha nincs csatlakoztatott médiaszerver (no_media_server_connection), ha egy kapcsolat még soha nem szinkronizált hibátlanul (signal_sync_never_succeeded), ha az utolsó hibátlan szinkronizálás 48 óránál régebbi (signals_stale), ha senkinek nincs ellenőrzött, összekapcsolt médiaszerver-fiókja (no_linked_participants), ha vannak összekapcsolt fiókok, de még egy szinkronizálás sem olvasta be őket (participants_not_yet_swept), és ha egy lejátszás nem rendelhető Scryer-felhasználóhoz (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
@@ -11227,7 +11230,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsListsOnEnabledListValue":
     "Igaz, amíg legalább egy engedélyezett lista tartalmazza az elemet",
   "settings.refLifecycleFactsListsNamesValue":
-    "Csak nyilvános listák nevei, rendezve; egy tag személyes listája soha nem kerül megnevezésre",
+    "Csak nyilvános listák nevei, rendezve; egy tag személyes listáját a Scryer soha nem nevezi meg",
   "settings.refLifecycleFactsListsLeftAllValue":
     "Igaz, ha minden lista, amelyen az elem szerepelt, eltávolította; hamis, amíg egy még tartalmazza, vagy ha egyik sem tartalmazta soha",
   "settings.refLifecycleFactsListsLeftAtValue":
@@ -11251,13 +11254,13 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsListsOnLeaveValue":
     "Rendezett értékek a következőkből: keep, log, unmonitor és tag",
   "settings.refLifecycleFactsListsLeftHandledValue":
-    "Igaz, ha minden lekerülés kezelve lett; absent no_list_left okkal, ha egyik lista sem távolította el az elemet",
+    "Igaz, ha a Scryer minden lekerülést kezelt; absent no_list_left okkal, ha egyik lista sem távolította el az elemet",
   "settings.refLifecycleFactsListsMembershipStatesValue":
     "Rendezett állapotok, például in_library, added, requested vagy held",
   "settings.refLifecycleFactsRequestOriginValue":
     "A manual, public_list vagy personal_list egyike; absent title_not_requested okkal, ha nem kérés hozta létre a címet",
   "settings.refLifecycleFactsRequestListNameValue":
-    "A nyilvános lista neve; absent no_public_request_list okkal kézi és személyes listás kéréseknél, mert személyes lista soha nem kerül megnevezésre",
+    "A nyilvános lista neve; absent no_public_request_list okkal kézi és személyes listás kéréseknél, mert a Scryer személyes listát soha nem nevez meg",
   "settings.refLifecycleSectionFiles":
     "— Fájlonként egy bejegyzés az input.facts.files-ban",
   "settings.refLifecycleFileSizeBytes": "A fájl mérete bájtban",
@@ -11496,7 +11499,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, ha a cím nyerte; person, ha egy személy nyerte a címért",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Lejátszások minden fiókon, minden engedélyezett médiaszerveren, Scryer-felhasználóhoz kapcsolva vagy sem, összesítve. Unknown audience_not_read okkal, amíg nem olvasták be nemrég minden fiókot, és a szokásos megtekintésitény-okokkal, amikor a megtekintési tények ismeretlenek.",
+    "Lejátszások minden fiókon, minden engedélyezett médiaszerveren, Scryer-felhasználóhoz kapcsolva vagy sem, összesítve. Unknown audience_not_read okkal, amíg a Scryer nemrég be nem olvasta az összes fiókot, és a szokásos megtekintésitény-okokkal, amikor a megtekintési tények ismeretlenek.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Azoknak a felhasználóknak az azonosítói, akiknek a megtekintési listáján szerepel a cím. Megtekintési lista a felhasználó saját, engedélyezett, bejelentkezett Plex-, Trakt-, TMDb- vagy MDBList-megtekintési listája, Simkl- vagy MyAnimeList-tervezett listája, illetve AniList-tervezési listája. Unknown watchlist_not_synced okkal, amíg bármely megtekintési lista még soha nem szinkronizált, legutóbb sikertelen volt, ki van kapcsolva, nincs szinkronizálásra állítva vagy elvesztette a fiókját, és watchlist_stale okkal, amíg bármelyik nem szinkronizált nemrég.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11514,7 +11517,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Azoknak a felhasználóknak a nevei, akik kedvencnek jelölték az elemet, a favorited_by_user_ids szerint számolva; unknown user_not_found okkal, ha egyikük már nem létezik, valamint ugyanazokkal az okokkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Igaz, ha egy Jellyfinből vagy Embyből beolvasott kedvenc lefedi az elemet, a favorited_by_user_ids szerint számolva, függetlenül attól, hogy a fiók Scryer-felhasználóhoz van-e kapcsolva. Hamis, ha minden engedélyezett Jellyfin- és Emby-szerver minden fiókjának kedvencei nemrég teljesen be lettek olvasva, és egyik sem fedi le az elemet. Unknown audience_favorites_not_read okkal, amíg egy ilyen szerver valamelyik fiókjáról nincs friss, teljes beolvasás, audience_favorites_unsupported okkal, amíg egy Plex-szerver engedélyezve van, mivel a Plex-fiókoknak lehetnek a Scryer számára olvashatatlan kedvencei, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
+    "Igaz, ha egy Jellyfinből vagy Embyből beolvasott kedvenc lefedi az elemet, a favorited_by_user_ids szerint számolva, függetlenül attól, hogy a fiók Scryer-felhasználóhoz van-e kapcsolva. Hamis, ha a Scryer minden engedélyezett Jellyfin- és Emby-szerver minden fiókjának kedvenceit nemrég teljesen beolvasta, és egyik sem fedi le az elemet. Unknown audience_favorites_not_read okkal, amíg egy ilyen szerver valamelyik fiókjáról nincs friss, teljes beolvasás, audience_favorites_unsupported okkal, amíg egy Plex-szerver engedélyezve van, mivel a Plex-fiókoknak lehetnek a Scryer számára olvashatatlan kedvencei, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Igaz, ha egy kérő kedvencnek jelölte az elemet, a favorited_by_user_ids szerint számolva; absent title_not_requested okkal, ha senki sem kérte, unknown requester_not_linked okkal, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, favorites_member_not_read okkal, ha egy kérő kedvenceiről nincs friss, teljes beolvasás, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11583,7 +11586,7 @@ const hu: LocaleDictionary = {
   "settings.ruleBuilderValue": "Érték",
   "settings.ruleBuilderDays": "Nap",
   "settings.lifecycleBuilderActionsHelp":
-    "A műveletek a felsorolás sorrendjében futnak. Az egymással nem kombinálható műveletek letiltásra kerülnek, ha egy ütközőt már kiválasztott.",
+    "A műveletek a felsorolás sorrendjében futnak. Ha már kiválasztott egy műveletet, a vele nem kombinálható műveletek nem választhatók.",
   "settings.ruleBuilderOutputConflict": "Nem kombinálható ezzel: {{outputs}}.",
   "settings.ruleBuilderQualityProfilePlaceholder": "Válasszon minőségi profilt",
   "settings.ruleBuilderUserPlaceholder": "Válasszon felhasználót",
@@ -11710,36 +11713,36 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleOutputFlagHeads":
     "Az érték nélküli műveletek logikai értékek: if-fel definiálja őket, és a művelet akkor érvényes, ha a törzs teljesül. A címre: unmonitor, monitor, search, fetch_subtitles, delete_files és delete_title. Egy sorozat egy évadára: monitor_season, unmonitor_season, delete_season_files és fetch_season_subtitles. Egy epizódra: monitor_episode, unmonitor_episode, delete_episode_files és fetch_episode_subtitles.",
   "settings.refLifecycleOutputValueHeads":
-    "Az értékkel rendelkező műveletek := jellel literált kapnak. A set_quality_profile, move_to_library, move_to_root, notify, notify_season és notify_episode karakterláncot vár; az add_tags és a remove_tags karakterláncok listáját. Egy else-lánc választhat literálok között; a számított érték elutasításra kerül.",
+    "Az értékkel rendelkező műveletek := jellel literált kapnak. A set_quality_profile, move_to_library, move_to_root, notify, notify_season és notify_episode karakterláncot vár; az add_tags és a remove_tags karakterláncok listáját. Egy else-lánc választhat literálok között; a számított értéket a Scryer elutasítja.",
   "settings.refLifecycleOutputHelpers":
     "Minden más szabálynév az Ön saját segédje. Csak akkor van hatása, ha egy művelet, az unknown vagy a reasons használja.",
   "settings.refLifecycleActionsTitle": "Műveletek",
   "settings.refLifecycleActionsOrder":
     "A Scryer egy elem műveleteit ebben a sorrendben hajtja végre, függetlenül attól, milyen sorrendben szerepelnek a forrásban: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
-    "A days_since(timestamp) egy RFC3339 időbélyeg és a kiértékelési idő közötti egész napokat adja vissza, így a days_since(input.facts.added_at) > 180 azt jelenti, hogy több mint 180 napja lett hozzáadva.",
+    "A days_since(timestamp) egy RFC3339 időbélyeg és a kiértékelési idő közötti egész napokat adja vissza, így a days_since(input.facts.added_at) > 180 azt jelenti, hogy több mint 180 napja adták hozzá.",
   "settings.refLifecycleActionsNotify":
     "A notify egyszer küldi el az üzenetét, miután a szabály többi művelete ténylegesen módosított valamit, vagy azonnal, ha a notify a szabály egyetlen művelete. Nem megy ki semmi, ha minden művelet már érvényben volt. Az előnézetek és próbafuttatások soha nem küldik el.",
   "settings.refLifecycleActionsConflicts":
-    "Az ütköző műveletek okkal visszatartásra kerülnek ahelyett, hogy bármelyik végrehajtódna. Ez vonatkozik egy elemen belül például a monitor és az unmonitor párosra, vagy ugyanannak a címkének a hozzáadására és eltávolítására, valamint egy címre az évadaival vagy epizódjaival szemben és egy évadra az epizódjaival szemben, például ha egy sorozatot figyelni kezd, miközben az egyik évadának fájljait törli.",
+    "Ütköző műveleteknél a Scryer egyiket sem hajtja végre, hanem okkal visszatartja az elemet. Ez vonatkozik egy elemen belül például a monitor és az unmonitor párosra, vagy ugyanannak a címkének a hozzáadására és eltávolítására, valamint egy címre az évadaival vagy epizódjaival szemben és egy évadra az epizódjaival szemben, például ha a szabály figyeli a sorozatot, miközben az egyik évadának fájljait törli.",
   "settings.refLifecycleTagActionsTitle": "Címkeműveletek",
   "settings.refLifecycleTagActionsNote":
-    "Az add_tags és a remove_tags felhasználói címkéket ír az egyező címre. Minden címkének léteznie kell a rendszergazda által a Beállításokban kezelt címkenyilvántartásban, és a címkék kisbetűvel tárolódnak — ha egy szabály utólag törölt címkét nevez meg, tag_not_defined okkal visszatartásra kerül, ahelyett hogy írná.",
+    "Az add_tags és a remove_tags felhasználói címkéket ír az egyező címre. Minden címkének léteznie kell a rendszergazda által a Beállításokban kezelt címkenyilvántartásban, és a címkék kisbetűvel tárolódnak — ha egy szabály utólag törölt címkét nevez meg, a Scryer tag_not_defined okkal visszatartja, ahelyett hogy írná a címkét.",
   "settings.refLifecycleTagOscillationNote":
     "Két szabály, amely ugyanazon a címen ugyanarra a címkére ellentétes módosítást ír, mindkét jelöltet tag_patch_conflict okkal visszatartja, ahelyett hogy az utoljára futó nyerne. Ha az egyik szabály hozzáad egy címkét, egy másik pedig egy későbbi futásban eltávolítja, azt ez nem fogja meg: ez szerkesztési hiba, amely a végtelenségig ide-oda váltogatja a címkét, ezért úgy szűkítse a kettőt, hogy ne egyezhessenek egyszerre.",
   "settings.lifecycleTemplateGallery": "Kezdősablonok",
   "settings.lifecycleTemplateApply": "Sablon használata",
   "settings.lifecycleTemplateFacetMovie": "Filmek",
   "settings.lifecycleTemplateFacetShow": "Sorozatok",
-  "settings.lifecycleTemplateGraceBadge": "{{count}} nap türelmi idő",
+  "settings.lifecycleTemplateGraceBadge": "{{count}} napos türelmi idő",
   "settings.lifecycleTemplateNoGraceBadge": "Nincs türelmi idő",
   "settings.lifecycleTemplateNeedsProfileBadge": "Adjon meg célprofilt",
   "settings.lifecycleTemplateDeadWantedTitle": "Elakadt keresett bejegyzések",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Még figyelt címek, amelyekhez soha nem érkezett fájl. A tények egyszerű értékek, így az a cím, amelynek figyelési vagy fájlállapotát a Scryer nem látja, egyezés helyett visszatartásra kerül. 30 napos türelmi idő után a hatókör figyelése megszűnik, a lemezen már lévő tartalom pedig érintetlen marad.",
+    "Még figyelt címek, amelyekhez soha nem érkezett fájl. A tények egyszerű értékek, így azt a címet, amelynek figyelési vagy fájlállapotát a Scryer nem látja, egyezés helyett visszatartja. 30 napos türelmi idő után a hatókör figyelése megszűnik, a lemezen már lévő tartalom pedig érintetlen marad.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Könyvtár elöregedése",
   "settings.lifecycleTemplateLibraryAgingDescription":
-    'Figyelem: ez a sablon törli a címet és a fájljait. Minden fájllal rendelkező cím kiöregszik, hacsak nem viseli a "keep" címkét. Előbb 180 napos türelmi idő fut le, és a példány kapcsolóinak, valamint e szabály saját élesítésének is egyeznie kell, mielőtt bármi eltávolításra kerül.',
+    'Figyelem: ez a sablon törli a címet és a fájljait. Minden fájllal rendelkező cím kiöregszik, hacsak nem viseli a "keep" címkét. Előbb 180 napos türelmi idő fut le, és a példány kapcsolóinak, valamint e szabály saját élesítésének is engedélyeznie kell a törlést, mielőtt a Scryer bármit eltávolítana.',
   "settings.lifecycleTemplateAddedLongAgoTitle":
     "Több mint 180 napja hozzáadva",
   "settings.lifecycleTemplateAddedLongAgoDescription":
@@ -11762,7 +11765,7 @@ const hu: LocaleDictionary = {
     "Címek, amelyeket átvizsgálás fedezett fel, nem pedig személy adott hozzá, és amelyeknek van fájljuk. 60 nap után a hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
   "settings.lifecycleTemplateWatchedRequestedTitle": "Minden kérő megnézte",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Figyelem: ez a sablon törli a címet és a fájljait. A kért filmekkel egyezik, amelyeket minden kérőjük lejátszott, 30 napos türelmi idő után. Csak filmek: a Scryer filmenként és epizódonként rögzíti a lejátszásokat, sorozatonként soha, így egy sorozat egyezés helyett visszatartásra kerül. Akkor is visszatartásra kerül, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, vagy az utolsó jelszinkronizálás 48 óránál régebbi — a részleges megtekintési kép nem ad alapot a törlésre.",
+    "Figyelem: ez a sablon törli a címet és a fájljait. A kért filmekkel egyezik, amelyeket minden kérőjük lejátszott, 30 napos türelmi idő után. Csak filmek: a Scryer filmenként és epizódonként rögzíti a lejátszásokat, sorozatonként soha, így egy sorozatot egyezés helyett visszatart. Akkor is visszatartja, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, vagy az utolsó jelszinkronizálás 48 óránál régebbi — a részleges megtekintési kép nem ad alapot a törlésre.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Lejárt kérési megtartási időszakok",
   "settings.lifecycleTemplateExpiredLeasesDescription":
@@ -11780,31 +11783,31 @@ const hu: LocaleDictionary = {
     "Figyelem: ez az évadszintű sablon megszünteti a figyelést és törli a fájlokat azokból az évadokból, amelyek az évadok legújabb jogosult letöltött epizódja alapján a két legújabbnál régebbiek. A különkiadások, a jövőbeli epizódok, a hiányzó fájlok és a meg nem határozott dátumok nem kapnak helyezést; a védett évadok is elfoglalnak helyet.",
   "settings.lifecycleTemplateLeftEveryListTitle": "Minden listáról lekerült",
   "settings.lifecycleTemplateLeftEveryListDescription":
-    "Címek, amelyeket minden nyilvános vagy személyes lista eltávolított, miután minden lekerülés kezelve lett, és az utolsó több mint 30 napja történt. A hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
+    "Címek, amelyeket minden nyilvános vagy személyes lista eltávolított, miután a Scryer minden lekerülést kezelt, és az utolsó több mint 30 napja történt. A hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
   "settings.lifecycleTemplateListAddedUnwatchedTitle":
     "Lista adta hozzá, soha nem nézték meg",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
-    "Hozzáadja a needs-review címkét azokhoz a címekhez, amelyeket több mint 90 napja egy lista adott hozzá, és senki sem játszotta le őket. Visszatartja, ha a megtekintési kép hiányos. Semmi sem törlődik.",
+    "Hozzáadja a needs-review címkét azokhoz a címekhez, amelyeket több mint 90 napja egy lista adott hozzá, és senki sem játszotta le őket. Visszatartja a címet, ha a megtekintési kép hiányos. Semmit sem töröl.",
   "settings.lifecycleTemplateRollingSeasonsTitle":
     "Következő évad, ha egy kérő 80%-nál tart",
   "settings.lifecycleTemplateRollingSeasonsDescription":
-    "Figyelni kezd egy évadot, amint egy kérő elérte az előző évad leadott epizódjainak 80%-át (például a 10-ből a 8. epizódot), ami egyben keresést is indít rá. Ez a kérő adott epizódjának elindítása után kb. 15 percen belül történik meg. Csak az első évadot kérje, a későbbiek a nézés ütemében követik. A kérő által már befejezett évad érintetlen marad. Visszatartja, ha a megtekintési kép hiányos. Semmi sem törlődik.",
+    "Figyelni kezd egy évadot, amint egy kérő elérte az előző évad leadott epizódjainak 80%-át (például a 10-ből a 8. epizódot), ami egyben keresést is indít rá. Ez a kérő adott epizódjának elindítása után kb. 15 percen belül történik meg. Csak az első évadot kérje, a későbbiek a nézés ütemében követik. A kérő által már befejezett évad érintetlen marad. Visszatartja a címet, ha a megtekintési kép hiányos. Semmit sem töröl.",
   "settings.lifecycleTemplatePulsarrPilotRollingTitle":
     "Pulsarr: Pilot Rolling",
   "settings.lifecycleTemplatePulsarrPilotRollingDescription":
-    "A Pilot epizódfigyelési típussal hozzáadott sorozatokhoz. Amint bármelyik néző elindítja a pilotot, az 1. évad többi része figyelt lesz, és minden későbbi évad figyelt lesz, amint bármelyik néző két epizódra van az előző évad végétől. Egy évad figyelése keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A valaki által már befejezett évad érintetlen marad. Visszatartja, ha a megtekintési kép hiányos. Semmi sem törlődik.",
+    "A Pilot epizódfigyelési típussal hozzáadott sorozatokhoz. Amint bármelyik néző elindítja a pilotot, figyelni kezdi az 1. évad többi részét, minden későbbi évadot pedig akkor, amikor bármelyik néző két epizódra van az előző évad végétől. Egy évad figyelése keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A valaki által már befejezett évad érintetlen marad. Visszatartja a címet, ha a megtekintési kép hiányos. Semmit sem töröl.",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Az Első évad figyelési típussal hozzáadott sorozatokhoz. Minden későbbi évad figyelt lesz, amint bármelyik néző két epizódra van az előző évad végétől, ami egyben keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A már teljesen figyelt vagy valaki által már befejezett évad érintetlen marad. Visszatartja, ha a megtekintési kép hiányos. Semmi sem törlődik.",
+    "Az Első évad figyelési típussal hozzáadott sorozatokhoz. Figyelni kezd minden későbbi évadot, amint bármelyik néző két epizódra van az előző évad végétől, ami egyben keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A már teljesen figyelt vagy valaki által már befejezett évad érintetlen marad. Visszatartja a címet, ha a megtekintési kép hiányos. Semmit sem töröl.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
-    "A Minden évad első epizódja figyelési típussal hozzáadott sorozatokhoz. Amint bármelyik néző elindítja egy évad első epizódját, az évad többi része figyelt lesz, ami egyben keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A valaki által már befejezett évad érintetlen marad. Visszatartja, ha a megtekintési kép hiányos. Semmi sem törlődik.",
+    "A Minden évad első epizódja figyelési típussal hozzáadott sorozatokhoz. Amint bármelyik néző elindítja egy évad első epizódját, figyelni kezdi az évad többi részét, ami egyben keresést is indít rá. Ez az adott epizód elindítása után kb. 15 percen belül történik meg. A valaki által már befejezett évad érintetlen marad. Visszatartja a címet, ha a megtekintési kép hiányos. Semmit sem töröl.",
   "settings.requestRules": "Kérési szabályok",
   "settings.noRequestRulesFound": "Még nincsenek kérési szabályok.",
   "settings.requestRulesDefault":
-    "Engedélyezett szabály nélkül az Automatikus jóváhagyás jogosultsággal rendelkező tagok kérései jóváhagyásra kerülnek, minden más kérés felülvizsgálatra vár.",
+    "Engedélyezett szabály nélkül a Scryer jóváhagyja az Automatikus jóváhagyás jogosultsággal rendelkező tagok kéréseit, minden más kérés felülvizsgálatra vár.",
   "settings.requestRuleEnabledUpdated": "{{name}} frissítve.",
   "settings.requestRuleRequesterFieldsHint":
     "Ez a szabály kérőmezőket olvas, és a mentéséhez Kezelési jogosultság szükséges.",
@@ -11830,7 +11833,7 @@ const hu: LocaleDictionary = {
     "A szerkesztőben lévő egyeztető nincs mentve. A folytatás lecseréli.",
   "settings.requestPreviewTitle": "A szabály kipróbálása egy kérésen",
   "settings.requestPreviewSubtitle":
-    "Egy egyeztetőt futtat az Ön által leírt kérésen. Semmi sem kerül beküldésre vagy rögzítésre.",
+    "Egy egyeztetőt futtat az Ön által leírt kérésen. Semmit sem küld be és semmit sem rögzít.",
   "settings.requestPreviewRuleSelect": "Szabály",
   "settings.requestPreviewRuleSelectPlaceholder": "Válasszon szabályt",
   "settings.requestPreviewUser": "Kérő",
@@ -11879,10 +11882,10 @@ const hu: LocaleDictionary = {
   "settings.requestTemplateNamedRequestersTitle":
     "Megnevezett kérők, családbarát besorolású média",
   "settings.requestTemplateNamedRequestersDescription":
-    "Három megnevezett személy kéréseit hagyja jóvá, ha a besorolás családbarát, és felcímkézi közülük a leginkább családbarátokat. A nevek helyőrzők: mentés előtt cserélje le őket a fiókválasztóval.",
+    "Három megnevezett személy kéréseit hagyja jóvá, ha a besorolás családbarát, a leginkább családbarát médiát pedig felcímkézi. A nevek helyőrzők: mentés előtt cserélje le őket a fiókválasztóval.",
   "settings.requestTemplateShortLeaseTitle": "Rövid megtartás egy személytől",
   "settings.requestTemplateShortLeaseDescription":
-    "Egy megnevezett személy kéréseit hagyja jóvá, ha legfeljebb két hétig kéri a média megtartását. Az örökös megtartásra vonatkozó kérés nem tartalmaz napszámot, így itt nem kerül jóváhagyásra.",
+    "Egy megnevezett személy kéréseit hagyja jóvá, ha legfeljebb két hétig kéri a média megtartását. Az örökös megtartásra vonatkozó kérés nem tartalmaz napszámot, így ez a szabály nem hagyja jóvá.",
   "settings.requestTemplateLowResolutionTitle": "Alacsony felbontású kérések",
   "settings.requestTemplateLowResolutionDescription":
     "Egy megnevezett személy kéréseit hagyja jóvá, ha az általa választott minőségi profil legfeljebb 720p-ig megy.",
@@ -11905,15 +11908,15 @@ const hu: LocaleDictionary = {
     "A kérési szabály egyetlen dokumentumot olvas, amely leírja a kérést, a kérő személyt, a célkönyvtárat, és azt, amit a Scryer a médiáról tud. A tények egyszerű értékek. A Scryer által nem megfigyelhető tény egyszerűen hiányzik, és az ilyen tényt olvasó szabály találgatás helyett egy személynek tartja vissza a kérést — ezt a védelmet soha nem kell saját maga megírnia.",
   "settings.refReqOutputTitle": "Mit definiál egy kérési szabály",
   "settings.refReqOutputIntro":
-    "Egy szabálynak szavazatot, a jóváhagyást alakító értéket vagy add_tags-et kell definiálnia; az ezek egyikét sem definiáló szabály mentéskor elutasításra kerül. Az értékkel rendelkező fejek := jellel egyszerű literált kapnak.",
+    "Egy szabálynak szavazatot, a jóváhagyást alakító értéket vagy add_tags-et kell definiálnia; az ezek egyikét sem definiáló szabályt a Scryer mentéskor elutasítja. Az értékkel rendelkező fejek := jellel egyszerű literált kapnak.",
   "settings.refReqOutputApprove":
     "approve — a kérés személyes ellenőrzés nélkül teljesíthető.",
   "settings.refReqOutputDeny":
-    "deny — a kérés elutasításra kerül. Szabályok között az elutasítás minden más szavazatot felülír; egy szabályon belül a manual erősebb a deny-nál.",
+    "deny — a Scryer elutasítja a kérést. Szabályok között az elutasítás minden más szavazatot felülír; egy szabályon belül a manual erősebb a deny-nál.",
   "settings.refReqOutputManual":
     "manual — a kérés egy személyhez kerül, hacsak egy másik szabály el nem utasítja. A hibára futó vagy visszatartott szabály manualnak számít.",
   "settings.refReqOutputTags":
-    'add_tags := ["…"] — címkék a címhez, csak jóváhagyáskor kerülnek alkalmazásra.',
+    'add_tags := ["…"] — címkék a címhez; a Scryer csak jóváhagyáskor alkalmazza őket.',
   "settings.refReqOutputSetQualityProfile":
     'set_quality_profile := "Profile name" — jóváhagyás ezzel a minőségi profillal a kért helyett.',
   "settings.refReqOutputSetLeaseDays":
@@ -11927,7 +11930,7 @@ const hu: LocaleDictionary = {
   "settings.refReqOutputNotify":
     'notify := "…" — ennek az értesítésnek a küldése.',
   "settings.refReqOutputShapingOutcome":
-    "Az automatikusan jóváhagyott kérés ezeket az értékeket kapja. A felülvizsgálatra visszatartott kérés javaslatként mutatja őket a jóváhagyónak, az elutasított pedig csak a nyomkövetésében sorolja fel őket. Ha két szabály ugyanarra eltérő értéket állít be, a kérés felülvizsgálatra kerül.",
+    "Az automatikusan jóváhagyott kérés ezeket az értékeket kapja. A felülvizsgálatra visszatartott kérés javaslatként mutatja őket a jóváhagyónak, az elutasított pedig csak a nyomkövetésében sorolja fel őket. Ha két szabály ugyanarra eltérő értéket állít be, a Scryer felülvizsgálatra visszatartja a kérést.",
   "settings.refReqOutputNoSchedule":
     "A kérési szabályoknak nincs ütemezésük: minden kérésnél és a kérő előzetes ellenőrzésénél futnak.",
   "settings.refReqOutputReasons":
@@ -11941,9 +11944,9 @@ const hu: LocaleDictionary = {
   "search.keepForCustomLabel": "Megtartási napok",
   "search.keepForHelp":
     "Meddig tartja meg a Scryer Önnek ezt a médiát. Ha az idő lejár, egy életciklus-szabály eltávolíthatja; az örökös megtartás soha nem jár le.",
-  "requests.preflightAutoApprove": "Ez automatikusan jóváhagyásra kerül",
+  "requests.preflightAutoApprove": "A Scryer ezt automatikusan jóváhagyja",
   "requests.preflightManualReview": "Ehhez jóváhagyás szükséges",
-  "requests.preflightDeny": "Ez elutasításra kerülne: {{reasons}}",
+  "requests.preflightDeny": "A Scryer ezt elutasítaná: {{reasons}}",
   "requests.preflightTags": "Címkék, amelyeket kapni fog: {{tags}}.",
   "requests.shapingTitle": "A jóváhagyás így módosulna",
   "requests.shapingSetBy": "beállította: {{rule}}",
@@ -11983,11 +11986,11 @@ const hu: LocaleDictionary = {
   "settings.refReqReportFactsReporterRequestedMediaValue":
     "A tény értéke, ha ismert",
   "settings.requestPreviewReportReview":
-    "Ennek a mintabejelentésnek a beküldése felülvizsgálatra hagyná.",
+    "Ha beküldené ezt a mintabejelentést, felülvizsgálatra várna.",
   "settings.requestPreviewReportReject":
-    "Ennek a mintabejelentésnek a beküldése elutasítaná.",
+    "Ha beküldené ezt a mintabejelentést, a Scryer elutasítaná.",
   "settings.requestPreviewReportMarkBad":
-    "Ennek a mintabejelentésnek a beküldése hibásnak jelölné a fájlt. A kért törlés és keresés továbbra is egy üzemeltetőre várna.",
+    "Ha beküldené ezt a mintabejelentést, a Scryer hibásnak jelölné a fájlt. A kért törlés és keresés továbbra is egy üzemeltetőre várna.",
   "requests.preflightReason": "Ok: {{reason}}.",
   "requests.preflightMetadataPartial":
     "A Scryer nem tudott mindent beolvasni erről a címről, ezért egy személy dönt.",
@@ -12013,7 +12016,7 @@ const hu: LocaleDictionary = {
   "requests.voteManual": "felülvizsgálat",
   "requests.voteAbstain": "nincs véleménye",
   "requests.voteNone": "nincs szavazat",
-  "requests.voteFailed": "nem sikerült lefutni",
+  "requests.voteFailed": "nem futott le",
   "requests.fallbackRuleManual":
     "Egy szabály azt kérte, hogy egy személy nézze meg.",
   "requests.fallbackHeld":
@@ -12033,7 +12036,7 @@ const hu: LocaleDictionary = {
   "requests.approvedTags": "Címkék",
   "requests.approvedTagsHelp":
     "Jóváhagyáskor kerülnek a címre. A szabályok által kibocsátottakkal előre kitöltve; bármely, a rendszergazda által a Beállítások > Címkék alatt definiált címkét hozzáadhat vagy eltávolíthat.",
-  "requests.approvedTagsNone": "Nem kerül alkalmazásra címke.",
+  "requests.approvedTagsNone": "A Scryer nem alkalmaz címkét.",
   "requests.claimsShow": "Megtartás",
   "requests.claimsHide": "Megtartás elrejtése",
   "requests.claimsEmpty": "Semmi sem tartja ezt a címet.",
@@ -12054,11 +12057,12 @@ const hu: LocaleDictionary = {
   "requests.claimReleaseReason": "Ok",
   "requests.claimReleaseReasonPlaceholder": "Miért szűnik meg ez a megtartás",
   "requests.claimReleaseReasonHelp":
-    "Az ok megadása kötelező; a megtartásnál rögzítésre kerül.",
+    "Az ok megadása kötelező; a Scryer a megtartásnál rögzíti.",
   "status.requestApprovedClaimFailed":
     "{{name}} jóváhagyva, de semmi sem tartja meg: {{error}}",
   "status.claimExtended": "Megtartás meghosszabbítva.",
-  "status.claimMadePermanent": "A cím mostantól véglegesen megtartva.",
+  "status.claimMadePermanent":
+    "A Scryer mostantól véglegesen megtartja a címet.",
   "status.claimReleased": "Megtartás felszabadítva.",
   "settings.refReqSectionInput": "— Az eldöntendő kérés",
   "settings.refReqInputSchemaVersion":
@@ -12127,7 +12131,7 @@ const hu: LocaleDictionary = {
     "— A listás kérés mögötti lista, az input.request.list-ben. Kézi kérésnél és akkor hiányzik, ha a lista nem volt olvasható",
   "settings.refReqRequestListSubscriptionId": "A lista azonosítója",
   "settings.refReqRequestListName":
-    "A lista neve; személyes listánál hiányzik, mert az soha nem kerül megnevezésre",
+    "A lista neve; személyes listánál hiányzik, mert a Scryer személyes listát soha nem nevez meg",
   "settings.refReqRequestListScope": "public vagy personal",
   "settings.refReqRequestListMode":
     "Mit tesz a lista az elemeivel: add, hold, request vagy discover",
@@ -12258,7 +12262,7 @@ const hu: LocaleDictionary = {
   "settings.refReqObsStatus":
     "known, absent vagy unknown. Az absent azt jelenti, hogy a forrás válaszolt, és nincs érték; az unknown azt, hogy a Scryer nem tudta megállapítani. Ezt ellenőrizze a value olvasása előtt — az ismeretlen tény soha nem alakul át false, 0 vagy üres karakterlánc értékké.",
   "settings.refReqObsObservedAt":
-    "Mikor lett megfigyelve az érték, ha a forrás rögzített időpontot",
+    "Mikor figyelték meg az értéket, ha a forrás rögzített időpontot",
   "settings.refReqObsReason":
     "Állandó gépi kód, amely megmagyarázza, miért ismeretlen a tény, vagy miért nincs értéke egy absent ténynek",
   "settings.refReqSectionObsCertifications":
@@ -12356,7 +12360,7 @@ const hu: LocaleDictionary = {
   "settings.refReqFactsNextEpisodeAirDateValue":
     "A kiértékelés napja utáni első epizód YYYY-MM-DD dátuma; absent no_scheduled_episode okkal, ha nincs ütemezett epizód",
   "settings.refReqFactsTheatricalReleaseDateValue":
-    "YYYY-MM-DD; absent no_theatrical_release_date okkal, ha nincs ilyen, sorozatnál not_a_movie okkal; unknown not_yet_collected vagy metadata_unavailable okkal, ha a dátumok nincsenek összegyűjtve",
+    "YYYY-MM-DD; absent no_theatrical_release_date okkal, ha nincs ilyen, sorozatnál not_a_movie okkal; unknown not_yet_collected vagy metadata_unavailable okkal, ha a Scryer nem gyűjtötte össze a dátumokat",
   "settings.refReqFactsDigitalReleaseDateValue":
     "YYYY-MM-DD; absent no_digital_release_date okkal, ha nincs ilyen; egyébként mint a theatrical_release_date",
   "settings.refReqFactsPhysicalReleaseDateValue":
@@ -12423,9 +12427,9 @@ const hu: LocaleDictionary = {
   "move.mergeRoleChangesHeading": "{{demotions}} fájl további példány lesz",
   "move.mergeRoleChangesHeadingPlain": "Fájlszerepek",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED":
-    "„{{title}}” már rendelkezik elsődleges fájllal ezekhez az epizódokhoz. A beérkező fájlok további példányként maradnak meg, és semmi meglévő nem kerül lecserélésre.",
+    "„{{title}}” már rendelkezik elsődleges fájllal ezekhez az epizódokhoz. A Scryer a beérkező fájlokat további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED_TITLE":
-    "„{{title}}” már rendelkezik elsődleges fájllal. A beérkező fájl további példányként marad meg, és semmi meglévő nem kerül lecserélésre.",
+    "„{{title}}” már rendelkezik elsődleges fájllal. A Scryer a beérkező fájlt további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED":
     "Ebben az áthelyezésben már egy másik fájl az elsődleges ezekhez az epizódokhoz, ezért ezek további példányként maradnak meg.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED_TITLE":
@@ -12494,8 +12498,8 @@ const hu: LocaleDictionary = {
   "move.transferNoFiles": "Ehhez a címhez nincs fájlátvitel.",
   "move.transferFileState.QUEUED": "Sorban",
   "move.transferFileState.WAITING_FOR_STORAGE":
-    "Tárhelyre vár · 2 percenként ellenőrzi",
-  "move.transferFileState.DUPLICATE": "Ismétlődés (nincs másolat)",
+    "Tárhelyre vár · ellenőrzés 2 percenként",
+  "move.transferFileState.DUPLICATE": "Duplikátum (nincs másolás)",
   "move.transferFileState.MOVING": "Áthelyezés",
   "move.transferFileState.VERIFYING": "Ellenőrzés",
   "move.transferFileState.COMPARING": "Fájlok összehasonlítása",
@@ -12525,7 +12529,7 @@ const hu: LocaleDictionary = {
   "move.transferDetailPending": "Nincs további részlet.",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst":
-    "{{from}} összevetve ezzel, ismétlődésként kezelve: {{to}}",
+    "{{from}} duplikátumként összevonva ezzel: {{to}}",
   "move.cancelAction": "Művelet megszakítása",
   "move.cancelRequested":
     "Megszakítás kérve; a folyamatban lévő munka biztonságosan befejeződik.",
@@ -12557,7 +12561,7 @@ const hu: LocaleDictionary = {
   "move.reason.ownership_conflict":
     "Ezen címek vagy gyökerek egy részét még egy másik művelet birtokolja. Várja meg, amíg befejeződik (vagy szakítsa meg), majd próbálja újra.",
   "move.reason.storage_error":
-    "Egy fájlt nem sikerült olvasni vagy írni. A forrásból semmi sem lett eltávolítva. Javítsa a tárhelyproblémát (szabad hely, jogosultságok, csatolás), majd próbálja újra; a már ellenőrzött fájlok nem kerülnek újra másolásra.",
+    "Egy fájlt nem sikerült olvasni vagy írni. A Scryer semmit sem távolított el a forrásból. Javítsa a tárhelyproblémát (szabad hely, jogosultságok, csatolás), majd próbálja újra; a már ellenőrzött fájlokat a Scryer nem másolja újra.",
   "move.reason.verification_mismatch":
     "Egy másolt fájl nem egyezett a forrásával. A forrás érintetlen, a másolat pedig nem megbízható. Próbálja újra; ha ugyanaz a fájl ismét hibát ad, ellenőrizze a céllemezt.",
   "move.reason.stale_plan":
@@ -12565,7 +12569,7 @@ const hu: LocaleDictionary = {
   "move.reason.merge_unavailable":
     "Ez a cím már nem vonható össze a célcímmel. Javítsa a célcímet (vagy szüntesse meg a kijelölését), majd tervezze újra az áthelyezést.",
   "move.reason.catalog_write_failed":
-    "A fájlok másolása és ellenőrzése megtörtént, de a katalógusfrissítés sikertelen volt. A forrásból semmi sem lett eltávolítva. A katalógusfrissítés befejezéséhez próbálja újra; amíg ez nem sikerül, ne tervezzen új áthelyezést ehhez a címhez.",
+    "A fájlok másolása és ellenőrzése megtörtént, de a katalógusfrissítés sikertelen volt. A Scryer semmit sem távolított el a forrásból. A katalógusfrissítés befejezéséhez próbálja újra; amíg ez nem sikerül, ne tervezzen új áthelyezést ehhez a címhez.",
   "move.reason.source_cleanup_failed":
     "Az áthelyezés befejeződött, de a régi példányt nem sikerült eltávolítani. Az eltávolításhoz próbálja újra, vagy győződjön meg róla, hogy a cím az új helyéről lejátszható, és törölje maga a régi mappát.",
   "move.reason.stranded":
@@ -12637,7 +12641,7 @@ const hu: LocaleDictionary = {
     "Előbb mentse vagy vesse el a függő gyökérmódosításokat.",
   "rootChange.dialogTitle": "Gyökér módosítása",
   "rootChange.dialogDescription":
-    "Minden áthelyezésre kerül innen: {path}. Egy teljes gyökérre kiterjedő művelet nem hagyhat hátra címet.",
+    "A Scryer mindent áthelyez innen: {path}. Egy teljes gyökérre kiterjedő művelet nem hagyhat hátra címet.",
   "rootChange.destinationHeading": "Hová kerül ez a gyökér",
   "rootChange.destinationNewPath": "Új útvonal",
   "rootChange.destinationNewPathHelp":
@@ -12691,7 +12695,7 @@ const hu: LocaleDictionary = {
   "rootChange.group.dedupEligibleFiles": "Lehet, hogy azonos",
   "rootChange.group.companionCollisions": "Foglalt kísérőfájlnév",
   "rootChange.group.untrackedSourceEntries": "Nem követett a forrásnál",
-  "rootChange.renamedFoldersHeading": "Átnevezésre kerülő mappák",
+  "rootChange.renamedFoldersHeading": "Új nevet kapó mappák",
   "rootChange.renamedFoldersSampled": "Itt csak az első mappák szerepelnek.",
   "rootChange.contentHeading": "Mi van ezen a gyökéren",
   "rootChange.contentManaged": "Követett média",
@@ -12699,19 +12703,19 @@ const hu: LocaleDictionary = {
   "rootChange.contentUnknown": "Megmagyarázatlan",
   "rootChange.contentSampled": "Itt csak az első bejegyzések szerepelnek.",
   "rootChange.unknownContentHelp":
-    "{bytes} tartalom, amelyet semmi sem követ. Soha nem kerül áthelyezésre vagy törlésre, és miatta a régi hely megmarad.",
+    "{bytes} tartalom, amelyet semmi sem követ. A Scryer soha nem helyezi át és nem törli, és miatta a régi hely megmarad.",
   "rootChange.retirementHeading": "A régi hely utána",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Csak az üres könyvtárak kerülnek eltávolításra: {count} darab.",
+    "A Scryer csak az üres könyvtárakat távolítja el: {count} darabot.",
   "rootChange.retirementVerificationFirst":
-    "A forrásnál semmi sem kerül eltávolításra, mielőtt a célhelyi másolata ellenőrizve lenne.",
+    "A Scryer a forrásnál semmit sem távolít el, amíg a célhelyi másolatot nem ellenőrizte.",
   "rootChange.retirementRetainedHeading": "Tartalmukkal együtt megmaradnak:",
   "rootChange.retirementBlockedHeading":
     "A régi hely megmarad, amíg ezek nincsenek megoldva:",
   "rootChange.retirementPermitted":
     "Semmi sem akadályozza a régi hely megszüntetését.",
   "rootChange.verificationStatement":
-    "{files} fájl ({bytes}) teljes ellenőrzése a célhelyen történik, mielőtt bármely forrás a lomtárba kerülne.",
+    "A Scryer {files} fájlt ({bytes}) teljesen ellenőriz a célhelyen, mielőtt bármely forrást a lomtárba helyezne.",
   "rootChange.insufficientSpace":
     "A célhelyen nincs meg a szükséges {required}.",
   "rootChange.typedConfirmationPrompt": "A megerősítéshez írja be a kifejezést",
@@ -12738,7 +12742,7 @@ const hu: LocaleDictionary = {
   "rootChange.reason.merges_with_destination_title":
     "Összevonás egy célcímmel, amellyel közös az azonosítója.",
   "rootChange.reason.folder_name_uniqued":
-    "A mappanév a célhelyen foglalt, ezért ez átnevezésre kerül.",
+    "A mappanév a célhelyen foglalt, ezért a Scryer átnevezi ezt a mappát.",
   "rootChange.reason.catalog_only_consolidation":
     "Nincsenek követett fájlok, így ez katalógusbeli áthelyezés.",
   "rootChange.reason.destination_folder_exists": "A célmappa már létezik.",
@@ -12801,7 +12805,7 @@ const hu: LocaleDictionary = {
     "Egy indexelő megismételte a lapozási kurzorát, és nem folytathatja ezt a keresést.",
   "indexerSearch.error.offset":
     "Ez a keresésfolytatás érvénytelen. Indítsa újra a keresést.",
-  "indexerSearch.error.cancelled": "Ez a keresés megszakítva.",
+  "indexerSearch.error.cancelled": "Ez a keresés megszakadt.",
   "indexerSearch.error.expired": "Ez az oldal lejárt. Indítsa újra a keresést.",
   "indexerSearch.error.limited":
     "Minden kijelölt indexelő pihentetés alatt áll. Próbálja újra később.",
@@ -12826,8 +12830,8 @@ const hu: LocaleDictionary = {
   "indexerSearch.skipReason.temporarilyDisabled": "Ideiglenesen letiltva",
   "indexerSearch.skipReason.temporarilyDisabledUntil":
     "Ideiglenesen letiltva eddig: {{time}}",
-  "indexerSearch.skipReason.backedOff": "Visszalépés a legutóbbi hibák után",
-  "indexerSearch.skipReason.backedOffUntil": "Visszalépés eddig: {{time}}",
+  "indexerSearch.skipReason.backedOff": "Kivárás a legutóbbi hibák után",
+  "indexerSearch.skipReason.backedOffUntil": "Kivárás eddig: {{time}}",
   "indexerSearch.skipReason.noTextSearch": "Nem támogatja a szöveges keresést",
   "indexerSearch.skipReason.queryBudget": "Túllépte a lekérdezési keretét",
   "indexerSearch.skipReason.queryBudgetUntil":
@@ -12835,7 +12839,7 @@ const hu: LocaleDictionary = {
   "indexerSearch.skipReason.queryBudgetRetryAfter":
     "Túllépte a lekérdezési keretét, {{seconds}} mp múlva kérdezhető újra",
   "indexerSearch.queryBudget.partlySearched":
-    "Részben keresve: a lekérdezési kerete leállította a további kéréseket. Az elküldött kérések találatai megmaradnak.",
+    "Részleges keresés: a lekérdezési keret miatt a további kérések elmaradtak. Az elküldött kérések találatai megmaradnak.",
   "indexerSearch.caps.fresh": "Képességek gyorsítótárazott pillanatképből",
   "indexerSearch.caps.managed": "Képességek a kezelt indexelőtől",
   "indexerSearch.caps.refreshed": "Képességek frissítve",
@@ -12877,7 +12881,7 @@ const hu: LocaleDictionary = {
   "indexerSearch.column.indexer": "Indexelő",
   "indexerSearch.column.size": "Méret",
   "indexerSearch.column.age": "Kor",
-  "indexerSearch.column.peers": "Partnerek / Letöltések",
+  "indexerSearch.column.peers": "Peerek / Letöltések",
   "indexerSearch.row.select": "Kiadás kijelölése",
   "indexerSearch.row.grab": "Letöltés indítása",
   "indexerSearch.row.download": "Fájl letöltése",
@@ -12887,7 +12891,7 @@ const hu: LocaleDictionary = {
   "indexerSearch.row.collapse": "Részletek elrejtése",
   "indexerSearch.row.grabs": "{{count}} letöltés",
   "indexerSearch.row.swarm":
-    "{{seeders}} seeder · {{leechers}} leecher · {{peers}} partner",
+    "{{seeders}} seeder · {{leechers}} leecher · {{peers}} peer",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Torrent",
   "indexerSearch.protocol.http": "HTTP",
@@ -12949,7 +12953,7 @@ const hu: LocaleDictionary = {
   "grabDialog.error.expired":
     "Ez a kiadás már nem szerepel élő keresésben. Futtassa újra a keresést.",
   "grabDialog.error.additionalScope":
-    "{{name}} több epizódot fed le, így nem állítható sorba további fájlként. Csak film vagy egyetlen epizód lehet az.",
+    "{{name}} több epizódot fed le, így nem állítható sorba további fájlként. További fájlként csak film vagy egyetlen epizód állítható sorba.",
   "settings.titleTags": "Címkék",
   "settings.titleTagsExisting": "Definiált címkék",
   "settings.titleTagsHelp":
@@ -12973,17 +12977,17 @@ const hu: LocaleDictionary = {
   "settings.titleTagDeleted": "{{label}} eltávolítva {{count}} címről.",
   "settings.titleTagDeleteConfirmTitle": "Címke törlése",
   "settings.titleTagDeleteConfirm":
-    "{{label}} {{count}} címen szerepel. A törlés mindegyikről eltávolítja, valamint minden olyan késleltetési profilból, amely szűr rá. Az ezt megnevező szabályok nem fognak egyezni.",
+    "{{label}} {{count}} címen szerepel. A törlés mindegyikről eltávolítja, valamint minden olyan késleltetési profilból, amely szűr rá. Az ezt megnevező szabályok többé nem egyeznek.",
   "settings.titleTagLabelRequired": "Adjon meg egy nevet a címkének.",
   "settings.titleTagLabelReserved":
-    "A címke nem kezdődhet scryer: előtaggal, mert ez a Scryer által maga írt beállítások számára fenntartott.",
+    "A címke nem kezdődhet scryer: előtaggal, mert ez az előtag a Scryer által saját maga írt beállítások számára van fenntartva.",
   "settings.titleTagLabelTooLong": "A címke legfeljebb 64 karakter lehet.",
   "settings.titleTagLabelInvalid":
     "A címke nem tartalmazhat vezérlőkaraktereket.",
   "settings.titleTagRenameSummary":
     "Átnevezve erre: {{label}}. Átírva: {{titles}} cím, {{seriesMovies}} sorozathoz kapcsolt film és {{delayProfiles}} késleltetési profil.",
   "settings.titleTagRenameWarning":
-    "A szabályforrások soha nem kerülnek átírásra, így {{count}} szabályhivatkozás még a régi {{label}} címkét nevezi meg, és nem fog egyezni: {{references}}.",
+    "A Scryer a szabályforrásokat soha nem írja át, így {{count}} szabályhivatkozás még a régi {{label}} címkét nevezi meg, és többé nem egyezik: {{references}}.",
   "settings.titleTagReferenceLifecycleRuleSets":
     "{{count}} életciklus-szabálykészlet",
   "settings.titleTagReferenceReleaseRuleSets":
@@ -13028,7 +13032,7 @@ const hu: LocaleDictionary = {
     'Figyelem: ez a sablon törli a címet és a fájljait. Mindennel egyezik, ami a "remove" címkét viseli, egyhetes türelmi idő után, így egy cím kézi felcímkézése maga a kiváltó ok, és a címke héten belüli eltávolítása lefújja a törlést. Előbb definiálja a "remove" címkét a Beállítások > Címkék alatt.',
   "settings.lifecycleTemplateFlagForReviewTitle": "Megjelölés felülvizsgálatra",
   "settings.lifecycleTemplateFlagForReviewDescription":
-    "Hozzáadja a needs-review címkét mindenhez, amit több mint egy éve importáltak, hogy valaki eldönthesse, mi legyen vele. Semmi sem törlődik.",
+    "Hozzáadja a needs-review címkét mindenhez, amit több mint egy éve importáltak, hogy valaki eldönthesse, mi legyen vele. Semmit sem töröl.",
   "mediaFile.allInfo": "Információ",
   "mediaFile.noAnalysis": "Ehhez a fájlhoz még nincs rögzített natív elemzés.",
   "mediaInfo.sectionFile": "Fájl",
@@ -13073,7 +13077,7 @@ const hu: LocaleDictionary = {
   "mediaInfo.parsedAudioCodec": "Értelmezett hangkodek",
   "mediaInfo.edition": "Változat",
   "mediaInfo.indexer": "Indexelő",
-  "mediaInfo.grabbedTitle": "Letöltött kiadás",
+  "mediaInfo.grabbedTitle": "Letöltésre indított kiadás",
   "mediaInfo.grabbedAt": "Letöltés indítva",
   "mediaInfo.acquisitionScore": "Beszerzési pontszám",
   "mediaInfo.sectionReleaseListing": "Kiadási lista",
@@ -13142,7 +13146,7 @@ const hu: LocaleDictionary = {
   "lists.catalog.followed": "Követve",
   "lists.catalog.every": "Szinkronizálás: {{interval}}",
   "lists.catalog.auth.memberAccount": "Tagi fiók",
-  "lists.catalog.auth.serverKey": "Szerver API-kulcsa",
+  "lists.catalog.auth.serverKey": "Szerveroldali API-kulcs",
   "lists.interval.minutes": "{{count}} percenként",
   "lists.interval.hours": "{{count}} óránként",
   "lists.interval.days": "{{count}} naponként",
@@ -13154,7 +13158,7 @@ const hu: LocaleDictionary = {
   "lists.mode.request": "Kérés",
   "lists.mode.discover": "Csak a Felfedezésben",
   "lists.modeHelp.add":
-    "Az új címeket az egyes típusokhoz választott figyeléssel adja hozzá. A figyelt címek keresése megtörténik, a nem figyelteké nem.",
+    "Az új címeket az egyes típusokhoz választott figyeléssel adja hozzá. A figyelt címekre keresést indít, a nem figyeltekre nem.",
   "lists.modeHelp.hold":
     "Minden új címhez függő kérést hoz létre, hogy valaki jóváhagyhassa.",
   "lists.modeHelp.request": "Az új címeket egy tag nevében kéri.",
@@ -13186,7 +13190,8 @@ const hu: LocaleDictionary = {
   "lists.reason.noRoute":
     "Nincs könyvtár kiválasztva az ilyen típusú címekhez.",
   "lists.reason.duplicateTarget": "A lista egy másik bejegyzése ugyanez a cím.",
-  "lists.reason.specials": "A különkiadások nem maradnak meg erről a listáról.",
+  "lists.reason.specials":
+    "Erről a listáról a Scryer nem tartja meg a különkiadásokat.",
   "lists.reason.filler": "A töltelékepizód-beállítás kihagyta.",
   "lists.reason.recap": "Az összefoglaló-beállítás kihagyta.",
   "lists.reason.rating": "Az értékelése a minimum alatt van.",
@@ -13213,7 +13218,7 @@ const hu: LocaleDictionary = {
   "lists.reason.sequelWithoutBase":
     "Olyan cím folytatása, amely nincs a könyvtárban.",
   "lists.reason.ambiguousSeriesMovie":
-    "Egy sorozat több filmje is lehet, ezért nem lett egyeztetve.",
+    "Egy sorozat több filmje is lehet, ezért a Scryer nem egyeztette.",
   "lists.reason.notPermitted":
     "A lista tulajdonosa nem adhatja hozzá és nem kérheti.",
   "lists.reason.refused": "A hozzáadását elutasították.",
@@ -13238,7 +13243,7 @@ const hu: LocaleDictionary = {
   "lists.follow.sourceHeading": "Lista adatai",
   "lists.follow.order": "Lista sorrendje",
   "lists.follow.orderHint":
-    "A címek ebben a sorrendben kerülnek beolvasásra a listáról.",
+    "A Scryer ebben a sorrendben olvassa be a címeket a listáról.",
   "lists.follow.orderUnset": "Alapértelmezett sorrend",
   "lists.follow.order.rank": "A lista saját rangsora",
   "lists.follow.order.added": "Hozzáadás dátuma",
@@ -13249,7 +13254,7 @@ const hu: LocaleDictionary = {
   "lists.follow.routesHeading": "Hová kerülnek a címek",
   "lists.follow.filtersHeading": "Szűrők",
   "lists.follow.syncHeading": "Szinkronizálás",
-  "lists.follow.maxPerSync": "Legtöbb cím szinkronizálásonként",
+  "lists.follow.maxPerSync": "Legfeljebb ennyi cím szinkronizálásonként",
   "lists.follow.maxPerSyncPlaceholder": "Nincs korlát",
   "lists.follow.onLeave": "Ha egy cím lekerül a listáról",
   "lists.follow.problem.name": "Adjon nevet a listának.",
@@ -13275,7 +13280,7 @@ const hu: LocaleDictionary = {
   "lists.filter.unresolved": "Javítandó: {{label}}",
   "lists.filter.excludeAdult": "Felnőtt tartalmú címek kizárása",
   "lists.filter.excludeAdultHelp":
-    "Kihagyja a felnőtt tartalmúként jelölt címeket. Az a cím, amelynek adatai még nem ismertek, addig kimarad, amíg nem lesznek azok.",
+    "Kihagyja a felnőtt tartalmúként jelölt címeket. Az a cím, amelynek adatai még nem ismertek, addig kimarad, amíg az adatai ismertté nem válnak.",
   "title.tagsCreateSelect": "„{{label}}” létrehozása és kiválasztása",
   "title.tagsSearch": "Címke keresése vagy létrehozása…",
   "lists.filter.ratingScale": "Értékelés forrása",
@@ -13291,7 +13296,7 @@ const hu: LocaleDictionary = {
   "lists.filter.languagesPlaceholder": "en, ja",
   "lists.filter.releasedOnly": "Csak megjelent címek",
   "lists.filter.releasedOnlyHelp":
-    "Kihagyja a még meg nem jelent címeket. Minden szinkronizáláskor újra ellenőrzésre kerülnek.",
+    "Kihagyja a még meg nem jelent címeket. A Scryer minden szinkronizáláskor újra ellenőrzi őket.",
   "lists.preview.heading": "Előnézet",
   "lists.preview.nextSyncHeading": "A következő szinkronizálás hozzáadná",
   "lists.preview.run": "Előnézet",
@@ -13303,7 +13308,7 @@ const hu: LocaleDictionary = {
   "lists.preview.excluded": "Kizárva",
   "lists.preview.unresolved": "Nincs egyezés",
   "lists.preview.unresolvedHelp":
-    "{{count}} címet még nem sikerült egyeztetni. Minden szinkronizáláskor újra megpróbálja.",
+    "{{count}} címet még nem sikerült egyeztetni. A Scryer minden szinkronizáláskor újra megpróbálja.",
   "lists.preview.wouldAddHeading":
     "A következő szinkronizálás által hozzáadandó címek",
   "lists.preview.nothingToAdd": "Jelenleg nincs új hozzáadandó elem.",
@@ -13313,7 +13318,7 @@ const hu: LocaleDictionary = {
   "lists.plexCollection.toggle":
     "A lista megjelenítése gyűjteményként a Plexben",
   "lists.plexCollection.help":
-    "A gyűjtemény a listáról kapja a nevét. A címek addig tartoznak hozzá, amíg a listán vannak, és kikerülnek belőle, amikor lekerülnek róla. A Plexben Ön által létrehozott gyűjtemények soha nem módosulnak.",
+    "A gyűjtemény a listáról kapja a nevét. A címek addig tartoznak hozzá, amíg a listán vannak, és kikerülnek belőle, amikor lekerülnek róla. A Plexben Ön által létrehozott gyűjteményeket a Scryer soha nem módosítja.",
   "lists.plexCollection.status":
     "{{pushed}} Plex-elem van a gyűjteményben, a listán szereplő {{titles}} címből.",
   "lists.plexCollection.failed":
@@ -13329,7 +13334,7 @@ const hu: LocaleDictionary = {
   "lists.plexCollection.order": "Gyűjtemények sorrendje",
   "lists.plexCollection.orderTitle": "Plex-gyűjtemények sorrendje",
   "lists.plexCollection.orderHelp":
-    "Minden szolgáltatónak van egy számtartománya !1000_ és !9000_ között, és a listái azon belül rendeződnek. Egy lista mozgatása a szolgáltatója tartományán belül tartja; egy szolgáltató mozgatása a teljes tartományát mozgatja. A Plexben végzett módosítások felülíródnak, amikor itt legközelebb változik a sorrend.",
+    "Minden szolgáltatónak van egy számtartománya !1000_ és !9000_ között, és a listái azon belül rendeződnek. Egy lista mozgatása a szolgáltatója tartományán belül tartja; egy szolgáltató mozgatása a teljes tartományát mozgatja. A Plexben végzett módosításokat a Scryer felülírja, amikor itt legközelebb változik a sorrend.",
   "lists.plexCollection.orderEmpty":
     "Még egyetlen lista sem jelenik meg gyűjteményként a Plexben.",
   "lists.plexCollection.moveUp": "Feljebb",
@@ -13392,7 +13397,7 @@ const hu: LocaleDictionary = {
   "lists.detail.olderRuns": "Régebbi szinkronizálások",
   "lists.detail.runCounts":
     "{{total}} a listán · {{added}} hozzáadva · {{held}} visszatartva",
-  "lists.unfollow.title": "Megszünteti a következő követését: {{name}}?",
+  "lists.unfollow.title": "Megszünteti ennek a követését: {{name}}?",
   "lists.unfollow.description":
     "A Scryer leállítja a lista szinkronizálását. A címek a könyvtárban maradnak, a függő kérések pedig a Kérések között.",
   "lists.status.followed": "Követve: {{name}}.",
@@ -13424,7 +13429,7 @@ const hu: LocaleDictionary = {
   "lists.refusal.routeAudioLanguageUnknown":
     "Egy útvonal hangnyelvét a Scryer nem ismeri fel.",
   "lists.refusal.syncCapInvalid":
-    "A szinkronizálásonkénti legtöbb cím legalább 1 kell legyen.",
+    "A szinkronizálásonkénti címkorlátnak legalább 1-nek kell lennie.",
   "lists.refusal.disabled":
     "Ez a lista ki van kapcsolva. A szinkronizáláshoz kapcsolja be.",
   "lists.refusal.exclusionIdsRequired":
@@ -13490,9 +13495,9 @@ const hu: LocaleDictionary = {
   "lists.refusal.accountAuthUnsupported":
     "Ennek a szolgáltatónak a fiókjai nem csatlakoztathatók így.",
   "lists.refusal.accountAuthUnsupportedProviderApp":
-    "Ez a szolgáltató nem fogad saját alkalmazást. A rendszergazdának el kell távolítania a szolgáltató beállításaiból.",
+    "Ez a szolgáltató nem fogad el saját alkalmazást. A rendszergazdának el kell távolítania a szolgáltató beállításaiból.",
   "lists.refusal.providerAppUnsupported":
-    "Ez a szolgáltató nem fogad saját alkalmazást.",
+    "Ez a szolgáltató nem fogad el saját alkalmazást.",
   "lists.refusal.providerAppRedirectInvalid":
     "Az átirányítási URI nem érvényes URL.",
   "lists.refusal.providerAppIncomplete":
@@ -13505,12 +13510,12 @@ const hu: LocaleDictionary = {
   "lists.exclusions.idsLabel": "Külső azonosítók",
   "lists.exclusions.idsHelp":
     "Vesszővel elválasztva, forrás:azonosító formában.",
-  "lists.exclusions.scopeLabel": "Érvényes",
+  "lists.exclusions.scopeLabel": "Erre vonatkozik",
   "lists.exclusions.scopeAll": "Minden listára",
   "lists.exclusions.scopeList": "Csak erre: {{name}}",
   "lists.exclusions.add": "Kizárás",
   "lists.exclusions.added": "{{name}} kizárva a listákból.",
-  "lists.exclusions.removed": "{{name}} ismét hozzáadható a listák által.",
+  "lists.exclusions.removed": "A listák ismét hozzáadhatják: {{name}}.",
   "lists.exclusions.empty": "Nincsenek kizárt címek.",
   "lists.exclusions.created": "Hozzáadva",
   "lists.exclusions.remove": "Kizárás megszüntetése: {{name}}",
@@ -13569,11 +13574,11 @@ const hu: LocaleDictionary = {
   "lists.accounts.notConnected": "Nincs csatlakoztatva",
   "lists.accounts.needsReconnect": "Újracsatlakoztatás szükséges",
   "lists.accounts.waiting":
-    "Fejezze be az engedélyezést a szolgáltató ablakában. A jóváhagyás ellenőrzése automatikus.",
+    "Fejezze be az engedélyezést a szolgáltató ablakában. A Scryer automatikusan ellenőrzi a jóváhagyást.",
   "lists.accounts.key.checking": "A kulcs ellenőrzése a szolgáltatónál…",
   "lists.accounts.key.where": "Hol található",
   "lists.accounts.key.private":
-    "A kulcsa titkosítva tárolódik ezen a szerveren, csak az Ön saját listáihoz használatos, és soha többé nem jelenik meg.",
+    "A Scryer a kulcsát titkosítva tárolja ezen a szerveren, csak az Ön saját listáihoz használja, és soha többé nem jeleníti meg.",
   "lists.accounts.key.replace":
     "Új kulcs mentése lecseréli az ehhez a fiókhoz tárolt kulcsot.",
   "lists.accounts.key.approval":
@@ -13582,7 +13587,7 @@ const hu: LocaleDictionary = {
   "lists.accounts.linkFailed":
     "A fiók csatlakoztatása sikertelen. Az újracsatlakoztatáshoz kezdje újra.",
   "lists.accounts.pollRetrying":
-    "A jóváhagyást most nem sikerült ellenőrizni. Az újrapróbálkozás a munkamenet lejártáig folytatódik.",
+    "A jóváhagyást most nem sikerült ellenőrizni. A Scryer a munkamenet lejártáig újrapróbálkozik.",
   "lists.accounts.originNotAllowed":
     "A fiók csatlakoztatása nem érhető el erről a címről. Ha a Scryer egy közzétett konténerporton, fordított proxyn vagy gépnéven keresztül érhető el, kérje meg a rendszergazdát, hogy állítsa be a Scryer nyilvános URL-jét; egyébként nyissa meg a Scryert a localhost címen vagy azon a címen, amelyen figyel.",
   "lists.accounts.linkExpired":
@@ -13763,7 +13768,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.playbackHold":
     "Visszatartva: ez a cím éppen lejátszás alatt van egy médiaszerveren.",
   "settings.lifecycleExecutionReason.playbackUnknown":
-    "Visszatartva: egy médiaszervertől nem lehetett megkérdezni, hogy folyik-e lejátszás.",
+    "Visszatartva: a Scryer nem tudta megkérdezni egy médiaszervertől, hogy folyik-e lejátszás.",
   "settings.lifecycleExecutionReason.watchRecheckNewerPlay":
     "Visszatartva: a médiaszerver a tárolt megtekintési előzményeknél újabb lejátszást mutat.",
   "settings.lifecycleExecutionReason.watchRecheckUncreditedPlay":
@@ -13771,7 +13776,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.watchRecheckUnavailable":
     "Visszatartva: a médiaszerver a művelet előtt nem tudta megerősíteni a megtekintési előzményeket.",
   "settings.lifecycleExecutionReason.watchRecheckUnmapped":
-    "Visszatartva: egy csatlakoztatott médiaszerveren nincs ennek megfelelő elem, így a megtekintési előzményei nem ellenőrizhetők a művelet előtt.",
+    "Visszatartva: egy csatlakoztatott médiaszerveren nincs ennek megfelelő elem, így a Scryer a művelet előtt nem tudta ellenőrizni a megtekintési előzményeit.",
   "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN":
     "Ez a szabály töröl, de nincs futásonkénti címkorlátja, így a műveletei nem futnak. Továbbra is kiértékel és előnézetet készít; a működéséhez állítson be korlátot.",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
@@ -13781,7 +13786,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.noMatchAtExecution":
     "Nem történt művelet: a közvetlenül előtte végzett újraellenőrzéskor a cím már nem egyezik a szabállyal.",
   "settings.lifecycleExecutionReason.unknownAtExecution":
-    "Visszatartva: a közvetlenül a művelet előtti újraellenőrzéskor a szabály nem tudott dönteni. A következő futáskor ismét ellenőrzésre kerül.",
+    "Visszatartva: a közvetlenül a művelet előtti újraellenőrzéskor a szabály nem tudott dönteni. A Scryer a következő futáskor ismét ellenőrzi.",
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Visszatartva: a címhez letöltésindítás, letöltés vagy importálás van folyamatban.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
@@ -13803,11 +13808,11 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.alreadySatisfied":
     "Nincs mit módosítani: a cím már olyan állapotban volt, amilyenben a művelet hagyná.",
   "settings.lifecycleExecutionReason.retryPending":
-    "A művelet olyan okból hiúsult meg, amely elmúlhat. Újrapróbálásra kerül.",
+    "A művelet olyan okból hiúsult meg, amely elmúlhat. A Scryer újrapróbálja.",
   "settings.lifecycleExecutionReason.actionFailed":
-    "A művelet sikertelen, és nem kerül újrapróbálásra. A hiba a műveleti előzményekben található.",
+    "A művelet sikertelen, és a Scryer nem próbálja újra. A hiba a műveleti előzményekben található.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "A művelet a befejezése előtt leállt, például a Scryer újraindulásakor. Felszabadult, hogy újra lefuthasson.",
+    "A művelet a befejezése előtt leállt, például a Scryer újraindulásakor. A Scryer felszabadította, hogy újra lefuthasson.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Visszatartva: néhány fájl nem rendelhető ennek az évadnak vagy epizódnak az epizódjaihoz, így a törlésük nem biztonságos.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -13820,7 +13825,7 @@ const hu: LocaleDictionary = {
     "Visszatartva: ez a jelölt olyan műveletet hordoz, amelyet a szabály jelenlegi forrása már nem deklarál, így soha nem fut le.",
   "settings.lifecycleRuleMaxTitlesPerRun": "Címek futásonként",
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
-    "A legtöbb cím, amelyen ez a szabály egy futás alatt műveletet végez. Fájlokat vagy címeket törlő szabályhoz ez a korlát kötelező.",
+    "Legfeljebb ennyi címen végez műveletet ez a szabály egy futás alatt. Fájlokat vagy címeket törlő szabályhoz ez a korlát kötelező.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Nincs korlát",
   "settings.lifecycleRuleLoadRefused":
     "Ez a szabály a tárolt formájában nem futtatható.",
@@ -13837,7 +13842,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.monitoringConflict":
     "Visszatartva: egy másik szabály nemrég ennek az ellenkezőjét tette a cím figyelésével.",
   "settings.lifecycleExecutionReason.actionsConflict":
-    "Visszatartva: a szabály olyan műveleteket határozott meg, amelyek nem futhatnak együtt, így semmi sem lett alkalmazva.",
+    "Visszatartva: a szabály olyan műveleteket határozott meg, amelyek nem futhatnak együtt, így a Scryer semmit sem alkalmazott.",
   "settings.lifecycleExecutionReason.moveLibraryUnresolved":
     "Visszatartva: az áthelyezés által megnevezett könyvtár már nem pontosan egy könyvtárral egyezik.",
   "settings.lifecycleExecutionReason.moveLibraryFacetMismatch":
@@ -13845,13 +13850,13 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.moveRootNotInLibrary":
     "Visszatartva: az áthelyezés által megnevezett gyökérmappa nem a cím könyvtárának gyökere.",
   "settings.lifecycleExecutionReason.moveRefused":
-    "Visszatartva: az áthelyezést elutasították, vagy a terve elavult. A fájlok a helyükön maradnak, és az áthelyezés újrapróbálásra kerül.",
+    "Visszatartva: az áthelyezést elutasították, vagy a terve elavult. A fájlok a helyükön maradnak, és a Scryer újrapróbálja az áthelyezést.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Nem történt művelet: a minőségi profil, amelyre ez a döntés vonatkozott, már nem tartozik a címhez. Eltávolították vagy kikapcsolták.",
   "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
-    "Egy évad vagy epizód fájljai nem törölhetők egy hozzáadott minőségi profil miatt. Csak a teljes cím adott profilhoz tartozó fájljai törölhetők.",
+    "Hozzáadott minőségi profilnál egy évad vagy epizód fájljai nem törölhetők. Csak a teljes cím adott profilhoz tartozó fájljai törölhetők.",
   "settings.lifecycleExecutionCause.staleMovePlan":
-    "Az áthelyezési terv megváltozott, mielőtt elindulhatott volna. A következő menetben újratervezésre kerül.",
+    "Az áthelyezési terv megváltozott, mielőtt elindulhatott volna. A Scryer a következő menetben újratervezi.",
   "settings.lifecycleExecutionCause.blockedItems":
     "Néhány fájlról dönteni kell, mielőtt áthelyezhetők.",
   "settings.lifecycleExecutionCause.insufficientSpace":
@@ -13894,21 +13899,21 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
     "A szabály által beállított minőségi profil nem létezik.",
   "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_INVALID":
-    "A futásonkénti címek száma legalább 1 kell legyen.",
+    "A futásonkénti címek számának legalább 1-nek kell lennie.",
   "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_REQUIRED":
     "Állítsa be a futásonkénti címek számát: ez a szabály törölhet.",
   "error.reason.LIFECYCLE_RULE_REVISION_CONFLICT":
-    "Egy másik mentés előbb módosította ezt a szabályt. Semmi sem lett mentve; töltse be újra a szabályt, és próbálja újra.",
+    "Egy másik mentés előbb módosította ezt a szabályt. A Scryer semmit sem mentett; töltse be újra a szabályt, és próbálja újra.",
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
-    "Ez a szabály még azelőtt lett mentve, hogy a szabályok maguk deklarálták volna a műveleteiket, így soha nem fut. Az ismételt futtatáshoz cserélje le a forrását.",
+    "Ezt a szabályt még azelőtt mentették, hogy a szabályok maguk deklarálták volna a műveleteiket, így soha nem fut. Az ismételt futtatáshoz cserélje le a forrását.",
   "settings.refLifecycleFactsWatchedByAnyone":
     "Lejátszotta-e az elemet bárki, akinek fiókja van egy csatlakoztatott médiaszerveren, akár kapcsolódik a Scryerhez, akár nem; senkit sem nevez meg",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Mikor játszotta le utoljára az elemet bárki, akinek fiókja van egy csatlakoztatott médiaszerveren",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "Igaz, ha bármely fiók egy engedélyezett médiaszerveren lejátszotta, függetlenül attól, hogy a fiók Scryer-felhasználóhoz kapcsolódik-e; évadoknál és sorozatoknál bármely leadott epizód számít. Ismeretlen audience_not_read okkal, amíg az elmúlt 48 órában egy szinkronizálás be nem olvasta minden engedélyezett kapcsolat összes fiókját, és a szokásos megtekintésitény-okokkal, ha a megtekintési tények ismeretlenek.",
+    "Igaz, ha bármely fiók egy engedélyezett médiaszerveren lejátszotta, függetlenül attól, hogy a fiók Scryer-felhasználóhoz kapcsolódik-e; évadoknál és sorozatoknál bármely leadott epizód számít. Értéke unknown audience_not_read okkal, amíg az elmúlt 48 órában egy szinkronizálás be nem olvasta minden engedélyezett kapcsolat összes fiókját, és a szokásos megtekintésitény-okokkal, ha a megtekintési tények ismeretlenek.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
-    "A bármely fiók általi legutóbbi lejátszás RFC3339-időbélyege; never_watched okkal hiányzik, ha senki sem játszotta le, és ismeretlen play_time_missing okkal (évadoknál és sorozatoknál episode_play_time_missing), ha egy lejátszásnak nincs rögzített ideje, vagy audience_not_read okkal, ha nem minden fiók lett beolvasva",
+    "A bármely fiók általi legutóbbi lejátszás RFC3339 időbélyege; absent never_watched okkal, ha senki sem játszotta le, és unknown play_time_missing okkal (évadoknál és sorozatoknál episode_play_time_missing), ha egy lejátszásnak nincs rögzített ideje, vagy audience_not_read okkal, ha a Scryer még nem olvasta be az összes fiókot",
   "settings.lifecyclePreviewFacts": "A szabály által olvasott tények",
   "uiText.tables": "Táblák",
   "uiText.table": "Tábla",
@@ -14121,7 +14126,7 @@ const hu: LocaleDictionary = {
   "uiAttr.Social_links": "Közösségi linkek",
   "uiAttr.Cancel_import": "Importálás megszakítása",
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
-    "Ez leállítja a sorban álló vagy aktív importálást. A forrásfájlok megmaradnak, csak az ideiglenes importálási kimenet törlődik.",
+    "Ez leállítja a sorban álló vagy aktív importálást. A forrásfájlok megmaradnak, a Scryer csak az ideiglenes importálási kimenetet törli.",
   "uiAttr.Calendar_monitoring_filter": "Naptár figyelési szűrője",
   "uiAttr.Calendar_media_types": "Naptár médiatípusai",
   "uiAttr.Refresh_requests": "Kérések frissítése",
@@ -14205,18 +14210,18 @@ const hu: LocaleDictionary = {
   "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
     "Adjon meg egy érvényes nyilvános HTTPS Jellyfin-alap-URL-t.",
   "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
-    "Több egyéni OAuth-kliens is pontosan ezt a Jellyfin-visszahívást használja. A folytatás előtt távolítsa el az ismétlődéseket.",
+    "Több egyéni OAuth-kliens is pontosan ezt a Jellyfin-visszahívást használja. A folytatás előtt távolítsa el a duplikátumokat.",
   "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
     "A Jellyfin-bővítmény OAuth-kliense már be van állítva.",
   "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
-    "A létrehozás eredménye bizonytalan. Az OAuth-alkalmazások újratöltése, mielőtt újabb létrehozás engedélyezett.",
+    "A létrehozás eredménye bizonytalan. A Scryer újratölti az OAuth-alkalmazásokat, mielőtt újabb létrehozást engedne.",
   "oauth.ui.Jellyfin_plugin_OAuth_client_created":
     "A Jellyfin-bővítmény OAuth-kliense létrehozva.",
   "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
     "OAuth-alkalmazás törölve, engedélyei visszavonva.",
   "oauth.ui.reconciling_the_created_client": "a létrehozott kliens egyeztetése",
   "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing":
-    "nem egyértelmű: több egyéni kliens is pontosan ezt a visszahívást használja; a folytatás előtt távolítsa el az ismétlődéseket",
+    "nem egyértelmű: több egyéni kliens is pontosan ezt a visszahívást használja; a folytatás előtt távolítsa el a duplikátumokat",
   "oauth.ui.not_configured_for_this_callback":
     "ehhez a visszahíváshoz nincs beállítva",
   "oauth.ui.ambiguous_more_than_one_eligible_Jellyfin_connection_matches_this_public_URL":
@@ -14328,13 +14333,13 @@ const hu: LocaleDictionary = {
     "Napi biztonsági mentés készítése és a legújabb sikeres automatikus mentések megtartása.",
   "jobs.builtin.PendingReleaseProcessing.name": "Függő kiadások feldolgozása",
   "jobs.builtin.PendingReleaseProcessing.description":
-    "Kompatibilitási feladat; a függő kiadások az RSS-szinkronizálás során kerülnek újraértékelésre.",
+    "Kompatibilitási feladat; a Scryer a függő kiadásokat az RSS-szinkronizálás során értékeli újra.",
   "jobs.builtin.StagedNzbPrune.name": "Előkészített NZB-k törlése",
   "jobs.builtin.StagedNzbPrune.description":
     "A lejárt előkészített NZB-csomagok törlése.",
   "jobs.builtin.FullHashBackfill.name": "Teljes hash pótlása",
   "jobs.builtin.FullHashBackfill.description":
-    "A hiányzó teljesfájl-tartalomhash-ek lassú kiszámítása, hogy az ismétlődésészlelésnek és az áthelyezés-ellenőrzésnek legyen mihez hasonlítania.",
+    "A teljes fájltartalomra számított hiányzó hash-ek lassú kiszámítása, hogy a duplikátumészlelésnek és az áthelyezés-ellenőrzésnek legyen mihez hasonlítania.",
   "jobs.builtin.DiscoverySync.name": "Felfedezés szinkronizálása",
   "jobs.builtin.DiscoverySync.description":
     "A helyi felfedezési adatok frissességének kiértékelése és az SMG-felfedezési pillanatképek frissítése.",
@@ -14377,7 +14382,7 @@ const hu: LocaleDictionary = {
   "jobs.builtin.LifecycleRuleEvaluation.name":
     "Életciklus-szabályok kiértékelése",
   "jobs.builtin.LifecycleRuleEvaluation.description":
-    "A kérések megtartási időszakainak ütemezett indítása és lejáratása. Minden életciklus-szabály a saját ütemezése szerint értékelődik ki; ennek most futtatása minden engedélyezett szabályt kiértékel, de műveletet soha nem hajt végre.",
+    "A kérések megtartási időszakainak ütemezett indítása és lejáratása. A Scryer minden életciklus-szabályt a saját ütemezése szerint értékel ki; ha ezt most futtatja, minden engedélyezett szabályt kiértékel, de műveletet soha nem hajt végre.",
   "jobs.builtin.MediaServerSignalSync.name":
     "Médiaszerver-jelek szinkronizálása",
   "jobs.builtin.MediaServerSignalSync.description":
@@ -14485,7 +14490,7 @@ const hu: LocaleDictionary = {
   "providerConfig.Seed_ratio": "Seedarány",
   "providerConfig.Seed_time": "Seedidő",
   "providerConfig.Minimum_seeders": "Minimális seederszám",
-  "providerConfig.about": "Névjegy: {{label}}",
+  "providerConfig.about": "Tudnivalók: {{label}}",
   "providerConfig.browse": "Tallózás: {{label}}",
   "providerConfig.select": "Kiválasztás: {{label}}",
   "jobs.artworkWindow":
@@ -14557,7 +14562,7 @@ const hu: LocaleDictionary = {
   "mediaFile.bitDepthValue": "{{depth}} bites",
   "qualityProfile.decisionOrder": "Döntési sorrend",
   "qualityProfile.decisionOrderInfo":
-    "Ha két kiadás is megfelel ennek a profilnak, a Scryer felülről kezdve ellenőrzi ezeket a lépéseket. Az első lépés dönt, amely megkülönbözteti őket. A pontszám mindig utolsóként dönt.",
+    "Ha két kiadás is megfelel ennek a profilnak, a Scryer felülről kezdve ellenőrzi ezeket a lépéseket. Az a lépés dönt, amely elsőként megkülönbözteti őket. A pontszám mindig utolsóként dönt.",
   "qualityProfile.decisionGateQualityTier": "Minőségi szint",
   "qualityProfile.decisionGateQualityTierDescription":
     "Az a kiadás nyer, amelynek szintje előrébb áll a profil minőségi preferenciájában.",
@@ -14594,7 +14599,7 @@ const hu: LocaleDictionary = {
     "Nem alkalmazható, ha a döntési sorrendben nincs minőségi szint lépés.",
   "error.reason.INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE":
     "Minden lépés csak egyszer szerepelhet egy minőségi profil döntési sorrendjében.",
-  "qualityProfile.decidedBy": "Döntött: {{step}}",
+  "qualityProfile.decidedBy": "Döntő lépés: {{step}}",
   "qualityProfile.cutoffScore": "Küszöbpontszám",
   "qualityProfile.cutoffScoreInfo":
     "Ha a lemezen lévő fájl eléri ezt a pontszámot, a profil abbahagyja a minőségjavítások keresését. Hagyja üresen, ha nem kell pontszámküszöb.",
@@ -14733,9 +14738,9 @@ const hu: LocaleDictionary = {
     "{{names}} megtartja a nevét, és a fájl a lemezen marad.",
   "deletePreview.linkedFilm.bothNames": "Mindkét név eltávolítása",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Ennek filmfájlját is eltávolítja: {{names}}; a cím a könyvtárban marad. A fájl lekerül a lemezről.",
+    "Ennek a címnek a filmfájlját is eltávolítja: {{names}}; a cím a könyvtárban marad. A fájl lekerül a lemezről.",
   "deletePreview.linkedFilm.bothNamesFileHint":
-    "Ennek filmfájlját is törli: {{names}}. Mindkét cím megmarad.",
+    "Ennek a címnek a filmfájlját is törli: {{names}}. Mindkét cím megmarad.",
   "deletePreview.linkedFilm.otherTitleSummary":
     "{{name}} · {{size}} · fájlok: {{count}}",
   "deletePreview.linkedFilm.otherHidden":
@@ -14755,7 +14760,8 @@ const hu: LocaleDictionary = {
     "A film hozzáadva, de a fájlja nem lett közös: {{reason}}",
   "title.filmLink.addHeading": "Már a lemezen lévő fájl közös használata",
   "title.filmLink.addNone": "Ne legyen közös fájl",
-  "title.filmLink.addShareWith": "Közös fájl ezzel: {{name}}",
+  "title.filmLink.addShareWith":
+    "A meglévő fájl közös használata ezzel: {{name}}",
   "title.filmLink.addShareHint":
     "Egyetlen fájl a lemezen mindkét címet kiszolgálja.",
   "error.reason.FILM_LINK_NOT_SAME_FILM":
@@ -14771,7 +14777,7 @@ const hu: LocaleDictionary = {
   "error.reason.FILM_LINK_NOT_SUPPORTED":
     "A címeket tartalmazó lemez nem tud egy fájlt két név alatt közösen tárolni.",
   "error.reason.FILM_LINK_UNVERIFIABLE":
-    "A közös fájlt nem sikerült megerősíteni, ezért ismét eltávolításra került.",
+    "A közös fájlt nem sikerült megerősíteni, ezért a Scryer ismét eltávolította.",
   "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
     "Egy másik fájl már viseli azt a nevet, amelyet a közös fájl kapna.",
   "error.reason.FILM_LINK_PLACEMENT_FAILED":
@@ -14825,7 +14831,7 @@ const hu: LocaleDictionary = {
   "filterBuilder.atLeast": "legalább",
   "filterBuilder.atMost": "legfeljebb",
   "filterBuilder.exactly": "pontosan",
-  "filterBuilder.between": "tartományban",
+  "filterBuilder.between": "között",
   "filterBuilder.inNext": "a következő",
   "filterBuilder.inLast": "az elmúlt",
   "filterBuilder.notInNext": "nem a következő",
@@ -15007,7 +15013,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "A könyvtárbeli fájl, amelyet ez lecserélne, a cím egy másik minőségi profiljához tartozik, így a helyén maradt.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
-    "Ez a cím egy másik minőségi profiljához tartozik. Töltse be újra az oldalt, és próbálja újra.",
+    "Ez az elem a cím egy másik minőségi profiljához tartozik. Töltse be újra az oldalt, és próbálja újra.",
   "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
     "Ez a keresett elem egy másik címhez tartozik. Töltse be újra az oldalt, és próbálja újra.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
@@ -15025,7 +15031,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
     "A lemezen már egy másik fájl viseli azt a nevet, amelyet ez a fájl ezen a minőségi profilon kapna.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
-    "A fájl megváltozott áthelyezés közben, így semmi sem került áthelyezésre. Próbálja újra.",
+    "A fájl megváltozott áthelyezés közben, így a Scryer semmit sem helyezett át. Próbálja újra.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
@@ -15095,11 +15101,12 @@ const hu: LocaleDictionary = {
     "Ennek a minőségi profilnak már volt elsődleges fájlja, így ez további fájlként marad meg.",
   "qualityProfiles.move.confirm": "Áthelyezés",
   "qualityProfiles.move.description":
-    "Válassza ki, melyik minőségi profilhoz tartozzon: {{file}}. A fájl ennek megfelelően átnevezésre kerül.",
+    "Válassza ki, melyik minőségi profilhoz tartozzon: {{file}}. A Scryer a fájlt ennek megfelelően átnevezi.",
   "qualityProfiles.move.destination": "Minőségi profil",
   "qualityProfiles.move.done": "{{file}} mostantól ehhez tartozik: {{name}}.",
   "qualityProfiles.move.failed": "Nem sikerült áthelyezni a fájlt.",
-  "qualityProfiles.move.leftPrimary": "{{name}}: most nincs elsődleges fájl.",
+  "qualityProfiles.move.leftPrimary":
+    "Ennek most nincs elsődleges fájlja: {{name}}.",
   "qualityProfiles.move.nothingDeleted":
     "Semmi sem törlődik. Csak a fájl minőségi profilja és neve változik.",
   "qualityProfiles.move.title": "Áthelyezés másik minőségi profilra",
@@ -15142,12 +15149,12 @@ const hu: LocaleDictionary = {
   "transcoding.unavailable":
     "Az átkódolás a kísérleti funkciók bekapcsolásával érhető el.",
   "transcoding.previewNotice":
-    "Az átkódolás előzetes állapotban van. Ezek a beállítások mentésre kerülnek, de egyelőre semmi sem konvertál vagy töröl fájlokat.",
+    "Az átkódolás előzetes állapotban van. A Scryer menti ezeket a beállításokat, de egyelőre semmi sem konvertál vagy töröl fájlokat.",
   "transcoding.tab.settings": "Beállítások",
   "transcoding.tab.profiles": "Profilok",
   "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
   "transcoding.managedFfmpeg.help":
-    "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásai kerülnek telepítésre, és mindegyik ellenőrzésre kerül használat előtt.",
+    "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",
   "transcoding.managedFfmpeg.unavailable":
     "Erre a platformra nem készül a Scryer ffmpeg-jéből build.",
   "transcoding.managedFfmpeg.notInstalled": "Nincs telepítve.",
@@ -15172,7 +15179,7 @@ const hu: LocaleDictionary = {
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "A Scryer ffmpeg-jének újabb kiadásai a közzétételükkor települnek. A telepített build addig használatban marad, amíg az új ellenőrzésre nem kerül.",
+    "A Scryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a Scryer nem ellenőrizte az újat.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ez a gép kis teljesítményű gazdagép, így csak távoli feldolgozókon és SSH-gazdagépeken kódol át.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15188,15 +15195,15 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Az ffmpeg-kiadást nem sikerült letölteni. Próbálja újra később.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
-    "Az ffmpeg-kiadás aláírását nem sikerült ellenőrizni, így semmi sem lett telepítve.",
+    "Az ffmpeg-kiadás aláírását nem sikerült ellenőrizni, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Az ffmpeg-kiadás manifesztje nem olyan, amelyet a Scryer be tud olvasni, így semmi sem lett telepítve.",
+    "Az ffmpeg-kiadás jegyzéke nem olyan, amelyet a Scryer be tud olvasni, így semmit sem telepített.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
-    "A letöltött ffmpeg-archívum nem egyezik a kiadásával, így semmi sem lett telepítve.",
+    "A letöltött ffmpeg-archívum nem egyezik a kiadásával, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
-    "Az ffmpeg-archívum nem biztonságos bejegyzést tartalmaz, így semmi sem lett telepítve.",
+    "Az ffmpeg-archívum nem biztonságos bejegyzést tartalmaz, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegBinaryMismatch":
-    "Az archívumban lévő ffmpeg nem egyezik a kiadásával, így semmi sem lett telepítve.",
+    "Az archívumban lévő ffmpeg nem egyezik a kiadásával, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegWriteFailed":
     "A Scryer ffmpeg-jét nem sikerült menteni ezen a gépen.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
@@ -15205,7 +15212,7 @@ const hu: LocaleDictionary = {
     "A kiadás bináris fájlja hiányzik. A Scryer ffmpeg-jének ismételt használatához telepítse újra.",
   "transcoding.managedFfmpeg.reinstall": "{{version}} újratelepítése",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "A Scryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így semmi sem lett telepítve.",
+    "A Scryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",
@@ -15234,13 +15241,13 @@ const hu: LocaleDictionary = {
   "transcoding.profile.audio": "Hang",
   "transcoding.profile.audioCopied": "A hang változatlanul átmásolódik.",
   "transcoding.profile.deleteHelp":
-    "Az átkódolási profil törlődik. Ez nem vonható vissza.",
+    "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
   "transcoding.profile.edit": "Szerkesztés",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
   "transcoding.profile.intro":
     "Az átkódolási profil határozza meg, hogyan konvertálódjon egy fájl. A használatához válassza ki egy minőségi profilban.",
-  "transcoding.profile.mkvNote": "A kódolások MKV-fájlként íródnak ki.",
+  "transcoding.profile.mkvNote": "A Scryer a kódolásokat MKV-fájlként írja ki.",
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.notWholeNumber": "{{field}}: egész számnak kell lennie.",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
@@ -15260,7 +15267,7 @@ const hu: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Az eredeti fájl megmarad, miután a kódolt változata a könyvtárba került.",
   "transcoding.originalHelp.DELETE":
-    "Amint a kódolt változat ellenőrizve van és a könyvtárban van, az eredeti fájl eltávolításra kerül, a lomtárba, ha az be van kapcsolva.",
+    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva).",
   "transcoding.mediaInfo.sectionSource": "Kódolás forrása",
   "transcoding.mediaInfo.kind": "Készítette",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
@@ -15281,7 +15288,7 @@ const hu: LocaleDictionary = {
   "transcoding.record.runsOn": "Futtatás helye",
   "transcoding.record.revision": "Revízió",
   "transcoding.record.videoEncoder": "Videokódoló",
-  "transcoding.record.rate": "Sebességszabályozás",
+  "transcoding.record.rate": "Bitrátaszabályozás",
   "transcoding.record.rate.CRF": "CRF {{value}}",
   "transcoding.record.rate.CQ": "CQ {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
@@ -15409,14 +15416,14 @@ const hu: LocaleDictionary = {
   "transcoding.encoderHelp.IN_SCRYER":
     "A Scryer maga kódol AV1-be, azon a gépen, amelyen fut.",
   "transcoding.level.SIMPLE": "Egyszerű",
-  "transcoding.level.INTERMEDIATE": "Haladó",
+  "transcoding.level.INTERMEDIATE": "Középhaladó",
   "transcoding.level.EXPERT": "Szakértő",
   "transcoding.levelHelp.SIMPLE":
     "Válasszon minőségi presetet; a többit a Scryer választja.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Állítsa be a minőséget 1-től 10-ig, és válassza ki a HDR-t, a bitmélységet, a ráfordítást és a hardvert.",
   "transcoding.levelHelp.EXPERT":
-    "Minden, ami a Haladóban, plusz a kódoló saját beállításai.",
+    "Minden, ami a Középhaladó szinten, továbbá a kódoló saját beállításai.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ugyanaz, mint a forrás",
@@ -15467,7 +15474,7 @@ const hu: LocaleDictionary = {
   "transcoding.expert.encoderParams": "Kódolóparaméterek",
   "transcoding.expert.extraArgs": "További ffmpeg-argumentumok",
   "transcoding.expert.maxBitrateKbps": "Maximális bitráta (kbps)",
-  "transcoding.expert.bufferKbits": "Sebességpuffer (kbit)",
+  "transcoding.expert.bufferKbits": "Bitrátapuffer (kbit)",
   "transcoding.expert.deinterlace": "Váltottsoros kép megszüntetése",
   "transcoding.expert.bitrateKbps": "Bitráta (kbps)",
   "transcoding.expert.vbr": "VBR mód",
@@ -15509,7 +15516,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.qualityProfileNotSaved":
     "Mentse a minőségi profilt, mielőtt átkódolási profilt választ hozzá.",
   "transcoding.refusal.bufferWithoutRateCap":
-    "A sebességpufferhez maximális bitráta szükséges.",
+    "A bitrátapufferhez maximális bitráta szükséges.",
   "transcoding.refusal.rateCapNotHonoured":
     "A kódoló nem tudja tartani ezt a maximális bitrátát. Az x265, a libaom-av1 és az NVENC pufferrel tartja; az SVT-AV1 csak puffer nélkül.",
   "transcoding.refusal.encoderNotAvailableOnHost":
@@ -15651,13 +15658,13 @@ const hu: LocaleDictionary = {
   "transcoding.workers.parkedRelease": "Elengedés",
   "transcoding.workers.parkedReleaseTitle": "Elengedi ezt a feladatot?",
   "transcoding.workers.parkedReleaseHelp":
-    "A feladat többé nem számít bele ennek a keretébe: {{name}}, és a feldolgozó újra vállalhatja.",
+    "A feladat többé nem terheli ezt a feldolgozót: {{name}}, és a feldolgozó újra vállalhatja.",
   "transcoding.workers.parkedReason.panicLoop":
     "A feldolgozó újra és újra pánikba esett rajta.",
   "transcoding.workers.parkedReason.crashLoop":
     "A feldolgozó újra és újra összeomlott rajta.",
   "transcoding.workers.parkedReason.unknown":
-    "Ez a Scryer által nem ismert ok.",
+    "Olyan ok, amelyet ez a Scryer nem ismer.",
   "transcoding.workers.capabilities": "Képességek",
   "transcoding.capabilities.title": "{{name}} képességei",
   "transcoding.capabilities.help":
@@ -15759,10 +15766,10 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostLimitReached":
     "Legfeljebb {{max}} SSH-gazdagépet adhat hozzá.",
   "transcoding.refusal.sshHostProxyRequired":
-    "Válassza ki az SSH-alagút proxyt, amelyen keresztül ez a gazdagép elérhető.",
+    "Válassza ki az SSH-alagútproxyt, amelyen keresztül ez a gazdagép elérhető.",
   "transcoding.refusal.sshHostProxyNotFound": "Ez a proxy már nem létezik.",
   "transcoding.refusal.sshHostProxyNotSshTunnel":
-    "Az SSH-gazdagép SSH-alagút proxyn keresztül érhető el. Válasszon egyet.",
+    "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el. Válasszon egyet.",
   "transcoding.refusal.sshHostProxyDisabled":
     "Kapcsolja be a proxyt, mielőtt bekapcsolja ezt a gazdagépet.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
@@ -15828,9 +15835,9 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostAnswerUnreadable":
     "Egy parancs a gazdagépen olyan választ adott, amelyet a Scryer nem tudott értelmezni.",
   "transcoding.refusal.sshHostPriorRunUnverified":
-    "Még fut egy folyamat azzal az azonosítóval, amelyet egy korábbi futás rögzített, és a Scryer nem tudja megerősíteni, hogy az annak a futásnak az ffmpeg-je. Érintetlenül maradt, és amíg véget nem ér, nem indul futás a gazdagépen.",
+    "Még fut egy folyamat azzal az azonosítóval, amelyet egy korábbi futás rögzített, és a Scryer nem tudja megerősíteni, hogy az annak a futásnak az ffmpeg-je. A Scryer nem nyúlt hozzá, és amíg véget nem ér, nem indít futást a gazdagépen.",
   "transcoding.refusal.sshHostPriorRunStuck":
-    "Egy korábbi futás ffmpeg-je még fut a gazdagépen, és nem állt le, amikor erre utasították.",
+    "Egy korábbi futás ffmpeg-je még fut a gazdagépen, és a leállítási utasításra sem állt le.",
   "transcoding.refusal.sshHostScratchLow":
     "A gazdagép munkamappájában kevesebb a szabad hely, mint amennyi egy futáshoz kell. A feladat vár, amíg hely szabadul fel.",
   "transcoding.refusal.sshHostRunScratchFull":
@@ -15840,11 +15847,11 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostForwardUnavailable":
     "A gazdagép nem tudta beolvasni a forrást az SSH-kapcsolaton keresztül.",
   "transcoding.refusal.sshHostMappedSourceDiffers":
-    "A gazdagépen leképezett forrás nem ugyanaz a fájl, mint ami a Scryernél van, ezért a forrás helyette az SSH-kapcsolaton keresztül lett beolvasva.",
+    "A gazdagépen leképezett forrás nem ugyanaz a fájl, mint ami a Scryernél van, ezért a forrás olvasása helyette az SSH-kapcsolaton keresztül történt.",
   "transcoding.refusal.sshHostMappedSourceUnreadable":
-    "A leképezett forrást nem sikerült beolvasni a gazdagépen, ezért a forrás helyette az SSH-kapcsolaton keresztül lett beolvasva.",
+    "A leképezett forrást nem sikerült beolvasni a gazdagépen, ezért a forrás olvasása helyette az SSH-kapcsolaton keresztül történt.",
   "transcoding.refusal.sshHostReadinessNotChecked":
-    "Ez az eredmény még a készenléti ellenőrzések bevezetése előtt került mentésre. Tesztelje újra a gazdagépet.",
+    "Ez az eredmény még a készenléti ellenőrzések bevezetése előtt készült. Tesztelje újra a gazdagépet.",
   "transcoding.mappings.open": "Tárolóleképezések",
   "transcoding.mappings.title": "Tárolóleképezések ehhez: {{name}}",
   "transcoding.mappings.help":
@@ -15872,15 +15879,15 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.threadsOutOfBounds":
     "Adjon meg 1 és {{max}} közötti szálszámot.",
   "transcoding.refusal.threadsCountMismatch":
-    "Válassza az automatikust, vagy adjon meg egész számú szálat.",
+    "Válassza az automatikust, vagy adja meg a szálak számát egész számként.",
   "transcoding.sshHosts.title": "SSH-gazdagépek",
   "transcoding.sshHosts.help":
-    "Olyan gép, amelyet a Scryer egy SSH-alagút proxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
+    "Olyan gép, amelyet a Scryer egy SSH-alagútproxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
   "transcoding.sshHosts.add": "SSH-gazdagép hozzáadása",
   "transcoding.sshHosts.edit": "SSH-gazdagép szerkesztése",
   "transcoding.sshHosts.empty": "Nincsenek hozzáadott SSH-gazdagépek.",
   "transcoding.sshHosts.noProxies":
-    "Az SSH-gazdagép SSH-alagút proxyn keresztül érhető el, és még nincs ilyen beállítva.",
+    "Az SSH-gazdagép SSH-alagútproxyn keresztül érhető el, és még nincs ilyen beállítva.",
   "transcoding.sshHosts.openProxies": "Proxyk beállítása",
   "transcoding.sshHosts.enabledFor": "{{name}} engedélyezve",
   "transcoding.sshHosts.through": "Ezen keresztül: {{proxy}}",
@@ -15891,11 +15898,11 @@ const hu: LocaleDictionary = {
     "A gazdagép proxyja ki van kapcsolva, így a gazdagép nincs használatban.",
   "transcoding.sshHosts.dialogHelp":
     "A Scryer a proxy saját felhasználójával, kulcsával és rögzített gazdagépkulcsával csatlakozik.",
-  "transcoding.sshHosts.proxy": "SSH-alagút proxy",
+  "transcoding.sshHosts.proxy": "SSH-alagútproxy",
   "transcoding.sshHosts.proxyPlaceholder": "Válasszon proxyt",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (ki)",
   "transcoding.sshHosts.proxyHelp":
-    "Csak SSH-alagút proxyk szerepelnek a listában.",
+    "Csak SSH-alagútproxyk szerepelnek a listában.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg útvonala",
   "transcoding.sshHosts.ffmpegPathHelp":
     "Programnév a gazdagép PATH-ján, vagy teljes útvonal. Az ffmpeg használatához hagyja üresen.",
@@ -15907,7 +15914,7 @@ const hu: LocaleDictionary = {
     "A gazdagép és tárolóleképezései kikerülnek a listából. A gazdagépen semmi sem változik.",
   "transcoding.sshHosts.test": "Teszt",
   "transcoding.sshHosts.capabilitiesHelp":
-    "Amit a gazdagép ffmpeg-je a legutóbbi teszteléskor jelentett: buildje, listái és kódolóbeállításai. SSH-gazdagépeken a hardver nem kerül tesztelésre.",
+    "Amit a gazdagép ffmpeg-je a legutóbbi teszteléskor jelentett: buildje, listái és kódolóbeállításai. SSH-gazdagépeken a Scryer nem teszteli a hardvert.",
   "transcoding.sshHosts.neverTested": "Még nincs tesztelve.",
   "transcoding.sshHosts.forwardUnavailable":
     "Nem nyitható továbbítás a loopback címén ({{address}}), így csak olyan feladatokat futtat, amelyek forrása le van rajta képezve. {{cause}}",

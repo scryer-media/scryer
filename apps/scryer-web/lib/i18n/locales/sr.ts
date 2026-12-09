@@ -65,7 +65,7 @@ const sr: LocaleDictionary = {
   "pendingImports.conflict.adoptAll": "Усвоји све",
   "pendingImports.conflict.keepOne": "Задржи једну",
   "pendingImports.conflict.title": "Разреши сукобе фасцикли",
-  "pendingImports.conflict.policy": "Правило за медије",
+  "pendingImports.conflict.policy": "Политика за медије",
   "pendingImports.conflict.leftovers": "Преостале датотеке",
   "pendingImports.conflict.preserveAll": "Сачувај све датотеке",
   "pendingImports.conflict.mediaOnly": "Сачувај само медијске датотеке",
@@ -146,13 +146,13 @@ const sr: LocaleDictionary = {
   "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
     "Ова датотека има друге чврсте везе, па њено брисање не би ослободило простор. Уместо тога је означите као лошу.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
-    "Ова датотека је чврстом везом повезана са својом копијом за преузимање. Обришите оба назива или откажите.",
+    "Ова датотека је чврстом везом повезана са својом копијом у преузимањима. Обришите оба назива или откажите.",
   "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
     "Брисање пријављене датотеке није подржано на овој платформи. Уместо тога је означите као лошу.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Ова ставка је датотека означена као лоша за свој наслов. Потврдите да бисте је вратили и уклонили ознаку.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Scryer не може да се повеже са метаподатковним мрежним пролазом јер системски сат одступа више од 5 минута. Синхронизујте системски сат и поново покрените Scryer.",
+    "Scryer не може да се повеже са мрежним пролазом за метаподатке јер системски сат одступа више од 5 минута. Синхронизујте системски сат и поново покрените Scryer.",
   "initialAuth.title": "Подесите приступ Scryer-у",
   "initialAuth.description":
     "Пре наставка изаберите да ли ова инстанца захтева пријаву.",
@@ -236,7 +236,7 @@ const sr: LocaleDictionary = {
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Каталог профила одлагања није важећи.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
-    "Правило поузданих проксија није важеће.",
+    "Политика поузданих проксија није важећа.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Профил донирања није важећи.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
@@ -273,7 +273,7 @@ const sr: LocaleDictionary = {
   "importHistory.skipReason.DUPLICATE_FILE": "Дупликат датотеке",
   "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED":
     "Блокирано правилом након преузимања",
-  "importHistory.skipReason.POLICY_MISMATCH": "Не одговара правилу увоза",
+  "importHistory.skipReason.POLICY_MISMATCH": "Не одговара политици увоза",
   "importHistory.skipReason.UNRESOLVED_IDENTITY":
     "Идентитет наслова није могао да се утврди",
   "importHistory.skipReason.UNPARSEABLE_EPISODE":
@@ -455,7 +455,7 @@ const sr: LocaleDictionary = {
   "error.reason.ACQUISITION_HTTP_SETTING_OUT_OF_RANGE":
     "Подешавање HTTP преузимача је ван дозвољеног опсега.",
   "error.reason.ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED":
-    "Неподржана врста медија за претрагу по ID-у.",
+    "Неподржана врста медија за претрагу по ID-ју.",
   "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
     "Потребан је извор артефакта индексера.",
   "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
@@ -595,7 +595,7 @@ const sr: LocaleDictionary = {
     "Сезона и епизода су обавезне.",
   "error.reason.ACQUISITION_SEASON_INVALID": "Сезона мора бити цео број.",
   "error.reason.ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS":
-    "Предмет претраге пакета сезоне нема наслов или спољне ID-ове за претрагу.",
+    "Предмет претраге пакета сезоне нема наслов или спољне ID-јеве за претрагу.",
   "error.reason.ACQUISITION_SEASON_VALUE_INVALID": "Неважећа вредност сезоне.",
   "error.reason.ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT":
     "Профил донирања са овим називом већ постоји.",
@@ -615,7 +615,7 @@ const sr: LocaleDictionary = {
   "error.reason.ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
     "Изабрани наслов није пронађен.",
   "error.reason.ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS":
-    "Наслов нема назив ни спољне ID-ове.",
+    "Наслов нема назив ни спољне ID-јеве.",
   "error.reason.ACQUISITION_TRANSPORT_PROXY_INVALID":
     "Конфигурација додељеног транспортног проксија није важећа.",
   "error.reason.ACQUISITION_WANTED_ITEM_NOT_FOUND":
@@ -630,7 +630,7 @@ const sr: LocaleDictionary = {
   "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
     "API кључеви су ограничени на кориснике који управљају системским подешавањима.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
-    "Развојне декларације API кључева морају имати јединствене ID-ове за проналажење.",
+    "Развојне декларације API кључева морају имати јединствене ID-јеве за проналажење.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID":
     "Неважећа развојна декларација API кључа.",
   "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY":
@@ -876,7 +876,7 @@ const sr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STATE_MISMATCH":
     "Завршна ознака низа животног циклуса и завршно стање кандидата се не слажу.",
   "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID":
-    "Завршна ознака низа животног циклуса има неважеће очекиване ID-ове корака.",
+    "Завршна ознака низа животног циклуса има неважеће очекиване ID-јеве корака.",
   "error.reason.CONFIGURATION_PLUGIN_NOT_INSTALLED":
     "Додатак више није инсталиран.",
   "error.reason.CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED":
@@ -1099,7 +1099,7 @@ const sr: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED":
     "Ова верзија спољне апликације није подржана; потребна је новија главна верзија.",
   "error.reason.FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER":
-    "Коренска фасцикла библиотеке не може да се преузме као фасцикла наслова.",
+    "Коренска фасцикла библиотеке не може да се присвоји као фасцикла наслова.",
   "error.reason.FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE":
     "Фасцикла не може да се упореди са фасциклом која припада другом наслову.",
   "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE":
@@ -1115,7 +1115,7 @@ const sr: LocaleDictionary = {
   "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
     "Фасцикла се преклапа са фасциклом која припада другом наслову.",
   "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
-    "Фасцикла наслова ван коренских фасцикли библиотеке не може да се преузме.",
+    "Фасцикла наслова ван коренских фасцикли библиотеке не може да се присвоји.",
   "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
     "Одредиште враћања из корпе преклапа се са фасциклом другог наслова; датотеке у корпи су сачуване.",
   "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
@@ -1174,7 +1174,7 @@ const sr: LocaleDictionary = {
   "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
     "Почетни подаци подразумеваног администратора су се променили током покретања.",
   "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
-    "API кључем са овим ID-ом за проналажење не управља окружење.",
+    "API кључем са овим ID-јем за проналажење не управља окружење.",
   "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
     "Сесија аутентификације је поништена.",
   "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED": "Emby налог је онемогућен.",
@@ -1210,7 +1210,7 @@ const sr: LocaleDictionary = {
   "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
     "Провера Emby корисника није успела.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
-    "Идентитет спољног налога мора бити присутан при преузимању.",
+    "Идентитет спољног налога мора бити присутан при присвајању.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Спољни налог није пронађен.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
@@ -1503,7 +1503,7 @@ const sr: LocaleDictionary = {
   "error.reason.IMPORT_LIBRARY_ACCESS_DENIED":
     "Немате приступ овој библиотеци.",
   "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID":
-    "ID-ови кандидата за ручни увоз морају бити јединствени.",
+    "ID-јеви кандидата за ручни увоз морају бити јединствени.",
   "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED":
     "ID кандидата за ручни увоз је обавезан.",
   "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED":
@@ -1662,7 +1662,7 @@ const sr: LocaleDictionary = {
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
     "Немате дозволу за ову радњу.",
   "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
-    "API кључ изгледа као маскирани чувар места — унесите прави кључ.",
+    "API кључ изгледа као маскирана вредност — унесите прави кључ.",
   "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
     "Доделите индексер да бисте тестирали HTTP/3 CONNECT до његовог одредишта.",
   "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
@@ -1764,17 +1764,17 @@ const sr: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
     "Управљани подређени индексер захтева родитеља.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
-    "План управљаних подређених наводи исти подређени кључ више пута.",
+    "План управљаних подређених индексера наводи исти подређени кључ више пута.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
     "Свакој ставци управљаног подређеног индексера потребан је подређени кључ.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
-    "Управљани подређени захтева назив.",
+    "Управљани подређени индексер захтева назив.",
   "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
-    "Управљани подређени захтева тип провајдера.",
+    "Управљани подређени индексер захтева тип провајдера.",
   "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE":
-    "Рутирање управљаних подређених наводи исти опсег више пута.",
+    "Рутирање управљаних подређених индексера наводи исти опсег више пута.",
   "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED":
-    "Опсег рутирања управљаног подређеног није подржан.",
+    "Опсег рутирања управљаног подређеног индексера није подржан.",
   "error.reason.INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY":
     "Управљани индексери не могу да користе прокси; решавање изазова је на апликацији која њима управља.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE":
@@ -1824,7 +1824,7 @@ const sr: LocaleDictionary = {
   "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
     "Приватни кључ мора бити PEM блок који почиње са -----BEGIN и завршава се са -----.",
   "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
-    "Овај тип провајдера не подржава синхронизацију управљаних подређених.",
+    "Овај тип провајдера не подржава синхронизацију управљаних подређених индексера.",
   "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
     "Тип провајдера не може бити празан.",
   "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
@@ -2374,7 +2374,7 @@ const sr: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
     "Тачан идентитет фасцикле се променио; власништво остаје неразрешено.",
   "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
-    "Ниједан медиј ни фасцикла са тачним ID-ом не утврђују власништво.",
+    "Ниједан медиј ни фасцикла са тачним ID-јем не утврђују власништво.",
   "error.reason.LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH":
     "Идентитет праћене фасцикле противречи наслову.",
   "error.reason.LOCATION_RECOVERY_FULL_HASH_REQUIRED": "Недостаје пун хеш.",
@@ -2602,7 +2602,7 @@ const sr: LocaleDictionary = {
   "error.reason.MEDIA_EPISODE_UPDATE_EMPTY":
     "Мора се навести бар једно поље епизоде.",
   "error.reason.MEDIA_EXTERNAL_ID_AMBIGUOUS":
-    "Спољни ID-ови се већ мапирају на више наслова.",
+    "Спољни ID-јеви се већ мапирају на више наслова.",
   "error.reason.MEDIA_FACET_LIBRARY_NOT_FOUND":
     "Библиотека за ову врсту медија није пронађена.",
   "error.reason.MEDIA_FILE_NOT_FOUND": "Медијска датотека није пронађена.",
@@ -2726,7 +2726,7 @@ const sr: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Овај захтев за медије није ваш.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
-    "Спољни ID-ови се мапирају на више наслова.",
+    "Спољни ID-јеви се мапирају на више наслова.",
   "error.reason.MEDIA_REQUEST_ID_REQUIRED": "ID захтева за медије је обавезан.",
   "error.reason.MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET":
     "Врста медија библиотеке не одговара траженој врсти медија.",
@@ -3048,7 +3048,7 @@ const sr: LocaleDictionary = {
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli декомпресија додатака није уграђена у ово циљно издање.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
-    "Ово је уграђени додатак; деинсталирајте свако преузето прегазивање пре отпремања локалне верзије.",
+    "Ово је уграђени додатак; деинсталирајте преузету замену пре отпремања локалне верзије.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Овај уграђени додатак не може да се врати јер уграђена дефиниција није доступна.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -3110,7 +3110,7 @@ const sr: LocaleDictionary = {
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
     "Ограничење декомпресоване величине премашује највећу величину бафера ове платформе.",
   "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
-    "ID дескриптора преузетог додатка не одговара ID-у у регистру.",
+    "ID дескриптора преузетог додатка не одговара ID-ју у регистру.",
   "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED":
     "Недостаје алгоритам отиска.",
   "error.reason.PLUGIN_DIGEST_MISMATCH":
@@ -3239,7 +3239,7 @@ const sr: LocaleDictionary = {
   "error.reason.PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING":
     "Пакет правила садржи правило коме недостају обавезна поља.",
   "error.reason.PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION":
-    "Пакет правила не одговара ID-у и верзији из каталога.",
+    "Пакет правила не одговара ID-ју и верзији из каталога.",
   "error.reason.PLUGIN_RULE_PACK_EMPTY":
     "Пакет правила има празно обавезно поље.",
   "error.reason.PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED":
@@ -3821,7 +3821,7 @@ const sr: LocaleDictionary = {
   "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
     "Пријавом recovery-admin управља окружење.",
   "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
-    "Корисником за опоравак администратора управља се споља и не може да се поправи за локалну пријаву.",
+    "Корисником recovery-admin управља се споља и не може да се поправи за локалну пријаву.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
     "Кандидат издања је истекао; претражите поново.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE":
@@ -4535,7 +4535,7 @@ const sr: LocaleDictionary = {
   "httpRelease.refusal.unsupportedTransport":
     "Ово издање није понуђено у облику који HTTP преузимач може да преузме.",
   "httpRelease.refusal.separateTracks":
-    "Ово издање је понуђено само као одвојене аудио и видео нумере, које не могу да се споје.",
+    "Ово издање је понуђено само као одвојени аудио и видео записи, који не могу да се споје.",
   "httpRelease.refusal.noMediaResource":
     "Ово издање нема медијску датотеку за преузимање.",
   "httpRelease.refusal.noSubtitleResource":
@@ -4549,7 +4549,7 @@ const sr: LocaleDictionary = {
   "httpRelease.refusal.destinationExists":
     "Одредиште већ постоји. Постојеће датотеке нису дирнуте.",
   "httpRelease.refusal.publicationFailed":
-    "Преузимање није могло безбедно да се објави на овом систему датотека. Делимична датотека је сачувана.",
+    "Преузимање није могло безбедно да се смести на овај систем датотека. Делимична датотека је сачувана.",
   "httpRelease.refusal.recoveryUnverified":
     "Постојећи излаз није могао да се провери према овом преузимању. Сачуван је ради прегледа.",
   "palette.title": "Палета боја",
@@ -4603,7 +4603,7 @@ const sr: LocaleDictionary = {
   "settings.downloadClientTorboxApiKeyHelp": "API токен TorBox налога.",
   "settings.downloadClientTorboxCachedOnly": "Само кеширано",
   "settings.downloadClientTorboxCachedOnlyHelp":
-    "Одбиј преузимања која TorBox већ нема у кешу.",
+    "Одбија преузимања која TorBox већ нема у кешу.",
   "httpRelease.refusal.filePathInvalid":
     "Датотека у овом преузимању има путању која не може да се сачува унутар фасцикле преузимања.",
   "httpRelease.refusal.tooManyFiles":
@@ -4691,7 +4691,7 @@ const sr: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Ова промена зауставља рад регистрованих приступних кључева. Потврдите је да бисте сачували.",
   "settings.publicUrlPasskeyRestart":
-    "Приступни кључеви преузимају промену јавног URL-а после поновног покретања Scryer-а.",
+    "Приступни кључеви примењују промену јавног URL-а после поновног покретања Scryer-а.",
   "settings.publicUrlClear": "Обриши јавни URL",
   "settings.publicUrlSaved": "Јавни URL је сачуван.",
   "settings.publicUrlLoadError": "Није могуће учитати јавни URL.",
@@ -4708,7 +4708,7 @@ const sr: LocaleDictionary = {
   "settings.networkGroupTitle": "Мрежа",
   "settings.networkTitle": "Ко може да приступи Scryer-у",
   "settings.networkHelp":
-    "Изаберите да ли Scryer може да отвори само овај рачунар или и други рачунари у вашој мрежи. Промене важе после поновног покретања Scryer-а.",
+    "Изаберите да ли Scryer-у може да приступи само овај рачунар или и други рачунари у вашој мрежи. Промене важе после поновног покретања Scryer-а.",
   "settings.networkAdvanced": "Напредно",
   "settings.networkCustom": "Одређена адреса на овом рачунару",
   "settings.networkCustomLabel": "IP адреса",
@@ -4818,7 +4818,7 @@ const sr: LocaleDictionary = {
   "settings.trustedProxiesTitle":
     "Поуздани проксији за ограничавање брзине захтева",
   "settings.trustedProxiesHelp":
-    "Веруј X-Forwarded-For само са ових прокси адреса при препознавању клијената за ограничавање брзине захтева. Ово не мења правила пријаве, локални приступ ни изузећа од ограничења. Промене важе одмах.",
+    "Заглављу X-Forwarded-For верује се само када стиже са ових прокси адреса, при препознавању клијената за ограничавање брзине захтева. Ово не мења правила пријаве, локални приступ ни изузећа од ограничења. Промене важе одмах.",
   "settings.trustedProxiesAddresses":
     "IPv4, IPv6 или CIDR адресе (једна по реду или раздвојене зарезима)",
   "settings.trustedProxiesEmptyHelp":
@@ -4852,7 +4852,7 @@ const sr: LocaleDictionary = {
   "help.autoSearchTooltip":
     "Аутоматски претражи и стави у ред чекања најновије одговарајуће издање за ову ставку.",
   "help.interactiveSearchTooltip":
-    "Претражи сада ову ставку и отвори бирач издања да изаберете шта ће се ставити у ред чекања.",
+    "Претражи сада ову ставку и отвори бирач издања за избор онога што ће се ставити у ред чекања.",
   "series.searchSeason": "Тражи пакет сезоне",
   "help.seasonSearchTooltip": "Претражи индексере за издање пакета ове сезоне.",
   "series.interactiveSearchSeason": "Претражи сезону",
@@ -5407,9 +5407,9 @@ const sr: LocaleDictionary = {
   "settings.proxyTestTitle": "Тестирај {{name}}",
   "settings.proxyTestUrl": "URL за тест",
   "settings.proxyTestDescription":
-    "Преузми овај URL преко сачуваног проксија и прикажи јавну IP адресу коју пријављује крајња тачка.",
+    "Преузима овај URL преко сачуваног проксија и приказује јавну IP адресу коју пријављује крајња тачка.",
   "settings.proxyTestSolverDescription":
-    "Затражи од решавача да преузме овај URL и прикаже своју излазну IP адресу. Ово проверава преузимање, али не и решавање изазова нити руту којом иде остали Scryer саобраћај.",
+    "Тражи од решавача да преузме овај URL и прикаже своју излазну IP адресу. Ово проверава преузимање, али не и решавање изазова нити руту којом иде остали Scryer саобраћај.",
   "settings.proxyTestRunning": "Тестирање излазне везе…",
   "settings.proxyTestExitIp": "Излазна IP адреса проксија",
   "settings.proxyTestSolverIp": "Излазна IP адреса решавача",
@@ -5448,7 +5448,7 @@ const sr: LocaleDictionary = {
     "Још није закачен. Прва успешна веза закачиње кључ хоста сервера.",
   "settings.proxyHostKeyReset": "Ресетуј кључ хоста",
   "settings.proxyHostKeyResetDescription":
-    "Заборави закачени кључ хоста. Следећа веза верује и закачиње шта год сервер понуди, зато ово радите само када знате да се кључ сервера заиста променио.",
+    "Закачени кључ хоста се заборавља. Следећа веза верује и закачиње шта год сервер понуди, зато ово урадите само када знате да се кључ сервера заиста променио.",
   "settings.proxyValidationTunnelUsername":
     "Тунелу је потребно корисничко име.",
   "settings.proxyValidationTunnelAuth":
@@ -5742,7 +5742,7 @@ const sr: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "Преузимања чије распакивање није успело ни у једном покушају: {{blocked}}; поново покрените њихов увоз да бисте покушали опет",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer и остају на месту: {{unmarked}}",
+    "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
   "jobs.triggerSource.manual": "Ручно",
   "jobs.triggerSource.scheduledStartup": "По распореду, при покретању",
   "jobs.triggerSource.scheduledInterval": "По распореду, у интервалу",
@@ -5808,7 +5808,7 @@ const sr: LocaleDictionary = {
   "settings.qualitySettingsSaved": "Подешавања квалитета су сачувана.",
   "settings.audioLanguagePreferences": "Преференције језика звука",
   "settings.audioLanguagePreferencesInfo":
-    "Рангирај издања по језику звука без одбијања. За разлику од обавезних језика, издање без ових језика се ипак узима када нема бољег и замењује се када се појави боље.",
+    "Рангира издања по језику звука без одбијања. За разлику од обавезних језика, издање без ових језика се ипак узима када нема бољег и замењује се када се појави боље.",
   "settings.libraryAudioLanguagePreferencesHelp":
     "Надјачавања за ову библиотеку. Празна листа или избор наслеђивања користи подразумевано из каталога.",
   "settings.audioPreferredLanguages": "Пожељни језици",
@@ -5856,13 +5856,13 @@ const sr: LocaleDictionary = {
     "Колико често се библиотека проверава због медија који недостају или могу да се надограде и претражује се група наслова. Додавање наслова, измена профила квалитета и сличне промене одмах покрећу пролаз. Пролаз се никада не покреће чешће од интервала провере.",
   "settings.acquisitionWalkIntensity": "Интензитет пролаза претраге",
   "settings.acquisitionWalkIntensityHelp":
-    "Колико ресурса машине пролаз претраге сме да користи. Нормално сам прелази на Тихо када више од 10.000 ставки недостаје или је испод границе квалитета, да би велика библиотека остала у позадини. Ревно никада не прелази.",
+    "Колико ресурса машине пролаз претраге сме да користи. „Нормално“ само прелази на „Тихо“ када више од 10.000 ставки недостаје или је испод границе квалитета, да би велика библиотека остала у позадини. „Интензивно“ никада не прелази.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Тихо: око десетине времена, један по један наслов",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Нормално: око петине времена, два наслова истовремено",
   "settings.acquisitionWalkIntensity.EAGER":
-    "Ревно: око половине времена, четири наслова истовремено",
+    "Интензивно: око половине времена, четири наслова истовремено",
   "settings.acquisitionMaxScopesPerCycle":
     "Највише ставки процењених по циклусу",
   "settings.acquisitionMaxScopesPerCycleHelp":
@@ -5946,11 +5946,11 @@ const sr: LocaleDictionary = {
   "settings.delayProfileBypassPlaceholder":
     "Оставите празно да се никада не заобилази",
   "settings.delayProfileBypassHelp":
-    "Ако издање на пожељном протоколу има бодове једнаке овом прагу или веће, узми га одмах без обзира на одлагање.",
+    "Ако издање на пожељном протоколу има бодове једнаке овом прагу или веће, узима се одмах без обзира на одлагање.",
   "settings.delayProfileBypassHighestQualityLabel":
     "Заобиђи одлагање за највиши квалитет",
   "settings.delayProfileBypassHighestQualityHelp":
-    "Одмах узми издање највишег квалитета које испуњава услове када је на пожељном протоколу.",
+    "Издање највишег квалитета које испуњава услове узима се одмах када је на пожељном протоколу.",
   "settings.delayProfileFacetsLabel": "Важи за",
   "settings.delayProfileFacetsHelp":
     "За које типове садржаја важи овај профил. Оставите све неозначено за све типове.",
@@ -5963,7 +5963,7 @@ const sr: LocaleDictionary = {
   "settings.delayProfileTagsPlaceholder":
     "Ознаке раздвојене зарезима (празно = подразумевано за све)",
   "settings.delayProfileTagsHelp":
-    "Упари наслове по ознаци. Празно значи да је овај профил подразумевани за све остало.",
+    "Упарује наслове по ознаци. Празно значи да је овај профил подразумевани за све остало.",
   "settings.delayProfilePriorityLabel": "Приоритет",
   "settings.delayProfilePriorityHelp":
     "Мањи број = виши приоритет. Побеђује први профил који се подудара.",
@@ -5988,7 +5988,7 @@ const sr: LocaleDictionary = {
     "Оставите празно за сопствено ограничење клијента",
   "settings.seedingProfileRatioLabel": "Однос",
   "settings.seedingProfileRatioHelp":
-    "Заустави донирање када се достигне овај однос дељења. Унесите 0.00 ако нема обавезе донирања; поштовани минимуми трекера могу да га повећају. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
+    "Донирање се зауставља када се достигне овај однос дељења. Унесите 0.00 ако нема обавезе донирања; поштовани минимуми трекера могу да га повећају. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
   "settings.seedingProfileNameRequired": "Унесите име овог профила.",
   "settings.seedingProfileRatioInvalid":
     "Унесите број нула или већи или оставите празно.",
@@ -6018,7 +6018,7 @@ const sr: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Подразумевани најмањи број донора је сачуван.",
   "settings.seedingProfileSeedTimeHelp":
-    "Заустави донирање када торент донира оволико дуго. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
+    "Донирање се зауставља када торент донира оволико дуго. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission нема ограничење укупног времена донирања, па се ово тамо пресликава на ограничење неактивности.",
   "settings.seedingProfileBehaviorColumn": "Понашање",
@@ -6050,7 +6050,7 @@ const sr: LocaleDictionary = {
     "Препусти клијенту за преузимање",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Препуштено",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "После увоза Scryer престаје да управља овим торентом: ставка остаје у клијенту, никада се аутоматски не уклања и излази из реда чекања. Циљеви донирања и радња по испуњењу циља више не важе — преузимају сопствена ограничења клијента. Датотеке се и даље увозе чврстом везом или копирањем док торент донира.",
+    "После увоза Scryer престаје да управља овим торентом: ставка остаје у клијенту, никада се аутоматски не уклања и излази из реда чекања. Циљеви донирања и радња по испуњењу циља више не важе — важе сопствена ограничења клијента. Датотеке се и даље увозе чврстом везом или копирањем док торент донира.",
   "settings.seedingProfileGoalMetActionLabel": "Када се циљ испуни",
   "settings.seedingProfileGoalMetActionHelp":
     "Шта се дешава са торентом када се достигне циљ донирања.",
@@ -6172,7 +6172,7 @@ const sr: LocaleDictionary = {
   "settings.watchSyncReason.storeFailed":
     "Scryer није могао да сачува прочитану историју гледања.",
   "settings.watchSyncReason.sourceUnavailable":
-    "Читање историје гледања није доступно у овом издању програма.",
+    "Читање историје гледања није доступно у овој верзији програма.",
   "settings.apiKeyConfigured": "API кључ сачуван",
   "settings.apiKeyMissing": "API кључ недостаје",
   "settings.plexServerSelected": "Plex сервер изабран",
@@ -6199,9 +6199,9 @@ const sr: LocaleDictionary = {
   "settings.downloadClientUrlBase": "Основа URL-а",
   "settings.downloadClientUrlPreview": "Израчунати основни URL",
   "settings.downloadClientCategory": "Категорија",
-  "settings.downloadClientRecentPriority": "Приоритет у реду за новија",
-  "settings.downloadClientOlderPriority": "Приоритет у реду за старија",
-  "settings.downloadClientPriorityForce": "Принудно",
+  "settings.downloadClientRecentPriority": "Приоритет у реду за недавна издања",
+  "settings.downloadClientOlderPriority": "Приоритет у реду за старија издања",
+  "settings.downloadClientPriorityForce": "Принудан",
   "settings.downloadClientPriorityVeryHigh": "Веома висок",
   "settings.downloadClientPriorityHigh": "Висок",
   "settings.downloadClientPriorityNormal": "Нормалан",
@@ -6340,7 +6340,7 @@ const sr: LocaleDictionary = {
     "Приказује групу само када њен заштитни токен има вредност. Опционе групе не могу да се угнежђују.",
   "settings.renameFunctionWhitespaceTitle": "Размаци",
   "settings.renameFunctionWhitespaceDescription":
-    "Користите један филтер размака да изаберете раздвајач за текст токена.",
+    "Користите један филтер размака да бисте изабрали раздвајач за текст токена.",
   "settings.renameFunctionPaddingTitle": "Допуна бројева",
   "settings.renameFunctionChainTitle": "Уланчавање",
   "settings.renameFunctionBracesTitle": "Витичасте заграде",
@@ -6365,7 +6365,7 @@ const sr: LocaleDictionary = {
   "rename.organizingFolderChanges":
     "Наслови којима се мења организациона фасцикла: {{count}}",
   "settings.renameTokenQuality": "Квалитет (нпр. 1080p)",
-  "settings.renameTokenEdition": "Издање (нпр. Director's Cut)",
+  "settings.renameTokenEdition": "Верзија (нпр. Director's Cut)",
   "settings.renameTokenImdbId": "IMDb ID",
   "settings.renameTokenTmdbId": "TMDb ID",
   "settings.renameTokenTvdbId": "TVDb ID",
@@ -6380,7 +6380,7 @@ const sr: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видео кодек (нпр. x265)",
   "settings.renameTokenAudioCodec": "Аудио кодек (нпр. DTS)",
   "settings.renameTokenAudioChannels": "Аудио канали (нпр. 5.1)",
-  "settings.renameTokenAudioLanguages": "Језици аудио нумера (нпр. JPN+ENG)",
+  "settings.renameTokenAudioLanguages": "Језици аудио записа (нпр. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Битска дубина видеа (нпр. 10)",
   "settings.renameTokenSeason": "Број сезоне",
   "settings.renameTokenSeasonOrder": "Редослед сезоне (положај у радњи)",
@@ -6455,10 +6455,10 @@ const sr: LocaleDictionary = {
     "Експерименталне функције могу да се промене у било ком тренутку без најаве. Трудимо се да сачувамо компатибилност са претходним изменама, али то не можемо да гарантујемо.",
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
-    "Шаље сажетак ваше библиотеке метаподатковном мрежном пролазу да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
+    "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
   "settings.disabledFacetsLabel": "Врсте медија",
   "settings.disabledFacetsHelp":
-    "Искључите врсту медија за све. Нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
+    "Искључује врсту медија за све кориснике. Она нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
   "settings.disabledFacetsLastEnabled":
     "Бар једна врста медија мора остати укључена.",
   "settings.srrdbFilenameRecoveryLabel":
@@ -6972,7 +6972,7 @@ const sr: LocaleDictionary = {
   "title.deleteFilesOnDisk": "Трајно обриши датотеке са диска",
   "title.seasonsAndEpisodes": "Сезоне и епизоде",
   "title.noTrackedSeasons": "Још се не прати ниједна сезона ове серије.",
-  "title.fetchingData": "Преузимање података",
+  "title.fetchingData": "Учитавање података",
   "title.files": "Датотеке",
   "title.noFilesTracked": "Нема праћених датотека.",
   "title.noFilesTrackedHint":
@@ -7119,7 +7119,7 @@ const sr: LocaleDictionary = {
     "{{owner}} добија тренутну фасциклу овог наслова, а овај наслов добија {{folder}}. Оба наслова се поново скенирају.",
   "title.changeFolderTakeOverAction": "Преузми фасциклу",
   "title.changeFolderTakeOverExplanation":
-    "Овај наслов добија {{folder}}. {{owner}} остаје без фасцикле, постаје неупарен и мора да се поправи у Увозима на чекању.",
+    "Овај наслов добија {{folder}}. Наслов {{owner}} остаје без фасцикле, постаје неупарен и мора да се поправи у Увозима на чекању.",
   "title.changeFolderConfirm": "Промени фасциклу",
   "title.changeFolderApplying": "Промена фасцикле…",
   "title.changeFolderApplyFailed": "Промена подударања фасцикле није успела.",
@@ -7133,7 +7133,7 @@ const sr: LocaleDictionary = {
   "title.changeFolderScanSummary":
     "Скенирање: скенирано {{scanned}} • упарено {{matched}} • увезено {{imported}} • неупарено {{unmatched}}",
   "title.changeFolderDisplacedNote":
-    "{{name}} је изгубио {{folder}} и сада је неупарен. Поправите га у Увозима на чекању, где се појављује са разлогом „Корисник је променио власништво фасцикле“.",
+    "Наслов {{name}} је изгубио {{folder}} и сада је неупарен. Поправите га у Увозима на чекању, где се појављује са разлогом „Корисник је променио власништво фасцикле“.",
   "pendingImports.title": "Увози на чекању",
   "pendingImports.description":
     "Решите неупарене ставке на диску за {{facet}} избором тачног подударања метаподатака.",
@@ -7291,7 +7291,7 @@ const sr: LocaleDictionary = {
   "activity.jobs.starter.user": "Корисник",
   "activity.jobs.starter.schedule": "Распоред",
   "activity.jobs.starter.system": "Scryer",
-  "activity.jobs.progress.items": "{{done}} од {{total}} ставки",
+  "activity.jobs.progress.items": "Ставке: {{done}} од {{total}}",
   "activity.jobs.progress.files": "Датотеке: {{done}} / {{total}}",
   "activity.jobs.progress.titles": "Наслови: {{done}} / {{total}}",
   "activity.jobs.progress.bytes": "{{done}} од {{total}}",
@@ -7322,7 +7322,7 @@ const sr: LocaleDictionary = {
   "activity.jobs.imageOutcome.outsideWindow":
     "Заустављено када се ноћни прозор затворио; остатак чека следећи прозор",
   "activity.jobs.imageOutcome.imagesFailed":
-    "Неке слике нису успеле; биће поново покушане у каснијем покретању",
+    "Неке слике нису успеле; поново ће се покушати у неком од наредних покретања",
   "activity.jobs.imageOutcome.collectionSyncFailed":
     "Постери су ажурирани, али синхронизација колекција са медијским серверима није успела",
   "activity.jobs.queuePosition": "{{position}}. у реду · {{reason}}",
@@ -7385,9 +7385,9 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.guardBitDepth":
     "Кодер не може да пише битску дубину из профила за овај извор.",
   "transcoding.job.reason.guardFilter":
-    "Раднику ffmpeg недостаје филтер потребан за кодирање.",
+    "Радников ffmpeg нема филтер потребан за кодирање.",
   "transcoding.job.reason.guardSubtitle":
-    "Радников ffmpeg не може да претвори нумеру титла потребну за кодирање.",
+    "Радников ffmpeg не може да претвори запис титла потребан за кодирање.",
   "transcoding.job.reason.waitingInQueue": "Чекање на раније послове.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Чекање да се његов радник поново повеже.",
@@ -7481,7 +7481,7 @@ const sr: LocaleDictionary = {
   "queue.state.importing": "Увози се",
   "queue.state.importPending": "Увоз на чекању",
   "queue.state.waitingForDiskSpace": "Чека простор на диску",
-  "activity.refreshTimedOut": "Освежавање је истекло",
+  "activity.refreshTimedOut": "Истекло је време за освежавање",
   "activity.refreshBehind":
     "Освежавање реда није стигло до најновијег ажурирања. Покушајте поново.",
   "activity.retry": "Покушај поново",
@@ -7510,7 +7510,7 @@ const sr: LocaleDictionary = {
   "queue.manualImportMultipleEpisodesLabel":
     "Додели више епизода овој датотеци",
   "queue.manualImportApplySuggestions": "Примени предлоге на све",
-  "queue.manualImportVerdict.UPGRADE": "Побољшање",
+  "queue.manualImportVerdict.UPGRADE": "Надоградња",
   "queue.manualImportVerdict.EQUAL": "Исти квалитет",
   "queue.manualImportVerdict.DOWNGRADE": "Погоршање",
   "queue.manualImportVerdict.NO_CURRENT_FILE": "Нова датотека",
@@ -7837,9 +7837,9 @@ const sr: LocaleDictionary = {
     "Искључити пријаву за {{name}}? Акредитиви и фактори биће задржани, али постојеће сесије биће опозване.",
   "settings.rules": "Прилагођена правила",
   "settings.noRulesFound": "Нема подешених прилагођених правила.",
-  "settings.trashPacksTitle": "TRaSH Guides пакети за локале",
+  "settings.trashPacksTitle": "TRaSH Guides пакети локалитета",
   "settings.trashPacksHelp":
-    "Пакети само за бодовање изведени из TRaSH Guides. Изаберите пакет да примените његову унапред дефинисану политику за локал.",
+    "Пакети само за бодовање изведени из TRaSH Guides. Изаберите пакет да бисте применили његову унапред задату политику локалитета.",
   "settings.trashPackFrenchConflict":
     "„{{name}}“ је већ укључен. Искључите га пре укључивања другог француског пакета.",
   "settings.ruleCreate": "Направи правило",
@@ -7986,7 +7986,7 @@ const sr: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Група има више правила него што једно правило животног циклуса може да садржи.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Тип медија групе није онај на који Scryer делује.",
+    "Врста медија групе није она на коју Scryer делује.",
   "settings.maintainerrImportCode.ruleInvalid": "Једно правило је неисправно.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Правило пореди са другим својством које недостаје.",
@@ -8001,7 +8001,7 @@ const sr: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Правило чита колекције, плејлисте или ознаке медијског сервера.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Правило чита својство које Scryer има само за други тип медија.",
+    "Правило чита својство које Scryer има само за другу врсту медија.",
   "settings.maintainerrImportCode.comparatorUnsupported":
     "Поређење у правилу не може тачно да се изрази у Scryer-у.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
@@ -8020,7 +8020,7 @@ const sr: LocaleDictionary = {
     "Вредност правила не може да се прочита онако како је Maintainerr чита.",
   "settings.maintainerrImportCode.actionMissing": "Група нема радњу.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Радња групе нема Scryer еквивалент за свој тип медија.",
+    "Радња групе нема Scryer еквивалент за њену врсту медија.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Профил квалитета групе није међу онима које наводе Sonarr или Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
@@ -8116,7 +8116,7 @@ const sr: LocaleDictionary = {
   "settings.refReleaseStreamingService":
     "Препозната ознака стриминг сервиса, ако постоји",
   "settings.refReleaseEdition":
-    "Ознака издања као што су extended, IMAX или criterion",
+    "Ознака верзије као што су extended, IMAX или criterion",
   "settings.refReleaseAnimeVersion":
     "Број верзије анимеа као што су v2 или v3, када постоји",
   "settings.refReleaseEpisodeReleaseType":
@@ -8211,7 +8211,7 @@ const sr: LocaleDictionary = {
     "Профил даје предност потпуним ремукс издањима",
   "settings.refProfileAllowBdDisk": "Blu-ray дискови као извор се прихватају",
   "settings.refProfileAllowUpgrades":
-    "Дозвољено је побољшање постојећих датотека",
+    "Дозвољена је надоградња постојећих датотека",
   "settings.refProfilePreferDualAudio":
     "Профил даје предност dual-audio издањима",
   "settings.refProfileRequiredLangs":
@@ -8219,18 +8219,18 @@ const sr: LocaleDictionary = {
   "settings.refProfileScoringPersona":
     "Разрешена персона: balanced, audiophile, efficient или compatible",
   "settings.refProfileScoringOverrides":
-    "Изричити избори профила; null оставља подразумевано персоне непромењено",
+    "Изричити избори профила; null оставља подразумевану вредност персоне непромењеном",
   "settings.refSectionScoringOverrides": "— Надјачавања бодовања",
   "settings.refOverrideX265":
-    "Дозволи HEVC испод 4K; null наслеђује подразумевано персоне",
+    "Дозволи HEVC испод 4K; null наслеђује подразумевану вредност персоне",
   "settings.refOverrideDolbyVision":
-    "Одбаци Dolby Vision без резервног слоја; null наслеђује подразумевано персоне",
+    "Одбаци Dolby Vision без резервног слоја; null наслеђује подразумевану вредност персоне",
   "settings.refOverrideCompact":
-    "Дај предност компактним кодирањима; null наслеђује подразумевано персоне",
+    "Дај предност компактним кодирањима; null наслеђује подразумевану вредност персоне",
   "settings.refOverrideLossless":
-    "Дај предност звуку без губитака; null наслеђује подразумевано персоне",
+    "Дај предност звуку без губитака; null наслеђује подразумевану вредност персоне",
   "settings.refOverrideUpscaled":
-    "Казни увећана издања; null наслеђује подразумевано персоне",
+    "Казни увећана издања; null наслеђује подразумевану вредност персоне",
   "settings.refCtxCoverageTotalRuntime":
     "Укупно трајање у минутима за обухват издања, када је познато",
   "settings.refCtxCoverageMemberRuntime":
@@ -8239,7 +8239,7 @@ const sr: LocaleDictionary = {
     "Број обухваћених чланова, када је познат",
   "settings.refSectionContext": "— Контекст наслова и претраге",
   "settings.refCtxTitleId":
-    "Интерни Scryer id наслова када је конкретан наслов већ познат",
+    "Интерни Scryer ID наслова када је конкретан наслов већ познат",
   "settings.refCtxLibraryName":
     "Разрешено име библиотеке када је процена ограничена на одређену библиотеку",
   "settings.refCtxMediaType":
@@ -8282,7 +8282,7 @@ const sr: LocaleDictionary = {
     "Проверени HDR формат као што су Dolby Vision, HDR10, HDR10+ или HLG",
   "settings.refFileDoviProfile": "Број Dolby Vision профила када постоји",
   "settings.refFileDoviBlCompatId":
-    "Dolby Vision id компатибилности основног слоја када постоји",
+    "Dolby Vision ID компатибилности основног слоја када постоји",
   "settings.refFileVideoFrameRate":
     "Проверена брзина кадрова као текст из анализе медија",
   "settings.refFileVideoProfile":
@@ -8316,13 +8316,13 @@ const sr: LocaleDictionary = {
     "Проверени аудио профил или ознака проширења по току",
   "settings.refAudioStreamChannels": "Број канала по току",
   "settings.refAudioStreamLanguage": "Код језика по току",
-  "settings.refAudioStreamName": "Наслов аудио нумере по току, ако је доступан",
+  "settings.refAudioStreamName": "Наслов аудио записа по току, ако је доступан",
   "settings.refAudioStreamBitrateKbps": "Битски проток по току у kbps",
   "settings.refSectionSubtitleStreams": "— Угнежђене ставке токова титлова",
   "settings.refSubtitleStreamCodec": "Кодек титла по току",
   "settings.refSubtitleStreamLanguage": "Код језика по току",
   "settings.refSubtitleStreamName":
-    "Наслов нумере титла по току, ако је доступан",
+    "Наслов записа титла по току, ако је доступан",
   "settings.refSubtitleStreamForced":
     "true када је ток титла означен као принудни",
   "settings.refSubtitleStreamDefault":
@@ -8359,7 +8359,7 @@ const sr: LocaleDictionary = {
     "Изолација грешака — ако једно правило откаже током извршавања, сва остала правила се нормално процењују. Током бодовања грешка се бележи и правило доприноси 0. При провери увоза после преузимања, грешка у вашем правилу задржава увоз ради прегледа.",
   "settings.refSectionOutput": "Формат излаза правила",
   "settings.refOutputIntro":
-    "Правила морају да дефинишу правило score_entry које враћа мапу текстуалних кључева (кодова бодова) у целобројне вредности (промене бодова). Позитивне вредности подижу издање, негативне га кажњавају, а scryer.block_score() доприноси надокнадивом казном од -10000. Прихватљивост се одлучује после свих доприноса; обавезни захтеви профила и даље блокирају. Правила заснована на датотеци природно не раде ништа пре преузимања јер је input.file null до процене после преузимања.",
+    "Правила морају да дефинишу правило score_entry које враћа мапу текстуалних кључева (кодова бодова) у целобројне вредности (промене бодова). Позитивне вредности подижу издање, негативне га кажњавају, а scryer.block_score() доприноси надокнадиву казну од -10000. Прихватљивост се одлучује после свих доприноса; обавезни захтеви профила и даље блокирају. Правила заснована на датотеци природно не раде ништа пре преузимања јер је input.file null до процене после преузимања.",
   "settings.subtitles": "Титлови",
   "settings.overlays.title": "Преклопи",
   "settings.overlays.navTemplates": "Шаблони библиотеке",
@@ -8368,7 +8368,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.collectionsDescription":
     "Постери за листе које се у Plex-у приказују као колекције. Изаберите које листе постају колекције, и њихов редослед, на страници Листе.",
   "settings.overlays.description":
-    "Значке квалитета (резолуција, HDR, звук, издање) исцртане преко постера на основу медијских датотека сваког наслова. Оригинали се чувају, а постери се аутоматски поново праве после увоза и побољшања.",
+    "Значке квалитета (резолуција, HDR, звук, верзија) исцртане преко постера на основу медијских датотека сваког наслова. Оригинали се чувају, а постери се аутоматски поново праве после увоза и надоградњи.",
   "settings.overlays.loadError":
     "Подешавања преклопа нису могла да се учитају.",
   "settings.overlays.saveError": "Измена није могла да се сачува.",
@@ -8442,7 +8442,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.refusal.episodeFacetUnsupported":
     "Преклопи епизода постоје само за библиотеке серија и анимеа.",
   "settings.overlays.refusal.episodeStillFetchFailed":
-    "Кадар епизоде није могао да се преузме. Биће поново покушано касније.",
+    "Кадар епизоде није могао да се преузме. Покушаће се поново касније.",
   "settings.overlays.revertAll": "Врати све на оригинале",
   "settings.overlays.revertConfirmTitle": "Вратити сваки постер?",
   "settings.overlays.revertConfirm":
@@ -8520,7 +8520,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.badgeKindResolution": "Резолуција",
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Звук",
-  "settings.overlays.badgeKindEdition": "Издање",
+  "settings.overlays.badgeKindEdition": "Верзија",
   "settings.overlays.badgeKindStatus": "Статус серије",
   "settings.overlays.badgeKindRatings": "Оцене",
   "settings.overlays.ratingSources": "Извори",
@@ -8592,7 +8592,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.conditionAll": "Све",
   "settings.overlays.conditionNever": "Никада",
   "settings.overlays.editionValuesHelp":
-    "Називи издања, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за свако издање. Сакривање има предност.",
+    "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -8618,7 +8618,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.previewLibraryPoster":
     "Приказано на постеру из ваше библиотеке.",
   "settings.overlays.previewPlaceholder":
-    "Приказано на чувару места: још нема исцртаног постера из ове врсте библиотеке.",
+    "Приказано на привременој слици: још нема исцртаног постера из ове врсте библиотеке.",
   "settings.overlays.previewError": "Преглед није могао да се исцрта.",
   "settings.overlays.sampleTitle": "Вредности за преглед",
   "settings.overlays.sampleChannels": "Канали",
@@ -8679,10 +8679,10 @@ const sr: LocaleDictionary = {
   "settings.sub.syncThresholdMovie":
     "Аутоматски исправи на овом проценту или испод (филмови)",
   "settings.sub.syncThresholdHelp":
-    "Титлови са ниским бодовима чешће имају проблеме са таймингом. За титлове изнад овог процента подударања претпоставља се да су добро усклађени.",
+    "Титлови са ниским бодовима чешће имају проблеме са тајмингом. За титлове изнад овог процента подударања претпоставља се да су добро усклађени.",
   "settings.sub.syncMaxOffset": "Највећа исправка (секунде)",
   "settings.sub.syncMaxOffsetHelp":
-    "Прескочи промене тајминга веће од ове вредности да се не би оштетио титл који је вероватно већ довољно близу.",
+    "Промене тајминга веће од ове вредности се прескачу, да се не би оштетио титл који је вероватно већ довољно близу.",
   "settings.sub.syncPluginRequiredTitle":
     "Потребна је побољшана синхронизација титлова",
   "settings.sub.syncPluginRequiredDescription":
@@ -8750,7 +8750,7 @@ const sr: LocaleDictionary = {
   "settings.pluginsRefresh": "Освежи каталог",
   "settings.pluginAutoUpdateEnabled": "Аутоматски ажурирај закрпе додатака",
   "settings.pluginAutoUpdateEnabledHelp":
-    "Када је укључено, заказано освежавање каталога додатака (или ручно покретање тог посла) ажурира званичне додатке на најновију закрпу, нпр. 1.0.1 → 1.0.2, и инсталира оптимизована издања инсталиране верзије када су доступна. Мање и веће верзије остају у рукама администратора.",
+    "Када је укључено, заказано освежавање каталога додатака (или ручно покретање тог посла) ажурира званичне додатке на најновију закрпу, нпр. 1.0.1 → 1.0.2, а када постоји, инсталира и оптимизовану верзију већ инсталираног додатка. Мање и веће верзије остају у рукама администратора.",
   "settings.pluginsUpdateAll": "Ажурирај све",
   "settings.pluginsUpdatingAll": "Ажурирање свега…",
   "settings.host": "Хост",
@@ -8802,7 +8802,7 @@ const sr: LocaleDictionary = {
   "settings.pluginInstallManually": "Инсталирај ручно",
   "settings.pluginManualUploadTitle": "Отпремање локалне датотеке",
   "settings.pluginManualUploadHelp":
-    "Отпремите локално издање додатка за брзо испробавање. Scryer прихвата сирове .wasm датотеке и .wasm.zst пакете.",
+    "Отпремите локалну верзију додатка за брзо испробавање. Scryer прихвата сирове .wasm датотеке и .wasm.zst пакете.",
   "settings.pluginManualUploadSelect": "Изаберите датотеку додатка",
   "settings.pluginManualUploadInstall": "Прегледај и инсталирај датотеку",
   "settings.pluginManualUploadNoFile": "Није изабрана датотека додатка.",
@@ -8825,8 +8825,8 @@ const sr: LocaleDictionary = {
   "settings.pluginVersion": "v{{version}}",
   "settings.pluginUpdateAvailable": "Ажурирање: v{{version}}",
   "settings.pluginUpgrade": "Надогради на v{{version}}",
-  "settings.pluginOptimizedBuildAvailable": "Доступно је оптимизовано издање",
-  "settings.pluginInstallOptimizedBuild": "Инсталирај оптимизовано издање",
+  "settings.pluginOptimizedBuildAvailable": "Доступна је оптимизована верзија",
+  "settings.pluginInstallOptimizedBuild": "Инсталирај оптимизовану верзију",
   "status.pluginInstalled": "Додатак „{{name}}“ је инсталиран.",
   "status.pluginInstallAlreadyInProgress":
     "Додатак „{{name}}“ се већ инсталира или надограђује.",
@@ -8914,7 +8914,7 @@ const sr: LocaleDictionary = {
   "qualityProfile.allowBdDiskInfo":
     "Дозвољава да издања у облику BD слике диска (ISO/Blu-ray диск) прођу профил.",
   "qualityProfile.allowDv": "Dolby Vision",
-  "qualityProfile.allowUpgrades": "Побољшања дозвољена",
+  "qualityProfile.allowUpgrades": "Надоградње дозвољене",
   "qualityProfile.allowUpgradesInfo":
     "Дозвољава да управљане копије касније буду замењене бољим подударањем, али никада изнад изабраног архивског квалитета.",
   "qualityProfile.sourceAllowlist": "Извори",
@@ -8939,7 +8939,7 @@ const sr: LocaleDictionary = {
   "qualityProfile.defaultCategoryProfiles": "Подразумевани профили категорија",
   "qualityProfile.scoringAndPreferences": "Бодовање и преференције",
   "qualityProfile.scoringAndPreferencesInfo":
-    "Одредите како се издања рангирају и филтрирају. Подесите персону бодовања, преференције и понашање побољшања.",
+    "Одредите како се издања рангирају и филтрирају. Подесите персону бодовања, преференције и понашање надоградње.",
   "qualityProfile.facetPersonaUseDefault": "Користи подразумевано",
   "qualityProfile.scoringPersona": "Персона бодовања",
   "qualityProfile.scoringPersonaInfo":
@@ -8962,13 +8962,13 @@ const sr: LocaleDictionary = {
     "Награђује мања кодирања која штеде проток. Корисно при ограниченом складишту или стримовању преко споријих веза.",
   "qualityProfile.overridePreferLossless": "Предност звуку без губитака",
   "qualityProfile.overridePreferLosslessInfo":
-    "Даје додатне бодове издањима са аудио нумерама без губитака (TrueHD, FLAC, DTS-HD MA).",
+    "Даје додатне бодове издањима са аудио записима без губитака (TrueHD, FLAC, DTS-HD MA).",
   "qualityProfile.overrideBlockUpscaled": "Блокирај AI увећана",
   "qualityProfile.overrideBlockUpscaledInfo":
     "Блокира издања увећана помоћу AI-ја. Таква издања често имају артефакте и нису у правој изворној резолуцији.",
   "qualityProfile.cutoffTier": "Гранични ниво",
   "qualityProfile.cutoffTierInfo":
-    "Зауставља побољшања када се узме овај ниво квалитета (или бољи). Спречава непотребна поновна преузимања.",
+    "Зауставља надоградње када се узме овај ниво квалитета (или бољи). Спречава непотребна поновна преузимања.",
   "qualityProfile.cutoffNone": "Без границе",
   "qualityProfile.minScoreToGrab": "Најмањи бодови за узимање",
   "qualityProfile.minScoreToGrabInfo":
@@ -9054,7 +9054,7 @@ const sr: LocaleDictionary = {
   "mediaFile.discChooseTitle": "Који наслов треба да се пушта",
   "mediaFile.discAutomaticCurrent": "Тренутно наслов {{id}}",
   "mediaFile.discTitleChapterCount": "Поглавља: {{count}}",
-  "mediaFile.discTitleAudioCount": "Аудио нумере: {{count}}",
+  "mediaFile.discTitleAudioCount": "Аудио записи: {{count}}",
   "mediaFile.discTitleNotSelectable": "Провера: {{status}}",
   "mediaFile.discTitleMissing": "Више није на диску",
   "mediaFile.discPlaying": "Пушта се",
@@ -9156,10 +9156,10 @@ const sr: LocaleDictionary = {
     "Пријавите {{file}} као лошу. Правила пријаве или администратор одлучују шта следи.",
   "mediaFile.markBadOnly": "Само означи као лошу",
   "mediaFile.markBadOnlyHint":
-    "Задржи датотеку на диску и означи је као лошу, да се иста датотека не би поново увезла за овај наслов.",
+    "Датотека остаје на диску и означава се као лоша, да се иста датотека не би поново увезла за овај наслов.",
   "mediaFile.markBadDeleteSearch": "Означи као лошу, обриши и претражи",
   "mediaFile.markBadDeleteSearchHint":
-    "Такође затражи од администратора да обрише датотеку и потражи замену.",
+    "Уз то се од администратора тражи да обрише датотеку и потражи замену.",
   "mediaFile.markBadReason": "Шта није у реду са овом датотеком?",
   "mediaIssue.reasonLabel": "Разлог",
   "mediaIssue.reason.corrupted": "Не пушта се или се пушта оштећено",
@@ -9280,10 +9280,10 @@ const sr: LocaleDictionary = {
   "subtitle.provider": "Добављач",
   "subtitle.flags": "Ознаке",
   "subtitle.synced": "Усклађен",
-  "settings.fillerPolicyLabel": "Правило за филер епизоде",
+  "settings.fillerPolicyLabel": "Политика за филер епизоде",
   "settings.fillerPolicyDownloadAll": "Преузми све епизоде",
   "settings.fillerPolicySkipFiller": "Прескочи филер епизоде",
-  "settings.recapPolicyLabel": "Правило за рекапитулације",
+  "settings.recapPolicyLabel": "Политика за рекапитулације",
   "settings.recapPolicyDownloadAll": "Преузми све епизоде",
   "settings.recapPolicySkipRecap": "Прескочи рекапитулације",
   "settings.releaseNumberingLabel": "Нумерисање издања",
@@ -9308,7 +9308,7 @@ const sr: LocaleDictionary = {
     "Прави наративне ставке за канонске филмове између сезона",
   "settings.monitorFillerMoviesLabel": "Прати филер филмове",
   "settings.monitorFillerMoviesDescription":
-    "Укључи филмове класификоване као филер у ред преузимања",
+    "Укључује филмове класификоване као филер у ред преузимања",
   "settings.importModeLabel": "Режим увоза",
   "settings.importModeDescription":
     "Изаберите да ли Scryer чува датотеку на страни преузимања или је уклања после провереног увоза у библиотеку.",
@@ -9316,10 +9316,10 @@ const sr: LocaleDictionary = {
   "settings.importModeMove": "Премести",
   "settings.setPermissionsLinuxLabel": "Постави Unix дозволе",
   "settings.setPermissionsLinuxDescription":
-    "Примењује подешени режим датотеке и групу при Unix увозима. Бројчане групе се третирају као GID-ови.",
+    "Примењује подешени режим датотеке и групу при Unix увозима. Бројчане групе се третирају као GID-јеви.",
   "settings.fileChmodLabel": "chmod датотеке",
   "settings.folderChmodLabel": "chmod фасцикле",
-  "settings.chownGroupLabel": "Група власник",
+  "settings.chownGroupLabel": "Власничка група",
   "settings.fileChmodDeriveFromFolder": "Изведи из chmod фасцикле",
   "settings.chmodPresetOwnerWriteEveryoneRead":
     "Власник пише, сви остали читају",
@@ -9336,7 +9336,7 @@ const sr: LocaleDictionary = {
     "Чита сваку датотеку у овој библиотеци једном, ноћу, да забележи њен пуни хеш садржаја. Искључите ово за библиотеке на дисковима које држите заустављеним; хеш датотеке се тада чита само када је потребан за премештање, увоз или проверу.",
   "settings.libraryFullHashBackfillDisableTitle": "Искључити ноћно хеширање?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Искључивање ово смањује способност Scryer-а да обезбеди да одређена премештања датотека буду 100% безбедна.",
+    "Искључивање ове опције смањује способност Scryer-а да обезбеди да одређена премештања датотека буду 100% безбедна.",
   "settings.libraryFullHashBackfillDisableConfirm": "Искључи",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Ноћно хеширање је укључено за ову библиотеку.",
@@ -9379,7 +9379,7 @@ const sr: LocaleDictionary = {
   "status.foundTvdb": "Пронађени TVDB резултати: {{count}}.",
   "status.foundNzb": "Пронађени NZBGeek резултати: {{count}}.",
   "status.renamePreviewGenerated":
-    "Преглед преименовања је спреман: може да се преименује {{renamable}} од {{total}} датотека.",
+    "Преглед преименовања је спреман. Датотеке које могу да се преименују: {{renamable}} од {{total}}.",
   "status.renameQueued":
     "Преименовање у позадини; напредак се приказује у Активности.",
   "status.releaseMissingCandidateToken":
@@ -9478,7 +9478,7 @@ const sr: LocaleDictionary = {
   "plugins.failure.twoFactorRequired":
     "Сервис захтева двофакторски код за ову пријаву. Уместо тога користите API кључ или лозинку апликације.",
   "plugins.failure.accountBanned":
-    "Сервис је забранио овај налог. Обратите се сервису да то решите.",
+    "Сервис је блокирао овај налог. Обратите се сервису да то решите.",
   "plugins.failure.accountDisabled":
     "Сервис је онемогућио овај налог. Проверите налог на сајту сервиса.",
   "plugins.failure.endpointNotFound":
@@ -9742,7 +9742,7 @@ const sr: LocaleDictionary = {
   "wanted.searchJobProgress":
     "Завршено корака претраге: {{processed}}/{{total}}. {{title}}",
   "wanted.searchNoEligibleWork":
-    "Ниједна праћена ставка не треба да се преузме или побољша.",
+    "Ниједна праћена ставка не треба да се преузме или надогради.",
   "wanted.searchNoAcceptableReleases":
     "Претрага је завршена; нису пронађена прихватљива издања.",
   "wanted.searchSnapshotMissing":
@@ -9779,12 +9779,12 @@ const sr: LocaleDictionary = {
   "wanted.decision.minimumSeeders": "Премало донора",
   "wanted.decision.packBelowMissingThreshold": "Пакет испод прага недостајућих",
   "wanted.decision.packForSingleEpisode": "Пакет за једну епизоду",
-  "wanted.decision.upgradeRejected": "Побољшање одбијено",
+  "wanted.decision.upgradeRejected": "Надоградња одбијена",
   "wanted.decision.pendingDelay": "Одлагање на чекању",
   "wanted.decision.alreadyActive": "Већ активно",
   "wanted.decision.queuedItemBlocksUpgrade": "Чека тренутно преузимање",
-  "wanted.decision.acceptInitial": "Прихвати прво",
-  "wanted.decision.acceptUpgrade": "Прихвати побољшање",
+  "wanted.decision.acceptInitial": "Прихваћено као прво",
+  "wanted.decision.acceptUpgrade": "Прихваћена надоградња",
   "wanted.decision.rejectInsufficientDelta": "Недовољна разлика",
   "wanted.decision.rejectCooldown": "Пауза хлађења",
   "wanted.decision.rejectNotAllowed": "Није дозвољено",
@@ -9839,7 +9839,7 @@ const sr: LocaleDictionary = {
   "wanted.tabWaiting": "Чека",
   "waiting.title": "Чека доступност",
   "waiting.noItems": "Ниједан праћени филм не чека да постане доступан.",
-  "cutoff.title": "Побољшања",
+  "cutoff.title": "Надоградње",
   "cutoff.searchAll": "Претражи све",
   "cutoff.searchProgress": "Претрага {{current}} од {{total}}…",
   "cutoff.colTitleEpisode": "Наслов / Епизода",
@@ -9885,10 +9885,10 @@ const sr: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Нису инсталирани додаци за обавештења. Прво инсталирајте додатак за обавештења на страници Додаци.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Увоз завршен је уобичајени окидач за Jellyfin / Silo скенирање после увоза. Овде су доступни само Jellyfin / Silo догађаји који могу да освеже библиотеку.",
+    "„Увоз завршен“ је уобичајени окидач за Jellyfin / Silo скенирање после увоза. Овде су доступни само Jellyfin / Silo догађаји који могу да освеже библиотеку.",
   "settings.notificationEvent.grab": "Издање узето",
   "settings.notificationEvent.download": "Преузимање није успело",
-  "settings.notificationEvent.upgrade": "Побољшање увезено",
+  "settings.notificationEvent.upgrade": "Надоградња увезена",
   "settings.notificationEvent.importComplete": "Увоз завршен",
   "settings.notificationEvent.importRejected": "Увоз одбијен",
   "settings.notificationEvent.rename": "Датотека преименована",
@@ -9897,7 +9897,7 @@ const sr: LocaleDictionary = {
   "settings.notificationEvent.titleMoved": "Наслов премештен",
   "settings.notificationEvent.fileDeleted": "Датотека обрисана",
   "settings.notificationEvent.fileDeletedForUpgrade":
-    "Датотека обрисана ради побољшања",
+    "Датотека обрисана ради надоградње",
   "settings.notificationEvent.fileRestored": "Датотека враћена",
   "settings.notificationEvent.postProcessingCompleted":
     "Накнадна обрада завршена",
@@ -10002,7 +10002,7 @@ const sr: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Захтеви за враћање морају да се шаљу засебно. Поново учитајте страницу и покушајте поново.",
   "setup.restoreRefusal.restartFailed":
-    "Враћање је припремљено, али Scryer није могао поново да се покрене у њему. Поновни покушај враћања поново покреће рестарт без другог припремања резервне копије, или поново покрените Scryer да завршите.",
+    "Враћање је припремљено, али Scryer није могао поново да се покрене у њему. „Поново покушај враћање“ поново покреће рестарт без поновног припремања резервне копије; можете и поново покренути Scryer да бисте завршили.",
   "setup.restoreCreatedAt": "Направљено",
   "setup.restoreSourceVersion": "Изворна верзија",
   "setup.restoreSourceEngine": "Изворни мотор",
@@ -10010,7 +10010,7 @@ const sr: LocaleDictionary = {
   "setup.restoreTotalRows": "Укупно редова",
   "setup.personaTitle": "Преференције квалитета",
   "setup.personaDescription":
-    "Изаберите циљ квалитета и фокус бодовања за сваки тип садржаја.",
+    "Изаберите циљ квалитета и фокус бодовања за сваку врсту садржаја.",
   "setup.facetMovies": "Филмови",
   "setup.facetSeries": "Серије",
   "setup.facetAnime": "Аниме",
@@ -10023,7 +10023,7 @@ const sr: LocaleDictionary = {
   "setup.personaEfficientDesc":
     "Најбољи квалитет по GB. Даје предност x265, WEB-DL и компактним кодирањима.",
   "setup.personaCompatibleDesc":
-    "Пушта се свуда. H.264 уместо H.265, избегава Dolby Vision, широка подршка уређаја.",
+    "Пушта се свуда. H.264 уместо H.265, избегава Dolby Vision, широка подршка за уређаје.",
   "setup.pluginsTitle": "Инсталирајте добављаче које желите да користите",
   "setup.pluginsDescription":
     "Неки сервиси, као што је qBittorrent, додају се као додаци пре него што могу да се подесе у Scryer-у.",
@@ -10317,7 +10317,7 @@ const sr: LocaleDictionary = {
   "history.retry": "Покушај поново",
   "history.event": "Догађај",
   "history.initial": "Почетно",
-  "history.upgrade": "Побољшање",
+  "history.upgrade": "Надоградња",
   "history.prospectiveEpisodes": "Предстојеће епизоде",
   "history.titleColumn": "Наслов",
   "history.date": "Датум",
@@ -10334,7 +10334,7 @@ const sr: LocaleDictionary = {
   "history.importSkipped": "Увоз прескочен",
   "history.importRejectedByRule": "Одбијено правилом",
   "history.downloadCompleted": "Преузето",
-  "history.fileUpgraded": "Побољшано",
+  "history.fileUpgraded": "Надограђено",
   "history.fileRecycled": "Премештено у корпу",
   "history.fileDeleted": "Обрисано",
   "history.fileRestored": "Враћено",
@@ -10736,7 +10736,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleRuleScheduleHelp":
     "Свако правило се покреће по свом распореду. Покретање процењује правило, па примењује његове кандидате чији је период одлагања истекао. Промена распореда задржава стање правила. Дневна, недељна и cron времена користе локално време сервера.",
   "settings.lifecycleRuleScheduleManualHelp":
-    "Ово правило се никада не покреће само. Покрените га из Покретања и историја.",
+    "Ово правило се никада не покреће само. Покрените га из одељка „Покретања и историја“.",
   "settings.lifecycleRuleLibraries": "Примењене библиотеке",
   "settings.lifecycleRuleLibrariesHelp":
     "Оставите празно да се примењује на све библиотеке.",
@@ -11051,7 +11051,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAt":
     "Када је датотека први пут увезена за субјекат",
   "settings.refLifecycleFactsLastUpgradedAt":
-    "Када је субјекат последњи пут добио побољшање. Још се не прикупља, па је увек unknown.",
+    "Када је субјекат последњи пут добио надоградњу. Још се не прикупља, па је увек unknown.",
   "settings.refLifecycleFactsHasFile":
     "Да ли субјекат има бар једну датотеку на диску",
   "settings.refLifecycleFactsFileCount":
@@ -11066,7 +11066,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "Колико од тих епизода је праћено",
   "settings.refLifecycleFactsPolicySkippedEpisodeCount":
-    "Колико од тих епизода није праћено јер их правило за филер или рекапитулације прескаче",
+    "Колико од тих епизода није праћено јер их политика за филер или рекапитулације прескаче",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "Ранг епизоде по датуму емитовања унутар серије",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -11098,7 +11098,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsListsNames":
     "Имена укључених јавних листа које још наводе субјекат",
   "settings.refLifecycleFactsListsLeftAll":
-    "Да ли је свака листа која је икада наводила субјекат избацила",
+    "Да ли је субјекат избацила свака листа која га је икада наводила",
   "settings.refLifecycleFactsListsLeftAt":
     "Када је последња листа избацила субјекат",
   "settings.refLifecycleFactsListsLastListName":
@@ -11110,11 +11110,11 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsListsPersonalCount":
     "Колико личних листа још наводи субјекат",
   "settings.refLifecycleFactsListsFirstSeenAt":
-    "Када га је листа која још држи субјекат први пут навела",
+    "Када је субјекат први пут наведен на листи која га још држи",
   "settings.refLifecycleFactsListsLastSeenAt":
-    "Када га је листа која још држи субјекат последњи пут навела",
+    "Када је субјекат последњи пут наведен на листи која га још држи",
   "settings.refLifecycleFactsListsDaysOnList":
-    "Цели дани откако га је листа која још држи субјекат први пут навела",
+    "Цели дани откако је субјекат први пут наведен на листи која га још држи",
   "settings.refLifecycleFactsListsBestRank":
     "Најбољи (најнижи) ранг који му даје било која листа која још држи субјекат",
   "settings.refLifecycleFactsListsOnLeave":
@@ -11159,7 +11159,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "RFC3339 временска ознака првог увоза",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Увек unknown са разлогом not_yet_collected: Scryer још не бележи побољшања, па се правило које га чита задржава",
+    "Увек unknown са разлогом not_yet_collected: Scryer још не бележи надоградње, па се правило које га чита задржава",
   "settings.refLifecycleFactsHasFileValue":
     "true када је бар једна датотека на диску",
   "settings.refLifecycleFactsFileCountValue": "Број датотека на диску",
@@ -11173,7 +11173,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Број тих епизода које су праћене",
   "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
-    "Број тих епизода које је правило за филер или рекапитулације оставило непраћеним; увек 0 за наслов који није аниме",
+    "Број тих епизода које је политика за филер или рекапитулације оставила непраћеним; увек 0 за наслов који није аниме",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Ранг 1 је најновија прихватљива преузета, емитована епизода која није специјал. Код једнаких датума емитовања користе се бројеви сезоне и епизоде, па стабилни ID-јеви.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -11205,7 +11205,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsListsNamesValue":
     "Само имена јавних листа, сортирана; лична листа члана се никада не наводи по имену",
   "settings.refLifecycleFactsListsLeftAllValue":
-    "true када га је свака листа која је наводила субјекат избацила; false док га нека још држи или када га ниједна листа никада није наводила",
+    "true када је субјекат избацила свака листа која га је наводила; false док га нека још држи или када га ниједна листа никада није наводила",
   "settings.refLifecycleFactsListsLeftAtValue":
     "RFC3339 временска ознака; absent са разлогом not_left_every_list док нека листа још држи субјекат",
   "settings.refLifecycleFactsListsLastListNameValue":
@@ -11481,13 +11481,13 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Добављачи чије листе за гледање сада садрже наслов; unknown са разлогом watchlist_not_synced или watchlist_stale док нека листа за гледање није недавно синхронизована",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "ID-јеви корисника који су субјекат означили као омиљени на укљученом Jellyfin или Emby серверу. Наслов броји свако своје омиљено; омиљена серија или сезона рачуна се за сваку сезону и епизоду серије; омиљена епизода рачуна се за ту епизоду, њену сезону и серију. Scryer не може да чита Plex омиљене: unknown са разлогом favorites_unsupported када је сваки укључени сервер Plex, и са разлогом favorite_member_unobservable док повезани корисник може да се види само преко Plex-а. Unknown са разлогом favorites_member_not_read док омиљени повезаног корисника немају недавно потпуно читање, и са разлогом favorites_unreadable када сачувани омиљени нису могли да се прочитају. После надоградње чињенице о омиљенима остају unknown док први пролаз не прочита омиљене.",
+    "ID-јеви корисника који су субјекат означили као омиљени на укљученом Jellyfin или Emby серверу. За наслов се рачуна свако његово означавање као омиљеног; омиљена серија или сезона рачуна се за сваку сезону и епизоду серије; омиљена епизода рачуна се за ту епизоду, њену сезону и серију. Scryer не може да чита Plex омиљене: unknown са разлогом favorites_unsupported када је сваки укључени сервер Plex, и са разлогом favorite_member_unobservable док повезани корисник може да се види само преко Plex-а. Unknown са разлогом favorites_member_not_read док омиљени повезаног корисника нису недавно потпуно прочитани, и са разлогом favorites_unreadable када сачувани омиљени нису могли да се прочитају. После надоградње чињенице о омиљенима остају unknown док први пролаз не прочита омиљене.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Корисничка имена корисника који су субјекат означили као омиљени, рачунато као за favorited_by_user_ids; unknown са разлогом user_not_found када неки од њих више не постоји, и из истих разлога као favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "true када омиљено прочитано са Jellyfin-а или Emby-ја покрива субјекат, рачунато као за favorited_by_user_ids, без обзира на то да ли је налог повезан са Scryer корисником. false када су омиљени сваког налога на сваком укљученом Jellyfin и Emby серверу недавно у потпуности прочитани и ниједан не покрива субјекат. Unknown са разлогом audience_favorites_not_read док неки налог на таквом серверу нема недавно потпуно читање, са разлогом audience_favorites_unsupported док је укључен Plex сервер, јер Plex налози могу имати омиљене које Scryer не може да прочита, и са разлогом favorites_unsupported, favorite_member_unobservable или favorites_unreadable као за favorited_by_user_ids.",
+    "true када омиљено прочитано са Jellyfin-а или Emby-ја покрива субјекат, рачунато као за favorited_by_user_ids, без обзира на то да ли је налог повезан са Scryer корисником. false када су омиљени сваког налога на сваком укљученом Jellyfin и Emby серверу недавно у потпуности прочитани и ниједан не покрива субјекат. Unknown са разлогом audience_favorites_not_read док омиљени неког налога на таквом серверу нису недавно потпуно прочитани, са разлогом audience_favorites_unsupported док је укључен Plex сервер, јер Plex налози могу имати омиљене које Scryer не може да прочита, и са разлогом favorites_unsupported, favorite_member_unobservable или favorites_unreadable као за favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
-    "true када је подносилац означио субјекат као омиљени, рачунато као за favorited_by_user_ids; absent са разлогом title_not_requested када га нико није затражио, unknown са разлогом requester_not_linked када подносилац нема повезан налог медијског сервера, са разлогом favorites_member_not_read када омиљени подносиоца немају недавно потпуно читање, и са разлогом favorites_unsupported, favorite_member_unobservable или favorites_unreadable као за favorited_by_user_ids.",
+    "true када је подносилац означио субјекат као омиљени, рачунато као за favorited_by_user_ids; absent са разлогом title_not_requested када га нико није затражио, unknown са разлогом requester_not_linked када подносилац нема повезан налог медијског сервера, са разлогом favorites_member_not_read када омиљени подносиоца нису недавно потпуно прочитани, и са разлогом favorites_unsupported, favorite_member_unobservable или favorites_unreadable као за favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
     "Једна ставка по сезони у опсегу, по броју сезоне. Пуштена епизода се рачуна у то докле је гледалац стигао без обзира на датум емитовања; сезона са епизодом за коју не може да се утврди да ли је емитована има null бројеве емитованих и гледаних. Подаци подносиоца су подаци најбољег појединачног подносиоца, а null када нико није затражио наслов. Unknown са разлогом requester_not_linked или requester_not_yet_swept када подносилац не може да се прати. Unknown док су сигнали гледања непотпуни или застарели, или док пуштена ставка нема повезаног корисника; absent са разлогом not_a_series за филм.",
   "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
@@ -11508,7 +11508,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleFileAddedAt":
     "RFC3339 временска ознака додавања датотеке",
   "settings.refLifecycleFactsSeriesMovies":
-    "Филмови повезани у временску линију ове серије, сваки са својим ознакама. Постоји само за серије: кључ потпуно недостаје за субјекат филма, а познато је празан за серију без повезаних филмова. add_tags и remove_tags их никада не уписују; делују на наслов субјекта.",
+    "Филмови повезани у временску линију ове серије, сваки са својим ознакама. Постоји само за серије: кључ потпуно недостаје за субјекат филма, а за серију без повезаних филмова постоји као позната празна листа. add_tags и remove_tags их никада не уписују; делују на наслов субјекта.",
   "settings.refLifecycleFactsSeriesMoviesValue":
     "Једна ставка по повезаном филму; погледајте input.observations.series_movies.value[] испод",
   "settings.refLifecycleSectionSeriesMovies":
@@ -11713,7 +11713,7 @@ const sr: LocaleDictionary = {
     'Опрез: овај шаблон брише наслов и његове датотеке. Све што има датотеку застарева, осим ако има ознаку "keep". Прво тече период одлагања од 180 дана, а прекидачи инстанце и укључивање овог правила морају да се сложе пре него што се било шта уклони.',
   "settings.lifecycleTemplateAddedLongAgoTitle": "Додато пре више од 180 дана",
   "settings.lifecycleTemplateAddedLongAgoDescription":
-    "Подудара наслове додате пре више од 180 дана. Опсег се уклања из праћења, а датотеке остају. Наслов без забележеног датума додавања се не подудара.",
+    "Обухвата наслове додате пре више од 180 дана. Опсег се уклања из праћења, а датотеке остају. Наслов без забележеног датума додавања се не подудара.",
   "settings.lifecycleTemplateOversizedTitle": "Превелика издања",
   "settings.lifecycleTemplateOversizedDescription":
     'Наслови чије датотеке укупно имају више од 40 GB. Пребацује наслов на именовани профил квалитета и поново претражује. Пре чувања замените чувара места "Compact 1080p" једним од својих профила.',
@@ -11726,18 +11726,18 @@ const sr: LocaleDictionary = {
   "settings.lifecycleTemplateDepartedRequesterTitle":
     "Подносилац који је отишао",
   "settings.lifecycleTemplateDepartedRequesterDescription":
-    'Опрез: овај шаблон брише наслов и његове датотеке. Подудара наслове које је затражио један именовани корисник — пре чувања промените чувара места "departed-user" у корисничко име које мислите, иначе се ништа неће подударати.',
+    'Опрез: овај шаблон брише наслов и његове датотеке. Обухвата наслове које је затражио један именовани корисник — пре чувања промените чувара места "departed-user" у корисничко име које мислите, иначе се ништа неће подударати.',
   "settings.lifecycleTemplateSystemAddedTitle": "Чишћење системски додатог",
   "settings.lifecycleTemplateSystemAddedDescription":
-    "Наслови које је открило скенирање, а не их додала особа, и који имају датотеку. После 60 дана опсег се уклања из праћења, а датотеке остају где јесу.",
+    "Наслови које је открило скенирање, а није их додала особа, и који имају датотеку. После 60 дана опсег се уклања из праћења, а датотеке остају где јесу.",
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Гледали су сви који су тражили",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Опрез: овај шаблон брише наслов и његове датотеке. Подудара затражене филмове које је сада пустио сваки њихов подносилац, после периода одлагања од 30 дана. Само филмови: Scryer бележи репродукције по филму и по епизоди, никада по серији, па се серија задржава уместо да се подудари. Такође се задржава кад год подносилац нема повезан налог медијског сервера или је последња синхронизација сигнала старија од 48 сати — делимична слика гледања није доказ за брисање.",
+    "Опрез: овај шаблон брише наслов и његове датотеке. Обухвата затражене филмове које је сада пустио сваки њихов подносилац, после периода одлагања од 30 дана. Само филмови: Scryer бележи репродукције по филму и по епизоди, никада по серији, па се серија задржава уместо да се подудари. Такође се задржава кад год подносилац нема повезан налог медијског сервера или је последња синхронизација сигнала старија од 48 сати — делимична слика гледања није доказ за брисање.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Истекли рокови задржавања захтева",
   "settings.lifecycleTemplateExpiredLeasesDescription":
-    "Опрез: овај шаблон брише наслов и његове датотеке. Подудара наслове чији су сви рокови задржавања захтева истекли, после периода одлагања од 7 дана. Рок који још није почео — наслов још није увезен — остаје нетакнут, као и наслов који никада није имао рок.",
+    "Опрез: овај шаблон брише наслов и његове датотеке. Обухвата наслове чији су сви рокови задржавања захтева истекли, после периода одлагања од 7 дана. Рок који још није почео — наслов још није увезен — остаје нетакнут, као и наслов који никада није имао рок.",
   "settings.lifecycleTemplateNoProfileTitle": "Без профила квалитета",
   "settings.lifecycleTemplateNoProfileDescription":
     "Наслови без додељеног профила квалитета. Додаје ознаку needs-review да би особа изабрала профил; ништа друго се не мења.",
@@ -11847,7 +11847,7 @@ const sr: LocaleDictionary = {
   "settings.requestTemplateNamedRequestersTitle":
     "Именовани подносиоци, садржај за породицу",
   "settings.requestTemplateNamedRequestersDescription":
-    "Одобрава захтеве три именоване особе када је сертификација за породицу и означава најпогоднији за породицу међу њима. Имена су чувари места: замените их бирачем налога пре чувања.",
+    "Одобрава захтеве три именоване особе када је сертификација за породицу и означава оне најпогодније за породицу. Имена су чувари места: замените их бирачем налога пре чувања.",
   "settings.requestTemplateShortLeaseTitle": "Кратки рокови једне особе",
   "settings.requestTemplateShortLeaseDescription":
     "Одобрава захтеве једне именоване особе када траже да се медиј задржи две недеље или краће. Захтев да се задржи заувек нема број дана, па се овде не одобрава.",
@@ -11996,7 +11996,7 @@ const sr: LocaleDictionary = {
   "requests.fallbackError":
     "Правило није успело да се покрене, па је захтев отишао особи.",
   "requests.fallbackErrorRules":
-    "{{rules}} није успело да се покрене, па је захтев отишао особи.",
+    "Није успело покретање: {{rules}}, па је захтев отишао особи.",
   "requests.fallbackNoRuleMatched":
     "Ниједно правило се није подударило са овим захтевом.",
   "requests.fallbackLibraryPermission":
@@ -12035,7 +12035,7 @@ const sr: LocaleDictionary = {
   "requests.claimReleaseReasonHelp":
     "Разлог је обавезан; бележи се уз задржавање.",
   "status.requestApprovedClaimFailed":
-    "{{name}} је одобрен, али га ништа не задржава: {{error}}",
+    "Одобрено: {{name}}, али га ништа не задржава: {{error}}",
   "status.claimExtended": "Задржавање је продужено.",
   "status.claimMadePermanent": "Наслов је сада трајно задржан.",
   "status.claimReleased": "Задржавање је ослобођено.",
@@ -12168,7 +12168,7 @@ const sr: LocaleDictionary = {
   "settings.refReqFactsQualityProfileMaxResolution":
     "Највиша вертикална резолуција коју тај профил дозвољава, у пикселима",
   "settings.refReqFactsQualityProfileAllowsUpgrades":
-    "Да ли тај профил наставља са побољшањима после првог узимања",
+    "Да ли тај профил наставља са надоградњама после првог узимања",
   "settings.refReqFactsExistsInLibraryIds":
     "Библиотеке које већ садрже овај наслов",
   "settings.refReqFactsPreviousRequestCount":
@@ -12304,7 +12304,7 @@ const sr: LocaleDictionary = {
   "settings.refReqFactsQualityProfileMaxResolutionValue":
     "Највиша вертикална резолуција коју профил дозвољава, у пикселима",
   "settings.refReqFactsQualityProfileAllowsUpgradesValue":
-    "true када профил наставља са побољшањима после првог узимања",
+    "true када профил наставља са надоградњама после првог узимања",
   "settings.refReqFactsExistsInLibraryIdsValue":
     "Идентификатори библиотека које већ садрже наслов; празна листа када ниједна не садржи",
   "settings.refReqFactsPreviousRequestCountValue":
@@ -12431,7 +12431,7 @@ const sr: LocaleDictionary = {
   "move.manualMappingChanged":
     "Локације у каталогу су промењене. Прегледајте ажуриране фасцикле пре него што поново кликнете Даље.",
   "move.manualStructure":
-    "Користите одредишне фасцикле испод, уз очување имена датотека и релативних директоријума. Даље ажурира каталог и верује да сте преместили датотеке; Scryer их неће проверавати нити мењати.",
+    "Користите одредишне фасцикле испод, уз очување имена датотека и релативних фасцикли. Даље ажурира каталог и верује да сте преместили датотеке; Scryer их неће проверавати нити мењати.",
   "move.manualSource": "Тренутна фасцикла",
   "move.manualDestination": "Премести у фасциклу",
   "move.retryInstructions": "Поново учитај упутства",
@@ -12514,7 +12514,8 @@ const sr: LocaleDictionary = {
   "move.transferTitleRecording": "Бележење резултата",
   "move.transferDetailPending": "Нема додатних детаља.",
   "move.assetRenamedAs": "{{from}} → {{to}}",
-  "move.assetDeduplicatedAgainst": "{{from}} уклоњен као дупликат од {{to}}",
+  "move.assetDeduplicatedAgainst":
+    "Дупликат уклоњен: {{from}} (исто као {{to}})",
   "move.cancelAction": "Откажи операцију",
   "move.cancelRequested":
     "Отказивање је затражено; рад у току се безбедно завршава.",
@@ -12532,12 +12533,12 @@ const sr: LocaleDictionary = {
   "move.retryFailed": "Поновни покушај операције није успео.",
   "move.abandonAction": "Напусти",
   "move.abandonRequested":
-    "Напуштено. Њени наслови и коренске фасцикле су ослобођени; завршени наслови су непромењени, а Покушај поново премешта остатак када складиште поново буде доступно.",
+    "Напуштено. Њени наслови и коренске фасцикле су ослобођени; завршени наслови су непромењени, а опција „Покушај поново“ премешта остатак када складиште поново буде доступно.",
   "move.abandonNotPossible": "Ова операција је већ заустављена.",
   "move.abandonFailed": "Напуштање операције није успело.",
   "move.stalledNoRunner": "Нема извршиоца",
   "move.stalledGuidance":
-    "Ниједан извршилац не ради на овој операцији. Ако је складиште поново доступно, притисните Настави. Ако се неће вратити, притисните Напусти да ослободите њене наслове и коренске фасцикле; после тога је доступно Покушај поново.",
+    "Ниједан извршилац не ради на овој операцији. Ако је складиште поново доступно, притисните Настави. Ако се неће вратити, притисните Напусти да ослободите њене наслове и коренске фасцикле; после тога је доступна опција „Покушај поново“.",
   "move.planAgainAction": "Испланирај поново",
   "move.planAgainTitleAction": "Испланирај овај наслов поново",
   "move.planAgainFailed": "Дијалог за премештање није могао да се отвори.",
@@ -12695,7 +12696,7 @@ const sr: LocaleDictionary = {
     "{bytes} садржаја које ништа не прати. Никада се не премешта, никада не брише и због њега стара локација остаје.",
   "rootChange.retirementHeading": "Стара локација после тога",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Уклањају се само празни директоријуми: {count}.",
+    "Уклањају се само празне фасцикле: {count}.",
   "rootChange.retirementVerificationFirst":
     "Ништа на извору се не уклања пре него што се провери његова копија на одредишту.",
   "rootChange.retirementRetainedHeading": "Остају са својим садржајем:",
@@ -12745,13 +12746,13 @@ const sr: LocaleDictionary = {
   "rootChange.refusal.root_change_paths_overlap":
     "Нова путања је унутар старе или обрнуто.",
   "rootChange.refusal.root_change_source_root_is_symlink":
-    "Ова коренска фасцикла је симболичка веза. Прво је усмерите на прави директоријум.",
+    "Ова коренска фасцикла је симболичка веза. Прво је усмерите на праву фасциклу.",
   "rootChange.refusal.root_change_source_root_unavailable":
     "Ова коренска фасцикла тренутно не може да се чита, па њен садржај не може да се испланира.",
   "rootChange.refusal.root_change_destination_not_empty":
-    "Нова путања већ садржи садржај. Изаберите празан или нов директоријум.",
+    "Нова путања већ садржи садржај. Изаберите празну или нову фасциклу.",
   "rootChange.refusal.root_change_destination_parent_missing":
-    "Надређени директоријум нове путање не постоји.",
+    "Надређена фасцикла нове путање не постоји.",
   "rootChange.refusal.root_change_destination_is_configured_root":
     "Та путања је већ подешена као коренска фасцикла друге библиотеке.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
@@ -12765,7 +12766,7 @@ const sr: LocaleDictionary = {
   "rootChange.refusal.root_consolidation_paths_overlap":
     "Једна од ових коренских фасцикли је унутар друге.",
   "rootChange.refusal.root_consolidation_source_root_is_symlink":
-    "Ова коренска фасцикла је симболичка веза. Прво је усмерите на прави директоријум.",
+    "Ова коренска фасцикла је симболичка веза. Прво је усмерите на праву фасциклу.",
   "rootChange.refusal.root_consolidation_source_root_unavailable":
     "Ова коренска фасцикла тренутно не може да се чита, па њен садржај не може да се испланира.",
   "rootChange.refusal.root_consolidation_destination_root_unavailable":
@@ -12788,7 +12789,7 @@ const sr: LocaleDictionary = {
   "indexerSearch.page.localSort":
     "Сортирање и филтери важе за ову страницу. Свака нова страница прати редослед сервера, најновије прво.",
   "indexerSearch.page.pending":
-    "Неки индексери још претражују. Наставите да проверите има ли још резултата.",
+    "Неки индексери још претражују. Наставите да бисте проверили има ли још резултата.",
   "indexerSearch.error.capacity":
     "Кеш претраге је пун. Започните нову претрагу када се друге претраге заврше.",
   "indexerSearch.error.cursor":
@@ -12865,7 +12866,7 @@ const sr: LocaleDictionary = {
   "indexerSearch.facet.dolbyVision": "Dolby Vision",
   "indexerSearch.facet.hdr": "HDR",
   "indexerSearch.facet.freeleech": "Freeleech",
-  "indexerSearch.facet.uploadFactor": "{{factor}}× слање",
+  "indexerSearch.facet.uploadFactor": "{{factor}}× отпремање",
   "indexerSearch.facet.proper": "Proper",
   "indexerSearch.sizeRange": "{{min}} – {{max}} GiB",
   "indexerSearch.results.matched": "Приказано: {{count}}",
@@ -12886,7 +12887,7 @@ const sr: LocaleDictionary = {
   "indexerSearch.row.grabs.one": "{{count}} узимање",
   "indexerSearch.row.grabs.few": "{{count}} узимања",
   "indexerSearch.row.swarm":
-    "Донори: {{seeders}} · примаоци: {{leechers}} · учесници: {{peers}}",
+    "Донори: {{seeders}} · преузимаоци: {{leechers}} · учесници: {{peers}}",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Торент",
   "indexerSearch.protocol.http": "HTTP",
@@ -12895,8 +12896,8 @@ const sr: LocaleDictionary = {
   "indexerSearch.detail.releaseGroup": "Група издања",
   "indexerSearch.detail.openOnIndexer": "Отвори на индексеру",
   "indexerSearch.detail.notAvailable": "Није пријављено",
-  "indexerSearch.detail.leechers": "Примаоци",
-  "indexerSearch.detail.volumeFactors": "Фактор преузимања / слања",
+  "indexerSearch.detail.leechers": "Преузимаоци",
+  "indexerSearch.detail.volumeFactors": "Фактор преузимања / отпремања",
   "indexerSearch.detail.minimumSeedRatio": "Најмањи однос донирања",
   "indexerSearch.detail.minimumSeedTime": "Најмање време донирања",
   "indexerSearch.age.hours": "{{count}} ч",
@@ -12960,8 +12961,7 @@ const sr: LocaleDictionary = {
   "settings.titleTagLabelHelp":
     "Чува се малим словима, без сувишних размака. До 64 знака.",
   "settings.titleTagDescriptionLabel": "Опис",
-  "settings.titleTagDescriptionPlaceholder":
-    "Чему служи ова ознака (необавезно)",
+  "settings.titleTagDescriptionPlaceholder": "Чему служи ова ознака (опционо)",
   "settings.titleTagTitleCount": "Наслови",
   "settings.titleTagCreate": "Дефиниши ознаку",
   "settings.titleTagCreateNew": "Дефиниши нову ознаку",
@@ -13048,7 +13048,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleActionRemoveTags": "Уклони ознаке",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "Означено за уклањање",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    'Опрез: овај шаблон брише наслов и његове датотеке. Подудара све што има ознаку "remove", после периода одлагања од недељу дана, па је ручно означавање наслова цео окидач, а уклањање ознаке током те недеље отказује брисање. Прво дефинишите "remove" у Подешавања > Ознаке.',
+    'Опрез: овај шаблон брише наслов и његове датотеке. Обухвата све што има ознаку "remove", после периода одлагања од недељу дана, па је ручно означавање наслова цео окидач, а уклањање ознаке током те недеље отказује брисање. Прво дефинишите "remove" у Подешавања > Ознаке.',
   "settings.lifecycleTemplateFlagForReviewTitle": "Означи за преглед",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "Додаје ознаку needs-review свему што је увезено пре више од годину дана, да би особа одлучила шта да ради са тим. Ништа се не брише.",
@@ -13095,7 +13095,7 @@ const sr: LocaleDictionary = {
   "mediaInfo.parsedResolution": "Рашчлањена резолуција",
   "mediaInfo.parsedVideoCodec": "Рашчлањени видео кодек",
   "mediaInfo.parsedAudioCodec": "Рашчлањени аудио кодек",
-  "mediaInfo.edition": "Издање филма",
+  "mediaInfo.edition": "Верзија",
   "mediaInfo.indexer": "Индексер",
   "mediaInfo.grabbedTitle": "Узето издање",
   "mediaInfo.grabbedAt": "Узето",
@@ -13236,7 +13236,7 @@ const sr: LocaleDictionary = {
   "lists.reason.sequelWithoutBase":
     "Наставак је наслова који није у библиотеци.",
   "lists.reason.ambiguousSeriesMovie":
-    "Може бити више филмова серијала, па није упарено.",
+    "Може да одговара више филмова серијала, па није упарено.",
   "lists.reason.notPermitted":
     "Власнику листе није дозвољено да га дода или затражи.",
   "lists.reason.refused": "Додавање је одбијено.",
@@ -13371,7 +13371,7 @@ const sr: LocaleDictionary = {
   "settings.collectionPosters.help":
     "Постери које Scryer црта за листе приказане у Plex-у као колекције: лого добављача на боји по вашем избору, са именом листе или краћим натписом. Scryer поново отпрема постер само када овде промените његов дизајн; постер промењен у Plex-у остаје нетакнут до тада.",
   "settings.collectionPosters.empty":
-    "Још ниједна листа није приказана у Plex-у као колекција. Укључите је на њеној листи на страници Листе.",
+    "Још ниједна листа није приказана у Plex-у као колекција. Укључите то код одговарајуће листе на страници Листе.",
   "settings.collectionPosters.enabled": "Цртај постер ове колекције",
   "settings.collectionPosters.background": "Позадина",
   "settings.collectionPosters.label": "Натпис",
@@ -13545,7 +13545,7 @@ const sr: LocaleDictionary = {
   "lists.exclusions.bulkDeleteNoIds":
     "Уклоњени наслови без спољних ID-јева за изузимање са листа: {{count}}.",
   "lists.exclusions.bulkDeleteFailed":
-    "Изузимање уклоњених наслова са листа није успело за {{count}}. Додајте та изузећа на страници Листе.",
+    "Изузимање са листа није успело за уклоњене наслове: {{count}}. Додајте та изузећа на страници Листе.",
   "lists.policy.heading": "Политика листа чланова",
   "lists.policy.help": "Одређује како личне листе чланова постају захтеви.",
   "lists.policy.empty": "Нема чланова за приказ.",
@@ -13625,7 +13625,7 @@ const sr: LocaleDictionary = {
   "lists.providerApps.clientId": "ID клијента",
   "lists.providerApps.clientSecret": "Тајна клијента",
   "lists.providerApps.traktSecretHint":
-    "Необавезно за Trakt. Trakt пријављује чланове помоћу PKCE; тајна је потребна само старијим Trakt апликацијама.",
+    "Опционо за Trakt. Trakt пријављује чланове помоћу PKCE; тајна је потребна само старијим Trakt апликацијама.",
   "lists.providerApps.redirectUri": "URI за преусмеравање",
   "lists.providerApps.redirectHelp":
     "Региструјте URL /lists/oauth/callback ове инстанце код добављача. Оставите тајну празну да задржите сачувану вредност.",
@@ -13638,7 +13638,7 @@ const sr: LocaleDictionary = {
     "Интерпретер који покреће скрипту. Путање интерпретера подесите у Подешавања > Скрипте.",
   "script.editor.format": "Форматирај увлачење",
   "script.editor.formatHelp":
-    "Поново увуци скрипту према изабраном језику (Shift+Alt+F).",
+    "Поново увлачи скрипту према изабраном језику (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: предлози · Tab: увлачење · Shift+Alt+F: форматирање увлачења",
   "script.editor.injectedVariable": "Scryer променљива окружења",
@@ -13778,7 +13778,7 @@ const sr: LocaleDictionary = {
   "pendingImports.reason.anime_numbering_ambiguous":
     "Нумерисање епизода је двосмислено",
   "pendingImports.reason.library_layout_choice_required":
-    "Ове датотеке могу пратити или званичне или сезоне заједнице",
+    "Ове датотеке могу да прате или званичне сезоне или сезоне заједнице",
   "pendingImports.layoutChoice.official": "Датотеке користе званичне сезоне",
   "pendingImports.layoutChoice.community": "Датотеке користе сезоне заједнице",
   "pendingImports.layoutChoice.failed":
@@ -13812,7 +13812,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Задржано: чишћење простора за складиштење брише датотеке. Радња чека док се не заврши.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
-    "Задржано: ова радња не може да се изврши над овим субјектом, на пример радња над целим насловом над сезоном или епизодом.",
+    "Задржано: ова радња не може да се изврши над овим субјектом, на пример радња за цео наслов над сезоном или епизодом.",
   "settings.lifecycleExecutionReason.titleMissing":
     "Наслов више није у библиотеци, па ништа није урађено.",
   "settings.lifecycleExecutionReason.locationOperationHold":
@@ -13825,7 +13825,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.alreadySatisfied":
     "Ништа за промену: наслов је већ био онакав какав би га радња оставила.",
   "settings.lifecycleExecutionReason.retryPending":
-    "Радња није успела из разлога који може проћи. Покушава се поново.",
+    "Радња није успела из разлога који може бити привремен. Покушава се поново.",
   "settings.lifecycleExecutionReason.actionFailed":
     "Радња није успела и не покушава се поново. Историја радњи садржи грешку.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
@@ -13840,7 +13840,7 @@ const sr: LocaleDictionary = {
     "Задржано: при поновној провери непосредно пре радње правило сада одлучује другачије радње. Следећа процена замењује овог кандидата.",
   "settings.lifecycleExecutionReason.actionNotDeclared":
     "Задржано: овај кандидат носи радњу коју тренутни извор правила више не декларише, па се никада не извршава.",
-  "settings.lifecycleRuleMaxTitlesPerRun": "Наслова по покретању",
+  "settings.lifecycleRuleMaxTitlesPerRun": "Наслови по покретању",
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Највише наслова на које ово правило делује у једном покретању. Правилу које брише датотеке или наслове потребно је ово ограничење.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Без ограничења",
@@ -13857,7 +13857,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.tagPatchConflict":
     "Задржано: друго правило би додало ознаку коју ово правило уклања или уклонило ону коју додаје.",
   "settings.lifecycleExecutionReason.monitoringConflict":
-    "Задржано: друго правило је недавно урадило супротно са праћењем овог наслова.",
+    "Задржано: друго правило је недавно супротно изменило праћење овог наслова.",
   "settings.lifecycleExecutionReason.actionsConflict":
     "Задржано: правило је одлучило радње које не могу да се изврше заједно, па ништа није примењено.",
   "settings.lifecycleExecutionReason.moveLibraryUnresolved":
@@ -13871,7 +13871,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Није извршено: профил квалитета за који је ово одлучено више није међу профилима наслова. Уклоњен је или искључен.",
   "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
-    "Датотеке сезоне или епизоде не могу да се обришу за додати профил квалитета. Могу само датотеке тог профила за цео наслов.",
+    "Датотеке сезоне или епизоде не могу да се обришу за додати профил квалитета. Могу да се обришу само датотеке тог профила за цео наслов.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "План премештања се променио пре него што је могао да почне. Поново се планира при следећем пролазу.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13937,7 +13937,7 @@ const sr: LocaleDictionary = {
   "uiText.rows": "Редови",
   "uiText.restoreWarnings": "Упозорења враћања",
   "uiText.libraryTitle": "Наслов у библиотеци",
-  "uiText.sizeGiBOptional": "Величина (GiB, необавезно)",
+  "uiText.sizeGiBOptional": "Величина (GiB, опционо)",
   "uiText.inputsChangedResultIsStale":
     "Улази су промењени; резултат је застарео.",
   "uiText.incompleteScoringPreview": "Непотпун преглед бодовања",
@@ -14124,8 +14124,7 @@ const sr: LocaleDictionary = {
   "uiText.aPIExplorerIsUnavailable": "API истраживач није доступан.",
   "uiText.home": "Почетна",
   "uiText.managedTRaSHGuides": "Управљани TRaSH Guides",
-  "uiText.scoreOnlyLocalePackFor":
-    "пакет за језичко подручје само за бодовање за",
+  "uiText.scoreOnlyLocalePackFor": "пакет локалитета само за бодовање за",
   "routeError.notFoundDetail":
     "Страница коју тражите не постоји или је премештена.",
   "routeError.requestFailed": "Захтев није успео",
@@ -14148,11 +14147,11 @@ const sr: LocaleDictionary = {
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
     "Ово зауставља увоз у реду или у току. Изворне датотеке се чувају, а уклања се само привремени излаз увоза.",
   "uiAttr.Calendar_monitoring_filter": "Филтер праћења календара",
-  "uiAttr.Calendar_media_types": "Типови медија у календару",
+  "uiAttr.Calendar_media_types": "Врсте медија у календару",
   "uiAttr.Refresh_requests": "Освежи захтеве",
   "uiAttr.Request_filters": "Филтери захтева",
   "uiAttr.Level": "Ниво",
-  "uiAttr.Filter_log_text": "Филтрирај текст дневника...",
+  "uiAttr.Filter_log_text": "Филтрирајте текст дневника...",
   "uiAttr.App": "Апликација",
   "uiAttr.Replace_in_progress_download": "Заменити преузимање у току?",
   "uiAttr.API_explorer": "API истраживач",
@@ -14385,7 +14384,7 @@ const sr: LocaleDictionary = {
     "Трајно брише изабране датотеке из корпе.",
   "jobs.builtin.AcquisitionSearch.name": "Претрага за прибављање",
   "jobs.builtin.AcquisitionSearch.description":
-    "Интерактивна претрага за прибављање над изабраним опсезима тражених ставки и побољшања.",
+    "Интерактивна претрага за прибављање над изабраним опсезима тражених ставки и надоградњи.",
   "jobs.builtin.ReleaseGrab.name": "Узимање издања",
   "jobs.builtin.ReleaseGrab.description":
     "У позадини предаје једно издање које је изабрао администратор клијенту за преузимање.",
@@ -14427,7 +14426,7 @@ const sr: LocaleDictionary = {
     "Упарује наслове и епизоде из библиотеке са њиховим ставкама на сваком медијском серверу.",
   "jobs.builtin.TitleHydration.name": "Освежавање метаподатака наслова",
   "jobs.builtin.TitleHydration.description":
-    "Преузима метаподатке за наслове за које је на реду.",
+    "Преузима метаподатке за наслове којима је то на реду.",
   "jobs.builtin.BackupRestore.name": "Враћање резервне копије",
   "jobs.builtin.BackupRestore.description":
     "Проверава отпремљену резервну копију или је припрема да замени податке ове инстанце при следећем поновном покретању.",
@@ -14464,7 +14463,7 @@ const sr: LocaleDictionary = {
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Према интервалу у подешавањима титлова",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
-    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека слике на чекању.",
+    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека слике за кодирање.",
   "providerConfig.Known_provider": "Познати добављач",
   "providerConfig.Base_URL": "Основни URL",
   "providerConfig.API_Key": "API кључ",
@@ -14491,8 +14490,8 @@ const sr: LocaleDictionary = {
   "providerConfig.URL_Base": "Основа URL-а",
   "providerConfig.URL_base": "Основа URL-а",
   "providerConfig.URL_Path": "Путања URL-а",
-  "providerConfig.Download_directory": "Директоријум за преузимање",
-  "providerConfig.Completed_directory": "Директоријум за завршена",
+  "providerConfig.Download_directory": "Фасцикла за преузимање",
+  "providerConfig.Completed_directory": "Фасцикла за завршена преузимања",
   "providerConfig.Polling_interval": "Интервал провере",
   "providerConfig.Rate_limit": "Ограничење брзине",
   "providerConfig.Search_limit": "Ограничење претраге",
@@ -14584,9 +14583,9 @@ const sr: LocaleDictionary = {
   "qualityProfile.decisionGatePreferredLanguage": "Пожељни језик",
   "qualityProfile.decisionGatePreferredLanguageDescription":
     "Побеђује издање чији је звук више рангиран међу пожељним језицима звука библиотеке.",
-  "qualityProfile.decisionGateOptionalLanguages": "Необавезни језици",
+  "qualityProfile.decisionGateOptionalLanguages": "Опциони језици",
   "qualityProfile.decisionGateOptionalLanguagesDescription":
-    "Побеђује издање које садржи више необавезних језика звука библиотеке.",
+    "Побеђује издање које садржи више опционих језика звука библиотеке.",
   "qualityProfile.decisionGateUnknown": "Непрепознат корак ({{value}})",
   "qualityProfile.decisionGateUnknownDescription":
     "Ова верзија веб апликације не препознаје овај корак. Остаје где јесте.",
@@ -14600,13 +14599,13 @@ const sr: LocaleDictionary = {
   "qualityProfile.decisionAvailableSteps": "Кораци који се не користе",
   "qualityProfile.decisionAllStepsInUse": "Сви кораци се користе.",
   "qualityProfile.decisionWarningTierAbsent":
-    "Без корака нивоа квалитета, издање нижег нивоа може да замени датотеку вишег нивоа, а гранични ниво се не примењује. Само гранични бодови заустављају тражење побољшања; ако ни њих нема, профил је задовољен чим има датотеку.",
+    "Без корака нивоа квалитета, издање нижег нивоа може да замени датотеку вишег нивоа, а гранични ниво се не примењује. Само гранични бодови заустављају тражење надоградњи; ако ни њих нема, профил је задовољен чим има датотеку.",
   "qualityProfile.decisionNoteTierBelowLanguage":
     "Корак језика долази пре нивоа квалитета, па издање нижег нивоа на пожељном језику може да замени датотеку вишег нивоа.",
   "qualityProfile.decisionNoteRevisionAbsent":
     "Без корака PROPER/REPACK, PROPER и REPACK издања не добијају аутоматску предност. Правила бодовања и даље могу да их награде.",
   "qualityProfile.decisionNoteLanguageGates":
-    "Кораци језика имају ефекат само када библиотека има подешене пожељне или необавезне језике звука.",
+    "Кораци језика имају ефекат само када библиотека има подешене пожељне или опционе језике звука.",
   "qualityProfile.cutoffTierNotApplicable":
     "Не примењује се без корака нивоа квалитета у редоследу одлучивања.",
   "error.reason.INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE":
@@ -14614,7 +14613,7 @@ const sr: LocaleDictionary = {
   "qualityProfile.decidedBy": "Одлучио: {{step}}",
   "qualityProfile.cutoffScore": "Гранични бодови",
   "qualityProfile.cutoffScoreInfo":
-    "Када датотека на диску достигне ове бодове, профил престаје да тражи побољшања. Оставите празно ако нема граничних бодова.",
+    "Када датотека на диску достигне ове бодове, профил престаје да тражи надоградње. Оставите празно ако нема граничних бодова.",
   "qualityProfile.cutoffScorePlaceholder": "Без граничних бодова",
   "qualityProfile.decisionStepDrag": "Превуците да преуредите {{value}}",
   "qualityProfile.decisionStepMoveUp": "Помери {{value}} горе",
@@ -14836,7 +14835,7 @@ const sr: LocaleDictionary = {
   "filterBuilder.chipExcluded": "Изузето; кликните да поништите",
   "filterBuilder.legendInclude": "Укључи",
   "filterBuilder.legendExclude": "Изузми",
-  "filterBuilder.legendCycle": "Кликните поново на ознаку да промените",
+  "filterBuilder.legendCycle": "Кликните поново на ставку да промените",
   "filterBuilder.removeCondition": "Уклони услов",
   "filterBuilder.atLeast": "најмање",
   "filterBuilder.atMost": "највише",
@@ -14938,7 +14937,7 @@ const sr: LocaleDictionary = {
   "savedFilters.description":
     "Филтери које сте сачували на било којој страници. Сваки ради на свакој страници која може да користи његове услове. Само их ви видите.",
   "savedFilters.restoreLast":
-    "Када каталог нема подразумевани филтер, поново га отвори са филтерима и сортирањем које сам последње користио",
+    "Када каталог нема подразумевани филтер, поново га отвори са последње коришћеним филтерима и сортирањем",
   "savedFilters.restoreFailed": "Подешавање није могло да се сачува.",
   "savedFilters.conditionCount": "Услови: {{count}}",
   "savedFilters.noConditions": "Нема услова",
@@ -14997,7 +14996,7 @@ const sr: LocaleDictionary = {
   "pageFilters.kindSpecial": "Специјал",
   "pageFilters.episodeTitle": "Наслов епизоде",
   "pageFilters.sectionEvent": "Догађај",
-  "pageFilters.startedBy": "Покренуо",
+  "pageFilters.startedBy": "Покретач",
   "pageFilters.actorUser": "Корисник",
   "pageFilters.actorAnonymous": "Анонимно",
   "pageFilters.actorSystem": "Систем",
@@ -15029,7 +15028,7 @@ const sr: LocaleDictionary = {
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Ова претрага не може да бира профил квалитета. Уместо тога користите интерактивну претрагу.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
-    "Шаблон преименовања ставља {quality_profile}, или необавезну групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
+    "Шаблон преименовања ставља {quality_profile}, или опциону групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
     "Ова библиотека додаје профиле квалитета, па њен шаблон преименовања мора да садржи {quality_profile}. Додајте токен у шаблон, па поново сачувајте.",
   "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
@@ -15183,7 +15182,7 @@ const sr: LocaleDictionary = {
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Инсталирај новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
+    "Инсталира новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Овај рачунар је мали хост, па транскодира само на удаљеним радницима и SSH хостовима.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15273,7 +15272,7 @@ const sr: LocaleDictionary = {
   "transcoding.originalHelp.DELETE":
     "Када је њено кодирање проверено и у библиотеци, оригинална датотека се уклања, у корпу за отпатке ако је укључена.",
   "transcoding.mediaInfo.sectionSource": "Кодирано из",
-  "transcoding.mediaInfo.kind": "Направио",
+  "transcoding.mediaInfo.kind": "Порекло",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer транскодирање",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Кодирање направљено ван Scryer-а",
@@ -15299,7 +15298,7 @@ const sr: LocaleDictionary = {
   "transcoding.record.preset": "Предефинисана брзина",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, подешено профилом",
   "transcoding.record.presetSource.EFFORT_DEFAULT":
-    "{{preset}}, подразумевано кодера за тај ниво труда",
+    "{{preset}}, подразумевана вредност кодера за тај ниво труда",
   "transcoding.record.hdr.SDR": "Није HDR",
   "transcoding.record.hdr.KEPT": "HDR задржан",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
@@ -15408,7 +15407,7 @@ const sr: LocaleDictionary = {
     "Оставите поље празно да бисте користили подразумевану вредност кодера.",
   "transcoding.help.qualityScale": "10 је највиши квалитет и највећа датотека.",
   "transcoding.help.resolution":
-    "Исто као извор задржава оригиналну величину кадра.",
+    "Опција „Исто као извор“ задржава оригиналну величину кадра.",
   "transcoding.help.simpleVideo":
     "На нивоу Једноставно, HDR се обрађује аутоматски, а Scryer бира битску дубину, труд и хардвер.",
   "transcoding.encoder.REMOTE_WORKER": "Удаљени радник",
@@ -15489,7 +15488,7 @@ const sr: LocaleDictionary = {
   "transcoding.expert.minKeyframeInterval": "Најмањи интервал кључних кадрова",
   "transcoding.expert.maxKeyframeInterval": "Највећи интервал кључних кадрова",
   "transcoding.expert.lowLatency": "Мало кашњење",
-  "transcoding.expert.encoderDefault": "Подразумевано кодера",
+  "transcoding.expert.encoderDefault": "Подразумевана вредност кодера",
   "transcoding.refusal.audioBitrateNotOffered":
     "Тај проток звука није понуђен.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
@@ -15642,7 +15641,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.parkedJobs": "Одложени послови",
   "transcoding.workers.parkedTitle": "Одложени послови на {{name}}",
   "transcoding.workers.parkedHelp":
-    "Радник је оставио ове послове по страни пошто је на њима изнова пропадао на исти начин. Ослободите посао да би могао поново да се преузме.",
+    "Радник је оставио ове послове по страни пошто на њима изнова није успевао на исти начин. Ослободите посао да би могао поново да се преузме.",
   "transcoding.workers.parkedEmpty": "Овај радник не држи одложене послове.",
   "transcoding.workers.parkedJob": "Посао",
   "transcoding.workers.parkedJobGone": "Посао који више не постоји",
@@ -15653,9 +15652,9 @@ const sr: LocaleDictionary = {
   "transcoding.workers.parkedRelease": "Ослободи",
   "transcoding.workers.parkedReleaseTitle": "Ослободити овај посао?",
   "transcoding.workers.parkedReleaseHelp":
-    "Посао се више не рачуна раднику {{name}}, и радник може поново да га преузме.",
+    "Посао се више не рачуна раднику {{name}} и радник може поново да га преузме.",
   "transcoding.workers.parkedReason.panicLoop":
-    "Радник је на њему изнова паничио.",
+    "Радник је на њему изнова пао уз panic.",
   "transcoding.workers.parkedReason.crashLoop":
     "Радник се на њему изнова рушио.",
   "transcoding.workers.parkedReason.unknown":
@@ -15703,7 +15702,7 @@ const sr: LocaleDictionary = {
     "ffmpeg није могао да се покрене",
   "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
     "ffmpeg је изашао са грешком",
-  "transcoding.capabilities.probeFailure.TIMEOUT": "Истекло време",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "Време је истекло",
   "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg није дао излаз",
   "transcoding.capabilities.probeFailure.UNKNOWN": "Непознат разлог",
   "transcoding.capabilities.hwaccels": "Методе хардверског декодирања",
@@ -15827,7 +15826,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshHostAnswerUnreadable":
     "Команда на хосту је дала одговор који Scryer није могао да прочита.",
   "transcoding.refusal.sshHostPriorRunUnverified":
-    "Процес још ради под ID-ом који је забележило раније покретање, а Scryer не може да потврди да је то ffmpeg тог покретања. Остављен је на миру и ниједно покретање не почиње на хосту док се не заврши.",
+    "Процес још ради под ID-јем који је забележило раније покретање, а Scryer не може да потврди да је то ffmpeg тог покретања. Остављен је на миру и ниједно покретање не почиње на хосту док се не заврши.",
   "transcoding.refusal.sshHostPriorRunStuck":
     "ffmpeg ранијег покретања још ради на хосту и није се зауставио када му је то наложено.",
   "transcoding.refusal.sshHostScratchLow":
@@ -15874,7 +15873,7 @@ const sr: LocaleDictionary = {
     "Изаберите аутоматски или унесите цео број нити.",
   "transcoding.sshHosts.title": "SSH хостови",
   "transcoding.sshHosts.help":
-    "Рачунар до кога Scryer долази преко SSH тунел проксија да би покретао ffmpeg. Сваки хост покреће једно кодирање у исто време, као радник.",
+    "Рачунар до кога Scryer долази преко SSH тунел проксија да би покретао ffmpeg. Сваки хост истовремено покреће само једно кодирање, као радник.",
   "transcoding.sshHosts.add": "Додај SSH хост",
   "transcoding.sshHosts.edit": "Уреди SSH хост",
   "transcoding.sshHosts.empty": "Нема додатих SSH хостова.",

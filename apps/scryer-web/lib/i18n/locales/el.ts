@@ -132,11 +132,11 @@ const el: LocaleDictionary = {
   "media.extentStructure.aviIndex": "Ευρετήριο AVI",
   "media.extentStructure.unknown": "άγνωστη δομή",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
-    "Αυτό το αρχείο έχει σημειωθεί ως κακό για τον τίτλο, οπότε δεν εισήχθη.",
+    "Αυτό το αρχείο έχει σημειωθεί ως προβληματικό για τον τίτλο, οπότε δεν εισήχθη.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Δεν ήταν δυνατός ο έλεγχος των κακών αρχείων του τίτλου, οπότε η εισαγωγή περιμένει έλεγχο.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
-    "Αυτό θα αντικαθιστούσε αρχείο που έχει σημειωθεί ως κακό για τον τίτλο, οπότε περιμένει έλεγχο.",
+    "Αυτό θα αντικαθιστούσε αρχείο που έχει σημειωθεί ως προβληματικό για τον τίτλο, οπότε περιμένει έλεγχο.",
   "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
     "Αυτή η αναφορά δεν είναι επιλέξιμη για την επιλεγμένη ενέργεια.",
   "error.reason.MEDIA_RECYCLE_FAILED":
@@ -148,13 +148,13 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_REASON_UNKNOWN":
     "Αυτός ο λόγος αναφοράς δεν αναγνωρίζεται.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
-    "Αυτό το αρχείο έχει άλλα hard link, οπότε η διαγραφή του δεν θα ελευθέρωνε χώρο. Σημειώστε το αντί γι' αυτό ως κακό.",
+    "Αυτό το αρχείο έχει άλλα hard link, οπότε η διαγραφή του δεν θα ελευθέρωνε χώρο. Σημειώστε το αντί γι' αυτό ως προβληματικό.",
   "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
     "Αυτό το αρχείο έχει hard link με το αντίγραφο λήψης του. Διαγράψτε και τα δύο ονόματα ή ακυρώστε.",
   "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
-    "Η διαγραφή ενός αναφερμένου αρχείου δεν υποστηρίζεται σε αυτή την πλατφόρμα. Σημειώστε το αντί γι' αυτό ως κακό.",
+    "Η διαγραφή ενός αναφερμένου αρχείου δεν υποστηρίζεται σε αυτή την πλατφόρμα. Σημειώστε το αντί γι' αυτό ως προβληματικό.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
-    "Αυτό το στοιχείο είναι αρχείο που έχει σημειωθεί ως κακό για τον τίτλο του. Επιβεβαιώστε για να το επαναφέρετε και να αφαιρέσετε τη σήμανση.",
+    "Αυτό το στοιχείο είναι αρχείο που έχει σημειωθεί ως προβληματικό για τον τίτλο του. Επιβεβαιώστε για να το επαναφέρετε και να αφαιρέσετε τη σήμανση.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Το Scryer δεν μπορεί να συνδεθεί στην πύλη μεταδεδομένων, επειδή το ρολόι του συστήματός σας αποκλίνει περισσότερο από 5 λεπτά. Συγχρονίστε το ρολόι του συστήματος και επανεκκινήστε το Scryer.",
   "initialAuth.title": "Ρύθμιση πρόσβασης στο Scryer",
@@ -171,7 +171,7 @@ const el: LocaleDictionary = {
   "initialAuth.confirm": "Επιβεβαίωση κωδικού πρόσβασης",
   "initialAuth.mismatch": "Οι κωδικοί πρόσβασης δεν ταιριάζουν.",
   "initialAuth.acknowledge":
-    "Κατανοώ ότι οποιοσδήποτε μπορεί να φτάσει σε αυτή την εγκατάσταση χωρίς έλεγχο ταυτότητας μπορεί να ενεργεί ως διαχειριστής. Οι υπάρχοντες περιορισμοί δικτύου εξακολουθούν να ισχύουν.",
+    "Κατανοώ ότι οποιοσδήποτε έχει πρόσβαση σε αυτή την εγκατάσταση χωρίς έλεγχο ταυτότητας μπορεί να ενεργεί ως διαχειριστής. Οι υπάρχοντες περιορισμοί δικτύου εξακολουθούν να ισχύουν.",
   "initialAuth.networkHeading": "Ποιος μπορεί να φτάσει στο Scryer;",
   "initialAuth.networkLocal": "Μόνο αυτός ο υπολογιστής",
   "initialAuth.networkLocalBody": "Προσβάσιμο στο localhost.",
@@ -184,7 +184,7 @@ const el: LocaleDictionary = {
   "initialAuth.networkEnvironment":
     "Αυτή η εγκατάσταση καθορίζει τη διεύθυνση του Scryer με το SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Χωρίς έλεγχο ταυτότητας, οποιοσδήποτε στο δίκτυό σας μπορεί να φτάσει στο Scryer αποκτά πλήρη πρόσβαση διαχειριστή, και η πρόσβαση χωρίς έλεγχο ταυτότητας από άλλους υπολογιστές έχει καταργηθεί. Αν άλλοι υπολογιστές πρέπει να χρησιμοποιούν το Scryer, επιλέξτε αντί γι' αυτό «Απαίτηση κωδικού πρόσβασης διαχειριστή».",
+    "Χωρίς έλεγχο ταυτότητας, οποιοσδήποτε στο δίκτυό σας που μπορεί να φτάσει στο Scryer αποκτά πλήρη πρόσβαση διαχειριστή, και η πρόσβαση χωρίς έλεγχο ταυτότητας από άλλους υπολογιστές είναι υπό κατάργηση. Αν άλλοι υπολογιστές πρέπει να χρησιμοποιούν το Scryer, επιλέξτε αντί γι' αυτό «Απαίτηση κωδικού πρόσβασης διαχειριστή».",
   "initialAuth.restartTitle": "Επανεκκίνηση του Scryer",
   "initialAuth.restartBody":
     "Η ρύθμιση αποθηκεύτηκε. Άλλοι υπολογιστές μπορούν να φτάσουν στο Scryer μετά την επανεκκίνησή του.",
@@ -368,7 +368,7 @@ const el: LocaleDictionary = {
   "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
     "Εκτελείται άλλη αναζήτηση. Περιμένετε να ολοκληρωθεί ή ακυρώστε την πριν ξεκινήσετε αυτή την αναζήτηση.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
-    "Εξαντλήθηκε ο βρόχος ανακατευθύνσεων του αρχείου λήψης.",
+    "Εξαντλήθηκε το όριο ανακατευθύνσεων του αρχείου λήψης.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
     "Το αρχείο λήψης ξεπέρασε το όριο ανακατευθύνσεων.",
   "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
@@ -1146,7 +1146,7 @@ const el: LocaleDictionary = {
   "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
     "Ο φάκελος επικαλύπτεται με φάκελο που ανήκει σε άλλον τίτλο.",
   "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
-    "Ένας φάκελος τίτλου έξω από τους ριζικούς φακέλους της βιβλιοθήκης του δεν μπορεί να οριστεί.",
+    "Δεν είναι δυνατή η κατοχύρωση φακέλου τίτλου έξω από τους ριζικούς φακέλους της βιβλιοθήκης του.",
   "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
     "Ο προορισμός επαναφοράς από την ανακύκλωση επικαλύπτεται με φάκελο άλλου τίτλου· τα ανακυκλωμένα αρχεία διατηρήθηκαν.",
   "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
@@ -1206,7 +1206,7 @@ const el: LocaleDictionary = {
   "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
     "Τα αρχικά στοιχεία του προεπιλεγμένου διαχειριστή άλλαξαν κατά την αρχικοποίηση.",
   "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
-    "Το κλειδί API με αυτό το αναγνωριστικό αναζήτησης δεν διαχειρίζεται από το περιβάλλον.",
+    "Το κλειδί API με αυτό το αναγνωριστικό αναζήτησης δεν είναι υπό διαχείριση του περιβάλλοντος.",
   "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
     "Η συνεδρία ελέγχου ταυτότητας ακυρώθηκε.",
   "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED":
@@ -1244,7 +1244,7 @@ const el: LocaleDictionary = {
   "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
     "Η επαλήθευση χρήστη Emby απέτυχε.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
-    "Η ταυτότητα του εξωτερικού λογαριασμού πρέπει να υπάρχει κατά τη διεκδίκηση.",
+    "Η ταυτότητα του εξωτερικού λογαριασμού πρέπει να υπάρχει κατά την κατοχύρωση.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Δεν βρέθηκε ο εξωτερικός λογαριασμός.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
@@ -1294,7 +1294,7 @@ const el: LocaleDictionary = {
   "error.reason.IDENTITY_MEDIA_SERVER_SIGNAL_USER_ID_REQUIRED":
     "Η ανάγνωση σήματος από διακομιστή πολυμέσων χρειάζεται αναγνωριστικό χρήστη παρόχου.",
   "error.reason.IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE":
-    "Το πρόγραμμα-πελάτης OAuth είναι απενεργοποιημένο ή μη διαθέσιμο.",
+    "Ο πελάτης OAuth είναι απενεργοποιημένος ή μη διαθέσιμος.",
   "error.reason.IDENTITY_OAUTH_GRANT_NOT_FOUND":
     "Δεν βρέθηκε η εξουσιοδότηση OAuth.",
   "error.reason.IDENTITY_PASSKEY_DELETION_SESSION_STALE":
@@ -1345,7 +1345,7 @@ const el: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
     "Ο φάκελος αποσυμπίεσης της λήψης περιέχει κάτι που δεν δημιούργησε το Scryer γι' αυτήν· παραμένει στη θέση του. Αδειάστε τον και δοκιμάστε ξανά την εισαγωγή.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
-    "Μια προηγούμενη αποσυμπίεση των αρχειοθηκών της λήψης απέτυχε· η επόμενη προσπάθεια δεν έχει έρθει ακόμα η ώρα της.",
+    "Μια προηγούμενη αποσυμπίεση των αρχειοθηκών της λήψης απέτυχε· δεν έχει έρθει ακόμα η ώρα για την επόμενη προσπάθεια.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
     "Η αποσυμπίεση των αρχειοθηκών της λήψης απέτυχε· η εισαγωγή θα δοκιμάσει ξανά αργότερα.",
   "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
@@ -1525,7 +1525,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
     "Η κυριότητα του περιεχομένου του αρχείου δεν έχει επαληθευτεί· η πηγή και η εγγραφή του προγράμματος-πελάτη διατηρούνται.",
   "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
-    "Δεν ήταν δυνατός ο εντοπισμός της λήψης από την οποία προήλθε αυτό· αποδεσμεύστε ξανά μόλις γίνει δυνατό.",
+    "Δεν ήταν δυνατός ο προσδιορισμός της αποστολής στο πρόγραμμα λήψης από την οποία προήλθε αυτή η λήψη· αποδεσμεύστε ξανά μόλις γίνει δυνατό.",
   "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
     "Το βίντεο που εισήχθη δεν έχει βασικό όνομα αρχείου.",
   "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
@@ -1579,7 +1579,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Ο ριζικός φάκελος προέλευσης χειροκίνητης εισαγωγής δεν είναι προσβάσιμος.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έκανε λήψη αυτής της λήψης.",
+    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Ο τίτλος που επιλέχθηκε χειροκίνητα δεν είναι ο τίτλος για τον οποίο υποβλήθηκε αυτή η λήψη.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1797,7 +1797,7 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
     "Οι διαχειριζόμενοι θυγατρικοί indexer ελέγχονται από τον συγχρονισμό του γονικού τους.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
-    "Οι διαχειριζόμενοι θυγατρικοί indexer ελέγχονται από τον συγχρονισμό του γονικού τους και δεν μπορούν να επεξεργαστούν απευθείας.",
+    "Οι διαχειριζόμενοι θυγατρικοί indexer ελέγχονται από τον συγχρονισμό του γονικού τους και δεν είναι δυνατή η απευθείας επεξεργασία τους.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
     "Ο διαχειριζόμενος θυγατρικός indexer απαιτεί θυγατρικό κλειδί.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
@@ -1827,11 +1827,11 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Η επιλογή χειροκίνητης εισαγωγής δεν είναι διαθέσιμη· ανοίξτε ξανά το παράθυρο εισαγωγής.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έκανε λήψη αυτής της λήψης.",
+    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Ένα αντιστοιχισμένο πρόγραμμα λήψης δεν υπάρχει πλέον.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
-    "Τα μέγιστα ερωτήματα ανά λεπτό πρέπει να είναι τουλάχιστον 1, ή κενό για χωρίς όριο.",
+    "Τα μέγιστα ερωτήματα ανά λεπτό πρέπει να είναι τουλάχιστον 1· αφήστε το πεδίο κενό για να μην υπάρχει όριο.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
     "Τα μέγιστα ερωτήματα ανά λεπτό ορίζονται σε κάθε διαχειριζόμενο indexer, όχι στον indexer που τους συγχρονίζει.",
   "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
@@ -1841,7 +1841,7 @@ const el: LocaleDictionary = {
   "error.reason.INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE":
     "Δεν ήταν δυνατός ο αξιόπιστος έλεγχος της μηνιαίας χρήσης του indexer· το αίτημα απορρίφθηκε.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
-    "Τα μηνιαία όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί, ή κενά για χωρίς όριο.",
+    "Τα μηνιαία όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί· αφήστε τα κενά για να μην υπάρχει όριο.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Το κατώτατο όριο ελάχιστων seeder δεν μπορεί να είναι αρνητικό.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -2119,7 +2119,7 @@ const el: LocaleDictionary = {
   "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
     "Η ταυτότητα των πολυμέσων έρχεται σε σύγκρουση με τον προτεινόμενο φάκελο τίτλου.",
   "error.reason.LIBRARY_MEDIA_ROOT_REQUIRED":
-    "Αυτό το αρχείο δεν θα διαγραφεί ή επαναφερθεί, επειδή δεν υπάρχουν διαθέσιμοι ρυθμισμένοι ριζικοί φάκελοι πολυμέσων.",
+    "Αυτό το αρχείο δεν θα διαγραφεί ούτε θα επαναφερθεί, επειδή δεν υπάρχουν διαθέσιμοι ρυθμισμένοι ριζικοί φάκελοι πολυμέσων.",
   "error.reason.LIBRARY_NAME_REQUIRED": "Απαιτείται όνομα βιβλιοθήκης.",
   "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
     "Δεν υπάρχουν διαθέσιμοι ρυθμισμένοι ριζικοί φάκελοι για ασφαλή διαγραφή.",
@@ -2147,7 +2147,7 @@ const el: LocaleDictionary = {
   "error.reason.LIBRARY_PATH_NOT_DIRECTORY":
     "Η διαδρομή της βιβλιοθήκης δεν είναι κατάλογος.",
   "error.reason.LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT":
-    "Αυτή η διαδρομή δεν θα διαγραφεί ή επαναφερθεί, επειδή βρίσκεται έξω από τους ρυθμισμένους ριζικούς φακέλους πολυμέσων.",
+    "Αυτή η διαδρομή δεν θα διαγραφεί ούτε θα επαναφερθεί, επειδή βρίσκεται έξω από τους ρυθμισμένους ριζικούς φακέλους πολυμέσων.",
   "error.reason.LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED":
     "Αυτή η εκκρεμής εισαγωγή επιλύεται ήδη.",
   "error.reason.LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH":
@@ -2187,7 +2187,7 @@ const el: LocaleDictionary = {
   "error.reason.LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID":
     "Το αναγνωριστικό εγγραφής ανακύκλωσης δεν είναι έγκυρο αδιαφανές αναγνωριστικό.",
   "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
-    "Αυτό το αρχείο δεν θα διαγραφεί ή επαναφερθεί, επειδή δεν είναι κανονικό αρχείο.",
+    "Αυτό το αρχείο δεν θα διαγραφεί ούτε θα επαναφερθεί, επειδή δεν είναι κανονικό αρχείο.",
   "error.reason.LIBRARY_RENAMER_DISABLED":
     "Η μετονομασία είναι απενεργοποιημένη για αυτόν τον τύπο πολυμέσων.",
   "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
@@ -2236,7 +2236,7 @@ const el: LocaleDictionary = {
   "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
     "Ο επιλεγμένος φάκελος είναι φάκελος οργάνωσης ή έχει μεικτή διάταξη τίτλων· επιλέξτε τον φάκελο τίτλου που περιέχει τα πολυμέσα του.",
   "error.reason.LIBRARY_SYMLINK_REFUSED":
-    "Αυτό το αρχείο δεν θα διαγραφεί ή επαναφερθεί, επειδή είναι συμβολικός σύνδεσμος.",
+    "Αυτό το αρχείο δεν θα διαγραφεί ούτε θα επαναφερθεί, επειδή είναι συμβολικός σύνδεσμος.",
   "error.reason.LIBRARY_TEMPLATE_BRACES_UNBALANCED":
     "Το πρότυπο ονομασίας περιέχει άγκιστρο χωρίς αντίστοιχο.",
   "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
@@ -2370,7 +2370,7 @@ const el: LocaleDictionary = {
   "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
     "Ο προορισμός άλλαξε κατά την ανακάλυψη περιεχομένου.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED":
-    "Δεν ήταν δυνατή η κατάληψη του προορισμού· τα αρχικά και τα προετοιμασμένα αρχεία διατηρήθηκαν.",
+    "Δεν ήταν δυνατή η κατοχύρωση του προορισμού· τα αρχικά και τα προετοιμασμένα αρχεία διατηρήθηκαν.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH":
     "Το περιεχόμενο του προορισμού δεν ταιριάζει· και τα δύο αρχεία διατηρήθηκαν.",
   "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
@@ -2542,7 +2542,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Η διαγραφή θυγατρικού στοιχείου απαιτεί επεισόδιο ή σεζόν.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους απέρριπτε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο ή καθαρίστε πρώτα τους υποψηφίους.",
+    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο ή καθαρίστε πρώτα τους υποψηφίους.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -2579,7 +2579,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Δεν βρέθηκε το σύνολο κανόνων κύκλου ζωής.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και δεν μπορεί να επεξεργαστεί. Μπορείτε να τον δείτε και να αλλάξετε την κατάστασή του.",
+    "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και η επεξεργασία του δεν είναι δυνατή. Μπορείτε να τον δείτε και να αλλάξετε την κατάστασή του.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
     "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και δεν μπορεί να διαγραφεί. Ορίστε τον σε Απενεργοποιημένο.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
@@ -2619,9 +2619,9 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
     "Το JPEG της κρυφής μνήμης υπερβαίνει το όριο μεγέθους πηγής.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
-    "Η παράταση της διεκδίκησης πρέπει να είναι στο μέλλον.",
+    "Η παράταση της διατήρησης πρέπει να λήγει στο μέλλον.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
-    "Η παράταση της διεκδίκησης πρέπει να επιμηκύνει μια ενεργή πεπερασμένη περίοδο κράτησης.",
+    "Η παράταση της διατήρησης πρέπει να επιμηκύνει μια ενεργή περίοδο κράτησης ορισμένης διάρκειας.",
   "error.reason.MEDIA_COLLECTION_NOT_FOUND": "Δεν βρέθηκε η συλλογή.",
   "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
     "Πρέπει να δοθεί τουλάχιστον ένα πεδίο συλλογής.",
@@ -2699,7 +2699,7 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
     "Ο ριζικός φάκελος βιβλιοθήκης δεν μπορεί να αφαιρεθεί όσο αναφέρεται από τίτλους.",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
-    "Η διεκδίκηση κύκλου ζωής δεν είναι πλέον ενεργή.",
+    "Η διατήρηση κύκλου ζωής δεν είναι πλέον ενεργή.",
   "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND":
     "Δεν βρέθηκε ο λογαριασμός λίστας.",
   "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
@@ -2775,7 +2775,7 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
     "Απαιτείται εγκεκριμένο προφίλ ποιότητας.",
   "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
-    "Η παράταση της διεκδίκησης πρέπει να επιμηκύνει μια πεπερασμένη περίοδο κράτησης στο μέλλον.",
+    "Η παράταση της διατήρησης πρέπει να επιμηκύνει μια περίοδο κράτησης ορισμένης διάρκειας στο μέλλον.",
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Αυτό το αίτημα πολυμέσων δεν σας ανήκει.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
@@ -2786,7 +2786,7 @@ const el: LocaleDictionary = {
     "Ο τύπος πολυμέσων της βιβλιοθήκης δεν ταιριάζει με τον ζητούμενο τύπο πολυμέσων.",
   "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "Δεν βρέθηκε η βιβλιοθήκη.",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
-    "Δεν βρέθηκε η διεκδίκηση κύκλου ζωής.",
+    "Δεν βρέθηκε η διατήρηση κύκλου ζωής.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
     "Η έγκριση ταινίας λίστας πρέπει να διατηρεί την επιλεγμένη ταινία.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
@@ -2995,7 +2995,7 @@ const el: LocaleDictionary = {
   "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID":
     "Οι πάροχοι ειδοποιήσεων διακομιστών πολυμέσων πρέπει να στοχεύονται μέσω συνδέσεων διακομιστών πολυμέσων.",
   "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID":
-    "Οι στόχοι ειδοποιήσεων διακομιστών πολυμέσων πρέπει να διαχειρίζονται στους Διακομιστές πολυμέσων.",
+    "Η διαχείριση των στόχων ειδοποιήσεων διακομιστών πολυμέσων γίνεται στους Διακομιστές πολυμέσων.",
   "error.reason.NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID":
     "Ο πάροχος διακομιστή πολυμέσων δεν είναι έγκυρος.",
   "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
@@ -3490,7 +3490,7 @@ const el: LocaleDictionary = {
   "error.reason.RULE_INPUT_RETIRED":
     "Ο κανόνας χρησιμοποιεί πεδίο εισόδου που έχει καταργηθεί.",
   "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
-    "Αυτός ο κανόνας διαχειρίζεται από μια ρύθμιση ευκολίας. Αλλάξτε τη ρύθμιση αντί να επεξεργαστείτε απευθείας τον κανόνα.",
+    "Αυτόν τον κανόνα τον διαχειρίζεται μια ρύθμιση ευκολίας. Αλλάξτε τη ρύθμιση αντί να επεξεργαστείτε απευθείας τον κανόνα.",
   "error.reason.RULE_MANAGED_LOCALE_FILTER_FORBIDDEN":
     "Τα διαχειριζόμενα πακέτα τοπικών ρυθμίσεων TRaSH Guides χρησιμοποιούν την προκαθορισμένη πολιτική τοπικών ρυθμίσεών τους και δεν μπορούν να φιλτραριστούν.",
   "error.reason.RULE_MANAGED_TRACKED_RULES_INVALID":
@@ -3598,7 +3598,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
     "Το SCRYER_DISABLE_DEFAULT_ADMIN απαιτεί άλλον ενεργό τοπικό πλήρη διαχειριστή με χρησιμοποιήσιμο κωδικό πρόσβασης.",
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
-    "Το Anonymous προορίζεται για την απόδοση ελέγχου χωρίς έλεγχο ταυτότητας.",
+    "Το όνομα Anonymous προορίζεται για την απόδοση ενεργειών στο αρχείο καταγραφής ελέγχου όταν δεν γίνεται έλεγχος ταυτότητας.",
   "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
     "Η συνεδρία ελέγχου ταυτότητας ακυρώθηκε.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
@@ -3892,7 +3892,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
     "Ο προετοιμασμένος κατάλογος αντιγράφου ασφαλείας περιέχει μη υποστηριζόμενη εγγραφή.",
   "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
-    "Η σύνδεση του recovery-admin διαχειρίζεται από το περιβάλλον.",
+    "Τη σύνδεση του recovery-admin τη διαχειρίζεται το περιβάλλον.",
   "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
     "Ο χρήστης διαχειριστή ανάκτησης έχει εξωτερική διαχείριση και δεν μπορεί να επιδιορθωθεί για τοπική σύνδεση.",
   "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
@@ -3990,7 +3990,7 @@ const el: LocaleDictionary = {
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
-    "Το διάστημα διέλευσης απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
+    "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
     "Οι ρυθμίσεις ειδικά για anime απαιτούν βιβλιοθήκη anime.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
@@ -4656,7 +4656,7 @@ const el: LocaleDictionary = {
   "titleDelete.refusal.ownership":
     "Δεν ήταν δυνατή η επαλήθευση του κατόχου του φακέλου. Τα αρχεία διατηρήθηκαν.",
   "titleDelete.refusal.layout":
-    "Ο φάκελος ή το περιεχόμενό του δεν είναι ασφαλές να διαγραφεί ως ένας τίτλος.",
+    "Η διαγραφή του φακέλου ή του περιεχομένου του ως ενός τίτλου δεν είναι ασφαλής.",
   "titleDelete.refusal.unavailable":
     "Ένας ριζικός φάκελος βιβλιοθήκης δεν είναι διαθέσιμος. Αποκαταστήστε την πρόσβαση και κάντε ξανά προεπισκόπηση.",
   "titleDelete.refusal.outsideRoots":
@@ -4683,7 +4683,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientTorboxApiKey": "Διακριτικό API",
   "settings.downloadClientTorboxApiKeyHelp":
     "Το διακριτικό API του λογαριασμού TorBox.",
-  "settings.downloadClientTorboxCachedOnly": "Μόνο αποθηκευμένα",
+  "settings.downloadClientTorboxCachedOnly": "Μόνο από την κρυφή μνήμη",
   "settings.downloadClientTorboxCachedOnlyHelp":
     "Απόρριψη λήψεων που το TorBox δεν έχει ήδη στην κρυφή μνήμη.",
   "httpRelease.refusal.filePathInvalid":
@@ -4691,7 +4691,7 @@ const el: LocaleDictionary = {
   "httpRelease.refusal.tooManyFiles":
     "Αυτή η λήψη έχει περισσότερα αρχεία από όσα επιτρέπονται σε μία λήψη.",
   "httpRelease.refusal.linkKeyInvalid":
-    "Ένα αρχείο αυτής της λήψης δεν έχει χρήσιμη αναφορά συνδέσμου.",
+    "Ένα αρχείο αυτής της λήψης δεν έχει χρησιμοποιήσιμη αναφορά συνδέσμου.",
   "httpRelease.refusal.linkSourceUnavailable":
     "Ένα αρχείο αυτής της λήψης χρειάζεται σύνδεσμο που αυτό το πρόγραμμα λήψης δεν μπορεί να αποκτήσει.",
   "httpRelease.refusal.linkRefused":
@@ -4744,9 +4744,9 @@ const el: LocaleDictionary = {
   "error.reason.TORBOX_ACTION_UNSUPPORTED":
     "Το TorBox δεν υποστηρίζει αυτή την ενέργεια για αυτή τη λήψη.",
   "error.reason.TORBOX_JOB_NOT_FOUND":
-    "Αυτό το πρόγραμμα TorBox δεν έχει τέτοια λήψη.",
+    "Αυτό το πρόγραμμα λήψης TorBox δεν έχει τέτοια λήψη.",
   "error.reason.TORBOX_TOKEN_REQUIRED":
-    "Το πρόγραμμα TorBox δεν έχει διακριτικό API.",
+    "Το πρόγραμμα λήψης TorBox δεν έχει διακριτικό API.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
     "Ο λογαριασμός TorBox περιέχει περισσότερα στοιχεία από όσα ελέγχει το Scryer για μια νέα λήψη. Αφαιρέστε ορισμένα στοιχεία στο TorBox.",
   "settings.publicUrlTitle": "Δημόσια διεύθυνση URL",
@@ -4838,9 +4838,9 @@ const el: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningTitle":
     "Τα υπάρχοντα κλειδιά πρόσβασης θα σταματήσουν να λειτουργούν",
   "settings.publicUrlPasskeyWarningChanged":
-    "Τα κλειδιά πρόσβασης είναι καταχωρισμένα για το {{rpId}}. Μετά την επόμενη επανεκκίνηση, τα κλειδιά πρόσβασης μεταφέρονται στο {{nextRpId}} και κανένα υπάρχον κλειδί πρόσβασης δεν θα μπορεί πλέον να συνδέει.",
+    "Τα κλειδιά πρόσβασης είναι καταχωρισμένα για το {{rpId}}. Μετά την επόμενη επανεκκίνηση, τα κλειδιά πρόσβασης μεταφέρονται στο {{nextRpId}} και κανένα υπάρχον κλειδί πρόσβασης δεν θα μπορεί πλέον να χρησιμοποιηθεί για σύνδεση.",
   "settings.publicUrlPasskeyWarningDisabled":
-    "Τα κλειδιά πρόσβασης είναι καταχωρισμένα για το {{rpId}}. Αυτή η δημόσια διεύθυνση URL δεν υποστηρίζει κλειδιά πρόσβασης (χρειάζονται όνομα τομέα https ή localhost), οπότε μετά την επόμενη επανεκκίνηση τα κλειδιά πρόσβασης απενεργοποιούνται και κανένα υπάρχον κλειδί πρόσβασης δεν θα μπορεί πλέον να συνδέει.",
+    "Τα κλειδιά πρόσβασης είναι καταχωρισμένα για το {{rpId}}. Αυτή η δημόσια διεύθυνση URL δεν υποστηρίζει κλειδιά πρόσβασης (χρειάζονται όνομα τομέα https ή localhost), οπότε μετά την επόμενη επανεκκίνηση τα κλειδιά πρόσβασης απενεργοποιούνται και κανένα υπάρχον κλειδί πρόσβασης δεν θα μπορεί πλέον να χρησιμοποιηθεί για σύνδεση.",
   "settings.publicUrlPasskeyWarningCounts":
     "Χρήστες με κλειδιά πρόσβασης: {{users}}. Χωρίς εφαρμογή ελέγχου ταυτότητας ως δεύτερο παράγοντα: {{passkeyOnly}}. Αυτοί οι χρήστες θα κλειδωθούν έξω: δεν θα μπορούν να συνδεθούν καθόλου μέχρι να γίνει επαναφορά των παραγόντων τους.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
@@ -4902,7 +4902,7 @@ const el: LocaleDictionary = {
   "settings.regoSnippet.unmonitorTagged":
     "Διακοπή παρακολούθησης υποκειμένου που φέρει ετικέτα.",
   "settings.regoSnippet.tagAfterDays":
-    "Προσθήκη ετικέτας σε υποκείμενο που προστέθηκε πριν από περισσότερες από έναν αριθμό ημέρες.",
+    "Προσθήκη ετικέτας σε υποκείμενο που έχει προστεθεί πάνω από ορισμένο αριθμό ημερών πριν.",
   "settings.regoSnippet.setProfile":
     "Μεταφορά μεγάλων τίτλων σε επώνυμο προφίλ ποιότητας.",
   "settings.trustedProxiesTitle": "Αξιόπιστα proxy για τον περιορισμό ρυθμού",
@@ -4911,7 +4911,7 @@ const el: LocaleDictionary = {
   "settings.trustedProxiesAddresses":
     "Διευθύνσεις IPv4, IPv6 ή CIDR (μία ανά γραμμή ή χωρισμένες με κόμμα)",
   "settings.trustedProxiesEmptyHelp":
-    "Η αποθήκευση κενής λίστας δεν εμπιστεύεται κανένα proxy. Οι αποθηκευμένες ρυθμίσεις παρακάμπτουν το SCRYER_RATE_LIMIT_TRUSTED_PROXY_IPS.",
+    "Με την αποθήκευση κενής λίστας δεν θεωρείται αξιόπιστο κανένα proxy. Οι αποθηκευμένες ρυθμίσεις παρακάμπτουν το SCRYER_RATE_LIMIT_TRUSTED_PROXY_IPS.",
   "settings.trustedProxiesSavedSource": "Πηγή: αποθηκευμένες ρυθμίσεις",
   "settings.trustedProxiesEnvironmentSource":
     "Πηγή: περιβάλλον (προεπιλογή: κανένα αξιόπιστο proxy)",
@@ -4937,7 +4937,7 @@ const el: LocaleDictionary = {
   "label.autoSearch": "Αυτόματη αναζήτηση",
   "label.interactiveSearch": "Διαδραστική αναζήτηση",
   "label.interactive": "Διαδραστική",
-  "label.searching": "Αναζήτηση",
+  "label.searching": "Γίνεται αναζήτηση",
   "help.autoSearchTooltip":
     "Αυτόματη αναζήτηση και προσθήκη στην ουρά της πιο πρόσφατης κυκλοφορίας που ταιριάζει σε αυτό το στοιχείο.",
   "help.interactiveSearchTooltip":
@@ -5147,7 +5147,7 @@ const el: LocaleDictionary = {
   "dashboard.panel.storageDescription":
     "Χώρος που χρησιμοποιείται σε κάθε ριζικό φάκελο.",
   "dashboard.panel.activeQueueDescription":
-    "Τι γίνεται λήψη τώρα και πόσος χρόνος απομένει.",
+    "Τι λαμβάνεται τώρα και πόσος χρόνος απομένει.",
   "dashboard.recycleBin": "Εκκρεμεί διαγραφή",
   "dashboard.panel.recycleBinDescription":
     "Αρχεία του κάδου ανακύκλωσης που πρόκειται να διαγραφούν οριστικά τις επόμενες 72 ώρες, μαζί με τα εκπρόθεσμα.",
@@ -5162,7 +5162,7 @@ const el: LocaleDictionary = {
   "dashboard.lifecycleUpcomingEmpty":
     "Κανένας ενεργός κανόνας κύκλου ζωής δεν έχει επερχόμενη ενέργεια.",
   "dashboard.lifecycleUpcomingEmptyFiltered":
-    "Κανένας ενεργός κανόνας κύκλου ζωής δεν έχει επερχόμενη κάποια από αυτές τις ενέργειες.",
+    "Κανένας ενεργός κανόνας κύκλου ζωής δεν έχει επερχόμενη ενέργεια από αυτές.",
   "dashboard.lifecycleUpcomingOff":
     "Οι κανόνες κύκλου ζωής είναι απενεργοποιημένοι σε αυτή την εγκατάσταση, οπότε δεν υπάρχουν επερχόμενες ενέργειες.",
   "dashboard.lifecycleUpcomingPaused": "Οι ενέργειες είναι σε παύση",
@@ -5171,7 +5171,7 @@ const el: LocaleDictionary = {
   "dashboard.lifecycleUpcomingName": "Όνομα πάνελ",
   "dashboard.lifecycleUpcomingAllActions": "Όλες οι ενέργειες",
   "dashboard.layout.edit": "Επεξεργασία πίνακα ελέγχου",
-  "dashboard.layout.editing": "Επεξεργασία πίνακα ελέγχου",
+  "dashboard.layout.editing": "Λειτουργία επεξεργασίας πίνακα ελέγχου",
   "dashboard.layout.editHint":
     "Σύρετε τα πάνελ για να τα μετακινήσετε και σύρετε μια άκρη ή γωνία για αλλαγή μεγέθους.",
   "dashboard.layout.editHintStacked":
@@ -5197,7 +5197,7 @@ const el: LocaleDictionary = {
   "dashboard.layout.configurePanel": "Ρύθμιση: {{name}}",
   "dashboard.layout.applyPanelSettings": "Εφαρμογή",
   "dashboard.layout.empty":
-    "Δεν υπάρχουν πάνελ στον πίνακα ελέγχου. Ανοίξτε τα Πάνελ για να προσθέσετε.",
+    "Δεν υπάρχουν πάνελ στον πίνακα ελέγχου. Ανοίξτε τα Πάνελ για να προσθέσετε κάποιο.",
   "dashboard.layout.saved": "Η διάταξη του πίνακα ελέγχου αποθηκεύτηκε.",
   "dashboard.layout.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της διάταξης του πίνακα ελέγχου.",
@@ -5417,7 +5417,7 @@ const el: LocaleDictionary = {
     "Αποθηκεύστε αυτό το κλειδί τώρα. Δεν θα εμφανιστεί ξανά.",
   "indexerClients.apiKey": "Κλειδί API",
   "indexerClients.keyActive": "Ενεργό κλειδί",
-  "indexerClients.keyRevoked": "Ανακλημένο κλειδί",
+  "indexerClients.keyRevoked": "Το κλειδί ανακλήθηκε",
   "indexerClients.lastUsed": "Τελευταία χρήση",
   "indexerClients.never": "Ποτέ",
   "indexerClients.outcome.caps": "Η απόκριση δυνατοτήτων ετοιμάστηκε",
@@ -5426,7 +5426,7 @@ const el: LocaleDictionary = {
   "indexerClients.outcome.artifact": "Η λήψη ανακτήθηκε",
   "indexerClients.outcome.refused": "Το αίτημα απορρίφθηκε",
   "indexerClients.outcome.unavailable":
-    "Το αίτημα δεν είναι προσωρινά διαθέσιμο",
+    "Το αίτημα είναι προσωρινά μη διαθέσιμο",
   "indexerClients.outcome.failed": "Το αίτημα απέτυχε",
   "indexerClients.outcome.unknown": "Το αποτέλεσμα δεν είναι διαθέσιμο",
   "indexerClients.edit": "Επεξεργασία πελάτη",
@@ -5484,7 +5484,7 @@ const el: LocaleDictionary = {
   "settings.proxyRemoteDnsHelp":
     "Η επίλυση DNS στο proxy είναι η συμπεριφορά socks5h: το proxy αναζητά τα ονόματα κεντρικών υπολογιστών προορισμού αντί για αυτό το μηχάνημα.",
   "settings.proxiesHelp":
-    "Τα proxy μεταφέρουν την κίνηση για τους indexer και τα προγράμματα λήψης στα οποία τα αναθέτετε. Ένας επιλυτής απαντά σε προκλήσεις προγράμματος περιήγησης, ένα τυπικό proxy είναι ενδιάμεσος σταθμός HTTP ή SOCKS, και μια σήραγγα καλεί τη δική της μεταφορά.",
+    "Τα proxy μεταφέρουν την κίνηση για τους indexer και τα προγράμματα λήψης στα οποία τα αναθέτετε. Ένας επιλυτής απαντά σε προκλήσεις προγράμματος περιήγησης, ένα τυπικό proxy είναι ενδιάμεσος σταθμός HTTP ή SOCKS, και μια σήραγγα συνδέεται μέσω της δικής της μεταφοράς.",
   "settings.proxyFamilySolver": "Επιλυτής",
   "settings.proxyFamilyStandard": "Τυπικό",
   "settings.proxyFamilyTunnel": "Σήραγγα",
@@ -5561,7 +5561,7 @@ const el: LocaleDictionary = {
   "settings.proxyPeerPublicKey": "Δημόσιο κλειδί ομότιμου",
   "settings.proxyPeerPublicKeyHelp":
     "Η γραμμή `PublicKey` από την ενότητα `[Peer]` του διακομιστή. Ένα δημόσιο κλειδί είναι δημόσιο, οπότε εμφανίζεται ολόκληρο.",
-  "settings.proxyPresharedKey": "Προκοινόχρηστο κλειδί",
+  "settings.proxyPresharedKey": "Προμοιραζόμενο κλειδί",
   "settings.proxyPresharedKeyHelp":
     "Προαιρετικό. Η γραμμή `PresharedKey`, όταν ο διακομιστής χρησιμοποιεί τέτοιο κλειδί.",
   "settings.proxyPresharedKeyStored": "Το προμοιραζόμενο κλειδί έχει οριστεί",
@@ -5677,7 +5677,7 @@ const el: LocaleDictionary = {
     "Διαγραφή της βιβλιοθήκης «{{name}}»; Τα αρχεία πολυμέσων στον δίσκο δεν θα αφαιρεθούν.",
   "settings.libraryRemoveRootsTitle": "Αφαίρεση ριζικών φακέλων",
   "settings.libraryRemoveRootsConfirm":
-    "Η αφαίρεση των {{paths}} αφαιρεί επίσης από τον κατάλογο κάθε τίτλο που βρίσκεται εκεί. Τα αρχεία πολυμέσων στον δίσκο δεν θα αφαιρεθούν.",
+    "Αφαίρεση: {{paths}}. Αφαιρείται επίσης από τον κατάλογο κάθε τίτλος που βρίσκεται εκεί. Τα αρχεία πολυμέσων στον δίσκο δεν θα αφαιρεθούν.",
   "settings.libraryRemoveRootsEntry": "{{path}} ({{count}} τίτλοι)",
   "settings.libraryRemoveRootsEntry.one": "{{path}} ({{count}} τίτλος)",
   "settings.libraryRootsRemovedTitles":
@@ -5703,7 +5703,7 @@ const el: LocaleDictionary = {
   "settings.searchLanguagesHelp":
     "Ονόματα κυκλοφοριών που αναζητούνται επιπλέον, με σειρά. Οι αυτόματες αναζητήσεις καταφεύγουν σε αυτά· οι διαδραστικές τα δοκιμάζουν όλα.",
   "settings.searchAliases": "Προσαρμοσμένα ονόματα κυκλοφοριών",
-  "settings.searchAliasesHelp": "Χωρίστε τα ονόματα με ερωτηματικό (semicolon)",
+  "settings.searchAliasesHelp": "Χωρίστε τα ονόματα με τον χαρακτήρα ;",
   "settings.libraryMetadataLanguageLabel": "Γλώσσα μεταδεδομένων",
   "settings.libraryEffectiveMetadataLanguage": "Ισχύει: {{value}}",
   "settings.librarySeasonFoldersLabel": "Φάκελοι σεζόν",
@@ -5735,7 +5735,7 @@ const el: LocaleDictionary = {
   "settings.rootFolderInvalidTooltip":
     "Το Scryer δεν μπόρεσε να περιηγηθεί σε αυτόν τον ριζικό φάκελο από τον κεντρικό υπολογιστή.",
   "settings.rootFolderValidationUnavailable":
-    "Η επικύρωση ριζικών φακέλων δεν είναι προσωρινά διαθέσιμη. Οι αποθηκευμένες διαδρομές δεν σημειώθηκαν ως μη έγκυρες.",
+    "Η επικύρωση ριζικών φακέλων είναι προσωρινά μη διαθέσιμη. Οι αποθηκευμένες διαδρομές δεν σημειώθηκαν ως μη έγκυρες.",
   "settings.unsavedLibraryChangesTitle": "Μη αποθηκευμένες αλλαγές βιβλιοθήκης",
   "settings.unsavedLibraryChangesConfirm":
     "Απόρριψη των μη αποθηκευμένων αλλαγών βιβλιοθήκης και έξοδος από αυτή τη σελίδα;",
@@ -5785,7 +5785,7 @@ const el: LocaleDictionary = {
   "settings.libraryScanViewTitles": "Προβολή {{count}} τίτλων",
   "settings.libraryScanViewTitles.one": "Προβολή {{count}} τίτλου",
   "settings.libraryScanReviewUnmatched":
-    "Έλεγχος χωρίς αντιστοίχιση: {{count}}",
+    "Έλεγχος στοιχείων χωρίς αντιστοίχιση ({{count}})",
   "jobs.title": "Εργασίες",
   "jobs.schedule": "Χρονοδιάγραμμα",
   "jobs.never": "Ποτέ",
@@ -5831,7 +5831,7 @@ const el: LocaleDictionary = {
   "jobs.status.warning": "Προειδοποίηση",
   "jobs.status.failed": "Απέτυχε",
   "jobs.status.paused": "Σε παύση",
-  "jobs.status.cancelling": "Ακύρωση",
+  "jobs.status.cancelling": "Ακυρώνεται",
   "jobs.status.cancelled": "Ακυρώθηκε",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "Χώροι εργασίας λήψεων: {{workspaces}}, με {{bytes}} byte εξαγμένων αρχειοθηκών",
@@ -5854,7 +5854,7 @@ const el: LocaleDictionary = {
   "jobs.custom.addTitle": "Προσθήκη εργασίας",
   "jobs.custom.editTitle": "Επεξεργασία εργασίας",
   "jobs.custom.editorDescription":
-    "Γράψτε ένα σενάριο ή δείξτε σε ένα στον δίσκο και, στη συνέχεια, επιλέξτε πότε θα εκτελείται.",
+    "Γράψτε ένα σενάριο ή υποδείξτε ένα στον δίσκο και, στη συνέχεια, επιλέξτε πότε θα εκτελείται.",
   "jobs.custom.empty":
     "Δεν υπάρχουν ακόμα εργασίες. Προσθέστε ένα σενάριο για να εκτελείται με χρονοδιάγραμμα.",
   "jobs.custom.edit": "Επεξεργασία εργασίας",
@@ -5952,12 +5952,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionPollIntervalSecondsHelp":
     "Πόσο συχνά ελέγχονται τα προγράμματα λήψης για αποτυχημένες λήψεις.",
   "settings.acquisitionWalkIntervalSeconds":
-    "Διάστημα διέλευσης αναζήτησης (δευτερόλεπτα)",
+    "Διάστημα κύκλου αναζήτησης (δευτερόλεπτα)",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Πόσο συχνά ελέγχεται η βιβλιοθήκη για πολυμέσα που λείπουν ή μπορούν να αναβαθμιστούν και αναζητείται μια παρτίδα τίτλων. Η προσθήκη τίτλου, η επεξεργασία προφίλ ποιότητας και παρόμοιες αλλαγές ξεκινούν αμέσως μια διέλευση. Μια διέλευση δεν εκτελείται ποτέ συχνότερα από το διάστημα ελέγχου.",
-  "settings.acquisitionWalkIntensity": "Ένταση διέλευσης αναζήτησης",
+    "Πόσο συχνά ελέγχεται η βιβλιοθήκη για πολυμέσα που λείπουν ή μπορούν να αναβαθμιστούν και αναζητείται μια παρτίδα τίτλων. Η προσθήκη τίτλου, η επεξεργασία προφίλ ποιότητας και παρόμοιες αλλαγές ξεκινούν αμέσως έναν κύκλο. Ένας κύκλος δεν εκτελείται ποτέ συχνότερα από το διάστημα ελέγχου.",
+  "settings.acquisitionWalkIntensity": "Ένταση κύκλου αναζήτησης",
   "settings.acquisitionWalkIntensityHelp":
-    "Πόσο από το μηχάνημα μπορεί να χρησιμοποιεί η διέλευση αναζήτησης. Η Κανονική αλλάζει αυτόματα σε Ήπια μόλις λείπουν ή είναι κάτω από το όριο αναβάθμισης περισσότερα από 10.000 στοιχεία, ώστε μια μεγάλη βιβλιοθήκη να μένει στο παρασκήνιο. Η Εντατική δεν αλλάζει ποτέ.",
+    "Πόσο από το μηχάνημα μπορεί να χρησιμοποιεί ο κύκλος αναζήτησης. Η Κανονική αλλάζει αυτόματα σε Ήπια μόλις λείπουν ή είναι κάτω από το όριο αναβάθμισης περισσότερα από 10.000 στοιχεία, ώστε μια μεγάλη βιβλιοθήκη να μένει στο παρασκήνιο. Η Εντατική δεν αλλάζει ποτέ.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Ήπια: περίπου το ένα δέκατο του χρόνου, ένας τίτλος τη φορά",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5984,7 +5984,7 @@ const el: LocaleDictionary = {
     "Διψήφιος κωδικός χώρας ISO-3166 που χρησιμοποιείται για την επιλογή ημερομηνιών κινηματογραφικής, ψηφιακής και φυσικής κυκλοφορίας.",
   "settings.movieAvailabilityDelay": "Μετατόπιση διαθεσιμότητας (ημέρες)",
   "settings.movieAvailabilityDelayHelp":
-    "Οι αρνητικές τιμές επιτρέπουν πρόωρη απόκτηση· οι θετικές την καθυστερούν. Το μηδέν ξεκινά την ημερομηνία κυκλοφορίας.",
+    "Οι αρνητικές τιμές επιτρέπουν πρόωρη απόκτηση· οι θετικές την καθυστερούν. Με μηδέν, η απόκτηση ξεκινά την ημερομηνία κυκλοφορίας.",
   "settings.movieAvailabilityStatus.available": "Διαθέσιμη",
   "settings.movieAvailabilityStatus.waiting": "Σε αναμονή",
   "settings.movieAvailabilityStatus.unknown": "Άγνωστη",
@@ -6093,7 +6093,7 @@ const el: LocaleDictionary = {
     "Αφήστε κενό για χρήση του ορίου του προγράμματος",
   "settings.seedingProfileRatioLabel": "Αναλογία",
   "settings.seedingProfileRatioHelp":
-    "Διακοπή του seeding μόλις επιτευχθεί αυτή η αναλογία διαμοιρασμού. Εισαγάγετε 0.00 για καμία υποχρέωση seeding· τα ελάχιστα όρια tracker που τηρούνται μπορεί να την αυξήσουν. Κενό αφήνει το όριο του προγράμματος λήψης.",
+    "Διακοπή του seeding μόλις επιτευχθεί αυτή η αναλογία διαμοιρασμού. Εισαγάγετε 0.00 για καμία υποχρέωση seeding· τα ελάχιστα όρια tracker που τηρούνται μπορεί να την αυξήσουν. Με κενό ισχύει το όριο του προγράμματος λήψης.",
   "settings.seedingProfileNameRequired": "Εισαγάγετε όνομα για αυτό το προφίλ.",
   "settings.seedingProfileRatioInvalid":
     "Εισαγάγετε αριθμό μηδέν ή μεγαλύτερο ή αφήστε κενό.",
@@ -6102,7 +6102,7 @@ const el: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersInvalid":
     "Εισαγάγετε ακέραιο αριθμό 0 ή μεγαλύτερο ή αφήστε κενό.",
   "settings.seedingProfileSeedTimeFormatHint":
-    "Διάρκεια όπως 90m, 36h, 1d 12h ή 2w. Ένας σκέτος αριθμός είναι λεπτά.",
+    "Διάρκεια όπως 90m, 36h, 1d 12h ή 2w. Ένας αριθμός χωρίς μονάδα δηλώνει λεπτά.",
   "settings.seedingProfileSeedTimeLabel": "Χρόνος seeding",
   "settings.seedingProfileMinimumSeedersLabel": "Ελάχιστοι seeder",
   "settings.seedingProfileMinimumSeedersHelp":
@@ -6123,7 +6123,7 @@ const el: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Οι προεπιλεγμένοι ελάχιστοι seeder αποθηκεύτηκαν.",
   "settings.seedingProfileSeedTimeHelp":
-    "Διακοπή του seeding μόλις το torrent έχει κάνει seeding για τόσο χρόνο. Κενό αφήνει το όριο του προγράμματος λήψης.",
+    "Διακοπή του seeding μόλις το torrent έχει κάνει seeding για τόσο χρόνο. Με κενό ισχύει το όριο του προγράμματος λήψης.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Το Transmission δεν έχει όριο συνολικού χρόνου seeding, οπότε εκεί αυτό αντιστοιχεί στο όριο αδράνειας.",
   "settings.seedingProfileBehaviorColumn": "Συμπεριφορά",
@@ -6163,7 +6163,7 @@ const el: LocaleDictionary = {
   "settings.seedingProfileGoalMetRemoveEntry": "Αφαίρεση εγγραφής",
   "settings.seedingProfileGoalMetStopSeeding": "Διακοπή seeding",
   "settings.seedingProfileGoalMetKeep": "Συνέχιση seeding",
-  "settings.seedingProfileNeverRemoveLabel": "Ποτέ αφαίρεση",
+  "settings.seedingProfileNeverRemoveLabel": "Να μην αφαιρείται ποτέ",
   "settings.seedingProfileNeverRemoveHelp":
     "Αποκλείει κάθε αυτόματη αφαίρεση για torrent που λήφθηκαν με αυτό το προφίλ, ακόμα και αφού επιτευχθεί ο στόχος. Πρέπει να τα αφαιρέσετε μόνοι σας.",
   "settings.seedingProfileNeverRemoveBadge": "Δεν αφαιρείται ποτέ",
@@ -6621,7 +6621,7 @@ const el: LocaleDictionary = {
   "discovery.browseBy.space": "Διάστημα",
   "discovery.browseBy.detective": "Ντετέκτιβ",
   "discovery.browseBy.organized-crime": "Οργανωμένο έγκλημα",
-  "discovery.browseBy.period-drama": "Εποχής",
+  "discovery.browseBy.period-drama": "Δράματα εποχής",
   "discovery.browseBy.psychological": "Ψυχολογικά",
   "discovery.browseBy.mythology": "Μυθολογία",
   "discovery.browseBy.isekai": "Isekai",
@@ -6644,8 +6644,8 @@ const el: LocaleDictionary = {
   "discovery.browseBy.titleCount.one": "{{count}} τίτλος",
   "discovery.railScroll.right": "{{heading}}: κύλιση δεξιά",
   "discovery.railScroll.left": "{{heading}}: κύλιση αριστερά",
-  "discovery.section.seeAll": "Όλα",
-  "discovery.section.seeAllLabel": "Όλα: {{section}}",
+  "discovery.section.seeAll": "Προβολή όλων",
+  "discovery.section.seeAllLabel": "Προβολή όλων: {{section}}",
   "discovery.section.backToDiscovery": "Πίσω στην Ανακάλυψη",
   "discovery.section.titleCount": "{{count}} τίτλοι",
   "discovery.section.titleCount.one": "{{count}} τίτλος",
@@ -6798,7 +6798,8 @@ const el: LocaleDictionary = {
     "Η επαναφόρτωση μεταδεδομένων ξεκίνησε. Οι τίτλοι θα ενημερωθούν στο παρασκήνιο.",
   "settings.metadataLanguageMismatch":
     "Οι τίτλοι και οι περιγραφές ανακτώνται σε {{current}}.",
-  "settings.metadataLanguageApply": "Χρήση {{language}} για τα μεταδεδομένα",
+  "settings.metadataLanguageApply":
+    "Χρήση γλώσσας {{language}} για τα μεταδεδομένα",
   "theme.label": "Θέμα",
   "theme.light": "Φωτεινό",
   "theme.dark": "Σκοτεινό",
@@ -6923,7 +6924,7 @@ const el: LocaleDictionary = {
   "search.metadataSearch": "Αναζήτηση μεταδεδομένων",
   "toast.catalogAdded": "Προστέθηκε στον κατάλογο",
   "toast.catalogAddedAutoSearch": "Η αυτόματη αναζήτηση μπήκε στην ουρά.",
-  "toast.releaseGrabbed": "Η κυκλοφορία λήφθηκε",
+  "toast.releaseGrabbed": "Η κυκλοφορία στάλθηκε στο πρόγραμμα λήψης",
   "toast.titleImported": "Ο τίτλος εισήχθη",
   "toast.viewInCatalog": "Προβολή στον κατάλογο",
   "toast.viewInActivity": "Προβολή στη δραστηριότητα",
@@ -6949,7 +6950,7 @@ const el: LocaleDictionary = {
   "smgUpdate.body":
     "Εκτελείτε την έκδοση {{current}}. Η πιο πρόσφατη είναι η {{latest}}.",
   "smgUpdate.releaseNotes": "Σημειώσεις έκδοσης",
-  "title.addAndQueue": "Προσθήκη τίτλου και ουρά",
+  "title.addAndQueue": "Προσθήκη τίτλου και τοποθέτηση στην ουρά",
   "title.addToCatalog": "Προσθήκη στον κατάλογο",
   "title.name": "Όνομα τίτλου",
   "title.namePlaceholder": "Αναζήτηση στο TVDB με τίτλο",
@@ -7017,10 +7018,11 @@ const el: LocaleDictionary = {
     "Αφαίρεση του {{releaseName}} από τη λίστα αποκλεισμού",
   "title.clearBlockedReleaseHint":
     "Αφαίρεση αυτής της κυκλοφορίας από τη λίστα αποκλεισμού, ώστε να μπορεί να ληφθεί ξανά",
-  "title.markedBadFile": "Σημειώθηκε ως κακό",
-  "title.badFileEntry": "Κακό αρχείο ({{size}})",
-  "title.unmarkBadFile": "Κατάργηση σήμανσης κακού αρχείου {{releaseName}}",
-  "title.unmarkBadFileAction": "Κατάργηση σήμανσης κακού",
+  "title.markedBadFile": "Σημάνθηκε ως προβληματικό",
+  "title.badFileEntry": "Προβληματικό αρχείο ({{size}})",
+  "title.unmarkBadFile":
+    "Κατάργηση σήμανσης προβληματικού αρχείου: {{releaseName}}",
+  "title.unmarkBadFileAction": "Κατάργηση σήμανσης ως προβληματικού",
   "title.unmarkBadFileHint":
     "Καταργήστε τη σήμανση αυτού του αρχείου, ώστε το ίδιο περιεχόμενο να μπορεί να εισαχθεί ξανά.",
   "title.contextAdded": "Προστέθηκε",
@@ -7132,17 +7134,17 @@ const el: LocaleDictionary = {
   "title.episodeCountOne": "{{count}} επεισόδιο",
   "title.episodeCountOther": "{{count}} επεισόδια",
   "title.contextReleaseSearchSummary":
-    "Κυκλοφορίες: {{releaseCount}} · indexer που αναζητήθηκαν: {{indexerCount}}",
+    "Κυκλοφορίες: {{releaseCount}} · indexer που ερωτήθηκαν: {{indexerCount}}",
   "title.contextReleaseSearchProgress":
     "Κυκλοφορίες: {{releaseCount}} · indexer: {{done}}/{{total}}",
   "title.contextReleaseSearchSummaryDetailed":
-    "Κυκλοφορίες: {{releaseCount}} · indexer που αναζητήθηκαν: {{searched}}/{{total}}",
+    "Κυκλοφορίες: {{releaseCount}} · indexer που ερωτήθηκαν: {{searched}}/{{total}}",
   "title.contextReleaseSearchIndexerFailures":
     "Indexer που απέτυχαν ({{count}}): {{names}}",
   "title.contextReleaseSearchIndexerSkipped":
     "Indexer που παραλείφθηκαν ({{count}}): {{names}}",
   "title.contextReleaseSearchIndexerPartlySearched":
-    "Indexer που αναζητήθηκαν εν μέρει, πάνω από το όριο ερωτημάτων τους ({{count}}): {{names}}",
+    "Indexer που ερωτήθηκαν εν μέρει, πάνω από το όριο ερωτημάτων τους ({{count}}): {{names}}",
   "title.contextReleaseSearchIndexerRetryAfter":
     "{{name}}: νέο ερώτημα δυνατό σε {{seconds}} s",
   "title.contextReleaseSearchUnroutable.noUsenetClient":
@@ -7178,7 +7180,7 @@ const el: LocaleDictionary = {
   "title.inheritQualityProfile": "Κληρονόμηση ({{name}})",
   "title.monitoredSection": "Παρακολουθούνται: {{facet}}",
   "title.searchReleasesAction": "Αναζήτηση κυκλοφοριών",
-  "title.queueLatest": "Ουρά πιο πρόσφατου",
+  "title.queueLatest": "Προσθήκη του πιο πρόσφατου στην ουρά",
   "title.preferredAudioLanguages": "Προτιμώμενες γλώσσες ήχου",
   "title.requiredAudioLanguages": "Απαιτούμενες γλώσσες ήχου",
   "title.originalAudioLanguagePerTitle": "Αρχική γλώσσα (ανά τίτλο)",
@@ -7253,10 +7255,10 @@ const el: LocaleDictionary = {
     "Επιλέξτε Ανταλλαγή φακέλων ή Ανάληψη φακέλου για να συνεχίσετε.",
   "title.changeFolderSwapAction": "Ανταλλαγή φακέλων",
   "title.changeFolderSwapExplanation":
-    "Το {{owner}} παίρνει τον τρέχοντα φάκελο αυτού του τίτλου και αυτός ο τίτλος παίρνει τον {{folder}}. Και οι δύο τίτλοι σαρώνονται ξανά.",
+    "Ο τίτλος {{owner}} παίρνει τον τρέχοντα φάκελο αυτού του τίτλου και αυτός ο τίτλος παίρνει τον φάκελο {{folder}}. Και οι δύο τίτλοι σαρώνονται ξανά.",
   "title.changeFolderTakeOverAction": "Ανάληψη φακέλου",
   "title.changeFolderTakeOverExplanation":
-    "Αυτός ο τίτλος παίρνει τον {{folder}}. Το {{owner}} μένει χωρίς φάκελο, γίνεται μη αντιστοιχισμένο και χρειάζεται επιδιόρθωση στις Εκκρεμείς εισαγωγές.",
+    "Αυτός ο τίτλος παίρνει τον φάκελο {{folder}}. Ο τίτλος {{owner}} μένει χωρίς φάκελο, γίνεται μη αντιστοιχισμένος και χρειάζεται επιδιόρθωση στις Εκκρεμείς εισαγωγές.",
   "title.changeFolderConfirm": "Αλλαγή φακέλου",
   "title.changeFolderApplying": "Αλλαγή φακέλου…",
   "title.changeFolderApplyFailed":
@@ -7272,7 +7274,7 @@ const el: LocaleDictionary = {
   "title.changeFolderScanSummary":
     "Σάρωση: σαρώθηκαν {{scanned}} • αντιστοιχίστηκαν {{matched}} • εισήχθησαν {{imported}} • μη αντιστοιχισμένα {{unmatched}}",
   "title.changeFolderDisplacedNote":
-    "Το {{name}} έχασε τον {{folder}} και είναι πλέον μη αντιστοιχισμένο. Επιδιορθώστε το στις Εκκρεμείς εισαγωγές, όπου εμφανίζεται με την αιτία «Η κατοχή του φακέλου άλλαξε από χρήστη».",
+    "Ο τίτλος {{name}} έχασε τον φάκελο {{folder}} και είναι πλέον μη αντιστοιχισμένος. Επιδιορθώστε τον στις Εκκρεμείς εισαγωγές, όπου εμφανίζεται με την αιτία «Αλλαγή κατοχής φακέλου από τον χρήστη».",
   "pendingImports.title": "Εκκρεμείς εισαγωγές",
   "pendingImports.description":
     "Επιλύστε μη αντιστοιχισμένα στοιχεία στον δίσκο για {{facet}} επιλέγοντας τη σωστή αντιστοίχιση μεταδεδομένων.",
@@ -7323,17 +7325,17 @@ const el: LocaleDictionary = {
   "pendingImports.reason.invalid_title_folder_ownership":
     "Ο φάκελος του τίτλου χρειάζεται ανάκτηση",
   "pendingImports.invalidOwnershipHelp":
-    "Αυτός ο τίτλος διεκδικεί εσφαλμένα μια ρίζα βιβλιοθήκης ή τον γονικό της φάκελο. Ελέγξτε την ανάκτηση φακέλου τίτλου στη Δραστηριότητα. Τα αρχικά αρχεία διατηρούνται· μη μετακινείτε αρχεία στην καταγεγραμμένη ρίζα.",
+    "Αυτός ο τίτλος έχει κατοχυρώσει εσφαλμένα μια ρίζα βιβλιοθήκης ή τον γονικό της φάκελο. Ελέγξτε την ανάκτηση φακέλου τίτλου στη Δραστηριότητα. Τα αρχικά αρχεία διατηρούνται· μη μετακινείτε αρχεία στην καταγεγραμμένη ρίζα.",
   "pendingImports.reason.title_already_owns_another_folder":
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Η αναζήτηση μεταδεδομένων δεν μπόρεσε να επιλύσει το εξωτερικό αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
   "pendingImports.reason.folder_ownership_changed_by_user":
-    "Η κατοχή του φακέλου άλλαξε από χρήστη",
+    "Αλλαγή κατοχής φακέλου από τον χρήστη",
   "pendingImports.folderOwnershipChangedHelp":
     "Αυτός ο φάκελος δόθηκε σε άλλον τίτλο, οπότε αυτός ο τίτλος δεν έχει πλέον φάκελο. Ανοίξτε τον τίτλο και χρησιμοποιήστε την Αλλαγή φακέλου για να τον κατευθύνετε στον σωστό φάκελο ή την Παράβλεψη για να αποκρύψετε αυτό το στοιχείο.",
   "pendingImports.ownershipConflictHelp":
-    "Αυτός ο τίτλος έχει ανατεθεί στον {{folder}}. Μετακινήστε εκεί τα αρχεία αυτού του φακέλου ή διαγράψτε τον διπλότυπο φάκελο και, στη συνέχεια, σαρώστε ξανά.",
+    "Αυτός ο τίτλος έχει ανατεθεί στον φάκελο {{folder}}. Μετακινήστε εκεί τα αρχεία αυτού του φακέλου ή διαγράψτε τον διπλότυπο φάκελο και, στη συνέχεια, σαρώστε ξανά.",
   "pendingImports.bindEpisodes": "Σύνδεση επεισοδίων",
   "pendingImports.bindPreviewLoadFailed":
     "Η φόρτωση της προεπισκόπησης σύνδεσης απέτυχε",
@@ -7366,9 +7368,9 @@ const el: LocaleDictionary = {
   "nzb.noResultsYet": "Δεν υπάρχουν ακόμα αντίστοιχες κυκλοφορίες.",
   "nzb.currentFile": "Τρέχον αρχείο",
   "nzb.searchFailed": "Η αναζήτηση κυκλοφοριών απέτυχε.",
-  "nzb.queue": "Ουρά",
+  "nzb.queue": "Προσθήκη στην ουρά",
   "nzb.movieAvailabilityWarning": "Η αυτόματη αναζήτηση αναμένει: {{reason}}",
-  "nzb.queueAdditionalFile": "Ουρά ως επιπλέον αρχείο",
+  "nzb.queueAdditionalFile": "Προσθήκη στην ουρά ως επιπλέον αρχείο",
   "nzb.noConsideredResults": "Καμία κυκλοφορία δεν πέρασε το προφίλ ποιότητας.",
   "nzb.showScoringLog": "Εμφάνιση αρχείου καταγραφής βαθμολόγησης",
   "nzb.hideScoringLog": "Απόκρυψη αρχείου καταγραφής βαθμολόγησης",
@@ -7395,7 +7397,7 @@ const el: LocaleDictionary = {
   "activity.jobs.cancel": "Ακύρωση",
   "activity.jobs.controlFailed": "Δεν ήταν δυνατή η αλλαγή της εργασίας.",
   "activity.jobs.services.title": "Υπηρεσίες παρασκηνίου",
-  "activity.jobs.services.wantedWalk": "Διέλευση ζητούμενων",
+  "activity.jobs.services.wantedWalk": "Κύκλος ζητούμενων",
   "activity.jobs.services.titleHydration": "Μεταδεδομένα τίτλων",
   "activity.jobs.services.posterOverlays": "Επικαλύψεις αφισών",
   "activity.jobs.services.mediaServerPlayback":
@@ -7432,7 +7434,7 @@ const el: LocaleDictionary = {
   "activity.jobs.filter.allStates": "Όλες οι καταστάσεις",
   "activity.jobs.filter.starter": "Εκκίνηση από",
   "activity.jobs.filter.allStarters": "Οποιονδήποτε",
-  "activity.jobs.filter.servicePasses": "Εμφάνιση διελεύσεων υπηρεσιών",
+  "activity.jobs.filter.servicePasses": "Εμφάνιση κύκλων υπηρεσιών",
   "activity.jobs.starter.user": "Χρήστης",
   "activity.jobs.starter.schedule": "Χρονοπρόγραμμα",
   "activity.jobs.starter.system": "Scryer",
@@ -7487,7 +7489,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.passEnd.sourceFailed":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: η ανάγνωση της πηγής απέτυχε κατά την κωδικοποίηση.",
   "transcoding.job.reason.passEnd.scratchLow":
-    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο προσωρινός χώρος του εργάτη εξαντλήθηκε.",
+    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο προσωρινός χώρος του εργάτη δεν επαρκούσε.",
   "transcoding.job.reason.passEnd.workerPanicked":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο ίδιος ο εργάτης απέτυχε κατά την εκτέλεση.",
   "transcoding.job.reason.passEnd.sshRunStalled":
@@ -7544,7 +7546,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.waitingAfterSshHostRun":
     "Αναμονή για νέα εκτέλεση. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld":
-    "Αναμονή για νέα εκτέλεση: η τελευταία εκτέλεσή της σε κεντρικό υπολογιστή SSH δεν μπόρεσε να ξεκινήσει ή έχασε τον υπολογιστή.",
+    "Αναμονή για νέα εκτέλεση: η τελευταία εκτέλεσή της σε κεντρικό υπολογιστή SSH δεν μπόρεσε να ξεκινήσει ή έχασε τη σύνδεση με τον υπολογιστή.",
   "transcoding.job.reason.waitingForSourceForward":
     "Αναμονή για κεντρικό υπολογιστή που μπορεί να διαβάσει την πηγή της. Οι κεντρικοί υπολογιστές SSH που δεν μπορούν να ανοίξουν προώθηση εκτελούν μόνο εργασίες των οποίων η πηγή είναι αντιστοιχισμένη σε αυτούς.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7635,7 +7637,7 @@ const el: LocaleDictionary = {
   "queue.state.importing": "Εισαγωγή",
   "queue.state.importPending": "Εκκρεμεί εισαγωγή",
   "queue.state.waitingForDiskSpace": "Αναμονή για χώρο στον δίσκο",
-  "activity.refreshTimedOut": "Η ανανέωση έληξε",
+  "activity.refreshTimedOut": "Η ανανέωση ξεπέρασε το χρονικό όριο",
   "activity.refreshBehind":
     "Η ανανέωση της ουράς δεν έφτασε στην πιο πρόσφατη ενημέρωση. Δοκιμάστε ξανά.",
   "activity.retry": "Επανάληψη",
@@ -7644,7 +7646,7 @@ const el: LocaleDictionary = {
     "Εμφανίζεται το τελευταίο επιτυχές αποτέλεσμα. Η ανανέωση απέτυχε.",
   "activity.countUnknown":
     "Ο αριθμός εισαγωγών που χρειάζονται προσοχή δεν είναι ακόμα διαθέσιμος",
-  "activity.runningJobs": "Μακροχρόνιες εργασίες: {{count}}",
+  "activity.runningJobs": "Εργασίες μεγάλης διάρκειας: {{count}}",
   "activity.countStale":
     "Ο αριθμός εισαγωγών που χρειάζονται προσοχή μπορεί να μην είναι ενημερωμένος",
   "queue.state.importBlocked": "Η εισαγωγή αποκλείστηκε",
@@ -7731,9 +7733,9 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Μόνο μια αποκλεισμένη εισαγωγή μπορεί να απορριφθεί, και μόνο μια απορριφθείσα εισαγωγή μπορεί να συνεχιστεί. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Αυτή η λήψη δεν έχει επαληθευμένο ιστορικό λήψης από το Scryer. Δεν μπήκε στη λίστα αποκλεισμού ούτε διαγράφηκε, και δεν ζητήθηκε αναζήτηση αντικατάστασης.",
+    "Δεν υπάρχει επαληθευμένο ιστορικό ότι το Scryer έστειλε αυτή τη λήψη στο πρόγραμμα λήψης. Δεν μπήκε στη λίστα αποκλεισμού ούτε διαγράφηκε, και δεν ζητήθηκε αναζήτηση αντικατάστασης.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
-    "Αυτό το στοιχείο του προγράμματος ανήκει πλέον σε άλλη λήψη. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
+    "Αυτό το στοιχείο του προγράμματος λήψης ανήκει πλέον σε άλλη λήψη. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
     "Αυτή η λήψη έχει ήδη εισαχθεί, αποτύχει ή αγνοηθεί, οπότε η προειδοποίησή της δεν μπορεί πλέον να αλλάξει.",
   "queue.ignoreSuccess": "Η λήψη αγνοήθηκε.",
@@ -7741,7 +7743,7 @@ const el: LocaleDictionary = {
   "queue.releaseHeldSources": "Αποδέσμευση δεσμευμένων πηγών",
   "queue.releaseHeldSourcesConfirmTitle": "Αποδέσμευση δεσμευμένων πηγών;",
   "queue.releaseHeldSourcesConfirmDescription":
-    "Η εισαγωγή του {{download}} στο {{client}} ολοκληρώθηκε, αλλά οι πηγές του εξακολουθούν να είναι δεσμευμένες. Η αποδέσμευση καταργεί τη δέσμευση σε κάθε εισαγωγή αυτής της λήψης. Οι προσωρινοί φάκελοι αποσυμπίεσης αφαιρούνται μόνο όταν κάθε βίντεο σε αυτούς έχει εισαχθεί και τίποτα άλλο δεν τους χρησιμοποιεί.",
+    "Η εισαγωγή της λήψης {{download}} από το πρόγραμμα λήψης {{client}} ολοκληρώθηκε, αλλά οι πηγές της εξακολουθούν να είναι δεσμευμένες. Η αποδέσμευση καταργεί τη δέσμευση σε κάθε εισαγωγή αυτής της λήψης. Οι προσωρινοί φάκελοι αποσυμπίεσης αφαιρούνται μόνο όταν κάθε βίντεο σε αυτούς έχει εισαχθεί και τίποτα άλλο δεν τους χρησιμοποιεί.",
   "queue.releaseHeldSourcesClientRemoves":
     "Το {{client}} είναι ρυθμισμένο να αφαιρεί τις ολοκληρωμένες λήψεις. Μόλις το Scryer επιβεβαιώσει την εισαγωγή, αυτή η λήψη και τα αρχεία της θα αφαιρεθούν από το πρόγραμμα λήψης.",
   "queue.releaseHeldSourcesClientKeeps":
@@ -7836,7 +7838,7 @@ const el: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Αυτό το torrent δεν έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
   "queue.seedingWarning.unknown":
-    "Το Scryer δεν μπορεί να γνωρίζει αν αυτό το torrent έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
+    "Το Scryer δεν μπορεί να διαπιστώσει αν αυτό το torrent έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
   "queue.markFailedConfirmDescription":
     "Η κυκλοφορία μπαίνει στη λίστα αποκλεισμού και το πρόγραμμα λήψης διαγράφει αυτή τη λήψη και τα αρχεία της.",
   "queue.manualUnavailableForResult":
@@ -7866,8 +7868,8 @@ const el: LocaleDictionary = {
   "system.diagnosticsBundle.refusal.failed":
     "Δεν ήταν δυνατή η δημιουργία του πακέτου διαγνωστικών. Ελέγξτε το αρχείο καταγραφής του διακομιστή για λεπτομέρειες.",
   "system.jobsTitle": "Εργασίες",
-  "system.auditTitle": "Έλεγχος",
-  "system.auditLoaded": "Το αρχείο ελέγχου φορτώθηκε.",
+  "system.auditTitle": "Καταγραφή ελέγχου",
+  "system.auditLoaded": "Το αρχείο καταγραφής ελέγχου φορτώθηκε.",
   "system.auditEmpty": "Δεν βρέθηκαν συμβάντα ελέγχου.",
   "system.auditTarget": "Στόχος",
   "system.auditStream": "Ροή",
@@ -7952,10 +7954,10 @@ const el: LocaleDictionary = {
   "settings.advancedConfig": "Για προχωρημένους",
   "settings.managedIndexerBadge": "Διαχειριζόμενος",
   "settings.managedByIndexer": "Διαχείριση από: {{name}}",
-  "settings.managedByParent": "Διαχείριση από τον γονικό",
+  "settings.managedByParent": "Διαχείριση από τον γονικό indexer",
   "settings.managesIndexerCount": "Διαχειρίζεται indexer: {{count}}",
   "settings.managedIndexerReadOnly":
-    "Οι διαχειριζόμενοι indexer ελέγχονται από τον συγχρονισμό του γονικού τους και δεν μπορούν να επεξεργαστούν απευθείας.",
+    "Οι διαχειριζόμενοι indexer ελέγχονται από τον συγχρονισμό του γονικού τους και δεν είναι δυνατή η απευθείας επεξεργασία τους.",
   "settings.indexerRateLimits": "Όρια ρυθμού",
   "settings.indexerDownloadClient": "Πρόγραμμα λήψης",
   "settings.indexerDownloadClientLabel": "Πρόγραμμα λήψης για «{{name}}»",
@@ -7970,7 +7972,7 @@ const el: LocaleDictionary = {
   "settings.indexerDownloadClientNotApplicable": "Δεν ισχύει",
   "settings.indexerDownloadClientDisabled": "Ανενεργό",
   "settings.indexerDownloadClientDisabledWarning":
-    "Το {{name}} είναι απενεργοποιημένο. Οι λήψεις θα αποτυγχάνουν μέχρι να ενεργοποιηθεί.",
+    "Το πρόγραμμα λήψης {{name}} είναι απενεργοποιημένο. Οι αποστολές σε αυτό θα αποτυγχάνουν μέχρι να ενεργοποιηθεί.",
   "settings.indexerDownloadClientChooseAutomatic": "Επιλογή Αυτόματου",
   "settings.indexerDownloadClientInvalidOption": "Μη έγκυρο: {{name}}",
   "settings.indexerDownloadClientInvalidMissing":
@@ -7980,7 +7982,7 @@ const el: LocaleDictionary = {
   "settings.indexerDownloadClientInvalidUnavailable":
     "Το αντιστοιχισμένο πρόγραμμα λήψης δεν είναι διαθέσιμο. Επιλέξτε έγκυρο πρόγραμμα ή Αυτόματο.",
   "settings.downloadClientDeleteConfirmDescription":
-    "Διαγραφή του {{name}}; Όσοι indexer αντιστοιχίζονται σε αυτό θα επανέλθουν σε Αυτόματο.",
+    "Διαγραφή του προγράμματος λήψης {{name}}; Όσοι indexer αντιστοιχίζονται σε αυτό θα επανέλθουν σε Αυτόματο.",
   "settings.mfa": "MFA",
   "settings.passkey": "Κλειδί πρόσβασης",
   "settings.setUp": "Ρυθμισμένο",
@@ -8334,7 +8336,7 @@ const el: LocaleDictionary = {
   "settings.ruleTestListingFacts": "Στοιχεία καταχώρισης",
   "settings.ruleTestListingFactsHelp":
     "Προαιρετικά στοιχεία καταχώρισης indexer. Ό,τι μείνει κενό είναι άγνωστο (null) για τους κανόνες. Η ηλικία της κυκλοφορίας υπολογίζεται από τον χρόνο δημοσίευσης έως τώρα.",
-  "settings.ruleTestListingPublishedAt": "Δημοσιεύτηκε",
+  "settings.ruleTestListingPublishedAt": "Χρόνος δημοσίευσης",
   "settings.ruleTestListingPublishedAtPlaceholder":
     "2024-01-31, 2024-01-31T12:00:00Z ή Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
@@ -8347,7 +8349,7 @@ const el: LocaleDictionary = {
     "Γλώσσες indexer (διαχωρισμένες με κόμμα)",
   "settings.ruleTestListingExtra": "Επιπλέον χαρακτηριστικά (αντικείμενο JSON)",
   "settings.ruleTestListingPublishedAtInvalid":
-    "Το πεδίο Δημοσιεύτηκε πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
+    "Το πεδίο Χρόνος δημοσίευσης πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Οι ψήφοι πρέπει να είναι ακέραιοι αριθμοί μηδέν ή μεγαλύτεροι.",
   "settings.ruleTestListingExtraInvalid":
@@ -8536,7 +8538,7 @@ const el: LocaleDictionary = {
     "Απομόνωση σφαλμάτων — αν ένας κανόνας αποτύχει κατά την εκτέλεση, όλοι οι άλλοι κανόνες συνεχίζουν να αξιολογούνται κανονικά. Κατά τη βαθμολόγηση, η αποτυχία καταγράφεται και ο κανόνας συνεισφέρει 0. Στον έλεγχο εισαγωγής μετά τη λήψη, μια αποτυχία στον κανόνα σας κρατά την εισαγωγή για έλεγχο.",
   "settings.refSectionOutput": "Μορφή εξόδου κανόνων",
   "settings.refOutputIntro":
-    "Οι κανόνες πρέπει να ορίζουν έναν κανόνα score_entry που επιστρέφει χάρτη με κλειδιά συμβολοσειράς (κωδικούς βαθμολογίας) και ακέραιες τιμές (μεταβολές πόντων). Οι θετικές τιμές ενισχύουν την κυκλοφορία, οι αρνητικές την τιμωρούν, και το scryer.block_score() συνεισφέρει ποινή -10000 που μπορεί να αντισταθμιστεί. Η επιλεξιμότητα αποφασίζεται μετά από όλες τις συνεισφορές· οι υποχρεωτικές απαιτήσεις του προφίλ παραμένουν αποκλειστικές. Οι κανόνες που βασίζονται σε αρχεία φυσικά δεν κάνουν τίποτα πριν από τη λήψη, επειδή το input.file είναι null μέχρι την αξιολόγηση μετά τη λήψη.",
+    "Οι κανόνες πρέπει να ορίζουν έναν κανόνα score_entry που επιστρέφει χάρτη με κλειδιά συμβολοσειράς (κωδικούς βαθμολογίας) και ακέραιες τιμές (μεταβολές πόντων). Οι θετικές τιμές ενισχύουν την κυκλοφορία, οι αρνητικές την τιμωρούν, και το scryer.block_score() συνεισφέρει ποινή -10000 που μπορεί να αντισταθμιστεί. Η επιλεξιμότητα αποφασίζεται μετά από όλες τις συνεισφορές· οι υποχρεωτικές απαιτήσεις του προφίλ εξακολουθούν να οδηγούν σε αποκλεισμό. Οι κανόνες που βασίζονται σε αρχεία φυσικά δεν κάνουν τίποτα πριν από τη λήψη, επειδή το input.file είναι null μέχρι την αξιολόγηση μετά τη λήψη.",
   "settings.subtitles": "Υπότιτλοι",
   "settings.overlays.title": "Επικαλύψεις",
   "settings.overlays.navTemplates": "Πρότυπα βιβλιοθήκης",
@@ -8625,7 +8627,7 @@ const el: LocaleDictionary = {
   "settings.overlays.revertAll": "Επαναφορά όλων στα πρωτότυπα",
   "settings.overlays.revertConfirmTitle": "Επαναφορά κάθε αφίσας;",
   "settings.overlays.revertConfirm":
-    "Οι επικαλύψεις απενεργοποιούνται σε κάθε βιβλιοθήκη και κάθε αφίσα εξυπηρετείται ξανά από το πρωτότυπό της. Οι αποδοσμένες επικαλύψεις αφαιρούνται· τα πρωτότυπα διατηρούνται.",
+    "Οι επικαλύψεις απενεργοποιούνται σε κάθε βιβλιοθήκη και για κάθε αφίσα χρησιμοποιείται ξανά το πρωτότυπό της. Οι αποδοσμένες επικαλύψεις αφαιρούνται· τα πρωτότυπα διατηρούνται.",
   "settings.overlays.reverted":
     "Αφίσες που επανήλθαν στα πρωτότυπα: {{count}}.",
   "settings.overlays.librariesTitle": "Βιβλιοθήκες",
@@ -8745,7 +8747,7 @@ const el: LocaleDictionary = {
   "settings.overlays.episodeTemplate": "Πρότυπο επεισοδίου",
   "settings.overlays.episodeTemplateFor":
     "Πρότυπο επεισοδίου για «{{library}}»",
-  "settings.overlays.duplicateTemplate": "Αντίγραφο",
+  "settings.overlays.duplicateTemplate": "Δημιουργία αντιγράφου",
   "settings.overlays.templateCopyName": "{{name}} (αντίγραφο)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
     "Οι βιβλιοθήκες που χρησιμοποιούν το «{{name}}» περνούν στο ενσωματωμένο πρότυπο επεισοδίου και οι εικόνες επεισοδίων τους σχεδιάζονται ξανά.",
@@ -8768,7 +8770,7 @@ const el: LocaleDictionary = {
   "settings.overlays.conditionHelp":
     "Το σήμα εμφανίζεται για τις τιμές που είναι επιλεγμένες στο Εμφάνιση όταν, εκτός από όσες είναι επιλεγμένες στο Απόκρυψη όταν. Η απόκρυψη υπερισχύει.",
   "settings.overlays.conditionTextOnly":
-    "Αυτές οι συνθήκες χρησιμοποιούν σύνταξη που δεν μπορούν να δείξουν τα αναπτυσσόμενα μενού, γι' αυτό επεξεργάζονται ως κείμενο: ένα πεδίο (έχει τιμή), field=a|b ή field!=a|b, με ; μεταξύ των όρων.",
+    "Αυτές οι συνθήκες χρησιμοποιούν σύνταξη που δεν μπορούν να δείξουν τα αναπτυσσόμενα μενού, γι' αυτό η επεξεργασία τους γίνεται ως κείμενο: ένα πεδίο (έχει τιμή), field=a|b ή field!=a|b, με ; μεταξύ των όρων.",
   "settings.overlays.conditionField": "Εμφάνιση για",
   "settings.overlays.conditionFieldNone": "Πάντα (χωρίς συνθήκη)",
   "settings.overlays.conditionAll": "Όλα",
@@ -8793,7 +8795,7 @@ const el: LocaleDictionary = {
     "Οι θέσεις και τα μεγέθη βρίσκονται σε πλέγμα {{width}} x {{height}} που κλιμακώνεται σε κάθε αφίσα. Σύρετε ένα σήμα στην προεπισκόπηση για να το μετακινήσετε.",
   "settings.overlays.editAsSvg": "Επεξεργασία ως SVG",
   "settings.overlays.unsupportedTemplate":
-    "Αυτό το πρότυπο χρησιμοποιεί SVG που ο οπτικός επεξεργαστής δεν μπορεί να δείξει, οπότε μπορεί να επεξεργαστεί μόνο ως SVG παρακάτω.",
+    "Αυτό το πρότυπο χρησιμοποιεί SVG που ο οπτικός επεξεργαστής δεν μπορεί να δείξει, οπότε η επεξεργασία του είναι δυνατή μόνο ως SVG παρακάτω.",
   "settings.overlays.resetToBuiltin": "Νέα αρχή από το ενσωματωμένο πρότυπο",
   "settings.overlays.preview": "Προεπισκόπηση",
   "settings.overlays.previewRendering": "Απόδοση προεπισκόπησης",
@@ -8913,7 +8915,7 @@ const el: LocaleDictionary = {
     "Η έξοδος δεν καταγράφηκε. Ενεργοποιήστε τη λειτουργία εντοπισμού σφαλμάτων σε αυτό το σενάριο για να βλέπετε την έξοδο.",
   "settings.pp.envHeading": "Μεταβλητές περιβάλλοντος",
   "settings.pp.envDescription":
-    "Τα σενάρια λαμβάνουν ένα περιεχόμενο JSON στο SCRYER_METADATA, καθώς και τις βοηθητικές μεταβλητές που φαίνονται παρακάτω. Οι τιμές μπορεί να είναι null όταν το Scryer δεν τις έχει.",
+    "Τα σενάρια λαμβάνουν δεδομένα JSON στο SCRYER_METADATA, καθώς και τις βοηθητικές μεταβλητές που φαίνονται παρακάτω. Οι τιμές μπορεί να είναι null όταν το Scryer δεν τις έχει.",
   "settings.pp.created": "Το σενάριο δημιουργήθηκε.",
   "settings.pp.updated": "Το σενάριο ενημερώθηκε.",
   "settings.pp.deleted": "Το σενάριο διαγράφηκε.",
@@ -8972,14 +8974,14 @@ const el: LocaleDictionary = {
   "settings.pluginUninstallWarning":
     "Η απεγκατάσταση αυτού του πρόσθετου διαγράφει οριστικά όλες τις ρυθμίσεις του. Για να διατηρήσετε τις ρυθμίσεις σας, απενεργοποιήστε το πρόσθετο.",
   "settings.pluginRevertToBundledWarning":
-    "Αυτό αφαιρεί την ληφθείσα παράκαμψη για το '{{name}}' και επαναφέρει το ενσωματωμένο πρόσθετο.",
+    "Αυτό αφαιρεί τη ληφθείσα παράκαμψη για το «{{name}}» και επαναφέρει το ενσωματωμένο πρόσθετο.",
   "settings.pluginBuiltin": "Ενσωματωμένο",
   "settings.pluginInstalled": "Εγκατεστημένο",
   "settings.pluginOfficial": "Επίσημο",
   "settings.pluginVerifiedCommunity": "Επαληθευμένο της κοινότητας",
   "settings.pluginUnverified": "Μη επαληθευμένο",
   "settings.pluginBeta": "Beta",
-  "settings.pluginDeprecated": "Καταργημένο",
+  "settings.pluginDeprecated": "Υπό κατάργηση",
   "settings.pluginBlocked": "Αποκλεισμένο",
   "settings.pluginBlockedNotRunning": "Δεν εκτελείται",
   "settings.pluginSource": "Πηγή",
@@ -9013,21 +9015,21 @@ const el: LocaleDictionary = {
   "settings.pluginOptimizedBuildAvailable": "Διαθέσιμη βελτιστοποιημένη έκδοση",
   "settings.pluginInstallOptimizedBuild":
     "Εγκατάσταση βελτιστοποιημένης έκδοσης",
-  "status.pluginInstalled": "Το πρόσθετο '{{name}}' εγκαταστάθηκε.",
+  "status.pluginInstalled": "Το πρόσθετο «{{name}}» εγκαταστάθηκε.",
   "status.pluginInstallAlreadyInProgress":
-    "Το πρόσθετο '{{name}}' εγκαθίσταται ή αναβαθμίζεται ήδη.",
+    "Το πρόσθετο «{{name}}» εγκαθίσταται ή αναβαθμίζεται ήδη.",
   "status.pluginInstallFailedWithReason":
-    "Η εγκατάσταση του πρόσθετου '{{name}}' απέτυχε: {{reason}}",
+    "Η εγκατάσταση του πρόσθετου «{{name}}» απέτυχε: {{reason}}",
   "status.pluginRevertedToBundled":
-    "Το πρόσθετο '{{name}}' επανήλθε στην ενσωματωμένη έκδοση.",
-  "status.pluginUninstalled": "Το πρόσθετο '{{name}}' απεγκαταστάθηκε.",
+    "Το πρόσθετο «{{name}}» επανήλθε στην ενσωματωμένη έκδοση.",
+  "status.pluginUninstalled": "Το πρόσθετο «{{name}}» απεγκαταστάθηκε.",
   "status.pluginUpgraded":
-    "Το πρόσθετο '{{name}}' αναβαθμίστηκε σε v{{version}}.",
+    "Το πρόσθετο «{{name}}» αναβαθμίστηκε σε v{{version}}.",
   "status.pluginsUpgradeQueued":
     "Αναβαθμίσεις στην ουρά για πρόσθετα: {{count}}.",
   "status.pluginAutoUpdateSettingsSaved":
     "Η ρύθμιση αυτόματης ενημέρωσης πρόσθετων αποθηκεύτηκε.",
-  "status.pluginToggled": "Πρόσθετο '{{name}}': {{state}}.",
+  "status.pluginToggled": "Πρόσθετο «{{name}}»: {{state}}.",
   "status.catalogRefreshed": "Ο κατάλογος πρόσθετων ανανεώθηκε.",
   "form.indexerNamePlaceholder": "Ο indexer Newznab μου",
   "form.indexerRateLimitSeconds": "Ελάχιστα δευτερόλεπτα μεταξύ ερωτημάτων",
@@ -9138,7 +9140,7 @@ const el: LocaleDictionary = {
   "qualityProfile.personaCompatible": "Συμβατό",
   "qualityProfile.scoringOverrides": "Παρακάμψεις βαθμολόγησης",
   "qualityProfile.scoringOverridesInfo":
-    "Παρακάμψτε συγκεκριμένες συμπεριφορές βαθμολόγησης ανεξάρτητα από το επιλεγμένο προφίλ βαθμολόγησης. Αφήστε το 'Προεπιλογή' για να χρησιμοποιηθεί η ρύθμιση του προφίλ βαθμολόγησης.",
+    "Παρακάμψτε συγκεκριμένες συμπεριφορές βαθμολόγησης ανεξάρτητα από το επιλεγμένο προφίλ βαθμολόγησης. Αφήστε το «Προεπιλογή» για να χρησιμοποιηθεί η ρύθμιση του προφίλ βαθμολόγησης.",
   "qualityProfile.overrideAllowX265Non4k": "Να επιτρέπεται x265 σε μη 4K",
   "qualityProfile.overrideAllowX265Non4kInfo":
     "Επιτρέπει κυκλοφορίες κωδικοποιημένες με x265/HEVC σε αναλύσεις κάτω από 4K. Ορισμένες συσκευές δυσκολεύονται με x265 σε χαμηλότερες αναλύσεις.",
@@ -9158,7 +9160,7 @@ const el: LocaleDictionary = {
     "Αποκλείει κυκλοφορίες των οποίων η ανάλυση αναβαθμίστηκε με AI. Αυτές οι κυκλοφορίες έχουν συχνά τεχνουργήματα και δεν έχουν πραγματική εγγενή ανάλυση.",
   "qualityProfile.cutoffTier": "Βαθμίδα ορίου αναβάθμισης",
   "qualityProfile.cutoffTierInfo":
-    "Διακοπή αναβαθμίσεων μόλις ληφθεί αυτή η βαθμίδα ποιότητας (ή καλύτερη). Αποτρέπει περιττές επαναλήψεις.",
+    "Διακοπή αναβαθμίσεων μόλις ληφθεί αυτή η βαθμίδα ποιότητας (ή καλύτερη). Αποτρέπει περιττές νέες λήψεις.",
   "qualityProfile.cutoffNone": "Χωρίς όριο αναβάθμισης",
   "qualityProfile.minScoreToGrab": "Ελάχιστη βαθμολογία για λήψη",
   "qualityProfile.minScoreToGrabInfo":
@@ -9204,7 +9206,7 @@ const el: LocaleDictionary = {
   "seriesOverview.deleteEpisodeFilesDescription":
     "Αυτό διαγράφει οριστικά τα αρχεία στον δίσκο για τα επιλεγμένα επεισόδια. Οι εγγραφές των επεισοδίων διατηρούνται.",
   "seriesOverview.deleteEpisodeFilesSummary":
-    "Αρχεία: {{files}} σε επεισόδια: {{episodes}}",
+    "Αρχεία: {{files}} · επεισόδια: {{episodes}}",
   "seriesOverview.deleteEpisodeFilesPreviewFailures":
     "Δεν ήταν δυνατή η προεπισκόπηση αρχείων ({{count}}), και η διαγραφή τους μπορεί να αποτύχει.",
   "mediaFile.pendingScan": "Εκκρεμεί σάρωση",
@@ -9334,7 +9336,7 @@ const el: LocaleDictionary = {
   "mediaFile.diagnosticsScope":
     "Η περιορισμένη δειγματοληψία κεφαλίδων δεν επικυρώνει κάθε πακέτο ούτε το αποκωδικοποιημένο περιεχόμενο εικόνας και ήχου.",
   "mediaFile.diagnosticsRead":
-    "Αναγνώστηκαν {{bytes}} byte σε {{milliseconds}} ms",
+    "Διαβάστηκαν {{bytes}} byte σε {{milliseconds}} ms",
   "mediaFile.diagnosticsSamples":
     "Δείγματα: {{packets}} πακέτα μεταφοράς και {{frames}} κεφαλίδες καρέ",
   "mediaFile.diagnosticsCoverage":
@@ -9348,10 +9350,10 @@ const el: LocaleDictionary = {
   "mediaFile.markBadFile": "Σήμανση ως προβληματικό: {{file}}",
   "mediaFile.numberedVersion": "Έκδοση αρχείου {{number}}",
   "mediaFile.markBadDescription":
-    "Αναφορά του {{file}} ως προβληματικού. Οι κανόνες αναφορών ή ένας διαχειριστής αποφασίζουν τι γίνεται μετά.",
+    "Αναφορά του αρχείου {{file}} ως προβληματικού. Οι κανόνες αναφορών ή ένας διαχειριστής αποφασίζουν τι γίνεται μετά.",
   "mediaFile.markBadOnly": "Μόνο σήμανση ως προβληματικό",
   "mediaFile.markBadOnlyHint":
-    "Το αρχείο μένει στον δίσκο και σημαίνεται ως προβληματικό, ώστε το ίδιο αρχείο να μην εισαχθεί ξανά για αυτόν τον τίτλο.",
+    "Το αρχείο μένει στον δίσκο και επισημαίνεται ως προβληματικό, ώστε το ίδιο αρχείο να μην εισαχθεί ξανά για αυτόν τον τίτλο.",
   "mediaFile.markBadDeleteSearch": "Σήμανση, διαγραφή και αναζήτηση",
   "mediaFile.markBadDeleteSearchHint":
     "Ζητά επίσης από έναν διαχειριστή να διαγράψει το αρχείο και να αναζητήσει αντικατάσταση.",
@@ -9408,11 +9410,11 @@ const el: LocaleDictionary = {
   "mediaIssue.delete": "Διαγραφή",
   "mediaIssue.deleteTitle": "Διαγραφή αυτού του αρχείου και νέα αναζήτηση;",
   "mediaIssue.deleteHint":
-    "Το αρχείο σημαίνεται ως προβληματικό και διαγράφεται, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
   "mediaIssue.deleteRecycleHint":
-    "Το αρχείο σημαίνεται ως προβληματικό και μεταφέρεται στον κάδο ανακύκλωσης, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Το αρχείο επισημαίνεται ως προβληματικό και μεταφέρεται στον κάδο ανακύκλωσης, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
   "mediaIssue.deletePermanentHint":
-    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος. Το αρχείο σημαίνεται ως προβληματικό και διαγράφεται οριστικά, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος. Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται οριστικά, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
   "mediaIssue.deleteAndSearch": "Διαγραφή και αναζήτηση",
   "mediaIssue.markBadKeepFile": "Σήμανση, διατήρηση αρχείου",
   "mediaIssue.markBadTitle": "Σήμανση αυτού του αρχείου ως προβληματικού;",
@@ -9425,7 +9427,7 @@ const el: LocaleDictionary = {
   "mediaIssue.unexpectedPreviewScope":
     "Η προεπισκόπηση δεν προσδιορίζει ακριβώς ένα αρχείο πολυμέσων, οπότε αυτό το αρχείο δεν μπορεί να διαγραφεί.",
   "mediaIssue.reviewSaved":
-    "Ο έλεγχος αποθηκεύτηκε. Μεταβείτε στο Όλες οι αναφορές για να δείτε την κατάσταση εκτέλεσής του.",
+    "Ο έλεγχος αποθηκεύτηκε. Μεταβείτε στην καρτέλα «Όλες οι αναφορές» για να δείτε την κατάσταση εκτέλεσής του.",
   "mediaIssue.recycleBinUnavailable":
     "Ο κάδος ανακύκλωσης είναι ενεργός αλλά δεν μπορεί να χρησιμοποιηθεί, οπότε τίποτα δεν διαγράφηκε. Ελέγξτε τις ρυθμίσεις του ή σημάνετε το αρχείο ως προβληματικό και κρατήστε το.",
   "mediaIssue.remediationUnavailable":
@@ -9434,9 +9436,9 @@ const el: LocaleDictionary = {
     "Το αναφερόμενο αρχείο δεν ταιριάζει πλέον με την αναφορά. Ζητήστε νέα αναφορά για το τρέχον αρχείο.",
   "mediaIssue.reject": "Απόρριψη",
   "mediaIssue.rejectHint":
-    "Το αρχείο δεν σημαίνεται ως προβληματικό και τίποτα δεν αλλάζει στον δίσκο.",
+    "Το αρχείο δεν επισημαίνεται ως προβληματικό και τίποτα δεν αλλάζει στον δίσκο.",
   "subtitle.batchProgress":
-    "Αναζήτηση υποτίτλων: επεξεργάστηκαν {{completed}} από {{total}}.",
+    "Αναζήτηση υποτίτλων: ολοκληρώθηκαν {{completed}} από {{total}}.",
   "subtitle.batchCompleted":
     "Η αναζήτηση υποτίτλων ολοκληρώθηκε. Λήψεις: {{downloaded}}. Στοιχεία με προειδοποιήσεις: {{warnings}}.",
   "subtitle.batchRunFailed":
@@ -9482,7 +9484,7 @@ const el: LocaleDictionary = {
   "subtitle.onDisk": "Στον δίσκο",
   "subtitle.releaseInfo": "Κυκλοφορία",
   "subtitle.provider": "Πάροχος",
-  "subtitle.flags": "Σημαίες",
+  "subtitle.flags": "Ενδείξεις",
   "subtitle.synced": "Συγχρονισμένοι",
   "settings.fillerPolicyLabel": "Πολιτική για επεισόδια filler",
   "settings.fillerPolicyDownloadAll": "Λήψη όλων των επεισοδίων",
@@ -9510,7 +9512,7 @@ const el: LocaleDictionary = {
     "Αυτόματη παρακολούθηση ειδικών επεισοδίων και OVA κατά την προσθήκη anime",
   "settings.interSeasonMoviesLabel": "Ταινίες μεταξύ σεζόν",
   "settings.interSeasonMoviesDescription":
-    "Δημιουργία καταχωρίσεων αφήγησης για κανονικές ταινίες μεταξύ σεζόν",
+    "Δημιουργία καταχωρίσεων αφήγησης για ταινίες του κανόνα μεταξύ σεζόν",
   "settings.monitorFillerMoviesLabel": "Παρακολούθηση ταινιών filler",
   "settings.monitorFillerMoviesDescription":
     "Συμπερίληψη ταινιών που χαρακτηρίζονται filler στην ουρά λήψεων",
@@ -9596,7 +9598,7 @@ const el: LocaleDictionary = {
   "status.searchResultsExpired":
     "Τα αποτελέσματα αναζήτησης έληξαν, αναζητήστε ξανά",
   "status.deleteCatalogConfirm":
-    "Αφαίρεση του {{name}} από τον κατάλογο; Χρησιμοποιήστε την παρακάτω επιλογή για να αφαιρέσετε και τα τοπικά αρχεία.",
+    "Αφαίρεση του τίτλου {{name}} από τον κατάλογο; Χρησιμοποιήστε την παρακάτω επιλογή για να αφαιρέσετε και τα τοπικά αρχεία.",
   "status.bulkMonitorSuccess": "Τίτλοι σε παρακολούθηση: {{count}}.",
   "status.bulkMonitorPartial":
     "Τίτλοι σε παρακολούθηση: {{count}}· αποτυχίες: {{failed}}.",
@@ -9749,15 +9751,15 @@ const el: LocaleDictionary = {
   "status.downloadClientConnectionTestFailed":
     "Η δοκιμή σύνδεσης απέτυχε: {{client}}.",
   "status.autoSearchNoCandidates":
-    "Δεν βρέθηκε κυκλοφορία για το {{name}}: κανένας indexer δεν επέστρεψε υποψήφια. Ελέγξτε τις κατηγορίες δρομολόγησης και την υγεία των indexer.",
+    "Δεν βρέθηκε κυκλοφορία για τον τίτλο {{name}}: κανένας indexer δεν επέστρεψε υποψήφια. Ελέγξτε τις κατηγορίες δρομολόγησης και την υγεία των indexer.",
   "status.autoSearchAllRejected":
-    "Δεν βρέθηκε κυκλοφορία για το {{name}}: η αυτόματη αναζήτηση απέρριψε όλα τα υποψήφια ({{count}}). {{reasons}}",
+    "Δεν βρέθηκε κυκλοφορία για τον τίτλο {{name}}: η αυτόματη αναζήτηση απέρριψε όλα τα υποψήφια ({{count}}). {{reasons}}",
   "status.queueFailed": "Η λειτουργία ουράς απέτυχε.",
-  "status.grabFailed": "Η λήψη απέτυχε.",
+  "status.grabFailed": "Η αποστολή στο πρόγραμμα λήψης απέτυχε.",
   "status.grabResultUnavailable":
-    "Η λήψη ολοκληρώθηκε, αλλά το αποτέλεσμά της δεν είναι πλέον διαθέσιμο. Ελέγξτε την ουρά λήψεων.",
+    "Η αποστολή στο πρόγραμμα λήψης ολοκληρώθηκε, αλλά το αποτέλεσμά της δεν είναι πλέον διαθέσιμο. Ελέγξτε την ουρά λήψεων.",
   "status.grabOutcomeUnknown":
-    "Δεν ήταν δυνατό να παρακολουθηθεί η λήψη μέχρι το τέλος της. Ελέγξτε την ουρά λήψεων.",
+    "Δεν ήταν δυνατό να παρακολουθηθεί η αποστολή στο πρόγραμμα λήψης μέχρι το τέλος της. Ελέγξτε την ουρά λήψεων.",
   "status.apiError": "Το αίτημα απέτυχε",
   "status.permissionDenied": "Δεν έχετε δικαίωμα για αυτή την ενέργεια.",
   "user.created": "Ο χρήστης {{name}} δημιουργήθηκε.",
@@ -9982,7 +9984,7 @@ const el: LocaleDictionary = {
   "wanted.resume": "Συνέχιση",
   "wanted.actionRecoverMismatch": "Ανάκτηση αναντιστοιχίας",
   "wanted.status.wanted": "Ζητούμενο",
-  "wanted.status.grabbed": "Ελήφθη",
+  "wanted.status.grabbed": "Στάλθηκε για λήψη",
   "wanted.status.completed": "Ολοκληρώθηκε",
   "wanted.status.paused": "Σε παύση",
   "wanted.type.movie": "Ταινία",
@@ -10024,8 +10026,8 @@ const el: LocaleDictionary = {
   "wanted.downloadStandbyLabel": "Λήψη: {{name}}",
   "wanted.standbyConflictTitle": "Λήψεις ήδη σε εξέλιξη",
   "wanted.standbyConflictDescription":
-    "Προσθέστε το {{name}} στην ουρά μαζί με αυτές τις λήψεις ή ακυρώστε τις και προσθέστε στην ουρά αυτό.",
-  "wanted.standbyQueue": "Στην ουρά",
+    "Προσθέστε την κυκλοφορία {{name}} στην ουρά μαζί με αυτές τις λήψεις ή ακυρώστε τις και προσθέστε μόνο αυτήν.",
+  "wanted.standbyQueue": "Προσθήκη στην ουρά",
   "wanted.standbyQueuedRefreshFailed":
     "Η κυκλοφορία μπήκε στην ουρά, αλλά δεν ήταν δυνατή η ανανέωση της λίστας. Ανανεώστε τη σελίδα για να δείτε την τρέχουσα κατάσταση.",
   "wanted.standbyCancelAndQueue": "Ακύρωση και προσθήκη στην ουρά",
@@ -10110,8 +10112,8 @@ const el: LocaleDictionary = {
   "settings.notificationNoProviders":
     "Δεν υπάρχουν εγκατεστημένα πρόσθετα ειδοποιήσεων. Εγκαταστήστε πρώτα ένα πρόσθετο ειδοποιήσεων από τη σελίδα Πρόσθετα.",
   "settings.notificationJellyfinSubscriptionHint":
-    "Το Η εισαγωγή ολοκληρώθηκε είναι το συνηθισμένο έναυσμα σάρωσης Jellyfin / Silo μετά την εισαγωγή. Εδώ είναι διαθέσιμα μόνο τα συμβάντα Jellyfin / Silo που μπορούν να ανανεώσουν τη βιβλιοθήκη.",
-  "settings.notificationEvent.grab": "Λήψη κυκλοφορίας",
+    "Το συμβάν «Η εισαγωγή ολοκληρώθηκε» είναι το συνηθισμένο έναυσμα σάρωσης Jellyfin / Silo μετά την εισαγωγή. Εδώ είναι διαθέσιμα μόνο τα συμβάντα Jellyfin / Silo που μπορούν να ανανεώσουν τη βιβλιοθήκη.",
+  "settings.notificationEvent.grab": "Αποστολή κυκλοφορίας για λήψη",
   "settings.notificationEvent.download": "Η λήψη απέτυχε",
   "settings.notificationEvent.upgrade": "Εισαγωγή αναβάθμισης",
   "settings.notificationEvent.importComplete": "Η εισαγωγή ολοκληρώθηκε",
@@ -10173,7 +10175,7 @@ const el: LocaleDictionary = {
   "pending.colSize": "Μέγεθος",
   "pending.colIndexer": "Indexer",
   "pending.colAddedAt": "Προστέθηκε",
-  "pending.colDelayUntil": "Διαθέσιμη",
+  "pending.colDelayUntil": "Διαθέσιμη από",
   "pending.colReason": "Αιτία",
   "pending.colRole": "Ρόλος",
   "pending.role.primary": "Κύρια",
@@ -10182,9 +10184,9 @@ const el: LocaleDictionary = {
   "pending.phase.needsReview": "Έλεγχος",
   "pending.forceGrab": "Λήψη τώρα",
   "pending.dismiss": "Απόρριψη",
-  "pending.grabbed": "Η κυκλοφορία ελήφθη.",
+  "pending.grabbed": "Η κυκλοφορία στάλθηκε στο πρόγραμμα λήψης.",
   "pending.grabRejected":
-    "Η λήψη απορρίφθηκε — η κυκλοφορία είναι αποκλεισμένη ή μη διαθέσιμη.",
+    "Η αποστολή για λήψη απορρίφθηκε — η κυκλοφορία είναι αποκλεισμένη ή μη διαθέσιμη.",
   "pending.dismissed": "Η κυκλοφορία απορρίφθηκε.",
   "setup.welcomeTitle": "Καλώς ήρθατε στο Scryer",
   "setup.welcomeDescription": "Ας ρυθμίσουμε τα βασικά για να ξεκινήσετε.",
@@ -10235,7 +10237,7 @@ const el: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Τα αιτήματα επαναφοράς πρέπει να αποστέλλονται μεμονωμένα. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά.",
   "setup.restoreRefusal.restartFailed":
-    "Η επαναφορά προετοιμάστηκε, αλλά το Scryer δεν μπόρεσε να επανεκκινήσει σε αυτήν. Η Επανάληψη επαναφοράς εκτελεί ξανά την επανεκκίνηση χωρίς να προετοιμάσει δεύτερη φορά το αντίγραφο ασφαλείας, ή επανεκκινήστε το Scryer για να ολοκληρωθεί.",
+    "Η επαναφορά προετοιμάστηκε, αλλά το Scryer δεν μπόρεσε να επανεκκινήσει σε αυτήν. Η επιλογή «Επανάληψη επαναφοράς» εκτελεί ξανά την επανεκκίνηση χωρίς να προετοιμάσει δεύτερη φορά το αντίγραφο ασφαλείας, ή επανεκκινήστε το Scryer για να ολοκληρωθεί.",
   "setup.restoreCreatedAt": "Δημιουργήθηκε",
   "setup.restoreSourceVersion": "Έκδοση πηγής",
   "setup.restoreSourceEngine": "Μηχανή πηγής",
@@ -10442,7 +10444,8 @@ const el: LocaleDictionary = {
     "Αντιστοιχισμένες διαδρομές πηγής χωρίς πρόσβαση από το Scryer: {{count}}",
   "setup.invalidMappedPathsHelp":
     "Αυτοί οι ριζικοί φάκελοι έχουν ανατεθεί, αλλά οι διαδρομές τους δεν είναι ορατές στο Scryer. Αντιστοιχίστε τον καθένα στον αντίστοιχο φάκελο του υπολογιστή του Scryer πριν συνεχίσετε.",
-  "setup.remapInvalidRootAria": "Νέα αντιστοίχιση του {{name}} από {{path}}",
+  "setup.remapInvalidRootAria":
+    "Νέα αντιστοίχιση του ριζικού φακέλου {{name}} από {{path}}",
   "setup.library": "Βιβλιοθήκη",
   "setup.qualityProfile": "Προφίλ ποιότητας",
   "setup.persona": "Προφίλ βαθμολόγησης",
@@ -10457,7 +10460,7 @@ const el: LocaleDictionary = {
     "Μικρότερες κωδικοποιήσεις, εξοικονόμηση δίσκου",
   "setup.persona.compatible.name": "Συμβατό",
   "setup.persona.compatible.desc":
-    "Φιλικό σε άμεση αναπαραγωγή, ευρεία υποστήριξη",
+    "Κατάλληλο για άμεση αναπαραγωγή, ευρεία υποστήριξη",
   "setup.downloadClients": "Προγράμματα λήψης",
   "setup.indexers": "Indexer",
   "setup.merged": "ΣΥΓΧΩΝΕΥΜΕΝΟ",
@@ -10562,11 +10565,11 @@ const el: LocaleDictionary = {
   "history.prospectiveEpisodes": "Αναμενόμενα επεισόδια",
   "history.titleColumn": "Τίτλος",
   "history.date": "Ημερομηνία",
-  "history.actor": "Φορέας",
+  "history.actor": "Εκτελέστηκε από",
   "history.allEvents": "Όλα τα συμβάντα",
   "history.eventTypes": "Τύποι συμβάντων",
   "history.eventTypesSelected": "Τύποι συμβάντων: {{count}}",
-  "history.grabbed": "Ελήφθη",
+  "history.grabbed": "Στάλθηκε για λήψη",
   "history.downloadFailed": "Η λήψη απέτυχε",
   "history.blocklisted": "Στη λίστα αποκλεισμού",
   "history.scanned": "Σαρώθηκε",
@@ -10574,7 +10577,7 @@ const el: LocaleDictionary = {
   "history.importFailed": "Η εισαγωγή απέτυχε",
   "history.importSkipped": "Η εισαγωγή παραλείφθηκε",
   "history.importRejectedByRule": "Απορρίφθηκε από κανόνα",
-  "history.downloadCompleted": "Κατέβηκε",
+  "history.downloadCompleted": "Ελήφθη",
   "history.fileUpgraded": "Αναβαθμίστηκε",
   "history.fileRecycled": "Στον κάδο ανακύκλωσης",
   "history.fileDeleted": "Διαγράφηκε",
@@ -10586,7 +10589,7 @@ const el: LocaleDictionary = {
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Το seeding ολοκληρώθηκε",
   "history.subtitleDownloaded": "Λήψη υποτίτλου",
-  "history.subtitleFailed": "Ο υπότιτλος απέτυχε",
+  "history.subtitleFailed": "Αποτυχία υποτίτλου",
   "history.subtitleDeleted": "Ο υπότιτλος διαγράφηκε",
   "history.subtitleBlocklisted": "Ο υπότιτλος μπήκε στη λίστα αποκλεισμού",
   "history.downloadIgnored": "Αγνοήθηκε",
@@ -10757,7 +10760,7 @@ const el: LocaleDictionary = {
   "settings.recycleBinPathHelp":
     "Αφήστε κενό για να χρησιμοποιηθεί ένας φάκελος .scryer-recycle μέσα σε κάθε ριζικό φάκελο βιβλιοθήκης. Ένας προσαρμοσμένος φάκελος πρέπει να είναι απόλυτη διαδρομή εκτός κάθε ριζικού φακέλου βιβλιοθήκης.",
   "settings.recycleBinPathFilesystemWarning":
-    "Κρατήστε τον φάκελο στο ίδιο σύστημα αρχείων με τα πολυμέσα σας. Σε διαφορετικό σύστημα αρχείων, η ανακύκλωση αντιγράφει κάθε αρχείο και μετά διαγράφει το πρωτότυπο, κάτι που είναι πιο αργό και σπάει τα hardlink που μοιράζεστε με το πρόγραμμα λήψης.",
+    "Κρατήστε τον φάκελο στο ίδιο σύστημα αρχείων με τα πολυμέσα σας. Σε διαφορετικό σύστημα αρχείων, η ανακύκλωση αντιγράφει κάθε αρχείο και μετά διαγράφει το πρωτότυπο, κάτι που είναι πιο αργό και σπάει τα hardlink που είναι κοινά με το πρόγραμμα λήψης.",
   "settings.recycleBinPathExistingItems":
     "Η αλλαγή του φακέλου μετακινεί τα στοιχεία που βρίσκονται ήδη στον κάδο στον νέο φάκελο. Ένα στοιχείο που δεν μπορεί να μετακινηθεί μένει στον προηγούμενο φάκελο και εμφανίζεται εδώ μετά την αποθήκευση.",
   "settings.recycleBinRetentionDays":
@@ -10830,9 +10833,9 @@ const el: LocaleDictionary = {
   "settings.recycleBinRestoreDescriptionOther":
     "Επαναφορά {{count}} επιλεγμένων αρχείων στις αρχικές τους διαδρομές.",
   "settings.recycleBinRestoreBadFileOne":
-    "1 στοιχείο είναι αρχείο σημασμένο ως προβληματικό για τον τίτλο του.",
+    "1 στοιχείο είναι αρχείο επισημασμένο ως προβληματικό για τον τίτλο του.",
   "settings.recycleBinRestoreBadFileOther":
-    "{{count}} στοιχεία είναι αρχεία σημασμένα ως προβληματικά για τους τίτλους τους.",
+    "{{count}} στοιχεία είναι αρχεία επισημασμένα ως προβληματικά για τους τίτλους τους.",
   "settings.recycleBinRestoreClearBadFiles":
     "Επαναφορά τους ούτως ή άλλως και αφαίρεση της σήμανσης. Απαιτείται δικαίωμα διαχείρισης αυτών των τίτλων.",
   "settings.recycleBinDeleteSelectedConfirmOne":
@@ -10885,11 +10888,11 @@ const el: LocaleDictionary = {
   "appUpgrade.eligibility.eligible":
     "Αυτή η εγκατάσταση μπορεί να αναβαθμιστεί μέσα από την εφαρμογή.",
   "appUpgrade.eligibility.managed_by_docker":
-    "Αυτή η εγκατάσταση διαχειρίζεται από το Docker.",
+    "Τη διαχείριση αυτής της εγκατάστασης κάνει το Docker.",
   "appUpgrade.eligibility.managed_by_homebrew":
-    "Αυτή η εγκατάσταση διαχειρίζεται από το Homebrew.",
+    "Τη διαχείριση αυτής της εγκατάστασης κάνει το Homebrew.",
   "appUpgrade.eligibility.managed_by_winget":
-    "Αυτή η εγκατάσταση διαχειρίζεται από το winget.",
+    "Τη διαχείριση αυτής της εγκατάστασης κάνει το winget.",
   "appUpgrade.eligibility.windows_supervised":
     "Αυτή η εγκατάσταση Windows εποπτεύεται εξωτερικά.",
   "appUpgrade.eligibility.disabled_by_operator":
@@ -10976,9 +10979,9 @@ const el: LocaleDictionary = {
     "Διαγραφή τίτλου και αρχείων",
   "settings.lifecycleRuleGraceDays": "Ημέρες χάριτος",
   "settings.lifecycleRuleGraceDaysHelp":
-    "Ημέρες από την πρώτη αντιστοίχιση κάθε αντικειμένου μέχρι η ενέργειά του να γίνει οφειλόμενη.",
+    "Ημέρες από την πρώτη αντιστοίχιση κάθε αντικειμένου μέχρι να έρθει η ώρα της ενέργειάς του.",
   "settings.lifecycleRuleScheduleHelp":
-    "Κάθε κανόνας εκτελείται με το δικό του χρονοδιάγραμμα. Μια εκτέλεση αξιολογεί τον κανόνα και μετά εφαρμόζεται στα υποψήφιά του των οποίων η περίοδος χάριτος έχει λήξει. Η αλλαγή του χρονοδιαγράμματος διατηρεί την κατάσταση του κανόνα. Οι ημερήσιες, εβδομαδιαίες και cron ώρες χρησιμοποιούν την τοπική ώρα του διακομιστή.",
+    "Κάθε κανόνας εκτελείται με το δικό του χρονοδιάγραμμα. Μια εκτέλεση αξιολογεί τον κανόνα και μετά εφαρμόζει την ενέργεια στα υποψήφιά του των οποίων η περίοδος χάριτος έχει λήξει. Η αλλαγή του χρονοδιαγράμματος διατηρεί την κατάσταση του κανόνα. Οι ημερήσιες, εβδομαδιαίες και cron ώρες χρησιμοποιούν την τοπική ώρα του διακομιστή.",
   "settings.lifecycleRuleScheduleManualHelp":
     "Αυτός ο κανόνας δεν εκτελείται ποτέ μόνος του. Ξεκινήστε τον από τις Εκτελέσεις και ιστορικό.",
   "settings.lifecycleRuleLibraries": "Βιβλιοθήκες εφαρμογής",
@@ -11109,14 +11112,14 @@ const el: LocaleDictionary = {
   "settings.lifecycleCandidateExclude": "Εξαίρεση αυτού του τίτλου",
   "settings.lifecycleCandidateStateObserving": "Υπό παρατήρηση",
   "settings.lifecycleCandidateStatePendingAction": "Εκκρεμεί ενέργεια",
-  "settings.lifecycleCandidateStateDue": "Οφειλόμενο",
+  "settings.lifecycleCandidateStateDue": "Προς εκτέλεση",
   "settings.lifecycleCandidateStateExecuting": "Εκτελείται",
   "settings.lifecycleCandidateStateSucceeded": "Πέτυχε",
   "settings.lifecycleCandidateStateFailed": "Απέτυχε",
   "settings.lifecycleCandidateStateCanceled": "Ακυρώθηκε",
   "settings.lifecycleCandidateStateExcluded": "Εξαιρέθηκε",
   "settings.lifecycleCandidateStateBlocked": "Αποκλείστηκε",
-  "settings.lifecycleCountdownDueNow": "Οφειλόμενο τώρα",
+  "settings.lifecycleCountdownDueNow": "Προς εκτέλεση τώρα",
   "settings.lifecycleCountdownInMinutes": "σε {{count}} min",
   "settings.lifecycleCountdownInHours": "σε {{count}} h",
   "settings.lifecycleCountdownInDays": "σε {{count}} ημ.",
@@ -11132,7 +11135,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleRunActionsNeedsRule":
     "Επιλέξτε έναν κανόνα παραπάνω για να ενεργήσει τώρα.",
   "settings.lifecycleRunActionsHeldHelp":
-    "Η άμεση ενέργεια αξιολογεί πρώτα τον κανόνα, όπως κάθε προγραμματισμένη εκτέλεση, οπότε εξετάζει ξανά τους τίτλους σε αναμονή. Ένας τίτλος που προσθέτει η αξιολόγηση και είναι ήδη οφειλόμενος, για παράδειγμα σε κανόνα χωρίς περίοδο χάριτος, δέχεται ενέργεια στην ίδια εκτέλεση, συμπεριλαμβανομένων των διαγραφών.",
+    "Η άμεση ενέργεια αξιολογεί πρώτα τον κανόνα, όπως κάθε προγραμματισμένη εκτέλεση, οπότε εξετάζει ξανά τους τίτλους σε αναμονή. Ένας τίτλος που προσθέτει η αξιολόγηση και για τον οποίο έχει ήδη έρθει η ώρα της ενέργειας, για παράδειγμα σε κανόνα χωρίς περίοδο χάριτος, δέχεται ενέργεια στην ίδια εκτέλεση, συμπεριλαμβανομένων των διαγραφών.",
   "error.reason.LIFECYCLE_ACTION_RUN_RULE_REQUIRED":
     "Επιλέξτε τον κανόνα που θα ενεργήσει. Οι κανόνες ενεργούν μόνο για τον εαυτό τους, οπότε η άμεση ενέργεια χρειάζεται έναν κανόνα.",
   "settings.lifecycleRunStarted": "Η εκτέλεση ξεκίνησε.",
@@ -11169,10 +11172,10 @@ const el: LocaleDictionary = {
   "settings.lifecycleExclusionRemove": "Αφαίρεση εξαίρεσης",
   "settings.lifecycleExclusionRemoved": "Η εξαίρεση αφαιρέθηκε: {{title}}.",
   "settings.lifecycleExclusionRemoving":
-    "Αφαίρεση της εξαίρεσης για το {{title}};",
+    "Αφαίρεση της εξαίρεσης για τον τίτλο {{title}};",
   "settings.lifecycleExcludeTitle": "Εξαίρεση από τους κανόνες κύκλου ζωής",
   "settings.lifecycleExcludeBody":
-    "Το {{title}} θα εξαιρείται από την επόμενη αξιολόγηση και μετά, και το υποψήφιό του περνά στα εξαιρεμένα.",
+    "Ο τίτλος {{title}} θα εξαιρείται από την επόμενη αξιολόγηση και μετά, και το υποψήφιό του περνά στα εξαιρεμένα.",
   "settings.lifecycleExcludeScope": "Εύρος",
   "settings.lifecycleExcludeScopeGlobal": "Κάθε κανόνας",
   "settings.lifecycleExcludeReason": "Αιτία",
@@ -11344,7 +11347,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsRequestLeaseExpiresAt":
     "Πότε λήγει η τελευταία ενεργή περίοδος κράτησης του αντικειμένου",
   "settings.refLifecycleFactsActiveRetentionClaims":
-    "Πόσες περίοδοι κράτησης αιτημάτων κρατούν ακόμα το αντικείμενο",
+    "Πόσες περίοδοι κράτησης αιτημάτων διατηρούν ακόμα το αντικείμενο",
   "settings.refLifecycleFactsListsAddedByList":
     "Αν το αντικείμενο προστέθηκε στη βιβλιοθήκη από λίστα και όχι από πρόσωπο",
   "settings.refLifecycleFactsListsOnEnabledList":
@@ -11374,7 +11377,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsListsOnLeave":
     "Τι κάνουν οι ενεργές λίστες που περιέχουν το αντικείμενο όταν το αφαιρούν",
   "settings.refLifecycleFactsListsLeftHandled":
-    "Αν κάθε αποχώρηση από λίστα έχει εφαρμόσει την ενέργεια αποχώρησής της",
+    "Αν για κάθε αποχώρηση από λίστα έχει εφαρμοστεί η ενέργεια αποχώρησης",
   "settings.refLifecycleFactsListsMembershipStates":
     "Καταστάσεις του αντικειμένου στις λίστες που το περιέχουν ακόμα",
   "settings.refLifecycleFactsRequestOrigin":
@@ -11450,9 +11453,9 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsRequestLeaseStateValue":
     "none όταν δεν γράφτηκε ποτέ περίοδος κράτησης αιτήματος για το αντικείμενο, dormant όταν μια περίοδος κράτησης περιμένει την πρώτη εισαγωγή, active όσο τρέχει μια περίοδος κράτησης, και expired μόλις λήξουν όλες. Μια περίοδος κράτησης που αποδεσμεύτηκε ή μετατράπηκε αποσύρεται αντί να εξαντληθεί, οπότε δεν κάνει την κατάσταση expired. Η λήξη μετριέται σε σχέση με τον χρόνο αξιολόγησης, οπότε μια περίοδος κράτησης διαβάζεται ως expired τη στιγμή που κλείνει το παράθυρό της.",
   "settings.refLifecycleFactsRequestLeaseExpiresAtValue":
-    "Χρονική σήμανση RFC3339 της πιο αργής λήξης μεταξύ των ενεργών περιόδων κράτησης· absent με αιτία no_live_lease όταν τίποτα δεν κρατά το αντικείμενο",
+    "Χρονική σήμανση RFC3339 της πιο όψιμης λήξης μεταξύ των ενεργών περιόδων κράτησης· absent με αιτία no_live_lease όταν τίποτα δεν διατηρεί το αντικείμενο",
   "settings.refLifecycleFactsActiveRetentionClaimsValue":
-    "Αριθμός περιόδων κράτησης που κρατούν ακόμα το αντικείμενο, μαζί με τις αδρανείς",
+    "Αριθμός περιόδων κράτησης που διατηρούν ακόμα το αντικείμενο, μαζί με τις αδρανείς",
   "settings.refLifecycleFactsListsAddedByListValue":
     "True όταν ο τίτλος δημιουργήθηκε από συγχρονισμό λίστας· unknown με αιτία list_store_unreadable όταν ο χώρος αποθήκευσης λιστών δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsListsOnEnabledListValue":
@@ -11517,7 +11520,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsDaysSinceAdded":
     "Ολόκληρες ημέρες από την προσθήκη του αντικειμένου",
   "settings.refLifecycleFactsMaxVideoHeight":
-    "Η ψηλότερη ροή βίντεο μεταξύ των αρχείων του αντικειμένου, σε pixel",
+    "Το μεγαλύτερο ύψος ροής βίντεο μεταξύ των αρχείων του αντικειμένου, σε pixel",
   "settings.refLifecycleFactsSeasonCount":
     "Αριθμός σεζόν της σειράς, χωρίς τα ειδικά",
   "settings.refLifecycleFactsAiredEpisodeCount":
@@ -11612,7 +11615,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
     "Τα περισσότερα προβληθέντα επεισόδια της σεζόν που έχει αναπαραγάγει ένας αιτών· null όταν κανείς δεν ζήτησε τον τίτλο ή ο αριθμός προβληθέντων είναι null",
   "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
-    "Το μεγαλύτερο επεισόδιο της σεζόν που έχει αναπαραγάγει ή αναπαράγει τώρα ένας αιτών, όποια κι αν είναι η ημερομηνία προβολής του· null όταν κανείς δεν το έχει κάνει",
+    "Το επεισόδιο της σεζόν με τον μεγαλύτερο αριθμό που έχει αναπαραγάγει ή αναπαράγει τώρα ένας αιτών, όποια κι αν είναι η ημερομηνία προβολής του· null όταν κανείς δεν το έχει κάνει",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Προβληθέντα επεισόδια της σεζόν που έχει αναπαραγάγει οποιοσδήποτε συνδεδεμένος χρήστης· null όταν ο αριθμός προβληθέντων είναι null",
   "settings.refLifecycleWatchProgressUserId":
@@ -11661,7 +11664,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Ολόκληρες ημέρες από την προσθήκη του αντικειμένου, μετρημένες με το ρολόι αξιολόγησης",
   "settings.refLifecycleFactsMaxVideoHeightValue":
-    "Ύψος σε pixel της ψηλότερης ροής βίντεο μεταξύ των αρχείων· absent όταν κανένα αρχείο δεν αναφέρει ύψος. Unknown με αιτία not_yet_collected μέχρι κάθε αρχείο του τίτλου να έχει ολοκληρωμένη σάρωση, μαζί με αρχείο του οποίου η σάρωση απέτυχε ή χρειάζεται έλεγχο",
+    "Ύψος σε pixel της ροής βίντεο με το μεγαλύτερο ύψος μεταξύ των αρχείων· absent όταν κανένα αρχείο δεν αναφέρει ύψος. Unknown με αιτία not_yet_collected μέχρι κάθε αρχείο του τίτλου να έχει ολοκληρωμένη σάρωση, μαζί με αρχείο του οποίου η σάρωση απέτυχε ή χρειάζεται έλεγχο",
   "settings.refLifecycleFactsSeasonCountValue":
     "Σεζόν σε ολόκληρη τη λίστα επεισοδίων της σειράς, χωρίς τα ειδικά, όποιο κι αν είναι το αντικείμενο· absent για ταινίες, unknown με αιτία episode_store_unreadable όταν ο χώρος αποθήκευσης επεισοδίων δεν μπόρεσε να διαβαστεί, και με αιτία episode_list_empty όταν η σειρά δεν έχει ακόμα αποθηκευμένο κανονικό επεισόδιο",
   "settings.refLifecycleFactsAiredEpisodeCountValue":
@@ -11746,7 +11749,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Πάροχοι των οποίων οι λίστες παρακολούθησης περιέχουν τώρα τον τίτλο· unknown με αιτία watchlist_not_synced ή watchlist_stale όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί πρόσφατα",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "Αναγνωριστικά των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο σε ενεργό διακομιστή Jellyfin ή Emby. Ένας τίτλος μετρά κάθε σήμανσή του ως αγαπημένου· μια σειρά ή σεζόν ως αγαπημένη μετρά για κάθε σεζόν και επεισόδιο της σειράς· ένα επεισόδιο ως αγαπημένο μετρά για αυτό το επεισόδιο, τη σεζόν του και τη σειρά. Το Scryer δεν μπορεί να διαβάσει τα αγαπημένα του Plex: unknown με αιτία favorites_unsupported όταν κάθε ενεργός διακομιστής είναι Plex, και με αιτία favorite_member_unobservable όσο ένας συνδεδεμένος χρήστης φαίνεται μόνο μέσω Plex. Unknown με αιτία favorites_member_not_read όσο τα αγαπημένα ενός συνδεδεμένου χρήστη δεν έχουν πρόσφατη πλήρη ανάγνωση, και με αιτία favorites_unreadable όταν τα αποθηκευμένα αγαπημένα δεν μπόρεσαν να διαβαστούν. Μετά από αναβάθμιση τα στοιχεία αγαπημένων μένουν άγνωστα μέχρι η πρώτη διέλευση να διαβάσει τα αγαπημένα.",
+    "Αναγνωριστικά των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο σε ενεργό διακομιστή Jellyfin ή Emby. Ένας τίτλος μετρά κάθε σήμανσή του ως αγαπημένου· μια σειρά ή σεζόν ως αγαπημένη μετρά για κάθε σεζόν και επεισόδιο της σειράς· ένα επεισόδιο ως αγαπημένο μετρά για αυτό το επεισόδιο, τη σεζόν του και τη σειρά. Το Scryer δεν μπορεί να διαβάσει τα αγαπημένα του Plex: unknown με αιτία favorites_unsupported όταν κάθε ενεργός διακομιστής είναι Plex, και με αιτία favorite_member_unobservable όσο ένας συνδεδεμένος χρήστης φαίνεται μόνο μέσω Plex. Unknown με αιτία favorites_member_not_read όσο τα αγαπημένα ενός συνδεδεμένου χρήστη δεν έχουν πρόσφατη πλήρη ανάγνωση, και με αιτία favorites_unreadable όταν τα αποθηκευμένα αγαπημένα δεν μπόρεσαν να διαβαστούν. Μετά από αναβάθμιση τα στοιχεία αγαπημένων μένουν άγνωστα μέχρι ο πρώτος κύκλος να διαβάσει τα αγαπημένα.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Ονόματα των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο, μετρημένα όπως στο favorited_by_user_ids· unknown με αιτία user_not_found όταν κάποιος από αυτούς δεν υπάρχει πια, και για τις ίδιες αιτίες με το favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
@@ -11756,11 +11759,11 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsSeasonProgressValue":
     "Μία καταχώριση ανά σεζόν στο εύρος, κατά αριθμό σεζόν. Ένα επεισόδιο που αναπαράχθηκε μετρά για το πόσο προχώρησε ένας θεατής, ό,τι κι αν λέει η ημερομηνία προβολής του· μια σεζόν με επεισόδιο του οποίου η προβολή δεν μπορεί να προσδιοριστεί έχει null αριθμούς προβληθέντων και ιδωμένων. Τα στοιχεία αιτούντων είναι του καλύτερου μεμονωμένου αιτούντος, και null όταν κανείς δεν ζήτησε τον τίτλο. Unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
   "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
-    "Η μεγαλύτερη σεζόν και επεισόδιο που έχει αναπαραγάγει ή αναπαράγει τώρα οποιοσδήποτε αιτών· η επανάληψη προηγούμενου επεισοδίου δεν το μειώνει ποτέ. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
+    "Η πιο προχωρημένη σεζόν και το πιο προχωρημένο επεισόδιο που έχει αναπαραγάγει ή αναπαράγει τώρα οποιοσδήποτε αιτών· η επανάληψη προηγούμενου επεισοδίου δεν τα μειώνει ποτέ. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
   "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
     "Ο αριθμός του πιο προχωρημένου επεισοδίου του requester_furthest_season_number, μέσα στη σεζόν του. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
   "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
-    "Τα προβληθέντα επεισόδια της πιο προχωρημένης σεζόν που έχει αναπαραγάγει ο αιτών της, ως ποσοστό των προβληθέντων επεισοδίων της σεζόν. Ένα επεισόδιο που παίζει τώρα μετακινεί την πιο προχωρημένη σεζόν, αλλά μετρά ως αναπαραγμένο μόνο αφού μια διέλευση καταγράψει την αναπαραγωγή. Unknown με αιτία episode_air_date_unresolved όταν αυτή η σεζόν έχει επεισόδιο του οποίου η προβολή δεν μπορεί να προσδιοριστεί. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
+    "Τα προβληθέντα επεισόδια της πιο προχωρημένης σεζόν που έχει αναπαραγάγει ο αιτών της, ως ποσοστό των προβληθέντων επεισοδίων της σεζόν. Ένα επεισόδιο που παίζει τώρα μετακινεί την πιο προχωρημένη σεζόν, αλλά μετρά ως αναπαραγμένο μόνο αφού ένας κύκλος καταγράψει την αναπαραγωγή. Unknown με αιτία episode_air_date_unresolved όταν αυτή η σεζόν έχει επεισόδιο του οποίου η προβολή δεν μπορεί να προσδιοριστεί. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
   "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
     "Η σεζόν της πιο πρόσφατης αναπαραγωγής ενός αιτούντος, μαζί με επεισόδιο που παίζει τώρα. Unknown με αιτία episode_play_time_missing όταν μία από τις αναπαραγωγές του δεν έχει χρόνο. Absent με αιτία title_not_requested όταν κανείς δεν ζήτησε τον τίτλο, και με αιτία never_watched όταν κανένας αιτών δεν έχει αναπαραγάγει ή δεν αναπαράγει επεισόδιο στο εύρος· unknown με αιτία requester_not_linked ή requester_not_yet_swept όταν ένας αιτών δεν μπορεί να παρατηρηθεί. Unknown όσο τα σήματα προβολής είναι ελλιπή ή παλιά, ή όσο ένα στοιχείο που αναπαράχθηκε δεν έχει συνδεδεμένο χρήστη· absent με αιτία not_a_series για ταινία.",
   "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
@@ -11795,12 +11798,12 @@ const el: LocaleDictionary = {
   "settings.ruleBuilderModeLabel": "Επεξεργαστής",
   "settings.ruleBuilderModeSimple": "Απλός",
   "settings.ruleBuilderUnavailable":
-    "Ο πηγαίος κώδικας αυτού του κανόνα επεξεργάστηκε χειροκίνητα ή δεν προήλθε από τον απλό δημιουργό, οπότε μπορεί να επεξεργαστεί μόνο ως Rego.",
+    "Ο πηγαίος κώδικας αυτού του κανόνα έχει υποστεί χειροκίνητη επεξεργασία ή δεν προήλθε από τον απλό δημιουργό, οπότε η επεξεργασία του είναι δυνατή μόνο ως Rego.",
   "settings.ruleBuilderEditAsRego": "Επεξεργασία ως Rego",
   "settings.ruleBuilderEditAsRegoTitle":
     "Επεξεργασία αυτού του κανόνα ως Rego;",
   "settings.ruleBuilderEditAsRegoIntro":
-    "Μόλις επεξεργαστείτε τον κώδικα, πρέπει να παραμείνει κανόνας Για προχωρημένους και δεν μπορεί πλέον να ανοίξει στον Απλό, ακόμα και αφού τον αποθηκεύσετε.",
+    "Μόλις επεξεργαστείτε τον κώδικα, πρέπει να παραμείνει κανόνας «Για προχωρημένους» και δεν μπορεί πλέον να ανοίξει στη λειτουργία «Απλός», ακόμα και αφού τον αποθηκεύσετε.",
   "settings.ruleBuilderIncomplete":
     "Ορισμένες επιλογές δεν έχουν ολοκληρωθεί. Διορθώστε τα στοιχεία που επισημαίνονται στον δημιουργό και μετά αποθηκεύστε.",
   "settings.ruleBuilderConditions": "Συνθήκες",
@@ -11971,7 +11974,7 @@ const el: LocaleDictionary = {
     "Τα add_tags και remove_tags γράφουν ετικέτες χρήστη στον τίτλο που ταίριαξε. Κάθε ετικέτα πρέπει να υπάρχει στο μητρώο ετικετών που διατηρεί ένας διαχειριστής στις Ρυθμίσεις, και οι ετικέτες αποθηκεύονται με πεζά — ένας κανόνας που αναφέρει ετικέτα που διαγράφηκε αργότερα τίθεται σε αναμονή με tag_not_defined αντί να τη γράψει.",
   "settings.refLifecycleTagOscillationNote":
     "Δύο κανόνες που γράφουν την αντίθετη αλλαγή για την ίδια ετικέτα στον ίδιο τίτλο θέτουν και τα δύο υποψήφια σε αναμονή με tag_patch_conflict αντί να αφήσουν να επικρατήσει όποιος εκτελέστηκε τελευταίος. Ένας κανόνας που προσθέτει μια ετικέτα και ένας άλλος που την αφαιρεί σε μεταγενέστερη εκτέλεση δεν εντοπίζονται έτσι: είναι λάθος σύνταξης που αλλάζει την ετικέτα μπρος-πίσω για πάντα, οπότε περιορίστε τους δύο ώστε να μην μπορούν να ταιριάξουν και οι δύο.",
-  "settings.lifecycleTemplateGallery": "Πρότυπα για αρχή",
+  "settings.lifecycleTemplateGallery": "Αρχικά πρότυπα",
   "settings.lifecycleTemplateApply": "Χρήση προτύπου",
   "settings.lifecycleTemplateFacetMovie": "Ταινίες",
   "settings.lifecycleTemplateFacetShow": "Σειρές",
@@ -11985,7 +11988,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleTemplateLibraryAgingDescription":
     'Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ό,τι έχει αρχείο λήγει, εκτός αν φέρει την ετικέτα "keep". Πρώτα τρέχει περίοδος χάριτος 180 ημερών, και οι πύλες της εγκατάστασης μαζί με την ενεργοποίηση αυτού του κανόνα πρέπει ακόμα να συμφωνούν πριν αφαιρεθεί οτιδήποτε.',
   "settings.lifecycleTemplateAddedLongAgoTitle":
-    "Προστέθηκαν πριν από πάνω από 180 ημέρες",
+    "Προστέθηκαν πριν από περισσότερες από 180 ημέρες",
   "settings.lifecycleTemplateAddedLongAgoDescription":
     "Ταιριάζει με τίτλους που προστέθηκαν πριν από περισσότερες από 180 ημέρες. Το εύρος βγαίνει από την παρακολούθηση και τα αρχεία μένουν. Ένας τίτλος χωρίς καταγεγραμμένη ημερομηνία προσθήκης δεν ταιριάζει.",
   "settings.lifecycleTemplateOversizedTitle": "Υπερμεγέθεις κυκλοφορίες",
@@ -12117,7 +12120,7 @@ const el: LocaleDictionary = {
   "settings.requestDecisionOtherRules":
     "Άλλοι κανόνες που αξιολογήθηκαν: {{count}}",
   "settings.requestDecisionHeld": "σε αναμονή",
-  "settings.requestTemplateGallery": "Κανόνες για αρχή",
+  "settings.requestTemplateGallery": "Αρχικοί κανόνες",
   "settings.requestTemplateGalleryTagNote":
     "Ένα πρότυπο που εκπέμπει ετικέτα χρειάζεται αυτή την ετικέτα ορισμένη στις Ρυθμίσεις › Ετικέτες· όσες δεν έχουν οριστεί παραλείπονται όταν αποφασίζεται ένα αίτημα.",
   "settings.requestTemplateApply": "Φόρτωση στον επεξεργαστή",
@@ -12189,7 +12192,7 @@ const el: LocaleDictionary = {
   "search.keepForCustom": "Αριθμός ημερών…",
   "search.keepForCustomLabel": "Ημέρες διατήρησης",
   "search.keepForHelp":
-    "Πόσο καιρό κρατά το Scryer αυτά τα πολυμέσα για εσάς. Όταν λήξει ο χρόνος, ένας κανόνας κύκλου ζωής μπορεί να τα αφαιρέσει· η διατήρηση για πάντα δεν λήγει ποτέ.",
+    "Πόσο καιρό διατηρεί το Scryer αυτά τα πολυμέσα για εσάς. Όταν λήξει ο χρόνος, ένας κανόνας κύκλου ζωής μπορεί να τα αφαιρέσει· η διατήρηση για πάντα δεν λήγει ποτέ.",
   "requests.preflightAutoApprove": "Θα εγκριθεί αυτόματα",
   "requests.preflightManualReview": "Χρειάζεται έγκριση",
   "requests.preflightDeny": "Θα απορριπτόταν: {{reasons}}",
@@ -12238,7 +12241,7 @@ const el: LocaleDictionary = {
   "settings.requestPreviewReportReject":
     "Η υποβολή αυτού του δείγματος αναφοράς θα την απέρριπτε.",
   "settings.requestPreviewReportMarkBad":
-    "Η υποβολή αυτού του δείγματος αναφοράς θα σήμαινε το αρχείο ως προβληματικό. Μια διαγραφή και αναζήτηση που ζητήθηκε θα περίμενε ακόμα έναν διαχειριστή.",
+    "Η υποβολή αυτού του δείγματος αναφοράς θα επισήμαινε το αρχείο ως προβληματικό. Μια διαγραφή και αναζήτηση που ζητήθηκε θα περίμενε ακόμα έναν διαχειριστή.",
   "requests.preflightReason": "Αιτία: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Το Scryer δεν μπόρεσε να διαβάσει όλα τα στοιχεία αυτού του τίτλου, οπότε θα αποφασίσει ένα πρόσωπο.",
@@ -12248,8 +12251,8 @@ const el: LocaleDictionary = {
   "requests.leaseDormant": "{{count}} ημέρες από την πρώτη εισαγωγή",
   "requests.leaseDormant.one": "{{count}} ημέρα από την πρώτη εισαγωγή",
   "requests.leaseActive": "Διατηρείται έως {{date}}",
-  "requests.leaseExpired": "Η διατήρηση έληξε",
-  "requests.leaseReleased": "Η διατήρηση αποδεσμεύτηκε",
+  "requests.leaseExpired": "Η περίοδος κράτησης έληξε",
+  "requests.leaseReleased": "Η κράτηση αποδεσμεύτηκε",
   "requests.decisionTitle": "Πώς αποφασίστηκε",
   "requests.decisionPolicySaid":
     "Απόφαση κανόνων: {{outcome}}· το αίτημα το αποφάσισε κάτι άλλο.",
@@ -12289,7 +12292,7 @@ const el: LocaleDictionary = {
   "requests.approvedTagsNone": "Δεν θα εφαρμοστούν ετικέτες.",
   "requests.claimsShow": "Διατήρηση",
   "requests.claimsHide": "Απόκρυψη διατήρησης",
-  "requests.claimsEmpty": "Τίποτα δεν κρατά αυτόν τον τίτλο.",
+  "requests.claimsEmpty": "Τίποτα δεν διατηρεί αυτόν τον τίτλο.",
   "requests.claimExpiresAt": "Διατηρείται έως {{date}}",
   "requests.claimDurationDays": "{{count}} ημέρες, από την πρώτη εισαγωγή",
   "requests.claimDurationDays.one": "{{count}} ημέρα, από την πρώτη εισαγωγή",
@@ -12310,7 +12313,7 @@ const el: LocaleDictionary = {
   "requests.claimReleaseReasonHelp":
     "Απαιτείται αιτία· καταγράφεται στη διατήρηση.",
   "status.requestApprovedClaimFailed":
-    "Εγκρίθηκε: {{name}}, αλλά τίποτα δεν το κρατά: {{error}}",
+    "Ο τίτλος {{name}} εγκρίθηκε, αλλά τίποτα δεν τον διατηρεί: {{error}}",
   "status.claimExtended": "Η διατήρηση παρατάθηκε.",
   "status.claimMadePermanent": "Ο τίτλος διατηρείται πλέον μόνιμα.",
   "status.claimReleased": "Η διατήρηση αποδεσμεύτηκε.",
@@ -12398,9 +12401,12 @@ const el: LocaleDictionary = {
     "True όταν η λίστα είναι η λίστα «για αργότερα» του ίδιου του κατόχου σε συνδεδεμένο λογαριασμό",
   "settings.refReqRequestListSourceType":
     "Το είδος της λίστας στον πάροχο, με πεζά (για παράδειγμα watchlist, plantowatch ή list)",
-  "settings.refReqExternalIdsTmdb": "Αναγνωριστικό TMDB, όταν ο πάροχος είχε",
-  "settings.refReqExternalIdsImdb": "Αναγνωριστικό IMDb, όταν ο πάροχος είχε",
-  "settings.refReqExternalIdsTvdb": "Αναγνωριστικό TVDB, όταν ο πάροχος είχε",
+  "settings.refReqExternalIdsTmdb":
+    "Αναγνωριστικό TMDB, όταν το είχε ο πάροχος",
+  "settings.refReqExternalIdsImdb":
+    "Αναγνωριστικό IMDb, όταν το είχε ο πάροχος",
+  "settings.refReqExternalIdsTvdb":
+    "Αναγνωριστικό TVDB, όταν το είχε ο πάροχος",
   "settings.refReqSectionFacts":
     "— Τι γνωρίζει το Scryer για τα πολυμέσα και για το ιστορικό αυτού του αιτούντος. Ένα στοιχείο που το Scryer δεν μπόρεσε να παρατηρήσει λείπει, και η ανάγνωση στοιχείου που λείπει θέτει το αίτημα σε αναμονή για ένα πρόσωπο",
   "settings.refReqFactsAgeRating":
@@ -12566,9 +12572,9 @@ const el: LocaleDictionary = {
   "settings.refReqFactsAwardsValue":
     "Μία καταχώριση ανά βραβείο που κέρδισε· γνωστή κενή λίστα όταν δεν κέρδισε κανένα. Δείτε παρακάτω το input.observations.awards.value[]",
   "settings.refReqSectionAwards":
-    "— Μία καταχώριση ανά βραβείο που κέρδισε στο input.facts.awards",
+    "— Μία καταχώριση στο input.facts.awards ανά βραβείο που κέρδισε ο τίτλος",
   "settings.refReqSectionObsAwards":
-    "— Μία καταχώριση ανά βραβείο που κέρδισε στο input.observations.awards.value",
+    "— Μία καταχώριση στο input.observations.awards.value ανά βραβείο που κέρδισε ο τίτλος",
   "settings.refReqAwardName": "Όνομα του βραβείου",
   "settings.refReqAwardId":
     "Αναγνωριστικό Wikidata του βραβείου (για παράδειγμα Q102427)",
@@ -12624,7 +12630,7 @@ const el: LocaleDictionary = {
   "settings.refReqFactsPhysicalReleaseDateValue":
     "YYYY-MM-DD· absent με αιτία no_physical_release_date όταν δεν υπάρχει· κατά τα άλλα όπως το theatrical_release_date",
   "settings.refReqFactsHomeReleaseAvailableValue":
-    "True όταν μια ψηφιακή ή φυσική ημερομηνία είναι έως και την ημέρα αξιολόγησης",
+    "True όταν μια ψηφιακή ή φυσική ημερομηνία δεν είναι μεταγενέστερη της ημέρας αξιολόγησης",
   "settings.refReqFactsDaysUntilReleaseValue":
     "Ολόκληρες ημέρες έως την πιο πρώιμη γνωστή ημερομηνία· absent με αιτία already_released μόλις κυκλοφορήσει, ή no_release_date όταν δεν είναι γνωστή καμία ημερομηνία",
   "settings.refReqFactsOtherRequesterCountValue":
@@ -12673,7 +12679,7 @@ const el: LocaleDictionary = {
     "Αρκετοί τίτλοι στη βιβλιοθήκη προορισμού μοιράζονται την ταυτότητα αυτού του τίτλου και το Scryer δεν θα μαντέψει ανάμεσά τους. Επιλύστε πρώτα την ταυτότητα στη βιβλιοθήκη προορισμού και μετά μετακινήστε ξανά αυτόν τον τίτλο.",
   "move.ambiguousCandidateShared": "Κοινά: {{identities}}",
   "move.mergeStatement":
-    "Συγχωνεύεται στο «{{title}}». Οι δύο γίνονται ένας τίτλος: η ταυτότητα αυτού του τίτλου απορροφάται και υπερισχύουν οι ρυθμίσεις του «{{title}}».",
+    "Συγχωνεύεται στον τίτλο «{{title}}». Οι δύο γίνονται ένας τίτλος: η ταυτότητα αυτού του τίτλου απορροφάται και υπερισχύουν οι ρυθμίσεις του τίτλου «{{title}}».",
   "move.mergeSummaryHeading": "Τι κάνει αυτή η συγχώνευση",
   "move.mergeNoDetails": "Αυτή η συγχώνευση δεν μεταφέρει τίποτε άλλο.",
   "move.mergeBlockedHeading":
@@ -12686,9 +12692,9 @@ const el: LocaleDictionary = {
     "Αρχεία που γίνονται επιπλέον αντίγραφα: {{demotions}}",
   "move.mergeRoleChangesHeadingPlain": "Ρόλοι αρχείων",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED":
-    "Το «{{title}}» έχει ήδη κύριο αρχείο για αυτά τα επεισόδια. Τα εισερχόμενα αρχεία διατηρούνται ως επιπλέον αντίγραφα και τίποτα από όσα υπάρχουν ήδη δεν αντικαθίσταται.",
+    "Ο τίτλος «{{title}}» έχει ήδη κύριο αρχείο για αυτά τα επεισόδια. Τα εισερχόμενα αρχεία διατηρούνται ως επιπλέον αντίγραφα και τίποτα από όσα υπάρχουν ήδη δεν αντικαθίσταται.",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED_TITLE":
-    "Το «{{title}}» έχει ήδη κύριο αρχείο. Το εισερχόμενο αρχείο διατηρείται ως επιπλέον αντίγραφο και τίποτα από όσα υπάρχουν ήδη δεν αντικαθίσταται.",
+    "Ο τίτλος «{{title}}» έχει ήδη κύριο αρχείο. Το εισερχόμενο αρχείο διατηρείται ως επιπλέον αντίγραφο και τίποτα από όσα υπάρχουν ήδη δεν αντικαθίσταται.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED":
     "Ένα άλλο αρχείο σε αυτή τη μετακίνηση είναι ήδη το κύριο για αυτά τα επεισόδια, οπότε αυτά διατηρούνται ως επιπλέον αντίγραφα.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED_TITLE":
@@ -12751,7 +12757,7 @@ const el: LocaleDictionary = {
   "move.transferShowMore": "Εμφάνιση περισσότερων",
   "move.groupShowing": "Εμφανίζονται {{shown}} από {{total}}",
   "move.groupShowMore": "Εμφάνιση {{count}} ακόμα",
-  "move.transferFilesForTitle": "Εμφάνιση αρχείων για το {{title}}",
+  "move.transferFilesForTitle": "Εμφάνιση αρχείων για τον τίτλο {{title}}",
   "move.transferFilePath": "Αρχείο",
   "move.transferCopyProgress": "Τοποθέτηση",
   "move.transferPlacementAwaitingComparison": "Αναμονή σύγκρισης",
@@ -12769,7 +12775,7 @@ const el: LocaleDictionary = {
   "move.transferFileState.FAILED": "Σφάλμα",
   "move.transferFileState.BLOCKED": "Αποκλείστηκε",
   "move.transferFileState.CANCELED": "Ακυρώθηκε",
-  "move.transferFileState.NOT_PROCESSED": "Δεν επεξεργάστηκε",
+  "move.transferFileState.NOT_PROCESSED": "Χωρίς επεξεργασία",
   "move.transferShowLess": "Εμφάνιση λιγότερων",
   "move.transferOverallProgress": "Συνολική πρόοδος",
   "move.transferEstimating": "Εκτίμηση…",
@@ -12790,7 +12796,7 @@ const el: LocaleDictionary = {
   "move.transferDetailPending": "Δεν υπάρχουν άλλες λεπτομέρειες.",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst":
-    "{{from}}: αφαίρεση διπλοτύπου έναντι του {{to}}",
+    "{{from}}: αφαίρεση διπλοτύπου έναντι του αρχείου {{to}}",
   "move.cancelAction": "Ακύρωση λειτουργίας",
   "move.cancelRequested":
     "Ζητήθηκε ακύρωση· η εργασία σε εξέλιξη ολοκληρώνεται με ασφάλεια.",
@@ -12863,7 +12869,7 @@ const el: LocaleDictionary = {
   "move.operationState.PREPARING": "Προετοιμασία",
   "move.operationState.MOVING": "Μετακίνηση",
   "move.operationState.VERIFYING": "Επαλήθευση",
-  "move.transferDismiss": "Απόρριψη",
+  "move.transferDismiss": "Κλείσιμο",
   "move.operationState.RECONCILING": "Ολοκλήρωση",
   "move.operationState.CLEANING_UP": "Ολοκλήρωση",
   "move.operationState.COMPLETED": "Ολοκληρώθηκε",
@@ -12899,7 +12905,7 @@ const el: LocaleDictionary = {
   "move.toastFailedSubtitle": "Η μετακίνηση απέτυχε",
   "move.toastCanceledSubtitle": "Η μετακίνηση ακυρώθηκε",
   "move.startedHeading":
-    "Η μετακίνηση ξεκίνησε. Παρακολουθήστε την στη Δραστηριότητα.",
+    "Η μετακίνηση ξεκίνησε. Παρακολουθήστε τη στη Δραστηριότητα.",
   "move.viewInActivity": "Προβολή στη Δραστηριότητα",
   "rootChange.rowAction": "Αλλαγή ριζικού φακέλου",
   "rootChange.unavailableWhileUnsaved":
@@ -12928,7 +12934,7 @@ const el: LocaleDictionary = {
   "rootChange.startFailed":
     "Η έναρξη αυτής της αλλαγής ριζικού φακέλου απέτυχε.",
   "rootChange.startedHeading":
-    "Η αλλαγή ριζικού φακέλου ξεκίνησε. Παρακολουθήστε την στη Δραστηριότητα.",
+    "Η αλλαγή ριζικού φακέλου ξεκίνησε. Παρακολουθήστε τη στη Δραστηριότητα.",
   "rootChange.viewInActivity": "Προβολή στη Δραστηριότητα",
   "rootChange.identityKeepsRoot":
     "Αυτός ο ριζικός φάκελος διατηρεί την ταυτότητά του και όλες τις αναθέσεις τίτλων του ({titles}).",
@@ -12963,17 +12969,17 @@ const el: LocaleDictionary = {
   "rootChange.group.dedupEligibleFiles": "Ίσως πανομοιότυπα",
   "rootChange.group.companionCollisions":
     "Το όνομα συνοδευτικού αρχείου χρησιμοποιείται",
-  "rootChange.group.untrackedSourceEntries": "Μη παρακολουθούμενα στην πηγή",
+  "rootChange.group.untrackedSourceEntries": "Μη καταγεγραμμένα στην πηγή",
   "rootChange.renamedFoldersHeading": "Φάκελοι που αλλάζουν όνομα",
   "rootChange.renamedFoldersSampled":
     "Εδώ εμφανίζονται μόνο οι πρώτοι φάκελοι.",
   "rootChange.contentHeading": "Τι υπάρχει σε αυτόν τον ριζικό φάκελο",
-  "rootChange.contentManaged": "Παρακολουθούμενα πολυμέσα",
+  "rootChange.contentManaged": "Καταγεγραμμένα πολυμέσα",
   "rootChange.contentCompanions": "Συνοδευτικά αρχεία",
   "rootChange.contentUnknown": "Ανεξήγητα",
   "rootChange.contentSampled": "Εδώ εμφανίζονται μόνο οι πρώτες καταχωρίσεις.",
   "rootChange.unknownContentHelp":
-    "{bytes} περιεχομένου που δεν παρακολουθεί τίποτα. Δεν μετακινείται ποτέ, δεν διαγράφεται ποτέ και κρατά την παλιά θέση σε ισχύ.",
+    "{bytes} περιεχομένου που δεν αντιστοιχεί σε τίποτα στον κατάλογο. Δεν μετακινείται ποτέ, δεν διαγράφεται ποτέ, και εξαιτίας του η παλιά θέση παραμένει.",
   "rootChange.retirementHeading": "Η παλιά θέση στη συνέχεια",
   "rootChange.retirementEmptyDirectoriesOnly":
     "Αφαιρούνται μόνο κενοί κατάλογοι: {count}.",
@@ -12993,7 +12999,7 @@ const el: LocaleDictionary = {
   "rootChange.reason.root_identity_retained":
     "Ο ριζικός φάκελος διατηρεί την ταυτότητά του· αλλάζει μόνο η διαδρομή του.",
   "rootChange.reason.catalog_only_root_change":
-    "Δεν υπάρχουν παρακολουθούμενα αρχεία, οπότε πρόκειται για ανακατανομή στον κατάλογο.",
+    "Δεν υπάρχουν καταγεγραμμένα αρχεία, οπότε πρόκειται για ανακατανομή στον κατάλογο.",
   "rootChange.reason.title_blocked_for_root_change":
     "Αυτός ο τίτλος δεν μπορεί ακόμα να μπει στην αλλαγή ριζικού φακέλου.",
   "rootChange.reason.unknown_root_content":
@@ -13001,7 +13007,7 @@ const el: LocaleDictionary = {
   "rootChange.reason.source_retirement_blocked":
     "Η παλιά θέση δεν μπορεί ακόμα να αποσυρθεί.",
   "rootChange.reason.file_outside_title_folder":
-    "Ένα παρακολουθούμενο αρχείο που βρίσκεται έξω από τον φάκελο του τίτλου του.",
+    "Ένα καταγεγραμμένο αρχείο που βρίσκεται έξω από τον φάκελο του τίτλου του.",
   "rootChange.reason.hardlinked_source":
     "Το αρχείο πηγής έχει άλλους hard link, που δεν ακολουθούν τη μετακίνηση.",
   "rootChange.reason.roots_consolidated":
@@ -13015,7 +13021,7 @@ const el: LocaleDictionary = {
   "rootChange.reason.folder_name_uniqued":
     "Το όνομα φακέλου χρησιμοποιείται ήδη στον προορισμό, οπότε αυτός μετονομάζεται.",
   "rootChange.reason.catalog_only_consolidation":
-    "Δεν υπάρχουν παρακολουθούμενα αρχεία, οπότε πρόκειται για ανακατανομή στον κατάλογο.",
+    "Δεν υπάρχουν καταγεγραμμένα αρχεία, οπότε πρόκειται για ανακατανομή στον κατάλογο.",
   "rootChange.reason.destination_folder_exists":
     "Ο φάκελος προορισμού υπάρχει ήδη.",
   "rootChange.retirementBlocker.blocked_titles":
@@ -13038,7 +13044,7 @@ const el: LocaleDictionary = {
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Αυτή η διαδρομή επικαλύπτεται με τον προσαρμοσμένο κάδο ανακύκλωσης: δεν πρέπει ούτε να τον περιέχει ούτε να βρίσκεται μέσα σε αυτόν.",
   "rootChange.refusal.root_change_mode_not_supported":
-    'Μια αλλαγή ριζικού φακέλου μετακινεί πάντα τα αρχεία· το "τα αρχεία είναι ήδη εκεί" δεν προσφέρεται εδώ.',
+    "Μια αλλαγή ριζικού φακέλου μετακινεί πάντα τα αρχεία· το «τα αρχεία είναι ήδη εκεί» δεν προσφέρεται εδώ.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
     "Δώστε απόλυτη διαδρομή.",
   "rootChange.refusal.root_consolidation_same_root":
@@ -13052,7 +13058,7 @@ const el: LocaleDictionary = {
   "rootChange.refusal.root_consolidation_destination_root_unavailable":
     "Ο ριζικός φάκελος προορισμού δεν είναι αναγνώσιμος αυτή τη στιγμή, οπότε δεν μπορεί να γίνει σχεδιασμός με βάση ό,τι ήδη περιέχει.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
-    'Μια ενοποίηση μετακινεί πάντα τα αρχεία· το "τα αρχεία είναι ήδη εκεί" δεν προσφέρεται εδώ.',
+    "Μια ενοποίηση μετακινεί πάντα τα αρχεία· το «τα αρχεία είναι ήδη εκεί» δεν προσφέρεται εδώ.",
   "indexerSearch.queryPlaceholder": "Αναζήτηση κυκλοφορίας σε κάθε indexer…",
   "indexerSearch.scope.indexers": "Indexer",
   "indexerSearch.scope.indexersAll": "Όλοι ({{count}})",
@@ -13098,7 +13104,7 @@ const el: LocaleDictionary = {
     "{{count}} από {{total}} ακόμα σε αναζήτηση",
   "indexerSearch.health.failed": "απέτυχε",
   "indexerSearch.health.coolingDown": "σε αναμονή",
-  "indexerSearch.health.partial": "{{count}} · μερικά",
+  "indexerSearch.health.partial": "{{count}} · εν μέρει",
   "indexerSearch.health.skipped": "παραλείφθηκε",
   "indexerSearch.health.retryFailed": "Επανάληψη αποτυχημένων",
   "indexerSearch.skipReason.indexerDisabled":
@@ -13110,11 +13116,12 @@ const el: LocaleDictionary = {
     "Σε αναμονή μετά από πρόσφατες αποτυχίες",
   "indexerSearch.skipReason.backedOffUntil": "Σε αναμονή έως {{time}}",
   "indexerSearch.skipReason.noTextSearch": "Δεν υποστηρίζει αναζήτηση κειμένου",
-  "indexerSearch.skipReason.queryBudget": "Πέρα από το όριο ερωτημάτων του",
+  "indexerSearch.skipReason.queryBudget":
+    "Έχει ξεπεράσει το όριο ερωτημάτων του",
   "indexerSearch.skipReason.queryBudgetUntil":
-    "Πέρα από το όριο ερωτημάτων του έως {{time}}",
+    "Έχει ξεπεράσει το όριο ερωτημάτων του έως {{time}}",
   "indexerSearch.skipReason.queryBudgetRetryAfter":
-    "Πέρα από το όριο ερωτημάτων του, μπορεί να ερωτηθεί ξανά σε {{seconds}} s",
+    "Έχει ξεπεράσει το όριο ερωτημάτων του, μπορεί να ερωτηθεί ξανά σε {{seconds}} s",
   "indexerSearch.queryBudget.partlySearched":
     "Αναζητήθηκε εν μέρει: το όριο ερωτημάτων του σταμάτησε τα υπόλοιπα αιτήματα. Τα αποτελέσματα από τα αιτήματα που έστειλε διατηρούνται.",
   "indexerSearch.caps.fresh": "Δυνατότητες από αποθηκευμένο στιγμιότυπο",
@@ -13140,7 +13147,7 @@ const el: LocaleDictionary = {
   "indexerSearch.facet.audioCodec": "Codec ήχου",
   "indexerSearch.facet.audioChannels": "Κανάλια ήχου",
   "indexerSearch.facet.audio": "Ήχος και HDR",
-  "indexerSearch.facet.flags": "Σημαίες",
+  "indexerSearch.facet.flags": "Ενδείξεις",
   "indexerSearch.facet.indexer": "Indexer",
   "indexerSearch.facet.size": "Μέγεθος",
   "indexerSearch.facet.usenet": "Usenet",
@@ -13187,7 +13194,7 @@ const el: LocaleDictionary = {
   "indexerSearch.age.years": "{{count}} έτ.",
   "indexerSearch.footer.selected": "Επιλεγμένα: {{count}}",
   "indexerSearch.footer.grabSelected": "Λήψη επιλεγμένων",
-  "indexerSearch.footer.downloadSelected": "Λήψη ({{count}})",
+  "indexerSearch.footer.downloadSelected": "Λήψη αρχείων ({{count}})",
   "indexerSearch.empty.prompt":
     "Πληκτρολογήστε ένα ερώτημα και κάντε αναζήτηση στους indexer σας.",
   "indexerSearch.empty.searching": "Αναζήτηση στους indexer…",
@@ -13232,7 +13239,7 @@ const el: LocaleDictionary = {
   "grabDialog.error.expired":
     "Αυτή η κυκλοφορία δεν ανήκει πλέον σε ενεργή αναζήτηση. Εκτελέστε ξανά την αναζήτηση.",
   "grabDialog.error.additionalScope":
-    "Το {{name}} καλύπτει περισσότερα από ένα επεισόδια, οπότε δεν μπορεί να μπει στην ουρά ως επιπλέον αρχείο. Μόνο μια ταινία ή ένα μεμονωμένο επεισόδιο μπορεί.",
+    "Η κυκλοφορία {{name}} καλύπτει περισσότερα από ένα επεισόδια, οπότε δεν μπορεί να μπει στην ουρά ως επιπλέον αρχείο. Μόνο μια ταινία ή ένα μεμονωμένο επεισόδιο μπορεί.",
   "settings.titleTags": "Ετικέτες",
   "settings.titleTagsExisting": "Ορισμένες ετικέτες",
   "settings.titleTagsHelp":
@@ -13257,7 +13264,7 @@ const el: LocaleDictionary = {
     "Η ετικέτα {{label}} διαγράφηκε (τίτλοι: {{count}}).",
   "settings.titleTagDeleteConfirmTitle": "Διαγραφή ετικέτας",
   "settings.titleTagDeleteConfirm":
-    "Τίτλοι με την ετικέτα {{label}}: {{count}}. Η διαγραφή της την αφαιρεί από όλους αυτούς και από κάθε προφίλ καθυστέρησης που φιλτράρει με αυτή. Οι κανόνες που την αναφέρουν παύουν να ταιριάζουν.",
+    "Τίτλοι με την ετικέτα {{label}}: {{count}}. Η διαγραφή της την αφαιρεί από όλους αυτούς και από κάθε προφίλ καθυστέρησης που φιλτράρει με βάση αυτήν. Οι κανόνες που την αναφέρουν παύουν να ταιριάζουν.",
   "settings.titleTagLabelRequired": "Εισαγάγετε όνομα για την ετικέτα.",
   "settings.titleTagLabelReserved":
     "Οι ετικέτες δεν μπορούν να ξεκινούν με scryer:, που είναι δεσμευμένο για ρυθμίσεις που γράφει το ίδιο το Scryer.",
@@ -13293,7 +13300,7 @@ const el: LocaleDictionary = {
   "title.catalogFilters.selectThemes": "Επιλέξτε θέματα...",
   "title.catalogFilters.userTags": "Ετικέτες",
   "title.catalogFilters.selectUserTags": "Επιλέξτε ετικέτες...",
-  "title.catalogFilters.incompleteFiles": "Λείπουν ή μερικά",
+  "title.catalogFilters.incompleteFiles": "Λείπουν ή είναι μερικά",
   "title.catalogFilters.onDiskFiles": "Πλήρη ή χρειάζονται προσοχή",
   "title.catalogFilters.presenceMissing": "Λείπει",
   "title.catalogFilters.presenceMissingHint": "Τίποτα στον δίσκο.",
@@ -13311,8 +13318,8 @@ const el: LocaleDictionary = {
   "settings.lifecycleActionRemoveTags": "Αφαίρεση ετικετών",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "Με ετικέτα για αφαίρεση",
   "settings.lifecycleTemplateTaggedForRemovalDescription":
-    'Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ταιριάζει με οτιδήποτε φέρει την ετικέτα "remove", μετά από περίοδο χάριτος μίας εβδομάδας, οπότε η χειροκίνητη προσθήκη της ετικέτας είναι ολόκληρη η ενεργοποίηση και η αφαίρεσή της μέσα στην εβδομάδα ακυρώνει τη διαγραφή. Ορίστε πρώτα το "remove" στις Ρυθμίσεις > Ετικέτες.',
-  "settings.lifecycleTemplateFlagForReviewTitle": "Σήμανση για έλεγχο",
+    "Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ταιριάζει με οτιδήποτε φέρει την ετικέτα «remove», μετά από περίοδο χάριτος μίας εβδομάδας, οπότε η χειροκίνητη προσθήκη της ετικέτας είναι ολόκληρη η ενεργοποίηση και η αφαίρεσή της μέσα στην εβδομάδα ακυρώνει τη διαγραφή. Ορίστε πρώτα την ετικέτα «remove» στις Ρυθμίσεις > Ετικέτες.",
+  "settings.lifecycleTemplateFlagForReviewTitle": "Επισήμανση για έλεγχο",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "Προσθέτει την ετικέτα needs-review σε οτιδήποτε εισήχθη πριν από περισσότερο από ένα έτος, ώστε ένα πρόσωπο να αποφασίσει τι θα γίνει. Δεν διαγράφεται τίποτα.",
   "mediaFile.allInfo": "Πληροφορίες",
@@ -13360,12 +13367,12 @@ const el: LocaleDictionary = {
   "mediaInfo.parsedAudioCodec": "Codec ήχου από το όνομα",
   "mediaInfo.edition": "Έκδοση",
   "mediaInfo.indexer": "Indexer",
-  "mediaInfo.grabbedTitle": "Κυκλοφορία που λήφθηκε",
-  "mediaInfo.grabbedAt": "Λήφθηκε στις",
+  "mediaInfo.grabbedTitle": "Κυκλοφορία που στάλθηκε για λήψη",
+  "mediaInfo.grabbedAt": "Στάλθηκε για λήψη στις",
   "mediaInfo.acquisitionScore": "Βαθμολογία απόκτησης",
   "mediaInfo.sectionReleaseListing": "Καταχώριση κυκλοφορίας",
   "mediaInfo.listingPublishedAt": "Δημοσιεύτηκε",
-  "mediaInfo.listingAgeAtGrab": "Ηλικία κατά τη λήψη",
+  "mediaInfo.listingAgeAtGrab": "Ηλικία κατά την αποστολή για λήψη",
   "mediaInfo.listingAgeDay": "{{count}} ημέρα",
   "mediaInfo.listingAgeDays": "{{count}} ημέρες",
   "mediaInfo.listingThumbsUp": "Θετικές ψήφοι",
@@ -13499,7 +13506,7 @@ const el: LocaleDictionary = {
     "Η πρωτότυπη γλώσσα του δεν είναι από αυτές που κρατά αυτή η λίστα.",
   "lists.reason.missingLanguage": "Η πρωτότυπη γλώσσα του δεν είναι γνωστή.",
   "lists.reason.streamingService":
-    "Είναι διαθέσιμο σε μία από τις υπηρεσίες streaming σας.",
+    "Ο τίτλος είναι διαθέσιμος σε μία από τις υπηρεσίες streaming σας.",
   "lists.reason.unreleased": "Δεν έχει κυκλοφορήσει ακόμα.",
   "lists.reason.missingReleaseDate":
     "Η ημερομηνία κυκλοφορίας του δεν είναι γνωστή.",
@@ -13509,12 +13516,12 @@ const el: LocaleDictionary = {
   "lists.reason.ambiguousSeriesMovie":
     "Θα μπορούσε να είναι περισσότερες από μία ταινίες μιας σειράς, οπότε δεν αντιστοιχίστηκε.",
   "lists.reason.notPermitted":
-    "Ο κάτοχος της λίστας δεν επιτρέπεται να το προσθέσει ή να το ζητήσει.",
+    "Ο κάτοχος της λίστας δεν έχει δικαίωμα να προσθέσει ή να ζητήσει αυτόν τον τίτλο.",
   "lists.reason.refused": "Η προσθήκη του απορρίφθηκε.",
   "lists.reason.notFound": "Δεν βρέθηκε κατά την προσθήκη.",
   "lists.reason.actionFailed":
     "Η προσθήκη του απέτυχε. Ο επόμενος συγχρονισμός θα προσπαθήσει ξανά.",
-  "lists.reason.requestRejected": "Το αίτημα για αυτό απορρίφθηκε.",
+  "lists.reason.requestRejected": "Το αίτημα για αυτόν τον τίτλο απορρίφθηκε.",
   "lists.runOutcome.succeeded": "Επιτυχία",
   "lists.runOutcome.failed": "Αποτυχία",
   "lists.runOutcome.skipped": "Παραλείφθηκε",
@@ -13543,7 +13550,7 @@ const el: LocaleDictionary = {
   "lists.follow.routesHeading": "Πού πηγαίνουν οι τίτλοι",
   "lists.follow.filtersHeading": "Φίλτρα",
   "lists.follow.syncHeading": "Συγχρονισμός",
-  "lists.follow.maxPerSync": "Μέγιστοι τίτλοι ανά συγχρονισμό",
+  "lists.follow.maxPerSync": "Μέγιστος αριθμός τίτλων ανά συγχρονισμό",
   "lists.follow.maxPerSyncPlaceholder": "Χωρίς όριο",
   "lists.follow.onLeave": "Όταν ένας τίτλος φεύγει από τη λίστα",
   "lists.follow.problem.name": "Δώστε όνομα στη λίστα.",
@@ -13571,7 +13578,7 @@ const el: LocaleDictionary = {
   "lists.filter.unresolved": "Χρειάζεται διόρθωση: {{label}}",
   "lists.filter.excludeAdult": "Εξαίρεση τίτλων για ενηλίκους",
   "lists.filter.excludeAdultHelp":
-    "Εξαιρεί τίτλους που έχουν σημανθεί ως για ενηλίκους. Ένας τίτλος του οποίου τα στοιχεία δεν είναι ακόμα γνωστά εξαιρείται μέχρι να γίνουν γνωστά.",
+    "Εξαιρεί τίτλους που έχουν επισημανθεί ως για ενηλίκους. Ένας τίτλος του οποίου τα στοιχεία δεν είναι ακόμα γνωστά εξαιρείται μέχρι να γίνουν γνωστά.",
   "title.tagsCreateSelect": "Δημιουργία «{{label}}» και επιλογή",
   "title.tagsSearch": "Αναζήτηση ή δημιουργία ετικέτας…",
   "lists.filter.ratingScale": "Πηγή βαθμολογίας",
@@ -13640,7 +13647,7 @@ const el: LocaleDictionary = {
   "settings.collectionPosters.help":
     "Αφίσες που σχεδιάζει το Scryer για τις λίστες που εμφανίζονται στο Plex ως συλλογές: το λογότυπο του παρόχου σε χρώμα της επιλογής σας, με το όνομα της λίστας ή μια συντομότερη ετικέτα. Το Scryer ανεβάζει ξανά μια αφίσα μόνο όταν αλλάζετε τον σχεδιασμό της εδώ· μια αφίσα που άλλαξε στο Plex μένει ως έχει μέχρι τότε.",
   "settings.collectionPosters.empty":
-    "Δεν εμφανίζεται ακόμα καμία λίστα στο Plex ως συλλογή. Ενεργοποιήστε μία από τη λίστα της στη σελίδα Λίστες.",
+    "Δεν εμφανίζεται ακόμα καμία λίστα στο Plex ως συλλογή. Ενεργοποιήστε την εμφάνιση για μια λίστα από τη σελίδα της, στις Λίστες.",
   "settings.collectionPosters.enabled":
     "Σχεδίαση της αφίσας αυτής της συλλογής",
   "settings.collectionPosters.background": "Φόντο",
@@ -13807,24 +13814,24 @@ const el: LocaleDictionary = {
   "lists.exclusions.scopeAll": "Όλες τις λίστες",
   "lists.exclusions.scopeList": "Μόνο {{name}}",
   "lists.exclusions.add": "Εξαίρεση",
-  "lists.exclusions.added": "Το {{name}} εξαιρείται από τις λίστες.",
+  "lists.exclusions.added": "Ο τίτλος {{name}} εξαιρείται από τις λίστες.",
   "lists.exclusions.removed":
-    "Το {{name}} μπορεί ξανά να προστεθεί από λίστες.",
+    "Ο τίτλος {{name}} μπορεί ξανά να προστεθεί από λίστες.",
   "lists.exclusions.empty": "Δεν εξαιρείται κανένας τίτλος.",
   "lists.exclusions.created": "Προστέθηκε",
   "lists.exclusions.remove": "Κατάργηση εξαίρεσης για {{name}}",
   "lists.exclusions.removeTitle": "Κατάργηση εξαίρεσης για {{name}};",
   "lists.exclusions.removeDescription":
     "Οι λίστες μπορεί να προσθέσουν ξανά αυτόν τον τίτλο στον επόμενο συγχρονισμό τους.",
-  "lists.exclusions.deleteCheckbox": "Εξαίρεση και από τις λίστες",
+  "lists.exclusions.deleteCheckbox": "Επίσης εξαίρεση από τις λίστες",
   "lists.exclusions.deleteNoIds":
-    "Το {{name}} αφαιρέθηκε, αλλά δεν έχει εξωτερικά αναγνωριστικά για να εξαιρεθεί από τις λίστες.",
+    "Ο τίτλος {{name}} αφαιρέθηκε, αλλά δεν έχει εξωτερικά αναγνωριστικά για να εξαιρεθεί από τις λίστες.",
   "lists.exclusions.deleteFailed":
-    "Το {{name}} αφαιρέθηκε, αλλά η εξαίρεσή του από τις λίστες απέτυχε. Προσθέστε την εξαίρεση στη σελίδα Λίστες.",
+    "Ο τίτλος {{name}} αφαιρέθηκε, αλλά η εξαίρεσή του από τις λίστες απέτυχε. Προσθέστε την εξαίρεση στη σελίδα Λίστες.",
   "lists.exclusions.bulkDeleteNoIds":
-    "Τίτλοι που αφαιρέθηκαν χωρίς εξωτερικά αναγνωριστικά για εξαίρεση από τις λίστες: {{count}}.",
+    "Τίτλοι που αφαιρέθηκαν και δεν έχουν εξωτερικά αναγνωριστικά για εξαίρεση από τις λίστες: {{count}}.",
   "lists.exclusions.bulkDeleteFailed":
-    "Η εξαίρεση τίτλων που αφαιρέθηκαν από τις λίστες απέτυχε ({{count}}). Προσθέστε αυτές τις εξαιρέσεις στη σελίδα Λίστες.",
+    "Η εξαίρεση από τις λίστες απέτυχε για τίτλους που αφαιρέθηκαν: {{count}}. Προσθέστε αυτές τις εξαιρέσεις στη σελίδα Λίστες.",
   "lists.policy.heading": "Πολιτική λιστών μελών",
   "lists.policy.help":
     "Ελέγχει πώς οι προσωπικές λίστες των μελών μετατρέπονται σε αιτήματα.",
@@ -14008,16 +14015,16 @@ const el: LocaleDictionary = {
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Η εικόνα κοντέινερ του Scryer δεν περιλαμβάνει διερμηνείς. Εγκαταστήστε όσους χρειάζεστε και ορίστε αυτές τις διαδρομές σε αυτούς.",
+    "Η εικόνα κοντέινερ του Scryer δεν περιλαμβάνει διερμηνείς. Εγκαταστήστε όσους χρειάζεστε και ορίστε αυτές τις διαδρομές ώστε να δείχνουν σε αυτούς.",
   "settings.scriptInterpreters.powershellHelp":
     "Τα σενάρια PowerShell εκτελούνται με pwsh, δηλαδή PowerShell 7.",
   "settings.scriptInterpreters.saved": "Οι διαδρομές διερμηνέων αποθηκεύτηκαν",
   "episodeAssign.action": "Επανανάθεση",
   "episodeAssign.dialogTitle": "Ανάθεση σε επεισόδιο",
   "episodeAssign.dialogDescription":
-    "Επιλέξτε το επεισόδιο στο οποίο ανήκει το {{name}}. Το Scryer μετονομάζει το αρχείο για εκείνο το επεισόδιο και το μετακινεί στη θέση του.",
+    "Επιλέξτε το επεισόδιο στο οποίο ανήκει: {{name}}. Το Scryer μετονομάζει το αρχείο για εκείνο το επεισόδιο και το μετακινεί στη θέση του.",
   "episodeAssign.pendingDescription":
-    "Το Scryer δεν μπόρεσε να καταλάβει ποιο επεισόδιο είναι το {{name}}. Επιλέξτε το επεισόδιο και το Scryer θα το εισαγάγει εκεί.",
+    "Το Scryer δεν μπόρεσε να καταλάβει σε ποιο επεισόδιο αντιστοιχεί: {{name}}. Επιλέξτε το επεισόδιο και το Scryer θα το εισαγάγει εκεί.",
   "episodeAssign.unnamed": "αυτό το αρχείο",
   "episodeAssign.targetLabel": "Επεισόδιο",
   "episodeAssign.loadingEpisodes": "Φόρτωση επεισοδίων…",
@@ -14079,7 +14086,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN":
     "Αυτός ο κανόνας διαγράφει αλλά δεν έχει όριο τίτλων ανά εκτέλεση, οπότε οι ενέργειές του δεν εκτελούνται. Εξακολουθεί να αξιολογεί και να δείχνει προεπισκόπηση· ορίστε όριο για να μπορεί να ενεργήσει.",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
-    "Σε αναμονή: από την τελευταία ανάγνωση των αγαπημένων, ένας λογαριασμός στον διακομιστή πολυμέσων σήμανε ως αγαπημένο αυτό το στοιχείο ή τη σειρά ή μια σεζόν των επεισοδίων που ελέγχθηκαν.",
+    "Σε αναμονή: από την τελευταία ανάγνωση των αγαπημένων, ένας λογαριασμός στον διακομιστή πολυμέσων επισήμανε ως αγαπημένο αυτό το στοιχείο ή τη σειρά ή μια σεζόν των επεισοδίων που ελέγχθηκαν.",
   "settings.lifecycleExecutionReason.ruleNotEligible":
     "Σε αναμονή: πριν εκτελεστεί η ενέργεια, ο κανόνας απενεργοποιήθηκε, ορίστηκε σε δοκιμαστική εκτέλεση ή αφοπλίστηκε, ή έκλεισε η πύλη ασφαλείας του.",
   "settings.lifecycleExecutionReason.noMatchAtExecution":
@@ -14087,9 +14094,9 @@ const el: LocaleDictionary = {
   "settings.lifecycleExecutionReason.unknownAtExecution":
     "Σε αναμονή: στον νέο έλεγχο λίγο πριν από την ενέργεια, ο κανόνας δεν μπόρεσε να αποφασίσει. Ελέγχεται ξανά στην επόμενη εκτέλεση.",
   "settings.lifecycleExecutionReason.activeAcquisition":
-    "Σε αναμονή: ο τίτλος έχει λήψη από indexer, λήψη ή εισαγωγή σε εξέλιξη.",
+    "Σε αναμονή: ο τίτλος έχει αποστολή για λήψη, λήψη ή εισαγωγή σε εξέλιξη.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Σε αναμονή: το Scryer δεν μπόρεσε να διαπιστώσει αν ο τίτλος έχει λήψη από indexer, λήψη ή εισαγωγή σε εξέλιξη.",
+    "Σε αναμονή: το Scryer δεν μπόρεσε να διαπιστώσει αν ο τίτλος έχει αποστολή για λήψη, λήψη ή εισαγωγή σε εξέλιξη.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Σε αναμονή: ένας καθαρισμός χώρου αποθήκευσης διαγράφει αρχεία. Η ενέργεια περιμένει να ολοκληρωθεί.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -14155,7 +14162,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
     "Τα αρχεία μιας σεζόν ή ενός επεισοδίου δεν μπορούν να διαγραφούν για πρόσθετο προφίλ ποιότητας. Μόνο τα αρχεία ολόκληρου του τίτλου για εκείνο το προφίλ μπορούν.",
   "settings.lifecycleExecutionCause.staleMovePlan":
-    "Το σχέδιο μετακίνησης άλλαξε πριν μπορέσει να ξεκινήσει. Θα σχεδιαστεί ξανά στο επόμενο πέρασμα.",
+    "Το σχέδιο μετακίνησης άλλαξε πριν μπορέσει να ξεκινήσει. Θα σχεδιαστεί ξανά στον επόμενο κύκλο.",
   "settings.lifecycleExecutionCause.blockedItems":
     "Ορισμένα αρχεία χρειάζονται απόφαση πριν μπορέσουν να μετακινηθούν.",
   "settings.lifecycleExecutionCause.insufficientSpace":
@@ -14273,7 +14280,7 @@ const el: LocaleDictionary = {
     "Εκκρεμεί η εναρμόνιση του πελάτη OAuth του πρόσθετου Jellyfin",
   "uiText.retryClientList": "Επανάληψη λίστας πελατών",
   "uiText.managedApplications": "Διαχειριζόμενες εφαρμογές",
-  "uiText.managedByScryer": "Διαχειρίζεται από το Scryer",
+  "uiText.managedByScryer": "Υπό τη διαχείριση του Scryer",
   "uiText.customApplications": "Προσαρμοσμένες εφαρμογές",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Δεν έχουν καταχωριστεί προσαρμοσμένες εφαρμογές OAuth.",
@@ -14324,7 +14331,7 @@ const el: LocaleDictionary = {
   "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
     "Αυτός ο λογαριασμός δεν έχει διαθέσιμο παράγοντα επανελέγχου ταυτότητας. Αποσυνδεθείτε, συνδεθείτε ξανά και επαναλάβετε την αλλαγή ασφάλειας λογαριασμού.",
   "uiText.managedByThePackAuthor":
-    "Διαχειρίζεται από τον δημιουργό του πακέτου.",
+    "Υπό τη διαχείριση του δημιουργού του πακέτου.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
     "Για να ειδοποιήσετε έναν διακομιστή πολυμέσων (π.χ. Jellyfin), δημιουργήστε πρώτα μια",
   "uiText.mediaServerConnection": "σύνδεση διακομιστή πολυμέσων",
@@ -14551,7 +14558,7 @@ const el: LocaleDictionary = {
   "rules.template.well-seeded-bonus.title":
     "Προτίμηση torrent με πολλούς seeders",
   "rules.template.well-seeded-bonus.description":
-    "Ενίσχυση κυκλοφοριών με 10+ seeders, ποινή σε όσες έχουν λιγότερους από 3. Οι αριθμοί είναι αυτοί που ανέφερε ο indexer όταν βρέθηκε ή λήφθηκε η κυκλοφορία",
+    "Ενίσχυση κυκλοφοριών με 10+ seeders, ποινή σε όσες έχουν λιγότερους από 3. Οι αριθμοί είναι αυτοί που ανέφερε ο indexer όταν βρέθηκε η κυκλοφορία ή στάλθηκε για λήψη",
   "rules.template.block-exe-torrents.title": "Χωρίς torrent .exe",
   "rules.template.block-exe-torrents.description":
     "Ισχυρή ποινή σε torrent των οποίων ο τίτλος αναφέρει επέκταση εκτελέσιμου αρχείου",
@@ -14574,7 +14581,7 @@ const el: LocaleDictionary = {
   "rules.template.block-old-releases.title":
     "Ποινή σε κυκλοφορίες παλαιότερες του 1 έτους",
   "rules.template.block-old-releases.description":
-    "Ισχυρή ποινή σε κυκλοφορίες που είχαν ηλικία άνω των 365 ημερών όταν βρέθηκαν ή λήφθηκαν. Η ηλικία παγώνει κατά τη λήψη, οπότε ένα αρχείο δεν παλιώνει επειδή μένει στη βιβλιοθήκη. Μια κυκλοφορία με άγνωστη ηλικία δεν τιμωρείται",
+    "Ισχυρή ποινή σε κυκλοφορίες που είχαν ηλικία άνω των 365 ημερών όταν βρέθηκαν ή στάλθηκαν για λήψη. Η ηλικία παγώνει κατά την αποστολή για λήψη, οπότε ένα αρχείο δεν παλιώνει επειδή μένει στη βιβλιοθήκη. Μια κυκλοφορία με άγνωστη ηλικία δεν τιμωρείται",
   "rules.template.block-obfuscated-retagged.title":
     "Ποινή σε κυκλοφορίες με συσκότιση ή νέα σήμανση",
   "rules.template.block-obfuscated-retagged.description":
@@ -14676,7 +14683,7 @@ const el: LocaleDictionary = {
   "jobs.builtin.AcquisitionSearch.name": "Αναζήτηση απόκτησης",
   "jobs.builtin.AcquisitionSearch.description":
     "Διαδραστική αναζήτηση απόκτησης στα επιλεγμένα εύρη ζητούμενων/αναβαθμίσεων.",
-  "jobs.builtin.ReleaseGrab.name": "Λήψη κυκλοφορίας",
+  "jobs.builtin.ReleaseGrab.name": "Αποστολή κυκλοφορίας για λήψη",
   "jobs.builtin.ReleaseGrab.description":
     "Παράδοση μιας κυκλοφορίας που επέλεξε ο διαχειριστής σε πρόγραμμα λήψης στο παρασκήνιο.",
   "jobs.builtin.ApplicationUpgrade.name": "Αναβάθμιση εφαρμογής",
@@ -14704,10 +14711,10 @@ const el: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Χειροκίνητη εισαγωγή",
   "jobs.builtin.ManualImport.description":
     "Εισαγωγή των αρχείων που επιλέχθηκαν στη Χειροκίνητη εισαγωγή.",
-  "jobs.builtin.WantedWalk.name": "Διέλευση ζητούμενων",
+  "jobs.builtin.WantedWalk.name": "Κύκλος ζητούμενων",
   "jobs.builtin.WantedWalk.description":
     "Αναζήτηση στους indexer για τα ζητούμενα στοιχεία που είναι προς αναζήτηση.",
-  "jobs.builtin.PosterOverlayReconcile.name": "Πέρασμα επικαλύψεων αφισών",
+  "jobs.builtin.PosterOverlayReconcile.name": "Κύκλος επικαλύψεων αφισών",
   "jobs.builtin.PosterOverlayReconcile.description":
     "Ενημέρωση κάθε επικάλυψης αφίσας σύμφωνα με τον τίτλο και τη βιβλιοθήκη της.",
   "jobs.builtin.MediaServerPlaybackReconcile.name":
@@ -14856,7 +14863,7 @@ const el: LocaleDictionary = {
   "apiKeys.ui.Created": "Δημιουργήθηκε",
   "apiKeys.ui.Last_used": "Τελευταία χρήση",
   "apiKeys.ui.revokeDescription":
-    "Το «{{label}}» θα σταματήσει να λειτουργεί αμέσως. Δεν μπορεί να αναιρεθεί.",
+    "Το κλειδί «{{label}}» θα σταματήσει να λειτουργεί αμέσως. Δεν μπορεί να αναιρεθεί.",
   "routeError.serverStatusText":
     "Ο διακομιστής επέστρεψε σφάλμα ({{status}} {{statusText}}).",
   "routeError.technicalDetails": "Τεχνικές λεπτομέρειες",
@@ -14885,8 +14892,9 @@ const el: LocaleDictionary = {
     "Κερδίζει η υψηλότερη βαθμολογία. Η βαθμολογία είναι πάντα το τελευταίο βήμα.",
   "qualityProfile.decisionScoreLocked": "Πάντα τελευταίο",
   "qualityProfile.decisionStepRemove":
-    "Αφαίρεση του {{value}} από τη σειρά απόφασης",
-  "qualityProfile.decisionStepAdd": "Προσθήκη του {{value}} στη σειρά απόφασης",
+    "Αφαίρεση του βήματος {{value}} από τη σειρά απόφασης",
+  "qualityProfile.decisionStepAdd":
+    "Προσθήκη του βήματος {{value}} στη σειρά απόφασης",
   "qualityProfile.decisionAvailableSteps": "Βήματα εκτός χρήσης",
   "qualityProfile.decisionAllStepsInUse": "Όλα τα βήματα χρησιμοποιούνται.",
   "qualityProfile.decisionWarningTierAbsent":
@@ -14906,9 +14914,11 @@ const el: LocaleDictionary = {
   "qualityProfile.cutoffScoreInfo":
     "Μόλις το αρχείο στον δίσκο φτάσει αυτή τη βαθμολογία, το προφίλ σταματά να αναζητά αναβαθμίσεις. Αφήστε κενό για καμία αποκοπή βαθμολογίας.",
   "qualityProfile.cutoffScorePlaceholder": "Χωρίς βαθμολογία αποκοπής",
-  "qualityProfile.decisionStepDrag": "Σύρετε για αλλαγή θέσης του {{value}}",
-  "qualityProfile.decisionStepMoveUp": "Μετακίνηση του {{value}} πάνω",
-  "qualityProfile.decisionStepMoveDown": "Μετακίνηση του {{value}} κάτω",
+  "qualityProfile.decisionStepDrag":
+    "Σύρετε για αλλαγή θέσης του βήματος {{value}}",
+  "qualityProfile.decisionStepMoveUp": "Μετακίνηση του βήματος {{value}} πάνω",
+  "qualityProfile.decisionStepMoveDown":
+    "Μετακίνηση του βήματος {{value}} κάτω",
   "ruleOutput.lifecycle.add_tags": "Προσθήκη ετικετών",
   "ruleOutput.lifecycle.remove_tags": "Αφαίρεση ετικετών",
   "ruleOutput.lifecycle.set_quality_profile": "Αλλαγή προφίλ ποιότητας",
@@ -14951,7 +14961,7 @@ const el: LocaleDictionary = {
   "ruleSubject.lifecycle.episode": "Επεισόδιο",
   "ruleOutput.lifecycle.notify.placeholder": "Κείμενο ειδοποίησης",
   "ruleOutput.request.approve": "Έγκριση",
-  "ruleOutput.request.deny": "Άρνηση",
+  "ruleOutput.request.deny": "Απόρριψη",
   "ruleOutput.request.manual": "Αναμονή για έλεγχο",
   "ruleOutput.request.set_quality_profile": "Προφίλ ποιότητας",
   "ruleOutput.request.set_lease_days": "Διατήρηση",
@@ -14969,7 +14979,7 @@ const el: LocaleDictionary = {
     "Απενεργοποίηση προφίλ ποιότητας",
   "ruleOutput.request.add_tags": "Προσθήκη ετικετών",
   "ruleOutput.request.notify": "Ειδοποίηση",
-  "ruleOutput.request.mark_bad": "Σήμανση αρχείου ως προβληματικού",
+  "ruleOutput.request.mark_bad": "Επισήμανση αρχείου ως προβληματικού",
   "ruleOutput.request.reject_report": "Απόρριψη αναφοράς",
   "ruleOutput.request.notify.placeholder": "Κείμενο ειδοποίησης",
   "ruleOutput.request.reasons": "Κωδικοί αιτίας",
@@ -15067,7 +15077,7 @@ const el: LocaleDictionary = {
   "title.filmLink.addHeading": "Κοινή χρήση αρχείου που υπάρχει ήδη στον δίσκο",
   "title.filmLink.addNone": "Χωρίς κοινή χρήση αρχείου",
   "title.filmLink.addShareWith":
-    "Κοινή χρήση του αρχείου που έχει ήδη το {{name}}",
+    "Κοινή χρήση του αρχείου που έχει ήδη ο τίτλος {{name}}",
   "title.filmLink.addShareHint":
     "Ένα αρχείο στον δίσκο εξυπηρετεί και τους δύο τίτλους.",
   "error.reason.FILM_LINK_NOT_SAME_FILM":
@@ -15093,7 +15103,7 @@ const el: LocaleDictionary = {
   "error.reason.FILM_LINK_OTHER_SIDE_DECLINED":
     "Το προφίλ ποιότητας του άλλου τίτλου δεν δέχτηκε αυτό το αρχείο, οπότε κράτησε το δικό του.",
   "error.reason.FILM_LINK_FACET_DISABLED":
-    "Η κατηγορία του άλλου τίτλου είναι απενεργοποιημένη, οπότε το αρχείο του έμεινε όπως ήταν.",
+    "Ο τύπος πολυμέσων του άλλου τίτλου είναι απενεργοποιημένος, οπότε το αρχείο του έμεινε όπως ήταν.",
   "error.reason.FILM_LINK_MOVED_ACROSS_VOLUMES":
     "Ένας τίτλος μετακινήθηκε σε άλλο τόμο, οπότε οι δύο δεν μοιράζονται πλέον αρχείο.",
   "error.reason.FILM_LINK_NOT_SHARED":
@@ -15113,11 +15123,11 @@ const el: LocaleDictionary = {
   "error.reason.FILM_LINK_NOT_FOUND":
     "Ο άλλος τίτλος ή το αρχείο του δεν υπάρχει πλέον.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
-    "Το κοινό αρχείο ταινίας δεν μπόρεσε να διαχειριστεί λόγω απρόσμενου σφάλματος.",
+    "Δεν ήταν δυνατή η διαχείριση του κοινού αρχείου ταινίας λόγω απρόσμενου σφάλματος.",
   "settings.overlays.showDeletionDates":
     "Εμφάνιση ημερομηνιών διαγραφής κύκλου ζωής",
   "settings.overlays.showDeletionDatesHelp":
-    'Οι τίτλοι, οι σεζόν και τα επεισόδια που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής εμφανίζουν σήμα "αποχωρεί σε N ημέρες" στους διακομιστές πολυμέσων με ενεργή αποστολή αφισών, καθώς και στο Scryer. Δεν απαιτεί ενεργοποιημένες επικαλύψεις στη βιβλιοθήκη.',
+    "Οι τίτλοι, οι σεζόν και τα επεισόδια που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής εμφανίζουν σήμα «αποχωρεί σε N ημέρες» στους διακομιστές πολυμέσων με ενεργή αποστολή αφισών, καθώς και στο Scryer. Δεν απαιτεί ενεργοποιημένες επικαλύψεις στη βιβλιοθήκη.",
   "filterBuilder.matchAria": "Πώς συνδυάζονται οι συνθήκες βαθμολογίας",
   "filterBuilder.matchAll": "Όλες",
   "filterBuilder.matchAny": "Οποιαδήποτε",
@@ -15187,7 +15197,7 @@ const el: LocaleDictionary = {
   "title.catalogFilters.dateDigitalRelease": "Ψηφιακή κυκλοφορία",
   "title.catalogFilters.dateFirstAired": "Πρώτη προβολή",
   "title.catalogFilters.dateEpisodeAired": "Προβολή επεισοδίου",
-  "title.catalogFilters.dateAdded": "Προσθήκη",
+  "title.catalogFilters.dateAdded": "Προστέθηκε",
   "title.catalogFilters.sectionFiles": "Αρχεία",
   "title.catalogFilters.resolution": "Ανάλυση",
   "title.catalogFilters.hdrFormat": "Μορφή HDR",
@@ -15318,7 +15328,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
-    "Ο προορισμός του αρχείου προορίζεται ήδη για άλλο προφίλ ποιότητας αυτού του τίτλου, οπότε αυτή η λήψη περιμένει χειροκίνητη εισαγωγή.",
+    "Ο προορισμός του αρχείου χρησιμοποιείται ήδη για άλλο προφίλ ποιότητας αυτού του τίτλου, οπότε αυτή η λήψη περιμένει χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
     "Το αρχείο βιβλιοθήκης που θα αντικαθιστούσε προορίζεται για άλλο προφίλ ποιότητας αυτού του τίτλου, οπότε παρέμεινε στη θέση του.",
   "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
@@ -15397,7 +15407,7 @@ const el: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Προφίλ ποιότητας",
   "qualityProfiles.library.remove": "Αφαίρεση {{name}}",
   "qualityProfiles.library.removeDescription":
-    "Οι τίτλοι σταματούν να αναζητούν για το {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα. Αν το προσθέσετε ξανά αργότερα, αυτά τα αρχεία δεν επανεκχωρούνται σε αυτό.",
+    "Οι τίτλοι σταματούν την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα. Αν το προσθέσετε ξανά αργότερα, αυτά τα αρχεία δεν επανεκχωρούνται σε αυτό.",
   "qualityProfiles.library.removeTitle": "Αφαίρεση αυτού του προφίλ ποιότητας;",
   "qualityProfiles.library.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση των πρόσθετων προφίλ ποιότητας.",
@@ -15410,12 +15420,13 @@ const el: LocaleDictionary = {
     "Εκείνο το προφίλ ποιότητας είχε ήδη κύριο αρχείο, οπότε αυτό διατηρείται ως επιπλέον.",
   "qualityProfiles.move.confirm": "Μετακίνηση",
   "qualityProfiles.move.description":
-    "Επιλέξτε για ποιο προφίλ ποιότητας διατηρείται το {{file}}. Το αρχείο μετονομάζεται αναλόγως.",
+    "Επιλέξτε για ποιο προφίλ ποιότητας διατηρείται το αρχείο {{file}}. Το αρχείο μετονομάζεται αναλόγως.",
   "qualityProfiles.move.destination": "Προφίλ ποιότητας",
-  "qualityProfiles.move.done": "Το {{file}} διατηρείται πλέον για: {{name}}.",
+  "qualityProfiles.move.done":
+    "Το αρχείο {{file}} διατηρείται πλέον για το προφίλ {{name}}.",
   "qualityProfiles.move.failed": "Δεν ήταν δυνατή η μετακίνηση του αρχείου.",
   "qualityProfiles.move.leftPrimary":
-    "Το {{name}} δεν έχει πλέον κύριο αρχείο.",
+    "Το προφίλ {{name}} δεν έχει πλέον κύριο αρχείο.",
   "qualityProfiles.move.nothingDeleted":
     "Δεν διαγράφεται τίποτα. Αλλάζουν μόνο το προφίλ ποιότητας και το όνομα αυτού του αρχείου.",
   "qualityProfiles.move.title": "Μετακίνηση σε άλλο προφίλ ποιότητας",
@@ -15430,7 +15441,7 @@ const el: LocaleDictionary = {
   "qualityProfiles.title.keepFiles": "Διατήρηση αρχείων για {{name}}",
   "qualityProfiles.title.offConfirm": "Διακοπή διατήρησης αρχείων",
   "qualityProfiles.title.offDescription":
-    "Αυτός ο τίτλος σταματά να αναζητά για το {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του τίτλου για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα.",
+    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του τίτλου για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα.",
   "qualityProfiles.title.offTitle": "Διακοπή διατήρησης αρχείων για {{name}};",
   "qualityProfiles.title.ownChoice": "Ορισμός για αυτόν τον τίτλο",
   "qualityProfiles.title.saveFailed":
@@ -15448,7 +15459,7 @@ const el: LocaleDictionary = {
   "notifications.titleWithCount": "Ειδοποιήσεις ({{count}})",
   "notifications.empty": "Τίποτα εδώ ακόμα",
   "notifications.emptyHint":
-    "Εδώ εμφανίζονται τα μηνύματα που απορρίψατε και οι εργασίες που στάλθηκαν στο παρασκήνιο.",
+    "Εδώ εμφανίζονται τα μηνύματα που κλείσατε και οι εργασίες που στάλθηκαν στο παρασκήνιο.",
   "notifications.background": "Εκτελείται στο παρασκήνιο",
   "notifications.recent": "Πρόσφατα",
   "notifications.clearAll": "Εκκαθάριση όλων",
@@ -15516,7 +15527,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
     "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις ffmpeg, οπότε δεν εγκαθιστά καμία.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Το εκτελέσιμο αυτής της έκδοσης λείπει. Εγκαταστήστε την ξανά για να χρησιμοποιήσετε ξανά το ffmpeg του Scryer.",
+    "Το εκτελέσιμο αυτής της έκδοσης λείπει. Επανεγκαταστήστε την για να χρησιμοποιήσετε ξανά το ffmpeg του Scryer.",
   "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
@@ -15608,9 +15619,9 @@ const el: LocaleDictionary = {
   "transcoding.record.presetSource.EFFORT_DEFAULT":
     "{{preset}}, η προεπιλογή του κωδικοποιητή για την προσπάθεια",
   "transcoding.record.hdr.SDR": "Όχι HDR",
-  "transcoding.record.hdr.KEPT": "Διατήρηση HDR",
+  "transcoding.record.hdr.KEPT": "Το HDR διατηρήθηκε",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
-    "Διατήρηση HDR, χωρίς τα μεταδεδομένα mastering",
+    "Το HDR διατηρήθηκε, χωρίς τα μεταδεδομένα mastering",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -15622,7 +15633,7 @@ const el: LocaleDictionary = {
   "transcoding.record.contentType.ACTION": "Δράση",
   "transcoding.record.contentType.STANDARD": "Τυπικό",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
-    "Στην κατηγορία Anime",
+    "Στον τύπο πολυμέσων Anime",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
     "Έχει αναγνωριστικό καταλόγου anime",
   "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
@@ -15639,7 +15650,7 @@ const el: LocaleDictionary = {
   "transcoding.record.tuningChange":
     "{{setting}} ορίστηκε σε {{after}} (πίνακας {{version}})",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
-    "Καμία: οι ρυθμίσεις ενός προφίλ Ειδικού χρησιμοποιούνται ως έχουν",
+    "Καμία: οι ρυθμίσεις ενός προφίλ επιπέδου «Για ειδικούς» χρησιμοποιούνται ως έχουν",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
     "Καμία: δεν επιλέγεται ρύθμιση βάσει τύπου περιεχομένου για αυτόν τον κωδικοποιητή",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
@@ -15681,7 +15692,7 @@ const el: LocaleDictionary = {
   "transcoding.record.encoderLibrary": "Βιβλιοθήκη κωδικοποιητή",
   "transcoding.record.ffmpegVersion": "Έκδοση ffmpeg",
   "transcoding.record.ffmpegRelease": "Κυκλοφορία ffmpeg",
-  "transcoding.record.distribution": "Έκδοση build ffmpeg",
+  "transcoding.record.distribution": "Διανομή ffmpeg",
   "transcoding.record.distribution.SCRYER_MANAGED":
     "scryer-ffmpeg, υπό τη διαχείριση του Scryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
@@ -15716,9 +15727,9 @@ const el: LocaleDictionary = {
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
   "transcoding.help.resolution":
-    "Το Ίδιο με την πηγή διατηρεί το αρχικό μέγεθος καρέ.",
+    "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
-    "Στο Απλό, το HDR αντιμετωπίζεται αυτόματα και το Scryer επιλέγει βάθος bit, προσπάθεια και υλικό.",
+    "Στο επίπεδο «Απλό», το HDR αντιμετωπίζεται αυτόματα και το Scryer επιλέγει βάθος bit, προσπάθεια και υλικό.",
   "transcoding.encoder.REMOTE_WORKER": "Απομακρυσμένος εργάτης",
   "transcoding.encoder.IN_SCRYER": "Στο Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
@@ -15727,13 +15738,13 @@ const el: LocaleDictionary = {
     "Το Scryer κωδικοποιεί το ίδιο σε AV1, στο μηχάνημα όπου εκτελείται.",
   "transcoding.level.SIMPLE": "Απλό",
   "transcoding.level.INTERMEDIATE": "Ενδιάμεσο",
-  "transcoding.level.EXPERT": "Ειδικός",
+  "transcoding.level.EXPERT": "Για ειδικούς",
   "transcoding.levelHelp.SIMPLE":
     "Επιλέξτε μια προεπιλογή ποιότητας· το Scryer επιλέγει τα υπόλοιπα.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit, προσπάθεια και υλικό.",
   "transcoding.levelHelp.EXPERT":
-    "Ό,τι υπάρχει στο Ενδιάμεσο, συν τις ρυθμίσεις του ίδιου του κωδικοποιητή.",
+    "Ό,τι υπάρχει στο επίπεδο «Ενδιάμεσο», συν τις ρυθμίσεις του ίδιου του κωδικοποιητή.",
   "transcoding.videoFormat.AV_1": "AV1",
   "transcoding.videoFormat.HEVC": "HEVC (H.265)",
   "transcoding.resolution.SAME_AS_SOURCE": "Ίδιο με την πηγή",
@@ -15803,7 +15814,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.audioBitrateNotOffered":
     "Αυτός ο ρυθμός bit ήχου δεν προσφέρεται.",
   "transcoding.refusal.expertSettingsForOtherEncoder":
-    "Αυτές οι ρυθμίσεις ειδικού ανήκουν στον άλλο κωδικοποιητή.",
+    "Αυτές οι ρυθμίσεις για ειδικούς ανήκουν στον άλλο κωδικοποιητή.",
   "transcoding.refusal.expertValueInvalid":
     "Το πεδίο {{field}} έχει τιμή που δεν επιτρέπεται.",
   "transcoding.refusal.formatNotOffered":
@@ -15936,9 +15947,9 @@ const el: LocaleDictionary = {
     "Πολύ νέος για αυτό το Scryer· ενημερώστε το Scryer",
   "transcoding.workers.standing.latestUnknown": "Άγνωστη τελευταία έκδοση",
   "transcoding.refusal.tooManyParkedJobs":
-    "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης κρατά πάρα πολλές εργασίες σε στάθμευση. Αποδεσμεύστε τες ώστε να μπορεί να αναλαμβάνει ξανά εργασίες.",
+    "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης διατηρεί πάρα πολλές εργασίες σε στάθμευση. Αποδεσμεύστε τες ώστε να μπορεί να αναλαμβάνει ξανά εργασίες.",
   "transcoding.refusal.parkedAfterFailedPasses":
-    "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης απέτυχε σε αρκετά διαδοχικά περάσματα σε διαφορετικές εργασίες. Θα λάβει ξανά εργασίες μετά την επόμενη αναφορά του.",
+    "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης απέτυχε σε αρκετούς διαδοχικούς κύκλους σε διαφορετικές εργασίες. Θα λάβει ξανά εργασίες μετά την επόμενη αναφορά του.",
   "transcoding.refusal.subtitleUnsupported":
     "Αυτό το αρχείο έχει κομμάτι υποτίτλων που δεν μπορεί να μεταφέρει μια διακωδικοποίηση: TTML, teletext ή μορφή που δεν γνωρίζει το Scryer.",
   "transcoding.notice.losesHdr10Plus":
@@ -15954,14 +15965,15 @@ const el: LocaleDictionary = {
   "transcoding.notice.hdrMasteringNotWritten":
     "Ο κωδικοποιητής {{encoder}} δεν λαμβάνει μεταδεδομένα mastering ή επιπέδου φωτεινότητας HDR για αυτή την πηγή.",
   "transcoding.refusal.parkedJobNotFound":
-    "Ο εργάτης δεν κρατά πλέον αυτή την εργασία σε στάθμευση.",
+    "Ο εργάτης δεν διατηρεί πλέον αυτή την εργασία σε στάθμευση.",
   "transcoding.workers.parkedBadge": "Εργασίες σε στάθμευση: {{count}}",
   "transcoding.workers.parkedJobs": "Εργασίες σε στάθμευση",
-  "transcoding.workers.parkedTitle": "Εργασίες σε στάθμευση στο {{name}}",
+  "transcoding.workers.parkedTitle":
+    "Εργασίες σε στάθμευση στον εργάτη {{name}}",
   "transcoding.workers.parkedHelp":
     "Ο εργάτης παραμέρισε αυτές τις εργασίες αφού απέτυχε σε αυτές με τον ίδιο τρόπο ξανά και ξανά. Αποδεσμεύστε μια εργασία ώστε να μπορεί να αναληφθεί ξανά.",
   "transcoding.workers.parkedEmpty":
-    "Αυτός ο εργάτης δεν κρατά εργασίες σε στάθμευση.",
+    "Αυτός ο εργάτης δεν διατηρεί εργασίες σε στάθμευση.",
   "transcoding.workers.parkedJob": "Εργασία",
   "transcoding.workers.parkedJobGone": "Μια εργασία που δεν υπάρχει πλέον",
   "transcoding.workers.parkedRun": "Εκτέλεση",
@@ -15971,27 +15983,27 @@ const el: LocaleDictionary = {
   "transcoding.workers.parkedRelease": "Αποδέσμευση",
   "transcoding.workers.parkedReleaseTitle": "Αποδέσμευση αυτής της εργασίας;",
   "transcoding.workers.parkedReleaseHelp":
-    "Η εργασία δεν μετρά πλέον εις βάρος του {{name}} και ο εργάτης μπορεί να την αναλάβει ξανά.",
+    "Η εργασία δεν μετρά πλέον εις βάρος του εργάτη {{name}} και ο εργάτης μπορεί να την αναλάβει ξανά.",
   "transcoding.workers.parkedReason.panicLoop":
-    "Ο εργάτης πανικοβλήθηκε (panic) σε αυτήν ξανά και ξανά.",
+    "Ο εργάτης παρουσίασε panic σε αυτήν ξανά και ξανά.",
   "transcoding.workers.parkedReason.crashLoop":
     "Ο εργάτης κατέρρευσε σε αυτήν ξανά και ξανά.",
   "transcoding.workers.parkedReason.unknown":
     "Αιτία που δεν γνωρίζει αυτό το Scryer.",
   "transcoding.workers.capabilities": "Δυνατότητες",
-  "transcoding.capabilities.title": "Δυνατότητες του {{name}}",
+  "transcoding.capabilities.title": "Δυνατότητες του εργάτη {{name}}",
   "transcoding.capabilities.help":
     "Τι ανέφεραν το ffmpeg και το υλικό αυτού του εργάτη στην τελευταία αναφορά του.",
   "transcoding.capabilities.none":
     "Αυτός ο εργάτης δεν έχει αναφέρει ακόμα τις δυνατότητές του.",
   "transcoding.capabilities.unavailable":
     "Ο εργάτης δεν μπόρεσε να διαβάσει αυτές τις λίστες του ffmpeg: {{listings}}",
-  "transcoding.capabilities.build": "Έκδοση build ffmpeg",
+  "transcoding.capabilities.build": "Build ffmpeg",
   "transcoding.capabilities.licence": "Άδεια χρήσης",
   "transcoding.capabilities.compiler": "Μεταγλωττιστής",
   "transcoding.capabilities.libraries": "Βιβλιοθήκες",
   "transcoding.capabilities.libraryBuiltLinked":
-    "build {{built}}, εκτελείται {{linked}}",
+    "μεταγλώττιση {{built}}, εκτέλεση {{linked}}",
   "transcoding.capabilities.configuration": "Σημαίες configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Κωδικοποιητές βίντεο",
   "transcoding.capabilities.videoEncodersEmpty":
@@ -16118,7 +16130,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostFfmpegExited":
     "Το ffmpeg τερματίστηκε με κατάσταση εξόδου {{status}}.",
   "transcoding.refusal.sshHostFfmpegSignalled":
-    "Το ffmpeg σταμάτησε από το σήμα {{signal}}.",
+    "Το ffmpeg τερματίστηκε από το σήμα {{signal}}.",
   "transcoding.refusal.sshHostFfmpegNoVersion": "Το ffmpeg δεν ανέφερε έκδοση.",
   "transcoding.refusal.sshHostProbeOutputTooLarge":
     "Μια δοκιμαστική εντολή εκτύπωσε περισσότερα από {{max}} byte.",
@@ -16165,7 +16177,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostMappedSourceUnreadable":
     "Η αντιστοιχισμένη πηγή δεν μπόρεσε να διαβαστεί στον κεντρικό υπολογιστή, οπότε η πηγή διαβάστηκε μέσω της σύνδεσης SSH.",
   "transcoding.refusal.sshHostReadinessNotChecked":
-    "Αυτό το αποτέλεσμα κρατήθηκε πριν υπάρξουν οι έλεγχοι ετοιμότητας. Δοκιμάστε ξανά τον κεντρικό υπολογιστή.",
+    "Αυτό το αποτέλεσμα αποθηκεύτηκε πριν υπάρξουν οι έλεγχοι ετοιμότητας. Δοκιμάστε ξανά τον κεντρικό υπολογιστή.",
   "transcoding.mappings.open": "Αντιστοιχίσεις αποθήκευσης",
   "transcoding.mappings.title": "Αντιστοιχίσεις αποθήκευσης για {{name}}",
   "transcoding.mappings.help":

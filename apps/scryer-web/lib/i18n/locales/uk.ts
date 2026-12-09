@@ -57,9 +57,9 @@ const uk: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
     "Файл змінився після попереднього перегляду. Оновіть попередній перегляд.",
   "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
-    "Місце для кошика недоступне. Відновіть доступ і спробуйте ще раз.",
+    "Папка кошика недоступна. Відновіть доступ і спробуйте ще раз.",
   "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
-    "Папка конфлікту містить фільм, що називає інший тайтл. Перемістіть кожен фільм у власну папку, а потім оновіть попередній перегляд.",
+    "Папка конфлікту містить фільм, назва якого вказує на інший тайтл. Перемістіть кожен фільм у власну папку, а потім оновіть попередній перегляд.",
   "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
     "Цей тайтл розділено на частини, тож залишення одного файлу вилучить інші. Скористайтеся «Прийняти все».",
   "pendingImports.conflict.select": "Вибрати конфлікт",
@@ -113,7 +113,7 @@ const uk: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Залишити одну папку",
   "settings.copyVerificationTitle": "Перевірка копіювання",
   "settings.copyVerificationScope":
-    "Застосовується до імпорту з клієнтів завантаження та переміщення бібліотек і кореневих папок. За замовчуванням — «Швидка». Виберіть «Повна», якщо переносите дані з диска, який збираєтеся стерти.",
+    "Застосовується до імпорту з клієнтів завантаження та переміщення бібліотек і кореневих папок. Типово — «Швидка». Виберіть «Повна», якщо переносите дані з диска, який збираєтеся стерти.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Медіа не вдалося перевірити, тому воно не може замінити наявний файл бібліотеки.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -235,7 +235,7 @@ const uk: LocaleDictionary = {
   "error.reason.NETWORK_BIND_ENV_PINNED":
     "SCRYER_BIND задає адресу Scryer у цій інсталяції, тож її не можна змінити тут.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
-    "Виберіть адресу або значення за замовчуванням, а не обидва.",
+    "Виберіть адресу або типове значення, а не обидва.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
     "Scryer уже використовує це мережеве налаштування, тож перезапуск не потрібен.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
@@ -373,7 +373,7 @@ const uk: LocaleDictionary = {
   "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM":
     "Автоматичний пошук потребує тайтлу й не може вибрати елемент зі списку «Бажане».",
   "error.reason.ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE":
-    "Обмеження смуги пропускання має бути нулем або більше.",
+    "Обмеження пропускної здатності має бути нулем або більше.",
   "error.reason.ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID":
     "Канонічне надсилання завантаження потребує ID завантаження.",
   "error.reason.ACQUISITION_CLIENT_ID_REQUIRED": "Потрібен ID клієнта.",
@@ -1221,7 +1221,7 @@ const uk: LocaleDictionary = {
   "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
     "Не вдалося перевірити користувача Emby.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
-    "Під час закріплення має бути вказано ідентичність зовнішнього облікового запису.",
+    "Під час прив'язування має бути вказано ідентичність зовнішнього облікового запису.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Зовнішній обліковий запис не знайдено.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
@@ -1245,7 +1245,7 @@ const uk: LocaleDictionary = {
   "error.reason.IDENTITY_JELLYFIN_CREDENTIALS_INVALID":
     "Недійсні облікові дані Jellyfin.",
   "error.reason.IDENTITY_JELLYFIN_SERVER_NOT_RECOGNIZED":
-    "Вказаний URL не назвався сервером Jellyfin.",
+    "Сервер за вказаним URL не ідентифікував себе як Jellyfin.",
   "error.reason.IDENTITY_JELLYFIN_SYSTEM_INFO_URL_INVALID":
     "URL системної інформації Jellyfin недійсний.",
   "error.reason.IDENTITY_JELLYFIN_USERS_URL_INVALID":
@@ -1763,13 +1763,13 @@ const uk: LocaleDictionary = {
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY":
     "Керовані дочірні індексатори не можна синхронізувати напряму.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
-    "Керованими дочірніми індексаторами керує синхронізація їхнього батьківського.",
+    "Керованими дочірніми індексаторами керує синхронізація їхнього батьківського індексатора.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
-    "Керованими дочірніми індексаторами керує синхронізація їхнього батьківського, тож їх не можна редагувати напряму.",
+    "Керованими дочірніми індексаторами керує синхронізація їхнього батьківського індексатора, тож їх не можна редагувати напряму.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
     "Керований дочірній індексатор потребує дочірнього ключа.",
   "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
-    "Керований дочірній індексатор потребує батьківського.",
+    "Керований дочірній індексатор потребує батьківського індексатора.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
     "План керованих дочірніх індексаторів містить той самий дочірній ключ кілька разів.",
   "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
@@ -1926,7 +1926,7 @@ const uk: LocaleDictionary = {
   "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
     "Базовий URL WireGuard має використовувати wireguard.",
   "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
-    "Лише тунелі WireGuard приймають публічний ключ піра, попередньо спільний ключ, адреси тунелю, DNS-сервери, MTU або keepalive.",
+    "Лише тунелі WireGuard приймають публічний ключ піра, попередньо узгоджений ключ, адреси тунелю, DNS-сервери, MTU або keepalive.",
   "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID":
     "Ключі WireGuard недійсні.",
   "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
@@ -2279,7 +2279,7 @@ const uk: LocaleDictionary = {
   "error.reason.LOCATION_FILE_CHANGED_WHILE_HASHING":
     "Файл змінився під час хешування.",
   "error.reason.LOCATION_FOLDER_ALREADY_OWNED_TITLE":
-    "Папка вже належить іншому тайтлу; виберіть обмін або перебрання.",
+    "Папка вже належить іншому тайтлу; виберіть «Обміняти папки» або «Забрати папку».",
   "error.reason.LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY":
     "Папка не розташована в кореневій папці цієї бібліотеки.",
   "error.reason.LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE":
@@ -2314,7 +2314,7 @@ const uk: LocaleDictionary = {
   "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
     "Вибрана папка розв'язується поза кореневою папкою своєї бібліотеки.",
   "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
-    "Записана папка тайтлу є кореневою папкою бібліотеки, а не папкою для обміну; натомість переберіть папку.",
+    "Записана папка тайтлу є кореневою папкою бібліотеки, а не папкою для обміну; натомість заберіть папку.",
   "error.reason.LOCATION_RECOVERY_ALREADY_RUNNING": "Відновлення вже триває.",
   "error.reason.LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED":
     "Відновлення вже зафіксовано; відсутня квитанція не може дозволити ще одну копію.",
@@ -2476,7 +2476,7 @@ const uk: LocaleDictionary = {
     "Джерело й місце призначення мають однаковий шлях.",
   "error.reason.LOCATION_STALE_PLAN": "План змінився. Перегляньте його ще раз.",
   "error.reason.LOCATION_TITLE_OWNS_NO_FOLDER_SWAP":
-    "Цей тайтл не володіє папкою для обміну; натомість переберіть папку.",
+    "Цей тайтл не володіє папкою для обміну; натомість заберіть папку.",
   "error.reason.LOCATION_TITLE_SELECTION_REQUIRED":
     "Виберіть принаймні один тайтл для переміщення.",
   "error.reason.LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED":
@@ -2511,9 +2511,9 @@ const uk: LocaleDictionary = {
   "error.reason.LIFECYCLE_FILE_TARGETS_CHANGED":
     "Цільові файли життєвого циклу змінилися; потрібна ще одна оцінка.",
   "error.reason.LIFECYCLE_GRACE_PERIOD_INVALID":
-    "Пільговий період має становити нуль або більше днів.",
+    "Відстрочка має становити нуль або більше днів.",
   "error.reason.LIFECYCLE_GRACE_PERIOD_OUT_OF_RANGE":
-    "Пільговий період має становити не більше 3650 днів (десять років).",
+    "Відстрочка має становити не більше 3650 днів (десять років).",
   "error.reason.LIFECYCLE_MOVIE_HAS_NO_EPISODES":
     "Фільми не мають переліку епізодів.",
   "error.reason.LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED":
@@ -2558,7 +2558,7 @@ const uk: LocaleDictionary = {
     "Ідентичність кандидата на зняття з відстеження життєвим циклом не відповідає його тайтлу.",
   "error.reason.MEDIA_ANALYSIS_INVALID": "Результат аналізу медіа недійсний.",
   "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
-    "Кількість воркерів обкладинок має бути два або чотири.",
+    "Кількість обробників обкладинок має бути два або чотири.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Кодувальник кешованого JPEG повернув недійсний AVIF.",
   "error.reason.MEDIA_CACHED_WEBP_INVALID":
@@ -2573,9 +2573,9 @@ const uk: LocaleDictionary = {
   "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
     "Кешований JPEG перевищує обмеження розміру джерела.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
-    "Продовження закріплення має бути в майбутньому.",
+    "Продовження утримання має бути в майбутньому.",
   "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
-    "Продовження закріплення має подовжувати чинну скінченну оренду.",
+    "Продовження утримання має подовжувати чинний скінченний термін утримання.",
   "error.reason.MEDIA_COLLECTION_NOT_FOUND": "Колекцію не знайдено.",
   "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
     "Потрібно вказати принаймні одне поле колекції.",
@@ -2651,7 +2651,7 @@ const uk: LocaleDictionary = {
   "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
     "Кореневу папку бібліотеки не можна вилучити, доки на неї посилаються тайтли.",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
-    "Закріплення життєвого циклу більше не чинне.",
+    "Утримання життєвого циклу більше не чинне.",
   "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND":
     "Обліковий запис списку не знайдено.",
   "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
@@ -2727,7 +2727,7 @@ const uk: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
     "Потрібен схвалений профіль якості.",
   "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
-    "Продовження закріплення має подовжувати скінченну оренду в майбутнє.",
+    "Продовження утримання має подовжувати скінченний термін утримання в майбутнє.",
   "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
     "Цей запит на медіа вам не належить.",
   "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
@@ -2737,7 +2737,7 @@ const uk: LocaleDictionary = {
     "Тип медіа бібліотеки не відповідає запитаному типу медіа.",
   "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "Бібліотеку не знайдено.",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
-    "Закріплення життєвого циклу не знайдено.",
+    "Утримання життєвого циклу не знайдено.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
     "Схвалення фільму зі списку має зберігати вибраний фільм.",
   "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
@@ -2859,7 +2859,7 @@ const uk: LocaleDictionary = {
   "error.reason.MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS":
     "Локальне налаштування Emby не приймає облікових даних Emby Connect.",
   "error.reason.MEDIA_SERVER_PATH_MAPPINGS_INVALID":
-    "Зіставлення шляхів медіасервера мають мати унікальні шляхи джерел.",
+    "Шляхи джерел у зіставленнях шляхів медіасервера мають бути унікальними.",
   "error.reason.MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER":
     "Обліковий запис Plex не має доступу до вибраного сервера.",
   "error.reason.MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT":
@@ -3108,7 +3108,7 @@ const uk: LocaleDictionary = {
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Оновлення плагіна заблоковано встановленими компонентами.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
-    "Розпаковане корисне навантаження перевищує свій максимальний розмір.",
+    "Розпаковане корисне навантаження перевищує максимально дозволений розмір.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
     "Обмеження розміру після розпакування перевищує максимальний розмір буфера цієї платформи.",
   "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
@@ -3154,27 +3154,27 @@ const uk: LocaleDictionary = {
   "error.reason.PLUGIN_LIST_LINKED_ACCOUNT_REQUIRED":
     "Постачальник списків читає лише власні списки учасника й потребує пов'язаного облікового запису цього учасника.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8":
-    "Ручний каталог плагінів не в UTF-8.",
+    "Каталог плагінів, доданих вручну, не в кодуванні UTF-8.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO":
-    "Джерелу ручного каталогу плагінів бракує репозиторію GitHub.",
+    "Джерелу каталогу плагінів, доданих вручну, бракує репозиторію GitHub.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO":
-    "Ручному плагіну бракує репозиторію вихідного коду.",
+    "Плагіну, доданому вручну, бракує репозиторію вихідного коду.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID":
-    "Репозиторії ручних плагінів мають розміщуватися на github.com.",
+    "Репозиторії плагінів, доданих вручну, мають розміщуватися на github.com.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY":
-    "Репозиторій ручного плагіна має публікувати рівно один запис плагіна.",
+    "Репозиторій плагіна, доданого вручну, має публікувати рівно один запис плагіна.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE":
-    "Репозиторій ручного плагіна не має випуску, сумісного з SDK.",
+    "Репозиторій плагіна, доданого вручну, не має випуску, сумісного з SDK.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO":
-    "Репозиторій ручного плагіна опублікував плагін з іншого репозиторію вихідного коду.",
+    "Репозиторій плагіна, доданого вручну, опублікував плагін з іншого репозиторію вихідного коду.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED":
-    "Потрібна назва файлу для надсилання ручного плагіна.",
+    "Для надсилання плагіна вручну потрібна назва файлу.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID":
-    "Ручний плагін має надсилатися як файл .wasm або .wasm.zst.",
+    "Плагін, що надсилається вручну, має бути файлом .wasm або .wasm.zst.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID":
-    "Вміст надісланого ручного плагіна не є дійсним base64.",
+    "Вміст плагіна, надісланого вручну, не є дійсним base64.",
   "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT":
-    "Надсилання ручного плагіна потребує явного визнання ризику.",
+    "Надсилання плагіна вручну потребує явного визнання ризику.",
   "error.reason.PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON":
     "Плагіну бракує збереженого дескриптора.",
   "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM":
@@ -3200,7 +3200,7 @@ const uk: LocaleDictionary = {
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "Офіційний плагін NZBgeek недоступний для міграції з вбудованого індексатора.",
   "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
-    "Корисне навантаження перевищує свій максимальний розмір.",
+    "Корисне навантаження перевищує максимально дозволений розмір.",
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
     "Корисне навантаження завелике, щоб перевірити його розмір після розпакування.",
   "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
@@ -3358,7 +3358,7 @@ const uk: LocaleDictionary = {
     "Не вдалося побудувати рушій правил запитів.",
   "error.reason.REQUEST_RULE_FIELD_REQUIRED": "Обов'язкове поле порожнє.",
   "error.reason.REQUEST_RULE_LEASE_OUT_OF_RANGE":
-    "Оренда має тривати від 1 до 3650 днів (десять років) або безстроково.",
+    "Термін утримання має становити від 1 до 3650 днів (десять років) або бути безстроковим.",
   "error.reason.REQUEST_RULE_LIBRARY_FACET_MISMATCH":
     "Тип медіа бібліотеки не відповідає запитаному типу медіа.",
   "error.reason.REQUEST_RULE_LIBRARY_NOT_FOUND": "Бібліотеку не знайдено.",
@@ -3383,7 +3383,7 @@ const uk: LocaleDictionary = {
   "error.reason.REQUEST_RULE_SAMPLE_LIBRARY_NOT_FOUND":
     "Зразкову бібліотеку не знайдено.",
   "error.reason.REQUEST_RULE_SAMPLE_REQUESTER_NOT_FOUND":
-    "Зразкового автора запиту не знайдено.",
+    "Зразкового запитувача не знайдено.",
   "error.reason.REQUEST_RULE_SET_NOT_FOUND":
     "Набір правил запитів не знайдено.",
   "error.reason.REQUEST_RULE_TAG_TOO_LONG":
@@ -3515,7 +3515,7 @@ const uk: LocaleDictionary = {
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для облікового запису не встановлено пароля.",
   "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
-    "Невідома заява про можливості суб'єкта.",
+    "Невідоме твердження про можливості суб'єкта.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Адміністратора вимкнено через SCRYER_DISABLE_DEFAULT_ADMIN; вилучіть цей параметр і перезапустіть, перш ніж використовувати типового адміністратора.",
   "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
@@ -3739,7 +3739,7 @@ const uk: LocaleDictionary = {
   "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
     "Новий пароль має відрізнятися від тимчасового.",
   "error.reason.SECURITY_NOT_ENABLED":
-    "Цей постачальник входу не ввімкнено для такого використання.",
+    "Цього постачальника входу не ввімкнено для такого використання.",
   "error.reason.SECURITY_OAUTH_CLIENT_UNAVAILABLE": "Клієнт OAuth недоступний.",
   "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
     "Надання OAuth не придатне для пов'язування з Jellyfin.",
@@ -3748,7 +3748,7 @@ const uk: LocaleDictionary = {
   "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
     "Токени OAuth не можуть передавати дозволи застосунку.",
   "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID":
-    "Недійсні заяви токена OAuth.",
+    "Недійсні твердження токена OAuth.",
   "error.reason.SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED":
     "Автентифікацію ключем доступу не налаштовано.",
   "error.reason.SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID":
@@ -3798,7 +3798,7 @@ const uk: LocaleDictionary = {
   "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
     "Недійсний вміст відповіді реєстрації ключа доступу.",
   "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
-    "Недійсні заяви токена зміни пароля.",
+    "Недійсні твердження токена зміни пароля.",
   "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
     "Непідтримувана версія хешу пароля.",
   "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
@@ -3849,7 +3849,7 @@ const uk: LocaleDictionary = {
   "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
     "Токен кандидата-релізу має невідому область.",
   "error.reason.SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER":
-    "Реліз повідомляє менше сідів, ніж мінімум для цього індексатора.",
+    "За даними релізу, сідів менше, ніж мінімум для цього індексатора.",
   "error.reason.SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE":
     "Запитаний фактор перевірки входу недоступний.",
   "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
@@ -4181,13 +4181,13 @@ const uk: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Призначте цій голові простий літерал: рядок у лапках, ціле число для set_lease_days або список рядків у лапках для голів міток і мов аудіо.",
   "error.ruleActionValueInvalid":
-    "Значення цієї голови недійсне: назва не може бути порожньою, мітки мають бути дійсними, оренда триває від 0 до 3650 днів, а значення відстеження й мови мають бути серед тих, що пропонує Scryer.",
+    "Значення цієї голови недійсне: назва не може бути порожньою, мітки мають бути дійсними, термін утримання — від 0 до 3650 днів, а значення відстеження й мови мають бути серед тих, що пропонує Scryer.",
   "error.ruleActionUnknownQualityProfile":
     "Профілю якості з такою назвою немає, тож правило не може його застосувати.",
   "error.ruleActionUndefinedTag":
     "Цю мітку не визначено в «Налаштування › Мітки», тож її буде відкинуто під час застосування правила.",
   "settings.regoSnippet.shapeRequest":
-    "Встановити оренду, яку записує схвалення, коли умова виконується.",
+    "Встановити термін утримання, який записує схвалення, коли умова виконується.",
   "settings.regoSnippet.tagRequest":
     "Позначити запитаний тайтл міткою, коли умова виконується.",
   "error.ruleHostHelperRedefined":
@@ -4224,7 +4224,7 @@ const uk: LocaleDictionary = {
   "error.reason.INTERFACE_ACTION_PARAMETERS_UNEXPECTED":
     "Цей крок дії не приймає параметрів.",
   "error.reason.INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT":
-    "Виберіть тривалість оренди для попереднього перегляду або необмежену оренду, але не обидва.",
+    "Виберіть для попереднього перегляду або термін утримання, або необмежене утримання, але не обидва.",
   "error.reason.INTERFACE_MINIMUM_AVAILABILITY_INVALID":
     "Виберіть доступність: анонсовано, у кінотеатрах або випущено.",
   "error.reason.INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED":
@@ -4456,7 +4456,7 @@ const uk: LocaleDictionary = {
   "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
     "Виберіть тайтл для пошуку релізів.",
   "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
-    "Виберіть тривалість оренди або необмежену оренду, але не обидва.",
+    "Виберіть або термін утримання, або необмежене утримання, але не обидва.",
   "error.reason.INTERFACE_RESERVED_TAG":
     "Щоб змінити зарезервовані мітки, використовуйте параметри тайтлу.",
   "error.reason.INTERFACE_RESTORE_SETUP_REQUIRED":
@@ -4505,10 +4505,10 @@ const uk: LocaleDictionary = {
     "Це встановлення не придатне для запитаного оновлення.",
   "error.libraryScanAlreadyRunning": "Сканування бібліотеки вже триває.",
   "error.externalImportSessionGone":
-    "Сеанс імпорту минув. Підключіться знову, щоб продовжити.",
+    "Термін дії цього сеансу імпорту минув. Підключіться знову, щоб продовжити.",
   "error.tagAlreadyExists": "Мітка з такою назвою вже існує.",
   "error.ruleTargetsPerson":
-    "Щоб використовувати в правилі поля автора запиту, потрібен дозвіл на керування дозволами.",
+    "Щоб використовувати в правилі поля запитувача, потрібен дозвіл на керування дозволами.",
   "error.rulePackUpToDate": "Цей пакет правил уже актуальний.",
   "error.lifecycleArmCountMismatch":
     "Кількість кандидатів змінилася. Перегляньте й підтвердьте поточну кількість ще раз.",
@@ -4592,9 +4592,10 @@ const uk: LocaleDictionary = {
   "settings.downloadClientHttpMaxConnectionsPerHost": "З'єднань на хост",
   "settings.downloadClientHttpMaxConnectionsPerHostHelp":
     "Скільки завантажень можуть одночасно отримувати дані з одного сервера (від 1 до 8).",
-  "settings.downloadClientHttpBandwidthLimit": "Обмеження смуги (KiB/s)",
+  "settings.downloadClientHttpBandwidthLimit":
+    "Обмеження пропускної здатності (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
-    "Обмежує завантаження на цій машині, спільне для всіх завантажень цього клієнта. Порожнє значення або 0 означає без обмежень.",
+    "Обмежує швидкість завантаження на цій машині; обмеження спільне для всіх завантажень цього клієнта. Порожнє значення або 0 означає без обмежень.",
   "settings.downloadClientTorboxApiKey": "Токен API",
   "settings.downloadClientTorboxApiKeyHelp":
     "Токен API облікового запису TorBox.",
@@ -5072,7 +5073,7 @@ const uk: LocaleDictionary = {
   "dashboard.recycleBinDueIn": "Через {{hours}} год",
   "dashboard.lifecycleUpcoming": "Найближчі дії життєвого циклу",
   "dashboard.panel.lifecycleUpcomingDescription":
-    "Дії, які невдовзі виконають увімкнені правила життєвого циклу, від найближчих. Додайте панель кілька разів, щоб стежити за різними діями.",
+    "Дії, які невдовзі виконають увімкнені правила життєвого циклу, від найближчих. Додайте блок кілька разів, щоб стежити за різними діями.",
   "dashboard.lifecycleUpcomingEmpty":
     "Жодне ввімкнене правило життєвого циклу не має найближчих дій.",
   "dashboard.lifecycleUpcomingEmptyFiltered":
@@ -5081,8 +5082,8 @@ const uk: LocaleDictionary = {
     "Правила життєвого циклу вимкнено для цього екземпляра, тож найближчих дій немає.",
   "dashboard.lifecycleUpcomingPaused": "Дії призупинено",
   "dashboard.lifecycleUpcomingSettingsDescription":
-    "Виберіть, за якими діями стежить ця панель і як вона називається.",
-  "dashboard.lifecycleUpcomingName": "Назва панелі",
+    "Виберіть, за якими діями стежить цей блок і як він називається.",
+  "dashboard.lifecycleUpcomingName": "Назва блока",
   "dashboard.lifecycleUpcomingAllActions": "Усі дії",
   "dashboard.layout.edit": "Редагувати панель",
   "dashboard.layout.editing": "Редагування панелі",
@@ -5129,7 +5130,7 @@ const uk: LocaleDictionary = {
   "dashboard.layout.refusal.panelSettingsInvalid":
     "Блок у цьому макеті має параметри, які сервер не може зберегти.",
   "discovery.failedToLoad": "Не вдалося завантажити рекомендації",
-  "discovery.featured": "Вибране",
+  "discovery.featured": "Добірка",
   "discovery.add": "Додати",
   "discovery.request": "Запитати",
   "discovery.requested": "Запитано",
@@ -5306,7 +5307,7 @@ const uk: LocaleDictionary = {
   "settings.noExternalAccountInvites":
     "Запрошень для зовнішніх облікових записів ще немає.",
   "settings.externalAccountInviteStatusDisabled": "Вимкнено",
-  "settings.externalAccountInviteStatusLoggedIn": "Увійшов",
+  "settings.externalAccountInviteStatusLoggedIn": "Вхід виконано",
   "settings.externalAccountInviteStatusPending": "Очікує",
   "settings.externalAccountInviteStatusActive": "Активне",
   "settings.externalAccountInviteProviderUser": "Користувач постачальника",
@@ -5582,7 +5583,7 @@ const uk: LocaleDictionary = {
   "libraryFilter.selectedCount.many": "{{count}} бібліотек",
   "settings.librariesLabel": "Бібліотеки",
   "settings.libraryNameLabel": "Назва бібліотеки",
-  "settings.libraryNamePlaceholder": "Діти",
+  "settings.libraryNamePlaceholder": "Для дітей",
   "settings.libraryNewButton": "Нова бібліотека",
   "settings.librarySaveAndScanButton": "Зберегти й сканувати",
   "settings.librarySaveOnlyButton": "Лише зберегти",
@@ -5706,7 +5707,7 @@ const uk: LocaleDictionary = {
   "jobs.fullHashBackfillFailures": "Файли, які не вдалося хешувати",
   "jobs.fullHashBackfillFailuresMore": "…і ще не показано: {{count}}",
   "jobs.nextRunPrefix": "Наступний запуск: {{value}}",
-  "jobs.nothingToDo": "Нічого робити, перевірено {{value}}",
+  "jobs.nothingToDo": "Роботи немає, перевірено {{value}}",
   "jobs.startedAt": "Запущено {{value}}",
   "activity.jobs.queuedAt": "Поставлено в чергу {{value}}",
   "jobs.completedAt": "Завершено {{value}}",
@@ -5727,7 +5728,7 @@ const uk: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Цей пошук більше не виконується.",
   "jobs.cancelSearchFailed": "Не вдалося скасувати пошук.",
   "jobs.action.runArtworkNow": "Запустити зараз (поза розкладом)",
-  "jobs.status.idle": "Бездіяльне",
+  "jobs.status.idle": "Неактивне",
   "jobs.status.queued": "У черзі",
   "jobs.status.discovering": "Виявлення",
   "jobs.status.running": "Виконується",
@@ -5766,8 +5767,8 @@ const uk: LocaleDictionary = {
   "jobs.custom.disable": "Вимкнути завдання",
   "jobs.custom.disabled": "Вимкнено",
   "jobs.custom.delete": "Видалити завдання",
-  "jobs.custom.capturedOutput": "Захоплений вивід",
-  "jobs.custom.noOutput": "Запусків із захопленим виводом ще немає.",
+  "jobs.custom.capturedOutput": "Збережений вивід",
+  "jobs.custom.noOutput": "Запусків зі збереженим виводом ще немає.",
   "jobs.custom.started": "Запущено",
   "jobs.custom.duration": "Тривалість",
   "jobs.custom.exitCode": "Код виходу",
@@ -5935,7 +5936,7 @@ const uk: LocaleDictionary = {
     "Скільки утримувати торрент-релізи перед отриманням. 0 = отримувати одразу.",
   "settings.delayProfileProtocolModeLabel": "Режим протоколу",
   "settings.delayProfileProtocolModeHelp":
-    "Затримки відлічуються від часу, коли індексатор опублікував реліз. Бажаний протокол обирає між в іншому рівноцінними релізами й визначає право на обхід.",
+    "Затримки відлічуються від часу, коли індексатор опублікував реліз. Бажаний протокол вирішує вибір між релізами, рівноцінними за іншими ознаками, і визначає право на обхід.",
   "settings.delayProfileProtocolMode.preferUsenet": "Перевага Usenet",
   "settings.delayProfileProtocolMode.preferTorrent": "Перевага торрентам",
   "settings.delayProfileProtocolMode.onlyUsenet": "Лише Usenet",
@@ -5947,7 +5948,7 @@ const uk: LocaleDictionary = {
   "settings.delayProfileBypassPlaceholder":
     "Залиште порожнім, щоб ніколи не обходити",
   "settings.delayProfileBypassHelp":
-    "Якщо реліз за бажаним протоколом має оцінку на рівні цього порогу або вище, отримати його одразу незалежно від затримки.",
+    "Якщо реліз за бажаним протоколом має оцінку на рівні цього порогу або вище, його буде отримано одразу незалежно від затримки.",
   "settings.delayProfileBypassHighestQualityLabel":
     "Обходити затримку для найвищої якості",
   "settings.delayProfileBypassHighestQualityHelp":
@@ -6016,11 +6017,11 @@ const uk: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersBadge": "Сідів ≥ {{value}}",
   "settings.seedingMinimumSeedersFloorLabel": "Типовий мінімум сідів",
   "settings.seedingMinimumSeedersFloorHelp":
-    "Застосовується, коли жоден профіль роздачі не охоплює індексатор, з якого надійшов реліз. Введіть 0, щоб дозволити релізи без сідів будь-де.",
+    "Застосовується, коли жоден профіль роздачі не охоплює індексатор, з якого надійшов реліз. Введіть 0, щоб скрізь дозволити релізи без сідів.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Типовий мінімум сідів збережено.",
   "settings.seedingProfileSeedTimeHelp":
-    "Зупинити роздачу, щойно торрент роздавався стільки часу. Порожнє значення передає рішення власному обмеженню клієнта завантаження.",
+    "Зупинити роздачу, щойно час роздачі торрента досягне цього значення. Порожнє значення передає рішення власному обмеженню клієнта завантаження.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission не має обмеження загального часу роздачі, тож там це відповідає його обмеженню бездіяльності.",
   "settings.seedingProfileBehaviorColumn": "Поведінка",
@@ -6611,8 +6612,8 @@ const uk: LocaleDictionary = {
     "Бо вам подобаються дівчата-чарівниці",
   "settings.keepHistoryForever": "Зберігати історію назавжди",
   "settings.historyRetentionDaysHeader": "Зберігати історію протягом",
-  "settings.historyRetentionDaysSuffix": "дн",
-  "settings.securitySessionDurationSuffix": "дн",
+  "settings.historyRetentionDaysSuffix": "дн.",
+  "settings.securitySessionDurationSuffix": "дн.",
   "settings.generalSaved": "Загальні налаштування збережено.",
   "settings.verificationDepthHelp":
     "Наскільки ретельно Scryer перевіряє скопійований файл, перш ніж змінювати джерело.",
@@ -6802,7 +6803,7 @@ const uk: LocaleDictionary = {
   "toast.viewInActivity": "Переглянути в активності",
   "label.back": "Назад",
   "label.close": "Закрити",
-  "label.dismiss": "Відхилити",
+  "label.dismiss": "Приховати",
   "label.copy": "Копіювати",
   "label.copied": "Скопійовано",
   "pwa.offline": "Ви офлайн. Деякі функції можуть бути недоступні.",
@@ -6952,8 +6953,8 @@ const uk: LocaleDictionary = {
   "libraryGraph.moreLikeThisEmpty": "Схожого ще немає.",
   "libraryGraph.backToOverview": "Назад до огляду",
   "libraryGraph.findingMoreLikeThis": "Пошук схожого…",
-  "libraryGraph.reason.recommendedBy": "Рекомендовано на {{sources}}",
-  "libraryGraph.reason.similarOn": "Схоже на {{sources}}",
+  "libraryGraph.reason.recommendedBy": "Рекомендовано за даними {{sources}}",
+  "libraryGraph.reason.similarOn": "Схожі за даними {{sources}}",
   "libraryGraph.reason.shares": "Спільне: {{terms}}",
   "libraryGraph.recommendationGroupsLabel": "Групи рекомендацій",
   "libraryGraph.notInLibrary": "Немає у вашій бібліотеці",
@@ -7115,11 +7116,11 @@ const uk: LocaleDictionary = {
     "Жоден файл не буде переміщено. Зміниться лише збіг папки та похідні від нього зв'язки медіа.",
   "title.changeFolderConflictHeading": "Ця папка вже належить іншому тайтлу",
   "title.changeFolderChooseResolution":
-    "Щоб продовжити, виберіть «Обміняти папки» або «Перебрати папку».",
+    "Щоб продовжити, виберіть «Обміняти папки» або «Забрати папку».",
   "title.changeFolderSwapAction": "Обміняти папки",
   "title.changeFolderSwapExplanation":
     "{{owner}} отримує поточну папку цього тайтлу, а цей тайтл отримує {{folder}}. Обидва тайтли буде повторно проскановано.",
-  "title.changeFolderTakeOverAction": "Перебрати папку",
+  "title.changeFolderTakeOverAction": "Забрати папку",
   "title.changeFolderTakeOverExplanation":
     "Цей тайтл отримує {{folder}}. {{owner}} залишається без папки, втрачає збіг і потребує виправлення в «Очікуваних імпортах».",
   "title.changeFolderConfirm": "Змінити папку",
@@ -7274,7 +7275,7 @@ const uk: LocaleDictionary = {
     "Стеження за відтворенням для життєвого циклу",
   "activity.jobs.services.runtimeHealth": "Стан роботи",
   "activity.jobs.services.imageCache": "Кеш зображень",
-  "activity.jobs.services.state.idle": "Бездіяльна",
+  "activity.jobs.services.state.idle": "Неактивна",
   "activity.jobs.services.state.working": "Працює",
   "activity.jobs.services.state.waiting": "Очікує",
   "activity.jobs.services.state.failing": "Збої",
@@ -7322,7 +7323,7 @@ const uk: LocaleDictionary = {
   "activity.jobs.imageOutcome.outsideWindow":
     "Зупинено, коли нічне вікно закрилося; решта чекає наступного вікна",
   "activity.jobs.imageOutcome.imagesFailed":
-    "Деякі зображення не вдалися; їх буде повторено в одному з наступних запусків",
+    "Деякі зображення не вдалося обробити; повторна спроба буде в одному з наступних запусків",
   "activity.jobs.imageOutcome.collectionSyncFailed":
     "Постери оновлено, але синхронізація колекцій із медіасерверами не вдалася",
   "activity.jobs.queuePosition": "№{{position}} у черзі · {{reason}}",
@@ -7332,24 +7333,24 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Кодування постійно не вдавалося: ffmpeg надто довго не просувався.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Кодування постійно не вдавалося: воркер не зміг надіслати результат до Scryer.",
+    "Кодування постійно не вдавалося: обробник не зміг надіслати результат до Scryer.",
   "transcoding.job.reason.passEnd.workerError":
-    "Кодування постійно не вдавалося: воркер не зміг запустити ffmpeg чи стежити за ним.",
+    "Кодування постійно не вдавалося: обробник не зміг запустити ffmpeg чи стежити за ним.",
   "transcoding.job.reason.passEnd.sourceFailed":
     "Кодування постійно не вдавалося: під час кодування не вдалося прочитати джерело.",
   "transcoding.job.reason.passEnd.scratchLow":
-    "Кодування постійно не вдавалося: у воркера закінчувався тимчасовий простір.",
+    "Кодування постійно не вдавалося: в обробника закінчувався тимчасовий простір.",
   "transcoding.job.reason.passEnd.workerPanicked":
-    "Кодування постійно не вдавалося: сам воркер дав збій під час виконання.",
+    "Кодування постійно не вдавалося: сам обробник дав збій під час виконання.",
   "transcoding.job.reason.passEnd.sshRunStalled":
     "Кодування постійно не вдавалося: ffmpeg на хості надто довго не просувався.",
   "transcoding.job.reason.passEnd.sshRunScratchFull":
     "Кодування постійно не вдавалося: у тимчасовій папці транскодування Scryer закінчилося місце.",
   "transcoding.job.reason.passRefused":
-    "Воркер відмовився виконувати кодування.",
-  "transcoding.job.reason.workerRefused": "Воркер не прийняв завдання.",
+    "Обробник відмовився виконувати кодування.",
+  "transcoding.job.reason.workerRefused": "Обробник не прийняв завдання.",
   "transcoding.job.reason.sourceSizeOutOfRange":
-    "Вихідний файл більший або менший, ніж приймає воркер.",
+    "Вихідний файл більший або менший, ніж приймає обробник.",
   "transcoding.job.reason.sourceUnreadable":
     "Не вдалося прочитати вихідний файл.",
   "transcoding.job.reason.sourceChanged":
@@ -7373,25 +7374,27 @@ const uk: LocaleDictionary = {
     "Очікування, доки розклад транскодування дозволить.",
   "transcoding.job.reason.waitingForPauseSwitch":
     "Очікування відновлення транскодування.",
-  "transcoding.job.reason.waitingForWorker": "Очікування підключення воркера.",
-  "transcoding.job.reason.waitingForFreeWorker": "Очікування вільного воркера.",
+  "transcoding.job.reason.waitingForWorker":
+    "Очікування підключення обробника.",
+  "transcoding.job.reason.waitingForFreeWorker":
+    "Очікування вільного обробника.",
   "transcoding.job.reason.waitingForCapableWorker":
-    "Очікування воркера з кодувальником профілю.",
+    "Очікування обробника з кодувальником профілю.",
   "transcoding.job.reason.waitingForTenBitEncoder":
-    "Очікування воркера, кодувальник якого записує 10-бітне відео.",
+    "Очікування обробника, кодувальник якого записує 10-бітне відео.",
   "transcoding.job.reason.waitingForNewerWorker":
-    "Очікування воркера достатньо нової версії для цього завдання.",
+    "Очікування обробника достатньо нової версії для цього завдання.",
   "transcoding.job.reason.attachmentsLost":
     "Закодований файл не містить вкладень, які є в джерелі.",
   "transcoding.job.reason.guardBitDepth":
     "Кодувальник не може записати глибину кольору профілю для цього джерела.",
   "transcoding.job.reason.guardFilter":
-    "У ffmpeg воркера немає фільтра, потрібного для кодування.",
+    "У ffmpeg обробника немає фільтра, потрібного для кодування.",
   "transcoding.job.reason.guardSubtitle":
-    "ffmpeg воркера не може перетворити доріжку субтитрів, потрібну для кодування.",
+    "ffmpeg обробника не може перетворити доріжку субтитрів, потрібну для кодування.",
   "transcoding.job.reason.waitingInQueue": "Очікування попередніх завдань.",
   "transcoding.job.reason.waitingForWorkerReturn":
-    "Очікування повторного підключення свого воркера.",
+    "Очікування повторного підключення свого обробника.",
   "transcoding.job.reason.waitingAfterSshHostRun":
     "Очікування повторного запуску. {{reason}}",
   "transcoding.job.reason.sshHostRunNotHeld":
@@ -7420,17 +7423,17 @@ const uk: LocaleDictionary = {
   "transcoding.job.phase.assembling": "Об'єднання частин",
   "transcoding.job.phase.placing": "Перевірка й розміщення",
   "transcoding.job.source.mapped":
-    "Читає джерело зі сховища, зіставленого на хості воркера.",
+    "Читає джерело зі сховища, зіставленого на хості обробника.",
   "transcoding.job.source.link": "Читає джерело через з'єднання.",
   "transcoding.job.source.linkFallback":
     "Читає джерело через з'єднання: {{reason}}",
   "transcoding.job.sourceFallback.invalid": "зіставлений шлях непридатний",
   "transcoding.job.sourceFallback.inScratch":
-    "зіставлений шлях усередині тимчасової папки воркера",
+    "зіставлений шлях усередині тимчасової папки обробника",
   "transcoding.job.sourceFallback.notFound": "зіставлений файл не знайдено",
   "transcoding.job.sourceFallback.notAFile": "зіставлений шлях не є файлом",
   "transcoding.job.sourceFallback.permissionDenied":
-    "воркеру не дозволено читати зіставлений файл",
+    "обробнику не дозволено читати зіставлений файл",
   "transcoding.job.sourceFallback.sizeDiffers":
     "розмір зіставленого файлу відрізняється",
   "transcoding.job.sourceFallback.sampleDiffers":
@@ -7457,7 +7460,7 @@ const uk: LocaleDictionary = {
   "activity.activityFilter.seeding": "Роздаються",
   "activity.activityFilter.warning": "Попередження",
   "activity.historyFilter.all": "Усі",
-  "activity.scryerSubmitted": "Надіслано Scryer",
+  "activity.scryerSubmitted": "Надіслано зі Scryer",
   "activity.selectAllImportItems": "Вибрати всі елементи імпорту",
   "activity.selectImportItem": "Вибрати елемент імпорту",
   "activity.selectedImportCount": "Вибрано: {{count}}",
@@ -7582,7 +7585,7 @@ const uk: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Цей елемент клієнта тепер належить іншому завантаженню. Оновіть чергу й спробуйте ще раз.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
-    "Це завантаження вже імпортовано, воно не вдалося або ігнорується, тож його попередження більше не може змінитися.",
+    "Це завантаження вже імпортовано, проігноровано або воно завершилося невдачею, тож його попередження більше не може змінитися.",
   "queue.ignoreSuccess": "Завантаження проігноровано.",
   "queue.ignoreFailed": "Не вдалося проігнорувати завантаження.",
   "queue.releaseHeldSources": "Звільнити утримувані джерела",
@@ -7615,7 +7618,7 @@ const uk: LocaleDictionary = {
   "queue.releaseHeldSourcesUnproven":
     "Утримувані джерела звільнено, але ніщо не доводить імпорт кожного файлу завантаження, тож його не позначено імпортованим і нічого не прибрано. Імпортуйте решту або вилучіть його самостійно.",
   "queue.releaseHeldSourcesNotSettledNothingCleaned":
-    "Утримувані джерела звільнено, але завантаження не розв'язано й нічого не прибрано.",
+    "Утримувані джерела звільнено, але обробку завантаження не завершено й нічого не прибрано.",
   "queue.releaseHeldSourcesWorkspacesPreserved":
     "Деякі тимчасові папки розпакування збережено: {{reasons}}.",
   "queue.releaseHeldSourcesPreservedNotOwned":
@@ -7699,7 +7702,7 @@ const uk: LocaleDictionary = {
   "system.diagnosticsBundle.download": "Завантажити діагностичний пакет",
   "system.diagnosticsBundle.preparing": "Підготовка діагностики…",
   "system.diagnosticsBundle.helper":
-    "Журнали, метрики й зведення налаштувань в одному файлі для супровідника. Пакет очищується від чутливих даних за принципом найкращих зусиль, і ним безпечно ділитися в тікеті Discord, але не рекомендується викладати його в GitHub issues чи публічних каналах Discord.",
+    "Журнали, метрики й зведення налаштувань в одному файлі для супровідника. Пакет по змозі очищується від чутливих даних, і ним безпечно ділитися в тікеті Discord, але не рекомендується викладати його в GitHub issues чи публічних каналах Discord.",
   "system.diagnosticsBundle.failed":
     "Не вдалося завантажити діагностичний пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -7793,10 +7796,10 @@ const uk: LocaleDictionary = {
   "settings.advancedConfig": "Додатково",
   "settings.managedIndexerBadge": "Керований",
   "settings.managedByIndexer": "Керується {{name}}",
-  "settings.managedByParent": "Керується батьківським",
+  "settings.managedByParent": "Керується батьківським індексатором",
   "settings.managesIndexerCount": "Керує індексаторами: {{count}}",
   "settings.managedIndexerReadOnly":
-    "Керовані індексатори контролюються синхронізацією батьківського й не можуть редагуватися напряму.",
+    "Керовані індексатори контролюються синхронізацією батьківського індексатора й не можуть редагуватися напряму.",
   "settings.indexerRateLimits": "Обмеження частоти",
   "settings.indexerDownloadClient": "Клієнт завантаження",
   "settings.indexerDownloadClientLabel": "Клієнт завантаження для {{name}}",
@@ -7844,9 +7847,9 @@ const uk: LocaleDictionary = {
     "Вимкнути вхід для {{name}}? Облікові дані й фактори буде збережено, але наявні сеанси буде відкликано.",
   "settings.rules": "Власні правила",
   "settings.noRulesFound": "Власних правил не налаштовано.",
-  "settings.trashPacksTitle": "Локальні пакети TRaSH Guides",
+  "settings.trashPacksTitle": "Пакети локалей TRaSH Guides",
   "settings.trashPacksHelp":
-    "Пакети лише з оцінками на основі TRaSH Guides. Виберіть пакет, щоб застосувати його попередньо визначену мовно-регіональну політику.",
+    "Пакети лише з оцінками на основі TRaSH Guides. Виберіть пакет, щоб застосувати його наперед визначену політику локалі.",
   "settings.trashPackFrenchConflict":
     "«{{name}}» уже ввімкнено. Вимкніть його, перш ніж вмикати інший французький пакет.",
   "settings.ruleCreate": "Створити правило",
@@ -7885,7 +7888,7 @@ const uk: LocaleDictionary = {
   "settings.ruleAiPrompt": "Запит для ШІ",
   "settings.ruleAiPromptTitle": "Створити правило за допомогою ШІ",
   "settings.ruleAiPromptDescription":
-    "Опишіть бажаний результат, а потім скопіюйте запит в ШІ-асистента.",
+    "Опишіть бажаний результат, а потім скопіюйте запит у ШІ-асистента.",
   "settings.ruleAiPromptOutcome": "Бажаний результат",
   "settings.ruleAiPromptOutcomePlaceholder":
     "Наприклад: додати 100 балів релізам із японським аудіо.",
@@ -8029,7 +8032,7 @@ const uk: LocaleDictionary = {
   "settings.maintainerrImportCode.actionUnsupported":
     "Дія групи не має відповідника в Scryer для її типу медіа.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
-    "Профіля якості групи немає серед профілів Sonarr або Radarr.",
+    "Профілю якості групи немає серед профілів Sonarr або Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
     "Жоден профіль якості Scryer не має назви профілю якості групи.",
   "settings.maintainerrImportCode.sourceTooLarge":
@@ -8037,7 +8040,7 @@ const uk: LocaleDictionary = {
   "settings.maintainerrImportCode.sourceInvalid":
     "Перекладене правило не пройшло перевірку правил життєвого циклу.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Правило вказує користувача, якого немає серед користувачів Scryer, тож для цього користувача воно нічого не збігає.",
+    "Правило вказує користувача, якого немає серед користувачів Scryer, тож для цього користувача воно ні з чим не збігається.",
   "settings.maintainerrImportCode.factApproximate":
     "Правило читає факт Scryer, що дещо відрізняється від факту Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
@@ -8086,7 +8089,7 @@ const uk: LocaleDictionary = {
     "Подання, заявлене назвою релізу; null означає невідомо",
   "settings.refSectionStereoscopy": "— Стереоскопічне подання",
   "settings.refStereoPresentation":
-    "two_d, three_d або mixed_2d_3d; це заяви назви, а не перевірені властивості потоку",
+    "two_d, three_d або mixed_2d_3d; це твердження назви, а не перевірені властивості потоку",
   "settings.refStereoLayout":
     "side_by_side, top_bottom, frame_sequential, row_interleaved, column_interleaved, checkerboard або anaglyph; null, якщо не вказано, суперечливо чи змішано",
   "settings.refStereoSampling":
@@ -8100,7 +8103,7 @@ const uk: LocaleDictionary = {
   "settings.refReleaseIsProper": "true, якщо реліз позначено як Proper",
   "settings.refReleaseIsRepack": "true, якщо реліз позначено як Repack",
   "settings.refReleaseIsAiEnhanced":
-    "true, якщо розбирач виявив позначку покращеного ШІ кодування",
+    "true, якщо розбирач виявив позначку кодування, покращеного за допомогою ШІ",
   "settings.refReleaseIsHardcodedSubs":
     "true, якщо в назві релізу виявлено вшиті субтитри",
   "settings.refReleaseIsPasswordProtected":
@@ -8221,7 +8224,7 @@ const uk: LocaleDictionary = {
   "settings.refProfileScoringPersona":
     "Визначена персона: balanced, audiophile, efficient або compatible",
   "settings.refProfileScoringOverrides":
-    "Явні вибори профілю; null залишає типове значення персони без змін",
+    "Явно вибрані параметри профілю; null залишає типове значення персони без змін",
   "settings.refSectionScoringOverrides": "— Перевизначення оцінювання",
   "settings.refOverrideX265":
     "Дозволити HEVC не в 4K; null успадковує типове значення персони",
@@ -8437,7 +8440,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.refusal.collectionTextTooLong":
     "Підпис може містити щонайбільше 60 символів.",
   "settings.overlays.refusal.collectionLogoTooLarge":
-    "Логотип може мати щонайбільше 2 МБ.",
+    "Логотип може мати щонайбільше 2 MB.",
   "settings.overlays.refusal.collectionLogoUnsupported":
     "Логотипи можуть бути зображеннями PNG, JPEG або WebP.",
   "settings.overlays.refusal.collectionLogoSourceUnknown":
@@ -8463,7 +8466,7 @@ const uk: LocaleDictionary = {
     "Scryer зберігає відрендерений постер для кожного тайтлу в {{library}} у своїй папці даних. Переконайтеся, що для нього є місце.",
   "settings.overlays.enableEpisodesTitle": "Увімкнути оверлеї епізодів?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer зберігає власне зображення для кожного епізоду з файлом у {{library}} у своїй папці даних, що може займати багато місця на диску. Scryer замінює зображення епізодів медіасервера власною копією кадру епізоду з джерела. Пізніше вимкнення повертає звичайний кадр, а не власну картку епізоду, яка була раніше.",
+    "Scryer зберігає власне зображення для кожного епізоду з файлом у {{library}} у своїй папці даних, що може займати багато місця на диску. Scryer замінює зображення епізодів медіасервера власною копією кадру епізоду з джерела. Якщо згодом це вимкнути, буде повернуто звичайний кадр, а не власну картку епізоду, яка була раніше.",
   "settings.overlays.diskEstimatePosters":
     "Орієнтовне місце на диску: {{size}}; тайтлів: {{count}}.",
   "settings.overlays.diskEstimateEpisodes":
@@ -8532,7 +8535,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.ratingLayout": "Логотип",
   "settings.overlays.ratingLayoutAbove": "Над оцінкою",
   "settings.overlays.ratingLayoutBeside": "Поруч з оцінкою",
-  "settings.overlays.stackDirection": "Стос",
+  "settings.overlays.stackDirection": "Напрямок",
   "settings.overlays.stackDown": "Донизу",
   "settings.overlays.stackUp": "Догори",
   "settings.overlays.stackRight": "Праворуч",
@@ -8816,7 +8819,7 @@ const uk: LocaleDictionary = {
   "settings.pluginManualUploadFormats":
     "Підтримувані формати: .wasm і .wasm.zst",
   "settings.pluginManualFileUnsupported":
-    "Ручне вивантаження плагіна має бути файлом .wasm або .wasm.zst.",
+    "Файл плагіна для ручного вивантаження має бути у форматі .wasm або .wasm.zst.",
   "settings.pluginManualUploadConfirmTitle":
     "Встановити локальний файл плагіна?",
   "settings.pluginManualUploadConfirmDescription":
@@ -8943,9 +8946,9 @@ const uk: LocaleDictionary = {
   "qualityProfile.useDefaultQualityFallback":
     "Використовувати типову резервну якість",
   "qualityProfile.defaultCategoryProfiles": "Типові профілі категорій",
-  "qualityProfile.scoringAndPreferences": "Оцінювання й уподобання",
+  "qualityProfile.scoringAndPreferences": "Оцінювання й вподобання",
   "qualityProfile.scoringAndPreferencesInfo":
-    "Керуйте ранжуванням і фільтрацією релізів. Задайте персону оцінювання, уподобання та поведінку покращень.",
+    "Керуйте ранжуванням і фільтрацією релізів. Задайте персону оцінювання, вподобання та поведінку покращень.",
   "qualityProfile.facetPersonaUseDefault": "Використовувати типове",
   "qualityProfile.scoringPersona": "Персона оцінювання",
   "qualityProfile.scoringPersonaInfo":
@@ -9000,7 +9003,7 @@ const uk: LocaleDictionary = {
   "episode.untitledRelease": "Реліз без назви",
   "episode.filler": "Філер",
   "episode.recap": "Підсумок",
-  "episode.titleTba": "Згодом",
+  "episode.titleTba": "Ще не оголошено",
   "episode.special": "Спецвипуск",
   "episode.ova": "OVA",
   "episode.ona": "ONA",
@@ -9019,12 +9022,12 @@ const uk: LocaleDictionary = {
   "seriesOverview.deleteEpisodeFilesSummary":
     "Файлів: {{files}}; епізодів: {{episodes}}",
   "seriesOverview.deleteEpisodeFilesPreviewFailures":
-    "Не вдалося попередньо переглянути файлів: {{count}}; їх видалення може не вдатися.",
+    "Не вдалося попередньо переглянути файлів: {{count}}; їхнє видалення може не вдатися.",
   "mediaFile.pendingScan": "Очікує сканування",
   "mediaFile.scanFailed": "Сканування не вдалося",
   "mediaFile.reviewRequired": "Потрібен перегляд",
   "mediaFile.discReviewInventory":
-    "Тайтли з останньої перевірки. Збережений вибір і зіставлення епізодів залишаються, доки ви не збережете перевірений вибір.",
+    "Заголовки диска з останньої перевірки. Збережений вибір і зіставлення епізодів залишаються, доки ви не збережете перевірений вибір.",
   "scoring.current": "Поточна оцінка",
   "scoring.score": "Оцінка",
   "scoring.previous": "Попередня оцінка",
@@ -9149,7 +9152,7 @@ const uk: LocaleDictionary = {
   "mediaFile.diagnosticsRead":
     "Прочитано байтів: {{bytes}} за {{milliseconds}} мс",
   "mediaFile.diagnosticsSamples":
-    "Вибрано транспортних пакетів: {{packets}}; заголовків кадрів: {{frames}}",
+    "У вибірці транспортних пакетів: {{packets}}; заголовків кадрів: {{frames}}",
   "mediaFile.diagnosticsCoverage": "Перевірено {{percent}}% байтів джерела",
   "mediaFile.diagnosticsRanges": "Перевірені діапазони байтів",
   "mediaFile.diagnosticsTruncated":
@@ -9240,7 +9243,7 @@ const uk: LocaleDictionary = {
   "mediaIssue.remediationUnavailable":
     "Цей звіт не підходить для вибраної дії.",
   "mediaIssue.reportedFileChanged":
-    "Файл зі звіту більше не відповідає звіту. Попросіть новий звіт на поточний файл.",
+    "Файл зі звіту більше не відповідає звіту. Попросіть надіслати новий звіт про поточний файл.",
   "mediaIssue.reject": "Відхилити",
   "mediaIssue.rejectHint":
     "Файл не позначається як поганий, і нічого на диску не змінюється.",
@@ -9269,7 +9272,7 @@ const uk: LocaleDictionary = {
   "subtitle.hearingImpaired": "HI",
   "subtitle.forced": "Примусові",
   "subtitle.aiTranslated": "ШІ",
-  "subtitle.machineTranslated": "Машинний",
+  "subtitle.machineTranslated": "Машинні",
   "subtitle.external": "Зовнішні",
   "subtitle.manualSearch": "Ручний пошук",
   "subtitle.providersRequiredTitle": "Потрібен постачальник субтитрів",
@@ -9493,7 +9496,7 @@ const uk: LocaleDictionary = {
   "plugins.failure.twoFactorRequired":
     "Сервіс вимагає двофакторний код для цього входу. Натомість використайте ключ API чи пароль застосунку.",
   "plugins.failure.accountBanned":
-    "Сервіс заблокував цей обліковий запис. Зверніться до сервісу, щоб розв'язати це.",
+    "Сервіс заблокував цей обліковий запис. Зверніться до сервісу, щоб вирішити це питання.",
   "plugins.failure.accountDisabled":
     "Сервіс вимкнув цей обліковий запис. Перевірте обліковий запис на вебсайті сервісу.",
   "plugins.failure.endpointNotFound":
@@ -9746,7 +9749,7 @@ const uk: LocaleDictionary = {
   "wanted.colTitle": "Тайтл",
   "wanted.colType": "Тип",
   "wanted.colStatus": "Стан",
-  "wanted.colConvergence": "Зведення",
+  "wanted.colConvergence": "Охоплення",
   "wanted.colLastSearch": "Останній пошук",
   "wanted.colIndexers": "Індексатори",
   "wanted.convergence.searching": "Пошук {{covered}}/{{routed}}",
@@ -9755,7 +9758,7 @@ const uk: LocaleDictionary = {
     "Опитано всі індексатори — нові релізи надходять через RSS. Запустіть пошук, щоб перевірити знову.",
   "wanted.convergence.deferred": "Очікування квоти індексатора",
   "wanted.convergence.deferredHint":
-    "Усі решта індексаторів на паузі або вичерпали квоту; пошук відновиться автоматично.",
+    "Усі інші індексатори на паузі або вичерпали квоту; пошук відновиться автоматично.",
   "wanted.convergence.queuedHot": "У черзі · нещодавні",
   "wanted.convergence.queuedCold": "У черзі · довгий хвіст",
   "wanted.searchJobStarted": "Пошук розпочато.",
@@ -9770,7 +9773,7 @@ const uk: LocaleDictionary = {
   "wanted.searchInvalidSeason":
     "Не вдалося визначити цей сезон. Оновіть тайтл і спробуйте ще раз.",
   "wanted.searchJobComplete":
-    "Пошук завершено: шукано {{processed}}, отримано {{grabbed}}, не вдалося {{failed}}.",
+    "Пошук завершено: оброблено {{processed}}, отримано {{grabbed}}, не вдалося {{failed}}.",
   "wanted.searchJobCancelled":
     "Пошук скасовано після елементів: {{processed}}; отримано {{grabbed}}.",
   "wanted.colPhase": "Фаза",
@@ -9793,7 +9796,7 @@ const uk: LocaleDictionary = {
   "wanted.decision.episodicReleaseForMovie": "Епізоди, а не фільм",
   "wanted.decision.episodeMismatch": "Невідповідність епізоду",
   "wanted.decision.categoryMismatch": "Невідповідність категорії",
-  "wanted.decision.ambiguousIdentity": "Неоднозначна ідентичність",
+  "wanted.decision.ambiguousIdentity": "Неоднозначна ідентифікація",
   "wanted.decision.qualityBlocked": "Якість заблоковано",
   "wanted.decision.episodeAvailabilityBlocked": "Очікування дати виходу",
   "wanted.decision.minimumSeeders": "Замало сідів",
@@ -9900,7 +9903,7 @@ const uk: LocaleDictionary = {
   "settings.notificationChannel": "Канал",
   "settings.notificationTest": "Перевірити",
   "settings.notificationTestSuccess": "Тестове сповіщення успішно надіслано.",
-  "settings.notificationTestFailed": "Тестове сповіщення не вдалося.",
+  "settings.notificationTestFailed": "Не вдалося надіслати тестове сповіщення.",
   "settings.notificationProviderType": "Тип постачальника",
   "settings.notificationNoProviders":
     "Плагінів сповіщень не встановлено. Спершу встановіть плагін сповіщень на сторінці «Плагіни».",
@@ -9938,7 +9941,7 @@ const uk: LocaleDictionary = {
   "settings.notificationEvent.listRequestSubmitted":
     "Запит зі списку надіслано",
   "settings.notificationEvent.listItemHeld": "Елемент списку затримано",
-  "settings.notificationEvent.listTitleLeft": "Тайтл вийшов зі списку",
+  "settings.notificationEvent.listTitleLeft": "Тайтл вибув зі списку",
   "settings.notificationEvent.listSyncFailed":
     "Синхронізація списку не вдалася",
   "settings.notificationEvent.listUnfollowed": "Підписку на список скасовано",
@@ -10035,11 +10038,11 @@ const uk: LocaleDictionary = {
   "setup.qualityTarget": "Якість",
   "setup.scoringFocus": "Персона",
   "setup.personaBalancedDesc":
-    "Розумні типові значення для більшості налаштувань. Добра якість без гонитви за ремуксами.",
+    "Розумні типові значення для більшості конфігурацій. Добра якість без гонитви за ремуксами.",
   "setup.personaAudiophileDesc":
-    "Максимальна точність. Надає пріоритет BluRay, ремуксам, аудіо без втрат, HDR і великим файлам.",
+    "Максимальна точність відтворення. Надає пріоритет BluRay, ремуксам, аудіо без втрат, HDR і великим файлам.",
   "setup.personaEfficientDesc":
-    "Найкраща якість на ГБ. Надає перевагу x265, WEB-DL, компактним кодуванням.",
+    "Найкраща якість на GB. Надає перевагу x265, WEB-DL, компактним кодуванням.",
   "setup.personaCompatibleDesc":
     "Відтворюється всюди. H.264 замість H.265, уникає Dolby Vision, широка підтримка пристроїв.",
   "setup.pluginsTitle": "Встановіть потрібних постачальників",
@@ -10054,7 +10057,7 @@ const uk: LocaleDictionary = {
     "Плагінів не знайдено. Оновіть реєстр або продовжте з вбудованими постачальниками.",
   "setup.recommendedHeading": "Рекомендовані",
   "setup.recommendedHint":
-    "Плагіни, потрібні більшості налаштувань. Встановіть ті, що відповідають тому, як ви використовуєте Scryer.",
+    "Плагіни, потрібні в більшості конфігурацій. Встановіть ті, що відповідають тому, як ви використовуєте Scryer.",
   "setup.recommendedArchiveTitle": "Розпакування архівів",
   "setup.recommendedArchiveReason":
     "Встановіть, якщо користуєтеся торрентами чи завантажуєте субтитри. І те, й інше часто надходить запакованим в архіви RAR чи ZIP.",
@@ -10234,7 +10237,8 @@ const uk: LocaleDictionary = {
   "setup.persona.balanced.name": "Balanced",
   "setup.persona.balanced.desc": "Добра якість за розумного розміру",
   "setup.persona.audiophile.name": "Audiophile",
-  "setup.persona.audiophile.desc": "Максимальна точність, більші файли",
+  "setup.persona.audiophile.desc":
+    "Максимальна точність відтворення, більші файли",
   "setup.persona.efficient.name": "Efficient",
   "setup.persona.efficient.desc": "Менші кодування, економія диска",
   "setup.persona.compatible.name": "Compatible",
@@ -10367,7 +10371,7 @@ const uk: LocaleDictionary = {
   "history.seedingStarted": "Роздача",
   "history.seedingCompleted": "Роздачу завершено",
   "history.subtitleDownloaded": "Субтитри завантажено",
-  "history.subtitleFailed": "Субтитри не вдалися",
+  "history.subtitleFailed": "Не вдалося отримати субтитри",
   "history.subtitleDeleted": "Субтитри видалено",
   "history.subtitleBlocklisted": "Субтитри в чорному списку",
   "history.downloadIgnored": "Ігнорується",
@@ -10434,7 +10438,7 @@ const uk: LocaleDictionary = {
   "indexerErrors.redacted": "[приховано перед збереженням]",
   "indexerErrors.base64Value": "Base64",
   "indexerErrors.previewTruncated":
-    "Попередній перегляд обмежено першим 1 МіБ із {{size}}. Завантажте повне тіло, щоб переглянути всі записані байти.",
+    "Попередній перегляд обмежено першим 1 MiB із {{size}}. Завантажте повне тіло, щоб переглянути всі записані байти.",
   "indexerErrors.emptyBody": "Тіло відповіді порожнє.",
   "indexerErrors.binaryBody":
     "Ця відповідь розміром {{size}} не є дійсним UTF-8. Завантажте її, щоб переглянути записані байти.",
@@ -10463,9 +10467,9 @@ const uk: LocaleDictionary = {
   "settings.autoBackupsClearKeyConfirm":
     "Збережений ключ автоматичного резервного копіювання буде вилучено. Наявні резервні копії, створені з ним, досі потребуватимуть його для відновлення.",
   "settings.autoBackupsClearKeyConfirmBackupsOff":
-    "Збережений ключ автоматичного резервного копіювання буде вилучено, а автоматичні резервні копії буде вимкнено, доки не збережено новий ключ. Наявні резервні копії, створені з ним, досі потребуватимуть його для відновлення.",
+    "Збережений ключ автоматичного резервного копіювання буде вилучено, а автоматичні резервні копії буде вимкнено, доки не буде збережено новий ключ. Наявні резервні копії, створені з ним, досі потребуватимуть його для відновлення.",
   "settings.autoBackupsKeyClearedBackupsOff":
-    "Ключ резервного копіювання очищено. Автоматичні резервні копії вимкнено, доки не збережено новий ключ.",
+    "Ключ резервного копіювання очищено. Автоматичні резервні копії вимкнено, доки не буде збережено новий ключ.",
   "settings.autoBackupsKeyHelp":
     "Залиште поле порожнім, щоб зберегти наявний ключ. Щоб замінити його, введіть нове значення щонайменше з {{count}} непробільних символів.",
   "settings.autoBackupsKeyHelp.one":
@@ -10765,11 +10769,11 @@ const uk: LocaleDictionary = {
   "settings.lifecycleSequenceStepDeleteTitleAndFiles": "Видалити тайтл і файли",
   "settings.lifecycleRuleGraceDays": "Днів відстрочки",
   "settings.lifecycleRuleGraceDaysHelp":
-    "Кількість днів після першого збігу кожного об'єкта, перш ніж його дія стане належною.",
+    "Кількість днів після першого збігу кожного об'єкта, перш ніж настане термін його дії.",
   "settings.lifecycleRuleScheduleHelp":
     "Кожне правило виконується за власним розкладом. Запуск оцінює правило, а потім застосовує його кандидатів, чия відстрочка завершилася. Зміна розкладу зберігає стан правила. Щоденний, щотижневий і cron-час використовують локальний час сервера.",
   "settings.lifecycleRuleScheduleManualHelp":
-    "Це правило ніколи не запускається самостійно. Запустіть його з «Запуски й історія».",
+    "Це правило ніколи не запускається самостійно. Запустіть його з розділу «Запуски й історія».",
   "settings.lifecycleRuleLibraries": "Застосовані бібліотеки",
   "settings.lifecycleRuleLibrariesHelp":
     "Залиште порожнім, щоб застосувати до всіх бібліотек.",
@@ -10921,7 +10925,7 @@ const uk: LocaleDictionary = {
   "settings.lifecycleRunActionsHeldHelp":
     "Дія зараз спершу оцінює правило, як і кожен запланований запуск, тож затримані тайтли переглядаються знову. Тайтл, доданий оцінюванням, термін якого вже настав, наприклад за правилом без відстрочки, обробляється в тому самому запуску, зокрема й видалення.",
   "error.reason.LIFECYCLE_ACTION_RUN_RULE_REQUIRED":
-    "Виберіть правило, за яким діяти. Правила діють лише за себе, тож для дії зараз потрібне одне правило.",
+    "Виберіть правило, за яким діяти. Кожне правило діє лише щодо своїх кандидатів, тож для дії зараз потрібне одне правило.",
   "settings.lifecycleRunStarted": "Запуск розпочато.",
   "settings.lifecycleRunNotStarted": "Нічого не запущено: {{message}}",
   "settings.lifecycleEvaluationRunsTitle": "Запуски оцінювання",
@@ -10970,7 +10974,7 @@ const uk: LocaleDictionary = {
     "Кожне правило життєвого циклу отримує один вхідний об'єкт на об'єкт оцінювання: input.subject визначає, що оцінюється, input.library — де воно розташоване, input.facts містить знімок фактів, а конверт оцінювання розташований безпосередньо в input. Факт — це звичайне значення, а ключ просто відсутній, коли немає про що повідомити, — тож пишіть input.facts.monitored, а не перевірку стану. Якщо правило читає факт, який Scryer не зміг спостерегти для цього об'єкта, Scryer затримує об'єкт за вас; вам ніколи не потрібно писати цю перевірку самостійно.",
   "settings.refLifecycleOutputTitle": "Вихідні дані правила",
   "settings.refLifecycleOutputIntro":
-    "Правило визначає, що робити, через actions, а також необов'язкові unknown і reasons. Об'єкт збігається, коли для нього виконується принаймні одна дія. Рішення, яке не має точно такої форми, відхиляється, а не приводиться.",
+    "Правило визначає, що робити, через actions, а також необов'язкові unknown і reasons. Об'єкт збігається, коли для нього виконується принаймні одна дія. Рішення, яке не має точно такої форми, відхиляється, а не приводиться до неї примусово.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Задайте його, коли саме правило не бачить достатньо, щоб вирішити; unknown завжди переважає збіг. Факти, які Scryer не зміг спостерегти, уже обробляються за вас, тож це лише для ваших власних суджень.",
   "settings.refLifecycleOutputReasons":
@@ -11030,19 +11034,20 @@ const uk: LocaleDictionary = {
     "Чи є він основним профілем якості тайтлу",
   "settings.refLifecycleQualityProfileEvaluation":
     '"title" вирішує дії на рівні всього тайтлу для всіх файлів; "quality_profile" вирішує дії щодо файлів, пошуку, профілю якості й субтитрів лише для файлів цього профілю',
-  "settings.refLifecycleSectionSeason": "Сезон (лише голови сезонів)",
+  "settings.refLifecycleSectionSeason": "Сезон (лише для голів рівня сезону)",
   "settings.refLifecycleSeasonId": "ID сезону, щодо якого ухвалюється рішення.",
   "settings.refLifecycleSeasonFacts":
-    "Власні факти сезону, які читають голови сезонів, як-от delete_season_files.",
+    "Власні факти сезону, які читають голови рівня сезону, як-от delete_season_files.",
   "settings.refLifecycleSeasonObservations":
     "Конверти спостережень для фактів сезону.",
-  "settings.refLifecycleSectionEpisode": "Епізод (лише голови епізодів)",
+  "settings.refLifecycleSectionEpisode":
+    "Епізод (лише для голів рівня епізоду)",
   "settings.refLifecycleEpisodeId":
     "ID епізоду, щодо якого ухвалюється рішення.",
   "settings.refLifecycleEpisodeNumber":
     "Номер епізоду в його сезоні, якщо відомо.",
   "settings.refLifecycleEpisodeFacts":
-    "Власні факти епізоду, які читають голови епізодів, як-от delete_episode_files.",
+    "Власні факти епізоду, які читають голови рівня епізоду, як-от delete_episode_files.",
   "settings.refLifecycleEpisodeObservations":
     "Конверти спостережень для фактів епізоду.",
   "settings.refLifecycleFactsStorageRoots":
@@ -11112,11 +11117,11 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByAllRequesters":
     "Чи відтворював об'єкт кожен із його запитувачів",
   "settings.refLifecycleFactsRequestLeaseState":
-    "Сукупний стан оренд запитів об'єкта: none, dormant, active або expired",
+    "Сукупний стан утримань запитів об'єкта: none, dormant, active або expired",
   "settings.refLifecycleFactsRequestLeaseExpiresAt":
-    "Коли закінчується остання чинна оренда об'єкта",
+    "Коли закінчується останнє чинне утримання об'єкта",
   "settings.refLifecycleFactsActiveRetentionClaims":
-    "Скільки оренд запитів досі утримують об'єкт",
+    "Скільки утримань запитів досі тримають об'єкт",
   "settings.refLifecycleFactsListsAddedByList":
     "Чи додав об'єкт до бібліотеки список, а не людина",
   "settings.refLifecycleFactsListsOnEnabledList":
@@ -11128,7 +11133,7 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleFactsListsLeftAt":
     "Коли останній список вилучив об'єкт",
   "settings.refLifecycleFactsListsLastListName":
-    "Публічний список, з якого об'єкт вийшов найнедавніше",
+    "Публічний список, з якого об'єкт вийшов востаннє",
   "settings.refLifecycleFactsListsEnabledIds":
     "Ідентифікатори увімкнених списків, публічних чи особистих, що досі містять об'єкт",
   "settings.refLifecycleFactsListsPublicCount":
@@ -11219,11 +11224,11 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByAllRequestersValue":
     "true, якщо кожен запитувач відтворював; відоме false для сезону чи серіалу без епізодів, що вийшли; відсутнє з причиною title_not_requested, якщо об'єкт ніхто не запитував, і невідоме з причиною requester_not_linked, якщо запитувач не має пов'язаного облікового запису медіасервера, або requester_not_yet_swept, якщо пов'язаний обліковий запис запитувача ще не прочитано синхронізацією",
   "settings.refLifecycleFactsRequestLeaseStateValue":
-    "none, якщо для об'єкта ніколи не записувалося оренди запиту, dormant, коли оренда очікує першого імпорту, active, поки оренда діє, і expired, коли всі оренди закінчилися. Звільнена чи перетворена оренда вважається відкликаною, а не витраченою, тож не робить стан expired. Закінчення вимірюється щодо часу оцінювання, тож оренда стає expired щойно закривається її вікно.",
+    "none, якщо для об'єкта ніколи не записувалося утримання запиту, dormant, коли утримання очікує першого імпорту, active, поки утримання діє, і expired, коли всі утримання закінчилися. Звільнене чи перетворене утримання вважається відкликаним, а не вичерпаним, тож не робить стан expired. Закінчення вимірюється щодо часу оцінювання, тож утримання стає expired, щойно закривається його вікно.",
   "settings.refLifecycleFactsRequestLeaseExpiresAtValue":
-    "Позначка часу RFC3339 найпізнішого закінчення серед чинних оренд; відсутня з причиною no_live_lease, коли ніщо не утримує об'єкт",
+    "Позначка часу RFC3339 найпізнішого закінчення серед чинних утримань; відсутня з причиною no_live_lease, коли ніщо не утримує об'єкт",
   "settings.refLifecycleFactsActiveRetentionClaimsValue":
-    "Кількість оренд, що досі утримують об'єкт, разом із неактивними",
+    "Кількість утримань, що досі тримають об'єкт, разом із неактивними",
   "settings.refLifecycleFactsListsAddedByListValue":
     "true, якщо тайтл створила синхронізація списку; невідомо з причиною list_store_unreadable, якщо сховище списків не вдалося прочитати",
   "settings.refLifecycleFactsListsOnEnabledListValue":
@@ -11339,9 +11344,9 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
     "Частка епізодів, що вийшли, цього найдальшого сезону, які відтворив запитувач, від 0 до 100; невідомо, якщо сезон має епізод, вихід якого неможливо визначити",
   "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
-    "Сезон епізоду, який запитувач відтворював або відтворює найнедавніше",
+    "Сезон епізоду, який запитувач відтворював або відтворює останнім",
   "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
-    "Номер епізоду, який запитувач відтворював або відтворює найнедавніше, у межах сезону",
+    "Номер епізоду, який запитувач відтворював або відтворює останнім, у межах сезону",
   "settings.refLifecycleFactsWatchProgressByUser":
     "Один запис на пов'язаного користувача, який відтворив епізод в області, з тим, наскільки далеко він просунувся",
   "settings.refLifecycleFileAudioCodec":
@@ -11405,7 +11410,7 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleRatingNormalized":
     "Рейтинг у спільній шкалі Scryer, порівнюваний між джерелами",
   "settings.refLifecycleRatingVotes":
-    "Кількість голосів за рейтингом, якщо джерело її надає",
+    "Кількість голосів, на яких ґрунтується рейтинг, якщо джерело її надає",
   "settings.refLifecycleFactsRuntimeMinutesValue":
     "Тривалість у хвилинах; відсутня, якщо постачальник метаданих не надав значення",
   "settings.refLifecycleFactsOriginalLanguageValue":
@@ -11561,7 +11566,7 @@ const uk: LocaleDictionary = {
   "settings.ruleBuilderEditAsRegoIntro":
     "Щойно ви зміните код, правило залишиться розширеним і більше не відкриватиметься в простому режимі, навіть після збереження.",
   "settings.ruleBuilderIncomplete":
-    "Деякі вибори не завершено. Виправте позначені в конструкторі елементи, а потім збережіть.",
+    "Деякі пункти не завершено. Виправте позначені в конструкторі елементи, а потім збережіть.",
   "settings.ruleBuilderConditions": "Умови",
   "settings.ruleBuilderJoinAll": "Збігаються всі умови",
   "settings.ruleBuilderJoinAny": "Збігається будь-яка умова",
@@ -11618,8 +11623,8 @@ const uk: LocaleDictionary = {
     "— Джерело кожного файлу в input.facts.files",
   "settings.refLifecycleSectionObsFileSource":
     "— Джерело кожного файлу в input.observations.files.value",
-  "settings.ruleBuilderOpIsTrue": "істина",
-  "settings.ruleBuilderOpIsFalse": "хибність",
+  "settings.ruleBuilderOpIsTrue": "є істинним",
+  "settings.ruleBuilderOpIsFalse": "є хибним",
   "settings.ruleBuilderOpEquals": "дорівнює",
   "settings.ruleBuilderOpNotEquals": "не дорівнює",
   "settings.ruleBuilderOpGreaterThan": "більше ніж",
@@ -11675,7 +11680,7 @@ const uk: LocaleDictionary = {
   "settings.ruleBuilderProblemOutputNeedsOther":
     "Цей варіант також потребує {{outputs}}.",
   "settings.ruleBuilderProblemValueNotInCatalog":
-    "Більше не пропонується: {{values}}. Правило зберігає це, доки ви не виберете інше.",
+    "Більше не пропонується: {{values}}. Правило зберігає це значення, доки ви не виберете інше.",
   "settings.ruleBuilderSchemaLoading":
     "Завантаження простого редактора. Тим часом працює редактор Rego.",
   "settings.ruleBuilderSchemaFailed":
@@ -11743,7 +11748,7 @@ const uk: LocaleDictionary = {
     "Збігається з тайтлами, доданими понад 180 днів тому. Область знімається з відстеження, а файли залишаються. Тайтл без записаної дати додавання не збігається.",
   "settings.lifecycleTemplateOversizedTitle": "Завеликі релізи",
   "settings.lifecycleTemplateOversizedDescription":
-    "Тайтли, файли яких загалом перевищують 40 ГБ. Переводить тайтл на вказаний профіль якості й шукає знову. Перед збереженням замініть заповнювач «Compact 1080p» на один із ваших профілів.",
+    "Тайтли, файли яких загалом перевищують 40 GB. Переводить тайтл на вказаний профіль якості й шукає знову. Перед збереженням замініть заповнювач «Compact 1080p» на один із ваших профілів.",
   "settings.lifecycleTemplateFourKPurgeTitle": "Очищення 4K",
   "settings.lifecycleTemplateFourKPurgeDescription":
     "Будь-який тайтл із файлом 2160p. Після 7-денної відстрочки переходить на вказаний профіль якості й шукає знову. Перед збереженням замініть у коді заповнювач «Compact 1080p» на один із ваших профілів.",
@@ -11753,7 +11758,7 @@ const uk: LocaleDictionary = {
     "Обережно: цей шаблон видаляє тайтл і його файли. Тайтли, що надійшли із запиту, застарівають через 120 днів, якщо не мають мітки «keep».",
   "settings.lifecycleTemplateDepartedRequesterTitle": "Запитувач, що пішов",
   "settings.lifecycleTemplateDepartedRequesterDescription":
-    "Обережно: цей шаблон видаляє тайтл і його файли. Він збігається з тайтлами, запитаними одним указаним користувачем, — перед збереженням замініть заповнювач «departed-user» на потрібне ім'я користувача, інакше він нічого не збігатиме.",
+    "Обережно: цей шаблон видаляє тайтл і його файли. Він збігається з тайтлами, запитаними одним указаним користувачем, — перед збереженням замініть заповнювач «departed-user» на потрібне ім'я користувача, інакше він ні з чим не збігатиметься.",
   "settings.lifecycleTemplateSystemAddedTitle": "Очищення доданого системою",
   "settings.lifecycleTemplateSystemAddedDescription":
     "Тайтли, які виявило сканування, а не додала людина, і які мають файл. Через 60 днів область знімається з відстеження, а файли залишаються на місці.",
@@ -11761,9 +11766,9 @@ const uk: LocaleDictionary = {
     "Переглянуто всіма, хто просив",
   "settings.lifecycleTemplateWatchedRequestedDescription":
     "Обережно: цей шаблон видаляє тайтл і його файли. Він збігається із запитаними фільмами, які тепер відтворив кожен їхній запитувач, після 30-денної відстрочки. Лише фільми: Scryer записує відтворення для фільмів і епізодів, але ніколи для серіалу загалом, тож серіал затримується, а не збігається. Він також затримується, якщо запитувач не має пов'язаного облікового запису медіасервера або остання синхронізація сигналів старша за 48 годин, — неповна картина переглядів не є підставою для видалення.",
-  "settings.lifecycleTemplateExpiredLeasesTitle": "Закінчені оренди запитів",
+  "settings.lifecycleTemplateExpiredLeasesTitle": "Закінчені утримання запитів",
   "settings.lifecycleTemplateExpiredLeasesDescription":
-    "Обережно: цей шаблон видаляє тайтл і його файли. Він збігається з тайтлами, усі оренди запитів яких закінчилися, після 7-денної відстрочки. Оренда, яка ще не почалася (тайтл не імпортовано), залишається недоторканою, як і тайтл, який ніколи не мав оренди.",
+    "Обережно: цей шаблон видаляє тайтл і його файли. Він збігається з тайтлами, усі утримання запитів яких закінчилися, після 7-денної відстрочки. Тайтл з утриманням, яке ще не почалося (тайтл не імпортовано), не зачіпається, як і тайтл, що ніколи не мав утримання.",
   "settings.lifecycleTemplateNoProfileTitle": "Без профілю якості",
   "settings.lifecycleTemplateNoProfileDescription":
     "Тайтли без призначеного профілю якості. Додає мітку needs-review, щоб людина могла вибрати профіль; більше нічого не змінюється.",
@@ -11783,7 +11788,7 @@ const uk: LocaleDictionary = {
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Додає мітку needs-review до тайтлів, доданих списком понад 90 днів тому, які ніхто не відтворював. Затримується, коли картина переглядів неповна. Нічого не видаляється.",
   "settings.lifecycleTemplateRollingSeasonsTitle":
-    "Наступний сезон, коли запитувач пройшов 80%",
+    "Наступний сезон, коли запитувач переглянув 80%",
   "settings.lifecycleTemplateRollingSeasonsDescription":
     "Починає відстежувати сезон, щойно запитувач дійде до 80% епізодів попереднього сезону, що вийшли, наприклад до 8-го епізоду з 10, що також запускає його пошук. Це стається приблизно протягом 15 хвилин після того, як запитувач почне цей епізод. Запитайте лише перший сезон, і кожен наступний підтягнеться під час перегляду. Сезон, який запитувач уже завершив, залишається недоторканим. Затримується, коли картина переглядів неповна. Нічого не видаляється.",
   "settings.lifecycleTemplatePulsarrPilotRollingTitle":
@@ -11804,7 +11809,7 @@ const uk: LocaleDictionary = {
     "Якщо немає ввімкненого правила, запити від учасників з автосхваленням схвалюються, а всі інші запити очікують на перегляд.",
   "settings.requestRuleEnabledUpdated": "{{name}} оновлено.",
   "settings.requestRuleRequesterFieldsHint":
-    "Це правило читає поля запитувача, і для збереження потрібні дозволи на керування.",
+    "Це правило читає поля запитувача, тож для збереження потрібен дозвіл на керування дозволами.",
   "settings.requestRuleLibraries": "Застосовані бібліотеки",
   "settings.requestRuleLibrariesAll": "Усі бібліотеки",
   "settings.requestRuleLibrariesHelp":
@@ -11874,8 +11879,9 @@ const uk: LocaleDictionary = {
   "settings.requestTemplateNamedRequestersTitle":
     "Указані запитувачі, сімейні медіа",
   "settings.requestTemplateNamedRequestersDescription":
-    "Схвалює запити від трьох указаних людей, якщо сертифікація сімейна, і позначає найбільш сімейні з них. Імена — заповнювачі: замініть їх через вибір облікового запису перед збереженням.",
-  "settings.requestTemplateShortLeaseTitle": "Короткі оренди від однієї людини",
+    "Схвалює запити від трьох указаних людей, якщо сертифікація сімейна, і додає мітку до найбільш сімейних із них. Імена — заповнювачі: замініть їх через вибір облікового запису перед збереженням.",
+  "settings.requestTemplateShortLeaseTitle":
+    "Короткі утримання від однієї людини",
   "settings.requestTemplateShortLeaseDescription":
     "Схвалює запити однієї вказаної людини, якщо вона просить зберігати медіа два тижні або менше. Запит на постійне зберігання не має кількості днів, тож тут не схвалюється.",
   "settings.requestTemplateLowResolutionTitle": "Запити з низькою роздільністю",
@@ -11912,7 +11918,7 @@ const uk: LocaleDictionary = {
   "settings.refReqOutputSetQualityProfile":
     'set_quality_profile := "Profile name" — схвалити з цим профілем якості замість запитаного.',
   "settings.refReqOutputSetLeaseDays":
-    "set_lease_days := 30 — схвалити з цією орендою. 0 зберігає тайтл назавжди; інакше від 1 до 3650 днів.",
+    "set_lease_days := 30 — схвалити з цим терміном утримання. 0 зберігає тайтл назавжди; інакше від 1 до 3650 днів.",
   "settings.refReqOutputSetMonitor":
     'set_monitor := "FUTURE_EPISODES" — схвалити з цим відстеженням: MONITORED чи UNMONITORED для фільмів; FUTURE_EPISODES, MISSING_AND_FUTURE_EPISODES, ALL_EPISODES, PILOT, ALL_SEASON_PILOTS чи NONE для серіалів і аніме.',
   "settings.refReqOutputSetMonitorSeasons":
@@ -12000,14 +12006,14 @@ const uk: LocaleDictionary = {
   "requests.leaseDormant.few": "{{count}} дні від першого імпорту",
   "requests.leaseDormant.many": "{{count}} днів від першого імпорту",
   "requests.leaseActive": "Зберігається до {{date}}",
-  "requests.leaseExpired": "Оренда закінчилася",
-  "requests.leaseReleased": "Оренду звільнено",
+  "requests.leaseExpired": "Термін утримання минув",
+  "requests.leaseReleased": "Утримання знято",
   "requests.decisionTitle": "Як це було вирішено",
   "requests.decisionPolicySaid":
     "Правила вирішили: {{outcome}}; запит вирішило щось інше.",
   "requests.decisionVotes": "Голоси правил",
   "requests.decisionNothingToShow":
-    "Жодне правило не мало що сказати про цей запит.",
+    "Жодному правилу не було що сказати про цей запит.",
   "requests.decisionOutcomeAutoApprove": "Схвалено правилом",
   "requests.decisionOutcomeManualReview": "Надіслано на перегляд",
   "requests.decisionOutcomeDeny": "Відхилено правилом",
@@ -12051,27 +12057,27 @@ const uk: LocaleDictionary = {
     "{{count}} дні, починаючи з першого імпорту",
   "requests.claimDurationDays.many":
     "{{count}} днів, починаючи з першого імпорту",
-  "requests.claimReleasedReason": "Звільнено: {{reason}}",
+  "requests.claimReleasedReason": "Знято: {{reason}}",
   "requests.claimStateDormant": "Очікування імпорту",
   "requests.claimStateActive": "Утримується",
   "requests.claimStateExpired": "Закінчилося",
-  "requests.claimStateReleased": "Звільнено",
+  "requests.claimStateReleased": "Знято",
   "requests.claimStateConverted": "Замінено",
   "requests.claimExtend": "Продовжити",
   "requests.claimExtendTitle": "Продовжити це утримання",
   "requests.claimExtendUntil": "Утримувати до",
   "requests.claimMakePermanent": "Зберігати постійно",
-  "requests.claimRelease": "Звільнити",
-  "requests.claimReleaseTitle": "Звільнити це утримання",
+  "requests.claimRelease": "Зняти",
+  "requests.claimReleaseTitle": "Зняти це утримання",
   "requests.claimReleaseReason": "Причина",
   "requests.claimReleaseReasonPlaceholder": "Чому це утримання знімається",
   "requests.claimReleaseReasonHelp":
-    "Причина обов'язкова; її записано до утримання.",
+    "Причина обов'язкова; вона записується разом з утриманням.",
   "status.requestApprovedClaimFailed":
     "{{name}} схвалено, але ніщо його не утримує: {{error}}",
   "status.claimExtended": "Утримання продовжено.",
   "status.claimMadePermanent": "Тайтл тепер утримується постійно.",
-  "status.claimReleased": "Утримання звільнено.",
+  "status.claimReleased": "Утримання знято.",
   "settings.refReqSectionInput": "— Запит, щодо якого ухвалюється рішення",
   "settings.refReqInputSchemaVersion":
     "Версія форми цього документа; змінюється лише тоді, коли додаються поля",
@@ -12130,7 +12136,7 @@ const uk: LocaleDictionary = {
   "settings.refReqRequestLeaseDays":
     "Скільки днів запитувач попросив зберігати; null, якщо попросив назавжди",
   "settings.refReqRequestRequiredAudioLanguages":
-    "Мови аудіо, які за словами запитувача тайтл мусить мати. null залишає це бібліотеці; порожній список означає відсутність вимоги",
+    "Мови аудіо, які, за словами запитувача, тайтл мусить мати. null залишає це бібліотеці; порожній список означає відсутність вимоги",
   "settings.refReqRequestPreferredAudioLanguages":
     "Мови аудіо, яким запитувач надає перевагу, за порядком. null залишає це бібліотеці",
   "settings.refReqRequestList":
@@ -12222,7 +12228,7 @@ const uk: LocaleDictionary = {
   "settings.refReqFactsTotalApproved":
     "Скільки запитів цього запитувача будь-коли схвалено",
   "settings.refReqFactsActiveLeaseCount":
-    "На скільки тайтлів цей запитувач зараз має оренду",
+    "На скільки тайтлів цей запитувач зараз має утримання",
   "settings.refReqFactsDaysSinceLastRequest":
     "Днів відтоді, як цей запитувач востаннє щось запитував",
   "settings.refReqFactsLibraryTitleCount":
@@ -12355,7 +12361,7 @@ const uk: LocaleDictionary = {
   "settings.refReqFactsTotalApprovedValue":
     "Кількість будь-коли схвалених запитів цього запитувача",
   "settings.refReqFactsActiveLeaseCountValue":
-    "Кількість тайтлів, на які цей запитувач зараз має оренду, разом із неактивними орендами",
+    "Кількість тайтлів, на які цей запитувач зараз має утримання, разом із неактивними утриманнями",
   "settings.refReqFactsDaysSinceLastRequestValue":
     "Повні дні від попереднього запиту запитувача; відсутнє з причиною no_previous_request, якщо це його перший запит",
   "settings.refReqFactsLibraryTitleCountValue":
@@ -12395,7 +12401,7 @@ const uk: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "Ідентифікатор типової кореневої папки бібліотеки або її першої кореневої папки; невідомий з причиною storage_root_unavailable, якщо бібліотека не має жодної",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Вільні байти на момент останнього вимірювання кореневої папки Scryer, щонайбільше за десять хвилин до цього; observed_at указує коли. Невідомо, ніколи не нуль, з причиною storage_not_sampled, storage_sample_stale чи storage_capacity_unavailable",
+    "Вільні байти на момент, коли Scryer востаннє виміряв кореневу папку, — щонайбільше десять хвилин тому; observed_at указує, коли саме. Невідомо, ніколи не нуль, з причиною storage_not_sampled, storage_sample_stale чи storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "Загальна кількість байтів із того самого вимірювання; невідомо так само, як storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12456,7 +12462,7 @@ const uk: LocaleDictionary = {
   "move.previewLoading": "Збирання всієї інформації...",
   "move.gatheringInfo": "Збирання всієї інформації...",
   "move.methodManaged": "Scryer переміщує файли",
-  "move.methodManual": "Я перемішу файли сам",
+  "move.methodManual": "Я переміщу файли сам",
   "move.manualLoading": "Завантаження інструкцій щодо папок...",
   "move.manualInstructions":
     "Перемістіть файли, потім поверніться й натисніть «Далі».",
@@ -12558,14 +12564,14 @@ const uk: LocaleDictionary = {
   "move.retryRequested": "Повтор з останньої перевіреної контрольної точки.",
   "move.retryNotPossible": "Цю операцію неможливо повторити.",
   "move.retryFailed": "Не вдалося повторити операцію.",
-  "move.abandonAction": "Покинути",
+  "move.abandonAction": "Припинити",
   "move.abandonRequested":
-    "Покинуто. Її тайтли й кореневі папки звільнено; завершені тайтли не змінено, а «Повторити» перемістить решту, щойно сховище повернеться.",
+    "Припинено. Її тайтли й кореневі папки звільнено; завершені тайтли не змінено, а «Повторити» перемістить решту, щойно сховище повернеться.",
   "move.abandonNotPossible": "Цю операцію вже зупинено.",
-  "move.abandonFailed": "Не вдалося покинути операцію.",
+  "move.abandonFailed": "Не вдалося припинити операцію.",
   "move.stalledNoRunner": "Немає виконавця",
   "move.stalledGuidance":
-    "Жоден виконавець не працює над цією операцією. Якщо сховище повернулося, натисніть «Продовжити». Якщо воно не повернеться, натисніть «Покинути», щоб звільнити її тайтли й кореневі папки; після цього стане доступним «Повторити».",
+    "Жоден виконавець не працює над цією операцією. Якщо сховище повернулося, натисніть «Продовжити». Якщо воно не повернеться, натисніть «Припинити», щоб звільнити її тайтли й кореневі папки; після цього стане доступним «Повторити».",
   "move.planAgainAction": "Спланувати знову",
   "move.planAgainTitleAction": "Спланувати цей тайтл знову",
   "move.planAgainFailed": "Не вдалося відкрити діалог переміщення.",
@@ -12576,9 +12582,9 @@ const uk: LocaleDictionary = {
   "move.reason.storage_error":
     "Не вдалося прочитати чи записати файл. З джерела нічого не вилучено. Виправте проблему зі сховищем (вільне місце, дозволи, монтування), потім повторіть; уже перевірені файли повторно не копіюються.",
   "move.reason.verification_mismatch":
-    "Скопійований файл не збігся з джерелом. Джерело не зачеплено, а копії не довіряють. Повторіть; якщо той самий файл знову не вдасться, перевірте цільовий диск.",
+    "Скопійований файл не збігся з джерелом. Джерело не зачеплено, а копія вважається ненадійною. Повторіть; якщо той самий файл знову не вдасться, перевірте цільовий диск.",
   "move.reason.stale_plan":
-    "Щось змінилося під планом після попереднього перегляду. Завершені тайтли узгоджені. Сплануйте переміщення знову, щоб продовжити з новим попереднім переглядом.",
+    "Після попереднього перегляду щось змінилося в даних, на яких ґрунтується план. Завершені тайтли узгоджені. Сплануйте переміщення знову, щоб продовжити з новим попереднім переглядом.",
   "move.reason.merge_unavailable":
     "Цей тайтл більше не може об'єднатися з місцем призначення. Виправте цільовий тайтл (або зніміть із нього вибір), потім сплануйте переміщення знову.",
   "move.reason.catalog_write_failed":
@@ -12590,9 +12596,9 @@ const uk: LocaleDictionary = {
   "move.reason.canceled":
     "Скасовано на межі тайтлу. Завершені тайтли не змінено; повторіть, щоб перемістити решту.",
   "move.reason.abandoned":
-    "Покинуто. Завершені тайтли не змінено. Повторіть, щойно сховище повернеться.",
+    "Припинено. Завершені тайтли не змінено. Повторіть, щойно сховище повернеться.",
   "move.reason.root_unavailable":
-    "Коренева папка, потрібна цій операції, недоступна. Продовжте, щойно її знову змонтовано, або покиньте операцію, щоб звільнити її тайтли.",
+    "Коренева папка, потрібна цій операції, недоступна. Продовжте, щойно її знову змонтовано, або припиніть операцію, щоб звільнити її тайтли.",
   "move.class.ROOT_MOVE": "Переміщення до цільової кореневої папки",
   "move.class.CROSS_LIBRARY_TRANSFER": "Перенесення до іншої бібліотеки",
   "move.class.CATALOG_ONLY": "Лише каталог (немає файлів на диску)",
@@ -12659,7 +12665,7 @@ const uk: LocaleDictionary = {
     "Коренева папка зберігає свою ідентичність і призначення тайтлів; змінюється лише її шлях.",
   "rootChange.destinationExistingRoot": "Інша коренева папка цієї бібліотеки",
   "rootChange.destinationExistingRootHelp":
-    "Ця коренева папка вливається у вибрану вами, а її конфігурацію виводиться з ужитку.",
+    "Ця коренева папка вливається у вибрану вами, а її конфігурацію буде виведено з ужитку.",
   "rootChange.destinationNoOtherRoots":
     "Ця бібліотека не має іншої кореневої папки для об'єднання.",
   "rootChange.destinationPathPlaceholder": "/mnt/new-disk/movies",
@@ -12694,7 +12700,7 @@ const uk: LocaleDictionary = {
   "rootChange.accountingCatalogOnly": "Лише каталог",
   "rootChange.accountingBlocked": "Заблоковано",
   "rootChange.accountingDoesNotClose":
-    "Кількості не складаються в загальну. Не підтверджуйте цей план.",
+    "Сума кількостей не дорівнює загальній. Не підтверджуйте цей план.",
   "rootChange.blockedTitlesHeading":
     "Тайтлів, які не можуть увійти до цієї операції: {count}.",
   "rootChange.blockedTitlesNoExclude":
@@ -12727,7 +12733,7 @@ const uk: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Ніщо не заважає вивести старе розташування з ужитку.",
   "rootChange.verificationStatement":
-    "Файли ({files}, {bytes}) повністю перевіряються в місці призначення, перш ніж будь-яке джерело переміщується в кошик.",
+    "Файли ({files}, {bytes}) повністю перевіряються в місці призначення, перш ніж будь-яке джерело буде переміщено в кошик.",
   "rootChange.insufficientSpace":
     "У місці призначення немає потрібних {required}.",
   "rootChange.typedConfirmationPrompt": "Введіть фразу для підтвердження",
@@ -12824,7 +12830,7 @@ const uk: LocaleDictionary = {
     "Усі вибрані індексатори перебувають на паузі. Спробуйте пізніше.",
   "indexerSearch.error.unavailable":
     "Жоден вибраний індексатор не зміг відповісти на цей пошук.",
-  "indexerSearch.unit.gib": "ГіБ",
+  "indexerSearch.unit.gib": "GiB",
   "indexerSearch.unit.days": "дн.",
   "indexerSearch.unit.perIndexer": "на індексатор",
   "indexerSearch.saveSearch": "Збережені",
@@ -12889,7 +12895,7 @@ const uk: LocaleDictionary = {
   "indexerSearch.facet.freeleech": "Freeleech",
   "indexerSearch.facet.uploadFactor": "Відвантаження ×{{factor}}",
   "indexerSearch.facet.proper": "Proper",
-  "indexerSearch.sizeRange": "{{min}} – {{max}} ГіБ",
+  "indexerSearch.sizeRange": "{{min}} – {{max}} GiB",
   "indexerSearch.results.matched": "Показано: {{count}}",
   "indexerSearch.sort.label": "Сортування",
   "indexerSearch.column.release": "Реліз",
@@ -13058,7 +13064,7 @@ const uk: LocaleDictionary = {
   "mediaInfo.sectionVideo": "Відео",
   "mediaInfo.sectionAudio": "Аудіодоріжки",
   "mediaInfo.sectionSubtitles": "Доріжки субтитрів",
-  "mediaInfo.sectionCaptions": "Служби субтитрів",
+  "mediaInfo.sectionCaptions": "Служби прихованих субтитрів",
   "mediaInfo.sectionRelease": "Реліз",
   "mediaInfo.sectionChapters": "Розділи",
   "mediaInfo.sectionAttachments": "Вкладення",
@@ -13088,7 +13094,7 @@ const uk: LocaleDictionary = {
   "mediaInfo.contentLight": "Яскравість вмісту MaxCLL / MaxFALL",
   "mediaInfo.masteringDisplay": "Яскравість дисплея мастерингу",
   "mediaInfo.dolbyVision": "Профіль Dolby Vision",
-  "mediaInfo.sceneName": "Назва сцени",
+  "mediaInfo.sceneName": "Назва релізу сцени",
   "mediaInfo.releaseGroup": "Реліз-група",
   "mediaInfo.sourceType": "Джерело",
   "mediaInfo.parsedResolution": "Розпізнана роздільність",
@@ -13141,7 +13147,7 @@ const uk: LocaleDictionary = {
   "lists.action.retry": "Спробувати ще раз",
   "lists.action.syncAll": "Синхронізувати все",
   "lists.action.syncNow": "Синхронізувати зараз",
-  "lists.action.unfollow": "Не стежити",
+  "lists.action.unfollow": "Припинити стеження",
   "lists.url.label": "Стежити за списком за URL",
   "lists.url.placeholder": "Вставте URL списку чи чарту",
   "lists.url.submit": "Перевірити список",
@@ -13163,7 +13169,7 @@ const uk: LocaleDictionary = {
   "lists.catalog.providers": "Постачальники списків",
   "lists.catalog.empty": "Жодного постачальника списків не встановлено.",
   "lists.catalog.follow": "Стежити",
-  "lists.catalog.followed": "Відстежується",
+  "lists.catalog.followed": "Ви стежите",
   "lists.catalog.every": "Синхронізується кожні {{interval}}",
   "lists.catalog.auth.memberAccount": "Обліковий запис учасника",
   "lists.catalog.auth.serverKey": "API-ключ сервера",
@@ -13206,11 +13212,11 @@ const uk: LocaleDictionary = {
   "lists.membershipState.discover": "Лише «Рекомендації»",
   "lists.membershipState.pending": "Очікує",
   "lists.reason.mediaTypeNotIncluded":
-    "Цей список не налаштовано зберігати такий вид тайтлів.",
+    "Цей список не налаштовано на такий вид тайтлів.",
   "lists.reason.noRoute": "Для цього виду тайтлів не вибрано бібліотеку.",
   "lists.reason.duplicateTarget":
     "Інший запис у цьому списку — той самий тайтл.",
-  "lists.reason.specials": "Спецвипуски з цього списку не зберігаються.",
+  "lists.reason.specials": "Спецвипуски з цього списку не додаються.",
   "lists.reason.filler": "Пропущено через налаштування філерів.",
   "lists.reason.recap": "Пропущено через налаштування рекапів.",
   "lists.reason.rating": "Його рейтинг нижчий за мінімальний.",
@@ -13224,9 +13230,9 @@ const uk: LocaleDictionary = {
     "Ще невідомо, чи це тайтл для дорослих, тож фільтр вмісту для дорослих не може його пропустити.",
   "lists.reason.releaseYear": "Його рік виходу поза діапазоном.",
   "lists.reason.missingReleaseYear": "Його рік виходу невідомий.",
-  "lists.reason.format": "Його формат не з тих, що зберігає цей список.",
+  "lists.reason.format": "Його формат не з тих, що включає цей список.",
   "lists.reason.language":
-    "Його мова оригіналу не з тих, що зберігає цей список.",
+    "Його мова оригіналу не з тих, що включає цей список.",
   "lists.reason.missingLanguage": "Його мова оригіналу невідома.",
   "lists.reason.streamingService":
     "Він є на одному з ваших стримінгових сервісів.",
@@ -13262,7 +13268,7 @@ const uk: LocaleDictionary = {
   "lists.follow.order": "Порядок списку",
   "lists.follow.orderHint": "Тайтли читаються зі списку в цьому порядку.",
   "lists.follow.orderUnset": "Типовий порядок",
-  "lists.follow.order.rank": "Власний рейтинг списку",
+  "lists.follow.order.rank": "Власне ранжування списку",
   "lists.follow.order.added": "Дата додавання",
   "lists.follow.order.released": "Дата виходу",
   "lists.follow.name": "Назва",
@@ -13333,7 +13339,7 @@ const uk: LocaleDictionary = {
   "lists.plexCollection.heading": "Колекція Plex",
   "lists.plexCollection.toggle": "Показувати цей список у Plex як колекцію",
   "lists.plexCollection.help":
-    "Колекцію названо за списком. Тайтли потрапляють до неї, поки вони в списку, і виходять із неї, коли зникають зі списку. Колекції, створені вами в Plex, ніколи не змінюються.",
+    "Колекція має назву списку. Тайтли потрапляють до неї, поки вони в списку, і виходять із неї, коли зникають зі списку. Колекції, створені вами в Plex, ніколи не змінюються.",
   "lists.plexCollection.status":
     "Елементів Plex у колекції: {{pushed}}, із тайтлів у списку: {{titles}}.",
   "lists.plexCollection.failed":
@@ -13375,10 +13381,10 @@ const uk: LocaleDictionary = {
   "settings.collectionPosters.logoUpload": "Вивантажити зображення",
   "settings.collectionPosters.logoReplace": "Замінити зображення",
   "settings.collectionPosters.logoHelp":
-    "PNG, JPEG або WebP до 2 МБ, масштабується над позначкою. Найкраще виглядає прозоре тло.",
+    "PNG, JPEG або WebP до 2 MB, масштабується над позначкою. Найкраще виглядає прозоре тло.",
   "settings.collectionPosters.logoMissing":
-    "Зображення ще не вивантажено: PNG, JPEG або WebP до 2 МБ. До того логотип не малюється.",
-  "settings.collectionPosters.logoTooLarge": "Це зображення більше за 2 МБ.",
+    "Зображення ще не вивантажено: PNG, JPEG або WebP до 2 MB. До того логотип не малюється.",
+  "settings.collectionPosters.logoTooLarge": "Це зображення більше за 2 MB.",
   "settings.collectionPosters.logoUploaded":
     "Зображення вивантажено; збережіть постер, щоб його використати.",
   "settings.collectionPosters.logoUploadFailed":
@@ -13411,7 +13417,7 @@ const uk: LocaleDictionary = {
   "lists.detail.olderRuns": "Показати старіші синхронізації",
   "lists.detail.runCounts":
     "у списку: {{total}} · додано: {{added}} · утримується: {{held}}",
-  "lists.unfollow.title": "Не стежити за {{name}}?",
+  "lists.unfollow.title": "Припинити стежити за {{name}}?",
   "lists.unfollow.description":
     "Scryer припинить синхронізувати цей список. Тайтли залишаться у вашій бібліотеці, а запити в очікуванні — у «Запитах».",
   "lists.status.followed": "Ви стежите за {{name}}.",
@@ -13789,43 +13795,43 @@ const uk: LocaleDictionary = {
   "pendingImports.layoutChoice.failed":
     "Не вдалося зберегти нумерацію бібліотеки.",
   "settings.lifecycleExecutionReason.playbackHold":
-    "Утримано: цей тайтл відтворюється на медіасервері.",
+    "Затримано: цей тайтл відтворюється на медіасервері.",
   "settings.lifecycleExecutionReason.playbackUnknown":
-    "Утримано: не вдалося запитати медіасервер, чи щось відтворюється.",
+    "Затримано: не вдалося запитати медіасервер, чи щось відтворюється.",
   "settings.lifecycleExecutionReason.watchRecheckNewerPlay":
-    "Утримано: медіасервер показує перегляд, новіший за збережену історію переглядів.",
+    "Затримано: медіасервер показує перегляд, новіший за збережену історію переглядів.",
   "settings.lifecycleExecutionReason.watchRecheckUncreditedPlay":
-    "Утримано: історія медіасервера показує перегляд обліковим записом, який історія переглядів не враховує.",
+    "Затримано: історія медіасервера показує перегляд обліковим записом, який історія переглядів не враховує.",
   "settings.lifecycleExecutionReason.watchRecheckUnavailable":
-    "Утримано: медіасервер не зміг підтвердити історію переглядів перед дією.",
+    "Затримано: медіасервер не зміг підтвердити історію переглядів перед дією.",
   "settings.lifecycleExecutionReason.watchRecheckUnmapped":
-    "Утримано: підключений медіасервер не має відповідного елемента, тож його історію переглядів не вдалося перевірити перед дією.",
+    "Затримано: підключений медіасервер не має відповідного елемента, тож його історію переглядів не вдалося перевірити перед дією.",
   "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN":
     "Це правило видаляє, але не має обмеження тайтлів за запуск, тож його дії не виконуються. Воно й далі оцінюється й показує попередній перегляд; задайте обмеження, щоб дозволити йому діяти.",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
-    "Утримано: після останнього читання вподобань обліковий запис на медіасервері позначив як улюблений цей елемент або серіал чи сезон перевірених епізодів.",
+    "Затримано: після останнього читання вподобань обліковий запис на медіасервері позначив як улюблений цей елемент або серіал чи сезон перевірених епізодів.",
   "settings.lifecycleExecutionReason.ruleNotEligible":
-    "Утримано: перед виконанням дії правило вимкнули, перевели в пробний запуск чи зняли з бойового режиму, або його запобіжник закрився.",
+    "Затримано: перед виконанням дії правило вимкнули, перевели в пробний запуск чи відкликали дозвіл на видалення, або спрацював його запобіжник.",
   "settings.lifecycleExecutionReason.noMatchAtExecution":
     "Дію не виконано: під час повторної перевірки безпосередньо перед дією тайтл більше не відповідає правилу.",
   "settings.lifecycleExecutionReason.unknownAtExecution":
-    "Утримано: під час повторної перевірки безпосередньо перед дією правило не змогло вирішити. Його перевірять знову під час наступного запуску.",
+    "Затримано: під час повторної перевірки безпосередньо перед дією правило не змогло вирішити. Його перевірять знову під час наступного запуску.",
   "settings.lifecycleExecutionReason.activeAcquisition":
-    "Утримано: для тайтлу виконується отримання, завантаження чи імпорт.",
+    "Затримано: для тайтлу виконується отримання, завантаження чи імпорт.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Утримано: Scryer не зміг визначити, чи виконується для тайтлу отримання, завантаження чи імпорт.",
+    "Затримано: Scryer не зміг визначити, чи виконується для тайтлу отримання, завантаження чи імпорт.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
-    "Утримано: очищення місця у сховищі видаляє файли. Дія чекає, доки воно завершиться.",
+    "Затримано: очищення місця у сховищі видаляє файли. Дія чекає, доки воно завершиться.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
-    "Утримано: ця дія не може виконуватися для цього об'єкта, наприклад дія для всього тайтлу на сезоні чи епізоді.",
+    "Затримано: ця дія не може виконуватися для цього об'єкта, наприклад дія для всього тайтлу на сезоні чи епізоді.",
   "settings.lifecycleExecutionReason.titleMissing":
-    "Тайтла більше немає в бібліотеці, тож нічого не зроблено.",
+    "Тайтлу більше немає в бібліотеці, тож нічого не зроблено.",
   "settings.lifecycleExecutionReason.locationOperationHold":
-    "Утримано: файли тайтлу переміщуються чи перейменовуються. Дія виконається, щойно це завершиться.",
+    "Затримано: файли тайтлу переміщуються чи перейменовуються. Дія виконається, щойно це завершиться.",
   "settings.lifecycleExecutionReason.passActionStepBudget":
-    "Утримано попереднім запуском, який вичерпав свої кроки дій. Запуски більше не мають такого обмеження; дія виконається під час наступного запуску.",
+    "Затримано попереднім запуском, який вичерпав свої кроки дій. Запуски більше не мають такого обмеження; дія виконається під час наступного запуску.",
   "settings.lifecycleExecutionReason.passHighRiskStepBudget":
-    "Утримано: видалення в цьому запуску неодноразово не вдавалися, тож решта видалень чекає наступного запуску.",
+    "Затримано: видалення в цьому запуску неодноразово не вдавалися, тож решта видалень чекає наступного запуску.",
   "settings.lifecycleExecutionReason.actionSucceeded": "Дію завершено.",
   "settings.lifecycleExecutionReason.alreadySatisfied":
     "Нічого змінювати: тайтл уже був таким, яким його залишила б дія.",
@@ -13836,15 +13842,15 @@ const uk: LocaleDictionary = {
   "settings.lifecycleExecutionReason.leaseReclaimed":
     "Дія зупинилася до завершення, наприклад під час перезапуску Scryer. Її звільнено для повторного виконання.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
-    "Утримано: деякі файли неможливо віднести до епізодів цього сезону чи епізоду, тож видаляти їх небезпечно.",
+    "Затримано: деякі файли неможливо віднести до епізодів цього сезону чи епізоду, тож видаляти їх небезпечно.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
-    "Утримано: профіль якості, який задає це правило, більше не вказує рівно на один профіль. Його перейменовано чи вилучено, або два профілі мають однакову назву.",
+    "Затримано: профіль якості, який задає це правило, більше не вказує рівно на один профіль. Його перейменовано чи вилучено, або два профілі мають однакову назву.",
   "settings.lifecycleExecutionReason.actionsNotRunnable":
-    "Утримано: дії, визначені для цього об'єкта, не можуть виконуватися разом, наприклад додавання й вилучення тієї самої мітки.",
+    "Затримано: дії, визначені для цього об'єкта, не можуть виконуватися разом, наприклад додавання й вилучення тієї самої мітки.",
   "settings.lifecycleExecutionReason.actionsChangedAtExecution":
-    "Утримано: під час повторної перевірки безпосередньо перед дією правило тепер визначає інші дії. Наступне оцінювання замінить цього кандидата.",
+    "Затримано: під час повторної перевірки безпосередньо перед дією правило тепер визначає інші дії. Наступне оцінювання замінить цього кандидата.",
   "settings.lifecycleExecutionReason.actionNotDeclared":
-    "Утримано: цей кандидат містить дію, яку поточний код правила більше не оголошує, тож вона ніколи не виконається.",
+    "Затримано: цей кандидат містить дію, яку поточний код правила більше не оголошує, тож вона ніколи не виконається.",
   "settings.lifecycleRuleMaxTitlesPerRun": "Тайтлів за запуск",
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Найбільша кількість тайтлів, до яких це правило застосовує дії за один запуск. Правило, що видаляє файли чи тайтли, потребує цього обмеження.",
@@ -13858,21 +13864,21 @@ const uk: LocaleDictionary = {
   "settings.notificationEvent.lifecycleRuleNotified":
     "Сповіщення правила життєвого циклу",
   "settings.lifecycleExecutionReason.tagNotDefined":
-    "Утримано: мітку, яку записує це правило, більше не визначено в «Налаштування › Мітки».",
+    "Затримано: мітку, яку записує це правило, більше не визначено в «Налаштування › Мітки».",
   "settings.lifecycleExecutionReason.tagPatchConflict":
-    "Утримано: інше правило додало б мітку, яку це правило вилучає, або вилучило б мітку, яку воно додає.",
+    "Затримано: інше правило додало б мітку, яку це правило вилучає, або вилучило б мітку, яку воно додає.",
   "settings.lifecycleExecutionReason.monitoringConflict":
-    "Утримано: інше правило нещодавно зробило протилежне з відстеженням цього тайтлу.",
+    "Затримано: інше правило нещодавно зробило протилежне щодо відстеження цього тайтлу.",
   "settings.lifecycleExecutionReason.actionsConflict":
-    "Утримано: правило визначило дії, що не можуть виконуватися разом, тож нічого не застосовано.",
+    "Затримано: правило визначило дії, що не можуть виконуватися разом, тож нічого не застосовано.",
   "settings.lifecycleExecutionReason.moveLibraryUnresolved":
-    "Утримано: бібліотека, яку називає це переміщення, більше не відповідає рівно одній бібліотеці.",
+    "Затримано: бібліотека, яку називає це переміщення, більше не відповідає рівно одній бібліотеці.",
   "settings.lifecycleExecutionReason.moveLibraryFacetMismatch":
-    "Утримано: бібліотека, яку називає це переміщення, містить інший вид тайтлів.",
+    "Затримано: бібліотека, яку називає це переміщення, містить інший вид тайтлів.",
   "settings.lifecycleExecutionReason.moveRootNotInLibrary":
-    "Утримано: коренева папка, яку називає це переміщення, не є кореневою папкою бібліотеки тайтлу.",
+    "Затримано: коренева папка, яку називає це переміщення, не є кореневою папкою бібліотеки тайтлу.",
   "settings.lifecycleExecutionReason.moveRefused":
-    "Утримано: переміщення відхилено або його план застарів. Файли залишаються на місці, а переміщення буде повторено.",
+    "Затримано: переміщення відхилено або його план застарів. Файли залишаються на місці, а переміщення буде повторено.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Дію не виконано: профіль якості, для якого це вирішено, більше не належить тайтлу. Його вилучено або вимкнено.",
   "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
@@ -13888,7 +13894,7 @@ const uk: LocaleDictionary = {
   "error.ruleActionHeadFunction":
     "Дію неможливо записати як функцію. Запишіть її як правило.",
   "error.ruleMixesReportAndRequestHeads":
-    "Правило вирішує або медіазапити, або скарги на погані файли, а не обидва. Перенесіть голови скарг (mark_bad, reject_report) в окреме правило.",
+    "Правило вирішує або медіазапити, або скарги на погані файли, а не і те, й інше. Перенесіть голови скарг (mark_bad, reject_report) в окреме правило.",
   "error.ruleForeignDataReference":
     "Це правило читає дані поза власним пакетом. Використовуйте input.",
   "error.ruleWithTargetNotAllowed":
@@ -13935,14 +13941,14 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByAnyoneValue":
     "true, якщо будь-який обліковий запис на ввімкненому медіасервері відтворював його, незалежно від того, чи прив'язано обліковий запис до користувача Scryer; для сезонів і серіалів зараховується будь-який епізод, що вийшов. Невідомо з причиною audience_not_read, доки синхронізація за останні 48 годин не прочитає кожен обліковий запис на кожному ввімкненому підключенні, і зі звичайними причинами фактів перегляду, коли факти перегляду невідомі.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
-    "Мітка часу RFC3339 найнедавнішого відтворення будь-яким обліковим записом; відсутня з причиною never_watched, якщо ніхто його не відтворював, і невідома з причиною play_time_missing (episode_play_time_missing для сезонів і серіалів), якщо відтворення не має записаного часу, або audience_not_read, якщо прочитано не всі облікові записи",
+    "Позначка часу RFC3339 останнього відтворення будь-яким обліковим записом; відсутня з причиною never_watched, якщо ніхто його не відтворював, і невідома з причиною play_time_missing (episode_play_time_missing для сезонів і серіалів), якщо відтворення не має записаного часу, або audience_not_read, якщо прочитано не всі облікові записи",
   "settings.lifecyclePreviewFacts": "Факти, які прочитало правило",
   "uiText.tables": "Таблиці",
   "uiText.table": "Таблиця",
   "uiText.rows": "Рядки",
   "uiText.restoreWarnings": "Попередження відновлення",
   "uiText.libraryTitle": "Тайтл бібліотеки",
-  "uiText.sizeGiBOptional": "Розмір (ГіБ, необов'язково)",
+  "uiText.sizeGiBOptional": "Розмір (GiB, необов'язково)",
   "uiText.inputsChangedResultIsStale":
     "Вхідні дані змінилися; результат застарів.",
   "uiText.incompleteScoringPreview": "Неповний попередній перегляд оцінювання",
@@ -13993,7 +13999,7 @@ const uk: LocaleDictionary = {
   "uiText.publicJellyfinBaseURL": "Публічна базова URL-адреса Jellyfin",
   "uiText.createJellyfinPluginClient": "Створити клієнт плагіна Jellyfin",
   "uiText.jellyfinPluginOAuthClientReconciliationPending":
-    "Узгодження клієнта OAuth плагіна Jellyfin очікує",
+    "Очікується узгодження клієнта OAuth плагіна Jellyfin",
   "uiText.retryClientList": "Повторити завантаження списку клієнтів",
   "uiText.managedApplications": "Керовані застосунки",
   "uiText.managedByScryer": "Керується Scryer",
@@ -14183,7 +14189,7 @@ const uk: LocaleDictionary = {
   "uiAttr.Require_MFA_for_Emby_login": "Вимагати MFA для входу через Emby",
   "uiAttr.Show_Sponsor_button": "Показувати кнопку «Підтримати»",
   "uiAttr.Permissions": "Дозволи",
-  "uiAttr.Block_releases_over_100_GiB": "Блокувати релізи понад 100 ГіБ",
+  "uiAttr.Block_releases_over_100_GiB": "Блокувати релізи понад 100 GiB",
   "uiAttr.My_Webhook": "Мій вебхук",
   "uiAttr.Installed_rule_packs": "Установлені пакети правил",
   "uiAttr.Apply_rule_pack_update": "Застосувати оновлення пакета правил",
@@ -14287,7 +14293,7 @@ const uk: LocaleDictionary = {
   "rules.template.size-limits.title":
     "Надавати перевагу компактним релізам, штрафувати завеликі",
   "rules.template.size-limits.description":
-    "Підсилювати релізи до 5 ГіБ; застосовувати -10000 понад 100 ГіБ",
+    "Підсилювати релізи до 5 GiB; застосовувати -10000 понад 100 GiB",
   "rules.template.prefer-atmos-audio.title": "Надавати перевагу аудіо Atmos",
   "rules.template.prefer-atmos-audio.description":
     "Додати невеликий бонус релізам з Atmos і легкий штраф, коли Atmos немає",
@@ -14304,7 +14310,7 @@ const uk: LocaleDictionary = {
     "Сильно штрафувати релізи з нормалізованими ознаками обфускації чи перетегування",
   "rules.template.block-hardcoded-subs.title": "Штрафувати вшиті субтитри",
   "rules.template.block-hardcoded-subs.description":
-    "Сильно штрафувати релізи з вшитими (впаленими) субтитрами",
+    "Сильно штрафувати релізи з вшитими (вбудованими в зображення) субтитрами",
   "rules.category.All": "Усі",
   "rules.category.Torrent": "Торрент",
   "rules.category.Quality": "Якість",
@@ -14335,7 +14341,7 @@ const uk: LocaleDictionary = {
     "Легке оновлення аніме, що виявляє нові папки й додані файли.",
   "jobs.builtin.ProwlarrSync.name": "Синхронізація Prowlarr",
   "jobs.builtin.ProwlarrSync.description":
-    "Синхронізувати ввімкнені керовані батьківські Prowlarr і узгодити дочірні індексатори.",
+    "Синхронізувати ввімкнені керовані батьківські індексатори Prowlarr і узгодити дочірні індексатори.",
   "jobs.builtin.RssSync.name": "Синхронізація RSS",
   "jobs.builtin.RssSync.description":
     "Отримувати RSS-стрічки з увімкнених індексаторів і оцінювати нові релізи.",
@@ -14406,11 +14412,11 @@ const uk: LocaleDictionary = {
   "jobs.builtin.LifecycleRuleEvaluation.name":
     "Оцінювання правил життєвого циклу",
   "jobs.builtin.LifecycleRuleEvaluation.description":
-    "Починати й завершувати оренди запитів за розкладом. Кожне правило життєвого циклу оцінюється за власним розкладом; запуск зараз оцінює кожне ввімкнене правило й ніколи не виконує дій.",
+    "Починати й завершувати утримання запитів за розкладом. Кожне правило життєвого циклу оцінюється за власним розкладом; запуск зараз оцінює кожне ввімкнене правило й ніколи не виконує дій.",
   "jobs.builtin.MediaServerSignalSync.name":
     "Синхронізація сигналів медіасерверів",
   "jobs.builtin.MediaServerSignalSync.description":
-    "Читати стан переглянутого для перевірених прив'язаних облікових записів на ввімкнених підключеннях медіасерверів і зберігати його як нормалізовані сигнали перегляду.",
+    "Читати стан перегляду для перевірених прив'язаних облікових записів на ввімкнених підключеннях медіасерверів і зберігати його як нормалізовані сигнали перегляду.",
   "jobs.builtin.ListSync.name": "Синхронізація списків",
   "jobs.builtin.ListSync.description":
     "Читати підписки на списки, яким настав час, потім додавати, запитувати чи записувати їхні тайтли відповідно до налаштувань кожного списку.",
@@ -14426,7 +14432,7 @@ const uk: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Ручний імпорт",
   "jobs.builtin.ManualImport.description":
     "Імпортувати файли, вибрані в «Ручному імпорті».",
-  "jobs.builtin.WantedWalk.name": "Обхід бажаного",
+  "jobs.builtin.WantedWalk.name": "Прохід бажаного",
   "jobs.builtin.WantedWalk.description":
     "Шукати в індексаторах бажані елементи, яким настав час.",
   "jobs.builtin.PosterOverlayReconcile.name": "Прохід оверлеїв постерів",
@@ -14672,9 +14678,9 @@ const uk: LocaleDictionary = {
   "ruleOutput.lifecycle.notify.placeholder": "Текст сповіщення",
   "ruleOutput.request.approve": "Схвалити",
   "ruleOutput.request.deny": "Відхилити",
-  "ruleOutput.request.manual": "Утримати для перегляду",
+  "ruleOutput.request.manual": "Затримати для перегляду",
   "ruleOutput.request.set_quality_profile": "Профіль якості",
-  "ruleOutput.request.set_lease_days": "Оренда",
+  "ruleOutput.request.set_lease_days": "Термін утримання",
   "ruleOutput.request.set_lease_days.placeholder":
     "Дні, або 0, щоб зберігати назавжди",
   "ruleOutput.request.set_monitor": "Відстеження",
@@ -14757,7 +14763,7 @@ const uk: LocaleDictionary = {
     "{{names}} зберігає свою назву, а файл залишається на диску.",
   "deletePreview.linkedFilm.bothNames": "Вилучити обидві назви",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Також вилучає файл фільму {{names}}, який залишається в бібліотеці. Файл зникає з диска.",
+    "Також вилучає файл фільму {{names}}; сам тайтл залишається в бібліотеці. Файл зникає з диска.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Також видаляє файл фільму {{names}}. Обидва тайтли залишаються.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -15138,7 +15144,7 @@ const uk: LocaleDictionary = {
   "qualityProfiles.title.keepFiles": "Зберігати файли для {{name}}",
   "qualityProfiles.title.offConfirm": "Припинити зберігати файли",
   "qualityProfiles.title.offDescription":
-    "Цей тайтл припинить шукати для {{name}}. Бажані елементи й релізи в очікуванні тайтлу для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Файли, уже закріплені за ним, залишаються на диску; нічого не видаляється.",
+    "Цей тайтл припинить шукати для {{name}}. Бажані елементи тайтлу й релізи в очікуванні для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Файли, уже закріплені за ним, залишаються на диску; нічого не видаляється.",
   "qualityProfiles.title.offTitle": "Припинити зберігати файли для {{name}}?",
   "qualityProfiles.title.ownChoice": "Задано для цього тайтлу",
   "qualityProfiles.title.saveFailed":
@@ -15148,11 +15154,10 @@ const uk: LocaleDictionary = {
     "Не вдалося прочитати назви профілів якості цього тайтлу, тож його файли зберігають поточні назви.",
   "settings.renameFunctionQualityProfileTitle": "Профіль якості",
   "settings.renameQualityProfileGroupDescription":
-    "{quality_profile} — назва доданого профілю якості, за яким закріплено файл, і порожнє для основного, тож група випадає з назв основних файлів. Бібліотеки з додатковими профілями якості потребують цього токена.",
+    "{quality_profile} — назва доданого профілю якості, за яким закріплено файл, і порожня для основного, тож група випадає з назв основних файлів. Бібліотеки з додатковими профілями якості потребують цього токена.",
   "settings.renameTokenQualityProfile":
     "Профіль якості (лише додаткові профілі)",
-  "wanted.decision.heldForOtherProfile":
-    "Утримується для іншого профілю якості",
+  "wanted.decision.heldForOtherProfile": "Затримано для іншого профілю якості",
   "notifications.title": "Сповіщення",
   "notifications.titleWithCount": "Сповіщення ({{count}})",
   "notifications.empty": "Тут поки нічого немає",
@@ -15165,7 +15170,7 @@ const uk: LocaleDictionary = {
   "transcoding.unavailable":
     "Перекодування доступне, коли ввімкнено експериментальні функції.",
   "transcoding.previewNotice":
-    "Перекодування в режимі попереднього перегляду. Ці налаштування зберігаються, але поки нічого не конвертує й не видаляє файлів.",
+    "Перекодування в режимі попереднього перегляду. Ці налаштування зберігаються, але поки файли не конвертуються й не видаляються.",
   "transcoding.tab.settings": "Налаштування",
   "transcoding.tab.profiles": "Профілі",
   "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",
@@ -15195,7 +15200,7 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.autoUpdateHelp":
     "Установлювати новіші випуски ffmpeg від Scryer, коли їх опубліковано. Установлена збірка використовується, доки нову не перевірено.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
-    "Ця машина — малий хост, тож вона перекодовує лише на віддалених воркерах і SSH-хостах.",
+    "Ця машина — малий хост, тож вона перекодовує лише на віддалених обробниках і SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":
     "ffmpeg від Scryer не встановлено.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
@@ -15343,9 +15348,9 @@ const uk: LocaleDictionary = {
     "Ніщо не вказує на інший тип",
   "transcoding.record.tuning": "Налаштування для типу вмісту",
   "transcoding.record.tuningChange":
-    "{{setting}} встановлено на {{after}} (таблиця {{version}})",
+    "{{setting}} встановлено в значення {{after}} (таблиця {{version}})",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
-    "Немає: налаштування профілю Expert використовуються як є",
+    "Немає: налаштування профілю експертного рівня використовуються як є",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
     "Немає: для цього кодувальника жодне налаштування не вибирається за типом вмісту",
   "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
@@ -15365,17 +15370,17 @@ const uk: LocaleDictionary = {
   "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
     "Сила variance boost SVT-AV1",
   "transcoding.record.argumentsCutByWorker":
-    "Воркер скоротив цю команду, щоб вона вмістилася в обмеження звіту.",
+    "Обробник скоротив цю команду, щоб вона вмістилася в обмеження звіту.",
   "transcoding.record.argumentsCutByScryer":
     "Scryer виконав повну команду; цей запис зберігає її скороченою, щоб вона вмістилася в обмеження.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Як їх виконав Scryer",
   "transcoding.record.origin.AWAITING_REPORT":
-    "Воркер ще не повідомив виконані аргументи",
+    "Обробник ще не повідомив виконані аргументи",
   "transcoding.record.notReportedYet": "Ще не повідомлено",
   "transcoding.record.origin.NOT_REPORTED":
-    "Воркер не повідомив аргументів для цього запуску",
+    "Обробник не повідомив аргументів для цього запуску",
   "transcoding.record.notReported": "Не повідомлено",
-  "transcoding.record.origin.REPORTED_BY_WORKER": "Як їх виконав воркер",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "Як їх виконав обробник",
   "transcoding.record.commandLine": "Командний рядок",
   "transcoding.record.noArguments": "Аргументів ще не записано.",
   "transcoding.record.refused":
@@ -15383,7 +15388,7 @@ const uk: LocaleDictionary = {
   "transcoding.record.executor": "Виконано на",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg від Scryer",
   "transcoding.record.executor.SSH_HOST": "SSH-хост",
-  "transcoding.record.executor.REMOTE_WORKER": "Віддалений воркер",
+  "transcoding.record.executor.REMOTE_WORKER": "Віддалений обробник",
   "transcoding.record.encoderLibrary": "Бібліотека кодувальника",
   "transcoding.record.ffmpegVersion": "Версія ffmpeg",
   "transcoding.record.ffmpegRelease": "Випуск ffmpeg",
@@ -15423,11 +15428,11 @@ const uk: LocaleDictionary = {
   "transcoding.help.resolution":
     "«Як у джерела» зберігає оригінальний розмір кадру.",
   "transcoding.help.simpleVideo":
-    "На рівні Simple HDR обробляється автоматично, а Scryer вибирає глибину кольору, зусилля й апаратне забезпечення.",
-  "transcoding.encoder.REMOTE_WORKER": "Віддалений воркер",
+    "На простому рівні HDR обробляється автоматично, а Scryer вибирає глибину кольору, зусилля й апаратне забезпечення.",
+  "transcoding.encoder.REMOTE_WORKER": "Віддалений обробник",
   "transcoding.encoder.IN_SCRYER": "У Scryer",
   "transcoding.encoderHelp.REMOTE_WORKER":
-    "Воркер, який ви запускаєте на іншій машині, кодує за допомогою ffmpeg, використовуючи апаратні кодувальники, якщо вони є.",
+    "Обробник, який ви запускаєте на іншій машині, кодує за допомогою ffmpeg, використовуючи апаратні кодувальники, якщо вони є.",
   "transcoding.encoderHelp.IN_SCRYER":
     "Scryer сам кодує AV1 на машині, на якій працює.",
   "transcoding.level.SIMPLE": "Простий",
@@ -15458,7 +15463,7 @@ const uk: LocaleDictionary = {
   "transcoding.bitDepth.EIGHT": "8 біт",
   "transcoding.bitDepth.SAME_AS_SOURCE": "Як у джерела",
   "transcoding.effort.SLOW": "Повільно (менший файл)",
-  "transcoding.effort.NORMAL": "Звичайно",
+  "transcoding.effort.NORMAL": "Нормально",
   "transcoding.effort.FAST": "Швидко (більший файл)",
   "transcoding.hardware.PREFER_GPU": "Надавати перевагу GPU",
   "transcoding.hardware.GPU_ONLY": "Лише GPU",
@@ -15480,7 +15485,7 @@ const uk: LocaleDictionary = {
   "transcoding.expert.encoder": "Кодувальник",
   "transcoding.expert.crf": "CRF (стала якість)",
   "transcoding.expert.preset": "Пресет",
-  "transcoding.expert.filmGrain": "Плівкове зерно",
+  "transcoding.expert.filmGrain": "Зернистість плівки",
   "transcoding.expert.tune": "Налаштування",
   "transcoding.expert.keyframeInterval": "Інтервал ключових кадрів",
   "transcoding.expert.pixelFormat": "Формат пікселів",
@@ -15522,7 +15527,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.nothingToConvert":
     "Увімкніть відео чи аудіо: профіль має щось конвертувати.",
   "transcoding.refusal.profileInUse":
-    "Цей профіль перекодування використовує профіль якості. Спершу очистьте той вибір.",
+    "Профіль якості використовує цей профіль перекодування. Спершу очистьте той вибір.",
   "transcoding.refusal.profileNameTaken":
     "Профіль перекодування з такою назвою вже існує.",
   "transcoding.refusal.profileNotFound":
@@ -15550,42 +15555,42 @@ const uk: LocaleDictionary = {
     "Вікно {{window}} має недійсний час початку чи кінця.",
   "transcoding.refusal.windowWithoutDays":
     "У вікні {{window}} не вибрано днів.",
-  "transcoding.refusal.workerAlreadyRevoked": "Цей воркер уже відкликано.",
+  "transcoding.refusal.workerAlreadyRevoked": "Цей обробник уже відкликано.",
   "transcoding.refusal.workerLimitReached":
-    "Можна зареєструвати щонайбільше {{max}} воркерів.",
-  "transcoding.refusal.workerNameTaken": "Воркер із такою назвою вже існує.",
-  "transcoding.refusal.workerNotFound": "Цього воркера більше не існує.",
+    "Можна зареєструвати щонайбільше {{max}} обробників.",
+  "transcoding.refusal.workerNameTaken": "Обробник із такою назвою вже існує.",
+  "transcoding.refusal.workerNotFound": "Цього обробника більше не існує.",
   "transcoding.health.scratchNotWritable":
     "Тимчасова папка не пройшла перевірку запису.",
   "transcoding.health.scratchBelowFloor":
-    "У тимчасовій папці менше вільного місця, ніж потрібно воркеру.",
+    "У тимчасовій папці менше вільного місця, ніж потрібно обробнику.",
   "transcoding.health.ffmpegMissing": "ffmpeg не знайдено.",
   "transcoding.health.noUsableEncoder":
-    "ffmpeg воркера не пропонує жодного кодувальника, який може використати Scryer.",
+    "ffmpeg обробника не пропонує жодного кодувальника, який може використати Scryer.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
-    "Воркер налаштовано використовувати лише апаратне кодування, але жоден апаратний кодувальник не пройшов перевірку.",
+    "Обробник налаштовано використовувати лише апаратне кодування, але жоден апаратний кодувальник не пройшов перевірку.",
   "transcoding.health.clockSkew":
-    "Годинник воркера відрізняється від годинника Scryer більше, ніж дозволяє з'єднання.",
+    "Годинник обробника відрізняється від годинника Scryer більше, ніж дозволяє з'єднання.",
   "transcoding.health.sourceGuardUnavailable":
-    "Воркер не зміг захистити те, як ffmpeg читає вихідні файли, тож не бере завдань.",
+    "Обробник не зміг захистити те, як ffmpeg читає вихідні файли, тож не бере завдань.",
   "transcoding.health.ffmpegTooOld":
-    "ffmpeg {{release}} воркера старіший за {{minimum}} — найстаріший випуск, який використовує Scryer, тож воркер не отримує завдань.",
+    "ffmpeg {{release}} обробника старіший за {{minimum}} — найстаріший випуск, який використовує Scryer, тож обробник не отримує завдань.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "ffmpeg воркера не повідомляє номера випуску. Scryer потребує ffmpeg {{minimum}} або новішого, тож воркер не отримує завдань.",
-  "transcoding.workers.title": "Воркери",
+    "ffmpeg обробника не повідомляє номера випуску. Scryer потребує ffmpeg {{minimum}} або новішого, тож обробник не отримує завдань.",
+  "transcoding.workers.title": "Обробники",
   "transcoding.workers.help":
-    "Воркер — це машина, що виконує кодування ffmpeg для Scryer. Зареєструйте його тут, а потім передайте йому його токен.",
-  "transcoding.workers.empty": "Немає зареєстрованих воркерів.",
-  "transcoding.workers.register": "Зареєструвати воркер",
+    "Обробник — це машина, що виконує кодування ffmpeg для Scryer. Зареєструйте його тут, а потім передайте йому його токен.",
+  "transcoding.workers.empty": "Немає зареєстрованих обробників.",
+  "transcoding.workers.register": "Зареєструвати обробник",
   "transcoding.workers.registerHelp":
-    "Дайте воркеру назву. Потім Scryer один раз покаже токен для його підключення.",
+    "Дайте обробнику назву. Потім Scryer один раз покаже токен для його підключення.",
   "transcoding.workers.tokenTitle": "Токен для {{name}}",
   "transcoding.workers.tokenHelp":
-    "Передайте цей токен воркеру, щоб підключити його. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
+    "Передайте цей токен обробнику, щоб підключити його. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
   "transcoding.workers.enrolmentHelp":
-    "Передайте цей рядок реєстрації воркеру, щоб підключити його. Він містить адресу з'єднання Scryer, відбиток його ключа й токен. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
+    "Передайте цей рядок реєстрації обробнику, щоб підключити його. Він містить адресу з'єднання Scryer, відбиток його ключа й токен. Він показується лише зараз, спрацьовує один раз і спливає, якщо його не використано.",
   "transcoding.workers.linkNotListening":
-    "З'єднання воркерів не прослуховується, тож показано лише токен. Задайте SCRYER_TRANSCODE_LINK_BIND і SCRYER_TRANSCODE_LINK_ADDRESS і перезапустіть Scryer, щоб видавати рядки реєстрації.",
+    "З'єднання обробників не прослуховується, тож показано лише токен. Задайте SCRYER_TRANSCODE_LINK_BIND і SCRYER_TRANSCODE_LINK_ADDRESS і перезапустіть Scryer, щоб видавати рядки реєстрації.",
   "transcoding.workers.connected": "Підключено",
   "transcoding.workers.disconnected": "Не підключено",
   "transcoding.workers.tokenExpires": "Токен спливає {{time}}",
@@ -15597,10 +15602,10 @@ const uk: LocaleDictionary = {
   "transcoding.workers.revoke": "Відкликати",
   "transcoding.workers.revokeTitle": "Відкликати {{name}}?",
   "transcoding.workers.revokeHelp":
-    "Воркер більше не зможе підключатися. Він залишиться в цьому списку, доки ви його не вилучите.",
+    "Обробник більше не зможе підключатися. Він залишиться в цьому списку, доки ви його не вилучите.",
   "transcoding.workers.removeTitle": "Вилучити {{name}}?",
   "transcoding.workers.removeHelp":
-    "Воркер зникне з цього списку й більше не зможе підключатися.",
+    "Обробник зникне з цього списку й більше не зможе підключатися.",
   "transcoding.workers.runtime": "Працює як",
   "transcoding.workers.runtime.CONTAINER": "Контейнер",
   "transcoding.workers.runtime.NATIVE": "Нативно",
@@ -15620,9 +15625,9 @@ const uk: LocaleDictionary = {
   "transcoding.workers.ffmpegFound": "Знайдено",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
-  "transcoding.workers.ffmpegSource.BUNDLED": "Постачається з воркером",
+  "transcoding.workers.ffmpegSource.BUNDLED": "Постачається з обробником",
   "transcoding.workers.ffmpegSource.OPERATOR":
-    "Вибрано в налаштуваннях воркера",
+    "Вибрано в налаштуваннях обробника",
   "transcoding.workers.ffmpegSource.PATH": "Знайдено в системному шляху",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Збірка Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Джерело невідоме",
@@ -15637,9 +15642,9 @@ const uk: LocaleDictionary = {
     "Занадто новий для цього Scryer; оновіть Scryer",
   "transcoding.workers.standing.latestUnknown": "Найновіша версія невідома",
   "transcoding.refusal.tooManyParkedJobs":
-    "Не отримує завдань: цей воркер утримує забагато відкладених завдань. Звільніть їх, щоб він знову міг брати завдання.",
+    "Не отримує завдань: цей обробник має забагато відкладених завдань. Звільніть їх, щоб він знову міг брати завдання.",
   "transcoding.refusal.parkedAfterFailedPasses":
-    "Не отримує завдань: цей воркер кілька разів поспіль зазнав невдачі на різних завданнях. Він знову отримуватиме завдання після наступного звіту.",
+    "Не отримує завдань: цей обробник кілька разів поспіль зазнав невдачі на різних завданнях. Він знову отримуватиме завдання після наступного звіту.",
   "transcoding.refusal.subtitleUnsupported":
     "Цей файл має доріжку субтитрів, яку перекодування не може перенести: TTML, телетекст або формат, невідомий Scryer.",
   "transcoding.notice.losesHdr10Plus":
@@ -15655,14 +15660,13 @@ const uk: LocaleDictionary = {
   "transcoding.notice.hdrMasteringNotWritten":
     "Кодувальник {{encoder}} не отримує для цього джерела метаданих мастерингу HDR чи рівня яскравості.",
   "transcoding.refusal.parkedJobNotFound":
-    "Воркер більше не утримує цього відкладеного завдання.",
+    "Цього відкладеного завдання в обробника більше немає.",
   "transcoding.workers.parkedBadge": "Відкладені завдання: {{count}}",
   "transcoding.workers.parkedJobs": "Відкладені завдання",
   "transcoding.workers.parkedTitle": "Відкладені завдання на {{name}}",
   "transcoding.workers.parkedHelp":
-    "Воркер відклав ці завдання, бо знову й знову зазнавав на них однакової невдачі. Звільніть завдання, щоб його можна було взяти знову.",
-  "transcoding.workers.parkedEmpty":
-    "Цей воркер не утримує відкладених завдань.",
+    "Обробник відклав ці завдання, бо знову й знову зазнавав на них однакової невдачі. Звільніть завдання, щоб його можна було взяти знову.",
+  "transcoding.workers.parkedEmpty": "Цей обробник не має відкладених завдань.",
   "transcoding.workers.parkedJob": "Завдання",
   "transcoding.workers.parkedJobGone": "Завдання, якого більше не існує",
   "transcoding.workers.parkedRun": "Запуск",
@@ -15672,20 +15676,20 @@ const uk: LocaleDictionary = {
   "transcoding.workers.parkedRelease": "Звільнити",
   "transcoding.workers.parkedReleaseTitle": "Звільнити це завдання?",
   "transcoding.workers.parkedReleaseHelp":
-    "Завдання більше не зараховується до {{name}}, і воркер може взяти його знову.",
+    "Завдання більше не зараховується до {{name}}, і обробник може взяти його знову.",
   "transcoding.workers.parkedReason.panicLoop":
-    "Воркер знову й знову панікував на ньому.",
+    "Обробник знову й знову панікував на ньому.",
   "transcoding.workers.parkedReason.crashLoop":
-    "Воркер знову й знову аварійно завершувався на ньому.",
+    "Обробник знову й знову аварійно завершувався на ньому.",
   "transcoding.workers.parkedReason.unknown": "Причина, невідома цьому Scryer.",
   "transcoding.workers.capabilities": "Можливості",
   "transcoding.capabilities.title": "Можливості {{name}}",
   "transcoding.capabilities.help":
-    "Що повідомили ffmpeg і апаратне забезпечення цього воркера під час останнього звіту.",
+    "Що повідомили ffmpeg і апаратне забезпечення цього обробника під час останнього звіту.",
   "transcoding.capabilities.none":
-    "Цей воркер ще не повідомив своїх можливостей.",
+    "Цей обробник ще не повідомив своїх можливостей.",
   "transcoding.capabilities.unavailable":
-    "Воркер не зміг прочитати ці переліки ffmpeg: {{listings}}",
+    "Обробник не зміг прочитати ці переліки ffmpeg: {{listings}}",
   "transcoding.capabilities.build": "Збірка ffmpeg",
   "transcoding.capabilities.licence": "Ліцензія",
   "transcoding.capabilities.compiler": "Компілятор",
@@ -15763,7 +15767,7 @@ const uk: LocaleDictionary = {
   "error.proxyUsedByEnabledTranscodeSshHostsNamed":
     "Увімкнений SSH-хост перекодування {{name}} доступний через цей проксі. Спершу вимкніть його або виберіть для нього інший проксі.",
   "transcoding.refusal.mappingTooMany":
-    "Воркер чи SSH-хост може мати щонайбільше {{max}} зіставлень сховища.",
+    "Обробник чи SSH-хост може мати щонайбільше {{max}} зіставлень сховища.",
   "transcoding.refusal.mappingPathRequired":
     "Зіставлення {{row}}, {{side}}: введіть шлях.",
   "transcoding.refusal.mappingPathTooLong":
@@ -15779,10 +15783,10 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.sshHostLimitReached":
     "Можна додати щонайбільше {{max}} SSH-хостів.",
   "transcoding.refusal.sshHostProxyRequired":
-    "Виберіть проксі SSH-тунелю, через який досягати цього хоста.",
+    "Виберіть проксі SSH-тунелю, через який підключатися до цього хоста.",
   "transcoding.refusal.sshHostProxyNotFound": "Цього проксі більше не існує.",
   "transcoding.refusal.sshHostProxyNotSshTunnel":
-    "SSH-хост досягається через проксі SSH-тунелю. Виберіть такий.",
+    "До SSH-хоста підключаються через проксі SSH-тунелю. Виберіть такий проксі.",
   "transcoding.refusal.sshHostProxyDisabled":
     "Увімкніть проксі, перш ніж вмикати цей хост.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
@@ -15825,7 +15829,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirNotWritable":
     "Scryer не може записувати до тимчасової папки на хості.",
   "transcoding.refusal.sshHostScratchDirUnsafe":
-    "Тимчасова папка не може містити % чи керівних символів.",
+    "Тимчасова папка не може містити % чи керувальних символів.",
   "transcoding.refusal.sshHostScratchDirUnverified":
     "Scryer не зміг підтвердити, що може створювати файли в тимчасовій папці на хості.",
   "transcoding.refusal.sshHostFfmpegTooOld":
@@ -15853,7 +15857,7 @@ const uk: LocaleDictionary = {
   "transcoding.refusal.sshHostRunScratchFull":
     "Під час запуску в тимчасовій папці хоста закінчувалося місце, тож запуск зупинено.",
   "transcoding.refusal.sshHostRunStalled":
-    "ffmpeg хоста надто довго не мав поступу, тож запуск зупинено.",
+    "ffmpeg хоста надто довго не просувався, тож запуск зупинено.",
   "transcoding.refusal.sshHostForwardUnavailable":
     "Хост не зміг прочитати джерело через SSH-з'єднання.",
   "transcoding.refusal.sshHostMappedSourceDiffers":
@@ -15881,7 +15885,7 @@ const uk: LocaleDictionary = {
   "transcoding.threads.help":
     "Скільки потоків CPU ця машина надає кодуванню для декодування, фільтрів і програмного кодування. SVT-AV1 задає паралелізм рівнями, а не потоками, тож для нього кількість приблизна.",
   "transcoding.threads.olderWorker":
-    "Воркер, застарий для читання цього налаштування, виконує кодування без нього.",
+    "Обробник, застарий для читання цього налаштування, виконує кодування без нього.",
   "transcoding.threads.automatic":
     "Автоматично: кожна частина кодування вибирає для цієї машини",
   "transcoding.threads.count": "Задати кількість потоків",
@@ -15892,12 +15896,12 @@ const uk: LocaleDictionary = {
     "Виберіть «автоматично» або введіть цілу кількість потоків.",
   "transcoding.sshHosts.title": "SSH-хости",
   "transcoding.sshHosts.help":
-    "Машина, до якої Scryer звертається через проксі SSH-тунелю, щоб запускати ffmpeg. Кожен хост виконує одне кодування за раз, як воркер.",
+    "Машина, до якої Scryer звертається через проксі SSH-тунелю, щоб запускати ffmpeg. Кожен хост виконує одне кодування за раз, як обробник.",
   "transcoding.sshHosts.add": "Додати SSH-хост",
   "transcoding.sshHosts.edit": "Редагувати SSH-хост",
   "transcoding.sshHosts.empty": "SSH-хостів не додано.",
   "transcoding.sshHosts.noProxies":
-    "SSH-хост досягається через проксі SSH-тунелю, а жодного ще не налаштовано.",
+    "До SSH-хоста підключаються через проксі SSH-тунелю, а жодного такого проксі ще не налаштовано.",
   "transcoding.sshHosts.openProxies": "Налаштувати проксі",
   "transcoding.sshHosts.enabledFor": "{{name}} увімкнено",
   "transcoding.sshHosts.through": "Через {{proxy}}",
@@ -15907,7 +15911,7 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Проксі цього хоста вимкнено, тож хост не використовується.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer підключається з власними користувачем, ключем і закріпленим ключем хоста проксі.",
+    "Scryer підключається від імені користувача проксі, з його ключем і закріпленим ключем хоста.",
   "transcoding.sshHosts.proxy": "Проксі SSH-тунелю",
   "transcoding.sshHosts.proxyPlaceholder": "Виберіть проксі",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (вимкнено)",
