@@ -5,7 +5,7 @@ use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
 };
-use crate::disk::{Disk, EntryKind};
+use crate::disk::{Disk, EntryKind, PathReading};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
@@ -322,41 +322,114 @@ async fn tracked_movie_path_confirmed_missing(path: &Path, links: &mut DeadLinkT
 enum TargetAncestor {
     /// Nothing at this path; the next folder up decides.
     Missing,
-    /// A folder with entries: the target is gone from a tree that is there.
+    /// A folder with entries on a volume other than the system's: the target
+    /// is gone from a tree that is there.
     Populated,
-    /// An empty folder, something other than a folder, or a path that could
-    /// not be read: the tree may be an unmounted or unreachable volume.
+    /// An empty folder, a folder on the system volume, a dangling link,
+    /// something other than a folder, or a path that could not be read: the
+    /// tree may be an unmounted or unreachable volume, whose mount point
+    /// would read as a folder on the system volume.
     Unsure,
+}
+
+/// Which volume a folder is on, against the volume the system runs from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Volume {
+    System,
+    Other,
+    /// The platform gives no identity to tell.
+    Unknown,
+}
+
+/// Tests stand a folder on another volume, which a test machine may not have.
+#[cfg(test)]
+static VOLUME_SEAM: std::sync::Mutex<Option<Volume>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+pub(crate) fn treat_dead_link_target_trees_as_on_another_volume(other: bool) {
+    *VOLUME_SEAM.lock().unwrap() = Some(if other { Volume::Other } else { Volume::System });
+}
+
+/// The folders whose volume is the system's: the root, and on macOS the data
+/// volume the root is joined to; the system drive on Windows.
+fn system_volume_roots() -> Vec<PathBuf> {
+    #[cfg(windows)]
+    {
+        std::env::var_os("SystemDrive")
+            .map(|drive| {
+                let mut root = PathBuf::from(drive);
+                root.push("\\");
+                vec![root]
+            })
+            .unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    {
+        let mut roots = vec![PathBuf::from("/")];
+        if cfg!(target_os = "macos") {
+            roots.push(PathBuf::from("/System/Volumes/Data"));
+        }
+        roots
+    }
+}
+
+/// How a tracked path's own link could not be read.
+enum LinkReadFailure {
+    /// Something is there and it is not a link.
+    NotALink,
+    /// Nothing is there, or a folder above it is missing.
+    Missing,
+    Other,
+}
+
+/// The one place a failed read of a link becomes a kind: from the typed
+/// error, never its text.
+fn link_read_failure(error: crate::disk::DiskError) -> LinkReadFailure {
+    if error.reason() == crate::disk::reason::DISK_PATH_MISSING {
+        return LinkReadFailure::Missing;
+    }
+    let error = std::io::Error::from(error);
+    #[cfg(unix)]
+    if error.raw_os_error() == Some(libc::EINVAL) {
+        return LinkReadFailure::NotALink;
+    }
+    #[cfg(windows)]
+    {
+        const ERROR_NOT_A_REPARSE_POINT: i32 = 4390;
+        if error.raw_os_error() == Some(ERROR_NOT_A_REPARSE_POINT) {
+            return LinkReadFailure::NotALink;
+        }
+    }
+    LinkReadFailure::Other
 }
 
 /// The pass's answers about the folders above dead links' targets.
 #[derive(Default)]
 struct DeadLinkTargets {
     ancestors: HashMap<PathBuf, TargetAncestor>,
+    /// Folders above tracked paths, read without following.
+    unfollowed: HashMap<PathBuf, PathReading>,
+    /// The system volume's identities, read once per pass when needed.
+    system: Option<Vec<scryer_disk::FileIdentity>>,
 }
 
 impl DeadLinkTargets {
-    /// Whether the link at `link`, which cannot be followed, points at a
-    /// target that is gone from a tree that is still there. A target whose
-    /// nearest existing folder is empty or unreadable may sit on a volume
-    /// that is not mounted, so the link's record is kept.
-    async fn target_is_gone(&mut self, disk: &Disk, link: &Path, target: &Path) -> bool {
-        let target = if target.is_absolute() {
-            target.to_path_buf()
-        } else {
-            let Some(parent) = link.parent() else {
-                return false;
-            };
-            parent.join(target)
-        };
-        let Some(start) = target.parent() else {
-            return false;
-        };
-        for folder in start.ancestors() {
+    /// Whether the link at `link`, which cannot be followed and reads `raw`,
+    /// points at a target that is gone from a tree that is still there. The
+    /// nearest folder of the target that is there must hold entries and sit
+    /// on a volume other than the system's: an empty folder, or any folder on
+    /// the system volume, may be the mount point of a volume that is not
+    /// mounted, so the link's record is kept.
+    async fn target_is_gone(&mut self, disk: &Disk, link: &Path, raw: &Path) -> bool {
+        let target = crate::library::linked_adoption::lexical_target(link, raw);
+        for folder in target.ancestors() {
+            if folder.as_os_str().is_empty() {
+                break;
+            }
             let answer = match self.ancestors.get(folder) {
                 Some(answer) => *answer,
                 None => {
-                    let answer = probe_target_ancestor(disk, folder).await;
+                    let answer = self.probe_target_ancestor(disk, folder).await;
                     self.ancestors.insert(folder.to_path_buf(), answer);
                     answer
                 }
@@ -369,17 +442,109 @@ impl DeadLinkTargets {
         }
         false
     }
-}
 
-async fn probe_target_ancestor(disk: &Disk, folder: &Path) -> TargetAncestor {
-    let reading = disk.follow(folder).await;
-    match reading.exists() {
-        Some(false) => TargetAncestor::Missing,
-        Some(true) if reading.is(EntryKind::Directory) => match disk.has_entries(folder).await {
-            Ok(true) => TargetAncestor::Populated,
-            Ok(false) | Err(_) => TargetAncestor::Unsure,
-        },
-        _ => TargetAncestor::Unsure,
+    async fn probe_target_ancestor(&mut self, disk: &Disk, folder: &Path) -> TargetAncestor {
+        let reading = disk.follow(folder).await;
+        match reading {
+            PathReading::Missing { .. } => {
+                // A link here that leads nowhere ends the walk: what it
+                // led to may be a volume that is not mounted.
+                if disk.uncached(folder).await.is(EntryKind::Symlink) {
+                    TargetAncestor::Unsure
+                } else {
+                    TargetAncestor::Missing
+                }
+            }
+            PathReading::Known {
+                kind: EntryKind::Directory,
+                identity,
+                ..
+            } => {
+                if self.volume_of(disk, identity).await != Volume::Other {
+                    return TargetAncestor::Unsure;
+                }
+                match disk.has_entries(folder).await {
+                    Ok(true) => TargetAncestor::Populated,
+                    Ok(false) | Err(_) => TargetAncestor::Unsure,
+                }
+            }
+            _ => TargetAncestor::Unsure,
+        }
+    }
+
+    async fn volume_of(
+        &mut self,
+        disk: &Disk,
+        identity: Option<scryer_disk::FileIdentity>,
+    ) -> Volume {
+        #[cfg(test)]
+        if let Some(volume) = *VOLUME_SEAM.lock().unwrap() {
+            return volume;
+        }
+        let Some(identity) = identity else {
+            return Volume::Unknown;
+        };
+        if self.system.is_none() {
+            let mut system = Vec::new();
+            for root in system_volume_roots() {
+                if let PathReading::Known {
+                    identity: Some(root),
+                    ..
+                } = disk.follow(&root).await
+                {
+                    system.push(root);
+                }
+            }
+            self.system = Some(system);
+        }
+        let system = self.system.as_deref().unwrap_or_default();
+        if system.is_empty() {
+            Volume::Unknown
+        } else if system.iter().any(|root| root.same_device(identity)) {
+            Volume::System
+        } else {
+            Volume::Other
+        }
+    }
+
+    /// The tracked path `path` reads missing and so does its own link.
+    /// When a folder above it, below `anchor_dir`, is a link that leads
+    /// nowhere, the record goes only when that link's target is gone; any
+    /// other way the path is plainly missing.
+    async fn missing_below(&mut self, disk: &Disk, path: &Path, anchor_dir: &Path) -> bool {
+        let Some(parent) = path.parent() else {
+            return true;
+        };
+        for folder in parent.ancestors() {
+            if folder == anchor_dir || !folder.starts_with(anchor_dir) {
+                return true;
+            }
+            let reading = match self.unfollowed.get(folder) {
+                Some(reading) => *reading,
+                None => {
+                    let reading = disk.uncached(folder).await;
+                    self.unfollowed.insert(folder.to_path_buf(), reading);
+                    reading
+                }
+            };
+            match reading.exists() {
+                Some(false) => continue,
+                Some(true) if reading.is(EntryKind::Symlink) => {
+                    // A link that leads somewhere holds a file that is gone;
+                    // one that leads nowhere decides by its target.
+                    if disk.follow(folder).await.exists() != Some(false) {
+                        return true;
+                    }
+                    return match disk.read_link(folder).await {
+                        Ok(raw) => self.target_is_gone(disk, folder, &raw).await,
+                        Err(_) => false,
+                    };
+                }
+                Some(true) => return true,
+                None => return false,
+            }
+        }
+        true
     }
 }
 
@@ -388,7 +553,8 @@ async fn probe_target_ancestor(disk: &Disk, folder: &Path) -> TargetAncestor {
 /// unreachable (a vanished mount, a detached volume) rather than deleted, and
 /// the record must survive so a transient outage never retires real files.
 ///
-/// A tracked link that can no longer be followed is missing only when its
+/// A tracked link that can no longer be followed, or a file below a linked
+/// folder that can no longer be followed, is missing only when the link's
 /// target is gone from a tree that is still there; the link itself stays on
 /// disk either way.
 async fn tracked_media_path_confirmed_missing(
@@ -405,8 +571,12 @@ async fn tracked_media_path_confirmed_missing(
                 return false;
             }
             match disk.read_link(path).await {
-                Ok(target) => links.target_is_gone(&disk, path, &target).await,
-                Err(_) => true,
+                Ok(raw) => links.target_is_gone(&disk, path, &raw).await,
+                Err(error) => match link_read_failure(error) {
+                    LinkReadFailure::NotALink => true,
+                    LinkReadFailure::Missing => links.missing_below(&disk, path, anchor_dir).await,
+                    LinkReadFailure::Other => false,
+                },
             }
         }
         None => {

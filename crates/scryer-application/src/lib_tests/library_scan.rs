@@ -1983,6 +1983,11 @@ enum DeadLinkTarget {
     EmptyMountPoint,
     /// The target's folders are gone and the nearest folder left is empty.
     MissingMountPoint,
+    /// A removed mount point under a folder with entries on the system
+    /// volume: the volume may simply not be mounted.
+    RemovedMountPointOnSystemVolume,
+    /// A folder on the target's path is itself a link that leads nowhere.
+    BehindDeadFolderLink,
 }
 
 /// Scan a monitored movie whose tracked file is a link that can no longer be
@@ -2009,7 +2014,32 @@ async fn movie_dead_link_scan(target: DeadLinkTarget) -> (bool, Vec<String>, boo
         DeadLinkTarget::MissingMountPoint => outside
             .path()
             .join("volume/Films/Example.Film.Alpha.2026.1080p.mkv"),
+        DeadLinkTarget::RemovedMountPointOnSystemVolume => {
+            std::fs::write(outside.path().join("Other.Release.mkv"), b"other")
+                .expect("write neighbour");
+            outside
+                .path()
+                .join("mount/Films/Example.Film.Alpha.2026.1080p.mkv")
+        }
+        DeadLinkTarget::BehindDeadFolderLink => {
+            std::fs::write(outside.path().join("Other.Release.mkv"), b"other")
+                .expect("write neighbour");
+            std::os::unix::fs::symlink(
+                outside.path().join("absent volume"),
+                outside.path().join("mount"),
+            )
+            .expect("link mount point");
+            outside
+                .path()
+                .join("mount/Films/Example.Film.Alpha.2026.1080p.mkv")
+        }
     };
+    // Every tree but the system-volume case stands on another volume, so
+    // only the shape of the tree decides.
+    crate::library::workflow::treat_dead_link_target_trees_as_on_another_volume(!matches!(
+        target,
+        DeadLinkTarget::RemovedMountPointOnSystemVolume
+    ));
     let link_path = title_folder.join("Example Film Alpha (2026) - 1080p.mkv");
     std::os::unix::fs::symlink(&target_path, &link_path).expect("link movie file");
 
@@ -2115,6 +2145,134 @@ async fn movie_title_scan_keeps_a_dead_link_whose_mount_point_is_missing() {
         movie_dead_link_scan(DeadLinkTarget::MissingMountPoint).await,
         (true, vec!["indexer-a".to_string()], true)
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_keeps_a_dead_link_whose_mount_point_left_a_populated_system_folder() {
+    assert_eq!(
+        movie_dead_link_scan(DeadLinkTarget::RemovedMountPointOnSystemVolume).await,
+        (true, vec!["indexer-a".to_string()], true)
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_keeps_a_dead_link_behind_a_dead_folder_link() {
+    assert_eq!(
+        movie_dead_link_scan(DeadLinkTarget::BehindDeadFolderLink).await,
+        (true, vec!["indexer-a".to_string()], true)
+    );
+}
+
+/// Scan a series whose real title folder holds a linked season folder that
+/// can no longer be followed, with a tracked episode file inside it. The
+/// season's target sits in an empty folder (an unmounted volume) or in a
+/// folder with entries. Returns whether the record survived.
+#[cfg(unix)]
+async fn series_dead_season_link_scan(target_tree_populated: bool) -> bool {
+    crate::library::workflow::treat_dead_link_target_trees_as_on_another_volume(true);
+    let library = tempfile::tempdir().expect("library tempdir");
+    let outside = tempfile::tempdir().expect("outside tempdir");
+    let show = library.path().join("Fixture Show");
+    std::fs::create_dir_all(show.join("Season 01")).expect("create season");
+    std::fs::write(show.join("Season 01/Fixture.Show.S01E01.mkv"), b"one").expect("write");
+    let mount = outside.path().join("mount");
+    std::fs::create_dir_all(&mount).expect("create mount point");
+    if target_tree_populated {
+        std::fs::write(mount.join("Other.Release.mkv"), b"other").expect("write neighbour");
+    }
+    std::os::unix::fs::symlink(mount.join("Fixture Show/Season 02"), show.join("Season 02"))
+        .expect("link season");
+    let tracked = show.join("Season 02/Fixture.Show.S02E01.mkv");
+
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(
+            SETTINGS_SCOPE_MEDIA,
+            "series.path",
+            library.path().to_string_lossy().as_ref(),
+        )
+        .await;
+    let library_scanner = Arc::new(MutableLibraryScanner::default());
+    library_scanner
+        .set_library_files(build_test_library_files(&[show
+            .join("Season 01/Fixture.Show.S01E01.mkv")
+            .as_path()]))
+        .await;
+    let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+        settings,
+        library_scanner,
+        Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+        Arc::new(EmptySearchMetadataGateway),
+    );
+    app.reconcile_default_library_roots()
+        .await
+        .expect("reconcile series root");
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Fixture Show".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create series title");
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, show.to_string_lossy().as_ref())
+        .await
+        .expect("set series folder path");
+    app.services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: tracked.to_string_lossy().to_string(),
+            size_bytes: 3,
+            quality_label: Some("1080p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed episode file");
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("series title scan should succeed");
+
+    let kept = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files")
+        .iter()
+        .any(|file| file.file_path == tracked.to_string_lossy());
+    assert!(
+        std::fs::symlink_metadata(show.join("Season 02"))
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the season link stays as it is"
+    );
+    kept
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn series_title_scan_keeps_records_under_a_linked_season_of_an_unavailable_tree() {
+    assert!(series_dead_season_link_scan(false).await);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn series_title_scan_retires_a_record_under_a_linked_season_gone_from_a_populated_tree() {
+    assert!(!series_dead_season_link_scan(true).await);
 }
 
 #[tokio::test]

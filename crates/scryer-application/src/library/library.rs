@@ -89,6 +89,8 @@ pub(crate) mod scan_title_files;
 mod scan_title_finalize;
 #[path = "scan/title_scan.rs"]
 mod scan_title_scan;
+#[cfg(test)]
+pub(crate) use scan_title_scan::treat_dead_link_target_trees_as_on_another_volume;
 
 use scan_candidates::{
     heal_scanned_title_root_folder_id, process_movie_full_scan_candidate,
