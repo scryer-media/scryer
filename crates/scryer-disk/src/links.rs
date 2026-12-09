@@ -182,6 +182,21 @@ fn is_not_a_link(error: &io::Error) -> bool {
 }
 
 impl Disk {
+    /// Whether a listing of `dir` can show a link as a plain file, as an SMB
+    /// share mounted on macOS does. A caller reading such a listing reads a
+    /// listed file without following it before passing it over as a file.
+    /// Learned once per library root; outside one, asked each time.
+    pub fn listings_hide_links_blocking(&self, dir: &Path) -> bool {
+        self.listings_hide_links(dir)
+    }
+
+    /// [`Self::listings_hide_links_blocking`] off the runtime, bounded by the
+    /// root's timeout. A question that does not answer in time reads as no.
+    pub async fn listings_hide_links_at(&self, dir: impl Into<PathBuf>) -> bool {
+        self.probe_with(dir.into(), Self::listings_hide_links_blocking, |_| false)
+            .await
+    }
+
     /// What is at `path`, read as a link and never followed. One probe.
     pub fn read_link_at_blocking(&self, path: &Path) -> LinkRead {
         match self.call("read_link", || self.inner.backend.read_link(path)) {
