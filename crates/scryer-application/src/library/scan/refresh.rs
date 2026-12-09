@@ -1,4 +1,5 @@
 use super::*;
+use crate::library::linked_adoption::{LinkedFolder, ResolvedRoots, adopt_pending, adopting};
 use crate::library_scan_helpers::require_directory_library_path;
 use crate::stored_paths::path_to_stored_string;
 
@@ -250,7 +251,7 @@ async fn refresh_title_boundaries(
     root: &Path,
     session_id: &str,
     cancel_token: Option<tokio_util::sync::CancellationToken>,
-) -> AppResult<(Vec<PathBuf>, LinkedFolders, usize)> {
+) -> AppResult<(Vec<PathBuf>, LinkedFolders, usize, usize)> {
     let policy =
         crate::library_discovery::TitleFolderBoundaryPolicy::load(app, facet, library_id, root)
             .await?;
@@ -289,8 +290,9 @@ async fn refresh_title_boundaries(
                             display_name: &name,
                             query: &name,
                             year_hint: None,
-                            reason_code:
+                            reason_code: boundary.rejection_code.unwrap_or(
                                 crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                            ),
                             error_message: Some(reason),
                             size_bytes: None,
                         },
@@ -310,17 +312,97 @@ async fn refresh_title_boundaries(
         rejected_items,
     )
     .await?;
+    // A boundary whose linked folder a scan already refused to convert is left
+    // alone until a full scan tries it again.
+    let refused = recorded_linked_folder_refusals(app, facet, library_id, &linked).await;
+    if !refused.is_empty() {
+        accepted.retain(|path| !refused.contains(path));
+        linked.retain(|path, _| !refused.contains(path));
+    }
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
-    coordinator.register_discovery_batch(rejected, false).await;
-    coordinator.mark_title_match_completed(rejected).await;
-    Ok((accepted, linked, rejected))
+    coordinator
+        .register_discovery_batch(rejected + refused.len(), false)
+        .await;
+    coordinator
+        .mark_title_match_completed(rejected + refused.len())
+        .await;
+    Ok((accepted, linked, rejected, refused.len()))
+}
+
+/// The boundaries among `linked` whose linked folder conversion a scan
+/// already refused and recorded: one read for all of them.
+async fn recorded_linked_folder_refusals(
+    app: &AppUseCase,
+    facet: &MediaFacet,
+    library_id: &str,
+    linked: &LinkedFolders,
+) -> HashSet<PathBuf> {
+    if linked.is_empty() {
+        return HashSet::new();
+    }
+    let ids = linked
+        .keys()
+        .map(|path| {
+            let path = path_to_stored_string(path);
+            crate::library_scan_unmatched::build_ignored_library_scan_item(
+                facet,
+                library_id,
+                crate::library_scan_unmatched::IgnoredLibraryScanItemArgs {
+                    title_id: None,
+                    session_id: None,
+                    library_path: "",
+                    item_path: &path,
+                    display_name: "",
+                    query: "",
+                    year_hint: None,
+                    reason_code: "",
+                    error_message: None,
+                    size_bytes: None,
+                },
+            )
+            .id
+        })
+        .collect::<Vec<_>>();
+    let stored = match app
+        .services
+        .library
+        .library_scan_unmatched_items
+        .get_library_scan_unmatched_items(&ids)
+        .await
+    {
+        Ok(stored) => stored,
+        Err(error) => {
+            debug!(%error, "could not read recorded linked folder refusals");
+            return HashSet::new();
+        }
+    };
+    let refused = stored
+        .iter()
+        .filter(|item| {
+            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+        })
+        .map(|item| {
+            crate::library_scan_unmatched::normalize_library_scan_item_path(&item.item_path)
+        })
+        .collect::<HashSet<_>>();
+    linked
+        .keys()
+        .filter(|path| {
+            refused.contains(
+                &crate::library_scan_unmatched::normalize_library_scan_item_path(
+                    &path_to_stored_string(path),
+                ),
+            )
+        })
+        .cloned()
+        .collect()
 }
 
 /// Linked folders discovery found, by the accepted boundary they belong to.
-type LinkedFolders = HashMap<PathBuf, Vec<PathBuf>>;
+type LinkedFolders = HashMap<PathBuf, Vec<LinkedFolder>>;
 
 /// The linked folders of the boundary holding `path`, if any.
-fn linked_folders_for(linked: &LinkedFolders, path: &Path) -> Vec<PathBuf> {
+fn linked_folders_for(linked: &LinkedFolders, path: &Path) -> Vec<LinkedFolder> {
     if linked.is_empty() {
         return Vec::new();
     }
@@ -330,29 +412,76 @@ fn linked_folders_for(linked: &LinkedFolders, path: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// A linked folder a refresh could not convert leaves its candidate
-/// unmatched; the refresh goes on with the rest of the library.
-fn skip_linked_folder_refusal<T>(
-    result: AppResult<T>,
-    path: &Path,
-    summary: &mut LibraryScanSummary,
-) -> AppResult<Option<T>> {
-    match result {
-        Ok(value) => Ok(Some(value)),
-        Err(error)
-            if error.validation_reason().is_some_and(|reason| {
-                crate::library::linked_adoption::REFUSALS.contains(&reason)
-            }) =>
+/// The accepted boundary holding `path` that has linked folders, under which
+/// a refused conversion is recorded; `path` itself when there is none.
+fn linked_boundary_for(linked: &LinkedFolders, path: &Path) -> PathBuf {
+    path.ancestors()
+        .find(|folder| linked.contains_key(*folder))
+        .unwrap_or(path)
+        .to_path_buf()
+}
+
+/// Where a refresh records a linked folder it could not convert.
+struct RefreshRefusals<'a> {
+    facet: &'a MediaFacet,
+    library_id: &'a str,
+    library_path: &'a str,
+    session_id: &'a str,
+}
+
+impl RefreshRefusals<'_> {
+    /// A linked folder a refresh could not convert is recorded as an ignored
+    /// item under the refusal's code, as a full scan records it, and its
+    /// candidate is skipped; the refresh goes on with the rest of the library.
+    async fn skip<T>(
+        &self,
+        app: &AppUseCase,
+        result: AppResult<T>,
+        path: &Path,
+        summary: &mut LibraryScanSummary,
+    ) -> AppResult<Option<T>> {
+        let error = match result {
+            Ok(value) => return Ok(Some(value)),
+            Err(error) if crate::library::linked_adoption::is_refusal(&error) => error,
+            Err(error) => return Err(error),
+        };
+        warn!(
+            path = %path.display(),
+            error = %error,
+            "background refresh: linked title folder was not converted"
+        );
+        let item_path = path_to_stored_string(path);
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if let Err(persist_error) =
+            crate::library_scan_unmatched::persist_ignored_library_scan_item(
+                app,
+                self.facet,
+                self.library_id,
+                crate::library_scan_unmatched::IgnoredLibraryScanItemArgs {
+                    title_id: None,
+                    session_id: Some(self.session_id),
+                    library_path: self.library_path,
+                    item_path: &item_path,
+                    display_name: &name,
+                    query: &name,
+                    year_hint: None,
+                    reason_code: error
+                        .validation_reason()
+                        .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
+                    error_message: Some(error.to_string()),
+                    size_bytes: None,
+                },
+            )
+            .await
         {
             warn!(
                 path = %path.display(),
-                error = %error,
-                "background refresh: linked title folder was not converted"
+                error = %persist_error,
+                "failed to persist linked folder refusal"
             );
-            summary.unmatched += 1;
-            Ok(None)
         }
-        Err(error) => Err(error),
+        summary.skipped += 1;
+        Ok(None)
     }
 }
 
@@ -369,8 +498,15 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections) =
+    let (folders, linked_folders, boundary_rejections, refused_before) =
         refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
+    let refusals = RefreshRefusals {
+        facet,
+        library_id,
+        library_path,
+        session_id,
+    };
+    let linked_roots = ResolvedRoots::default();
     coordinator
         .register_discovery_batch(folders.len(), false)
         .await;
@@ -378,6 +514,7 @@ pub(super) async fn background_refresh_series(
 
     let mut summary = LibraryScanSummary {
         unmatched: boundary_rejections,
+        skipped: refused_before,
         ..Default::default()
     };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
@@ -411,11 +548,14 @@ pub(super) async fn background_refresh_series(
             .and_then(|key| existing_titles_by_folder_path.get(&key).copied());
         if let Some(index) = owner_index {
             let linked = linked_folders_for(&linked_folders, &folder);
-            let adopted = skip_linked_folder_refusal(
-                super::scan_candidates::adopt_candidate_linked_folders(app, &linked).await,
-                &folder,
-                &mut summary,
-            )?;
+            let adopted = refusals
+                .skip(
+                    app,
+                    adopting(linked, &linked_roots, adopt_pending(app, None)).await,
+                    &folder,
+                    &mut summary,
+                )
+                .await?;
             if adopted.is_none() {
                 coordinator.mark_title_match_completed(1).await;
                 continue;
@@ -445,7 +585,10 @@ pub(super) async fn background_refresh_series(
         for mut candidate in prepared_candidates {
             candidate.linked_folders = linked_folders_for(&linked_folders, &candidate.folder_path);
             let candidate_path = candidate.folder_path.clone();
-            let candidate = skip_linked_folder_refusal(
+            let linked = candidate.linked_folders.clone();
+            let result = adopting(
+                linked,
+                &linked_roots,
                 process_series_refresh_candidate(
                     app,
                     library.as_ref(),
@@ -462,12 +605,18 @@ pub(super) async fn background_refresh_series(
                     &mut existing_titles_by_tmdb_id,
                     &mut existing_titles_by_folder_path,
                     &mut summary,
+                ),
+            )
+            .await;
+            let candidate = refusals
+                .skip(
+                    app,
+                    result,
+                    &linked_boundary_for(&linked_folders, &candidate_path),
+                    &mut summary,
                 )
-                .await,
-                &candidate_path,
-                &mut summary,
-            )?
-            .flatten();
+                .await?
+                .flatten();
             if let Some(candidate) = candidate {
                 unresolved_candidates.push(candidate);
             } else {
@@ -492,27 +641,39 @@ pub(super) async fn background_refresh_series(
         for ready_candidates in ready_candidate_batches {
             for candidate in ready_candidates {
                 let candidate_path = candidate.folder_path.clone();
-                let result = process_resolved_series_refresh_candidate(
-                    app,
-                    library.as_ref(),
-                    actor,
-                    facet,
-                    library_id,
-                    library_path,
-                    session_id,
-                    candidate,
-                    &batch_search_results,
-                    &mut executor,
-                    &mut existing_titles,
-                    &mut existing_titles_by_name,
-                    &mut existing_titles_by_tvdb_id,
-                    &mut existing_titles_by_imdb_id,
-                    &mut existing_titles_by_tmdb_id,
-                    &mut existing_titles_by_folder_path,
-                    &mut summary,
+                let linked = candidate.linked_folders.clone();
+                let result = adopting(
+                    linked,
+                    &linked_roots,
+                    process_resolved_series_refresh_candidate(
+                        app,
+                        library.as_ref(),
+                        actor,
+                        facet,
+                        library_id,
+                        library_path,
+                        session_id,
+                        candidate,
+                        &batch_search_results,
+                        &mut executor,
+                        &mut existing_titles,
+                        &mut existing_titles_by_name,
+                        &mut existing_titles_by_tvdb_id,
+                        &mut existing_titles_by_imdb_id,
+                        &mut existing_titles_by_tmdb_id,
+                        &mut existing_titles_by_folder_path,
+                        &mut summary,
+                    ),
                 )
                 .await;
-                skip_linked_folder_refusal(result, &candidate_path, &mut summary)?;
+                refusals
+                    .skip(
+                        app,
+                        result,
+                        &linked_boundary_for(&linked_folders, &candidate_path),
+                        &mut summary,
+                    )
+                    .await?;
                 coordinator.mark_title_match_completed(1).await;
             }
 
@@ -559,7 +720,7 @@ pub(super) async fn background_refresh_movies(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections) = refresh_title_boundaries(
+    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
         app,
         &MediaFacet::Movie,
         library_id,
@@ -568,6 +729,13 @@ pub(super) async fn background_refresh_movies(
         cancel_token,
     )
     .await?;
+    let refusals = RefreshRefusals {
+        facet: &MediaFacet::Movie,
+        library_id,
+        library_path,
+        session_id,
+    };
+    let linked_roots = ResolvedRoots::default();
     let entries = folders
         .into_iter()
         .map(|path| MovieTopLevelEntry { path, is_dir: true })
@@ -579,6 +747,7 @@ pub(super) async fn background_refresh_movies(
 
     let mut summary = LibraryScanSummary {
         unmatched: boundary_rejections,
+        skipped: refused_before,
         ..Default::default()
     };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
@@ -625,11 +794,14 @@ pub(super) async fn background_refresh_movies(
                 .and_then(|key| existing_titles_by_probe_path.get(&key).copied());
         if let Some(index) = owner_index {
             let linked = linked_folders_for(&linked_folders, &entry.path);
-            let adopted = skip_linked_folder_refusal(
-                super::scan_candidates::adopt_candidate_linked_folders(app, &linked).await,
-                &entry.path,
-                &mut summary,
-            )?;
+            let adopted = refusals
+                .skip(
+                    app,
+                    adopting(linked, &linked_roots, adopt_pending(app, None)).await,
+                    &entry.path,
+                    &mut summary,
+                )
+                .await?;
             if adopted.is_none() {
                 coordinator.mark_title_match_completed(1).await;
                 continue;
@@ -671,7 +843,10 @@ pub(super) async fn background_refresh_movies(
             candidate.linked_folders =
                 linked_folders_for(&linked_folders, Path::new(&candidate.file.path));
             let candidate_path = PathBuf::from(&candidate.file.path);
-            let candidate = skip_linked_folder_refusal(
+            let linked = candidate.linked_folders.clone();
+            let result = adopting(
+                linked,
+                &linked_roots,
                 process_movie_refresh_candidate(
                     app,
                     library.as_ref(),
@@ -687,12 +862,18 @@ pub(super) async fn background_refresh_movies(
                     root,
                     &mut existing_titles_by_probe_path,
                     &mut summary,
+                ),
+            )
+            .await;
+            let candidate = refusals
+                .skip(
+                    app,
+                    result,
+                    &linked_boundary_for(&linked_folders, &candidate_path),
+                    &mut summary,
                 )
-                .await,
-                &candidate_path,
-                &mut summary,
-            )?
-            .flatten();
+                .await?
+                .flatten();
             if let Some(candidate) = candidate {
                 unresolved_candidates.push(candidate);
             } else {
@@ -717,26 +898,38 @@ pub(super) async fn background_refresh_movies(
         for ready_candidates in ready_candidate_batches {
             for candidate in ready_candidates {
                 let candidate_path = PathBuf::from(&candidate.file.path);
-                let result = process_resolved_movie_refresh_candidate(
-                    app,
-                    library.as_ref(),
-                    actor,
-                    library_id,
-                    candidate,
-                    &batch_search_results,
-                    &mut executor,
-                    &mut existing_titles,
-                    &mut existing_titles_by_name,
-                    &mut existing_titles_by_smg_id,
-                    &mut existing_titles_by_tvdb_id,
-                    &mut existing_titles_by_imdb_id,
-                    &mut existing_titles_by_tmdb_id,
-                    root,
-                    &mut existing_titles_by_probe_path,
-                    &mut summary,
+                let linked = candidate.linked_folders.clone();
+                let result = adopting(
+                    linked,
+                    &linked_roots,
+                    process_resolved_movie_refresh_candidate(
+                        app,
+                        library.as_ref(),
+                        actor,
+                        library_id,
+                        candidate,
+                        &batch_search_results,
+                        &mut executor,
+                        &mut existing_titles,
+                        &mut existing_titles_by_name,
+                        &mut existing_titles_by_smg_id,
+                        &mut existing_titles_by_tvdb_id,
+                        &mut existing_titles_by_imdb_id,
+                        &mut existing_titles_by_tmdb_id,
+                        root,
+                        &mut existing_titles_by_probe_path,
+                        &mut summary,
+                    ),
                 )
                 .await;
-                skip_linked_folder_refusal(result, &candidate_path, &mut summary)?;
+                refusals
+                    .skip(
+                        app,
+                        result,
+                        &linked_boundary_for(&linked_folders, &candidate_path),
+                        &mut summary,
+                    )
+                    .await?;
                 coordinator.mark_title_match_completed(1).await;
             }
 

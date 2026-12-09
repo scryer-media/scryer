@@ -731,6 +731,13 @@ pub(crate) async fn reclaim_stale_title_folder(
     {
         return Ok(false);
     }
+    // A scan's linked folders in this folder become real folders only now,
+    // after every check on the claim has passed.
+    crate::library::linked_adoption::adopt_pending(
+        app,
+        Some(&stored_path_to_path_buf(&folder_path)),
+    )
+    .await?;
     let write = crate::TitleFolderWrite::assign(&title.id, &folder_path)
         .expecting(title.folder_path.clone());
     match app
@@ -1480,6 +1487,9 @@ async fn claim_title_folder_with_layout(
 
     let stage = std::time::Instant::now();
     let mut reservation = ensure_unowned_folder_claimable(app, title, folder_path, layout).await?;
+    // A scan's linked folders in this folder become real folders only now,
+    // after every check on the claim has passed.
+    crate::library::linked_adoption::adopt_pending(app, Some(folder_path)).await?;
     let claimable_ms = elapsed_ms(stage);
     let folder_path = path_to_stored_string(folder_path);
     let stage = std::time::Instant::now();

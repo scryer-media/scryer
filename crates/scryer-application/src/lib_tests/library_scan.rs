@@ -15967,9 +15967,15 @@ async fn a_refused_linked_title_folder_is_left_as_it_is() {
         let before = fixture.outside_tree();
         let root_before = fixture.root_entries();
 
-        let error = crate::library::linked_adoption::adopt_linked_folder(&app, &link)
-            .await
-            .expect_err("the conversion is refused");
+        let error = crate::library::linked_adoption::adopting(
+            vec![crate::library::linked_adoption::LinkedFolder::unresolved(
+                link.clone(),
+            )],
+            &Default::default(),
+            crate::library::linked_adoption::adopt_pending(&app, None),
+        )
+        .await
+        .expect_err("the conversion is refused");
 
         let expected = match refused {
             RefusedTarget::LibraryRoot | RefusedTarget::InsideLibraryRoot => {
@@ -15987,6 +15993,126 @@ async fn a_refused_linked_title_folder_is_left_as_it_is() {
         assert_eq!(fixture.root_entries(), root_before, "{refused:?}");
         assert_eq!(fixture.outside_tree(), before, "{refused:?}");
     }
+}
+
+/// Convert the linked folder at `link` as a scan that matched it would.
+#[cfg(unix)]
+async fn adopt_linked(app: &AppUseCase, link: &Path) -> AppResult<()> {
+    crate::library::linked_adoption::adopting(
+        vec![crate::library::linked_adoption::LinkedFolder::unresolved(
+            link.to_path_buf(),
+        )],
+        &Default::default(),
+        crate::library::linked_adoption::adopt_pending(app, None),
+    )
+    .await
+}
+
+/// Linked folders inside a linked title folder that lead into the library
+/// or a recorded title's folder are left out of its conversion.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_title_folder_is_converted_without_its_refused_nested_links() {
+    let fixture = LinkedLibraryFixture::new();
+    let (app, user, _) = fixture.app().await;
+    let recorded = fixture.outside.join("Owned Film (2020)");
+    std::fs::create_dir_all(&recorded).unwrap();
+    std::fs::write(recorded.join("Owned.Film.2020.mkv"), b"owned").unwrap();
+    create_movie_title_with_folder(&app, &user, "Owned Film", &recorded).await;
+    std::fs::create_dir_all(fixture.root.join("Neighbour Film (2021)")).unwrap();
+    std::fs::write(
+        fixture
+            .root
+            .join("Neighbour Film (2021)/Neighbour.Film.2021.mkv"),
+        b"neighbour",
+    )
+    .unwrap();
+    let (link, target) = fixture.linked_film();
+    std::os::unix::fs::symlink(
+        fixture.root.join("Neighbour Film (2021)"),
+        target.join("Library"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&recorded, target.join("Owned")).unwrap();
+    let before = fixture.outside_tree();
+
+    adopt_linked(&app, &link)
+        .await
+        .expect("the conversion runs");
+
+    let mut names = std::fs::read_dir(&link)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, vec!["Example.Film.Alpha.2026.1080p.mkv"]);
+    assert_eq!(fixture.outside_tree(), before);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_folder_whose_name_is_too_long_to_convert_is_left_as_it_is() {
+    let fixture = LinkedLibraryFixture::new();
+    let (app, _, _) = fixture.app().await;
+    let target = fixture.outside.join("store/Example Film Alpha (2026)");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(target.join("Example.Film.Alpha.2026.mkv"), b"film").unwrap();
+    let link = fixture.root.join("F".repeat(240));
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let root_before = fixture.root_entries();
+
+    let error = adopt_linked(&app, &link)
+        .await
+        .expect_err("the conversion is refused");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED)
+    );
+    assert_eq!(std::fs::read_link(&link).unwrap(), target);
+    assert_eq!(fixture.root_entries(), root_before);
+}
+
+/// A background refresh does not try again a conversion it already
+/// recorded as refused, even when the link would now convert.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_refresh_does_not_retry_a_recorded_linked_folder_refusal() {
+    let fixture = LinkedLibraryFixture::new();
+    let (app, user, unmatched_items) = fixture.app().await;
+    let recorded = fixture.outside.join("Owned Film (2020)");
+    std::fs::create_dir_all(&recorded).unwrap();
+    std::fs::write(recorded.join("Example.Film.Alpha.2026.1080p.mkv"), b"owned").unwrap();
+    create_movie_title_with_folder(&app, &user, "Owned Film", &recorded).await;
+    let link = fixture.root.join("Example Film Alpha (2026)");
+    std::os::unix::fs::symlink(&recorded, &link).unwrap();
+
+    app.background_library_refresh_with_tracking(&user, MediaFacet::Movie, "refresh-one")
+        .await
+        .expect("first refresh");
+    let first = unmatched_items.items().await;
+    eprintln!("DBG first={first:?}");
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(first[0].status, PendingImportStatus::Ignored);
+    assert_eq!(
+        first[0].reason_code,
+        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+    );
+
+    let elsewhere = fixture.outside.join("store/Example Film Alpha (2026)");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("Example.Film.Alpha.2026.1080p.mkv"), b"film").unwrap();
+    std::fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &link).unwrap();
+
+    let summary = app
+        .background_library_refresh_with_tracking(&user, MediaFacet::Movie, "refresh-two")
+        .await
+        .expect("second refresh");
+
+    assert_eq!(std::fs::read_link(&link).unwrap(), elsewhere);
+    assert_eq!(unmatched_items.items().await, first);
+    assert!(summary.skipped >= 1, "{summary:?}");
 }
 
 #[cfg(unix)]
@@ -16007,9 +16133,12 @@ async fn movie_full_scan_records_a_refused_linked_title_folder_under_its_code() 
         .await
         .expect("scan movie library");
 
-    assert_eq!(summary.unmatched, 1);
+    // A refused conversion is an ignored item under its code, as for series.
+    assert_eq!(summary.unmatched, 0);
+    assert!(summary.skipped >= 1, "{summary:?}");
     let unmatched = unmatched_items.items().await;
     assert_eq!(unmatched.len(), 1, "{unmatched:?}");
+    assert_eq!(unmatched[0].status, PendingImportStatus::Ignored);
     assert_eq!(
         unmatched[0].reason_code,
         crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
@@ -16029,6 +16158,83 @@ async fn movie_full_scan_records_a_refused_linked_title_folder_under_its_code() 
             .map(|title| title.name.as_str())
             .collect::<Vec<_>>(),
         vec!["Owned Film"]
+    );
+}
+
+/// A series whose linked season folder leads into another recorded series'
+/// folder is recorded as a movie's would be: an ignored item under its code.
+#[cfg(unix)]
+#[tokio::test]
+async fn series_full_scan_records_a_refused_linked_season_folder_under_its_code() {
+    let root_dir = tempfile::tempdir().expect("library tempdir");
+    let outside_dir = tempfile::tempdir().expect("outside tempdir");
+    let root = std::fs::canonicalize(root_dir.path()).unwrap();
+    let outside = std::fs::canonicalize(outside_dir.path()).unwrap();
+    let show = root.join("Fixture Show");
+    std::fs::create_dir_all(show.join("Season 01")).unwrap();
+    std::fs::write(show.join("Season 01/Fixture.Show.S01E01.mkv"), b"one").unwrap();
+    let other = outside.join("Other Show");
+    std::fs::create_dir_all(other.join("Season 02")).unwrap();
+    std::fs::write(other.join("Season 02/Other.Show.S02E01.mkv"), b"two").unwrap();
+    std::os::unix::fs::symlink(other.join("Season 02"), show.join("Season 02")).unwrap();
+
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(
+            SETTINGS_SCOPE_MEDIA,
+            "series.path",
+            root.to_string_lossy().as_ref(),
+        )
+        .await;
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+        settings,
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+        Arc::new(EmptySearchMetadataGateway),
+    );
+    app.reconcile_default_library_roots()
+        .await
+        .expect("reconcile series root");
+    for (name, folder) in [("Other Show", Some(&other)), ("Fixture Show", None)] {
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Series,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create series title");
+        if let Some(folder) = folder {
+            app.services
+                .catalog
+                .titles
+                .set_folder_path(&title.id, folder.to_string_lossy().as_ref())
+                .await
+                .expect("set series folder path");
+        }
+    }
+
+    let summary = app
+        .scan_library(&user, MediaFacet::Series)
+        .await
+        .expect("scan series library");
+
+    assert_eq!(summary.unmatched, 0, "{:?}", unmatched_items.items().await);
+    let items = unmatched_items.items().await;
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0].status, PendingImportStatus::Ignored);
+    assert_eq!(
+        items[0].reason_code,
+        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+    );
+    assert_eq!(
+        std::fs::read_link(show.join("Season 02")).unwrap(),
+        other.join("Season 02")
     );
 }
 

@@ -705,27 +705,9 @@ enum MovieCandidateResolution {
 
 enum MovieMetadataResolution {
     Ready(Title),
-    ReadyCreated {
-        index: usize,
-        title: Title,
-    },
+    ReadyCreated { index: usize, title: Title },
     CreateFailed(AppError),
-    /// A linked folder of the candidate could not be converted, so no title
-    /// is created for it or claims it.
-    LinkedFolderRefused(AppError),
     Unmatched,
-}
-
-/// Convert each linked folder discovery found for a candidate into a real
-/// folder of links, before the title matched to it claims the folder.
-pub(super) async fn adopt_candidate_linked_folders(
-    app: &AppUseCase,
-    linked_folders: &[std::path::PathBuf],
-) -> AppResult<()> {
-    for folder in linked_folders {
-        crate::library::linked_adoption::adopt_linked_folder(app, folder).await?;
-    }
-    Ok(())
 }
 
 /// Ask the catalog whether a title about to be created by a scan could claim
@@ -767,6 +749,9 @@ async fn create_title_without_hydration_for_library_scan(
             );
         }
     }
+    // The candidate's linked folders become real folders only now, after
+    // every check on the new title has passed.
+    crate::library::linked_adoption::adopt_pending(app, None).await?;
     app.create_title_without_hydration_after_library_authorization(
         actor,
         request,
@@ -1048,18 +1033,12 @@ async fn resolve_movie_metadata_match(
             candidate.year_hint,
         ),
     ) {
-        if let Err(error) = adopt_candidate_linked_folders(app, &candidate.linked_folders).await {
-            return Ok(MovieMetadataResolution::LinkedFolderRefused(error));
-        }
         return Ok(MovieMetadataResolution::Ready(
             existing_titles[index].clone(),
         ));
     }
 
     let new_title = build_new_title_from_metadata_match(facet, &selected);
-    if let Err(error) = adopt_candidate_linked_folders(app, &candidate.linked_folders).await {
-        return Ok(MovieMetadataResolution::LinkedFolderRefused(error));
-    }
     if candidate.representative_is_directory
         && let Err(error) = crate::library_discovery::verify_new_scan_title_boundary_with_evidence(
             Path::new(&candidate.file.path),
@@ -1147,7 +1126,6 @@ pub(super) async fn process_movie_full_scan_candidate(
     if let Some(mut title) =
         load_existing_title_for_media_file_path(app, &candidate.file.path).await?
     {
-        adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
         let (canonical_folder_path, scan_folder_path) = sync_movie_title_folder_path_for_scan(
             app,
             library,
@@ -1281,7 +1259,6 @@ pub(super) async fn process_movie_full_scan_candidate(
     {
         MovieCandidateResolution::Ready(title) => {
             let mut title = *title;
-            adopt_candidate_linked_folders(app, &pending_candidate.linked_folders).await?;
             let (canonical_folder_path, scan_folder_path) = sync_movie_title_folder_path_for_scan(
                 app,
                 library,
@@ -1397,7 +1374,6 @@ pub(super) async fn process_series_full_scan_candidate(
         .position(|title| crate::folder_ownership::title_owns_folder(title, &candidate_folder))
     {
         validate_owned_series_import_identity(&candidate, &existing_titles[index])?;
-        adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
         merge_series_title_work_for_index(
             app,
             library,
@@ -1423,7 +1399,6 @@ pub(super) async fn process_series_full_scan_candidate(
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
     ) {
-        adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
         if let Some(conflict) = prepare_series_title_for_candidate(
             app,
             library,
@@ -1625,6 +1600,12 @@ pub(super) async fn process_resolved_movie_full_scan_candidate(
             coordinator.mark_title_match_completed(1).await;
             Ok(())
         }
+        // A refused linked folder is the caller's to record, as for series.
+        MovieMetadataResolution::CreateFailed(error)
+            if crate::library::linked_adoption::is_refusal(&error) =>
+        {
+            Err(error)
+        }
         MovieMetadataResolution::CreateFailed(error) => {
             warn!(
                 file = %candidate.file.path,
@@ -1640,32 +1621,6 @@ pub(super) async fn process_resolved_movie_full_scan_candidate(
                 &candidate,
                 batch_search_results,
                 Some("title_create_from_search_failed"),
-                Some(error.to_string()),
-            );
-            persist_library_scan_unmatched_item(app, &unmatched_item).await?;
-            unmatched_items.push(unmatched_item);
-            summary.unmatched += 1;
-            coordinator.mark_title_match_completed(1).await;
-            Ok(())
-        }
-        MovieMetadataResolution::LinkedFolderRefused(error) => {
-            warn!(
-                file = %candidate.file.path,
-                error = %error,
-                "movie scan: linked title folder was not converted"
-            );
-            let unmatched_item = build_movie_unmatched_scan_item(
-                facet,
-                library_id,
-                session_id,
-                library_path,
-                &candidate,
-                batch_search_results,
-                Some(
-                    error
-                        .validation_reason()
-                        .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
-                ),
                 Some(error.to_string()),
             );
             persist_library_scan_unmatched_item(app, &unmatched_item).await?;
@@ -1858,7 +1813,6 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
         ),
     ) {
         timing.existing_match = true;
-        adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
         let stage = std::time::Instant::now();
         let prepared = prepare_series_title_for_candidate(
             app,
@@ -1904,7 +1858,6 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
     }
 
     let new_title = build_new_title_from_metadata_match(facet, &selected);
-    adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
     // Validate the resolved boundary before creating even an unhydrated title.
     // A failed verification must not leave a catalog row behind.
     let stage = std::time::Instant::now();
@@ -2010,6 +1963,10 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
             coordinator.mark_title_match_completed(1).await;
             timing.mark_completed_ms = elapsed_ms(stage);
         }
+        // A refused linked folder is the caller's to record, as for movies.
+        Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
+            return Err(error);
+        }
         Err(error) => {
             warn!(
                 folder = %folder_name,
@@ -2059,7 +2016,6 @@ async fn refresh_existing_series_title_match(
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
-    adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
     if prepare_series_title_for_candidate(
         app,
         library,
@@ -2216,7 +2172,6 @@ pub(super) async fn process_resolved_series_refresh_candidate(
     }
 
     let new_title = build_new_title_from_metadata_match(facet, &selected);
-    adopt_candidate_linked_folders(app, &candidate.linked_folders).await?;
     let stage = std::time::Instant::now();
     let boundary = crate::library_discovery::verify_new_scan_title_boundary(
         &candidate.folder_path,
@@ -2307,6 +2262,10 @@ pub(super) async fn process_resolved_series_refresh_candidate(
             );
             summary.matched += 1;
         }
+        // A refused linked folder is the caller's to record, as for movies.
+        Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
+            return Err(error);
+        }
         Err(error) => {
             warn!(
                 folder = %folder_name,
@@ -2358,7 +2317,6 @@ pub(super) async fn process_movie_refresh_candidate(
     {
         MovieCandidateResolution::Ready(title) => {
             let mut title = *title;
-            adopt_candidate_linked_folders(app, &pending_candidate.linked_folders).await?;
             let (canonical_folder_path, scan_folder_path) = sync_movie_title_folder_path_for_scan(
                 app,
                 library,
@@ -2546,20 +2504,17 @@ pub(super) async fn process_resolved_movie_refresh_candidate(
             }
             Ok(())
         }
+        // A refused linked folder is the caller's to record, as for series.
+        MovieMetadataResolution::CreateFailed(error)
+            if crate::library::linked_adoption::is_refusal(&error) =>
+        {
+            Err(error)
+        }
         MovieMetadataResolution::CreateFailed(error) => {
             warn!(
                 path = %representative_path,
                 error = %error,
                 "background movie refresh: failed to create title"
-            );
-            summary.unmatched += 1;
-            Ok(())
-        }
-        MovieMetadataResolution::LinkedFolderRefused(error) => {
-            warn!(
-                path = %representative_path,
-                error = %error,
-                "background movie refresh: linked title folder was not converted"
             );
             summary.unmatched += 1;
             Ok(())
@@ -2873,6 +2828,7 @@ mod tests {
         PreparedMovieLibraryScanCandidate {
             boundary_evidence: None,
             linked_folders: Vec::new(),
+            linked_boundary: None,
             file: LibraryFile {
                 path: format!("/library/{query}/{query}.mkv"),
                 display_name: query.to_string(),
