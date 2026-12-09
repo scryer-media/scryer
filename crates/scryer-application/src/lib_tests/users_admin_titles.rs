@@ -2722,6 +2722,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap();
@@ -2844,6 +2845,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     &locator.client_type,
                     &locator.item_id,
                     false,
+                    false,
                 )
                 .await
                 .unwrap_err();
@@ -2873,6 +2875,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                     locator.client_id.as_deref(),
                     &locator.client_type,
                     &locator.item_id,
+                    false,
                     false,
                 )
                 .await

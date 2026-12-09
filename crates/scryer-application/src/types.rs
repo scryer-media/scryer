@@ -873,6 +873,10 @@ pub struct DownloadQueueCommandRecord {
     pub client_type: String,
     pub download_client_item_id: String,
     pub is_history: bool,
+    /// The operator asked the download client to delete the download's files
+    /// along with its entry. False keeps the files on disk.
+    #[serde(default)]
+    pub remove_data: bool,
     pub status: scryer_domain::DownloadQueueDeleteStatus,
     pub error_text: Option<String>,
     pub requested_by_user_id: Option<String>,
@@ -1247,6 +1251,18 @@ pub struct DownloadHistoryPage {
     pub has_more: bool,
     pub total_count: usize,
     pub available_clients: Vec<DownloadClientFilterOption>,
+}
+
+/// What an operator's removal of one download may do with its files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadRemovalOptions {
+    /// The download client can be asked to delete the download's files.
+    pub delete_files_available: bool,
+    /// Why the files cannot be deleted with the removal, when they cannot.
+    pub delete_files_unavailable_reason: Option<&'static str>,
+    /// Whether "delete the files" starts ticked: the download client's
+    /// "remove completed" setting for the download's library and facet.
+    pub delete_files_by_default: bool,
 }
 
 #[derive(Clone, Debug)]

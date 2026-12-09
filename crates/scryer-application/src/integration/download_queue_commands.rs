@@ -44,6 +44,7 @@ async fn delete_command_client_item(
     app: &AppUseCase,
     command: &crate::DownloadQueueCommandRecord,
     is_history: bool,
+    remove_data: bool,
 ) -> crate::AppResult<()> {
     let download_client = &app.services.integrations.download_client;
     if let Some(client_id) = command.client_id.as_deref() {
@@ -52,7 +53,7 @@ async fn delete_command_client_item(
                 client_id,
                 &command.download_client_item_id,
                 is_history,
-                false,
+                remove_data,
             )
             .await
     } else {
@@ -61,9 +62,51 @@ async fn delete_command_client_item(
                 &command.client_type,
                 &command.download_client_item_id,
                 is_history,
-                false,
+                remove_data,
             )
             .await
+    }
+}
+
+/// Whether a removal the operator asked to take the files with still may,
+/// checked again as it runs: an import may have started on the files, or
+/// settled them as library files, since the removal was queued. When it may
+/// not, the entry is removed and the files stay.
+async fn delete_command_may_remove_data(
+    app: &AppUseCase,
+    command: &crate::DownloadQueueCommandRecord,
+    download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> bool {
+    match crate::import::workflow::operator_file_deletion_refusal(
+        app,
+        command.client_id.as_deref(),
+        &command.client_type,
+        download_id,
+        true,
+    )
+    .await
+    {
+        Ok(None) => true,
+        Ok(Some(reason)) => {
+            tracing::warn!(
+                client_id = ?command.client_id,
+                client_type = %command.client_type,
+                download_client_item_id = %command.download_client_item_id,
+                reason,
+                "removing the download without its files"
+            );
+            false
+        }
+        Err(error) => {
+            tracing::warn!(
+                client_id = ?command.client_id,
+                client_type = %command.client_type,
+                download_client_item_id = %command.download_client_item_id,
+                error = %error,
+                "could not confirm the download's files may be deleted; removing the download without them"
+            );
+            false
+        }
     }
 }
 
@@ -258,8 +301,11 @@ async fn execute_delete_command(
     } else {
         std::slice::from_ref(&command.is_history)
     };
+    let remove_data = command.remove_data
+        && delete_command_may_remove_data(app, command, canonical_download_id.as_ref()).await;
     for &is_history in delete_kinds {
-        if let Err(error) = delete_command_client_item(app, command, is_history).await {
+        if let Err(error) = delete_command_client_item(app, command, is_history, remove_data).await
+        {
             tracing::warn!(
                 client_id = ?command.client_id,
                 client_type = %command.client_type,

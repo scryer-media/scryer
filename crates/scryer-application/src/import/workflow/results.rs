@@ -1414,6 +1414,62 @@ async fn client_deletes_its_payload(app: &AppUseCase, client_id: &str, client_ty
     }
 }
 
+/// Why an operator's removal may not ask the download client to delete the
+/// download's files, or `None` when it may.
+///
+/// The files go only through the client's own delete, so a client that cannot
+/// delete its files (NZBGet, entry-only plugins) or whose removal deletes a
+/// folder another client seeds from (`torrent-blackhole`) never takes the
+/// request. Files an import is still reading, and files that are or may be
+/// the library's own, stay as automatic cleanup leaves them. With
+/// `settle_unsettled`, a download whose files an import left on library files
+/// without telling whether each is the library file itself is settled now, as
+/// automatic cleanup settles it before removing data; without it such a
+/// download is not refused here and is settled when the removal runs.
+pub(crate) async fn operator_file_deletion_refusal(
+    app: &AppUseCase,
+    client_id: Option<&str>,
+    client_type: &str,
+    download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    settle_unsettled: bool,
+) -> AppResult<Option<&'static str>> {
+    use crate::error_reasons::integration as reasons;
+    let client_id = client_id.map(str::trim).unwrap_or_default();
+    if client_type
+        .trim()
+        .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE)
+        || !client_deletes_its_payload(app, client_id, client_type).await
+    {
+        return Ok(Some(reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED));
+    }
+    // Without the download's identity nothing tells whether an import left
+    // its files in the library.
+    let Some(download_id) = download_id else {
+        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+    };
+    let sources = app
+        .services
+        .workflow
+        .imports
+        .download_import_sources(download_id)
+        .await?;
+    if sources.held {
+        return Ok(Some(reasons::DOWNLOAD_FILES_IN_USE));
+    }
+    if sources.library_holds_payload {
+        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+    }
+    if settle_unsettled
+        && !sources.library_file_unsettled.is_empty()
+        && settle_unsettled_library_files(app, Some(download_id), &sources.library_file_unsettled)
+            .await
+            != Some(false)
+    {
+        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+    }
+    Ok(None)
+}
+
 async fn delete_terminal_download_entry(
     app: &AppUseCase,
     client_id: &str,

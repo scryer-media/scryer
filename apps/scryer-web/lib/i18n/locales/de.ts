@@ -3693,6 +3693,12 @@ const de: LocaleDictionary = {
     "Die Richtlinie für vertrauenswürdige Proxys ist ungültig.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Das Seeding-Profil ist ungültig.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Dieser Download-Client kann die Dateien eines Downloads nicht löschen.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Ein Import verwendet die Dateien dieses Downloads noch. Entferne ihn ohne die Dateien oder versuche es später erneut.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Die Dateien dieses Downloads sind oder könnten Bibliotheksdateien sein und können daher nicht mit ihm gelöscht werden.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Der Plugin-Deskriptor ist mit diesem SDK nicht kompatibel.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -8009,7 +8015,18 @@ const de: LocaleDictionary = {
     "Ausgewählte Downloads konnten nicht gelöscht werden.",
   "queue.bulkDeleteConfirmTitle": "Ausgewählte aus dem Downloader entfernen",
   "queue.bulkDeleteConfirmDescription":
-    "{{count}} ausgewählte Downloads aus dem Downloader entfernen? Nach erfolgreichem Entfernen werden sie ignoriert.",
+    "{{count}} ausgewählte Downloads aus dem Downloader entfernen? Ihre Dateien bleiben auf dem Datenträger. Nach erfolgreichem Entfernen werden sie ignoriert.",
+  "queue.removeDialog.deleteFiles": "Heruntergeladene Dateien löschen",
+  "queue.removeDialog.filesDeleted":
+    "Der Download-Client löscht die Dateien dieses Downloads mit.",
+  "queue.removeDialog.filesKept":
+    "Die Dateien des Downloads bleiben auf dem Datenträger. Nur der Eintrag im Downloader wird entfernt.",
+  "queue.seedingWarning.unmet":
+    "Dieser Torrent hat sein Seed-Ziel nicht erreicht. Durch das Entfernen endet das Seeden sofort.",
+  "queue.seedingWarning.unknown":
+    "Scryer kann nicht feststellen, ob dieser Torrent sein Seed-Ziel erreicht hat. Durch das Entfernen endet das Seeden sofort.",
+  "queue.markFailedConfirmDescription":
+    "Das Release wird auf die Blockliste gesetzt und der Download-Client löscht diesen Download samt Dateien.",
   "queue.manualUnavailableForResult":
     "Manuelles Queueing ist für dieses Ergebnis nicht verfügbar.",
   "queue.belowMinimumSeeders":
@@ -15441,7 +15458,8 @@ const de: LocaleDictionary = {
   "transcoding.record.button": "Transkodierungsinfo",
   "transcoding.record.title": "Transkodierungsinfo",
   "transcoding.record.description": "Womit Scryer diese Datei erstellt hat.",
-  "transcoding.record.none": "Für diese Datei ist kein Transkodierungsprotokoll gespeichert.",
+  "transcoding.record.none":
+    "Für diese Datei ist kein Transkodierungsprotokoll gespeichert.",
   "transcoding.record.sectionProfile": "Profileinstellungen",
   "transcoding.record.sectionChoices": "Automatische Entscheidungen",
   "transcoding.record.sectionInput": "Encoder-Eingabe",
@@ -15455,11 +15473,14 @@ const de: LocaleDictionary = {
   "transcoding.record.rate.CQ": "CQ {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbit/s",
   "transcoding.record.preset": "Geschwindigkeitsvoreinstellung",
-  "transcoding.record.presetSource.PROFILE": "{{preset}}, vom Profil festgelegt",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, Standard des Encoders für den Aufwand",
+  "transcoding.record.presetSource.PROFILE":
+    "{{preset}}, vom Profil festgelegt",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, Standard des Encoders für den Aufwand",
   "transcoding.record.hdr.SDR": "Kein HDR",
   "transcoding.record.hdr.KEPT": "HDR beibehalten",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR beibehalten, ohne Mastering-Metadaten",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR beibehalten, ohne Mastering-Metadaten",
   "transcoding.record.bitDepth.SOURCE": "Wie Quelle",
   "transcoding.record.sourceBitDepth": "Bittiefe der Quelle",
   "transcoding.record.bits": "{{count}} Bit",
@@ -15470,37 +15491,61 @@ const de: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Animation",
   "transcoding.record.contentType.ACTION": "Action",
   "transcoding.record.contentType.STANDARD": "Standard",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "Im Bereich Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Hat eine ID aus einem Anime-Katalog",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Als Anime getaggt",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Genre: Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Genre: Animation",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Genre: Action",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Nichts deutet auf einen anderen Typ hin",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "Im Bereich Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Hat eine ID aus einem Anime-Katalog",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Als Anime getaggt",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Genre: Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Genre: Animation",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Genre: Action",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Nichts deutet auf einen anderen Typ hin",
   "transcoding.record.tuning": "Einstellungen für den Inhaltstyp",
-  "transcoding.record.tuningChange": "{{setting}} auf {{after}} gesetzt (Tabelle {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Keine: Die Einstellungen eines Expertenprofils werden unverändert verwendet",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Keine: Für diesen Encoder wird nichts nach Inhaltstyp gewählt",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Inhaltstyp erkannt; dafür wird keine Einstellung geändert",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Keine: Das Profil wählt keine Einstellungen nach Inhaltstyp",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Keine: Das Video wird kopiert",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Keine: Der Inhaltstyp des Titels ist nicht bekannt",
+  "transcoding.record.tuningChange":
+    "{{setting}} auf {{after}} gesetzt (Tabelle {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Keine: Die Einstellungen eines Expertenprofils werden unverändert verwendet",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Keine: Für diesen Encoder wird nichts nach Inhaltstyp gewählt",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Inhaltstyp erkannt; dafür wird keine Einstellung geändert",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Keine: Das Profil wählt keine Einstellungen nach Inhaltstyp",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Keine: Das Video wird kopiert",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Keine: Der Inhaltstyp des Titels ist nicht bekannt",
   "transcoding.record.tuningSkipped": "{{setting}} weggelassen: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "das ffmpeg des Ausführenden ist nicht Scryers Build",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "der Ausführende liest diese Einstellung nicht",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "das ffmpeg des Ausführenden ist nicht Scryers Build",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "der Ausführende liest diese Einstellung nicht",
   "transcoding.record.tuningSetting.x265Tune": "x265-Tune",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Stärke des SVT-AV1-Variance-Boost",
-  "transcoding.record.argumentsCutByWorker": "Der Worker hat diesen Befehl gekürzt, damit er in die Grenze des Berichts passt.",
-  "transcoding.record.argumentsCutByScryer": "Scryer hat den vollständigen Befehl ausgeführt; dieser Eintrag speichert ihn gekürzt, damit er in seine Grenze passt.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "So, wie Scryer sie ausgeführt hat",
-  "transcoding.record.origin.AWAITING_REPORT": "Der Worker hat die ausgeführten Argumente noch nicht gemeldet",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Stärke des SVT-AV1-Variance-Boost",
+  "transcoding.record.argumentsCutByWorker":
+    "Der Worker hat diesen Befehl gekürzt, damit er in die Grenze des Berichts passt.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer hat den vollständigen Befehl ausgeführt; dieser Eintrag speichert ihn gekürzt, damit er in seine Grenze passt.",
+  "transcoding.record.origin.RUN_BY_SCRYER":
+    "So, wie Scryer sie ausgeführt hat",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Der Worker hat die ausgeführten Argumente noch nicht gemeldet",
   "transcoding.record.notReportedYet": "Noch nicht gemeldet",
-  "transcoding.record.origin.NOT_REPORTED": "Der Worker hat für diesen Lauf keine Argumente gemeldet",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Der Worker hat für diesen Lauf keine Argumente gemeldet",
   "transcoding.record.notReported": "Nicht gemeldet",
-  "transcoding.record.origin.REPORTED_BY_WORKER": "So, wie der Worker sie ausgeführt hat",
+  "transcoding.record.origin.REPORTED_BY_WORKER":
+    "So, wie der Worker sie ausgeführt hat",
   "transcoding.record.commandLine": "Befehlszeile",
   "transcoding.record.noArguments": "Noch keine Argumente aufgezeichnet.",
-  "transcoding.record.refused": "Scryer konnte die Argumente nicht erstellen ({{code}}).",
+  "transcoding.record.refused":
+    "Scryer konnte die Argumente nicht erstellen ({{code}}).",
   "transcoding.record.executor": "Ausgeführt auf",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg von Scryer",
   "transcoding.record.executor.SSH_HOST": "SSH-Host",
@@ -15509,7 +15554,8 @@ const de: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg-Version",
   "transcoding.record.ffmpegRelease": "ffmpeg-Release",
   "transcoding.record.distribution": "ffmpeg-Build",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg, von Scryer verwaltet",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg, von Scryer verwaltet",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg-Release",
   "transcoding.record.forkLevel": "Fork-Stufe",
@@ -15534,7 +15580,8 @@ const de: LocaleDictionary = {
   "transcoding.field.resolution": "Auflösung",
   "transcoding.help.effort":
     "Mehr Aufwand ergibt bei gleicher Qualität eine kleinere Datei, dauert aber länger.",
-  "transcoding.help.byContent": "Scryer unterscheidet Anime und Animation von Realfilm und ergänzt die Abstimmung, die der Encoder für diese Art von Bild selbst anbietet. Qualität, Rate und Geschwindigkeit bleiben wie eingestellt.",
+  "transcoding.help.byContent":
+    "Scryer unterscheidet Anime und Animation von Realfilm und ergänzt die Abstimmung, die der Encoder für diese Art von Bild selbst anbietet. Qualität, Rate und Geschwindigkeit bleiben wie eingestellt.",
   "transcoding.help.expertBlank":
     "Lassen Sie ein Feld leer, um den Standardwert des Encoders zu verwenden.",
   "transcoding.help.qualityScale":

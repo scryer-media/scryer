@@ -5048,9 +5048,20 @@ pub mod integration {
     pub const WIREGUARD_ADDRESS_INVALID: &str = "INTEGRATION_WIREGUARD_ADDRESS_INVALID";
     /// The seeding profile is invalid.
     pub const SEEDING_PROFILE_INVALID: &str = "INTEGRATION_SEEDING_PROFILE_INVALID";
+    /// The download client cannot be asked to delete a download's files.
+    pub const DOWNLOAD_FILES_DELETE_UNSUPPORTED: &str =
+        "INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED";
+    /// The download's files are, or may be, the library's own files.
+    pub const DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES: &str =
+        "INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES";
+    /// An import is still using the download's files.
+    pub const DOWNLOAD_FILES_IN_USE: &str = "INTEGRATION_DOWNLOAD_FILES_IN_USE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEEDING_PROFILE_INVALID,
+        DOWNLOAD_FILES_DELETE_UNSUPPORTED,
+        DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES,
+        DOWNLOAD_FILES_IN_USE,
         INDEXER_PROVIDER_UNAVAILABLE,
         PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
         INDEXER_SETTINGS_CHANGED_DURING_VALIDATION,

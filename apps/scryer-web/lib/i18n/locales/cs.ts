@@ -1193,6 +1193,12 @@ const cs: LocaleDictionary = {
     "Zásady důvěryhodných proxy jsou neplatné.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Profil seedování je neplatný.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Tento klient pro stahování neumí smazat soubory stažení.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Soubory tohoto stažení stále používá import. Odeberte ho bez nich, nebo to zkuste později.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Soubory tohoto stažení jsou nebo mohou být soubory knihovny, proto je s ním nelze smazat.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Deskriptor pluginu není kompatibilní s tímto SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -4773,7 +4779,18 @@ const cs: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Smazání vybraných stažení se nezdařilo.",
   "queue.bulkDeleteConfirmTitle": "Odebrat vybraná z klienta pro stahování",
   "queue.bulkDeleteConfirmDescription":
-    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Po úspěšném odebrání budou ignorována.",
+    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Jejich soubory zůstanou na disku. Po úspěšném odebrání budou ignorována.",
+  "queue.removeDialog.deleteFiles": "Smazat stažené soubory",
+  "queue.removeDialog.filesDeleted":
+    "Klient pro stahování smaže spolu se stažením i jeho soubory.",
+  "queue.removeDialog.filesKept":
+    "Soubory stažení zůstanou na disku. Odebere se jen záznam v klientovi pro stahování.",
+  "queue.seedingWarning.unmet":
+    "Tento torrent nesplnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.seedingWarning.unknown":
+    "Scryer nedokáže zjistit, zda tento torrent splnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.markFailedConfirmDescription":
+    "Vydání se přidá na blocklist a klient pro stahování smaže toto stažení i jeho soubory.",
   "queue.manualUnavailableForResult":
     "Ruční fronta pro tento výsledek není dostupná.",
   "queue.belowMinimumSeeders":
@@ -15044,7 +15061,8 @@ const cs: LocaleDictionary = {
   "transcoding.record.button": "Informace o překódování",
   "transcoding.record.title": "Informace o překódování",
   "transcoding.record.description": "S čím Scryer tento soubor vytvořil.",
-  "transcoding.record.none": "Pro tento soubor není uložen žádný záznam o překódování.",
+  "transcoding.record.none":
+    "Pro tento soubor není uložen žádný záznam o překódování.",
   "transcoding.record.sectionProfile": "Nastavení profilu",
   "transcoding.record.sectionChoices": "Automatické volby",
   "transcoding.record.sectionInput": "Vstup kodéru",
@@ -15059,10 +15077,12 @@ const cs: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kb/s",
   "transcoding.record.preset": "Předvolba rychlosti",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, nastaveno profilem",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, výchozí hodnota kodéru pro zvolené úsilí",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, výchozí hodnota kodéru pro zvolené úsilí",
   "transcoding.record.hdr.SDR": "Není HDR",
   "transcoding.record.hdr.KEPT": "HDR zachováno",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR zachováno, bez metadat masteringu",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR zachováno, bez metadat masteringu",
   "transcoding.record.bitDepth.SOURCE": "Stejná jako zdroj",
   "transcoding.record.sourceBitDepth": "Bitová hloubka zdroje",
   "transcoding.record.bits": "{{count}} bitů",
@@ -15076,37 +15096,59 @@ const cs: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Animace",
   "transcoding.record.contentType.ACTION": "Akční",
   "transcoding.record.contentType.STANDARD": "Standardní",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "V části Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Má ID z katalogu anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Označeno jako anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Žánr: anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Žánr: animace",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Žánr: akční",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Nic neukazuje na jiný typ",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "V části Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Má ID z katalogu anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Označeno jako anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Žánr: anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Žánr: animace",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Žánr: akční",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Nic neukazuje na jiný typ",
   "transcoding.record.tuning": "Nastavení pro typ obsahu",
-  "transcoding.record.tuningChange": "{{setting}} nastaveno na {{after}} (tabulka {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Žádné: nastavení profilu Expert se použijí beze změny",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Žádné: pro tento kodér se podle typu obsahu nic nevolí",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Typ obsahu rozpoznán; žádné nastavení se pro něj nemění",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Žádné: profil nevolí nastavení podle typu obsahu",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Žádné: video se kopíruje",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Žádné: typ obsahu titulu není znám",
+  "transcoding.record.tuningChange":
+    "{{setting}} nastaveno na {{after}} (tabulka {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Žádné: nastavení profilu Expert se použijí beze změny",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Žádné: pro tento kodér se podle typu obsahu nic nevolí",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Typ obsahu rozpoznán; žádné nastavení se pro něj nemění",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Žádné: profil nevolí nastavení podle typu obsahu",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Žádné: video se kopíruje",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Žádné: typ obsahu titulu není znám",
   "transcoding.record.tuningSkipped": "{{setting}} vynecháno: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "ffmpeg vykonavatele není sestavení od Scryeru",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "vykonavatel toto nastavení nečte",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "ffmpeg vykonavatele není sestavení od Scryeru",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "vykonavatel toto nastavení nečte",
   "transcoding.record.tuningSetting.x265Tune": "Ladění (tune) x265",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Síla variance boost SVT-AV1",
-  "transcoding.record.argumentsCutByWorker": "Worker tento příkaz zkrátil, aby se vešel do limitu hlášení.",
-  "transcoding.record.argumentsCutByScryer": "Scryer spustil celý příkaz; tento záznam jej uchovává zkrácený, aby se vešel do svého limitu.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Síla variance boost SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "Worker tento příkaz zkrátil, aby se vešel do limitu hlášení.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer spustil celý příkaz; tento záznam jej uchovává zkrácený, aby se vešel do svého limitu.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Jak je Scryer spustil",
-  "transcoding.record.origin.AWAITING_REPORT": "Worker zatím neohlásil argumenty, se kterými běžel",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Worker zatím neohlásil argumenty, se kterými běžel",
   "transcoding.record.notReportedYet": "Zatím neohlášeno",
-  "transcoding.record.origin.NOT_REPORTED": "Worker pro tento běh neohlásil žádné argumenty",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Worker pro tento běh neohlásil žádné argumenty",
   "transcoding.record.notReported": "Neohlášeno",
   "transcoding.record.origin.REPORTED_BY_WORKER": "Jak je spustil worker",
   "transcoding.record.commandLine": "Příkazový řádek",
   "transcoding.record.noArguments": "Zatím nejsou zaznamenány žádné argumenty.",
-  "transcoding.record.refused": "Scryer nedokázal sestavit argumenty ({{code}}).",
+  "transcoding.record.refused":
+    "Scryer nedokázal sestavit argumenty ({{code}}).",
   "transcoding.record.executor": "Spuštěno na",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg Scryeru",
   "transcoding.record.executor.SSH_HOST": "SSH hostitel",
@@ -15115,7 +15157,8 @@ const cs: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "Verze ffmpeg",
   "transcoding.record.ffmpegRelease": "Vydání ffmpeg",
   "transcoding.record.distribution": "Sestavení ffmpeg",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg spravovaný Scryerem",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg spravovaný Scryerem",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Vydání scryer-ffmpeg",
   "transcoding.record.forkLevel": "Úroveň forku",
@@ -15140,7 +15183,8 @@ const cs: LocaleDictionary = {
   "transcoding.field.resolution": "Rozlišení",
   "transcoding.help.effort":
     "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
-  "transcoding.help.byContent": "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
+  "transcoding.help.byContent":
+    "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
   "transcoding.help.expertBlank":
     "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",

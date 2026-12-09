@@ -215,6 +215,15 @@ export type DownloadQueueItem = {
   importActions: DownloadImportActions;
 };
 
+/** What removing one download from its client may do with its files. */
+export type DownloadRemovalOptions = {
+  deleteFilesAvailable: boolean;
+  /** Reason code when the files cannot be deleted with the removal. */
+  deleteFilesUnavailableReason: string | null;
+  /** Whether "delete downloaded files" starts ticked. */
+  deleteFilesByDefault: boolean;
+};
+
 export type DownloadImportActions = {
   /** Manual import that opens the file-mapping dialog first (series, anime). */
   manualImportInteractive: boolean;
