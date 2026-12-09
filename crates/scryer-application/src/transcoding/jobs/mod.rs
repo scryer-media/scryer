@@ -21,6 +21,7 @@
 //! names the executor a job runs on, so an SSH host or the Scryer process
 //! itself can be added beside it.
 
+pub mod disc;
 pub mod notice;
 pub mod pass_spec;
 mod place;
@@ -163,6 +164,10 @@ pub struct TranscodePiece {
     /// `None` when Scryer's own ffmpeg wrote it into the job's folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crc: Option<u64>,
+    /// The play item a disc job's copy piece is of; `None` for every other
+    /// piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<u32>,
 }
 
 /// Where a pass read its source.
@@ -310,11 +315,43 @@ impl TranscodeLedger {
     }
 }
 
+/// What a job makes its file for.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodeSubject {
+    /// A media file in the library, encoded into its replacement.
+    MediaFile { media_file_id: String },
+    /// A held disc import, whose title is copied into one file that the
+    /// import then places.
+    DiscImport { import_id: String },
+}
+
+impl TranscodeSubject {
+    pub fn media_file(media_file_id: impl Into<String>) -> Self {
+        Self::MediaFile {
+            media_file_id: media_file_id.into(),
+        }
+    }
+
+    pub fn media_file_id(&self) -> Option<&str> {
+        match self {
+            Self::MediaFile { media_file_id } => Some(media_file_id),
+            Self::DiscImport { .. } => None,
+        }
+    }
+
+    pub fn import_id(&self) -> Option<&str> {
+        match self {
+            Self::DiscImport { import_id } => Some(import_id),
+            Self::MediaFile { .. } => None,
+        }
+    }
+}
+
 /// A transcode job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJob {
     pub id: String,
-    pub media_file_id: String,
+    pub subject: TranscodeSubject,
     pub title_id: String,
     /// The title's facet when the job was queued; `None` when the title was
     /// not found then.
@@ -335,6 +372,8 @@ pub struct TranscodeJob {
     pub confirmed_segments: u32,
     pub plan: TranscodePlan,
     pub ledger: TranscodeLedger,
+    /// A disc job's title and play items; `None` for a media file's job.
+    pub disc: Option<disc::DiscRemux>,
     /// The catalog path the source is read from.
     pub source_path: String,
     pub source_size: u64,
@@ -425,7 +464,7 @@ pub struct TranscodeOpenChoice {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitingTranscodeJob {
     pub id: String,
-    pub media_file_id: String,
+    pub subject: TranscodeSubject,
     pub title_id: String,
     pub episode_id: Option<String>,
     /// [`TranscodeJobState::Queued`] or [`TranscodeJobState::Paused`].
@@ -446,7 +485,7 @@ impl WaitingTranscodeJob {
     pub fn of(job: &TranscodeJob) -> Self {
         Self {
             id: job.id.clone(),
-            media_file_id: job.media_file_id.clone(),
+            subject: job.subject.clone(),
             title_id: job.title_id.clone(),
             episode_id: job.episode_id.clone(),
             state: job.state,
@@ -473,6 +512,10 @@ pub trait TranscodeJobRepository: Send + Sync {
     /// Store a new job unless its media file has a job that has not ended.
     /// Returns whether it was stored.
     async fn insert_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool>;
+    /// Store a new disc job unless its import has a job that has not ended.
+    /// Returns whether it was stored; a job whose subject is not a disc
+    /// import is refused.
+    async fn insert_disc_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool>;
     /// [`Self::insert_if_none_open`] for each job, in one write; whether
     /// each was stored, in the order given.
     async fn insert_many_if_none_open(&self, jobs: &[TranscodeJob]) -> AppResult<Vec<bool>> {
@@ -753,12 +796,17 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         let mut jobs = self.jobs.lock().await;
         if jobs
             .values()
-            .any(|held| held.media_file_id == job.media_file_id && held.state.is_open())
+            .any(|held| held.subject == job.subject && held.state.is_open())
         {
             return Ok(false);
         }
         jobs.insert(job.id.clone(), job.clone());
         Ok(true)
+    }
+
+    async fn insert_disc_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
+        disc_subject(job)?;
+        self.insert_if_none_open(job).await
     }
 
     async fn update(
@@ -783,7 +831,7 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
         }
         *held = TranscodeJob {
             id: held.id.clone(),
-            media_file_id: held.media_file_id.clone(),
+            subject: held.subject.clone(),
             queued_at: held.queued_at,
             original: held.original,
             started_by: held.started_by,
@@ -909,11 +957,16 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .lock()
             .await
             .values()
-            .filter(|job| job.state.is_open() && wanted.contains(job.media_file_id.as_str()))
-            .map(|job| TranscodeOpenChoice {
-                media_file_id: job.media_file_id.clone(),
-                profile_id: job.profile_id.clone(),
-                original: job.original,
+            .filter(|job| job.state.is_open())
+            .filter_map(|job| {
+                let media_file_id = job.subject.media_file_id()?;
+                wanted
+                    .contains(media_file_id)
+                    .then(|| TranscodeOpenChoice {
+                        media_file_id: media_file_id.to_string(),
+                        profile_id: job.profile_id.clone(),
+                        original: job.original,
+                    })
             })
             .collect())
     }
@@ -934,7 +987,7 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
                 filter
                     .media_file_id
                     .as_ref()
-                    .is_none_or(|id| *id == job.media_file_id)
+                    .is_none_or(|id| job.subject.media_file_id() == Some(id.as_str()))
             })
             .cloned()
             .collect();
@@ -1000,6 +1053,13 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .cloned()
             .map(|kept| kept.record.merged(kept.arguments, kept.report, ended)))
     }
+}
+
+/// The import a disc job is for; a job of any other subject is refused.
+pub fn disc_subject(job: &TranscodeJob) -> AppResult<&str> {
+    job.subject.import_id().ok_or_else(|| {
+        AppError::Repository(format!("transcode job {} is not a disc import's job", job.id))
+    })
 }
 
 /// Refuse a run record written with a job on another run.

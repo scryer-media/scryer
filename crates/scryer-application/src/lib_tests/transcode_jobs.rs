@@ -142,6 +142,11 @@ impl TranscodeJobRepository for CountingJobs {
         self.inner.insert_if_none_open(job).await
     }
 
+    async fn insert_disc_if_none_open(&self, job: &TranscodeJob) -> AppResult<bool> {
+        self.wrote();
+        self.inner.insert_disc_if_none_open(job).await
+    }
+
     async fn update(
         &self,
         job: &TranscodeJob,
@@ -613,7 +618,7 @@ async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
 
     let waiting = f.waiting(&job).await;
     assert_eq!(waiting.state, TranscodeJobState::Queued);
-    assert_eq!(waiting.media_file_id, "file-one");
+    assert_eq!(waiting.subject.media_file_id(), Some("file-one"));
     assert_eq!(waiting.queued_by.as_deref(), Some(f.admin.id.as_str()));
     assert_eq!(waiting.waiting_for, None, "no pass has looked yet");
 
@@ -2200,6 +2205,7 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: Some(7),
+                        item: None,
                     },
                 )
                 .await
@@ -2622,6 +2628,7 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await
@@ -2670,6 +2677,7 @@ async fn keeping_a_piece_writes_only_the_ledger_once() {
         path: "/synthetic-scratch/r1-v0.mkv".to_string(),
         size: 15,
         crc: None,
+        item: None,
     };
 
     let writes = f.jobs.writes();
@@ -2738,6 +2746,7 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: None,
+                        item: None,
                     },
                 )
                 .await
@@ -2864,6 +2873,7 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
                         path: path.to_string_lossy().into_owned(),
                         size: 15,
                         crc: None,
+                        item: None,
                     },
                 )
                 .await
@@ -2985,6 +2995,7 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await
@@ -4931,6 +4942,7 @@ async fn job_with_pieces(f: &Fixture, scratch: &std::path::Path) -> (TranscodeJo
                     path: path.to_string_lossy().into_owned(),
                     size: 15,
                     crc: Some(7),
+                    item: None,
                 },
             )
             .await

@@ -37,7 +37,7 @@ use super::{
     AssemblyMetadata, AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING,
     PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
     TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
-    TranscodeSourceMode, TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
+    TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
 };
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
@@ -100,7 +100,7 @@ fn new_transcode_job(
 ) -> TranscodeJob {
     TranscodeJob {
         id: scryer_domain::Id::new().0,
-        media_file_id: file.id.clone(),
+        subject: TranscodeSubject::media_file(file.id.clone()),
         title_id: file.title_id.clone(),
         facet,
         episode_id: file.episode_id.clone(),
@@ -114,6 +114,7 @@ fn new_transcode_job(
         confirmed_segments: 0,
         plan,
         ledger: TranscodeLedger::default(),
+        disc: None,
         source_path: file.file_path.clone(),
         source_size: u64::try_from(file.size_bytes).unwrap_or(0),
         output_path: None,
@@ -1389,7 +1390,7 @@ impl AppUseCase {
             ));
         }
         // No run shows the job until it starts.
-        info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job");
+        info!(job_id = %job.id, subject = ?job.subject, "queued a transcode job");
         state.insert(job.clone());
         drop(state);
         queue.note_waiting_changed();
@@ -1745,7 +1746,9 @@ impl AppUseCase {
                 if stored {
                     Some(job)
                 } else {
-                    outcome.already_open.push(job.media_file_id);
+                    outcome
+                        .already_open
+                        .extend(job.subject.media_file_id().map(str::to_string));
                     None
                 }
             })
@@ -1755,8 +1758,10 @@ impl AppUseCase {
         }
         // No run shows the jobs until each starts.
         for job in queued {
-            info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job for a rule");
-            outcome.queued.push(job.media_file_id.clone());
+            info!(job_id = %job.id, subject = ?job.subject, "queued a transcode job for a rule");
+            outcome
+                .queued
+                .extend(job.subject.media_file_id().map(str::to_string));
             state.insert(job);
         }
         drop(state);
@@ -1779,7 +1784,7 @@ impl AppUseCase {
             subject: JobRunSubject {
                 title_id: Some(job.title_id.clone()),
                 episode_id: job.episode_id.clone(),
-                media_file_id: Some(job.media_file_id.clone()),
+                media_file_id: job.subject.media_file_id().map(str::to_string),
                 ..JobRunSubject::default()
             },
             transcode_job_id: Some(job.id.clone()),

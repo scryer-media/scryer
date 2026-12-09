@@ -140,8 +140,12 @@ impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for Transco
 pub struct TranscodeJobPayload {
     /// The job's id.
     id: ID,
-    /// The media file being encoded.
-    media_file_id: ID,
+    /// The media file being encoded; null for a job that copies a disc
+    /// folder for an import.
+    media_file_id: Option<ID>,
+    /// The held import whose disc folder the job copies into one file;
+    /// null for a media file's job.
+    import_id: Option<ID>,
     /// The title the media file belongs to.
     title_id: ID,
     /// The episode the media file belongs to; null for a movie.
@@ -212,7 +216,8 @@ impl From<TranscodeJob> for TranscodeJobPayload {
     fn from(job: TranscodeJob) -> Self {
         Self {
             id: ID(job.id),
-            media_file_id: ID(job.media_file_id),
+            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
+            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
             title_id: ID(job.title_id),
             episode_id: job.episode_id.map(ID),
             profile_id: ID(job.profile_id),
@@ -258,8 +263,12 @@ pub struct TranscodeJobPagePayload {
 pub struct WaitingTranscodeJobPayload {
     /// The job's id.
     id: ID,
-    /// The media file to encode.
-    media_file_id: ID,
+    /// The media file to encode; null for a job that copies a disc folder
+    /// for an import.
+    media_file_id: Option<ID>,
+    /// The held import whose disc folder the job copies into one file;
+    /// null for a media file's job.
+    import_id: Option<ID>,
     /// The title the media file belongs to.
     title_id: ID,
     /// The episode the media file belongs to; null for a movie.
@@ -285,7 +294,8 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
     fn from(job: WaitingTranscodeJob) -> Self {
         Self {
             id: ID(job.id),
-            media_file_id: ID(job.media_file_id),
+            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
+            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
             title_id: ID(job.title_id),
             episode_id: job.episode_id.map(ID),
             state: job.state.into(),

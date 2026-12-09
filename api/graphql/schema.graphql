@@ -41014,9 +41014,15 @@ type TranscodeJob {
 	"""
 	id: ID!
 	"""
-	The media file being encoded.
+	The media file being encoded; null for a job that copies a disc
+	folder for an import.
 	"""
-	mediaFileId: ID!
+	mediaFileId: ID
+	"""
+	The held import whose disc folder the job copies into one file;
+	null for a media file's job.
+	"""
+	importId: ID
 	"""
 	The title the media file belongs to.
 	"""
@@ -45743,9 +45749,15 @@ type WaitingTranscodeJob {
 	"""
 	id: ID!
 	"""
-	The media file to encode.
+	The media file to encode; null for a job that copies a disc folder
+	for an import.
 	"""
-	mediaFileId: ID!
+	mediaFileId: ID
+	"""
+	The held import whose disc folder the job copies into one file;
+	null for a media file's job.
+	"""
+	importId: ID
 	"""
 	The title the media file belongs to.
 	"""

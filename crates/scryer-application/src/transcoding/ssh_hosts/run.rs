@@ -1040,6 +1040,7 @@ impl Pieces {
             path: piece_path.to_string_lossy().into_owned(),
             size,
             crc: sent.map(|(_, crc)| crc),
+            item: None,
         };
         if sink.record_piece(piece).await {
             Ok(size)

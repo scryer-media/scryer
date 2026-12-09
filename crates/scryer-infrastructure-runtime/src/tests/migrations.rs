@@ -8291,6 +8291,37 @@ async fn migration_0377_media_file_sources_follow_their_media_file() {
 }
 
 #[test]
+fn migration_0378_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for file in [
+        "migrations/0378_transcode_disc_jobs.sql",
+        "postgres/migrations/0378_transcode_disc_jobs.sql",
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        for expected in [
+            "import_id",
+            "disc_json",
+            "(media_file_id IS NULL) <> (import_id IS NULL)",
+            "CREATE UNIQUE INDEX idx_transcode_jobs_open_import",
+        ] {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
+    }
+}
+
+#[test]
 fn migration_0377_is_registered_for_sqlite_and_postgres() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo_root = manifest_dir

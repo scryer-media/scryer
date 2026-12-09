@@ -4,6 +4,11 @@
 /// The migration, one section per schema change in the order made.
 const RELEASE_0_23_4: &str = include_str!("../../scryer/src/db/migrations/0377_release_0_23_4.sql");
 
+/// The SQLite migration that lets a transcode job's subject be a disc
+/// import, applied after every transcode job section above.
+pub(crate) const TRANSCODE_DISC_JOBS: &str =
+    include_str!("../../scryer/src/db/migrations/0378_transcode_disc_jobs.sql");
+
 /// The SQL of the section named `name` (the text after `-- section: `), up
 /// to the next section.
 pub(crate) fn section(name: &str) -> &'static str {

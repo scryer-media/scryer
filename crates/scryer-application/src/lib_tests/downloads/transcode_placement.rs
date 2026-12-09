@@ -161,7 +161,9 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
     let now = Utc::now();
     TranscodeJob {
         id: request.job_id.clone(),
-        media_file_id: request.media_file_id.clone(),
+        subject: crate::transcoding::jobs::TranscodeSubject::media_file(
+            request.media_file_id.clone(),
+        ),
         title_id: request.title_id.clone(),
         facet: None,
         episode_id: None,
@@ -175,6 +177,7 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
         confirmed_segments: 0,
         plan,
         ledger: Default::default(),
+        disc: None,
         source_path: request.source_path.clone(),
         source_size: request.source_size,
         output_path: None,

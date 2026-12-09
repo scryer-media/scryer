@@ -184,7 +184,7 @@ impl AppUseCase {
             .jobs
             .values()
             .filter(|job| {
-                reads_source(job.state) && moved.names(&job.media_file_id, &job.source_path)
+                reads_source(job.state) && moved.names(job.subject.media_file_id().unwrap_or_default(), &job.source_path)
             })
             .map(|job| job.id.clone())
             .collect();
