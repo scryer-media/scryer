@@ -1197,6 +1197,67 @@ async fn a_file_replaced_after_its_deletion_was_planned_is_preserved_on_retry() 
 }
 
 #[tokio::test]
+async fn a_planned_file_put_back_with_the_same_bytes_is_deleted_on_retry() {
+    // The delete step persists its plan, then capacity becomes unavailable
+    // before unlink. The volume then gives the file a new number, with the
+    // same bytes. Numbers decide nothing: the file still holds the content
+    // the plan recorded, so the retry deletes it and nothing beside it.
+    let _probe = install_lifecycle_storage_capacity_probe_for_test(scripted([
+        low_readings_before_first_unlink(),
+        vec![None],
+        low_readings_before_resumed_unlink(),
+        vec![Some(capacity(100)); 2],
+    ]))
+    .await;
+    let fixture = title_fixture("Renumbered Plan", MediaFacet::Movie).await;
+    let (media_path, media_file_id) = add_movie_file(&fixture, "Renumbered/movie.mkv").await;
+    let neighbour = media_path.with_file_name("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+    arm_storage_title_deletion(&fixture).await;
+
+    let held = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("persist the plan before the interrupted unlink");
+    assert_eq!(held.held, 1);
+    assert!(media_path.exists());
+
+    let bytes = std::fs::read(&media_path).expect("read planned file");
+    let twin = media_path.with_file_name("movie.renumbered");
+    std::fs::write(&twin, &bytes).expect("write twin");
+    std::fs::rename(&twin, &media_path).expect("renumber planned file");
+    fixture
+        .execution
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("re-evaluate the planned deletion");
+    let retried = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("retry the planned deletion");
+    assert_eq!(retried.executed, 1);
+    assert!(!media_path.exists());
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    assert!(
+        fixture
+            .execution
+            .app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&media_file_id)
+            .await
+            .expect("read media row")
+            .is_none()
+    );
+}
+
+#[tokio::test]
 async fn a_planned_file_moved_to_an_added_quality_profile_is_kept_on_retry() {
     // The delete step persists its plan, then capacity becomes unavailable
     // before unlink. The file is then filed under an added quality profile,
