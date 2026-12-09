@@ -658,6 +658,7 @@ fn map_queue_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding,
         attention_declared_extent: None,
     }
@@ -805,6 +806,7 @@ fn map_history_item_from_completed(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         // A completed-download envelope carries no seeding fields; the
         // adapter stamps the last queue observation on afterwards.
         seeding: None,

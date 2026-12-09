@@ -1085,3 +1085,9 @@ ALTER TABLE poster_overlay_episode_masters ADD COLUMN render_countdown boolean N
 -- title order.
 CREATE INDEX idx_poster_overlay_episode_masters_render_countdown
     ON poster_overlay_episode_masters(render_countdown, title_id);
+
+-- section: download_delete_remove_data
+
+-- Whether an operator removal asks the download client to delete the
+-- download's files as well. Commands queued before this kept the files.
+ALTER TABLE download_queue_commands ADD COLUMN remove_data boolean NOT NULL DEFAULT false;

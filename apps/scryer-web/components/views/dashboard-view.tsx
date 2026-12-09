@@ -7,6 +7,7 @@ import {
   Hourglass,
   Pencil,
   Puzzle,
+  RotateCcw,
   Trash2,
   TriangleAlert,
   X,
@@ -162,6 +163,7 @@ export type DashboardPanelData = {
   onDismissRequest: (request: DashboardRequest) => void;
   onImportItem: (item: DownloadQueueItem) => void;
   onMarkImportFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemoveImportItem: (item: DownloadQueueItem) => void;
 };
 
@@ -773,6 +775,7 @@ export function ManualImportsPanel({
   busyItemId,
   onImport,
   onMarkFailed,
+  onRetryImportNow,
   onRemove,
   tier,
 }: {
@@ -782,6 +785,7 @@ export function ManualImportsPanel({
   busyItemId: string | null;
   onImport: (item: DownloadQueueItem) => void;
   onMarkFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
 }) {
   const t = useTranslate();
@@ -807,6 +811,7 @@ export function ManualImportsPanel({
               busy={busyItemId === item.id}
               onImport={onImport}
               onMarkFailed={onMarkFailed}
+              onRetryImportNow={onRetryImportNow}
               onRemove={onRemove}
             />
           ))}
@@ -822,6 +827,7 @@ function ImportActivityRow({
   busy,
   onImport,
   onMarkFailed,
+  onRetryImportNow,
   onRemove,
 }: {
   item: DownloadQueueItem;
@@ -829,6 +835,7 @@ function ImportActivityRow({
   busy: boolean;
   onImport: (item: DownloadQueueItem) => void;
   onMarkFailed: (item: DownloadQueueItem) => void;
+  onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
 }) {
   const t = useTranslate();
@@ -896,6 +903,16 @@ function ImportActivityRow({
             onClick={() => onImport(item)}
           >
             <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+        ) : null}
+        {presentation.canRetryImportNow ? (
+          <IconButton
+            tone="neutral"
+            label={t("queue.retryImportNow")}
+            disabled={busy}
+            onClick={() => onRetryImportNow(item)}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
         {presentation.canMarkFailed ? (

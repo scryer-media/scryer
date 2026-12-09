@@ -4955,6 +4955,10 @@ pub mod integration {
     /// The tracked download is not in a state that can be ignored: only a
     /// download whose import is blocked or failed can be.
     pub const TRACKED_DOWNLOAD_NOT_IGNORABLE: &str = "INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE";
+    /// The tracked download's automatic import is not waiting out a retry
+    /// backoff, so there is no waiting attempt to run now.
+    pub const TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY: &str =
+        "INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY";
     /// Max queries per minute must be at least 1, or empty for no budget.
     pub const MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE: &str =
         "INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE";
@@ -5048,9 +5052,20 @@ pub mod integration {
     pub const WIREGUARD_ADDRESS_INVALID: &str = "INTEGRATION_WIREGUARD_ADDRESS_INVALID";
     /// The seeding profile is invalid.
     pub const SEEDING_PROFILE_INVALID: &str = "INTEGRATION_SEEDING_PROFILE_INVALID";
+    /// The download client cannot be asked to delete a download's files.
+    pub const DOWNLOAD_FILES_DELETE_UNSUPPORTED: &str =
+        "INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED";
+    /// The download's files are, or may be, the library's own files.
+    pub const DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES: &str =
+        "INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES";
+    /// An import is still using the download's files.
+    pub const DOWNLOAD_FILES_IN_USE: &str = "INTEGRATION_DOWNLOAD_FILES_IN_USE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEEDING_PROFILE_INVALID,
+        DOWNLOAD_FILES_DELETE_UNSUPPORTED,
+        DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES,
+        DOWNLOAD_FILES_IN_USE,
         INDEXER_PROVIDER_UNAVAILABLE,
         PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
         INDEXER_SETTINGS_CHANGED_DURING_VALIDATION,
@@ -5157,6 +5172,7 @@ pub mod integration {
         TRACKED_DOWNLOAD_NOT_FOUND,
         TRACKED_DOWNLOAD_BUSY_PROCESSING,
         TRACKED_DOWNLOAD_NOT_IGNORABLE,
+        TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
         IMPORT_TRACKING_STATE_NOT_ELIGIBLE,
         IMPORT_TRACKING_DOWNLOAD_CHANGED,
         IMPORT_TRACKING_ALREADY_RESOLVED,

@@ -1262,6 +1262,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追踪中的下载。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有导入被封锁或失败的下载可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重试的导入才能立即重试。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允许范围。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址无效。",
@@ -3254,6 +3256,12 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原则无效。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做种配置文件无效。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "此下载客户端无法删除下载的文件。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "导入仍在使用此下载的文件。请在保留文件的情况下移除，或稍后再试。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "此下载的文件是或可能是媒体库文件，因此不能随下载一起删除。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "插件描述与此 SDK 不相容。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -7187,8 +7195,7 @@ const zh_CN: LocaleDictionary = {
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
-  "transcoding.job.reason.runPanicked":
-    "转码因 Scryer 内部错误而停止。",
+  "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
   "transcoding.job.phase.encoding": "编码中",
@@ -7264,6 +7271,9 @@ const zh_CN: LocaleDictionary = {
   "queue.state.failed": "失败",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重试导入",
+  "queue.retryImportNowSuccess": "导入即将开始。",
+  "queue.retryImportNowFailed": "无法重试导入。",
   "queue.manualImport": "手动导入",
   "queue.manualImporting": "正在加入队列…",
   "queue.transfer.copying": "正在复制",
@@ -7414,7 +7424,17 @@ const zh_CN: LocaleDictionary = {
   "queue.bulkDeleteFailed": "删除选择的下载失败。",
   "queue.bulkDeleteConfirmTitle": "从下载器中移除选择项目",
   "queue.bulkDeleteConfirmDescription":
-    "确定要从下载器中移除选择的 {{count}} 个下载？移除成功后它们将被忽略。",
+    "确定要从下载器中移除选择的 {{count}} 个下载？它们的文件会保留在磁盘上。移除成功后它们将被忽略。",
+  "queue.removeDialog.deleteFiles": "删除已下载的文件",
+  "queue.removeDialog.filesDeleted": "下载客户端会连同此下载一起删除其文件。",
+  "queue.removeDialog.filesKept":
+    "下载的文件会保留在磁盘上。只移除下载器中的条目。",
+  "queue.seedingWarning.unmet":
+    "此种子尚未达到做种目标。移除后会立即停止做种。",
+  "queue.seedingWarning.unknown":
+    "Scryer 无法判断此种子是否已达到做种目标。移除后会立即停止做种。",
+  "queue.markFailedConfirmDescription":
+    "该发布会被加入屏蔽列表，下载客户端会删除此下载及其文件。",
   "queue.manualUnavailableForResult": "此结果不支持手动入队。",
   "queue.belowMinimumSeeders": "做种数低于该索引器的最低要求。",
   "importHistory.retry": "重试导入",
@@ -13703,7 +13723,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度预设",
   "transcoding.record.presetSource.PROFILE": "{{preset}}，由配置文件设定",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}，编码器针对该强度的默认值",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}，编码器针对该强度的默认值",
   "transcoding.record.hdr.SDR": "非 HDR",
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
@@ -13717,28 +13738,47 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "动画",
   "transcoding.record.contentType.ACTION": "动作",
   "transcoding.record.contentType.STANDARD": "标准",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "位于动漫分类",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "有动漫目录的 ID",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "标记为动漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "类型：动漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "类型：动画",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "类型：动作",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "没有指向其他类型的信息",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "位于动漫分类",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "有动漫目录的 ID",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "标记为动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "类型：动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "类型：动画",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "类型：动作",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "没有指向其他类型的信息",
   "transcoding.record.tuning": "针对内容类型的设置",
-  "transcoding.record.tuningChange": "{{setting}} 设为 {{after}}（表 {{version}}）",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "无：专家配置文件的设置按原样使用",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "无：此编码器没有按内容类型选择的设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "已检测到内容类型；未为其更改任何设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "无：此配置文件不按内容类型选择设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "无：视频按原样复制",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "无：该作品的内容类型未知",
+  "transcoding.record.tuningChange":
+    "{{setting}} 设为 {{after}}（表 {{version}}）",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "无：专家配置文件的设置按原样使用",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "无：此编码器没有按内容类型选择的设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "已检测到内容类型；未为其更改任何设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "无：此配置文件不按内容类型选择设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "无：视频按原样复制",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "无：该作品的内容类型未知",
   "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "执行端的 ffmpeg 不是 Scryer 的构建",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "执行端不读取此设置",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "执行端的 ffmpeg 不是 Scryer 的构建",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "执行端不读取此设置",
   "transcoding.record.tuningSetting.x265Tune": "x265 调校（tune）",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "SVT-AV1 方差增强强度",
-  "transcoding.record.argumentsCutByWorker": "工作节点缩短了此命令以符合报告的上限。",
-  "transcoding.record.argumentsCutByScryer": "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 方差增强强度",
+  "transcoding.record.argumentsCutByWorker":
+    "工作节点缩短了此命令以符合报告的上限。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
   "transcoding.record.origin.RUN_BY_SCRYER": "Scryer 实际运行的参数",
   "transcoding.record.origin.AWAITING_REPORT": "工作节点尚未报告其运行的参数",
   "transcoding.record.notReportedYet": "尚未报告",
@@ -13756,7 +13796,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg 版本",
   "transcoding.record.ffmpegRelease": "ffmpeg 发行版本",
   "transcoding.record.distribution": "ffmpeg 构建",
-  "transcoding.record.distribution.SCRYER_MANAGED": "由 Scryer 管理的 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "由 Scryer 管理的 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 发行版本",
   "transcoding.record.forkLevel": "分支级别",
@@ -13780,7 +13821,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.rav1e": "rav1e 设置",
   "transcoding.field.resolution": "分辨率",
   "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
-  "transcoding.help.byContent": "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
+  "transcoding.help.byContent":
+    "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",

@@ -3751,6 +3751,11 @@ input DeleteDownloadInput {
 	Whether deletion should use the provider's history path.
 	"""
 	isHistory: Boolean!
+	"""
+	Whether the download client should delete the download's files along
+	with its entry. Omitted or false keeps the files on disk.
+	"""
+	removeData: Boolean
 }
 
 """
@@ -6303,6 +6308,10 @@ type DownloadImportActionsPayload {
 	Whether tracking can be explicitly resumed for this dismissed source.
 	"""
 	resumeImportTracking: Boolean!
+	"""
+	Whether the automatic import can run now instead of waiting out its retry backoff.
+	"""
+	retryImportNow: Boolean!
 }
 
 """
@@ -6419,6 +6428,10 @@ enum DownloadQueueActionKindValue {
 	A tracked download was marked failed.
 	"""
 	MARKED_TRACKED_DOWNLOAD_FAILED
+	"""
+	A tracked download's waiting automatic import was set to run now.
+	"""
+	RETRIED_TRACKED_DOWNLOAD_IMPORT
 	"""
 	A title was assigned to a tracked download.
 	"""
@@ -6840,6 +6853,42 @@ type DownloadQueueSyncPayload {
 	Time the queue data was updated, in UTC, or null when no update exists.
 	"""
 	updatedAt: DateTime
+}
+
+"""
+Identity of a download whose removal options are read.
+"""
+input DownloadRemovalOptionsInput {
+	"""
+	Download-client identity, when the item is scoped to a configured client.
+	"""
+	clientId: ID
+	"""
+	Download-client provider type.
+	"""
+	clientType: String!
+	"""
+	Provider-specific download item identity.
+	"""
+	downloadClientItemId: String!
+}
+
+"""
+What removing one download from its client may do with its files.
+"""
+type DownloadRemovalOptionsPayload {
+	"""
+	Whether the download client can be asked to delete the download's files with it.
+	"""
+	deleteFilesAvailable: Boolean!
+	"""
+	Reason code when the files cannot be deleted with the removal, or null.
+	"""
+	deleteFilesUnavailableReason: String
+	"""
+	Whether deleting the files starts selected, from the download client's "remove completed" setting.
+	"""
+	deleteFilesByDefault: Boolean!
 }
 
 """
@@ -22375,6 +22424,15 @@ type MutationRoot {
 		input: IgnoreTrackedDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
+	Run a tracked download's automatic import now instead of waiting out its retry backoff.
+	"""
+	retryTrackedDownloadImport(
+		"""
+		Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs.
+		"""
+		input: RetryTrackedDownloadImportInput!
+	): DownloadQueueActionPayload!
+	"""
 	Mark a tracked download failed and optionally suppress automatic reacquisition.
 	"""
 	markTrackedDownloadFailed(
@@ -30391,6 +30449,15 @@ type QueryRoot {
 	"""
 	activeImportStreams: [ActiveImportStreamPayload!]!
 	"""
+	What removing one download from its client may do with its files.
+	"""
+	downloadRemovalOptions(
+		"""
+		Download client identity of the download being removed.
+		"""
+		input: DownloadRemovalOptionsInput!
+	): DownloadRemovalOptionsPayload!
+	"""
 	Deprecated download activity listing without pagination or queue readiness metadata.
 	"""
 	downloadQueue(
@@ -34023,6 +34090,24 @@ input RetryImportInput {
 	Optional password for an encrypted source archive.
 	"""
 	password: String
+}
+
+"""
+Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+"""
+input RetryTrackedDownloadImportInput {
+	"""
+	Download-client ID, or null when the provider identity is sufficient.
+	"""
+	clientId: ID
+	"""
+	Download-client provider type.
+	"""
+	clientType: String!
+	"""
+	Provider-issued download item ID.
+	"""
+	downloadClientItemId: String!
 }
 
 """

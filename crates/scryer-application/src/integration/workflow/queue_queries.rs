@@ -1255,6 +1255,7 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_status: Some(TrackedDownloadStatus::Warning),
         tracked_status_messages: Vec::new(),
         tracked_match_type: Some(scryer_domain::TitleMatchType::Submission),
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }
@@ -1715,6 +1716,28 @@ impl AppUseCase {
         Err(AppError::validation_refused(
             crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE,
             "only a download whose import is blocked or failed can be ignored".to_string(),
+        ))
+    }
+
+    /// Refuse to run a download's automatic import now unless the queue says
+    /// it is waiting out its retry backoff, using the same rule that decides
+    /// the button. A download the queue does not know about has no waiting
+    /// attempt, so it is refused too.
+    pub(crate) async fn require_import_retry_waiting_source(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<()> {
+        let (_, model) = self.current_download_queue_read_model().await?;
+        if model.items.iter().any(|item| {
+            download_queue_item_source_identity(item) == *identity
+                && download_queue_item_allows_retry_import_now(item)
+        }) {
+            return Ok(());
+        }
+
+        Err(AppError::validation_refused(
+            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+            "this download's import is not waiting to be retried".to_string(),
         ))
     }
 
@@ -2285,6 +2308,7 @@ mod queue_query_unit_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         }

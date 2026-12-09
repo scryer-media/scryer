@@ -1283,6 +1283,8 @@ pub struct DownloadImportActionsPayload {
     pub dismiss_import_warning: bool,
     /// Whether tracking can be explicitly resumed for this dismissed source.
     pub resume_import_tracking: bool,
+    /// Whether the automatic import can run now instead of waiting out its retry backoff.
+    pub retry_import_now: bool,
 }
 
 #[derive(SimpleObject, Clone)]

@@ -13,11 +13,11 @@ async fn queued_delete_stale_recovery_only_recovers_stale_rows() {
     let workflow_store = DownloadQueueCommandStore::new(services.datastore());
 
     let stale = workflow_store
-        .queue_delete_command(None, "nzbget", "job-stale", false, Some("admin"))
+        .queue_delete_command(None, "nzbget", "job-stale", false, false, Some("admin"))
         .await
         .expect("stale delete should queue");
     let fresh = workflow_store
-        .queue_delete_command(None, "nzbget", "job-fresh", true, Some("admin"))
+        .queue_delete_command(None, "nzbget", "job-fresh", true, false, Some("admin"))
         .await
         .expect("fresh delete should queue");
 

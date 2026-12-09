@@ -3851,6 +3851,33 @@ impl JobAndDownloadQueries {
         Ok(streams.into_iter().map(from_active_import_stream).collect())
     }
 
+    /// What removing one download from its client may do with its files.
+    async fn download_removal_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Download client identity of the download being removed.")]
+        input: DownloadRemovalOptionsInput,
+    ) -> GqlResult<DownloadRemovalOptionsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let options = app
+            .download_removal_options(
+                &actor,
+                input.client_id.as_deref().map(String::as_str),
+                &input.client_type,
+                &input.download_client_item_id,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(DownloadRemovalOptionsPayload {
+            delete_files_available: options.delete_files_available,
+            delete_files_unavailable_reason: options
+                .delete_files_unavailable_reason
+                .map(str::to_string),
+            delete_files_by_default: options.delete_files_by_default,
+        })
+    }
+
     /// Deprecated download activity listing without pagination or queue readiness metadata.
     #[graphql(deprecation = "use downloadQueuePage")]
     async fn download_queue(
