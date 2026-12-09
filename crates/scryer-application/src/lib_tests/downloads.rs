@@ -29600,5 +29600,510 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
     }
 }
 
+/// A synthetic Blu-ray disc whose index starts playlist 800, which plays the
+/// clips `00010` and `00011` for `minutes`, with HEVC video, TrueHD and AC-3
+/// audio and a subtitle. Its items read byte ranges inside the clips the
+/// fixture writes. The reader stopped at its budget, as on a real disc.
+#[cfg(feature = "runtime-media-analysis")]
+fn synthetic_film_disc(titles: &[(&str, f64, &[&str])]) -> scryer_media_types::DiscMetadata {
+    use scryer_media_types::{
+        DiscClip, DiscClipProgram, DiscClipStream, DiscIndex, DiscIndexEntry, DiscMetadata,
+        DiscMovieObject, DiscPlayItem, DiscSegment, DiscStreamTable, DiscTableStream, DiscTitle,
+        ProbeReport, ProbeStatus,
+    };
+    let stream = |pid: u16, coding_type: u8, language: Option<&str>| DiscTableStream {
+        pid: Some(pid),
+        coding_type,
+        codec: Some("synthetic".into()),
+        language: language.map(str::to_owned),
+        subpath: None,
+    };
+    let table = DiscStreamTable {
+        video: vec![stream(0x1011, 0x24, None)],
+        audio: vec![
+            stream(0x1100, 0x83, Some("eng")),
+            stream(0x1101, 0x81, Some("fra")),
+        ],
+        subtitles: vec![stream(0x1200, 0x90, Some("eng"))],
+        ..Default::default()
+    };
+    let mut clips = std::collections::BTreeSet::new();
+    let titles = titles
+        .iter()
+        .map(|(id, minutes, played)| {
+            clips.extend(played.iter().map(|clip| format!("BDMV/STREAM/{clip}.M2TS")));
+            DiscTitle {
+                id: (*id).to_string(),
+                duration_seconds: Some(minutes * 60.0),
+                angle_count: 1,
+                segments: played
+                    .iter()
+                    .map(|clip| DiscSegment {
+                        path: format!("BDMV/STREAM/{clip}.M2TS"),
+                        ..Default::default()
+                    })
+                    .collect(),
+                play_items: played
+                    .iter()
+                    .enumerate()
+                    .map(|(at, _)| DiscPlayItem {
+                        connection_condition: if at == 0 { 1 } else { 5 },
+                        stream_table: Some(0),
+                        in_time_45k: 45_000,
+                        out_time_45k: 90_000,
+                        byte_offset: Some(if at == 0 { 768 } else { 960 }),
+                        byte_length: Some(960),
+                        program: Some(0),
+                        crosses_programs: Some(false),
+                    })
+                    .collect(),
+                stream_tables: vec![table.clone()],
+                report: ProbeReport {
+                    status: ProbeStatus::Incomplete,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        })
+        .collect();
+    let declared = [
+        (0x1011, 0x24),
+        (0x1100, 0x83),
+        (0x1101, 0x81),
+        (0x1200, 0x90),
+        // The Dolby Vision enhancement layer: declared, in no table.
+        (0x1015, 0x24),
+    ];
+    DiscMetadata {
+        disc_type: "bluray".into(),
+        index: Some(DiscIndex {
+            first_play: Some(DiscIndexEntry {
+                movie_object: Some(0),
+                ..Default::default()
+            }),
+            top_menu: None,
+            titles: vec![DiscIndexEntry {
+                movie_object: Some(1),
+                ..Default::default()
+            }],
+        }),
+        movie_objects: vec![
+            DiscMovieObject {
+                titles: vec![1],
+                ..Default::default()
+            },
+            DiscMovieObject {
+                playlists: vec![800],
+                ..Default::default()
+            },
+        ],
+        clips: clips
+            .into_iter()
+            .map(|path| DiscClip {
+                path,
+                programs: vec![DiscClipProgram {
+                    start_packet: 0,
+                    streams: declared
+                        .iter()
+                        .map(|&(pid, coding_type)| DiscClipStream {
+                            pid,
+                            coding_type,
+                            ..Default::default()
+                        })
+                        .collect(),
+                }],
+                ..Default::default()
+            })
+            .collect(),
+        titles,
+        ..Default::default()
+    }
+}
+
+/// A Blu-ray folder `name` in the fixture's download, its clips written in
+/// lower case with synthetic bytes. The fixture's own movie file is taken
+/// out, so a clip is the largest video. The disc folder's path.
+#[cfg(feature = "runtime-media-analysis")]
+fn write_disc_folder(fixture: &DispositionFixture, name: &str, clips: &[&str]) -> PathBuf {
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    for entry in std::fs::read_dir(&download_dir).expect("download listed") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|extension| extension == "mkv") {
+            std::fs::remove_file(&path).expect("take the fixture's own file out");
+        }
+    }
+    let root = download_dir.join(name);
+    let stream = root.join("BDMV").join("STREAM");
+    std::fs::create_dir_all(&stream).expect("disc folder");
+    std::fs::write(root.join("BDMV").join("index.bdmv"), b"synthetic index").expect("index");
+    for (at, clip) in clips.iter().enumerate() {
+        let bytes: Vec<u8> = (0..4096 - at * 1024)
+            .map(|byte| (byte % 251) as u8)
+            .collect();
+        std::fs::write(stream.join(format!("{clip}.m2ts")), bytes).expect("clip");
+    }
+    root
+}
+
+/// Every file under `root` with its bytes, by path.
+#[cfg(feature = "runtime-media-analysis")]
+fn tree_bytes(root: &std::path::Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("listed") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(&path).expect("read"));
+            }
+        }
+    }
+    found
+}
+
+/// Makes the title's quality profile copy discs with a profile that only
+/// copies, keeping originals. The transcode profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn copy_discs_with_the_quality_profile(fixture: &DispositionFixture) -> String {
+    let profile = fixture
+        .app
+        .create_transcode_profile(
+            &fixture.user,
+            crate::transcode_profiles::TranscodeProfileDraft {
+                name: "Copy".to_string(),
+                encoder: crate::transcode_profiles::TranscodeEncoder::RemoteWorker,
+                level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                video: None,
+                audio: None,
+            },
+        )
+        .await
+        .expect("profile created");
+    let quality_profile = fixture
+        .app
+        .resolve_quality_profile_for_title(&fixture.title)
+        .await
+        .expect("quality profile");
+    // Stored directly: the built-in default profile has no saved row the
+    // operator's setting would check.
+    fixture
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: quality_profile.id.clone(),
+            transcode_profile_id: profile.id.clone(),
+            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+        })
+        .await
+        .expect("policy set");
+    profile.id
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn open_transcode_jobs(
+    fixture: &DispositionFixture,
+) -> Vec<crate::transcoding::jobs::TranscodeJob> {
+    fixture
+        .app
+        .services
+        .config
+        .transcode_jobs
+        .list_open(100)
+        .await
+        .expect("open jobs")
+}
+
+/// [`CopyingFileImporter`], except that a move copies the file and hands
+/// back the guard the source is removed under, as the real importer does.
+#[cfg(feature = "runtime-media-analysis")]
+struct GuardedMoveImporter;
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait::async_trait]
+impl FileImporter for GuardedMoveImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &std::path::Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &std::path::Path,
+        dest: &std::path::Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        if mode != scryer_domain::ImportMode::Move {
+            return CopyingFileImporter
+                .import_file(source, dest, mode, expected_source)
+                .await;
+        }
+        let snapshot = CopyingFileImporter.snapshot_import_source(source).await?;
+        let mut placed = CopyingFileImporter
+            .import_file(
+                source,
+                dest,
+                scryer_domain::ImportMode::HardlinkOrCopy,
+                expected_source,
+            )
+            .await?;
+        placed.strategy = scryer_domain::ImportStrategy::Move;
+        placed.source_cleanup = Some(scryer_domain::ImportSourceCleanupGuard {
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: placed.size_bytes,
+            source_identity: snapshot.identity,
+            source_proof: None,
+            dest_proof: None,
+            depth: None,
+            adopted_destination_mark: None,
+        });
+        Ok(placed)
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &std::path::Path,
+    ) -> AppResult<()> {
+        std::fs::remove_file(&guard.source_path)
+            .map_err(|error| AppError::Repository(error.to_string()))
+    }
+}
+
+/// A clear disc whose quality profile copies discs: the import queues the
+/// copy and holds; the finished title is then placed by the same import. The
+/// disc download is never changed.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
+    use crate::error_reasons::import as reason;
+    use crate::transcoding::jobs::disc::RemuxTrack;
+    let release_title = "Quillon.2026.1080p.BluRay-SYNTH";
+    let fixture = disposition_fixture("Quillon", release_title).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{result:?}"
+    );
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED)
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(result.dest_path.is_none(), "{result:?}");
+    assert_eq!(
+        crate::import_workflow::disc_import::disc_read_override::reads(),
+        [root.clone()],
+        "one disc read"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = &jobs[0];
+    assert_eq!(job.subject.import_id(), Some(result.import_id.as_str()));
+    assert_eq!(job.profile_id, profile_id);
+    assert_eq!(job.title_id, fixture.title.id);
+    let disc = job.disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, root.to_string_lossy());
+    assert_eq!(disc.title_id, "00800");
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| (item.clip_path.as_str(), item.offset, item.length))
+            .collect::<Vec<_>>(),
+        [
+            ("BDMV/STREAM/00010.m2ts", 768, 960),
+            ("BDMV/STREAM/00011.m2ts", 960, 960),
+        ]
+    );
+    // The table's packet ids only: the enhancement layer is not copied.
+    assert_eq!(
+        disc.items[0].tracks,
+        [
+            RemuxTrack::Copy { stream_id: 0x1011 },
+            RemuxTrack::Truehd { stream_id: 0x1100 },
+            RemuxTrack::Copy { stream_id: 0x1101 },
+            RemuxTrack::Copy { stream_id: 0x1200 },
+        ]
+    );
+    let record = fixture
+        .import_repo
+        .get_import_by_id(&result.import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    assert!(
+        record
+            .payload_json
+            .contains("\"archive_processing_pending\":true"),
+        "the download keeps its sources: {}",
+        record.payload_json
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+
+    // The job's copied title, in Scryer's scratch, is placed by the import.
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(GuardedMoveImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        &result.import_id,
+        &fixture.title.id,
+        &title_file,
+    )
+    .await
+    .expect("placed");
+    assert!(
+        matches!(
+            placed,
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed
+        ),
+        "{placed:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert!(
+        primaries[0].file_path.ends_with(".mkv"),
+        "{:?}",
+        primaries[0].file_path
+    );
+    assert!(
+        !title_file.exists(),
+        "the working file is moved into the library"
+    );
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// The disc's film is clear, but nothing would copy it: the import is held
+/// and no job is queued. A disc that does not name its film is held the same
+/// way, and so is a download of two discs that could each be the film.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_without_a_policy_or_a_clear_film_is_held_and_nothing_is_queued() {
+    use crate::error_reasons::import as reason;
+    for (case, discs, policy, why) in [
+        (
+            "no policy",
+            vec![("DISC", vec![("00800", 41.0, &["00010", "00011"][..])])],
+            false,
+            reason::DISC_NO_REMUX_POLICY,
+        ),
+        (
+            "two cuts",
+            vec![(
+                "DISC",
+                vec![
+                    ("00800", 41.0, &["00010"][..]),
+                    ("00801", 42.0, &["00011"][..]),
+                ],
+            )],
+            true,
+            reason::DISC_TITLE_UNCLEAR,
+        ),
+        (
+            "two film discs",
+            vec![
+                ("DISC1", vec![("00800", 41.0, &["00010"][..])]),
+                ("DISC2", vec![("00800", 41.0, &["00020"][..])]),
+            ],
+            true,
+            reason::DISC_TITLE_UNCLEAR,
+        ),
+        (
+            "an item without a range",
+            vec![("DISC", vec![("00800", 41.0, &["00010", "00011"][..])])],
+            true,
+            reason::DISC_SEAM_UNALIGNED,
+        ),
+    ] {
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+        let mut installed = Vec::new();
+        for (name, titles) in &discs {
+            let clips: Vec<&str> = titles
+                .iter()
+                .flat_map(|(_, _, clips)| clips.iter().copied())
+                .collect();
+            let root = write_disc_folder(&fixture, name, &clips);
+            let mut disc = synthetic_film_disc(titles);
+            if case == "an item without a range" {
+                disc.titles[0].play_items[1].byte_offset = None;
+            }
+            installed.push((root, disc));
+        }
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        if policy {
+            copy_discs_with_the_quality_profile(&fixture).await;
+        }
+        let roots: Vec<PathBuf> = installed.iter().map(|(root, _)| root.clone()).collect();
+        let _disc = crate::import_workflow::disc_import::disc_read_override::install(installed);
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{case}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(why),
+            "{case}: {result:?}"
+        );
+        assert!(!result.release_burned, "{case}: {result:?}");
+        let mut reads = crate::import_workflow::disc_import::disc_read_override::reads();
+        reads.sort();
+        assert_eq!(reads, roots, "{case}: each disc read once");
+        assert!(open_transcode_jobs(&fixture).await.is_empty(), "{case}");
+        assert!(primary_movie_files(&fixture).await.is_empty(), "{case}");
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: the disc is only read"
+        );
+        assert!(
+            fixture.blocklist_repo.entries.lock().await.is_empty(),
+            "{case}"
+        );
+    }
+}
+
 #[path = "downloads/transcode_placement.rs"]
 mod transcode_placement;

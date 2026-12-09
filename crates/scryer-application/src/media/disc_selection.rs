@@ -57,6 +57,8 @@ pub(crate) struct DiscEvidence<'a> {
 pub(crate) enum ClearBy {
     Lookup,
     DiscEvidence,
+    /// The operator picked the title.
+    Operator,
 }
 
 /// The film's title and its streams, in the order a player numbers them.
@@ -220,6 +222,223 @@ pub(crate) fn decide(
         video: table.video[0].clone(),
         audio: table.audio.clone(),
         subtitles: table.subtitles.clone(),
+    })
+}
+
+/// The film's title and streams: the title `picked` names, by its id or one
+/// of its aliases, or [`decide`]'s choice when nothing is picked. A picked
+/// title passes the same stream checks; one the disc does not have is held
+/// with [`media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST`](crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST).
+pub(crate) fn film_title(
+    disc: &DiscMetadata,
+    evidence: &DiscEvidence<'_>,
+    picked: Option<&str>,
+) -> Result<DiscChoice, DiscHold> {
+    let Some(picked) = picked else {
+        return decide(disc, evidence);
+    };
+    if !matches!(disc.disc_type.as_str(), "bluray" | "uhd_bluray") {
+        return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
+            .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
+    }
+    let Some(film) = disc
+        .titles
+        .iter()
+        .find(|title| title.id == picked || title.aliases.iter().any(|alias| alias == picked))
+    else {
+        return Err(DiscHold::new(
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        )
+        .fact(reason::DISC_TITLE_FACT, json!(picked)));
+    };
+    match film.report.status {
+        ProbeStatus::Encrypted => {
+            return Err(
+                DiscHold::new(reason::DISC_SCRAMBLED).fact(reason::DISC_TITLE_FACT, json!(film.id))
+            );
+        }
+        ProbeStatus::Malformed => {
+            return Err(DiscHold::new(reason::DISC_NAVIGATION_INCOMPLETE)
+                .fact(reason::DISC_TITLE_FACT, json!(film.id)));
+        }
+        _ => {}
+    }
+    if film.angle_count > 1 {
+        return Err(DiscHold::new(reason::DISC_MULTI_ANGLE)
+            .fact(reason::DISC_ANGLE_COUNT_FACT, json!(film.angle_count)));
+    }
+    let table = streams(disc, film)?;
+    Ok(DiscChoice {
+        title_id: film.id.clone(),
+        by: ClearBy::Operator,
+        video: table.video[0].clone(),
+        audio: table.audio.clone(),
+        subtitles: table.subtitles.clone(),
+    })
+}
+
+/// Whether one of the disc's titles is long enough to be a film and plays
+/// pictures rather than a still or a menu. A download with several discs
+/// for which this holds does not say which disc is the film.
+pub(crate) fn could_hold_film(disc: &DiscMetadata) -> bool {
+    disc.titles.iter().any(|title| {
+        seconds(title) >= MIN_FILM_SECONDS
+            && title.report.status != ProbeStatus::Unsupported
+            && !is_still(title)
+    })
+}
+
+/// The most play items one disc job copies.
+const MAX_REMUX_ITEMS: usize = 65_536;
+
+/// The copy of `choice`'s title: its tracks, and per play item the byte range
+/// of the clip and how each stream is written. `root` is the disc folder as
+/// stored; `stream_dir` and `clip_files` are its `BDMV/STREAM` folder as
+/// listed on disk, whose names may differ in case from the disc's own.
+///
+/// Every item must have a byte range inside one program sequence of its clip
+/// ([`reason::DISC_SEAM_UNALIGNED`]) and a clip file in the listing
+/// ([`reason::DISC_STREAMS_UNCLEAR`]); a layout no source can carry is
+/// [`reason::DISC_LAYOUT_TOO_LARGE`].
+pub(crate) fn remux(
+    disc: &DiscMetadata,
+    choice: &DiscChoice,
+    root: String,
+    stream_dir: &str,
+    clip_files: &[(String, u64)],
+) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
+    use crate::transcoding::jobs::disc::{
+        self, DiscChapter, DiscClipFile, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind,
+        RemuxTrack,
+    };
+    let Some(film) = disc.titles.iter().find(|title| title.id == choice.title_id) else {
+        return Err(DiscHold::new(
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        )
+        .fact(reason::DISC_TITLE_FACT, json!(choice.title_id)));
+    };
+    let table = streams(disc, film)?;
+    if film.segments.len() > MAX_REMUX_ITEMS || film.play_items.len() != film.segments.len() {
+        return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+    }
+    let hold = |item: usize, category: &'static str, position: usize| {
+        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+            .fact(reason::DISC_PLAY_ITEM_FACT, json!(item))
+            .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
+            .fact(reason::DISC_STREAM_POSITION_FACT, json!(position))
+    };
+    let kinds = [
+        DiscTrackKind::Video,
+        DiscTrackKind::Audio,
+        DiscTrackKind::Subtitle,
+    ];
+    let mut tracks = Vec::new();
+    for ((category, list), kind) in lists(table).into_iter().zip(kinds) {
+        for (position, stream) in list.iter().enumerate() {
+            let (Some(pid), Some(codec_id)) =
+                (stream.pid, disc::matroska_codec_id(stream.coding_type))
+            else {
+                return Err(hold(0, category, position));
+            };
+            tracks.push(DiscTrack {
+                kind,
+                pid,
+                coding_type: stream.coding_type,
+                codec_id: codec_id.to_owned(),
+                language: stream.language.clone(),
+            });
+        }
+    }
+
+    let mut items = Vec::with_capacity(film.segments.len());
+    let mut clips: Vec<DiscClipFile> = Vec::new();
+    let mut listed = HashSet::new();
+    let by_name: HashMap<String, (&String, &u64)> = clip_files
+        .iter()
+        .map(|(name, size)| (name.to_ascii_lowercase(), (name, size)))
+        .collect();
+    for (at, (segment, play)) in film.segments.iter().zip(&film.play_items).enumerate() {
+        let unaligned = || {
+            DiscHold::new(reason::DISC_SEAM_UNALIGNED).fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
+        };
+        let (Some(offset), Some(length), Some(false)) =
+            (play.byte_offset, play.byte_length, play.crosses_programs)
+        else {
+            return Err(unaligned());
+        };
+        if length == 0 {
+            return Err(unaligned());
+        }
+        if offset.checked_add(length).is_none() {
+            return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+        }
+        let wanted = segment
+            .path
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let Some(&(name, size)) = by_name.get(wanted.as_str()) else {
+            return Err(hold(at, "clip", 0));
+        };
+        if listed.insert(name.as_str()) {
+            clips.push(DiscClipFile {
+                name: name.clone(),
+                size: *size,
+            });
+        }
+        // The item's own table: the same streams as the first item's, in the
+        // same order, though their packet ids may differ.
+        let table = play
+            .stream_table
+            .and_then(|index| film.stream_tables.get(index as usize))
+            .ok_or_else(|| hold(at, "table", 0))?;
+        let mut item_tracks = Vec::with_capacity(tracks.len());
+        for (category, list) in lists(table) {
+            for (position, stream) in list.iter().enumerate() {
+                let Some(pid) = stream.pid else {
+                    return Err(hold(at, category, position));
+                };
+                let stream_id = u32::from(pid);
+                item_tracks.push(match stream.coding_type {
+                    disc::CODING_LPCM => RemuxTrack::Lpcm { stream_id },
+                    disc::CODING_TRUEHD => RemuxTrack::Truehd { stream_id },
+                    _ => RemuxTrack::Copy { stream_id },
+                });
+            }
+        }
+        if item_tracks.len() != tracks.len() {
+            return Err(hold(at, "table", item_tracks.len().min(tracks.len())));
+        }
+        items.push(DiscItem {
+            clip_path: format!("{stream_dir}/{name}"),
+            offset,
+            length,
+            in_45k: play.in_time_45k,
+            out_45k: play.out_time_45k,
+            connection: play.connection_condition,
+            tracks: item_tracks,
+        });
+    }
+    let chapters = film
+        .chapters
+        .iter()
+        .filter(|chapter| chapter.start_seconds.is_finite() && chapter.start_seconds >= 0.0)
+        .map(|chapter| DiscChapter {
+            at_45k: (chapter.start_seconds * 45_000.0).round() as u64,
+            name: chapter.title.clone(),
+        })
+        .collect();
+    Ok(DiscRemux {
+        root,
+        title_id: film.id.clone(),
+        tracks,
+        items,
+        chapters,
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        clips,
+        appended: 0,
     })
 }
 
@@ -930,6 +1149,211 @@ mod tests {
         assert_eq!(
             fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
             json!("table")
+        );
+    }
+
+    /// A title whose items each read 9600 bytes from 768 on, in one program
+    /// sequence, with a TrueHD track and an LPCM track, and a chapter.
+    fn copyable(id: &str, minutes: f64, clips: &[&str]) -> DiscTitle {
+        let mut film = title(id, minutes, clips);
+        for play in &mut film.play_items {
+            play.byte_offset = Some(768);
+            play.byte_length = Some(9600);
+            play.crosses_programs = Some(false);
+            play.in_time_45k = 45_000;
+            play.out_time_45k = 90_000;
+        }
+        film.stream_tables[0].video = vec![stream(0x1011, 0x24, None)];
+        film.stream_tables[0].audio = vec![
+            stream(0x1100, 0x83, Some("eng")),
+            stream(0x1101, 0x80, Some("fra")),
+        ];
+        film.chapters = vec![scryer_media_types::Chapter {
+            id: "1".into(),
+            start_seconds: 2.5,
+            ..Default::default()
+        }];
+        film
+    }
+
+    /// The clip files as listed on disk, in lower case.
+    fn listed(clips: &[&str]) -> Vec<(String, u64)> {
+        clips
+            .iter()
+            .map(|clip| (format!("{clip}.m2ts"), 20_000))
+            .collect()
+    }
+
+    #[test]
+    fn a_picked_title_replaces_the_choice_and_passes_the_stream_checks() {
+        let disc = disc(vec![
+            title("00800", 121.0, &["00010"]),
+            title("00801", 118.0, &["00020"]),
+        ]);
+        // The disc alone does not say which cut is the film.
+        assert_eq!(
+            film_title(&disc, &evidence(), None)
+                .expect_err("unclear")
+                .reason,
+            reason::DISC_TITLE_UNCLEAR
+        );
+        let choice = film_title(&disc, &evidence(), Some("00801")).expect("picked");
+        assert_eq!(choice.title_id, "00801");
+        assert_eq!(choice.by, ClearBy::Operator);
+
+        let hold = film_title(&disc, &evidence(), Some("00999")).expect_err("not on the disc");
+        assert_eq!(
+            hold.reason,
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST
+        );
+
+        let mut changing = disc.clone();
+        changing.titles[1].stream_tables[0].video[0].subpath = Some(1);
+        assert_eq!(
+            film_title(&changing, &evidence(), Some("00801"))
+                .expect_err("its stream checks still apply")
+                .reason,
+            reason::DISC_STREAMS_UNCLEAR
+        );
+    }
+
+    #[test]
+    fn a_disc_could_hold_the_film_only_with_a_long_moving_title() {
+        assert!(could_hold_film(&disc(vec![title(
+            "00800",
+            41.0,
+            &["00010"]
+        )])));
+        assert!(!could_hold_film(&disc(vec![
+            title("00001", 30.0, &["00001"]),
+            title("00002", 12.0, &["00002"]),
+        ])));
+    }
+
+    #[test]
+    fn the_copy_reads_each_items_range_and_its_tables_packet_ids() {
+        use crate::transcoding::jobs::disc::{DiscTrackKind, RemuxTrack};
+        let mut film = copyable("00800", 121.0, &["00010", "00011"]);
+        // The second clip carries the same streams on other packet ids.
+        let mut second = film.stream_tables[0].clone();
+        second.audio[0].pid = Some(0x1105);
+        film.stream_tables.push(second);
+        film.play_items[1].stream_table = Some(1);
+        let disc = disc(vec![film]);
+        let choice = decide(&disc, &evidence()).expect("clear");
+        let remux = remux(
+            &disc,
+            &choice,
+            "/synthetic/disc".into(),
+            "BDMV/STREAM",
+            &listed(&["00010", "00011"]),
+        )
+        .expect("copyable");
+        assert_eq!(remux.title_id, "00800");
+        assert_eq!(remux.root, "/synthetic/disc");
+        assert_eq!(
+            remux
+                .tracks
+                .iter()
+                .map(|track| (track.kind, track.pid, track.codec_id.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (DiscTrackKind::Video, 0x1011, "V_MPEGH/ISO/HEVC"),
+                (DiscTrackKind::Audio, 0x1100, "A_TRUEHD"),
+                (DiscTrackKind::Audio, 0x1101, "A_FLAC"),
+                (DiscTrackKind::Subtitle, 0x1200, "S_HDMV/PGS"),
+            ]
+        );
+        assert_eq!(remux.items.len(), 2);
+        // Clip names come from the listing, not the disc's upper case.
+        assert_eq!(remux.items[0].clip_path, "BDMV/STREAM/00010.m2ts");
+        assert_eq!((remux.items[0].offset, remux.items[0].length), (768, 9600));
+        assert_eq!(
+            (remux.items[0].in_45k, remux.items[0].out_45k),
+            (45_000, 90_000)
+        );
+        assert_eq!(
+            remux.items[1].tracks,
+            [
+                RemuxTrack::Copy { stream_id: 0x1011 },
+                RemuxTrack::Truehd { stream_id: 0x1105 },
+                RemuxTrack::Lpcm { stream_id: 0x1101 },
+                RemuxTrack::Copy { stream_id: 0x1200 },
+            ]
+        );
+        assert_eq!(remux.chapters.len(), 1);
+        assert_eq!(remux.chapters[0].at_45k, 112_500);
+        assert_eq!(
+            remux
+                .clips
+                .iter()
+                .map(|clip| (clip.name.as_str(), clip.size))
+                .collect::<Vec<_>>(),
+            [("00010.m2ts", 20_000), ("00011.m2ts", 20_000)]
+        );
+        assert_eq!(remux.appended, 0);
+    }
+
+    #[test]
+    fn an_item_without_a_range_in_one_program_sequence_is_held() {
+        for change in [
+            (|play: &mut scryer_media_types::DiscPlayItem| play.byte_offset = None)
+                as fn(&mut scryer_media_types::DiscPlayItem),
+            |play| play.crosses_programs = Some(true),
+            |play| play.crosses_programs = None,
+            |play| play.byte_length = Some(0),
+        ] {
+            let mut film = copyable("00800", 121.0, &["00010", "00011"]);
+            change(&mut film.play_items[1]);
+            let disc = disc(vec![film]);
+            let choice = decide(&disc, &evidence()).expect("clear");
+            let hold = remux(
+                &disc,
+                &choice,
+                "/synthetic/disc".into(),
+                "BDMV/STREAM",
+                &listed(&["00010", "00011"]),
+            )
+            .expect_err("held");
+            assert_eq!(hold.reason, reason::DISC_SEAM_UNALIGNED);
+            assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), json!(1));
+        }
+    }
+
+    #[test]
+    fn a_clip_missing_from_the_listing_or_an_overflowing_range_is_held() {
+        let disc_of = |film: DiscTitle| disc(vec![film]);
+        let film = disc_of(copyable("00800", 121.0, &["00010", "00011"]));
+        let choice = decide(&film, &evidence()).expect("clear");
+        let hold = remux(
+            &film,
+            &choice,
+            "/synthetic/disc".into(),
+            "BDMV/STREAM",
+            &listed(&["00010"]),
+        )
+        .expect_err("held");
+        assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+        assert_eq!(
+            fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
+            json!("clip")
+        );
+
+        let mut overflowing = copyable("00800", 121.0, &["00010"]);
+        overflowing.play_items[0].byte_offset = Some(u64::MAX - 10);
+        let overflowing = disc_of(overflowing);
+        let choice = decide(&overflowing, &evidence()).expect("clear");
+        assert_eq!(
+            remux(
+                &overflowing,
+                &choice,
+                "/synthetic/disc".into(),
+                "BDMV/STREAM",
+                &listed(&["00010"]),
+            )
+            .expect_err("held")
+            .reason,
+            reason::DISC_LAYOUT_TOO_LARGE
         );
     }
 }

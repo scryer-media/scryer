@@ -6,8 +6,6 @@
 //! disc reader's report, and stored with the job. The disc folder itself is
 //! only ever read.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 
 /// The title's file a disc job's copy writes, in the job's scratch folder.

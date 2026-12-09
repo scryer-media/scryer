@@ -136,6 +136,25 @@ pub(crate) fn probe_blocking(
 /// folder, whatever the letter case of the two folder names. Blocking; three
 /// directory listings. Empty when the folder has no such directory.
 pub(crate) fn stream_files_blocking(root: &Path) -> io::Result<Vec<(String, u64)>> {
+    Ok(stream_folder_blocking(root)?
+        .map(|folder| folder.files)
+        .unwrap_or_default())
+}
+
+/// A disc's `BDMV/STREAM` folder as it is spelled on disk, and its files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StreamFolder {
+    /// The folder, relative to the disc folder, with the names' own case
+    /// (`BDMV/STREAM`).
+    pub(crate) dir: String,
+    /// The name and size of every file directly in it.
+    pub(crate) files: Vec<(String, u64)>,
+}
+
+/// The disc's `BDMV/STREAM` folder, whatever the letter case of the two
+/// folder names. Blocking; three directory listings. `None` when the folder
+/// has no such directory.
+pub(crate) fn stream_folder_blocking(root: &Path) -> io::Result<Option<StreamFolder>> {
     use mediaprobe::DiscFolder as _;
     let mut folder = DiscFolderOnDisk::new(Disk::process(), root.to_path_buf());
     let mut dir = String::new();
@@ -145,18 +164,19 @@ pub(crate) fn stream_files_blocking(root: &Path) -> io::Result<Vec<(String, u64)
             .into_iter()
             .find(|entry| entry.len.is_none() && entry.name.eq_ignore_ascii_case(wanted));
         let Some(found) = found else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         if !dir.is_empty() {
             dir.push('/');
         }
         dir.push_str(&found.name);
     }
-    Ok(folder
+    let files = folder
         .list(&dir)?
         .into_iter()
         .filter_map(|entry| Some((entry.name, entry.len?)))
-        .collect())
+        .collect();
+    Ok(Some(StreamFolder { dir, files }))
 }
 
 #[cfg(test)]

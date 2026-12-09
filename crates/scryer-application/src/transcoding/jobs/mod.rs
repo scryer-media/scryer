@@ -44,6 +44,7 @@ pub(crate) use place::{
     PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
 };
 pub use plan::{TranscodePass, TranscodePlan};
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
 pub(crate) use queue::DiscImportJob;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;

@@ -143,6 +143,7 @@ fn new_transcode_job(
 /// What a held disc import queues: its title copied into one file for the
 /// film the import is for.
 #[derive(Clone, Debug)]
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 pub(crate) struct DiscImportJob {
     pub(crate) import_id: String,
     /// The film's title in the library.
@@ -1498,6 +1499,7 @@ impl AppUseCase {
 
     /// Queue the copy of a held disc import's title with a profile. The job
     /// reads the disc folder only. Callers check permission.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     pub(crate) async fn queue_disc_import_job(
         &self,
         import: DiscImportJob,

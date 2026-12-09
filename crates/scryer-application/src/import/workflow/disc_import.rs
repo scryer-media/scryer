@@ -126,6 +126,248 @@ pub(crate) async fn complete_disc_import(
 
 async fn apply_original_choice_to_disc_download(_app: &AppUseCase, _import_id: &str) {}
 
+/// What an import does with a download whose largest file is a clip of a
+/// disc folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum DiscStart {
+    /// A disc job copies the film's title; the import is held until the job
+    /// places it.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    Queued,
+    /// The import is held for review; the reason, when there is one.
+    Held(Option<&'static str>),
+}
+
+/// The most Blu-ray folders read for one download. A download with more is
+/// a collection, which does not say which disc is the film.
+#[cfg(feature = "runtime-media-analysis")]
+pub(super) const MAX_DISC_FOLDERS_READ: usize = 4;
+
+/// Starts the copy of the film of the disc folder that holds `clip`, the
+/// download's largest file:
+/// reads the disc, establishes its film's title and streams, and queues a
+/// disc job when `quality_profile_id` names a transcode profile.
+///
+/// The title is the one `disc_selection` picks, or the disc's own
+/// choice. Without a pick, every Blu-ray folder among `video_files` is read
+/// once, up to [`MAX_DISC_FOLDERS_READ`], and more than one that could hold
+/// the film is a hold. With a pick, only the picked clip's folder is read.
+/// The chosen folder's clip directory is then listed once. The disc download
+/// is only read.
+pub(super) async fn start_disc_import(
+    app: &AppUseCase,
+    actor: &User,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    video_files: &[ImportVideoFile],
+    clip: &Path,
+    disc_selection: Option<&scryer_media_types::DiscSelection>,
+    quality_profile_id: &str,
+) -> AppResult<DiscStart> {
+    use crate::error_reasons::import as reason;
+    let Some(root) = blu_ray_root(clip) else {
+        // A DVD or HD DVD folder.
+        return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
+    };
+    #[cfg(feature = "runtime-media-analysis")]
+    {
+        let remux = match film_remux(app, title, video_files, disc_selection, root).await {
+            Ok(remux) => remux,
+            Err(hold) => return Ok(DiscStart::Held(Some(hold))),
+        };
+        let policy = app
+            .services
+            .config
+            .transcode_profiles
+            .list_quality_profile_transcodings()
+            .await?
+            .into_iter()
+            .find(|choice| choice.quality_profile_id == quality_profile_id);
+        let Some(policy) = policy else {
+            return Ok(DiscStart::Held(Some(reason::DISC_NO_REMUX_POLICY)));
+        };
+        let queued = app
+            .queue_disc_import_job(
+                crate::transcoding::jobs::DiscImportJob {
+                    import_id: import_id.to_string(),
+                    title_id: title.id.clone(),
+                    facet: Some(title.facet.clone()),
+                    disc: remux,
+                },
+                &policy.transcode_profile_id,
+                crate::transcoding::jobs::TranscodeJobOrigin {
+                    queued_by: (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                    original: Some(policy.original),
+                    trigger: crate::JobTriggerSource::QualityProfile,
+                    trigger_ref_id: Some(quality_profile_id.to_string()),
+                },
+            )
+            .await;
+        match queued {
+            Ok(_) => {}
+            // A retry of an import whose copy is still open waits for it.
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) => {}
+            Err(error) => return Err(error),
+        }
+        app.services
+            .workflow
+            .imports
+            .set_archive_processing_pending(import_id, true)
+            .await?;
+        Ok(DiscStart::Queued)
+    }
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    {
+        let _ = (
+            app,
+            actor,
+            title,
+            import_id,
+            video_files,
+            disc_selection,
+            quality_profile_id,
+            root,
+        );
+        Ok(DiscStart::Held(None))
+    }
+}
+
+/// The folder holding the disc whose `BDMV/STREAM` directory holds `clip`,
+/// whatever the letter case of the two names. Judged from the path alone.
+fn blu_ray_root(clip: &Path) -> Option<&Path> {
+    let named = |dir: &Path, name: &str| {
+        dir.file_name()
+            .and_then(|found| found.to_str())
+            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+    };
+    let stream = clip.parent()?;
+    let bdmv = stream.parent()?;
+    (named(stream, "STREAM") && named(bdmv, "BDMV"))
+        .then(|| bdmv.parent())
+        .flatten()
+}
+
+/// The copy of the film of the download's disc, or the import reason that
+/// holds it.
+#[cfg(feature = "runtime-media-analysis")]
+async fn film_remux(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    video_files: &[ImportVideoFile],
+    picked: Option<&scryer_media_types::DiscSelection>,
+    largest_root: &Path,
+) -> Result<crate::transcoding::jobs::disc::DiscRemux, &'static str> {
+    use crate::error_reasons::import as reason;
+    use crate::media::disc_selection;
+    let picked_title = picked.and_then(|selection| selection.title_id.as_deref());
+    let mut roots: Vec<std::path::PathBuf> = vec![largest_root.to_path_buf()];
+    if picked.is_none() {
+        for video in video_files {
+            if let Some(root) = blu_ray_root(&video.physical)
+                && !roots.iter().any(|known| known == root)
+            {
+                if roots.len() == MAX_DISC_FOLDERS_READ {
+                    return Err(reason::DISC_TITLE_UNCLEAR);
+                }
+                roots.push(root.to_path_buf());
+            }
+        }
+    }
+    #[cfg(test)]
+    let installed = disc_read_override::read(&roots);
+    #[cfg(not(test))]
+    let installed = None;
+    let discs = match installed {
+        Some(discs) => discs,
+        None => {
+            let read = roots.clone();
+            tokio::task::spawn_blocking(move || {
+                crate::nice_thread();
+                read.iter()
+                    .map(|root| {
+                        crate::media::disc_folder::probe_blocking(root, Default::default()).disc
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await
+            .map_err(|_| reason::DISC_NAVIGATION_INCOMPLETE)?
+        }
+    };
+    // A disc that cannot be read may be the film.
+    let discs = discs
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+        .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
+    let mut films = discs
+        .iter()
+        .zip(&roots)
+        .filter(|(disc, _)| disc_selection::could_hold_film(disc));
+    let (disc, root) = match (films.next(), films.next()) {
+        (Some(_), Some(_)) => return Err(reason::DISC_TITLE_UNCLEAR),
+        (Some(film), None) => film,
+        // No disc holds a film; the largest clip's disc says why.
+        (None, _) => (&discs[0], &roots[0]),
+    };
+
+    let listed_root = root.clone();
+    let folder = tokio::task::spawn_blocking(move || {
+        crate::nice_thread();
+        crate::media::disc_folder::stream_folder_blocking(&listed_root)
+    })
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .flatten()
+    .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
+    let looked_up = match app.services.integrations.disc_db_lookup.available() {
+        // The port is absent in every assembly that does not wire the
+        // production adapter; then the setting is not read either.
+        Some(lookup)
+            if picked_title.is_none()
+                && !folder.files.is_empty()
+                && app.thediscdb_lookup_enabled().await.unwrap_or(false) =>
+        {
+            let hash = crate::import::thediscdb::content_hash(&folder.files);
+            // An outage is a miss: the disc is judged on its own evidence.
+            let record = lookup.lookup(&hash).await.ok().flatten();
+            let external = |source: &str| {
+                title
+                    .external_ids
+                    .iter()
+                    .find(|id| id.source.eq_ignore_ascii_case(source))
+                    .map(|id| id.value.as_str())
+            };
+            record.and_then(|record| {
+                crate::import::thediscdb::main_title(
+                    &record,
+                    external("tmdb"),
+                    external("imdb").or(title.imdb_id.as_deref()),
+                )
+            })
+        }
+        _ => None,
+    };
+    let evidence = disc_selection::DiscEvidence {
+        runtime_seconds: title
+            .runtime_minutes
+            .filter(|minutes| *minutes > 0)
+            .map(|minutes| f64::from(minutes) * 60.0),
+        lookup: looked_up.as_ref(),
+    };
+    let choice =
+        disc_selection::film_title(disc, &evidence, picked_title).map_err(|hold| hold.reason)?;
+    disc_selection::remux(
+        disc,
+        &choice,
+        crate::stored_paths::path_to_stored_string(root),
+        &folder.dir,
+        &folder.files,
+    )
+    .map_err(|hold| hold.reason)
+}
+
 /// The download and release a disc import came from, as its record keeps
 /// them.
 struct DiscImportSource {
@@ -170,5 +412,72 @@ async fn disc_import_source(
             })
         }
         _ => Err(unavailable()),
+    }
+}
+
+/// What the disc reader reports for each disc folder, in place of reading
+/// it, for the import tests on this thread.
+#[cfg(all(test, feature = "runtime-media-analysis"))]
+pub(crate) mod disc_read_override {
+    use scryer_media_types::DiscMetadata;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+
+    #[derive(Default)]
+    struct Installed {
+        discs: HashMap<PathBuf, DiscMetadata>,
+        reads: Vec<PathBuf>,
+    }
+
+    thread_local! {
+        static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) };
+    }
+
+    /// Report `discs`, by folder, for reads on this thread; a folder not
+    /// named reads as no disc.
+    #[must_use = "the override is cleared when the guard drops"]
+    pub(crate) fn install(
+        discs: impl IntoIterator<Item = (PathBuf, DiscMetadata)>,
+    ) -> DiscReadOverrideGuard {
+        INSTALLED.with(|slot| {
+            *slot.borrow_mut() = Some(Installed {
+                discs: discs.into_iter().collect(),
+                reads: Vec::new(),
+            });
+        });
+        DiscReadOverrideGuard
+    }
+
+    /// The folders read since the override was installed, in order.
+    pub(crate) fn reads() -> Vec<PathBuf> {
+        INSTALLED.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .map(|installed| installed.reads.clone())
+                .unwrap_or_default()
+        })
+    }
+
+    pub(super) fn read(roots: &[PathBuf]) -> Option<Vec<Option<DiscMetadata>>> {
+        INSTALLED.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let installed = slot.as_mut()?;
+            installed.reads.extend(roots.iter().cloned());
+            Some(
+                roots
+                    .iter()
+                    .map(|root: &PathBuf| installed.discs.get(Path::new(root)).cloned())
+                    .collect(),
+            )
+        })
+    }
+
+    pub(crate) struct DiscReadOverrideGuard;
+
+    impl Drop for DiscReadOverrideGuard {
+        fn drop(&mut self) {
+            INSTALLED.with(|slot| slot.borrow_mut().take());
+        }
     }
 }
