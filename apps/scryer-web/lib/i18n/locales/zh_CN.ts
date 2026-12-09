@@ -1862,6 +1862,8 @@ const zh_CN: LocaleDictionary = {
     "超过光碟集数对应上限。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "光碟集数属于其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "只能为 ISO 映像或 Blu-ray 文件夹选择光盘标题。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "光碟选择需要 ISO 镜像。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -3778,6 +3780,14 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.discImportMovie": "导入电影",
   "mediaInfo.discSkip": "跳过 (未分配)",
   "mediaInfo.discAutomaticChoice": "自动选择最长标题",
+  "mediaInfo.discFolderImport": "请选择此 Blu-ray 文件夹中哪个标题是正片。只会导入该标题。",
+  "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
+  "mediaInfo.discFolderAutomatic": "自动选择",
+  "mediaInfo.discFolderMoreTitles": "显示 {{count}} 个标题中最长的 {{shown}} 个。",
+  "mediaInfo.discFolderTitleFacts":
+    "章节 {{chapters}} · 片段 {{clips}} · 视角 {{angles}}",
+  "mediaInfo.discFolderAudio": "音频：{{languages}}",
+  "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
   "mediaInfo.discNoTitles": "未找到支持的光碟标题。原始文件将保留原位。",
   "scoring.mandatoryRejection": "未满足强制要求",
   "scoring.finalScoreRejection": "最终评分不合格",

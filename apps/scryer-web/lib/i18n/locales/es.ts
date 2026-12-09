@@ -2097,6 +2097,8 @@ const es: LocaleDictionary = {
     "Se superó el límite de asignaciones de episodios del disco.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "El episodio del disco pertenece a otro título o ya no existe.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Solo se puede elegir un título de disco para una imagen ISO o una carpeta Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "La selección del disco requiere una imagen ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4317,6 +4319,17 @@ const es: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importar película",
   "mediaInfo.discSkip": "Omitir (sin asignar)",
   "mediaInfo.discAutomaticChoice": "Título más largo automático",
+  "mediaInfo.discFolderImport":
+    "Elige qué título de esta carpeta Blu-ray es la película. Solo se importa ese título.",
+  "mediaInfo.discFolderHeld":
+    "La importación automática retiene este disco: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Elección automática",
+  "mediaInfo.discFolderMoreTitles":
+    "Se muestran los {{shown}} más largos de {{count}} títulos.",
+  "mediaInfo.discFolderTitleFacts":
+    "Capítulos {{chapters}} · Clips {{clips}} · Ángulos {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Subtítulos: {{languages}}",
   "mediaInfo.discNoTitles":
     "No se encontraron títulos de disco compatibles. El origen se quedará donde está.",
   "scoring.mandatoryRejection": "Requisito obligatorio incumplido",

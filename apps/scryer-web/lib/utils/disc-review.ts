@@ -5,6 +5,10 @@ import type {
   MediaDiscTitle,
   MediaProbeStatus,
 } from "../types/media-analysis";
+import type {
+  ManualDiscFolder,
+  ManualDiscFolderTitle,
+} from "./manual-import-video-facts";
 
 /**
  * The title inventory a person should be looking at: a failed inspection's own
@@ -128,4 +132,43 @@ export function discTitleLabel(
     formatDiscDuration(title.durationSeconds) ?? t("label.unknown"),
     title.report.status.toLowerCase(),
   ].join(" · ");
+}
+
+/**
+ * What a Blu-ray folder in manual import is doing, in the same terms as a disc
+ * image: Scryer would pick a title on its own, or no title could be picked and
+ * the operator has to choose. Nothing is chosen until the import is sent, so a
+ * folder is never "manual" or "incomplete" here.
+ */
+export function discFolderOutcome(
+  folder: ManualDiscFolder | null | undefined,
+): DiscOutcome | null {
+  if (!folder) return null;
+  return folder.automaticTitleId
+    ? { kind: "automatic", titleId: folder.automaticTitleId }
+    : { kind: "unselected" };
+}
+
+/** One-line label for a folder title: "Title 00001 · 2h 00m · Automatic choice". */
+export function discFolderTitleLabel(
+  title: ManualDiscFolderTitle,
+  folder: ManualDiscFolder,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  return [
+    t("mediaFile.discTitleIdentity", { id: title.id }),
+    formatDiscDuration(title.durationSeconds) ?? t("label.unknown"),
+    title.id === folder.automaticTitleId
+      ? t("mediaInfo.discFolderAutomatic")
+      : null,
+  ]
+    .filter((part): part is string => part != null)
+    .join(" · ");
+}
+
+/** "ENG, DEU", or null when the table names no language. */
+export function discFolderLanguages(languages: readonly string[]): string | null {
+  return languages.length
+    ? languages.map((language) => language.toUpperCase()).join(", ")
+    : null;
 }

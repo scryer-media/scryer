@@ -1795,6 +1795,20 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
         report { status warnings { code message } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
+      discFolder {
+        holdReasonCode
+        automaticTitleId
+        titleCount
+        titles {
+          id
+          durationSeconds
+          chapterCount
+          clipCount
+          angleCount
+          audioLanguages
+          subtitleLanguages
+        }
+      }
       quality
       parsedSeason
       parsedEpisodes

@@ -1744,6 +1744,17 @@ const cs: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importovat film",
   "mediaInfo.discSkip": "Přeskočit (nepřiřazeno)",
   "mediaInfo.discAutomaticChoice": "Automaticky nejdelší titul",
+  "mediaInfo.discFolderImport":
+    "Vyberte, který titul této složky Blu-ray je film. Importuje se jen tento titul.",
+  "mediaInfo.discFolderHeld":
+    "Automatický import tento disk pozdržel: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatická volba",
+  "mediaInfo.discFolderMoreTitles":
+    "Zobrazeno {{shown}} nejdelších z {{count}} titulů.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitoly {{chapters}} · Klipy {{clips}} · Úhly {{angles}}",
+  "mediaInfo.discFolderAudio": "Zvuk: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Titulky: {{languages}}",
   "mediaInfo.discNoTitles":
     "Nebyly nalezeny žádné podporované tituly disku. Zdroj zůstane beze změny.",
   "scoring.mandatoryRejection": "Povinný požadavek selhal",
@@ -12528,6 +12539,8 @@ const cs: LocaleDictionary = {
     "Byl překročen limit mapování epizod disku.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Epizoda disku patří k jinému titulu nebo už neexistuje.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Titul disku lze vybrat jen pro obraz ISO nebo složku Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Výběr z disku vyžaduje obraz ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":

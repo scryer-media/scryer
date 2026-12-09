@@ -2064,6 +2064,8 @@ const ko: LocaleDictionary = {
     "디스크 에피소드 매핑 한도를 초과했습니다.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "디스크 에피소드가 다른 타이틀에 속하거나 더 이상 존재하지 않습니다.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "디스크 타이틀은 ISO 이미지나 Blu-ray 폴더에서만 선택할 수 있습니다.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "디스크 선택에는 ISO 이미지가 필요합니다.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4231,6 +4233,15 @@ const ko: LocaleDictionary = {
   "mediaInfo.discImportMovie": "영화 가져오기",
   "mediaInfo.discSkip": "건너뛰기(할당 안 함)",
   "mediaInfo.discAutomaticChoice": "자동으로 가장 긴 타이틀",
+  "mediaInfo.discFolderImport":
+    "이 Blu-ray 폴더에서 어느 타이틀이 본편인지 선택하세요. 그 타이틀만 가져옵니다.",
+  "mediaInfo.discFolderHeld": "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "자동 선택",
+  "mediaInfo.discFolderMoreTitles": "타이틀 {{count}}개 중 가장 긴 {{shown}}개를 표시합니다.",
+  "mediaInfo.discFolderTitleFacts":
+    "챕터 {{chapters}} · 클립 {{clips}} · 앵글 {{angles}}",
+  "mediaInfo.discFolderAudio": "오디오: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "자막: {{languages}}",
   "mediaInfo.discNoTitles":
     "지원되는 디스크 타이틀을 찾지 못했습니다. 소스는 그대로 남아 있습니다.",
   "scoring.mandatoryRejection": "필수 조건 미충족",

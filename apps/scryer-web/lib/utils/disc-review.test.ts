@@ -7,8 +7,15 @@ import type {
   MediaDiscTitle,
   MediaStreamDetail,
 } from "../types/media-analysis.ts";
+import type {
+  ManualDiscFolder,
+  ManualDiscFolderTitle,
+} from "./manual-import-video-facts.ts";
 import {
   discEpisodeSelections,
+  discFolderLanguages,
+  discFolderOutcome,
+  discFolderTitleLabel,
   discNeedsReview,
   discOutcome,
   discReviewInventory,
@@ -235,4 +242,67 @@ test("disc title presentation helpers", () => {
     discTitleLabel({ ...title("00009"), durationSeconds: null }, t),
     "Title 00009 · Unknown · incomplete",
   );
+});
+
+function folderTitle(id: string, durationSeconds: number | null): ManualDiscFolderTitle {
+  return {
+    id,
+    durationSeconds,
+    chapterCount: 12,
+    clipCount: 1,
+    angleCount: 1,
+    audioLanguages: ["eng", "deu"],
+    subtitleLanguages: [],
+  };
+}
+
+test("a Blu-ray folder's outcome uses the disc kinds: automatic when Scryer would pick, unselected when it holds", () => {
+  const clear: ManualDiscFolder = {
+    holdReasonCode: null,
+    automaticTitleId: "00001",
+    titleCount: 2,
+    titles: [folderTitle("00001", 7200), folderTitle("00002", 600)],
+  };
+  assert.deepEqual(discFolderOutcome(clear), {
+    kind: "automatic",
+    titleId: "00001",
+  });
+  assert.equal(discNeedsReview(discFolderOutcome(clear)), false);
+
+  const held: ManualDiscFolder = {
+    ...clear,
+    holdReasonCode: "IMPORT_DISC_TITLE_UNCLEAR",
+    automaticTitleId: null,
+  };
+  assert.deepEqual(discFolderOutcome(held), { kind: "unselected" });
+  assert.equal(discNeedsReview(discFolderOutcome(held)), true);
+  assert.equal(discFolderOutcome(null), null, "a plain clip has no disc outcome");
+  assert.equal(discFolderOutcome(undefined), null);
+});
+
+test("Blu-ray folder title presentation marks the automatic choice", () => {
+  const folder: ManualDiscFolder = {
+    holdReasonCode: null,
+    automaticTitleId: "00001",
+    titleCount: 2,
+    titles: [folderTitle("00001", 7200), folderTitle("00002", null)],
+  };
+  const t = (key: string, values?: Record<string, string | number>) =>
+    key === "mediaFile.discTitleIdentity"
+      ? `Title ${values?.id}`
+      : key === "label.unknown"
+        ? "Unknown"
+        : key === "mediaInfo.discFolderAutomatic"
+          ? "Automatic choice"
+          : key;
+  assert.equal(
+    discFolderTitleLabel(folder.titles[0], folder, t),
+    "Title 00001 · 2h 00m · Automatic choice",
+  );
+  assert.equal(
+    discFolderTitleLabel(folder.titles[1], folder, t),
+    "Title 00002 · Unknown",
+  );
+  assert.equal(discFolderLanguages(["eng", "deu"]), "ENG, DEU");
+  assert.equal(discFolderLanguages([]), null);
 });

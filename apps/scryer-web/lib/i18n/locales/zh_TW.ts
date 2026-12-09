@@ -1310,6 +1310,14 @@ const zh_TW: LocaleDictionary = {
   "mediaInfo.discImportMovie": "匯入電影",
   "mediaInfo.discSkip": "略過 (未分配)",
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
+  "mediaInfo.discFolderImport": "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會匯入該標題。",
+  "mediaInfo.discFolderHeld": "自動匯入暫緩了此光碟：{{reason}}",
+  "mediaInfo.discFolderAutomatic": "自動選擇",
+  "mediaInfo.discFolderMoreTitles": "顯示 {{count}} 個標題中最長的 {{shown}} 個。",
+  "mediaInfo.discFolderTitleFacts":
+    "章節 {{chapters}} · 片段 {{clips}} · 視角 {{angles}}",
+  "mediaInfo.discFolderAudio": "音訊：{{languages}}",
+  "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
   "mediaInfo.discNoTitles": "未找到支援的光碟標題。原始檔案將保留原位。",
   "scoring.mandatoryRejection": "未滿足強制要求",
   "scoring.finalScoreRejection": "最終評分不合格",
@@ -11397,6 +11405,8 @@ const zh_TW: LocaleDictionary = {
     "超過光碟集數對應上限。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "光碟集數屬於其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "只能為 ISO 映像檔或 Blu-ray 資料夾選擇光碟標題。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "光碟選取需要 ISO 映像檔。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":

@@ -2566,6 +2566,8 @@ const en: LocaleDictionary = {
     "Disc episode mapping limit exceeded.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Disc episode belongs to a different title or no longer exists.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "A disc title can only be chosen for an ISO image or a Blu-ray folder.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Disc selection requires an ISO image.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4785,6 +4787,16 @@ const en: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Import movie",
   "mediaInfo.discSkip": "Skip (unassigned)",
   "mediaInfo.discAutomaticChoice": "Automatic longest title",
+  "mediaInfo.discFolderImport":
+    "Choose which title of this Blu-ray folder is the film. Only that title is imported.",
+  "mediaInfo.discFolderHeld": "Automatic import holds this disc: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatic choice",
+  "mediaInfo.discFolderMoreTitles":
+    "Showing the {{shown}} longest of {{count}} titles.",
+  "mediaInfo.discFolderTitleFacts":
+    "Chapters {{chapters}} · Clips {{clips}} · Angles {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Subtitles: {{languages}}",
   "mediaInfo.discNoTitles":
     "No supported disc titles were found. The source will remain in place.",
   "scoring.mandatoryRejection": "Mandatory requirement failed",

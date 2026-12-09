@@ -10,6 +10,25 @@ export type ManualDiscInventory = Pick<
   "discType" | "selectedTitleId" | "automaticSelection" | "titles"
 >;
 
+/** A title of a Blu-ray folder, as the manual import preview lists it. */
+export type ManualDiscFolderTitle = {
+  id: string;
+  durationSeconds: number | null;
+  chapterCount: number;
+  clipCount: number;
+  angleCount: number;
+  audioLanguages: string[];
+  subtitleLanguages: string[];
+};
+
+/** The titles of a Blu-ray folder to pick the film from, longest first. */
+export type ManualDiscFolder = {
+  holdReasonCode: string | null;
+  automaticTitleId: string | null;
+  titleCount: number;
+  titles: ManualDiscFolderTitle[];
+};
+
 export type ManualImportVideoFacts = {
   containerFormat: string | null;
   videoCodec: string | null;

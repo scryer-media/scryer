@@ -2092,6 +2092,8 @@ const fr: LocaleDictionary = {
     "Limite de correspondances d'épisodes de disque dépassée.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "L'épisode du disque appartient à un autre titre ou n'existe plus.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Un titre de disque ne peut être choisi que pour une image ISO ou un dossier Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "La sélection de disque nécessite une image ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4199,6 +4201,17 @@ const fr: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importer le film",
   "mediaInfo.discSkip": "Ignorer (non attribué)",
   "mediaInfo.discAutomaticChoice": "Titre le plus long automatiquement",
+  "mediaInfo.discFolderImport":
+    "Choisissez quel titre de ce dossier Blu-ray est le film. Seul ce titre est importé.",
+  "mediaInfo.discFolderHeld":
+    "L'importation automatique retient ce disque : {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Choix automatique",
+  "mediaInfo.discFolderMoreTitles":
+    "Affichage des {{shown}} plus longs sur {{count}} titres.",
+  "mediaInfo.discFolderTitleFacts":
+    "Chapitres {{chapters}} · Clips {{clips}} · Angles {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio : {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Sous-titres : {{languages}}",
   "mediaInfo.discNoTitles":
     "Aucun titre de disque pris en charge n'a été trouvé. La source restera en place.",
   "scoring.mandatoryRejection": "Exigence obligatoire non satisfaite",

@@ -380,3 +380,12 @@ test("warned rows sort with the other attention states", () => {
     ["DOWNLOADING", "WARNING"],
   );
 });
+
+test("an import hold's reason code maps to its translation key", () => {
+  assert.equal(
+    downloadQueue.importHoldReasonKey("IMPORT_DISC_TITLE_UNCLEAR"),
+    "error.reason.IMPORT_DISC_TITLE_UNCLEAR",
+  );
+  assert.equal(downloadQueue.importHoldReasonKey("IMPORT_NOT_A_CODE"), null);
+  assert.equal(downloadQueue.importHoldReasonKey("toString"), null);
+});

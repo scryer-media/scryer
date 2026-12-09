@@ -9478,6 +9478,8 @@ const ru: LocaleDictionary = {
     "Превышено ограничение количества сопоставлений серий диска.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Серия диска относится к другому тайтлу или больше не существует.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Тайтл диска можно выбрать только для образа ISO или папки Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Для выбора содержимого диска требуется ISO-образ.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -11472,6 +11474,17 @@ const ru: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Импортировать фильм",
   "mediaInfo.discSkip": "Пропустить (не назначено)",
   "mediaInfo.discAutomaticChoice": "Автоматически выбрать самый длинный тайтл",
+  "mediaInfo.discFolderImport":
+    "Выберите, какой тайтл этой папки Blu-ray является фильмом. Импортируется только он.",
+  "mediaInfo.discFolderHeld":
+    "Автоматический импорт удерживает этот диск: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Автоматический выбор",
+  "mediaInfo.discFolderMoreTitles":
+    "Показаны {{shown}} самых длинных из {{count}} тайтлов.",
+  "mediaInfo.discFolderTitleFacts":
+    "Главы {{chapters}} · Клипы {{clips}} · Ракурсы {{angles}}",
+  "mediaInfo.discFolderAudio": "Аудио: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Субтитры: {{languages}}",
   "mediaInfo.discNoTitles":
     "Поддерживаемые тайтлы на диске не найдены. Исходный файл останется на месте.",
   "label.moreInfo": "Подробнее",

@@ -2096,6 +2096,8 @@ const ja: LocaleDictionary = {
     "ディスクのエピソードのマッピング数の上限を超えました。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "ディスクのエピソードが別のタイトルに属しているか、もう存在しません。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "ディスクのタイトルは ISO イメージまたは Blu-ray フォルダーに対してのみ選択できます。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "ディスクの選択には ISO イメージが必要です。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4302,6 +4304,16 @@ const ja: LocaleDictionary = {
   "mediaInfo.discImportMovie": "映画としてインポート",
   "mediaInfo.discSkip": "スキップ（割り当てなし）",
   "mediaInfo.discAutomaticChoice": "最も長いタイトルを自動選択",
+  "mediaInfo.discFolderImport":
+    "この Blu-ray フォルダーのどのタイトルが本編かを選んでください。そのタイトルだけがインポートされます。",
+  "mediaInfo.discFolderHeld": "自動インポートはこのディスクを保留しています: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "自動選択",
+  "mediaInfo.discFolderMoreTitles":
+    "{{count}} 個のタイトルのうち長い順に {{shown}} 個を表示しています。",
+  "mediaInfo.discFolderTitleFacts":
+    "チャプター {{chapters}} · クリップ {{clips}} · アングル {{angles}}",
+  "mediaInfo.discFolderAudio": "音声: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "字幕: {{languages}}",
   "mediaInfo.discNoTitles":
     "サポートされているディスクのタイトルが見つかりませんでした。ソースはそのまま残ります。",
   "scoring.mandatoryRejection": "必須条件を満たしていません",

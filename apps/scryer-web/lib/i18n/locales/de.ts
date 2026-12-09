@@ -2097,6 +2097,8 @@ const de: LocaleDictionary = {
     "Das Limit für Disc-Folgenzuordnungen wurde überschritten.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Die Disc-Folge gehört zu einem anderen Titel oder existiert nicht mehr.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Ein Disc-Titel kann nur für ein ISO-Image oder einen Blu-ray-Ordner gewählt werden.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Die Disc-Auswahl erfordert ein ISO-Image.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4320,6 +4322,17 @@ const de: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Film importieren",
   "mediaInfo.discSkip": "Überspringen (nicht zugeordnet)",
   "mediaInfo.discAutomaticChoice": "Automatisch der längste Titel",
+  "mediaInfo.discFolderImport":
+    "Wählen Sie, welcher Titel dieses Blu-ray-Ordners der Film ist. Nur dieser Titel wird importiert.",
+  "mediaInfo.discFolderHeld":
+    "Der automatische Import hält diese Disc zurück: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatische Wahl",
+  "mediaInfo.discFolderMoreTitles":
+    "Die {{shown}} längsten von {{count}} Titeln werden angezeigt.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitel {{chapters}} · Clips {{clips}} · Blickwinkel {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Untertitel: {{languages}}",
   "mediaInfo.discNoTitles":
     "Es wurden keine unterstützten Disc-Titel gefunden. Die Quelle bleibt an Ort und Stelle.",
   "scoring.mandatoryRejection": "Pflichtanforderung nicht erfüllt",

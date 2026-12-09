@@ -534,6 +534,13 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   ARCHIVE_EXTRACTION_TIMED_OUT: "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT",
 };
 
+/** The i18n key for an import hold's reason code, or null for a code the web does not know. */
+export function importHoldReasonKey(code: string): string | null {
+  return Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code)
+    ? IMPORT_ATTENTION_REFUSAL_KEYS[code]
+    : null;
+}
+
 const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,

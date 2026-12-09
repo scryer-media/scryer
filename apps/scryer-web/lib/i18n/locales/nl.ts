@@ -2079,6 +2079,8 @@ const nl: LocaleDictionary = {
     "De limiet voor afleveringskoppelingen voor de schijf is overschreden.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "De aflevering van de schijf hoort bij een andere titel of bestaat niet meer.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Een schijftitel kan alleen worden gekozen voor een ISO-image of een Blu-ray-map.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Een schijfselectie vereist een ISO-image.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -4261,6 +4263,17 @@ const nl: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Film importeren",
   "mediaInfo.discSkip": "Overslaan (niet toegewezen)",
   "mediaInfo.discAutomaticChoice": "Automatisch langste titel",
+  "mediaInfo.discFolderImport":
+    "Kies welke titel van deze Blu-ray-map de film is. Alleen die titel wordt geïmporteerd.",
+  "mediaInfo.discFolderHeld":
+    "Automatische import houdt deze schijf vast: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatische keuze",
+  "mediaInfo.discFolderMoreTitles":
+    "De {{shown}} langste van {{count}} titels worden getoond.",
+  "mediaInfo.discFolderTitleFacts":
+    "Hoofdstukken {{chapters}} · Clips {{clips}} · Camerahoeken {{angles}}",
+  "mediaInfo.discFolderAudio": "Audio: {{languages}}",
+  "mediaInfo.discFolderSubtitles": "Ondertitels: {{languages}}",
   "mediaInfo.discNoTitles":
     "Er zijn geen ondersteunde schijftitels gevonden. De bron blijft op zijn plaats.",
   "scoring.mandatoryRejection": "Verplichte vereiste niet gehaald",
