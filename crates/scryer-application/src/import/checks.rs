@@ -220,14 +220,17 @@ pub fn check_not_unpacking(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
 
 /// Skip a destination only when its same-sized contents are identical.
 pub fn check_not_already_imported(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
-    // A failed catalog write can leave verified bytes at the destination. Let
-    // the coordinated importer prove their content and claim catalog ownership
-    // before it can remove the source on retry.
-    if ctx.import_mode == scryer_domain::ImportMode::Move
-        && !ctx
-            .existing_files
-            .iter()
-            .any(|file| Path::new(&file.file_path) == ctx.dest_path)
+    // A run that failed after it placed its file, before the catalog
+    // recorded it, leaves that file at the destination. Whatever the import
+    // mode, a destination the title's catalog does not hold goes to the
+    // importer, which adopts it as this import's result only when its content
+    // is the source's at the operator's verification depth, and refuses a
+    // different file with a reason of its own. Only a destination the catalog
+    // already holds is a duplicate here.
+    if !ctx
+        .existing_files
+        .iter()
+        .any(|file| Path::new(&file.file_path) == ctx.dest_path)
     {
         return ImportVerdict::Accept;
     }
@@ -674,24 +677,53 @@ mod tests {
         assert!(check_not_unpacking(&ctx).is_accept());
     }
 
+    fn cataloged(path: &Path) -> TitleMediaFile {
+        TitleMediaFile {
+            id: "cataloged-file".to_string(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: 5,
+            ..Default::default()
+        }
+    }
+
+    /// A destination the catalog does not hold reaches the importer in every
+    /// mode, which adopts it only when its content is the source's; one the
+    /// catalog holds with the source's content is a duplicate.
     #[test]
-    fn uncataloged_move_destination_reaches_content_verification() {
+    fn uncataloged_destination_reaches_content_verification_in_every_mode() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("source.mkv");
         let dest = dir.path().join("destination.mkv");
         std::fs::write(&source, b"video").unwrap();
         std::fs::write(&dest, b"video").unwrap();
         let parsed = parse_release_metadata("movie");
-        let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &[]);
-        assert_matches!(
-            check_not_already_imported(&ctx),
-            ImportVerdict::Reject {
-                code: ImportCheckCode::DuplicateFile,
-                ..
-            }
-        );
-        ctx.import_mode = scryer_domain::ImportMode::Move;
-        assert!(check_not_already_imported(&ctx).is_accept());
+        for mode in [
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            scryer_domain::ImportMode::Move,
+        ] {
+            let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &[]);
+            ctx.import_mode = mode;
+            assert!(check_not_already_imported(&ctx).is_accept(), "{mode:?}");
+        }
+
+        let rows = [cataloged(&dest)];
+        for mode in [
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            scryer_domain::ImportMode::Move,
+        ] {
+            let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &rows);
+            ctx.import_mode = mode;
+            assert_matches!(
+                check_not_already_imported(&ctx),
+                ImportVerdict::Reject {
+                    code: ImportCheckCode::DuplicateFile,
+                    ..
+                },
+                "{mode:?}"
+            );
+        }
+        assert_eq!(std::fs::read(&dest).unwrap(), b"video");
+        assert_eq!(std::fs::read(&source).unwrap(), b"video");
     }
 
     #[test]
@@ -785,7 +817,8 @@ mod tests {
         let dest = dir.path().join("destination.mkv");
         std::fs::write(&src, b"video").unwrap();
         std::fs::write(&dest, b"video").unwrap();
-        let ctx = dummy_ctx(&src, &dest, 5, &parsed, &[]);
+        let rows = [cataloged(&dest)];
+        let ctx = dummy_ctx(&src, &dest, 5, &parsed, &rows);
         let (verdict, measurement) = run_checks_with_measurement(&ctx, |_| {
             (ImportVerdict::Accept, Some((123, "device:fixture".into())))
         });
@@ -872,6 +905,7 @@ mod tests {
         std::fs::write(&sample, b"emberfall bytes").unwrap();
         std::fs::write(&text, b"ashgrove").unwrap();
         let parsed = parse_release_metadata("Emberfall.S01E01.1080p");
+        let rows = [cataloged(&duplicate), cataloged(&different)];
         for (src, dest) in [
             (&source, &duplicate),
             (&source, &different),
@@ -879,7 +913,7 @@ mod tests {
             (&sample, &missing),
             (&text, &missing),
         ] {
-            let ctx = dummy_ctx(src, dest, 15, &parsed, &[]);
+            let ctx = dummy_ctx(src, dest, 15, &parsed, &rows);
             // Free space moves between calls; compare the verdict and volume.
             let observed = |(verdict, measured): (ImportVerdict, Option<(u64, String)>)| {
                 (verdict, measured.map(|(_, volume)| volume))
