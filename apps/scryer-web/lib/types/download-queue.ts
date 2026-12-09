@@ -234,6 +234,8 @@ export type DownloadImportActions = {
   markFailed: boolean;
   dismissImportWarning?: boolean;
   resumeImportTracking?: boolean;
+  /** Run the automatic import now instead of waiting out its retry backoff. */
+  retryImportNow?: boolean;
 };
 
 export type ActiveImportStream = {

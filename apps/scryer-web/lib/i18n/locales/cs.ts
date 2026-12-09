@@ -415,6 +415,8 @@ const cs: LocaleDictionary = {
     "Sledované stahování nebylo nalezeno.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Ignorovat lze jen stahování, jehož import je zablokovaný nebo selhal.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Nyní lze opakovat pouze import, který čeká na další pokus.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU tunelu je mimo povolený rozsah.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -4619,6 +4621,9 @@ const cs: LocaleDictionary = {
   "queue.state.failed": "Selhalo",
   "queue.state.ignored": "Ignorováno",
   "queue.state.unknown": "Neznámý",
+  "queue.retryImportNow": "Opakovat import nyní",
+  "queue.retryImportNowSuccess": "Import se brzy spustí.",
+  "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",
   "queue.manualImport": "Ruční import",
   "queue.manualImporting": "Zařazování do fronty…",
   "queue.transfer.copying": "Kopírování",

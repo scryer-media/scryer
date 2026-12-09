@@ -194,6 +194,8 @@ pub struct DownloadImportActions {
     pub mark_failed: bool,
     pub dismiss_import_warning: bool,
     pub resume_import_tracking: bool,
+    /// Run the automatic import now instead of waiting out its retry backoff.
+    pub retry_import_now: bool,
 }
 
 /// Whether the download is in a state a manual import may be started against,
@@ -245,6 +247,16 @@ fn automatic_import_waits_in_retry_backoff(
         && !manual_import_queued
 }
 
+/// Whether the operator may run the download's automatic import now instead of
+/// waiting out its retry backoff: the same state that opens it to a manual
+/// import while it waits.
+///
+/// The retry-now mutation enforces exactly this, so the button and the rule
+/// the server applies are the same rule.
+pub fn download_queue_item_allows_retry_import_now(item: &DownloadQueueItem) -> bool {
+    automatic_import_waits_in_retry_backoff(item, derive_download_queue_display_state(item))
+}
+
 /// Whether the operator may ignore this download right now: its import is
 /// blocked or failed, and nothing is running against it.
 ///
@@ -279,6 +291,7 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
     DownloadImportActions {
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
+        retry_import_now: automatic_import_waits_in_retry_backoff(item, display_state),
         manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
         manual_import_direct: manual_import && facet == "movie",
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),

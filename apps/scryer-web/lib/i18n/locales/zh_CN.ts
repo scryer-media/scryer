@@ -1262,6 +1262,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追踪中的下载。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有导入被封锁或失败的下载可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重试的导入才能立即重试。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允许范围。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址无效。",
@@ -7269,6 +7271,9 @@ const zh_CN: LocaleDictionary = {
   "queue.state.failed": "失败",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重试导入",
+  "queue.retryImportNowSuccess": "导入即将开始。",
+  "queue.retryImportNowFailed": "无法重试导入。",
   "queue.manualImport": "手动导入",
   "queue.manualImporting": "正在加入队列…",
   "queue.transfer.copying": "正在复制",

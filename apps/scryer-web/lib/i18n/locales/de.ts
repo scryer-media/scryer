@@ -1398,6 +1398,8 @@ const de: LocaleDictionary = {
     "Der verfolgte Download wurde nicht gefunden.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Nur ein Download, dessen Import blockiert oder fehlgeschlagen ist, kann ignoriert werden.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Nur ein Import, der auf einen erneuten Versuch wartet, kann jetzt erneut versucht werden.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "Die Tunnel-MTU liegt außerhalb des zulässigen Bereichs.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7840,6 +7842,9 @@ const de: LocaleDictionary = {
   "queue.state.failed": "Fehlgeschlagen",
   "queue.state.ignored": "Ignoriert",
   "queue.state.unknown": "Unbekannt",
+  "queue.retryImportNow": "Import jetzt erneut versuchen",
+  "queue.retryImportNowSuccess": "Der Import startet in Kürze.",
+  "queue.retryImportNowFailed": "Import konnte nicht erneut versucht werden.",
   "queue.manualImport": "Manueller Import",
   "queue.manualImporting": "Wird zur Warteschlange hinzugefügt…",
   "queue.transfer.copying": "Wird kopiert",

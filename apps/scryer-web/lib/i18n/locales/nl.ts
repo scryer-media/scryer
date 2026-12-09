@@ -1387,6 +1387,8 @@ const nl: LocaleDictionary = {
     "De gevolgde download is niet gevonden.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Alleen een download waarvan de import geblokkeerd of mislukt is, kan worden genegeerd.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Alleen een import die op een nieuwe poging wacht, kan nu opnieuw worden geprobeerd.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "De MTU van de tunnel valt buiten het toegestane bereik.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7711,6 +7713,9 @@ const nl: LocaleDictionary = {
   "queue.state.failed": "Mislukt",
   "queue.state.ignored": "Genegeerd",
   "queue.state.unknown": "Onbekend",
+  "queue.retryImportNow": "Import nu opnieuw proberen",
+  "queue.retryImportNowSuccess": "De import start binnenkort.",
+  "queue.retryImportNowFailed": "Import opnieuw proberen mislukt.",
   "queue.manualImport": "Handmatige import",
   "queue.manualImporting": "In wachtrij zetten…",
   "queue.transfer.copying": "Kopiëren",

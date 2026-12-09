@@ -2272,6 +2272,9 @@ const ru: LocaleDictionary = {
   "queue.state.failed": "Ошибка",
   "queue.state.ignored": "Игнорируется",
   "queue.state.unknown": "Неизвестно",
+  "queue.retryImportNow": "Повторить импорт сейчас",
+  "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
+  "queue.retryImportNowFailed": "Не удалось повторить импорт.",
   "queue.manualImport": "Ручной импорт",
   "queue.manualImporting": "Постановка в очередь…",
   "queue.transfer.copying": "Копирование",
@@ -8787,6 +8790,8 @@ const ru: LocaleDictionary = {
     "Отслеживаемая загрузка не найдена.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Игнорировать можно только загрузку, импорт которой заблокирован или завершился ошибкой.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Сейчас можно повторить только импорт, ожидающий повторной попытки.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU туннеля вне допустимого диапазона.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":

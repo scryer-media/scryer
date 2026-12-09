@@ -4336,6 +4336,9 @@ const zh_TW: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重試匯入",
+  "queue.retryImportNowSuccess": "匯入即將開始。",
+  "queue.retryImportNowFailed": "無法重試匯入。",
   "queue.manualImport": "手動匯入",
   "queue.manualImporting": "正在加入佇列…",
   "queue.transfer.copying": "正在複製",
@@ -10787,6 +10790,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有匯入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重試的匯入才能立即重試。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 介面位址無效。",

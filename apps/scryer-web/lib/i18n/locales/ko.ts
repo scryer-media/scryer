@@ -1381,6 +1381,8 @@ const ko: LocaleDictionary = {
     "추적 중인 다운로드를 찾을 수 없습니다.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "가져오기가 차단되었거나 실패한 다운로드만 무시할 수 있습니다.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "재시도를 기다리는 가져오기만 지금 재시도할 수 있습니다.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "터널 MTU가 허용 범위를 벗어났습니다.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7618,6 +7620,9 @@ const ko: LocaleDictionary = {
   "queue.state.failed": "실패",
   "queue.state.ignored": "무시됨",
   "queue.state.unknown": "알 수 없음",
+  "queue.retryImportNow": "지금 가져오기 재시도",
+  "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
+  "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",
   "queue.manualImport": "수동 가져오기",
   "queue.manualImporting": "대기열에 추가 중…",
   "queue.transfer.copying": "복사 중",

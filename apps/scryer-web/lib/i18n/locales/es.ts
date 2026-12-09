@@ -1401,6 +1401,8 @@ const es: LocaleDictionary = {
     "No se encontró la descarga rastreada.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Solo se puede ignorar una descarga cuya importación esté bloqueada o haya fallado.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Solo se puede reintentar ahora una importación que espera un nuevo intento.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "La MTU del túnel está fuera del rango permitido.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7869,6 +7871,9 @@ const es: LocaleDictionary = {
   "queue.state.failed": "Fallido",
   "queue.state.ignored": "Ignorado",
   "queue.state.unknown": "Desconocido",
+  "queue.retryImportNow": "Reintentar importación ahora",
+  "queue.retryImportNowSuccess": "La importación se ejecutará en breve.",
+  "queue.retryImportNowFailed": "No se pudo reintentar la importación.",
   "queue.manualImport": "Importar manualmente",
   "queue.manualImporting": "Añadiendo a la cola…",
   "queue.transfer.copying": "Copiando",

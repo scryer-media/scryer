@@ -5738,6 +5738,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
           retryImport: __type(name: "RetryImportInput") { inputFields { name type { ...TypeRef } } }
           ignoreTrackedDownload: __type(name: "IgnoreTrackedDownloadInput") { inputFields { name type { ...TypeRef } } }
           markTrackedDownloadFailed: __type(name: "MarkTrackedDownloadFailedInput") { inputFields { name type { ...TypeRef } } }
+          retryTrackedDownloadImport: __type(name: "RetryTrackedDownloadImportInput") { inputFields { name type { ...TypeRef } } }
           assignTrackedDownloadTitle: __type(name: "AssignTrackedDownloadTitleInput") { inputFields { name type { ...TypeRef } } }
           resolvePendingImport: __type(name: "ResolvePendingImportInput") { inputFields { name type { ...TypeRef } } }
           bindPendingImport: __type(name: "BindPendingImportInput") { inputFields { name type { ...TypeRef } } }
@@ -5890,6 +5891,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("deleteDownload", "clientId"),
         ("ignoreTrackedDownload", "clientId"),
         ("markTrackedDownloadFailed", "clientId"),
+        ("retryTrackedDownloadImport", "clientId"),
         ("assignTrackedDownloadTitle", "clientId"),
         ("bindPendingImport", "collectionId"),
         ("manualImportCandidateMapping", "episodeId"),

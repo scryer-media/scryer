@@ -106,6 +106,7 @@ type ActivityViewState = {
   requestManualImport: (item: DownloadQueueItem) => Promise<void>;
   requestAssignTitle: (item: DownloadQueueItem) => Promise<void>;
   requestIgnore: (item: DownloadQueueItem) => Promise<void>;
+  requestRetryImportNow: (item: DownloadQueueItem) => Promise<void>;
   requestSetImportDismissed: (
     item: DownloadQueueItem,
     dismissed: boolean,
@@ -355,6 +356,7 @@ export function ActivityView({
     requestManualImport,
     requestAssignTitle,
     requestIgnore,
+    requestRetryImportNow,
     requestSetImportDismissed,
     requestMarkFailed,
     requestIgnoreItems,
@@ -1171,6 +1173,16 @@ export function ActivityView({
             setRowBusy(rowId, false);
           });
         },
+        onRetryImportNow: () => {
+          setActionLoadingId(rowId);
+          setRowBusy(rowId, true);
+          void requestRetryImportNow(queueItem).finally(() => {
+            setRowBusy(rowId, false);
+            setActionLoadingId((current) =>
+              current === rowId ? null : current,
+            );
+          });
+        },
         onAssignTitle: () => {
           setActionLoadingId(rowId);
           setRowBusy(rowId, true);
@@ -1224,6 +1236,7 @@ export function ActivityView({
       requestPause,
       requestReleaseHeldSources,
       requestResume,
+      requestRetryImportNow,
       rowActionBusy,
       selectedImportItemKeys,
       setRowBusy,

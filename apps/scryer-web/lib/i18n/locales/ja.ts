@@ -1400,6 +1400,8 @@ const ja: LocaleDictionary = {
     "追跡中のダウンロードが見つかりませんでした。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "無視できるのは、インポートがブロックされたか失敗したダウンロードのみです。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "今すぐ再試行できるのは、再試行を待っているインポートのみです。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "トンネルの MTU が許容範囲外です。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7780,6 +7782,9 @@ const ja: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "無視",
   "queue.state.unknown": "不明",
+  "queue.retryImportNow": "今すぐインポートを再試行",
+  "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
+  "queue.retryImportNowFailed": "インポートを再試行できませんでした。",
   "queue.manualImport": "手動インポート",
   "queue.manualImporting": "キューイング中…",
   "queue.transfer.copying": "コピー中",

@@ -17,6 +17,7 @@ import {
   setTrackedDownloadImportDismissedMutation,
   ignoreTrackedDownloadMutation,
   markTrackedDownloadFailedMutation,
+  retryTrackedDownloadImportMutation,
   cancelActiveImportMutation,
   pauseDownloadMutation,
   resumeDownloadMutation,
@@ -143,6 +144,9 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
   const [, executeMarkTrackedDownloadFailed] = useMutation(
     markTrackedDownloadFailedMutation,
+  );
+  const [, executeRetryTrackedDownloadImport] = useMutation(
+    retryTrackedDownloadImportMutation,
   );
   const [, executePauseDownload] = useMutation(pauseDownloadMutation);
   const [, executeResumeDownload] = useMutation(resumeDownloadMutation);
@@ -469,6 +473,32 @@ export const ActivityContainer = memo(function ActivityContainer({
       await refreshVisibleTab();
     },
     [executeIgnoreTrackedDownload, refreshVisibleTab, setGlobalStatus, t],
+  );
+
+  const requestRetryImportNow = useCallback(
+    async (item: DownloadQueueItem) => {
+      const result = await executeRetryTrackedDownloadImport({
+        input: {
+          clientId: item.clientId,
+          clientType: item.clientType,
+          downloadClientItemId: item.downloadClientItemId,
+        },
+      });
+      if (result.error) {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            result.error,
+            t("queue.retryImportNowFailed"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+        return;
+      }
+      setGlobalStatus(t("queue.retryImportNowSuccess"), { level: "SUCCESS" });
+      await refreshVisibleTab();
+    },
+    [executeRetryTrackedDownloadImport, refreshVisibleTab, setGlobalStatus, t],
   );
 
   const requestSetImportDismissed = useCallback(
@@ -819,6 +849,7 @@ export const ActivityContainer = memo(function ActivityContainer({
             setAssignTitleItem(item);
           },
           requestIgnore,
+          requestRetryImportNow,
           requestSetImportDismissed,
           requestMarkFailed,
           requestIgnoreItems,

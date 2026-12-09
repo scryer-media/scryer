@@ -589,6 +589,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     importActions {
       dismissImportWarning
       resumeImportTracking
+      retryImportNow
       manualImportInteractive
       manualImportDirect
       assignTitle

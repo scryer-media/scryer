@@ -4335,6 +4335,9 @@ const zh_HK: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重試導入",
+  "queue.retryImportNowSuccess": "導入即將開始。",
+  "queue.retryImportNowFailed": "無法重試導入。",
   "queue.manualImport": "手動導入",
   "queue.manualImporting": "正在加入隊列…",
   "queue.transfer.copying": "正在複製",
@@ -10774,6 +10777,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有導入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重試的導入才能立即重試。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址無效。",

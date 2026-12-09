@@ -26,6 +26,7 @@ import {
   deleteDownloadMutation,
   dismissMediaRequestMutation,
   markTrackedDownloadFailedMutation,
+  retryTrackedDownloadImportMutation,
 } from "@/lib/graphql/mutations";
 import {
   dashboardOverviewQuery,
@@ -130,6 +131,9 @@ export function DashboardContainer() {
     React.useState<DownloadQueueItem | null>(null);
   const [, executeMarkTrackedDownloadFailed] = useMutation(
     markTrackedDownloadFailedMutation,
+  );
+  const [, executeRetryTrackedDownloadImport] = useMutation(
+    retryTrackedDownloadImportMutation,
   );
   const [, executeDeleteDownload] = useMutation(deleteDownloadMutation);
 
@@ -413,6 +417,44 @@ export function DashboardContainer() {
     ],
   );
 
+  const retryImportNow = React.useCallback(
+    async (item: DownloadQueueItem) => {
+      setImportActionItemId(item.id);
+      try {
+        const result = await executeRetryTrackedDownloadImport({
+          input: {
+            clientId: item.clientId,
+            clientType: item.clientType,
+            downloadClientItemId: item.downloadClientItemId,
+          },
+        });
+        if (result.error) {
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(
+              result.error,
+              t("queue.retryImportNowFailed"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        setGlobalStatus(t("queue.retryImportNowSuccess"), {
+          level: "SUCCESS",
+        });
+        refreshAfterImportAction();
+      } finally {
+        setImportActionItemId(null);
+      }
+    },
+    [
+      executeRetryTrackedDownloadImport,
+      refreshAfterImportAction,
+      setGlobalStatus,
+      t,
+    ],
+  );
+
   const removeFromClient = React.useCallback(
     async (removeData: boolean) => {
       const item = deleteConfirmItem;
@@ -643,6 +685,7 @@ export function DashboardContainer() {
       }
       void markImportFailed(item);
     },
+    onRetryImportNow: (item) => void retryImportNow(item),
     onRemoveImportItem: setDeleteConfirmItem,
   };
 

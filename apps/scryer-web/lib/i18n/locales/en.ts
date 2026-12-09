@@ -1894,6 +1894,8 @@ const en: LocaleDictionary = {
     "Tracked download was not found.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Only a download whose import is blocked or failed can be ignored.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Only an import waiting to retry can be retried now.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "The tunnel MTU is outside the allowed range.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7358,6 +7360,9 @@ const en: LocaleDictionary = {
   "queue.state.failed": "Failed",
   "queue.state.ignored": "Ignored",
   "queue.state.unknown": "Unknown",
+  "queue.retryImportNow": "Retry import now",
+  "queue.retryImportNowSuccess": "The import will run shortly.",
+  "queue.retryImportNowFailed": "Failed to retry the import.",
   "queue.manualImport": "Manual Import",
   "queue.manualImporting": "Queueing…",
   "queue.transfer.copying": "Copying",

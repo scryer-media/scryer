@@ -1401,6 +1401,8 @@ const pt_BR: LocaleDictionary = {
     "O download acompanhado não foi encontrado.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Somente um download cuja importação está bloqueada ou falhou pode ser ignorado.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Somente uma importação aguardando nova tentativa pode ser tentada novamente agora.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "O MTU do túnel está fora do intervalo permitido.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7845,6 +7847,9 @@ const pt_BR: LocaleDictionary = {
   "queue.state.failed": "Falhou",
   "queue.state.ignored": "Ignorado",
   "queue.state.unknown": "Desconhecido",
+  "queue.retryImportNow": "Tentar importação novamente agora",
+  "queue.retryImportNowSuccess": "A importação será executada em instantes.",
+  "queue.retryImportNowFailed": "Falha ao tentar a importação novamente.",
   "queue.manualImport": "Importar manualmente",
   "queue.manualImporting": "Adicionando à fila…",
   "queue.transfer.copying": "Copiando",
