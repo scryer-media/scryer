@@ -6957,3 +6957,11 @@ export const posterPushTargetsQuery = `query PosterPushTargets {
     itemBadges { kind badged unsupported skipped changed failed }
   }
 }`;
+
+export const downloadRemovalOptionsQuery = `query DownloadRemovalOptions($input: DownloadRemovalOptionsInput!) {
+  downloadRemovalOptions(input: $input) {
+    deleteFilesAvailable
+    deleteFilesUnavailableReason
+    deleteFilesByDefault
+  }
+}`;

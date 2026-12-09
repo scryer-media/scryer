@@ -190,6 +190,7 @@ impl AppUseCase {
         client_type: &str,
         download_client_item_id: &str,
         is_history: bool,
+        remove_data: bool,
     ) -> AppResult<crate::DownloadQueueCommandRecord> {
         self.require_download_item_permission(
             actor,
@@ -232,6 +233,21 @@ impl AppUseCase {
                 None
             }
         };
+        if remove_data
+            && let Some(reason) = crate::import::workflow::operator_file_deletion_refusal(
+                self,
+                client_id,
+                &client_type,
+                canonical_download_id.as_ref(),
+                true,
+            )
+            .await?
+        {
+            return Err(AppError::validation_refused(
+                reason,
+                download_file_deletion_refusal_message(reason),
+            ));
+        }
         let command_repository = &self.services.workflow.download_queue_commands;
         let command = if let Some(canonical_download_id) = canonical_download_id.as_ref() {
             command_repository
@@ -241,6 +257,7 @@ impl AppUseCase {
                     &client_type,
                     download_client_item_id,
                     is_history,
+                    remove_data,
                     Some(actor.id.as_str()),
                 )
                 .await?
@@ -251,6 +268,7 @@ impl AppUseCase {
                     &client_type,
                     download_client_item_id,
                     is_history,
+                    remove_data,
                     Some(actor.id.as_str()),
                 )
                 .await?
@@ -263,5 +281,100 @@ impl AppUseCase {
         )
         .await;
         Ok(command)
+    }
+}
+impl AppUseCase {
+    /// What removing one download may do with its files, read when the
+    /// operator opens the removal dialog. Reads nothing per queue row.
+    pub async fn download_removal_options(
+        &self,
+        actor: &User,
+        client_id: Option<&str>,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<crate::DownloadRemovalOptions> {
+        self.require_download_item_permission(
+            actor,
+            client_id,
+            Some(client_type),
+            download_client_item_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        let client_type = self.normalize_download_client_type(client_type)?;
+        let locator =
+            crate::ClientJobLocator::new(client_id, &client_type, download_client_item_id);
+        let download_id = self
+            .services
+            .workflow
+            .download_registry
+            .find_active_binding_by_locator(&locator)
+            .await?
+            .map(|binding| binding.download_id);
+        let refusal = crate::import::workflow::operator_file_deletion_refusal(
+            self,
+            client_id,
+            &client_type,
+            download_id.as_ref(),
+            false,
+        )
+        .await?;
+        let delete_files_by_default = refusal.is_none()
+            && self
+                .download_removes_completed(download_id.as_ref(), &locator)
+                .await?;
+        Ok(crate::DownloadRemovalOptions {
+            delete_files_available: refusal.is_none(),
+            delete_files_unavailable_reason: refusal,
+            delete_files_by_default,
+        })
+    }
+
+    /// The "remove completed" setting automatic cleanup would apply to this
+    /// download, resolved the same way: by its title's library and facet and
+    /// the client it sits in. A download with no title keeps its files.
+    async fn download_removes_completed(
+        &self,
+        download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        locator: &crate::ClientJobLocator,
+    ) -> AppResult<bool> {
+        let title_id = self
+            .services
+            .workflow
+            .download_submissions
+            .find_by_client_item_id_for_download(download_id, locator)
+            .await?
+            .map(|submission| submission.title_id);
+        let (library_id, facet) =
+            crate::import::workflow::cleanup_routing_scope_for_title_id(self, title_id.as_deref())
+                .await;
+        let Some(facet) = facet else {
+            return Ok(false);
+        };
+        let routing_key = locator
+            .client_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|client_id| !client_id.is_empty())
+            .unwrap_or(locator.client_type.as_str());
+        Ok(self
+            .should_remove_completed_download(library_id.as_deref(), &facet, routing_key)
+            .await)
+    }
+}
+
+/// The sentence beside a refused request to delete a download's files.
+fn download_file_deletion_refusal_message(reason: &str) -> &'static str {
+    use crate::error_reasons::integration as reasons;
+    match reason {
+        reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED => {
+            "This download client cannot delete a download's files."
+        }
+        reasons::DOWNLOAD_FILES_IN_USE => {
+            "An import is still using this download's files; remove it without them or try again later."
+        }
+        _ => {
+            "This download's files are or may be library files, so they cannot be deleted with it."
+        }
     }
 }

@@ -657,13 +657,14 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
 
   const requestDelete = useCallback(
-    async (item: DownloadQueueItem) => {
+    async (item: DownloadQueueItem, removeData: boolean) => {
       const result = await executeDeleteDownload({
         input: {
           clientId: item.clientId,
           clientType: item.clientType,
           downloadClientItemId: item.downloadClientItemId,
           isHistory: isHistoryQueueState(item.state),
+          removeData,
         },
       });
       if (result.error) {

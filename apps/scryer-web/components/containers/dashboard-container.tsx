@@ -2,7 +2,10 @@ import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.t
 import * as React from "react";
 import { useClient, useMutation } from "urql";
 
-import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import {
+  DownloadRemovalDialog,
+  MarkFailedSeedingConfirmDialog,
+} from "@/components/common/download-removal-dialog";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
 import {
   DashboardGridFallback,
@@ -10,6 +13,8 @@ import {
   type DashboardPanelData,
 } from "@/components/views/dashboard-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
+import { seedingRemovalWarning } from "@/lib/utils/seeding-progress";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   dispatchNavigationBadgesRefresh,
@@ -121,6 +126,8 @@ export function DashboardContainer() {
     string | null
   >(null);
   const [deleteInProgress, setDeleteInProgress] = React.useState(false);
+  const [markFailedConfirmItem, setMarkFailedConfirmItem] =
+    React.useState<DownloadQueueItem | null>(null);
   const [, executeMarkTrackedDownloadFailed] = useMutation(
     markTrackedDownloadFailedMutation,
   );
@@ -406,45 +413,49 @@ export function DashboardContainer() {
     ],
   );
 
-  const removeFromClient = React.useCallback(async () => {
-    const item = deleteConfirmItem;
-    if (!item) {
-      return;
-    }
-    setDeleteInProgress(true);
-    try {
-      const result = await executeDeleteDownload({
-        input: {
-          clientId: item.clientId,
-          clientType: item.clientType,
-          downloadClientItemId: item.downloadClientItemId,
-          isHistory: isHistoryQueueState(item.state),
-        },
-      });
-      if (result.error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(
-            result.error,
-            t("queue.deleteFailed"),
-            t,
-          ),
-          { level: "ERROR" },
-        );
+  const removeFromClient = React.useCallback(
+    async (removeData: boolean) => {
+      const item = deleteConfirmItem;
+      if (!item) {
         return;
       }
-      setGlobalStatus(t("queue.deleteQueued"), { level: "SUCCESS" });
-      setDeleteConfirmItem(null);
-      refreshAfterImportAction();
-    } finally {
-      setDeleteInProgress(false);
-    }
-  }, [
-    deleteConfirmItem,
-    executeDeleteDownload,
-    refreshAfterImportAction,
-    setGlobalStatus,
-    t,
-  ]);
+      setDeleteInProgress(true);
+      try {
+        const result = await executeDeleteDownload({
+          input: {
+            clientId: item.clientId,
+            clientType: item.clientType,
+            downloadClientItemId: item.downloadClientItemId,
+            isHistory: isHistoryQueueState(item.state),
+            removeData,
+          },
+        });
+        if (result.error) {
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(
+              result.error,
+              t("queue.deleteFailed"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        setGlobalStatus(t("queue.deleteQueued"), { level: "SUCCESS" });
+        setDeleteConfirmItem(null);
+        refreshAfterImportAction();
+      } finally {
+        setDeleteInProgress(false);
+      }
+    },
+    [
+      deleteConfirmItem,
+      executeDeleteDownload,
+      refreshAfterImportAction,
+      setGlobalStatus,
+      t,
+    ],
+  );
 
   const refreshAll = React.useCallback(async () => {
     await Promise.all([
@@ -623,7 +634,15 @@ export function DashboardContainer() {
     onApproveRequest: (request) => void approveRequest(request),
     onDismissRequest: (request) => void dismissRequest(request),
     onImportItem: (item) => void manualImport.launch(item),
-    onMarkImportFailed: (item) => void markImportFailed(item),
+    onMarkImportFailed: (item) => {
+      // Blocklisting removes the torrent at once, so one that still owes
+      // seeding asks first.
+      if (seedingRemovalWarning(item)) {
+        setMarkFailedConfirmItem(item);
+        return;
+      }
+      void markImportFailed(item);
+    },
     onRemoveImportItem: setDeleteConfirmItem,
   };
 
@@ -646,15 +665,31 @@ export function DashboardContainer() {
           />
         </React.Suspense>
       </DashboardView>
-      <ConfirmDialog
-        open={deleteConfirmItem !== null}
-        title={t("queue.deleteConfirmTitle")}
-        description={t("queue.deleteConfirmDescription")}
-        confirmLabel={t("queue.removeFromDownloader")}
-        cancelLabel={t("label.cancel")}
+      <DownloadRemovalDialog
+        item={deleteConfirmItem}
+        itemKey={
+          deleteConfirmItem
+            ? downloadQueueItemIdentityKey(deleteConfirmItem)
+            : null
+        }
         isBusy={deleteInProgress}
-        onConfirm={() => void removeFromClient()}
+        onConfirm={(removeData) => void removeFromClient(removeData)}
         onCancel={() => setDeleteConfirmItem(null)}
+      />
+      <MarkFailedSeedingConfirmDialog
+        request={
+          markFailedConfirmItem
+            ? { item: markFailedConfirmItem, skipReacquire: false }
+            : null
+        }
+        isBusy={importActionItemId === markFailedConfirmItem?.id}
+        onConfirm={async () => {
+          const item = markFailedConfirmItem;
+          if (!item) return;
+          await markImportFailed(item);
+          setMarkFailedConfirmItem(null);
+        }}
+        onCancel={() => setMarkFailedConfirmItem(null)}
       />
       {manualImport.dialog}
     </>

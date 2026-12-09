@@ -35,6 +35,10 @@ import {
 } from "@/components/ui/popover";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import {
+  DownloadRemovalDialog,
+  MarkFailedSeedingConfirmDialog,
+} from "@/components/common/download-removal-dialog";
 import { QueueRowItem } from "@/components/views/activity/queue-row-item";
 import { QueueTableRow } from "@/components/views/activity/queue-table-row";
 import {
@@ -61,6 +65,7 @@ import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
+import { seedingRemovalWarning } from "@/lib/utils/seeding-progress";
 import {
   activityStatusRank,
   type ActivityTab,
@@ -112,7 +117,10 @@ type ActivityViewState = {
   requestIgnoreItems: (items: DownloadQueueItem[]) => Promise<void>;
   requestPause: (item: DownloadQueueItem) => Promise<void>;
   requestResume: (item: DownloadQueueItem) => Promise<void>;
-  requestDelete: (item: DownloadQueueItem) => Promise<void>;
+  requestDelete: (
+    item: DownloadQueueItem,
+    removeData: boolean,
+  ) => Promise<void>;
   requestDeleteItems: (items: DownloadQueueItem[]) => Promise<void>;
   requestCancelActiveImport: (stream: ActiveImportStream) => Promise<void>;
   activeTab: ActivityTab;
@@ -386,6 +394,11 @@ export function ActivityView({
     DownloadQueueItem[]
   >([]);
   const [deleteInProgress, setDeleteInProgress] = useState(false);
+  const [markFailedConfirm, setMarkFailedConfirm] = useState<{
+    item: DownloadQueueItem;
+    skipReacquire: boolean;
+  } | null>(null);
+  const [markFailedInProgress, setMarkFailedInProgress] = useState(false);
   const [bulkActionInProgress, setBulkActionInProgress] = useState<
     "ignore" | "delete" | null
   >(null);
@@ -427,19 +440,64 @@ export function ActivityView({
     });
   }, []);
 
-  const handleDelete = useCallback(async () => {
-    if (!deleteConfirmItem) return;
-    const rowId = downloadQueueItemIdentityKey(deleteConfirmItem);
-    setRowBusy(rowId, true);
-    setDeleteInProgress(true);
+  const handleDelete = useCallback(
+    async (removeData: boolean) => {
+      if (!deleteConfirmItem) return;
+      const rowId = downloadQueueItemIdentityKey(deleteConfirmItem);
+      setRowBusy(rowId, true);
+      setDeleteInProgress(true);
+      try {
+        await requestDelete(deleteConfirmItem, removeData);
+      } finally {
+        setDeleteInProgress(false);
+        setRowBusy(rowId, false);
+        setDeleteConfirmItem(null);
+      }
+    },
+    [deleteConfirmItem, requestDelete, setRowBusy],
+  );
+
+  const runMarkFailed = useCallback(
+    (queueItem: DownloadQueueItem, skipReacquire: boolean) => {
+      const rowId = downloadQueueItemIdentityKey(queueItem);
+      setActionLoadingId(rowId);
+      setRowBusy(rowId, true);
+      return requestMarkFailed(queueItem, skipReacquire).finally(() => {
+        setRowBusy(rowId, false);
+        setActionLoadingId((current) => (current === rowId ? null : current));
+      });
+    },
+    [requestMarkFailed, setRowBusy],
+  );
+
+  // Blocklisting removes the torrent at once, so one that still owes seeding
+  // asks first; every other row acts as soon as the action is chosen.
+  const requestMarkFailedWithSeedingCheck = useCallback(
+    (queueItem: DownloadQueueItem, skipReacquire: boolean) => {
+      if (seedingRemovalWarning(queueItem)) {
+        setMarkFailedConfirm({ item: queueItem, skipReacquire });
+        return;
+      }
+      void runMarkFailed(queueItem, skipReacquire);
+    },
+    [runMarkFailed],
+  );
+
+  const handleMarkFailedConfirm = useCallback(async () => {
+    if (!markFailedConfirm) return;
+    setMarkFailedInProgress(true);
     try {
-      await requestDelete(deleteConfirmItem);
+      await runMarkFailed(
+        markFailedConfirm.item,
+        markFailedConfirm.skipReacquire,
+      );
+    } catch {
+      // The container already reported the failure.
     } finally {
-      setDeleteInProgress(false);
-      setRowBusy(rowId, false);
-      setDeleteConfirmItem(null);
+      setMarkFailedInProgress(false);
+      setMarkFailedConfirm(null);
     }
-  }, [deleteConfirmItem, requestDelete, setRowBusy]);
+  }, [markFailedConfirm, runMarkFailed]);
 
   const handleCancelActiveImport = useCallback(async () => {
     if (!cancelImportConfirmStream) {
@@ -1143,26 +1201,10 @@ export function ActivityView({
           });
         },
         onReleaseHeldSources: () => requestReleaseHeldSources(queueItem),
-        onMarkFailedSearchAgain: () => {
-          setActionLoadingId(rowId);
-          setRowBusy(rowId, true);
-          void requestMarkFailed(queueItem, false).finally(() => {
-            setRowBusy(rowId, false);
-            setActionLoadingId((current) =>
-              current === rowId ? null : current,
-            );
-          });
-        },
-        onMarkFailedOnly: () => {
-          setActionLoadingId(rowId);
-          setRowBusy(rowId, true);
-          void requestMarkFailed(queueItem, true).finally(() => {
-            setRowBusy(rowId, false);
-            setActionLoadingId((current) =>
-              current === rowId ? null : current,
-            );
-          });
-        },
+        onMarkFailedSearchAgain: () =>
+          requestMarkFailedWithSeedingCheck(queueItem, false),
+        onMarkFailedOnly: () =>
+          requestMarkFailedWithSeedingCheck(queueItem, true),
         onRequestDelete: () => {
           setRowBusy(rowId, true);
           setDeleteConfirmItem(queueItem);
@@ -1178,7 +1220,7 @@ export function ActivityView({
       requestIgnore,
       requestSetImportDismissed,
       requestManualImport,
-      requestMarkFailed,
+      requestMarkFailedWithSeedingCheck,
       requestPause,
       requestReleaseHeldSources,
       requestResume,
@@ -1452,15 +1494,16 @@ export function ActivityView({
         onConfirm={handleCancelActiveImport}
         onCancel={() => setCancelImportConfirmStream(null)}
       />
-      <ConfirmDialog
-        open={deleteConfirmItem !== null}
+      <DownloadRemovalDialog
+        item={deleteConfirmItem}
+        itemKey={
+          deleteConfirmItem
+            ? downloadQueueItemIdentityKey(deleteConfirmItem)
+            : null
+        }
         contentId="activity-delete-dialog"
         confirmButtonId="activity-delete-confirm"
         cancelButtonId="activity-delete-cancel"
-        title={t("queue.deleteConfirmTitle")}
-        description={t("queue.deleteConfirmDescription")}
-        confirmLabel={t("queue.removeFromDownloader")}
-        cancelLabel={t("label.cancel")}
         isBusy={deleteInProgress}
         onConfirm={handleDelete}
         onCancel={() => {
@@ -1469,6 +1512,12 @@ export function ActivityView({
           }
           setDeleteConfirmItem(null);
         }}
+      />
+      <MarkFailedSeedingConfirmDialog
+        request={markFailedConfirm}
+        isBusy={markFailedInProgress}
+        onConfirm={handleMarkFailedConfirm}
+        onCancel={() => setMarkFailedConfirm(null)}
       />
       <ConfirmDialog
         open={bulkDeleteConfirmItems.length > 0}

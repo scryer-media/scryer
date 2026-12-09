@@ -176,3 +176,52 @@ export function isImportedSeedingRow(
 ): boolean {
   return queueItem.trackedState === "IMPORTED_SEEDING";
 }
+
+/** Why removing a torrent now would cut its seeding short. */
+export type SeedingRemovalWarning = "UNMET" | "UNKNOWN";
+
+const SEEDING_REMOVAL_WARNING_KEYS: Record<SeedingRemovalWarning, string> = {
+  UNMET: "queue.seedingWarning.unmet",
+  UNKNOWN: "queue.seedingWarning.unknown",
+};
+
+/** torrent-blackhole hands torrents to another client; Scryer never stops it seeding. */
+const BLACKHOLE_CLIENT_TYPE = "torrent-blackhole";
+
+/**
+ * Whether removing this download, or blocklisting it, stops a torrent that
+ * still owes seeding, read only from the queue row the page already holds.
+ *
+ * - `UNMET`: the torrent is seeding towards a goal it has not reached, is held
+ *   because its tracker is private, or its profile says never to remove it.
+ * - `UNKNOWN`: the payload is complete but nothing says whether a goal was
+ *   met.
+ * - `null`: usenet, a torrent still downloading, a met goal, or
+ *   torrent-blackhole, whose removal never touches the seeding client.
+ */
+export function seedingRemovalWarning(
+  queueItem: Pick<
+    DownloadQueueItem,
+    "seedingState" | "progressPercent" | "clientType"
+  >,
+): SeedingRemovalWarning | null {
+  if (queueItem.clientType.trim().toLowerCase() === BLACKHOLE_CLIENT_TYPE) {
+    return null;
+  }
+  switch (queueItem.seedingState) {
+    case "SEEDING":
+    case "HELD_PRIVATE":
+    case "NEVER_REMOVE":
+      return "UNMET";
+    case "NONE":
+      return queueItem.progressPercent >= 100 ? "UNKNOWN" : null;
+    default:
+      return null;
+  }
+}
+
+export function seedingRemovalWarningKey(
+  warning: SeedingRemovalWarning,
+): string {
+  return SEEDING_REMOVAL_WARNING_KEYS[warning];
+}

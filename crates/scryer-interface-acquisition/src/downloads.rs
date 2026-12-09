@@ -767,6 +767,7 @@ impl DownloadMutations {
                 &input.client_type,
                 &input.download_client_item_id,
                 input.is_history,
+                input.remove_data.unwrap_or(false),
             )
             .await
             .map_err(to_gql_error)?;
