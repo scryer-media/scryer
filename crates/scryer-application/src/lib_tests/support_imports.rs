@@ -41,9 +41,6 @@ pub(super) struct CopyingFileImporter;
 pub(super) fn test_import_source_snapshot(
     path: &Path,
 ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as _;
-
     let metadata = std::fs::metadata(path).map_err(|err| {
         AppError::Repository(format!(
             "failed to stat import source {}: {err}",
@@ -62,10 +59,11 @@ pub(super) fn test_import_source_snapshot(
             file: scryer_domain::ImportFileIdentity {
                 len: metadata.len(),
                 modified: metadata.modified().ok(),
+                // File numbers are never compared; the importer writes zero.
                 #[cfg(unix)]
-                dev: metadata.dev(),
+                dev: 0,
                 #[cfg(unix)]
-                ino: metadata.ino(),
+                ino: 0,
             },
             kind: scryer_domain::ImportSourceIdentityKind::Regular,
         },
@@ -95,7 +93,13 @@ impl FileImporter for CopyingFileImporter {
     ) -> AppResult<scryer_domain::ImportFileResult> {
         if let Some(expected_source) = expected_source {
             let actual = test_import_source_snapshot(source)?;
-            if &actual != expected_source {
+            // One version of the source, as the importer compares it: file
+            // numbers are not compared.
+            let same_version = actual.identity.file.len == expected_source.identity.file.len
+                && actual.identity.file.modified == expected_source.identity.file.modified
+                && actual.identity.kind == expected_source.identity.kind
+                && actual.proof == expected_source.proof;
+            if !same_version {
                 return Err(AppError::Repository(format!(
                     "import source changed after validation: {}",
                     source.display()
