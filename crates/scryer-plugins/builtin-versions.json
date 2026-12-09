@@ -1,12 +1,12 @@
 {
   "plugins": {
     "newznab": {
-      "version": "3.2.2",
-      "wasm_blake3": "496f66bd4860f62efd375a218f4f9e7983b2c2ba5d2b4f4567f5e422ddda534c"
+      "version": "3.2.3",
+      "wasm_blake3": "df39dc134ce05301e8d959d38a59860ff46eab4f2bf269a13ce90fb817871463"
     },
     "torznab": {
-      "version": "3.2.2",
-      "wasm_blake3": "6f65793724e02d8bc15638db0772cf74abf2ce798335c277ea833eb657265559"
+      "version": "3.2.3",
+      "wasm_blake3": "ee0ad6a8e6e8c65a07614af2d1d7489ef22e3977263142f631a7868ad8d94dbd"
     }
   },
   "schemaVersion": 2
