@@ -2645,6 +2645,7 @@ mod tests {
             forced_subtitle: None,
             stage: DiscStage::Remux,
             clips: Vec::new(),
+            appended: 0,
         };
         let profile = profile(
             intermediate_video(),

@@ -578,10 +578,12 @@ impl AppUseCase {
                     run,
                     pass,
                     mapped,
+                    source,
                 }) if next == job_id && !*cancelled.borrow_and_update() => {
                     start.run = run;
                     start.pass = pass;
                     start.mapped = mapped;
+                    start.source = source;
                 }
                 Ok(_) => break,
                 Err(error) => {
@@ -676,7 +678,7 @@ impl AppUseCase {
                 job_id: &start.job_id,
                 run: start.run,
                 spec: &spec,
-                source_path: &start.source_path,
+                source: &start.source,
                 scratch: &scratch,
                 ffmpeg_version: version.as_deref(),
                 capabilities: capabilities.as_deref(),

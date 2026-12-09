@@ -212,7 +212,10 @@ mod scripts {
                     job_id: JOB,
                     run: 1,
                     spec: &spec,
-                    source_path: &source,
+                    source: &crate::transcoding::jobs::TranscodeSource::File {
+                    path: source.to_path_buf(),
+                    size: 0,
+                },
                     scratch: &scratch,
                     ffmpeg_version: Some(VERSION),
                     capabilities: None,
@@ -482,7 +485,10 @@ mod scripts {
                 job_id: JOB,
                 run: 1,
                 spec: &spec,
-                source_path: &source,
+                source: &crate::transcoding::jobs::TranscodeSource::File {
+                    path: source.to_path_buf(),
+                    size: 0,
+                },
                 scratch: &scratch,
                 ffmpeg_version: Some(VERSION),
                 capabilities: None,
@@ -523,7 +529,10 @@ mod scripts {
                 job_id: "../escape",
                 run: 1,
                 spec: &spec,
-                source_path: &source,
+                source: &crate::transcoding::jobs::TranscodeSource::File {
+                    path: source.to_path_buf(),
+                    size: 0,
+                },
                 scratch: &scratch,
                 ffmpeg_version: Some(VERSION),
                 capabilities: None,
@@ -568,4 +577,67 @@ mod scripts {
         assert_eq!(probe.refused, Some(refusal::PROBE_FAILED));
         assert!(probe.capabilities.is_none());
     }
+}
+
+/// A source of extents reaches the local ffmpeg as a link to a server on
+/// the loopback address, which serves the extents as one source: a range
+/// across the first extent's end goes on at the second's start.
+#[tokio::test]
+async fn a_source_of_extents_is_served_on_the_loopback_address() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    use crate::transcoding::jobs::{SourceExtent, TranscodeSource};
+    use run::LocalInput;
+
+    let dir = tempfile::tempdir().expect("dir");
+    let first = dir.path().join("00001.m2ts");
+    let second = dir.path().join("00002.m2ts");
+    let one: Vec<u8> = (0..4096u32).map(|n| (n % 251) as u8).collect();
+    let two: Vec<u8> = (0..4096u32).map(|n| (n % 241) as u8 ^ 0x5a).collect();
+    std::fs::write(&first, &one).expect("first");
+    std::fs::write(&second, &two).expect("second");
+    let source = TranscodeSource::Extents(vec![
+        SourceExtent {
+            path: first,
+            offset: 1000,
+            length: 2000,
+        },
+        SourceExtent {
+            path: second,
+            offset: 100,
+            length: 1000,
+        },
+    ]);
+    let input = match LocalInput::open(&source).await {
+        Ok(input) => input,
+        Err(_) => panic!("the loopback server did not start"),
+    };
+    let LocalInput::Served { url, .. } = &input else {
+        panic!("a source of extents is served");
+    };
+    let address = url
+        .strip_prefix("http://")
+        .and_then(|rest| rest.split('/').next())
+        .expect("an address")
+        .to_string();
+    let mut stream = bounded(tokio::net::TcpStream::connect(&address))
+        .await
+        .expect("connect");
+    stream
+        .write_all(b"GET /source.mkv HTTP/1.1\r\nHost: x\r\nRange: bytes=1990-2019\r\n\r\n")
+        .await
+        .expect("request");
+    let mut answer = Vec::new();
+    bounded(stream.read_to_end(&mut answer))
+        .await
+        .expect("answer");
+    let split = answer
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("a head")
+        + 4;
+    assert!(answer.starts_with(b"HTTP/1.1 206"));
+    let mut expected = one[2990..3000].to_vec();
+    expected.extend_from_slice(&two[100..120]);
+    assert_eq!(&answer[split..], &expected[..]);
 }

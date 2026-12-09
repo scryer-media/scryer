@@ -1092,6 +1092,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
             name: "00010.m2ts".to_string(),
             size: 192 * 2000,
         }],
+        appended: 0,
     });
     disc
 }

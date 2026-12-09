@@ -77,7 +77,8 @@ use crate::RefusalFact;
 use crate::disk::{Disk, Open, Parents, Remove};
 use crate::transcoding::jobs::refusal as jobs_refusal;
 use crate::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSourceMode, TranscodeSourceUse,
+    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeSource, TranscodeSourceMode,
+    TranscodeSourceUse,
 };
 use crate::transcoding::storage_mappings::MappedSource;
 use crate::transcoding::workers::capabilities::{WorkerCapabilities, WorkerFfmpegListing};
@@ -101,9 +102,9 @@ pub struct SshPass<'a> {
     pub job_id: &'a str,
     pub run: u32,
     pub spec: &'a PassSpec,
-    /// The source as Scryer reads it, and its size when the job was queued.
-    pub source_path: &'a Path,
-    pub source_size: u64,
+    /// The source as Scryer reads it, with its size when the job was
+    /// queued.
+    pub source: &'a TranscodeSource,
     /// The source on the host's mount, with Scryer's proof of it, when the
     /// host's mappings hold it.
     pub mapped: Option<&'a MappedSource>,
@@ -411,6 +412,16 @@ pub async fn run_ssh_pass(
             "the job's id cannot name a run folder".to_string(),
         );
     };
+    let server = match SourceServer::for_source(pass.source) {
+        Ok(server) => server,
+        Err(error) => {
+            return simple_end(
+                TranscodePassOutcome::Failed,
+                jobs_refusal::SOURCE_UNREADABLE,
+                error.to_string(),
+            );
+        }
+    };
 
     // The pass is checked before anything runs on the host.
     let names = ListedNames::of(pass.capabilities);
@@ -483,7 +494,6 @@ pub async fn run_ssh_pass(
         },
         None => None,
     };
-    let server = SourceServer::new(pass.source_path.to_path_buf(), pass.source_size);
     let counters = server.counters();
     let (forward, url) = if mapped_path.is_some() {
         (None, None)

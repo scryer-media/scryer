@@ -145,10 +145,17 @@ impl Fixture {
     fn grant(&self) -> String {
         match self
             .jobs
-            .grant(WORKER, JOB, &self.source, self.data.len() as u64)
+            .grant(WORKER, JOB, &self.file_source())
         {
             Push::Job { handle, .. } => handle,
             other => panic!("not a job push: {other:?}"),
+        }
+    }
+
+    fn file_source(&self) -> TranscodeSource {
+        TranscodeSource::File {
+            path: self.source.clone(),
+            size: self.data.len() as u64,
         }
     }
 
@@ -399,6 +406,7 @@ async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
         recorded,
         vec![TranscodePiece {
             run: 1,
+            item: None,
             segment: Some(0),
             path: piece_path.to_string_lossy().into_owned(),
             size: output.len() as u64,
@@ -635,6 +643,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
         run: 2,
         pass: copy_pass(),
         mapped: None,
+        source: fixture.file_source(),
     });
     let pass = fixture.pass_lease(1);
     fixture
@@ -703,8 +712,7 @@ async fn starting_a_job_pushes_the_job_then_its_pass() {
     let start = TranscodeStart {
         job_id: JOB.to_string(),
         run: 1,
-        source_path: fixture.source.clone(),
-        source_size: 4096,
+        source: fixture.file_source(),
         pass: copy_pass(),
         mapped: None,
     };
@@ -733,13 +741,12 @@ async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
     let fixture = Fixture::new("opening", 4096);
     let stale = "job-stale";
     let kept = "job-kept";
-    fixture.jobs.grant(WORKER, stale, &fixture.source, 4096);
-    fixture.jobs.grant(WORKER, kept, &fixture.source, 4096);
+    fixture.jobs.grant(WORKER, stale, &fixture.file_source());
+    fixture.jobs.grant(WORKER, kept, &fixture.file_source());
     let start = TranscodeStart {
         job_id: JOB.to_string(),
         run: 1,
-        source_path: fixture.source.clone(),
-        source_size: 4096,
+        source: fixture.file_source(),
         pass: copy_pass(),
         mapped: None,
     };
@@ -852,8 +859,7 @@ async fn a_mapped_source_rides_on_the_pass() {
     let start = TranscodeStart {
         job_id: JOB.to_string(),
         run: 1,
-        source_path: fixture.source.clone(),
-        source_size: 4096,
+        source: fixture.file_source(),
         pass: copy_pass(),
         mapped: Some(MappedSource {
             host_path: "/mnt/synthetic/episode.mkv".to_string(),
@@ -890,6 +896,66 @@ fn source_handles_are_opaque_valid_ids_bound_to_the_source() {
     assert_eq!(handle, source_handle(JOB, path, 10));
     assert_ne!(handle, source_handle(JOB, path, 11));
     assert_ne!(handle, source_handle("job-b", path, 10));
+}
+
+/// A source of two extents of two files is read as their concatenation: a
+/// read across the first extent's end goes on at the second's start, and a
+/// file shorter than its extent ends the job as a changed source.
+#[tokio::test]
+async fn a_source_of_extents_reads_across_an_extent_boundary() {
+    let fixture = Fixture::new("extents", 4096);
+    let second = fixture.folder.0.join("Synthetic Clip 00002.m2ts");
+    let other: Vec<u8> = pattern(3000).iter().map(|byte| byte ^ 0x5a).collect();
+    std::fs::write(&second, &other).unwrap();
+    let source = TranscodeSource::Extents(vec![
+        SourceExtent {
+            path: fixture.source.clone(),
+            offset: 1000,
+            length: 2000,
+        },
+        SourceExtent {
+            path: second.clone(),
+            offset: 500,
+            length: 1500,
+        },
+    ]);
+    let handle = match fixture.jobs.grant(WORKER, JOB, &source) {
+        Push::Job { handle, size, .. } => {
+            assert_eq!(size, 3500);
+            handle
+        }
+        other => panic!("not a job push: {other:?}"),
+    };
+    assert_ne!(handle, source_handle(JOB, &fixture.source, 4096));
+    let lease = fixture.source_lease(&handle, 1900, 300);
+    let (data, crc) = fixture
+        .jobs
+        .read(&fixture.sink, WORKER, &lease, 1900, 300)
+        .await
+        .unwrap();
+    let mut expected = fixture.data[2900..3000].to_vec();
+    expected.extend_from_slice(&other[500..700]);
+    assert_eq!(&data[..], &expected[..]);
+    assert_eq!(crc, crc64(&expected));
+
+    // The second file shrinks below its extent's end: the job ends.
+    std::fs::write(&second, &other[..1000]).unwrap();
+    let fresh = Fixture::new("extents-short", 4096);
+    let short = TranscodeSource::Extents(vec![SourceExtent {
+        path: second.clone(),
+        offset: 500,
+        length: 1500,
+    }]);
+    let handle = match fresh.jobs.grant(WORKER, JOB, &short) {
+        Push::Job { handle, .. } => handle,
+        other => panic!("not a job push: {other:?}"),
+    };
+    let lease = fresh.source_lease(&handle, 0, 10);
+    assert!(fresh.jobs.read(&fresh.sink, WORKER, &lease, 0, 10).await.is_err());
+    assert_eq!(
+        *fresh.sink.changed.lock().unwrap(),
+        vec![(JOB.to_string(), Some(1000))]
+    );
 }
 
 #[test]
@@ -952,4 +1018,45 @@ fn what_a_worker_ran_is_carried_to_the_queue() {
         Some((9, 1))
     );
     assert_eq!(pass_end(report(PassEnd::PassRefused)).ran, None);
+}
+
+/// A next run that reads another source, as each play item of a disc job
+/// does, gives the worker that source before its pass; the same source
+/// again gives only the pass.
+#[test]
+fn a_run_of_another_source_is_given_the_source_before_its_pass() {
+    let mut fixture = Fixture::new("regrant", 10);
+    let first = fixture.grant();
+    let item = TranscodeSource::Extents(vec![SourceExtent {
+        path: fixture.source.clone(),
+        offset: 2,
+        length: 4,
+    }]);
+    let start = |source: TranscodeSource, run: u32| TranscodeRunAnswer::Start {
+        job_id: JOB.to_string(),
+        run,
+        pass: copy_pass(),
+        mapped: None,
+        source,
+    };
+
+    fixture.jobs.act(WORKER, start(item.clone(), 2));
+    let handle = match fixture.pushes.try_recv().unwrap() {
+        Push::Job { job, handle, size, .. } => {
+            assert_eq!((job.as_str(), size), (JOB, 4));
+            handle
+        }
+        other => panic!("not a job push: {other:?}"),
+    };
+    assert_ne!(handle, first);
+    assert!(matches!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Pass { run: 2, .. }
+    ));
+
+    fixture.jobs.act(WORKER, start(item, 3));
+    assert!(matches!(
+        fixture.pushes.try_recv().unwrap(),
+        Push::Pass { run: 3, .. }
+    ));
 }

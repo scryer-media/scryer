@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 
+use crate::transcoding::jobs::TranscodeSource;
 use crate::transcoding::jobs::read_progress::SourceReadProgress;
 
 /// The path ffmpeg asks for.
@@ -68,23 +69,10 @@ impl SourceCounters {
 /// The most extents one source may list.
 pub(crate) const MAX_EXTENTS: usize = 65_536;
 
-/// A byte range of one file, a piece of a source served as the
-/// concatenation of its extents.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SourceExtent {
-    pub(crate) path: PathBuf,
-    /// Where the extent starts in its file.
-    pub(crate) offset: u64,
-    /// How many bytes of the file, from `offset`, the extent serves.
-    pub(crate) length: u64,
-}
+pub(crate) use crate::transcoding::jobs::SourceExtent;
 
 /// Why a list of extents cannot be served as one source.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the disc title source is built in a later change")
-)]
 pub(crate) enum SourceExtentsError {
     /// More extents than [`MAX_EXTENTS`].
     #[error("a source lists {count} extents, more than {MAX_EXTENTS}")]
@@ -114,6 +102,14 @@ pub struct SourceServer {
 }
 
 impl SourceServer {
+    /// The server for a pass's source.
+    pub(crate) fn for_source(source: &TranscodeSource) -> Result<Self, SourceExtentsError> {
+        match source {
+            TranscodeSource::File { path, size } => Ok(Self::new(path.clone(), *size)),
+            TranscodeSource::Extents(extents) => Self::from_extents(extents.clone()),
+        }
+    }
+
     pub fn new(path: PathBuf, size: u64) -> Self {
         Self::from_layout(Layout {
             extents: vec![SourceExtent {
@@ -128,10 +124,6 @@ impl SourceServer {
     /// A source served as the concatenation of `extents`, in order. Each
     /// extent is taken as given: a file shorter than its extent ends the
     /// response that reaches past it, recorded as a read failure.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the disc title source is built in a later change")
-    )]
     pub(crate) fn from_extents(extents: Vec<SourceExtent>) -> Result<Self, SourceExtentsError> {
         if extents.len() > MAX_EXTENTS {
             return Err(SourceExtentsError::TooMany {

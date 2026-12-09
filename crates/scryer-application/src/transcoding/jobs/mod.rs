@@ -1056,6 +1056,51 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
 }
 
 /// The import a disc job is for; a job of any other subject is refused.
+/// A byte range of one file: a piece of a source read as the concatenation
+/// of its extents.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceExtent {
+    pub path: PathBuf,
+    /// Where the extent starts in its file.
+    pub offset: u64,
+    /// How many bytes of the file, from `offset`, the extent holds.
+    pub length: u64,
+}
+
+/// What a pass reads: a whole file, or extents of files read in order as
+/// one source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TranscodeSource {
+    File { path: PathBuf, size: u64 },
+    Extents(Vec<SourceExtent>),
+}
+
+impl TranscodeSource {
+    /// The source's length: the file's size, or the sum of the extents'
+    /// lengths (saturating; a list that overflows is refused where it is
+    /// served).
+    pub fn size(&self) -> u64 {
+        match self {
+            Self::File { size, .. } => *size,
+            Self::Extents(extents) => extents
+                .iter()
+                .fold(0u64, |sum, extent| sum.saturating_add(extent.length)),
+        }
+    }
+
+    /// The source as extents: a file is the one extent that covers it.
+    pub fn extents(&self) -> std::borrow::Cow<'_, [SourceExtent]> {
+        match self {
+            Self::File { path, size } => std::borrow::Cow::Owned(vec![SourceExtent {
+                path: path.clone(),
+                offset: 0,
+                length: *size,
+            }]),
+            Self::Extents(extents) => std::borrow::Cow::Borrowed(extents),
+        }
+    }
+}
+
 pub fn disc_subject(job: &TranscodeJob) -> AppResult<&str> {
     job.subject.import_id().ok_or_else(|| {
         AppError::Repository(format!("transcode job {} is not a disc import's job", job.id))

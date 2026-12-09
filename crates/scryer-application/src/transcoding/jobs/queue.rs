@@ -32,12 +32,13 @@ use tracing::{debug, info, warn};
 
 mod source_watch;
 
+use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
     AssemblyMetadata, AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING,
     PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
     TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
-    TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
+    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
 };
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
@@ -701,14 +702,27 @@ impl QueueState {
     }
 }
 
+/// What a job's current pass reads: its source file, or for a disc job
+/// in its copy stage, the byte range of the play item it copies next.
+pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
+    if let Some(disc) = job.disc.as_ref().filter(|disc| disc.stage == DiscStage::Remux)
+        && let Some(item) = disc.items.get(disc.next_item())
+    {
+        return TranscodeSource::Extents(vec![disc.extent(item)]);
+    }
+    TranscodeSource::File {
+        path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
+        size: job.source_size,
+    }
+}
+
 /// What a worker is given to start a job: the source and the job's first
 /// pass of this run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeStart {
     pub job_id: String,
     pub run: u32,
-    pub source_path: PathBuf,
-    pub source_size: u64,
+    pub source: TranscodeSource,
     pub pass: TranscodePass,
     /// The source as a file on the worker's host, when its mapping holds it.
     pub mapped: Option<MappedSource>,
@@ -719,8 +733,7 @@ pub struct TranscodeStart {
 pub struct TranscodeAssignment {
     pub job_id: String,
     pub run: u32,
-    pub source_path: PathBuf,
-    pub source_size: u64,
+    pub source: TranscodeSource,
 }
 
 /// What the link does next for a worker's job.
@@ -736,6 +749,9 @@ pub enum TranscodeRunAnswer {
         run: u32,
         pass: TranscodePass,
         mapped: Option<MappedSource>,
+        /// What the run reads: a disc job's runs each read their own play
+        /// item.
+        source: TranscodeSource,
     },
     /// The worker is done with the job: tell it to drop the job, and end
     /// its lease.
@@ -2986,8 +3002,7 @@ impl AppUseCase {
         let start = TranscodeStart {
             job_id: job.id.clone(),
             run: job.run,
-            source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
-            source_size: job.source_size,
+            source: transcode_source(&job),
             pass,
             mapped,
         };
@@ -3233,6 +3248,7 @@ impl AppUseCase {
         );
         give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
+        let source = transcode_source(&job);
         let record = transcode_run_record(&job, worker_id, &pass, Some(&check_in));
         self.store_transcode_job_with_record(state, job, Some(&record))
             .await?;
@@ -3242,6 +3258,7 @@ impl AppUseCase {
             run,
             pass,
             mapped,
+            source,
         })
     }
 
@@ -3257,8 +3274,9 @@ impl AppUseCase {
         job: &mut TranscodeJob,
         worker_id: &str,
     ) -> Option<MappedSource> {
-        // The local ffmpeg reads the source where Scryer stores it.
-        if local_ffmpeg::is_local(worker_id) {
+        // The local ffmpeg reads the source where Scryer stores it, and a
+        // disc's clips are read only through Scryer.
+        if local_ffmpeg::is_local(worker_id) || job.disc.is_some() {
             return None;
         }
         if let Some(choice) = job
@@ -3294,8 +3312,7 @@ impl AppUseCase {
             .map(|job| TranscodeAssignment {
                 job_id: job.id.clone(),
                 run: job.run,
-                source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
-                source_size: job.source_size,
+                source: transcode_source(job),
             });
         drop(state);
         queue.ring();

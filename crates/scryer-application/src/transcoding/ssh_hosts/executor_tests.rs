@@ -2043,8 +2043,10 @@ libx265 AVOptions:\n\
                         job_id: JOB,
                         run: 1,
                         spec: &spec,
-                        source_path: Path::new(&self.source),
-                        source_size: 300_000,
+                        source: &crate::transcoding::jobs::TranscodeSource::File {
+                            path: PathBuf::from(&self.source),
+                            size: 300_000,
+                        },
                         mapped,
                         pieces_dir: &pieces_dir,
                         ffmpeg_version: Some(VERSION),

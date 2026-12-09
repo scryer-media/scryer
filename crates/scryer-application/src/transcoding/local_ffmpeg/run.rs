@@ -47,7 +47,9 @@ use super::refusal;
 use crate::RefusalFact;
 use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents, Remove, reason};
 use crate::transcoding::jobs::refusal as jobs_refusal;
-use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
+use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome, TranscodeSource};
+use crate::transcoding::ssh_hosts::executor::AbortOnDrop;
+use crate::transcoding::ssh_hosts::source_server::SourceServer;
 use crate::transcoding::ssh_hosts::run::{
     HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
     simple_end, wait_for_room,
@@ -76,7 +78,7 @@ pub struct LocalPass<'a> {
     pub run: u32,
     pub spec: &'a PassSpec,
     /// The source, where Scryer stores it.
-    pub source_path: &'a Path,
+    pub source: &'a TranscodeSource,
     /// Scryer's transcode scratch folder.
     pub scratch: &'a Path,
     /// The first line the ffmpeg printed for `-version` at its last probe.
@@ -142,6 +144,72 @@ fn plain(end: TranscodePassEnd) -> LocalPassResult {
     LocalPassResult { end, hold: None }
 }
 
+/// Where the local ffmpeg reads a pass's source: the file where Scryer
+/// stores it, or, for a source of extents, a server on the loopback
+/// address that serves them as one source for as long as this is kept.
+pub(crate) enum LocalInput {
+    File(String),
+    Served {
+        url: String,
+        _server: AbortOnDrop<()>,
+    },
+}
+
+impl LocalInput {
+    pub(crate) async fn open(source: &TranscodeSource) -> Result<Self, LocalPassResult> {
+        if let TranscodeSource::File { path, .. } = source {
+            return match path.to_str() {
+                Some(path) => Ok(Self::File(path.to_string())),
+                None => Err(plain(
+                    simple_end(
+                        TranscodePassOutcome::Failed,
+                        refusal::SOURCE_PATH_UNUSABLE,
+                        "the source's path is not valid UTF-8".to_string(),
+                    )
+                    .end,
+                )),
+            };
+        }
+        let server = SourceServer::for_source(source).map_err(|error| {
+            plain(
+                simple_end(
+                    TranscodePassOutcome::Failed,
+                    jobs_refusal::SOURCE_UNREADABLE,
+                    error.to_string(),
+                )
+                .end,
+            )
+        })?;
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .and_then(|listener| Ok((listener.local_addr()?.port(), listener)));
+        let (port, listener) = listener.map_err(|error| {
+            not_held(
+                refusal::START_FAILED,
+                format!("could not serve the source on the loopback address: {:?}", error.kind()),
+                false,
+            )
+        })?;
+        let serving = AbortOnDrop::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let server = server.clone();
+                tokio::spawn(async move { server.serve(stream).await });
+            }
+        });
+        Ok(Self::Served {
+            url: SourceServer::url(port),
+            _server: serving,
+        })
+    }
+
+    fn input(&self) -> Input<'_> {
+        match self {
+            Self::File(path) => Input::File(path),
+            Self::Served { url, .. } => Input::Link(url),
+        }
+    }
+}
+
 /// The run's folder in the job's folder.
 pub fn run_dir(job_dir: &Path, run: u32) -> PathBuf {
     job_dir.join(format!("{RUN_DIR_PREFIX}{run}"))
@@ -165,15 +233,9 @@ pub async fn run_local_pass<S: ScratchSpace>(
             .end,
         );
     }
-    let Some(source) = pass.source_path.to_str() else {
-        return plain(
-            simple_end(
-                TranscodePassOutcome::Failed,
-                refusal::SOURCE_PATH_UNUSABLE,
-                "the source's path is not valid UTF-8".to_string(),
-            )
-            .end,
-        );
+    let input = match LocalInput::open(pass.source).await {
+        Ok(input) => input,
+        Err(result) => return result,
     };
 
     // The pass is checked before anything is written.
@@ -191,7 +253,7 @@ pub async fn run_local_pass<S: ScratchSpace>(
         pass.spec,
         &dialect,
         &pass_context(
-            Input::File(source),
+            input.input(),
             pass.capabilities,
             &devices,
             &names,

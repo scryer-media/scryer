@@ -33,9 +33,27 @@ pub struct DiscRemux {
     /// The clip files in `BDMV/STREAM` as the import listed them, by name
     /// and size. Each run lists the folder once and compares.
     pub clips: Vec<DiscClipFile>,
+    /// How many play items, from the first, the title's file holds.
+    #[serde(default)]
+    pub appended: u32,
 }
 
 impl DiscRemux {
+    /// The play item copied next: the first the title's file does not
+    /// hold; past the last when every one is appended.
+    pub fn next_item(&self) -> usize {
+        self.appended as usize
+    }
+
+    /// The byte range of the item's clip that its copy reads.
+    pub fn extent(&self, item: &DiscItem) -> super::SourceExtent {
+        super::SourceExtent {
+            path: crate::stored_paths::stored_path_to_path_buf(&self.root).join(&item.clip_path),
+            offset: item.offset,
+            length: item.length,
+        }
+    }
+
     /// The bytes every play item reads, summed.
     pub fn total_bytes(&self) -> u64 {
         self.items

@@ -34,7 +34,8 @@ use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
-    TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
+    SourceExtent, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
+    TranscodeWorkerRefusal,
     decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
@@ -166,8 +167,9 @@ struct Part {
 struct Served {
     worker: String,
     handle: String,
-    source: PathBuf,
-    file: Option<Arc<File>>,
+    source: TranscodeSource,
+    /// The source's files, each opened once and its length checked.
+    files: HashMap<PathBuf, Arc<File>>,
     units: ServedUnits,
     parts: HashMap<Target, Part>,
     /// Upload files this job created and has not yet renamed into a piece.
@@ -242,6 +244,72 @@ fn source_handle(job_id: &str, source: &Path, size: u64) -> String {
     hasher.update(&[0]);
     hasher.update(&size.to_le_bytes());
     hasher.finalize().to_hex()[..32].to_string()
+}
+
+/// The opaque name of a source of extents: the extents, in order, bound
+/// to the job. A single file keeps [`source_handle`].
+fn source_handle_of(job_id: &str, source: &TranscodeSource) -> String {
+    let extents = match source {
+        TranscodeSource::File { path, size } => return source_handle(job_id, path, *size),
+        TranscodeSource::Extents(extents) => extents,
+    };
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(job_id.as_bytes());
+    hasher.update(&[1]);
+    for extent in extents {
+        hasher.update(extent.path.as_os_str().as_encoded_bytes());
+        hasher.update(&[0]);
+        hasher.update(&extent.offset.to_le_bytes());
+        hasher.update(&extent.length.to_le_bytes());
+    }
+    hasher.finalize().to_hex()[..32].to_string()
+}
+
+/// One stretch of a read: `length` bytes of `path` from `offset`.
+struct Stretch {
+    path: PathBuf,
+    offset: u64,
+    length: u64,
+}
+
+/// The stretches of the source's files that bytes `offset..offset +
+/// length` of the source are; `None` when the range is not inside it.
+fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<Stretch>> {
+    let end = offset.checked_add(length)?;
+    if end > source.size() {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut start = 0u64;
+    for extent in source.extents().iter() {
+        let stop = start.checked_add(extent.length)?;
+        if stop > offset && start < end {
+            let from = offset.max(start);
+            let to = end.min(stop);
+            out.push(Stretch {
+                path: extent.path.clone(),
+                offset: extent.offset.checked_add(from - start)?,
+                length: to - from,
+            });
+        }
+        if stop >= end {
+            break;
+        }
+        start = stop;
+    }
+    Some(out)
+}
+
+/// The least length each file of the source must have: its own size for a
+/// single file, the end of its furthest extent for extents.
+fn file_needs(source: &TranscodeSource) -> HashMap<PathBuf, u64> {
+    let mut needs: HashMap<PathBuf, u64> = HashMap::new();
+    for extent in source.extents().iter() {
+        let end = extent.offset.saturating_add(extent.length);
+        let need = needs.entry(extent.path.clone()).or_default();
+        *need = (*need).max(end);
+    }
+    needs
 }
 
 fn output_budget(size: u64) -> u64 {
@@ -391,9 +459,10 @@ impl LinkJobs {
     }
 
     /// Lease the job to the worker and return the push that gives it. The
-    /// same job, source and size again keeps what the lease holds.
-    pub fn grant(&self, worker_id: &str, job_id: &str, source: &Path, size: u64) -> Push {
-        let handle = source_handle(job_id, source, size);
+    /// same job and source again keeps what the lease holds.
+    pub fn grant(&self, worker_id: &str, job_id: &str, source: &TranscodeSource) -> Push {
+        let handle = source_handle_of(job_id, source);
+        let size = source.size();
         self.leases.grant(
             worker_id,
             JobGrant {
@@ -420,8 +489,8 @@ impl LinkJobs {
                     Served {
                         worker: worker_id.to_string(),
                         handle: handle.clone(),
-                        source: source.to_path_buf(),
-                        file: None,
+                        source: source.clone(),
+                        files: HashMap::new(),
                         units: ServedUnits::default(),
                         parts: HashMap::new(),
                         created: HashSet::new(),
@@ -553,12 +622,7 @@ impl LinkJobs {
         if self.scratch.is_none() {
             return false;
         }
-        let job = self.grant(
-            worker_id,
-            &start.job_id,
-            &start.source_path,
-            start.source_size,
-        );
+        let job = self.grant(worker_id, &start.job_id, &start.source);
         self.leases.allow_run(worker_id, &start.job_id, start.run);
         let pass = Push::Pass {
             job: start.job_id.clone(),
@@ -593,7 +657,22 @@ impl LinkJobs {
                 run,
                 pass,
                 mapped,
+                source,
             } => {
+                // A run that reads another source than the lease names, as
+                // each play item of a disc job does, is given that source
+                // first.
+                let regrant = self.lock().jobs.get(&job_id).is_some_and(|served| {
+                    served.worker == worker_id && served.handle != source_handle_of(&job_id, &source)
+                });
+                if regrant {
+                    let job = self.grant(worker_id, &job_id, &source);
+                    if !self.registry.push(worker_id, &job) {
+                        debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's new source");
+                        self.settle_later(worker_id);
+                        return;
+                    }
+                }
                 if !self.leases.allow_run(worker_id, &job_id, run) {
                     debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given at the next connection");
                     return;
@@ -614,35 +693,42 @@ impl LinkJobs {
         }
     }
 
-    /// The served job a source lease names, held by this worker.
-    fn served_file(
+    /// The served job a source lease names, held by this worker: its source
+    /// and the files already open.
+    fn served_source(
         &self,
         worker_id: &str,
         source: &SourceLease,
-    ) -> Result<(Option<Arc<File>>, PathBuf), LinkError> {
+    ) -> Result<(TranscodeSource, HashMap<PathBuf, Arc<File>>), LinkError> {
         let inner = self.lock();
         let served = inner
             .jobs
             .get(source.job())
             .filter(|served| served.worker == worker_id && served.handle == source.handle())
             .ok_or_else(unknown)?;
-        Ok((served.file.clone(), served.source.clone()))
+        Ok((served.source.clone(), served.files.clone()))
     }
 
-    /// The job's source, opened once and its size checked against the job.
-    /// A source of another size ends the job.
+    /// The source's file at `path`, opened once and its length checked
+    /// against the job: a single file must be the size it was queued at,
+    /// and a file of extents must reach its furthest extent. A file that
+    /// does not ends the job.
     async fn source_file(
         &self,
         sink: &dyn JobSink,
         worker_id: &str,
         source: &SourceLease,
-    ) -> Result<(Arc<File>, PathBuf), LinkError> {
-        let (file, path) = self.served_file(worker_id, source)?;
-        if let Some(file) = file {
-            return Ok((file, path));
-        }
-        let size = source.size();
-        let open_path = path.clone();
+        served: &TranscodeSource,
+        path: &Path,
+    ) -> Result<Arc<File>, LinkError> {
+        let (exact, need) = match served {
+            TranscodeSource::File { size, .. } => (true, *size),
+            TranscodeSource::Extents(_) => (
+                false,
+                file_needs(served).get(path).copied().unwrap_or_default(),
+            ),
+        };
+        let open_path = path.to_path_buf();
         let opened = self
             .blocking(move || {
                 let file = Disk::process()
@@ -653,11 +739,8 @@ impl LinkJobs {
                     .metadata()
                     .map_err(|error| io_error("read the source's size", &error))?
                     .len();
-                Ok(if len == size {
-                    Ok(Arc::new(file))
-                } else {
-                    Err(len)
-                })
+                let holds = if exact { len == need } else { len >= need };
+                Ok(if holds { Ok(Arc::new(file)) } else { Err(len) })
             })
             .await?;
         let opened = match opened {
@@ -674,10 +757,16 @@ impl LinkJobs {
             .get_mut(source.job())
             .filter(|served| served.worker == worker_id && served.handle == source.handle())
             .ok_or_else(unknown)?;
-        Ok((served.file.get_or_insert(opened).clone(), path))
+        Ok(served
+            .files
+            .entry(path.to_path_buf())
+            .or_insert(opened)
+            .clone())
     }
 
-    /// `READ`: the bytes and their CRC64-NVMe.
+    /// `READ`: the bytes and their CRC64-NVMe. A source of extents is read
+    /// as their concatenation: a read across an extent's end goes on in the
+    /// next one.
     pub async fn read(
         &self,
         sink: &dyn JobSink,
@@ -686,18 +775,44 @@ impl LinkJobs {
         offset: u64,
         length: u64,
     ) -> Result<(Bytes, u64), LinkError> {
-        let (file, path) = self.source_file(sink, worker_id, source).await?;
+        let (served, mut files) = self.served_source(worker_id, source)?;
         let size = source.size();
         let len = usize::try_from(length)
             .map_err(|_| LinkError::new(ErrorKind::Protocol, "read too long"))?;
+        let parts = stretches(&served, offset, length)
+            .ok_or_else(|| LinkError::new(ErrorKind::Protocol, "a read outside the source"))?;
+        let mut reads = Vec::with_capacity(parts.len());
+        for part in parts {
+            let file = match files.get(&part.path) {
+                Some(file) => Arc::clone(file),
+                None => {
+                    let file = self
+                        .source_file(sink, worker_id, source, &served, &part.path)
+                        .await?;
+                    files.insert(part.path.clone(), Arc::clone(&file));
+                    file
+                }
+            };
+            reads.push((part, file));
+        }
         let read = self
             .blocking(move || {
                 let mut data = vec![0u8; len];
-                match Disk::process().read_exact_at_blocking(&path, &file, &mut data, offset) {
-                    Ok(ReadAt::Filled) => {}
-                    // Shorter than when it was opened: it changed since.
-                    Ok(ReadAt::Short) => return Ok(None),
-                    Err(error) => return Err(io_error("read the source", &error.into())),
+                let mut at = 0usize;
+                for (part, file) in &reads {
+                    let take = part.length as usize;
+                    match Disk::process().read_exact_at_blocking(
+                        &part.path,
+                        file,
+                        &mut data[at..at + take],
+                        part.offset,
+                    ) {
+                        Ok(ReadAt::Filled) => {}
+                        // Shorter than when it was opened: it changed since.
+                        Ok(ReadAt::Short) => return Ok(None),
+                        Err(error) => return Err(io_error("read the source", &error.into())),
+                    }
+                    at += take;
                 }
                 let mut whole = Crc64::default();
                 let mut units = Vec::new();
@@ -974,6 +1089,7 @@ impl LinkJobs {
         .await?;
         let piece = TranscodePiece {
             run: target.run(),
+            item: None,
             segment: match target {
                 Target::Video { index, .. } => Some(index),
                 Target::Side { .. } => None,
