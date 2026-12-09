@@ -110,16 +110,24 @@ pub fn verify_content_proofs(
     Ok(())
 }
 
-/// Verify that `dest` has the same sampled import content proof as `source`.
+/// Verify that `dest` holds `source`'s content by the disk service's quick
+/// check: the one sampler every quick proof uses, the length and both
+/// sampled windows, each side held to the file it began on. Probes:
+/// [`crate::disk::Disk::check_blocking`]'s at quick depth.
 pub fn verify_same_file(source: &Path, dest: &Path) -> AppResult<()> {
-    let source_proof = import_content_proof(source)?;
-    let dest_proof = import_content_proof(dest)?;
-    verify_content_proofs(
-        &source.display().to_string(),
-        &source_proof,
-        &dest.display().to_string(),
-        &dest_proof,
-    )
+    let (source_label, dest_label) = (source.display(), dest.display());
+    match crate::disk::Disk::process().check_blocking(source, dest, crate::disk::Depth::Quick) {
+        crate::disk::Check::Same => Ok(()),
+        crate::disk::Check::Differs => Err(AppError::Repository(format!(
+            "copy verification failed: {source_label} is not identical to {dest_label}"
+        ))),
+        crate::disk::Check::Changed => Err(AppError::Repository(format!(
+            "copy verification failed: {source_label} or {dest_label} changed while it was compared"
+        ))),
+        crate::disk::Check::Unread(said) => Err(AppError::Repository(format!(
+            "copy verification could not read: {said}"
+        ))),
+    }
 }
 
 #[cfg(test)]

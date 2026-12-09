@@ -120,14 +120,8 @@ fn available_disk_space(path: &Path) -> std::io::Result<u64> {
 /// same proof additional imports use. This check runs inline on the async
 /// runtime, so it must never read whole files.
 fn files_have_identical_contents(source_path: &Path, dest_path: &Path) -> bool {
-    let proof = |path: &Path| crate::fs_integrity::import_content_proof(path).ok();
-    match (proof(source_path), proof(dest_path)) {
-        (Some(source), Some(destination)) => {
-            source.size_bytes == destination.size_bytes
-                && source.sample_blake3 == destination.sample_blake3
-        }
-        _ => false,
-    }
+    Disk::process().check_blocking(source_path, dest_path, crate::disk::Depth::Quick)
+        == crate::disk::Check::Same
 }
 
 // ── Individual checks ────────────────────────────────────────────────────────
@@ -222,11 +216,11 @@ pub fn check_not_unpacking(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
 pub fn check_not_already_imported(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     // A run that failed after it placed its file, before the catalog
     // recorded it, leaves that file at the destination. Whatever the import
-    // mode, a destination the title's catalog does not hold goes to the
-    // importer, which adopts it as this import's result only when its content
-    // is the source's at the operator's verification depth, and refuses a
-    // different file with a reason of its own. Only a destination the catalog
-    // already holds is a duplicate here.
+    // mode, a destination no catalog row holds, of any title, slot or role,
+    // goes to the importer, which adopts it as this import's result only when
+    // its content is the source's at the operator's verification depth, and
+    // refuses a different file with a reason of its own. A destination a row
+    // already holds is a duplicate here; the runner adds that row.
     if !ctx
         .existing_files
         .iter()
@@ -442,6 +436,49 @@ pub(crate) async fn retire_space_blocks(
     }
 }
 
+/// The title's rows the checks see, with the catalog row that holds the
+/// destination added when it belongs elsewhere: another title, another slot,
+/// or a role the caller did not pass. A destination any row holds is never
+/// adopted as an earlier run's uncataloged copy. A lookup that fails counts
+/// as held. None when the caller's rows already hold the destination or no
+/// row does. One indexed lookup of the destination's path.
+async fn destination_rows(
+    app: &crate::AppUseCase,
+    ctx: &ImportCheckContext<'_>,
+) -> Option<Vec<TitleMediaFile>> {
+    if ctx
+        .existing_files
+        .iter()
+        .any(|file| Path::new(&file.file_path) == ctx.dest_path)
+    {
+        return None;
+    }
+    let stored = crate::stored_paths::path_to_stored_string(ctx.dest_path);
+    let row = match app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&stored)
+        .await
+    {
+        Ok(row) => row?,
+        Err(error) => {
+            tracing::warn!(
+                dest = %ctx.dest_path.display(),
+                %error,
+                "whether a catalog row holds the import destination could not be read; it counts as held"
+            );
+            TitleMediaFile {
+                file_path: stored,
+                ..Default::default()
+            }
+        }
+    };
+    let mut rows = ctx.existing_files.to_vec();
+    rows.push(row);
+    Some(rows)
+}
+
 /// Observability is best effort and never changes an admission decision.
 pub(crate) async fn run_import_checks_and_report(
     app: &crate::AppUseCase,
@@ -450,6 +487,11 @@ pub(crate) async fn run_import_checks_and_report(
     title: &scryer_domain::Title,
 ) -> ImportVerdict {
     use scryer_domain::import_space::{SpaceIncidentUpdate, SpaceMeasurement};
+    let held = destination_rows(app, ctx).await;
+    let ctx = &ImportCheckContext {
+        existing_files: held.as_deref().unwrap_or(ctx.existing_files),
+        ..*ctx
+    };
     let (verdict, measured) = run_observed_checks_off_runtime(ctx).await;
     if let Some((available_bytes, volume)) = measured {
         let destination = destination_directory(ctx.dest_path)

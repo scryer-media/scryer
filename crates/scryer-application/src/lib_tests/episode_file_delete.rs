@@ -1822,6 +1822,74 @@ async fn lifecycle_scope_failed_unmonitor_preserves_files_and_retry_rechecks_the
     assert_eq!(f.remaining_file_ids().await.len(), 5);
 }
 
+/// A deletion journal an earlier build wrote holds each file's whole-file
+/// hash, a proof this build does not read. A resumed run prepares the plan
+/// again for a file that still holds that hash, and deletes it; a file whose
+/// content was replaced keeps its plan, is refused, and it and every other
+/// file stay.
+#[tokio::test]
+async fn an_earlier_deletion_plan_converges_and_refuses_a_replaced_file() {
+    use crate::LifecycleActionRunRepository;
+    for replaced in [false, true] {
+        let setup = scoped_lifecycle_fixture().await;
+        let f = &setup.fixture;
+        setup
+            .rule(
+                scryer_domain::LifecycleRuleSubjectKind::Episode,
+                format!(
+                    "match if {{ input.subject.episode_id == {:?} }}",
+                    setup.episodes[3].id
+                ),
+                0,
+            )
+            .await;
+        *setup.shows.fail_monitoring.lock().await = true;
+        let first = f.app.run_every_rule_action_pass_for_tests().await.unwrap();
+        assert_eq!(first.executed, 0);
+        *setup.shows.fail_monitoring.lock().await = false;
+
+        let mut run = setup.evaluation.all_action_runs().await.remove(0);
+        let mut detail: serde_json::Value = serde_json::from_str(&run.detail).unwrap();
+        let mut planned = Vec::new();
+        for file in detail["files"].as_array_mut().unwrap() {
+            for path in file["plan"]["paths"].as_array_mut().unwrap() {
+                let target = std::path::PathBuf::from(path["path"].as_str().unwrap());
+                let bytes = std::fs::read(&target).unwrap();
+                path["proof"] =
+                    serde_json::json!(format!("content:{}", blake3::hash(&bytes).to_hex()));
+                planned.push(target);
+            }
+        }
+        assert!(!planned.is_empty());
+        run.detail = detail.to_string();
+        setup.evaluation.finish_action_run(&run).await.unwrap();
+        if replaced {
+            for target in &planned {
+                std::fs::write(target, b"replaced synthetic content of another length").unwrap();
+            }
+        }
+
+        setup.evaluation.begin_next_evaluation().await;
+        let report = f.app.run_every_rule_action_pass_for_tests().await.unwrap();
+        if replaced {
+            assert_eq!(report.executed, 0, "{report:?}");
+            assert_eq!(f.remaining_file_ids().await.len(), 6);
+            for target in &planned {
+                assert_eq!(
+                    std::fs::read(target).unwrap(),
+                    b"replaced synthetic content of another length"
+                );
+            }
+        } else {
+            assert_eq!(report.executed, 1, "{report:?}");
+            assert_eq!(f.remaining_file_ids().await.len(), 5);
+            for target in &planned {
+                assert!(!target.exists(), "{}", target.display());
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn lifecycle_season_failed_unmonitor_holds_when_its_subject_changed() {
     // The season unmonitor writes the season flag, then fails on its

@@ -6,12 +6,12 @@ use scryer_domain::User;
 #[derive(Clone, Debug)]
 pub(crate) struct MediaSourceVersion(crate::disk::Mark);
 
-/// Equal while the source's length and modification time held around the
-/// read. File numbers that moved between the two reads say nothing either
-/// way, so they never make the source another file.
+/// Equal while the disk service holds the source unchanged around the read.
+/// File numbers that moved between the two reads say nothing either way, so
+/// they never make the source another file. No probe.
 impl PartialEq for MediaSourceVersion {
     fn eq(&self, other: &Self) -> bool {
-        self.0.compare(&other.0).is_unwritten()
+        crate::disk::Disk::process().held_between_reads(&self.0, &other.0)
     }
 }
 

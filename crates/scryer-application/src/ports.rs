@@ -10996,10 +10996,11 @@ pub trait FileImporter: Send + Sync {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<bool> {
         let (source, library_path) = (source.to_path_buf(), library_path.to_path_buf());
         tokio::task::spawn_blocking(move || {
-            crate::library_file_is_import_source_blocking(&source, &library_path)
+            crate::library_file_is_import_source_blocking(&source, &library_path, depth)
         })
         .await
         .map_err(|error| AppError::Repository(format!("library file check failed: {error}")))?
@@ -11015,10 +11016,11 @@ pub trait FileImporter: Send + Sync {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<crate::LibraryFileSameness> {
         let (source, library_path) = (source.to_path_buf(), library_path.to_path_buf());
         tokio::task::spawn_blocking(move || {
-            crate::library_file_sameness_without_set_aside_blocking(&source, &library_path)
+            crate::library_file_sameness_without_set_aside_blocking(&source, &library_path, depth)
         })
         .await
         .map_err(|error| AppError::Repository(format!("library file check failed: {error}")))?

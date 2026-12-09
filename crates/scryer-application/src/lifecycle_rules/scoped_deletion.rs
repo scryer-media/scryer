@@ -845,6 +845,28 @@ impl AppUseCase {
                 "lifecycle file targets changed; another evaluation is required",
             ));
         }
+        // A plan an earlier build wrote holds proofs this build does not
+        // read. Each such file, still the catalog's (above) and still of the
+        // content any earlier hash recorded, has its plan prepared again;
+        // otherwise its run would be refused on every resume.
+        for file in checkpoint.files.iter_mut().filter(|file| !file.completed) {
+            let Some(plan) = file.plan.as_ref() else {
+                continue;
+            };
+            if !plan.needs_preparing_again() || !plan.earlier_hashes_still_hold().await {
+                continue;
+            }
+            match self.prepare_policy_media_file_delete(&file.file_id).await {
+                Ok(plan) => file.plan = Some(plan),
+                Err(error) => {
+                    tracing::warn!(
+                        file_id = %file.file_id,
+                        %error,
+                        "an earlier lifecycle deletion plan could not be prepared again"
+                    );
+                }
+            }
+        }
         let mut guards = Vec::new();
         if reads_storage {
             // Capacity can change after each unlink. Until configured roots

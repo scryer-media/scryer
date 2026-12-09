@@ -50,10 +50,28 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
             source.clone(),
             source_dir.path().to_path_buf(),
         );
-        let ctx = &ctx;
+        let (ctx, title) = (&ctx, &title);
         async move {
-            let import_id = queue_import_record(ctx, &completed).await;
-            scryer_application::execute_manual_import(
+            // A Scryer download carries its identity, under which a copy that
+            // leaves open whether the library file is the download's own entry
+            // keeps that question for the download's cleanup.
+            let download_id =
+                record_movie_grab_submission(ctx, &completed, title, &completed.name).await;
+            let import_id = ImportStore::new(ctx.db.datastore())
+                .queue_import_request_with_identity_for_download(
+                    ClientJobLocator::for_import_artifact(
+                        Some(&completed.client_id),
+                        &completed.client_type,
+                        &completed.download_client_item_id,
+                    ),
+                    "manual_import".to_string(),
+                    "{}".to_string(),
+                    None,
+                    Some(&download_id),
+                )
+                .await
+                .expect("queue manual import record");
+            let results = scryer_application::execute_manual_import(
                 app,
                 user,
                 &import_id,
@@ -62,11 +80,12 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
                 vec![movie_manual_mapping(&source)],
                 Some(source_dir),
             )
-            .await
+            .await;
+            (import_id, results)
         }
     };
 
-    let first = run("adopted-import-first").await.unwrap();
+    let first = run("adopted-import-first").await.1.unwrap();
     assert!(first[0].success, "{first:#?}");
     let dest = std::path::PathBuf::from(first[0].dest_path.clone().expect("placed"));
     let neighbour = dest.with_file_name("keep-me.nfo");
@@ -80,8 +99,21 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
         .await
         .unwrap();
 
-    let retried = run("adopted-import-retry").await.unwrap();
+    let (retry_id, retried) = run("adopted-import-retry").await;
+    let retried = retried.unwrap();
     assert!(retried[0].success, "{retried:#?}");
+    // A copy never sets its source aside, so whether the adopted file is the
+    // source's own entry stays open for the download's cleanup to settle.
+    let payload: String = sqlx::query_scalar("SELECT payload_json FROM imports WHERE id = ?")
+        .bind(&retry_id)
+        .fetch_one(ctx.db.pool())
+        .await
+        .unwrap();
+    let unsettled = scryer_application::UnsettledLibraryFile::from_payload(
+        &serde_json::from_str(&payload).unwrap(),
+    );
+    assert_eq!(unsettled.len(), 1, "{payload}");
+    assert_eq!(unsettled[0].library(), dest);
     let files = ctx
         .media_files
         .list_media_files_for_title(&title.id)
@@ -107,7 +139,7 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
     let last = other.len() - 1;
     other[last] ^= 1;
     put_separate_file(&dest, &other);
-    let refused = run("adopted-import-other").await;
+    let refused = run("adopted-import-other").await.1;
     let refused_reason = match &refused {
         Err(error) => error.reason().map(str::to_owned),
         Ok(results) => results[0].reason_code.clone(),
@@ -126,6 +158,97 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
             .unwrap()
             .is_empty()
     );
+}
+
+/// A destination a catalog row already holds is never adopted as an earlier
+/// run's uncataloged copy, whatever role the row has: an import that lands on
+/// a name the title holds as an additional file is refused as a duplicate,
+/// and the row keeps its role.
+#[tokio::test]
+async fn a_destination_held_by_an_additional_row_is_not_adopted() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let source_dir = tempfile::tempdir().unwrap();
+    let source = copy_fixture(
+        source_dir.path(),
+        "h264_aac.mkv",
+        "Additional.Movie.2024.1080p.WEB-DL.H264.mkv",
+    );
+    let bytes = std::fs::read(&source).unwrap();
+    let dest_root = tempfile::tempdir().unwrap();
+    let title = add_movie_title(
+        &ctx,
+        "additional-held-title",
+        "Additional Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let run = |name: &'static str| {
+        let completed = scryer_completed(
+            name,
+            source_dir.path().to_str().unwrap(),
+            &title.id,
+            "movie",
+        );
+        let (app, user, title_id, source, source_dir) = (
+            &app,
+            &user,
+            title.id.clone(),
+            source.clone(),
+            source_dir.path().to_path_buf(),
+        );
+        let ctx = &ctx;
+        async move {
+            let import_id = queue_import_record(ctx, &completed).await;
+            scryer_application::execute_manual_import(
+                app,
+                user,
+                &import_id,
+                &title_id,
+                Some(&completed),
+                vec![movie_manual_mapping(&source)],
+                Some(source_dir),
+            )
+            .await
+        }
+    };
+
+    let first = run("additional-held-first").await.unwrap();
+    assert!(first[0].success, "{first:#?}");
+    let dest = std::path::PathBuf::from(first[0].dest_path.clone().expect("placed"));
+    put_separate_file(&dest, &bytes);
+    sqlx::query("UPDATE media_files SET role = 'additional' WHERE title_id = ?")
+        .bind(&title.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    let before = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(before.len(), 1);
+
+    let retried = run("additional-held-retry").await;
+    let adopted = matches!(&retried, Ok(results) if results[0].success);
+    assert!(!adopted, "{retried:#?}");
+    let after = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(after.len(), 1, "{after:#?}");
+    assert_eq!(after[0].id, before[0].id);
+    assert_eq!(after[0].role, before[0].role);
+    let role: String = sqlx::query_scalar("SELECT role FROM media_files WHERE id = ?")
+        .bind(&after[0].id)
+        .fetch_one(ctx.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(role, "additional");
+    assert_eq!(std::fs::read(&dest).unwrap(), bytes);
+    assert_eq!(std::fs::read(&source).unwrap(), bytes);
 }
 
 /// Puts `bytes` at `path` as a file of its own, never through a link the

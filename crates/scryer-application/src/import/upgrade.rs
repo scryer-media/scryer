@@ -477,7 +477,8 @@ pub(crate) async fn replace_paired_film_file(
         std::sync::Arc::new(film_link::try_follow_destination(app, &dest_path).await?);
     // Placed and proven before anything is written or recycled: a link that
     // cannot be made leaves the paired title exactly as it was.
-    film_link::place_film_link(&new_source, &import_path).await?;
+    let depth = app.resolve_verification_depth().await;
+    film_link::place_film_link(&new_source, &import_path, depth).await?;
 
     let input = film_link::linked_row_input(new_file, &other.id, &import_path);
     let associations = crate::MediaFileAssociations {
