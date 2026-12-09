@@ -203,7 +203,7 @@ impl HashAsk {
 /// Whether a hash taken of the file `recorded` marks still describes the file
 /// `now` marks: both regular files of one length and one modification time.
 /// Nothing else decides it. No probe.
-fn still_fits(recorded: &Mark, now: &Mark) -> bool {
+pub(crate) fn still_fits(recorded: &Mark, now: &Mark) -> bool {
     recorded.kind() == Some(EntryKind::File)
         && now.kind() == Some(EntryKind::File)
         && recorded.len().is_some()

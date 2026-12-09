@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{DiskError, EntryKind, Mark, PathReading, Remove, Sameness, reason};
+use super::mark::{Holding, Numbers, Witness};
+use super::{Depth, DiskError, EntryKind, Mark, PathReading, Remove, reason};
 
 /// The pauses between attempts to put a set-aside source back once the first
 /// attempt failed: doubling from a tenth of a second to five seconds, then
@@ -48,10 +49,12 @@ pub enum AsideRemoval {
     /// source was put back and nothing was removed.
     DestinationUnread(PathReading),
     /// The destination read once the source was aside, but what it showed
-    /// does not tell whether the two are one entry: its folder's listing
-    /// lacks its name as spelled, or it shows the source's file number off
-    /// the source's own named volume. The source was put back and nothing
-    /// was removed.
+    /// does not tell whether the two are one entry, or whether it still
+    /// holds the file it was adopted as: its folder's listing lacks its name
+    /// as spelled, it shows the source's file number off the source's own
+    /// named volume, or its numbers do not say it is the adopted file and
+    /// its content could not be held to the source's. The source was put
+    /// back and nothing was removed.
     CannotTell,
     /// The destination checked out, but removing the set-aside name failed.
     /// The source was put back.
@@ -201,82 +204,75 @@ pub fn aside_path_for(source: &Path) -> PathBuf {
     folder.join(format!(".scry-ia-{}", &digest[..9]))
 }
 
-/// Whether `path`, as spelled, names a network share (`\\server\share`, or
-/// its `\\?\UNC\` or `\\.\UNC\` form). Read from the text alone, no probe: a
-/// drive letter mapped to a share is not told apart here. Never on other
-/// platforms.
-fn on_a_share(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        use std::path::{Component, Prefix};
-        matches!(
-            path.components().next(),
-            Some(Component::Prefix(prefix))
-                if match prefix.kind() {
-                    Prefix::UNC(..) | Prefix::VerbatimUNC(..) => true,
-                    Prefix::DeviceNS(name) => name.eq_ignore_ascii_case("UNC"),
-                    _ => false,
-                }
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        false
-    }
-}
-
 impl super::Disk {
     /// Removes `source` once the filesystem shows that `kept`, a destination
     /// that already held the file and was adopted, is a separate entry.
     /// `source_mark` is the caller's read of `source` that it has just
     /// proved is still the file it imported; nothing reads it again.
     /// `kept_mark` is the read of `kept`, links not followed, taken when it
-    /// was adopted.
+    /// was adopted. `depth` is the operator's verification setting.
     ///
     /// 1. The source is renamed, never replacing anything, to
     ///    [`aside_path_for`]. A refused rename leaves it where it was.
     /// 2. `kept` is read, links not followed. A link is also read followed,
     ///    so a link that reached the source shows it no longer does.
-    /// 3. Where `kept` now shows the source's own nonzero file number and
-    ///    length and no other name, on the source's own named volume, it is
-    ///    the set-aside file: the source goes back. The same number and
-    ///    length on another volume, or one not named, cannot tell: a second
-    ///    view of one folder can name another volume, and two volumes can
-    ///    number a file alike. The source goes back either way.
-    /// 4. Unless `kept` and the source both carry nonzero file numbers on
-    ///    one known volume, and on Windows neither `kept`'s path nor the
-    ///    source's names a network share, `kept`'s folder is listed once and
-    ///    must hold `kept`'s name, byte for byte.
-    ///    A second view of a folder can keep answering a renamed name from
-    ///    its cache; the listing is the folder's own word. A name the listing
-    ///    lacks as spelled cannot tell, since the folder may hold it in
-    ///    another case or normalization; a listing that fails is unread. The
-    ///    source goes back either way.
-    /// 5. While `kept` still holds the file `kept_mark` marks, the set-aside
-    ///    name is removed. Otherwise the source is renamed back, never
-    ///    replacing anything.
+    /// 3. Where `kept` now shows the source's own nonzero file number and no
+    ///    other name, on the source's own named volume, it is the set-aside
+    ///    file: the source goes back. The same number on another volume, or
+    ///    one not named, cannot tell: a second view of one folder can name
+    ///    another volume, and two volumes can number a file alike. The source
+    ///    goes back either way. Numbers that differ say nothing here.
+    /// 4. `kept` must still hold the file `kept_mark` marks: its numbers say
+    ///    so and its length and modification time have not moved, or else its
+    ///    content matches the set-aside source's at `depth`.
+    ///    Content that differs is [`AsideRemoval::DestinationChanged`]; a
+    ///    check that cannot run is [`AsideRemoval::CannotTell`]. The source
+    ///    goes back either way.
+    /// 5. `kept`'s folder is listed once and must hold `kept`'s name, byte
+    ///    for byte. A second view of a folder can keep answering a renamed
+    ///    name from its cache, and a mount can number one entry apart under
+    ///    two spellings, so file numbers never stand in for the listing,
+    ///    which is the folder's own word. A name the listing lacks as spelled
+    ///    cannot tell, since the folder may hold it in another case or
+    ///    normalization; a listing that fails is unread. The source goes back
+    ///    either way.
+    /// 6. The set-aside name is removed.
     ///
-    /// What stays unproven: on a second cached view of one folder, a name
-    /// whose file number that view makes up per name reads as another file
-    /// for as long as the view's cache holds it, and where both carry
-    /// numbers on one known volume reached by a drive letter, no listing is
-    /// taken: a drive letter mapped to a share is not told from a local one
-    /// without another probe. A destination that is a second hard link of the
-    /// source's file elsewhere is kept and the source goes: the library
-    /// entry for the source's name is gone, the data is not.
+    /// What stays unproven: on a second cached view of one folder that also
+    /// lists the renamed name from its cache, the two read as separate. A
+    /// destination that is a second hard link of the source's file elsewhere
+    /// is kept and the source goes: the library entry for the source's name
+    /// is gone, the data is not.
     ///
-    /// Probes, for one adopted destination: one rename and one read of
-    /// `kept`, a second read when `kept` is a link, then one removal. Unless
-    /// both carry numbers on one known volume and neither path names a share,
-    /// one listing of `kept`'s folder besides. A put-back adds one rename. A put-back that
-    /// fails is retried, each retry one read of the set-aside name and one
-    /// rename, plus one read of the source's name when the set-aside name no
-    /// longer marks the file; see [`PUT_BACK_RETRY_PAUSES`].
+    /// Probes, for one adopted destination: one rename, one read of `kept`,
+    /// a second read when `kept` is a link, one listing of `kept`'s folder,
+    /// then one removal. Where `kept`'s numbers do not say it is the adopted
+    /// file, one open of `kept` and of the set-aside name and two stats of
+    /// each handle, each read whole at [`Depth::Full`] and sampled otherwise.
+    /// A put-back adds one rename. A put-back that fails is retried, each
+    /// retry one read of the set-aside name and one rename, plus one read of
+    /// the source's name when the set-aside name's numbers do not say it
+    /// holds the file; see [`PUT_BACK_RETRY_PAUSES`].
     ///
     /// This twin pauses between retries on the calling thread, for up to
     /// thirty seconds: for a thread of its own, such as a worker process.
-    /// Everywhere else use [`Self::remove_source_beside`].
+    /// Everywhere else use [`Self::remove_source_beside_checked`].
+    pub fn remove_source_beside_checked_blocking(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        depth: Depth,
+    ) -> AsideRemoval {
+        let held = Some(depth);
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove, held)
+    }
+
+    /// [`Self::remove_source_beside_checked_blocking`] for a caller that holds
+    /// no verification depth. Where `kept`'s numbers do not say it is the
+    /// adopted file, nothing can settle step 4, so the source goes back as
+    /// [`AsideRemoval::CannotTell`].
     pub fn remove_source_beside_blocking(
         &self,
         source: &Path,
@@ -284,21 +280,36 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
     ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove)
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove, None)
     }
 
     /// Whether `kept`, a destination that already holds the source's content
     /// and is about to be adopted, is a separate entry from `source`, told by
-    /// steps 1 to 4 of [`Self::remove_source_beside_blocking`], after which
-    /// the source is always put back instead of removed: [`AsideRemoval::Apart`]
-    /// when it is separate, [`AsideRemoval::SameEntry`] when setting the
-    /// source aside took the destination with it, and the same answers as a
-    /// removal for everything else. Nothing is removed.
+    /// steps 1 to 5 of [`Self::remove_source_beside_checked_blocking`], after
+    /// which the source is always put back instead of removed:
+    /// [`AsideRemoval::Apart`] when it is separate, [`AsideRemoval::SameEntry`]
+    /// when setting the source aside took the destination with it, and the
+    /// same answers as a removal for everything else. Nothing is removed.
     ///
-    /// Probes: two renames and one read of `kept`, a second read when `kept`
-    /// is a link, and one listing of `kept`'s folder unless both carry
-    /// numbers on one known volume and neither path names a share. A put-back that fails
-    /// is retried as a removal's is, pausing on the calling thread.
+    /// Probes: two renames, one read of `kept`, a second read when `kept` is
+    /// a link, one listing of `kept`'s folder, and the content check of step
+    /// 4 where `kept`'s numbers do not say. A put-back that fails is retried
+    /// as a removal's is, pausing on the calling thread.
+    pub fn tell_apart_by_set_aside_checked_blocking(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        depth: Depth,
+    ) -> AsideRemoval {
+        let held = Some(depth);
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, held)
+    }
+
+    /// [`Self::tell_apart_by_set_aside_checked_blocking`] for a caller that
+    /// holds no verification depth; see
+    /// [`Self::remove_source_beside_blocking`] for what that leaves unsettled.
     pub fn tell_apart_by_set_aside_blocking(
         &self,
         source: &Path,
@@ -306,14 +317,15 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
     ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack)
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, None)
     }
 
-    /// Whether the read of `kept` and of `source` leave it open that the two
-    /// are one entry, so that [`Self::tell_apart_by_set_aside_blocking`] is
-    /// needed before `kept` is adopted as a separate file: `kept` is a link,
-    /// the two do not both carry nonzero file numbers on one known volume,
-    /// or either path names a network share. Reads nothing.
+    /// Whether [`Self::tell_apart_by_set_aside_checked_blocking`] is needed
+    /// before `kept` is adopted as a separate file from `source`. Always: file
+    /// numbers that differ never show two entries apart, on one volume or on
+    /// two, since a mount can number one entry apart under two spellings or
+    /// show one file on two volumes. Only the set-aside test tells. Reads
+    /// nothing.
     pub fn adoption_needs_set_aside(
         &self,
         source: &Path,
@@ -321,10 +333,8 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
     ) -> bool {
-        kept_mark.kind() == Some(EntryKind::Symlink)
-            || !kept_mark.numbered_on_one_volume(source_mark)
-            || on_a_share(kept)
-            || on_a_share(source)
+        let _ = (source, source_mark, kept, kept_mark);
+        true
     }
 
     fn beside_blocking(
@@ -334,12 +344,14 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
         settle: Settle,
+        depth: Option<Depth>,
     ) -> AsideRemoval {
-        let mut stuck =
-            match self.remove_source_beside_once(source, source_mark, kept, kept_mark, settle) {
-                Ok(answer) => return answer,
-                Err(stuck) => stuck,
-            };
+        let once =
+            self.remove_source_beside_once(source, source_mark, kept, kept_mark, settle, depth);
+        let mut stuck = match once {
+            Ok(answer) => return answer,
+            Err(stuck) => stuck,
+        };
         for pause in PUT_BACK_RETRY_PAUSES {
             self.inner.clock.pause(pause);
             let attempt = self.put_back_attempt(source, source_mark, &stuck.at);
@@ -351,15 +363,41 @@ impl super::Disk {
         stuck.left_aside(source)
     }
 
-    /// [`Self::remove_source_beside_blocking`] from the async runtime: each
-    /// filesystem step runs on a blocking thread, and the pauses between
-    /// put-back retries hold no thread.
+    /// [`Self::remove_source_beside_blocking`] from the async runtime, for a
+    /// caller that holds no verification depth.
     pub async fn remove_source_beside(
         &self,
         source: &Path,
         source_mark: &Mark,
         kept: &Path,
         kept_mark: &Mark,
+    ) -> AsideRemoval {
+        self.beside(source, source_mark, kept, kept_mark, None)
+            .await
+    }
+
+    /// [`Self::remove_source_beside_checked_blocking`] from the async runtime:
+    /// each filesystem step runs on a blocking thread, and the pauses between
+    /// put-back retries hold no thread.
+    pub async fn remove_source_beside_checked(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        depth: Depth,
+    ) -> AsideRemoval {
+        self.beside(source, source_mark, kept, kept_mark, Some(depth))
+            .await
+    }
+
+    async fn beside(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        depth: Option<Depth>,
     ) -> AsideRemoval {
         let once = {
             let (disk, source, source_mark, kept, kept_mark) = (
@@ -376,6 +414,7 @@ impl super::Disk {
                     &kept,
                     &kept_mark,
                     Settle::Remove,
+                    depth,
                 )
             })
             .await
@@ -402,24 +441,20 @@ impl super::Disk {
         stuck.left_aside(source)
     }
 
-    /// Renames the set-aside file back while the set-aside name still holds
-    /// what `source_mark` marks. Where it does not, the source's name is read:
-    /// a rename that took effect though it answered a failure left the file
-    /// there. A regular file of the source's length at the set-aside name,
-    /// with the source's name missing, is renamed back too: a volume that
-    /// makes up a file number per name reads the set-aside file as another,
-    /// and the rename never replaces anything. The file has moved only when
-    /// the set-aside name is missing or holds something of another kind or
-    /// length, and the source's name does not hold it. One read of the
-    /// set-aside name and one rename, or two reads, or two reads and one
-    /// rename.
+    /// One more try at putting the set-aside file back. The set-aside name is
+    /// this service's own hidden name, so where the file is comes from which
+    /// of the two names holds a file, never from which file each holds: file
+    /// numbers can only confirm. A nonempty regular file at the set-aside name
+    /// is renamed back when its numbers say it is the source's file, or when
+    /// the source's name is missing; the rename never replaces anything. The
+    /// source's name holding the source's numbers, or holding anything while
+    /// the set-aside name holds no file, is the file put back. The file has
+    /// moved only when neither name holds one. One read of the set-aside name
+    /// and one rename, or two reads, or two reads and one rename.
     fn put_back_attempt(&self, source: &Path, source_mark: &Mark, aside: &Path) -> Attempt {
         let still_aside = match self.fingerprint_blocking(aside) {
             Ok(read) if source_mark.still_marks(&read) => return self.rename_back(aside, source),
-            Ok(read) => {
-                read.kind() == Some(EntryKind::File)
-                    && source_mark.len().is_some_and(|len| read.is_len(len))
-            }
+            Ok(read) => read.kind() == Some(EntryKind::File) && !read.is_len(0),
             Err(PathReading::Missing { .. }) => false,
             Err(_) => return Attempt::Failed(None),
         };
@@ -427,7 +462,8 @@ impl super::Disk {
             Ok(read) if source_mark.still_marks(&read) => Attempt::PutBack,
             Err(PathReading::Missing { .. }) if still_aside => self.rename_back(aside, source),
             _ if still_aside => Attempt::Failed(None),
-            _ => Attempt::Moved,
+            Ok(_) => Attempt::PutBack,
+            Err(_) => Attempt::Moved,
         }
     }
 
@@ -447,6 +483,7 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
         settle: Settle,
+        depth: Option<Depth>,
     ) -> Result<AsideRemoval, Box<Stuck>> {
         let aside = aside_path_for(source);
         if let Err(error) = self.move_exclusive_blocking(source, &aside) {
@@ -469,16 +506,36 @@ impl super::Disk {
             }
         };
         if !kept_now.has_other_names() {
-            match kept_now.numbered_as(source_mark) {
-                Sameness::Same => return self.put_back(source, aside, AsideRemoval::SameEntry),
-                Sameness::CannotTell => {
+            match kept_now.numbers(source_mark) {
+                Numbers::OneFile => return self.put_back(source, aside, AsideRemoval::SameEntry),
+                Numbers::OffVolume => {
                     return self.put_back(source, aside, AsideRemoval::CannotTell);
                 }
-                Sameness::Different => {}
+                Numbers::Unsaid => {}
             }
         }
-        if !kept_mark.still_marks(&kept_now) {
-            return self.put_back(source, aside, AsideRemoval::DestinationChanged);
+        let held = match depth {
+            _ if kept_mark.numbered_unwritten(&kept_now) => Holding::Numbered,
+            Some(depth) => {
+                let witness = Witness::File(aside.clone());
+                self.still_holds_read_blocking(kept, kept_mark, &kept_now, &witness, depth)
+            }
+            None => Holding::Unsettled("no verification depth to hold it to".to_owned()),
+        };
+        match held {
+            Holding::Numbered | Holding::Verified => {}
+            Holding::Differs => {
+                return self.put_back(source, aside, AsideRemoval::DestinationChanged);
+            }
+            Holding::Unsettled(said) => {
+                tracing::debug!(
+                    source = %source.display(),
+                    kept = %kept.display(),
+                    reason = %said,
+                    "an adopted destination's numbers moved and its content could not be held to the source's"
+                );
+                return self.put_back(source, aside, AsideRemoval::CannotTell);
+            }
         }
         if kept_mark.kind() == Some(EntryKind::Symlink) {
             match self.fingerprint_followed_blocking(kept) {
@@ -491,9 +548,7 @@ impl super::Disk {
                 }
             }
         }
-        if (!kept_now.numbered_on_one_volume(source_mark) || on_a_share(kept) || on_a_share(source))
-            && let Some(answer) = self.unlisted(kept)
-        {
+        if let Some(answer) = self.unlisted(kept) {
             return self.put_back(source, aside, answer);
         }
         if settle == Settle::PutBack {
@@ -709,33 +764,6 @@ impl super::Disk {
                     then,
                 }))
             }
-        }
-    }
-}
-
-#[cfg(all(test, windows))]
-mod share_spellings {
-    use super::on_a_share;
-    use std::path::Path;
-
-    #[test]
-    fn every_unc_spelling_is_a_share_and_a_drive_is_not() {
-        for share in [
-            r"\\server\share\Show\episode.mkv",
-            r"\\?\UNC\server\share\Show\episode.mkv",
-            r"\\.\UNC\server\share\Show\episode.mkv",
-            r"\\.\unc\server\share\Show\episode.mkv",
-        ] {
-            assert!(on_a_share(Path::new(share)), "{share}");
-        }
-        for local in [
-            r"C:\Library\Show\episode.mkv",
-            r"\\?\C:\Library\Show\episode.mkv",
-            r"\\.\C:\Library\Show\episode.mkv",
-            r"\\.\PhysicalDrive0",
-            r"Library\Show\episode.mkv",
-        ] {
-            assert!(!on_a_share(Path::new(local)), "{local}");
         }
     }
 }

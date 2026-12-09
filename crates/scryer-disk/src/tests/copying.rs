@@ -482,6 +482,7 @@ fn staged_copy<'a>(staged: &'a Path, seen: &'a Mark) -> StagedCopy<'a> {
         carry_permissions: false,
         bad_handle_pauses: &PAUSES,
         chunk_bytes: 1024 * 1024,
+        depth: Depth::Quick,
     }
 }
 
@@ -627,7 +628,8 @@ fn a_staged_copy_names_the_file_it_promoted() {
     std::fs::write(&other, payload()).unwrap();
     std::fs::rename(&other, &fixture.dest).unwrap();
     let replaced = Mark::of(&std::fs::symlink_metadata(&fixture.dest).unwrap());
-    assert_eq!(promoted.same_file(&replaced), Sameness::Different);
+    assert_eq!(promoted.same_file(&replaced), Sameness::CannotTell);
+    assert!(!promoted.still_marks(&replaced));
 }
 
 /// Nothing is said to have started until the staged file is open.
@@ -738,13 +740,14 @@ fn a_staged_copy_stops_when_its_source_is_not_the_file_read() {
     assert!(fixture.left_nothing());
 }
 
-/// A new owner alone makes the source another file to this copy: nothing is
-/// opened.
+/// A new owner alone says nothing about the source's content: the copy goes
+/// on to open it.
 #[test]
-fn a_staged_copy_stops_when_only_the_owner_of_its_source_changed() {
+fn a_staged_copy_goes_on_when_only_the_owner_of_its_source_changed() {
     const SOURCE: &str = "/srv/fixture-media/incoming/sample.mkv";
     let owned_by = |owner| {
         let mut stat = file(17);
+        stat.modified = Some(std::time::UNIX_EPOCH + Duration::from_secs(40));
         stat.extra.owner = Some(owner);
         stat
     };
@@ -761,14 +764,11 @@ fn a_staged_copy_stops_when_only_the_owner_of_its_source_changed() {
             &staged_copy(&staged, &seen),
             &Watch::nobody(),
         )
-        .expect_err("the owner changed");
+        .expect_err("the scripted source holds no bytes");
 
-    assert_eq!(
-        (refusal.step, refusal.attempts),
-        (StagedStep::SourceBefore, 1)
-    );
-    assert_matches!(refusal.cause, StagedCause::SourceChanged);
-    assert_eq!(backend.calls_of("open"), 0);
+    assert_ne!(refusal.step, StagedStep::SourceBefore);
+    assert!(!matches!(refusal.cause, StagedCause::SourceChanged));
+    assert_eq!(backend.paths_of("open").first(), Some(&p(SOURCE)));
     assert_eq!(backend.calls_of("stat"), 0, "a file is not followed");
 }
 
@@ -780,9 +780,13 @@ fn a_staged_copy_stops_when_only_the_owner_of_its_source_changed() {
 fn a_staged_copy_stops_when_its_opened_source_is_no_regular_file() {
     const SOURCE: &str = "/srv/fixture-media/incoming/sample.mkv";
     let (disk, backend) = owner(&ManualClock::at(at(0)));
-    backend.stat_is(SOURCE, Ok(file(17)));
+    let read = RawStat {
+        modified: Some(std::time::UNIX_EPOCH + Duration::from_secs(40)),
+        ..file(17)
+    };
+    backend.stat_is(SOURCE, Ok(read));
     *backend.opens_as_folder.lock().unwrap() = Some(p(SOURCE));
-    let seen = Mark::of_stat(&file(17));
+    let seen = Mark::of_stat(&read);
     let staged = p("/srv/fixture-media/Fixture Show/sample.staged");
     let dest = p("/srv/fixture-media/Fixture Show/sample.mkv");
 
@@ -808,10 +812,10 @@ fn a_staged_copy_stops_when_its_opened_source_is_no_regular_file() {
     assert_eq!(backend.calls_of("hard_link"), 0);
 }
 
-/// A source handed to another owner while it is copied is not given the
-/// destination name: the staged file is removed and nothing lands.
+/// A source handed to another owner while it is copied still holds what was
+/// streamed, and its file numbers say it is the file read: the copy lands.
 #[test]
-fn a_staged_copy_stops_when_its_source_is_reowned_under_it() {
+fn a_staged_copy_lands_when_its_source_is_reowned_under_it() {
     let fixture = StagedFixture::new();
     let (disk, whole) = (fixture.disk.clone(), payload().len() as u64);
     let watch = Watch {
@@ -824,7 +828,68 @@ fn a_staged_copy_stops_when_its_source_is_reowned_under_it() {
         cancel: Cancel::never(),
     };
 
-    let refusal = fixture.copy(&watch).expect_err("the owner changed");
+    fixture.copy(&watch).expect("the owner says nothing");
+
+    assert_eq!(std::fs::read(&fixture.dest).unwrap(), payload());
+    assert!(!fixture.staged.exists());
+}
+
+/// A copy whose source reads under another file number once it is whole,
+/// as a mount that renumbers files shows it, is not thrown away for that:
+/// the source is held to what the copy streamed, read again through a new
+/// handle, and lands while it still holds those bytes.
+#[test]
+fn a_staged_copy_holds_a_renumbered_source_to_what_it_streamed() {
+    let fixture = StagedFixture::new();
+    let (disk, whole) = (fixture.disk.clone(), payload().len() as u64);
+    let watch = Watch {
+        progress: Progress::to(move |phase, bytes| {
+            if (phase, bytes) == (Phase::Copying, whole) {
+                let renumbered = (CopyFault::SourceNumber, 64_002);
+                disk.inner.copy_faults.lock().unwrap().push_back(renumbered);
+            }
+        }),
+        cancel: Cancel::never(),
+    };
+    let opens_before = fixture.disk.calls("open");
+
+    fixture
+        .copy(&watch)
+        .expect("the source still holds what was streamed");
+
+    assert_eq!(std::fs::read(&fixture.dest).unwrap(), payload());
+    assert!(!fixture.staged.exists());
+    assert_eq!(std::fs::read(&fixture.source).unwrap(), payload());
+    assert!(
+        fixture.disk.calls("open") > opens_before + 1,
+        "the source is opened again to be held to the stream"
+    );
+}
+
+/// A renumbered source whose bytes changed under the copy, at its length and
+/// modification time, is caught by the content check and not given the name.
+#[test]
+fn a_staged_copy_stops_when_a_renumbered_source_no_longer_holds_the_stream() {
+    let fixture = StagedFixture::new();
+    let (disk, whole) = (fixture.disk.clone(), payload().len() as u64);
+    let source = fixture.source.clone();
+    let watch = Watch {
+        progress: Progress::to(move |phase, bytes| {
+            if (phase, bytes) == (Phase::Copying, whole) {
+                let modified = std::fs::metadata(&source).unwrap().modified().unwrap();
+                let mut altered = payload();
+                altered[0] ^= 0xff;
+                std::fs::write(&source, &altered).unwrap();
+                let file = std::fs::File::options().write(true).open(&source).unwrap();
+                file.set_modified(modified).unwrap();
+                let renumbered = (CopyFault::SourceNumber, 64_003);
+                disk.inner.copy_faults.lock().unwrap().push_back(renumbered);
+            }
+        }),
+        cancel: Cancel::never(),
+    };
+
+    let refusal = fixture.copy(&watch).expect_err("the content moved");
 
     assert_eq!(
         (refusal.step, refusal.attempts),
@@ -832,7 +897,6 @@ fn a_staged_copy_stops_when_its_source_is_reowned_under_it() {
     );
     assert_matches!(refusal.cause, StagedCause::SourceChanged);
     assert!(fixture.left_nothing());
-    assert_eq!(std::fs::read(&fixture.source).unwrap(), payload());
 }
 
 /// A link found where the source was is a source that changed, wherever it

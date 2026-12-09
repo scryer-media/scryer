@@ -1404,7 +1404,7 @@ impl Job<'_> {
     /// removed is one this job created.
     ///
     /// Where file numbers prove the link, the new name is read once. Where
-    /// neither read gives a usable one, both names' first and last MiB are
+    /// they do not, missing or moved, both names' first and last MiB are
     /// read as well: up to 4 MiB in all.
     fn prove_link(&self, seen: &Mark, proof: LinkProof) -> Result<Done, Fail> {
         let (disk, dest) = (self.disk, self.dest);
@@ -1423,10 +1423,12 @@ impl Job<'_> {
             Ok(linked) => {
                 let lane = linked.link_of(seen);
                 // Not a regular file, so not removed as one, whoever made it.
-                // A regular file that is not the link and has another length
-                // or modification time than the source is another writer's.
+                // A regular file its numbers do not prove the link, with
+                // another length or modification time than the source, is
+                // kept as another writer's: those facts never prove a link,
+                // they only keep a name from being removed.
                 if linked.kind() != Some(EntryKind::File)
-                    || (lane == LinkLane::No && linked.differs_in_content_facts(seen))
+                    || (lane != LinkLane::Identity && linked.differs_in_content_facts(seen))
                 {
                     return left_alone(Doubt::OtherFile { linked });
                 }
@@ -1497,7 +1499,7 @@ impl Job<'_> {
 
     /// Whether the source and the new name hash alike in their first and
     /// last MiB and have one length, links not followed: the proof of a
-    /// link where no file number can give one.
+    /// link where file numbers do not give one.
     fn same_content(&self) -> Result<bool, DiskError> {
         let sample = |path: &Path| {
             let mut file = self

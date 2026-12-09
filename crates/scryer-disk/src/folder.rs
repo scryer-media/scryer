@@ -16,9 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::reading::EntryKind;
-use super::{
-    Check, ContentHashes, ContentSample, Depth, Disk, DiskError, DiskVerb, Mark, Sameness,
-};
+use super::{Check, ContentHashes, ContentSample, Depth, Disk, DiskError, DiskVerb, Mark};
 
 /// A folder as it was when a placement into it was approved. Opaque: the
 /// disk service reads it back, callers only keep and pass it.
@@ -35,10 +33,10 @@ pub enum FolderStanding {
     /// The path resolves where it did and the folder reads as the entry that
     /// was approved, or the volume numbers no entries to tell by.
     Same,
-    /// The path resolves where it did, but the folder reads as another
-    /// entry. Not proof it was replaced: a caller that placed a file proves
-    /// that file through its path, and one that has placed nothing yet
-    /// writes to the path it was asked to write to.
+    /// The path resolves where it did, but the folder reads with other file
+    /// numbers. Not proof it was replaced: numbers never say that. A caller
+    /// that placed a file proves that file through its path, and one that
+    /// has placed nothing yet writes to the path it was asked to write to.
     Renumbered,
     /// The path now resolves to another place.
     Elsewhere { resolved: PathBuf },
@@ -103,19 +101,20 @@ impl Disk {
             return Ok(FolderStanding::Elsewhere { resolved });
         }
         let now = self.folder_read(&approved.path)?;
-        Ok(match approved.read.same_file(&now) {
-            Sameness::Same | Sameness::CannotTell => FolderStanding::Same,
-            Sameness::Different => FolderStanding::Renumbered,
+        Ok(match approved.read.numbers_moved(&now) {
+            false => FolderStanding::Same,
+            true => FolderStanding::Renumbered,
         })
     }
 
     /// Whether `name`, read through its path, holds what a placement put
     /// there, for a caller whose approved folder reads
-    /// [`FolderStanding::Renumbered`]. The name still carrying `placed`, the
-    /// mark of the file as it landed, says so. Where that mark does not read
-    /// back (the mount may renumber the file as well) and the placement was a
-    /// copy, the name is held to `streamed`: the hashes and the sample of the
-    /// bytes the copy streamed, at the depth given. Nothing is changed.
+    /// [`FolderStanding::Renumbered`]. The name still carrying `placed`'s file
+    /// numbers, the mark of the file as it landed, says so. Where they do not
+    /// say (the mount may renumber the file as well, or number none) and the
+    /// placement was a copy, the name is held to `streamed`: the hashes and
+    /// the sample of the bytes the copy streamed, at the depth given. Nothing
+    /// is changed.
     /// Probes: one read of the name; for a copy whose mark does not hold, one
     /// open of the name, read whole at [`Depth::Full`] and sampled otherwise.
     pub fn name_holds_placed_blocking(

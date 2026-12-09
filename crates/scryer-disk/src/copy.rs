@@ -695,7 +695,7 @@ pub(crate) fn write_copy(
     if let Some(seen) = writing.seen {
         let opened =
             opened_metadata.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
-        if !is_still(seen, &Mark::of(&opened)) {
+        if !fits_seen(seen, &Mark::of(&opened)) {
             let changed = io::Error::other("the source changed before the copy");
             let step = match opened.is_file() {
                 true => Step::SourceChanged,
@@ -808,10 +808,12 @@ pub(crate) fn write_copy(
     })
 }
 
-/// Whether `now` is still the regular file `seen` was read as: not shown to
-/// be another file, and its length, modification time and owner held.
-fn is_still(seen: &Mark, now: &Mark) -> bool {
-    now.kind() == Some(super::EntryKind::File) && seen.compare(now).is_unwritten_by_its_owner()
+/// Whether `now`, a later read of the source, is a regular file that the hash
+/// service's record test still fits to `seen`: the length and modification
+/// time `seen` recorded. It only ever stops a copy; which file `now` is, it
+/// does not say, and file numbers take no part. No probe.
+fn fits_seen(seen: &Mark, now: &Mark) -> bool {
+    now.kind() == Some(super::EntryKind::File) && super::hashed::still_fits(seen, now)
 }
 
 /// Best effort: a filesystem that rejects a directory fsync is no reason to
@@ -993,9 +995,14 @@ pub struct StagedCopy<'a> {
     /// The source as the caller read it. Its name is read again before each
     /// attempt and before the staged file takes the destination name, and
     /// the file each attempt opens is read through its handle; a source that
-    /// is no longer that regular file, at that length and modification time
-    /// and under that owner, stops the copy.
+    /// is no longer a regular file of the length and modification time `seen`
+    /// recorded stops the copy. Its file numbers only ever confirm: where the
+    /// name's numbers no longer say it is `seen`'s file once the copy is
+    /// whole, the source is held to what the copy streamed, at `depth`.
     pub seen: &'a Mark,
+    /// The operator's verification setting, for holding a source whose
+    /// numbers moved to what the copy streamed.
+    pub depth: Depth,
     /// Fsync the folder once the staged file is written.
     pub sync_folder: bool,
     /// Give the copy the source's permissions.
@@ -1079,6 +1086,13 @@ impl Disk {
     /// proves nothing: both are the caller's. Reports [`Phase::Copying`] at
     /// nothing once the staged file is open, and [`Phase::Finishing`] once
     /// its last byte is written. Blocks on the disk.
+    ///
+    /// The source's name is read before the attempt and once the staged file
+    /// is whole. Where the second read's file numbers do not say it is the
+    /// file `how.seen` marks, a mount may have renumbered it while the copy
+    /// ran: the source is then held to what the copy streamed, at
+    /// `how.depth`, one more open of the source and two stats of its handle,
+    /// read whole at [`Depth::Full`] and sampled otherwise.
     pub fn copy_staged_blocking(
         &self,
         source: &Path,
@@ -1134,7 +1148,7 @@ impl Disk {
         if watch.cancel.is_cancelled() {
             return Err((StagedStep::SourceBefore, StagedCause::Cancelled));
         }
-        let still = |step| {
+        let still = |step, streamed: Option<(&ContentHashes, &ContentSample)>| {
             let read = self.call("lstat", || self.inner.backend.lstat(source));
             #[cfg(test)]
             let read = self.fault(crate::CopyFault::SourceName).map_or(read, Err);
@@ -1143,15 +1157,31 @@ impl Disk {
                 if let Some(to) = self.fault(crate::CopyFault::SourceOwner) {
                     stat.extra.owner = to.raw_os_error().map(|owner| owner as u32);
                 }
+                if let Some(to) = self.fault(crate::CopyFault::SourceNumber) {
+                    stat.extra.inode = to.raw_os_error().map(|number| number as u64);
+                }
                 stat
             });
-            match read.map(|stat| is_still(how.seen, &Mark::of_stat(&stat))) {
-                Ok(true) => Ok(()),
-                Ok(false) => Err((step, StagedCause::SourceChanged)),
-                Err(error) => Err((step, StagedCause::Io(error))),
+            let now = match read {
+                Ok(stat) => Mark::of_stat(&stat),
+                Err(error) => return Err((step, StagedCause::Io(error))),
+            };
+            if !fits_seen(how.seen, &now) {
+                return Err((step, StagedCause::SourceChanged));
+            }
+            let Some((hashes, sample)) = streamed else {
+                return Ok(());
+            };
+            if how.seen.still_marks(&now) {
+                return Ok(());
+            }
+            match self.check_copy_source_blocking(source, hashes, sample, how.depth) {
+                Check::Same => Ok(()),
+                Check::Differs | Check::Changed => Err((step, StagedCause::SourceChanged)),
+                Check::Unread(said) => Err((step, StagedCause::Io(io::Error::other(said)))),
             }
         };
-        still(StagedStep::SourceBefore)?;
+        still(StagedStep::SourceBefore, None)?;
         let writing = Writing {
             opening: Opening::Fresh,
             hash: true,
@@ -1183,7 +1213,12 @@ impl Disk {
             };
             (step, cause)
         })?;
-        still(StagedStep::SourceAfter)?;
+        let streamed = written
+            .hashes
+            .as_ref()
+            .zip(written.streamed.as_ref())
+            .expect("a staged copy hashes and samples what it streams");
+        still(StagedStep::SourceAfter, Some(streamed))?;
         #[cfg(test)]
         let faulted = self.fault(crate::CopyFault::Promote).map(|error| {
             let _ = self.inner.backend.open(dest, crate::Open::create_new());

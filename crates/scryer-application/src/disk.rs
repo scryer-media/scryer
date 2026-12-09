@@ -18,11 +18,11 @@ pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
     Access, ApprovedFolder, AsideRemoval, CannotLink, Disk, DiskError, Done, Doubt, Drift,
     EntryAlias, EntryKind, Fallback, FileInFolderRemoval, FolderFilesRemoval, FolderStanding,
-    FolderVisit, FreeNameMove, IfPresent, Leftover, Link, LinkAfter, LinkOutcome, LinkProof,
-    Listed, Mark, Method, Open, OwnerOnly, Parents, PathReading, PlaceRefusal, Placed, Placement,
-    PutBackAside, ReadAt, ReadBefore, Refused, Removal, Remove, Replace, Sameness, ScratchDir,
-    Side, Staged, Staging, StoredVersion, SyncOutcome, Unproven, Verify, Visited, VolumeClass,
-    aside_path_for, reason,
+    FolderVisit, FreeNameMove, Holding, IfPresent, Leftover, Link, LinkAfter, LinkOutcome,
+    LinkProof, Listed, Mark, Method, Open, OwnerOnly, Parents, PathReading, PlaceRefusal, Placed,
+    Placement, PutBackAside, ReadAt, ReadBefore, Refused, Removal, Remove, Replace, Sameness,
+    ScratchDir, Side, Staged, Staging, StoredVersion, SyncOutcome, Unproven, Verify, Visited,
+    VolumeClass, Witness, aside_path_for, reason,
 };
 pub(crate) use scryer_disk::{CONTENT_SAMPLE_BYTES, SampleStep, sample_reader};
 #[doc(hidden)]

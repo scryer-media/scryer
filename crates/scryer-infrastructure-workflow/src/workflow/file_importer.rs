@@ -2274,6 +2274,10 @@ fn copy_regular_source_to_destination(
         carry_permissions: false,
         bad_handle_pauses: &IMPORT_COPY_RETRY_PAUSES,
         chunk_bytes: IMPORT_COPY_BUFFER_BYTES,
+        depth: match depth {
+            VerificationDepth::Quick => disk::Depth::Quick,
+            VerificationDepth::Full => disk::Depth::Full,
+        },
     };
     let copied = Disk::process()
         .copy_staged_blocking(source, dest, &landing, &watch)

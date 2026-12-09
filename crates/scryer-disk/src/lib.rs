@@ -96,7 +96,7 @@ pub use hashed::{
     CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
     StoredHash,
 };
-pub use mark::{Drift, EntryAlias, Mark, Sameness};
+pub use mark::{Drift, EntryAlias, Holding, Mark, Sameness, Witness};
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,
@@ -666,6 +666,9 @@ pub(crate) enum CopyFault {
     /// Not a failure: the source's name reads as owned by the user the code
     /// names.
     SourceOwner,
+    /// Not a failure: the source's name reads under the file number the code
+    /// names, as a mount that renumbers a file shows it.
+    SourceNumber,
     Write,
     Sync,
     /// The promotion of a staged copy, which leaves an empty reservation at
@@ -878,9 +881,12 @@ impl Disk {
             .await
     }
 
-    /// Read the current mark only if `path` still names the expected entry.
-    /// One fresh probe, with links left unresolved. Callers can check the
-    /// returned mark for any properties that must still hold.
+    /// Read the current mark only if its file numbers say `path` still names
+    /// the expected entry. `None` says only that they do not: a mount that
+    /// renumbers files, or one that numbers none, answers `None` too, so this
+    /// guards only a step that may be skipped. One fresh probe, with links
+    /// left unresolved. Callers can check the returned mark for any
+    /// properties that must still hold.
     pub fn fingerprint_if_same_entry_blocking(&self, path: &Path, expected: &Mark) -> Option<Mark> {
         self.fingerprint_blocking(path)
             .ok()
