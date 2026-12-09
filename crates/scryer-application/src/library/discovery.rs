@@ -1411,6 +1411,9 @@ fn link_name_is_a_file(path: &Path) -> bool {
             .extension()
             .and_then(|ext| ext.to_str())
             .is_some_and(|ext| ext.eq_ignore_ascii_case("nfo"))
+        || path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(".plexmatch"))
 }
 
 /// Whether the link `child` listed in `folder` leads to a folder: one read
@@ -3391,6 +3394,9 @@ mod tests {
         let locked = outside.path().join("Locked");
         std::os::unix::fs::symlink(&locked, root.join("Film Gamma (2022)")).unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // A share that does not apply modes leaves the folder readable; the
+        // walk then reads it as any linked folder.
+        let unreadable = std::fs::read_dir(&locked).is_err();
         let mut receiver = stream_title_folder_boundaries(
             root.clone(),
             discovery_policy(MediaFacet::Movie),
@@ -3411,11 +3417,9 @@ mod tests {
         }
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(failed.is_none(), "{failed:?}");
-        assert_eq!(
-            linked_rejection(&entries, &root.join("Film Gamma (2022)")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE),
-            "{entries:?}"
-        );
+        let unavailable = linked_rejection(&entries, &root.join("Film Gamma (2022)"))
+            == Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+        assert_eq!(unavailable, unreadable, "{entries:?}");
         assert!(
             entries
                 .iter()
@@ -5663,10 +5667,22 @@ mod tests {
             vec![row("Movies/Example Film Alpha (2026)", None, false)]
         );
         // [lstat, open, read_dir, canonicalize, follow]: neither link is
-        // followed; the media link is read by its name and the linked
-        // sidecar by its kind. The folder's evidence may be reused, so its
-        // stamps are read.
-        assert_eq!(probes_since(&film, before), [2, 0, 1, 0, 0]);
+        // followed and the media link is read by its name. The folder's
+        // evidence may be reused, so the folder is stamped. A listing that
+        // shows links has the linked sidecar stamped as a link, which is not
+        // read; one that shows it as a plain file has it opened without
+        // following, as any listed sidecar is: one round trip either way.
+        let hidden = crate::disk::Disk::process()
+            .listings_hide_links_at(&film)
+            .await;
+        assert_eq!(
+            probes_since(&film, before),
+            if hidden {
+                [1, 1, 1, 0, 0]
+            } else {
+                [2, 0, 1, 0, 0]
+            }
+        );
         assert_eq!(
             scan_verify_outcome(&film, "Example Film Alpha", MediaFacet::Movie, &[]).await,
             Ok(())
