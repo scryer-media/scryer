@@ -91,6 +91,10 @@ struct Scripted {
     /// A path whose open to read hands back a handle on a folder, as a name
     /// swapped for one between its reading and its open would.
     opens_as_folder: Mutex<Option<PathBuf>>,
+    /// What a link read of a path answers; the path itself when absent.
+    link_targets: Mutex<HashMap<PathBuf, PathBuf>>,
+    /// Whether listings report links as regular files.
+    hides_links: Mutex<bool>,
 }
 
 impl Scripted {
@@ -120,6 +124,13 @@ impl Scripted {
                 })
                 .collect(),
         );
+    }
+    /// A link read of `path` answers `target`.
+    fn links_to(&self, path: &str, target: &str) {
+        self.link_targets
+            .lock()
+            .unwrap()
+            .insert(PathBuf::from(path), PathBuf::from(target));
     }
     fn holds(&self, path: &str, bytes: &[u8]) {
         self.contents
@@ -333,7 +344,13 @@ impl DiskBackend for Scripted {
             .map(|()| path.to_path_buf())
     }
     fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
-        self.record("read_link", path).map(|()| path.to_path_buf())
+        self.record("read_link", path)?;
+        let scripted = self.link_targets.lock().unwrap().get(path).cloned();
+        Ok(scripted.unwrap_or_else(|| path.to_path_buf()))
+    }
+    fn listings_hide_links(&self, dir: &Path) -> io::Result<bool> {
+        self.record("statfs", dir)?;
+        Ok(*self.hides_links.lock().unwrap())
     }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.record("remove_file", path)
@@ -495,6 +512,7 @@ mod copying;
 mod guard;
 mod hashed;
 mod link;
+mod links;
 mod mark;
 mod place;
 mod stored_version;

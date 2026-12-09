@@ -419,6 +419,14 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
     fn hold_dir_unfollowed(&self, path: &Path) -> io::Result<FolderHold>;
     /// Whether a directory holds any entry, reading at most one.
     fn has_entries(&self, path: &Path) -> io::Result<bool>;
+    /// Whether listings of the filesystem `dir` is on report a link as a
+    /// regular file, so a listed regular file may be a link. Asked once per
+    /// configured root, and per listing elsewhere, only when a listed
+    /// regular file's kind is wanted.
+    fn listings_hide_links(&self, dir: &Path) -> io::Result<bool> {
+        let _ = dir;
+        Ok(false)
+    }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
     fn read_link(&self, path: &Path) -> io::Result<PathBuf>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
@@ -622,6 +630,35 @@ impl DiskBackend for SystemBackend {
 
     fn has_entries(&self, path: &Path) -> io::Result<bool> {
         Ok(std::fs::read_dir(path)?.next().transpose()?.is_some())
+    }
+
+    /// macOS's SMB client lists every link, to a file or a folder or to
+    /// nothing, as a regular file; only a read of the name itself shows the
+    /// link. Other filesystems and platforms list links as links.
+    fn listings_hide_links(&self, dir: &Path) -> io::Result<bool> {
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let c_path = std::ffi::CString::new(dir.as_os_str().as_bytes())
+                .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+            // SAFETY: `statfs` fills a zeroed struct we own for a valid,
+            // NUL-terminated path that outlives the call.
+            let buf = unsafe {
+                let mut buf: libc::statfs = std::mem::zeroed();
+                if libc::statfs(c_path.as_ptr(), &mut buf) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                buf
+            };
+            // SAFETY: `f_fstypename` is a NUL-terminated name the call wrote.
+            let name = unsafe { std::ffi::CStr::from_ptr(buf.f_fstypename.as_ptr()) };
+            Ok(name.to_bytes() == b"smbfs")
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = dir;
+            Ok(false)
+        }
     }
 
     fn list(&self, path: &Path) -> io::Result<Listing> {

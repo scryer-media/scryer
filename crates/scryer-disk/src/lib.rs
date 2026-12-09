@@ -59,6 +59,7 @@ pub(crate) mod cache;
 pub mod capacity;
 mod copy;
 mod hashed;
+mod links;
 mod mark;
 mod place;
 mod reading;
@@ -79,7 +80,10 @@ use backend::{DiskBackend, SystemBackend};
 use cache::{StatCache, key_of};
 use volume::Volumes;
 
-pub use aside::{AsideRemoval, PUT_BACK_RETRY_PAUSES, PutBackAside, aside_path_for};
+pub use aside::{
+    AsideRemoval, LinkFolderPlan, LinkSwap, LinkSwapNames, LinkSwapSettle, PUT_BACK_RETRY_PAUSES,
+    PutBackAside, aside_path_for,
+};
 pub use backend::SyncOutcome;
 pub use cache::DISK_STAT_REUSE;
 #[doc(hidden)]
@@ -93,6 +97,10 @@ pub use copy::{
 pub use hashed::{
     CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
     StoredHash,
+};
+pub use links::{
+    BuiltFolderRemoval, LinkRead, LinkRemoval, LinkResolution, MissingPath, MissingPathPass,
+    ResolvedLink, VolumeToken, lexical_target,
 };
 pub use mark::{Drift, EntryAlias, Mark, Sameness};
 pub use place::{
@@ -497,9 +505,28 @@ pub struct Listed {
 
 /// One entry of a visit. Its kind is read only when asked: from the listing
 /// where it carries one, else with one probe that does not follow a link.
+/// Where the folder's filesystem lists a link as a regular file, a listed
+/// regular file's kind is read with that probe too.
 pub struct Visited {
     path: PathBuf,
     raw: Box<dyn backend::RawVisit>,
+    links: Arc<ListedLinks>,
+}
+
+/// Whether one listed folder's filesystem reports links as links, asked of
+/// the disk only once a listed regular file's kind is wanted.
+struct ListedLinks {
+    disk: Disk,
+    dir: PathBuf,
+    hidden: std::sync::OnceLock<bool>,
+}
+
+impl ListedLinks {
+    fn hidden(&self) -> bool {
+        *self
+            .hidden
+            .get_or_init(|| self.disk.listings_hide_links(&self.dir))
+    }
 }
 
 impl Visited {
@@ -516,7 +543,12 @@ impl Visited {
     }
 
     pub fn kind(&self) -> Result<EntryKind, DiskError> {
-        (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
+        let listed =
+            (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))?;
+        if listed != EntryKind::File || !self.links.hidden() {
+            return Ok(listed);
+        }
+        self.links.disk.own_kind_blocking(&self.path)
     }
 
     /// The entry's own length, a link's included: a link is never followed.
@@ -596,13 +628,20 @@ fn is_plain_name(name: &std::ffi::OsStr) -> bool {
 
 /// Pass each entry of the open directory `dir` to `each` until it stops.
 fn walk(
+    disk: &Disk,
     dir: &Path,
     mut entries: backend::DirEntries,
     mut each: impl FnMut(Result<Visited, DiskError>) -> ControlFlow<()>,
 ) {
+    let links = Arc::new(ListedLinks {
+        disk: disk.clone(),
+        dir: dir.to_path_buf(),
+        hidden: std::sync::OnceLock::new(),
+    });
     let visited = |raw: Box<dyn backend::RawVisit>| Visited {
         path: dir.join(raw.name()),
         raw,
+        links: links.clone(),
     };
     let failed = |error| DiskError::new(DiskVerb::List, dir, error);
     let _ = entries.try_for_each(|entry| each(entry.map(visited).map_err(failed)));
@@ -950,11 +989,17 @@ impl Disk {
         let raw = raw
             .collect::<io::Result<Vec<_>>>()
             .map_err(|error| DiskError::new(DiskVerb::List, dir, error))?;
+        // A regular file the listing alone names may be a link where the
+        // filesystem lists links as files: read it, link not followed.
+        let doubted =
+            |entry: &backend::RawEntry| entry.stat.is_none() && entry.kind == Some(EntryKind::File);
+        let hidden = raw.iter().any(doubted) && self.listings_hide_links(dir);
         let observed_at = self.inner.clock.now();
         let listed: Vec<Listed> = raw
             .into_iter()
             .map(|entry| {
                 let reading = match (entry.stat, entry.kind) {
+                    _ if hidden && doubted(&entry) => self.lstat(&dir.join(&entry.name)),
                     (Some(stat), _) => stat.reading(observed_at),
                     (None, Some(kind)) => PathReading::Known {
                         kind,
@@ -1023,7 +1068,7 @@ impl Disk {
         dir: &Path,
         each: impl FnMut(Result<Visited, DiskError>) -> ControlFlow<()>,
     ) -> Result<(), DiskError> {
-        walk(dir, self.open_dir_blocking(dir)?, each);
+        walk(self, dir, self.open_dir_blocking(dir)?, each);
         Ok(())
     }
 
@@ -1049,7 +1094,7 @@ impl Disk {
         });
         match opened {
             Ok(backend::FolderOpen::Opened(entries)) => {
-                walk(dir, entries, each);
+                walk(self, dir, entries, each);
                 FolderVisit::Listed
             }
             Ok(backend::FolderOpen::Link) => FolderVisit::Link,
@@ -1156,8 +1201,8 @@ impl Disk {
                 disk.open_dir_blocking(dir)
             })
             .await?;
-        self.run(DiskVerb::List, dir, None, move |_, dir| {
-            walk(dir, entries, |entry| each(&mut state, entry));
+        self.run(DiskVerb::List, dir, None, move |disk, dir| {
+            walk(disk, dir, entries, |entry| each(&mut state, entry));
             Ok(state)
         })
         .await
@@ -2061,6 +2106,38 @@ impl Disk {
             }
             other => Some(other),
         }
+    }
+
+    /// Whether listings of the folder `dir` may report a link as a regular
+    /// file. Asked of the disk once per configured root, kept once it
+    /// answered, and once per listing elsewhere. A filesystem that does not
+    /// answer is taken to list links as links, as before it was asked.
+    pub(crate) fn listings_hide_links(&self, dir: &Path) -> bool {
+        let root = read(&self.inner.volumes)
+            .resolve(dir)
+            .map(|volume| (volume.root.clone(), volume.learned.clone()));
+        let ask = |at: &Path| {
+            self.call("statfs", || self.inner.backend.listings_hide_links(at))
+                .ok()
+        };
+        match root {
+            Some((root, learned)) => match learned.links_hidden.get() {
+                Some(hidden) => *hidden,
+                None => {
+                    ask(&root).inspect(|hidden| {
+                        let _ = learned.links_hidden.set(*hidden);
+                    }) == Some(true)
+                }
+            },
+            None => ask(dir) == Some(true),
+        }
+    }
+
+    /// The kind of what is at `path` itself, a link not followed: one probe.
+    fn own_kind_blocking(&self, path: &Path) -> Result<EntryKind, DiskError> {
+        self.call("lstat", || self.inner.backend.lstat(path))
+            .map(|stat| stat.kind)
+            .map_err(|error| DiskError::new(DiskVerb::Read, path, error))
     }
 
     fn traits(&self, path: &Path) -> volume::VolumeTraits {
