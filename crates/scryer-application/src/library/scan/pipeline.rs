@@ -128,6 +128,8 @@ enum ScanInventoryJobEvent {
     Inventory {
         key: ScanCandidateKey,
         files: Vec<LibraryFile>,
+        /// Linked folders the inventory walk listed in the candidate.
+        linked: Vec<PathBuf>,
     },
     InventoryFailed {
         key: ScanCandidateKey,
@@ -191,7 +193,8 @@ enum CandidateMatchState {
 
 enum CandidateInventoryState {
     Pending,
-    Ready(Vec<LibraryFile>),
+    /// The candidate's files, and the linked folders the walk listed.
+    Ready(Vec<LibraryFile>, Vec<PathBuf>),
     Consumed,
     Failed,
     Canceled,
@@ -209,7 +212,7 @@ fn candidate_match_state_name(state: &CandidateMatchState) -> &'static str {
 fn candidate_inventory_state_name(state: &CandidateInventoryState) -> &'static str {
     match state {
         CandidateInventoryState::Pending => "pending",
-        CandidateInventoryState::Ready(_) => "ready",
+        CandidateInventoryState::Ready(..) => "ready",
         CandidateInventoryState::Consumed => "consumed",
         CandidateInventoryState::Failed => "failed",
         CandidateInventoryState::Canceled => "canceled",
@@ -1054,7 +1057,9 @@ async fn handle_candidate_job_event(
             let inventory = ctx
                 .early_inventory
                 .remove(&key)
-                .or_else(|| inline_inventory.map(CandidateInventoryState::Ready))
+                .or_else(|| {
+                    inline_inventory.map(|files| CandidateInventoryState::Ready(files, Vec::new()))
+                })
                 .unwrap_or(CandidateInventoryState::Pending);
             ctx.candidates.insert(
                 key,
@@ -1158,7 +1163,7 @@ async fn handle_inventory_job_event(
     event: ScanInventoryJobEvent,
 ) -> AppResult<()> {
     match event {
-        ScanInventoryJobEvent::Inventory { key, files } => {
+        ScanInventoryJobEvent::Inventory { key, files, linked } => {
             handle_inventory_ready(
                 ctx.coordinator,
                 ctx.candidates,
@@ -1171,6 +1176,7 @@ async fn handle_inventory_job_event(
                 ctx.early_inventory,
                 key,
                 files,
+                linked,
             )
             .await?;
         }
@@ -1282,11 +1288,12 @@ async fn handle_inventory_ready(
     early_inventory: &mut HashMap<ScanCandidateKey, CandidateInventoryState>,
     key: ScanCandidateKey,
     files: Vec<LibraryFile>,
+    linked: Vec<PathBuf>,
 ) -> AppResult<()> {
     let Some(runtime) = candidates.get_mut(&key) else {
         *stored_inventory_paths = stored_inventory_paths.saturating_add(files.len());
         let _ = storage_watch.send(*stored_inventory_paths);
-        early_inventory.insert(key, CandidateInventoryState::Ready(files));
+        early_inventory.insert(key, CandidateInventoryState::Ready(files, linked));
         return Ok(());
     };
     if (key as usize).is_multiple_of(LIBRARY_SCAN_DIAGNOSTIC_ITEM_INTERVAL) {
@@ -1316,13 +1323,14 @@ async fn handle_inventory_ready(
                 media_file_total_counted,
                 *work,
                 files,
+                linked,
             )
             .await?;
         }
         CandidateMatchState::Pending => {
             *stored_inventory_paths = stored_inventory_paths.saturating_add(files.len());
             let _ = storage_watch.send(*stored_inventory_paths);
-            runtime.inventory = CandidateInventoryState::Ready(files);
+            runtime.inventory = CandidateInventoryState::Ready(files, linked);
         }
         CandidateMatchState::Dispatched | CandidateMatchState::Terminal => {
             // Unmatched/duplicate inventory: discard immediately.
@@ -1362,7 +1370,7 @@ async fn handle_match_decision(
     match matched_work {
         Some(work) => {
             match std::mem::replace(&mut runtime.inventory, CandidateInventoryState::Consumed) {
-                CandidateInventoryState::Ready(files) => {
+                CandidateInventoryState::Ready(files, linked) => {
                     file_count = files.len();
                     *stored_inventory_paths = stored_inventory_paths.saturating_sub(files.len());
                     let _ = storage_watch.send(*stored_inventory_paths);
@@ -1376,6 +1384,7 @@ async fn handle_match_decision(
                         media_file_total_counted,
                         work,
                         files,
+                        linked,
                     )
                     .await?;
                 }
@@ -1404,7 +1413,7 @@ async fn handle_match_decision(
             // Unmatched/failed/skipped: cancel any in-flight inventory walk
             // and discard stored file lists at decision time.
             runtime.inventory_cancel.cancel();
-            if let CandidateInventoryState::Ready(files) =
+            if let CandidateInventoryState::Ready(files, _) =
                 std::mem::replace(&mut runtime.inventory, CandidateInventoryState::Consumed)
             {
                 file_count = files.len();
@@ -1534,8 +1543,10 @@ async fn dispatch_media_work(
     media_file_total_counted: &mut usize,
     mut work: LibraryScanTitleWork,
     files: Vec<LibraryFile>,
+    linked: Vec<PathBuf>,
 ) -> AppResult<()> {
     let started_at = Instant::now();
+    work.linked_folders.extend(linked);
     let title_id = work.title.id.clone();
     let title_name = work.title.name.clone();
     let input_file_count = files.len();
@@ -2082,12 +2093,14 @@ impl<'a> CandidateJobRunner<'a> {
                 }
 
                 let target_str = path_to_stored_string(&target);
+                // The walk also says which folders it listed were links, for
+                // the title walk to convert once a title owns the candidate.
                 let result = match kind {
                     LibraryScanPipelineKind::Movie => {
                         app.services
                             .library
                             .library_scanner
-                            .scan_directory(target_str.as_str())
+                            .scan_directory_for_progress_with_metrics(target_str.as_str())
                             .await
                     }
                     // An empty inventory is re-verified before it is trusted:
@@ -2099,7 +2112,6 @@ impl<'a> CandidateJobRunner<'a> {
                             target.as_path(),
                         )
                         .await
-                        .map(|scan| scan.files)
                     }
                 };
 
@@ -2107,9 +2119,14 @@ impl<'a> CandidateJobRunner<'a> {
                     Ok(_) if cancel.is_cancelled() => {
                         ScanInventoryJobEvent::InventoryCanceled { key }
                     }
-                    Ok(mut files) => {
+                    Ok(scan) => {
+                        let mut files = scan.files;
                         files.sort_by(|left, right| left.path.cmp(&right.path));
-                        ScanInventoryJobEvent::Inventory { key, files }
+                        ScanInventoryJobEvent::Inventory {
+                            key,
+                            files,
+                            linked: scan.linked_folders,
+                        }
                     }
                     Err(error) => ScanInventoryJobEvent::InventoryFailed {
                         key,

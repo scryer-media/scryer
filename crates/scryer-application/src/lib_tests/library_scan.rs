@@ -16999,3 +16999,561 @@ async fn series_full_scan_converts_a_linked_season_folder_of_a_real_title_folder
         Some(show.to_string_lossy().as_ref())
     );
 }
+
+/// A scanner that walks the real folders, following links as the
+/// filesystem scanner does, and says which listed folders were links.
+#[cfg(unix)]
+#[derive(Default)]
+struct WalkingLibraryScanner;
+
+#[cfg(unix)]
+impl WalkingLibraryScanner {
+    fn walk(root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        let mut linked = crate::filesystem_walk::LinkedSubdirs::default();
+        let mut paths = Vec::new();
+        crate::filesystem_walk::FilesystemWalker::new()
+            .supported_video_files_only()
+            .walk_with(Path::new(root), |walked| {
+                linked.note(&walked);
+                paths.extend(walked.files.iter().cloned());
+                Ok(true)
+            })?;
+        paths.sort();
+        let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
+        Ok(LibraryDirectoryScanResult {
+            files: build_test_library_files(&paths),
+            linked_folders: linked.into_outermost(),
+            ..Default::default()
+        })
+    }
+}
+
+#[cfg(unix)]
+#[async_trait]
+impl LibraryScanner for WalkingLibraryScanner {
+    async fn scan_library(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        Ok(Self::walk(root)?.files)
+    }
+
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        Self::walk(root)
+    }
+
+    async fn scan_directory_with_metrics(
+        &self,
+        root: &str,
+    ) -> AppResult<LibraryDirectoryScanResult> {
+        Self::walk(root)
+    }
+
+    async fn scan_library_batched(
+        &self,
+        root: &str,
+        _batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        let files = Self::walk(root)?.files;
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        tx.send(Ok(files))
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+        Ok(rx)
+    }
+
+    async fn scan_directory_batched(
+        &self,
+        root: &str,
+        batch_size: usize,
+    ) -> AppResult<LibraryFileBatchReceiver> {
+        self.scan_library_batched(root, batch_size).await
+    }
+}
+
+/// `app` walking the real folders, with in-memory media rows and an
+/// analyzer that reads every file as valid.
+#[cfg(unix)]
+fn walking(app: AppUseCase) -> AppUseCase {
+    app.with_test_overrides(|services| {
+        services
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_files(Arc::new(MockMediaFileRepo::default()))
+            .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+    })
+}
+
+/// A series library root and a folder outside it.
+#[cfg(unix)]
+struct LinkedSeriesFixture {
+    _dirs: (tempfile::TempDir, tempfile::TempDir),
+    root: PathBuf,
+    outside: PathBuf,
+    app: AppUseCase,
+    user: User,
+    unmatched_items: Arc<TrackingLibraryScanUnmatchedItemRepo>,
+}
+
+#[cfg(unix)]
+impl LinkedSeriesFixture {
+    async fn new() -> Self {
+        let root_dir = tempfile::tempdir().expect("library tempdir");
+        let outside_dir = tempfile::tempdir().expect("outside tempdir");
+        let root = std::fs::canonicalize(root_dir.path()).unwrap();
+        let outside = std::fs::canonicalize(outside_dir.path()).unwrap();
+        let settings = Arc::new(StoredSettingsRepo::default());
+        settings
+            .set_value(
+                SETTINGS_SCOPE_MEDIA,
+                "series.path",
+                root.to_string_lossy().as_ref(),
+            )
+            .await;
+        let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+        let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+            settings,
+            Arc::new(MutableLibraryScanner::default()),
+            unmatched_items.clone(),
+            Arc::new(EmptySearchMetadataGateway),
+        );
+        app.reconcile_default_library_roots()
+            .await
+            .expect("reconcile series root");
+        Self {
+            _dirs: (root_dir, outside_dir),
+            root,
+            outside,
+            app: walking(app),
+            user,
+            unmatched_items,
+        }
+    }
+
+    /// `Fixture Show` with a real `Season 01` in the library and `Season 02`
+    /// kept outside it, linked in.
+    fn show_with_linked_season(&self) -> (PathBuf, PathBuf) {
+        let show = self.root.join("Fixture Show");
+        std::fs::create_dir_all(show.join("Season 01")).unwrap();
+        std::fs::write(show.join("Season 01/Fixture.Show.S01E01.mkv"), b"one").unwrap();
+        let season = self.outside.join("Fixture Show Season 02");
+        std::fs::create_dir_all(&season).unwrap();
+        std::fs::write(season.join("Fixture.Show.S02E01.mkv"), b"two").unwrap();
+        std::os::unix::fs::symlink(&season, show.join("Season 02")).unwrap();
+        (show, season)
+    }
+}
+
+/// What a linked folder's target holds, never followed: each entry's path
+/// below `folder` and its bytes or link.
+#[cfg(unix)]
+fn tree_below(folder: &Path) -> Vec<(PathBuf, String)> {
+    let mut entries = Vec::new();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(at) = pending.pop() {
+        for entry in std::fs::read_dir(&at).unwrap() {
+            let path = entry.unwrap().path();
+            let kind = std::fs::symlink_metadata(&path).unwrap().file_type();
+            let described = if kind.is_symlink() {
+                format!("link {}", std::fs::read_link(&path).unwrap().display())
+            } else if kind.is_dir() {
+                pending.push(path.clone());
+                "folder".to_owned()
+            } else {
+                format!("file {:?}", std::fs::read(&path).unwrap())
+            };
+            entries.push((path.strip_prefix(folder).unwrap().to_path_buf(), described));
+        }
+    }
+    entries.sort();
+    entries
+}
+
+/// The media rows of `title_id`, by path.
+#[cfg(unix)]
+async fn tracked_paths(app: &AppUseCase, title_id: &str) -> Vec<String> {
+    let mut paths = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(title_id)
+        .await
+        .expect("list media files")
+        .into_iter()
+        .map(|file| file.file_path)
+        .collect::<Vec<_>>();
+    paths.sort();
+    paths
+}
+
+/// A movie scan of its own converts the linked folder its title records
+/// before reading through it, and an import into it afterwards is placed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_converts_the_linked_movie_folder_its_title_records() {
+    let fixture = LinkedLibraryFixture::new();
+    let (link, target) = fixture.linked_film();
+    let incoming = fixture.outside.join("incoming");
+    std::fs::create_dir_all(&incoming).unwrap();
+    std::fs::write(
+        incoming.join("Example.Film.Alpha.2026.2160p.mkv"),
+        b"upgrade",
+    )
+    .unwrap();
+    let target_before = tree_below(&target);
+    let (app, user, unmatched_items) = fixture.app().await;
+    let app = walking(app);
+    app.install_disk_volumes().await;
+    let title = create_movie_title_with_folder(&app, &user, "Example Film Alpha", &link).await;
+    let upgrade = link.join("Example.Film.Alpha.2026.2160p.mkv");
+    // Behind the link, an import is refused before it writes.
+    crate::disk::Disk::process()
+        .place(
+            incoming.join("Example.Film.Alpha.2026.2160p.mkv"),
+            upgrade.clone(),
+            crate::disk::placement::library_rename(),
+        )
+        .await
+        .expect_err("behind the link");
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("scan the title");
+
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_dir());
+    let film = link.join("Example.Film.Alpha.2026.1080p.mkv");
+    assert_eq!(
+        std::fs::read_link(&film).unwrap(),
+        target.join("Example.Film.Alpha.2026.1080p.mkv")
+    );
+    assert_eq!(tree_below(&target), target_before);
+    assert_eq!(
+        tracked_paths(&app, &title.id).await,
+        vec![film.to_string_lossy().into_owned()]
+    );
+    assert!(unmatched_items.items().await.is_empty());
+
+    crate::disk::Disk::process()
+        .place(
+            incoming.join("Example.Film.Alpha.2026.2160p.mkv"),
+            upgrade.clone(),
+            crate::disk::placement::library_rename(),
+        )
+        .await
+        .expect("an import into the converted folder");
+    assert_eq!(std::fs::read(&upgrade).unwrap(), b"upgrade");
+    assert_eq!(tree_below(&target), target_before);
+}
+
+/// A series scan of its own converts the linked folder its title records.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_converts_the_linked_series_folder_its_title_records() {
+    let fixture = LinkedSeriesFixture::new().await;
+    let target = fixture.outside.join("store/Fixture Show");
+    std::fs::create_dir_all(target.join("Season 01")).unwrap();
+    std::fs::write(target.join("Season 01/Fixture.Show.S01E01.mkv"), b"one").unwrap();
+    let show = fixture.root.join("Fixture Show");
+    std::os::unix::fs::symlink(&target, &show).unwrap();
+    let target_before = tree_below(&target);
+    fixture.app.install_disk_volumes().await;
+    let title =
+        create_series_title_owning(&fixture.app, &fixture.user, "Fixture Show", &show).await;
+
+    fixture
+        .app
+        .scan_title_library(&fixture.user, &title.id)
+        .await
+        .expect("scan the title");
+
+    assert!(std::fs::symlink_metadata(&show).unwrap().is_dir());
+    assert!(
+        std::fs::symlink_metadata(show.join("Season 01"))
+            .unwrap()
+            .is_dir()
+    );
+    assert_eq!(
+        std::fs::read_link(show.join("Season 01/Fixture.Show.S01E01.mkv")).unwrap(),
+        target.join("Season 01/Fixture.Show.S01E01.mkv")
+    );
+    assert_eq!(tree_below(&target), target_before);
+    for path in tracked_paths(&fixture.app, &title.id).await {
+        assert!(Path::new(&path).starts_with(&show), "{path}");
+    }
+    let refusals = fixture
+        .unmatched_items
+        .items()
+        .await
+        .into_iter()
+        .filter(|item| {
+            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+        })
+        .collect::<Vec<_>>();
+    assert!(refusals.is_empty(), "{refusals:?}");
+
+    let incoming = fixture.outside.join("incoming");
+    std::fs::create_dir_all(&incoming).unwrap();
+    std::fs::write(incoming.join("Fixture.Show.S01E02.mkv"), b"two").unwrap();
+    crate::disk::Disk::process()
+        .place(
+            incoming.join("Fixture.Show.S01E02.mkv"),
+            show.join("Season 01/Fixture.Show.S01E02.mkv"),
+            crate::disk::placement::library_rename(),
+        )
+        .await
+        .expect("an import into the converted folder");
+    assert_eq!(tree_below(&target), target_before);
+}
+
+/// A title scan whose conversion is refused records the refusal, leaves the
+/// link, and scans the title through it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_records_a_refused_linked_folder_and_leaves_the_link() {
+    let fixture = LinkedLibraryFixture::new();
+    let (app, user, unmatched_items) = fixture.app().await;
+    let app = walking(app);
+    let neighbour = fixture.root.join("Neighbour Film (2021)");
+    std::fs::create_dir_all(&neighbour).unwrap();
+    std::fs::write(neighbour.join("Example.Film.Alpha.2026.1080p.mkv"), b"n").unwrap();
+    let link = fixture.root.join("Example Film Alpha (2026)");
+    std::os::unix::fs::symlink(&neighbour, &link).unwrap();
+    let title = create_movie_title_with_folder(&app, &user, "Example Film Alpha", &link).await;
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("scan the title");
+
+    assert_eq!(std::fs::read_link(&link).unwrap(), neighbour);
+    assert_eq!(
+        std::fs::read(neighbour.join("Example.Film.Alpha.2026.1080p.mkv")).unwrap(),
+        b"n"
+    );
+    let items = unmatched_items.items().await;
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0].status, PendingImportStatus::Ignored);
+    assert_eq!(
+        items[0].reason_code,
+        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
+    );
+    assert_eq!(
+        tracked_paths(&app, &title.id).await,
+        vec![
+            link.join("Example.Film.Alpha.2026.1080p.mkv")
+                .to_string_lossy()
+                .into_owned()
+        ]
+    );
+}
+
+/// Mark a series title's metadata current, with one episode, as a refresh
+/// requires before it probes the title.
+#[cfg(unix)]
+async fn ready_for_refresh(app: &AppUseCase, title_id: &str) {
+    app.services
+        .catalog
+        .titles
+        .update_title_hydrated_metadata(
+            title_id,
+            crate::TitleMetadataUpdate {
+                metadata_language: Some(app.metadata_language().await),
+                metadata_fetched_at: Some(Utc::now().to_rfc3339()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("mark series metadata current");
+    app.services
+        .catalog
+        .shows
+        .create_episode(Episode {
+            layout: None,
+            id: Id::new().0,
+            title_id: title_id.to_string(),
+            collection_id: None,
+            episode_type: EpisodeType::Standard,
+            episode_number: Some("1".to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: Some("S01E01".to_string()),
+            title: Some("Episode 1".to_string()),
+            air_date: Some("2024-01-01".to_string()),
+            duration_seconds: Some(1_800),
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create episode");
+}
+
+/// Which pass meets a linked season folder in a series folder its title
+/// owns.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug)]
+enum OwnedSeasonScan {
+    Title,
+    Full,
+    Refresh,
+}
+
+/// A linked season folder in a real series folder its title records is
+/// converted by every scan that walks the title.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_season_folder_of_an_owned_series_folder_is_converted() {
+    for scan in [
+        OwnedSeasonScan::Title,
+        OwnedSeasonScan::Full,
+        OwnedSeasonScan::Refresh,
+    ] {
+        let fixture = LinkedSeriesFixture::new().await;
+        let (show, season) = fixture.show_with_linked_season();
+        let season_before = tree_below(&season);
+        let title =
+            create_series_title_owning(&fixture.app, &fixture.user, "Fixture Show", &show).await;
+
+        match scan {
+            OwnedSeasonScan::Title => {
+                fixture
+                    .app
+                    .scan_title_library(&fixture.user, &title.id)
+                    .await
+                    .expect("scan the title");
+            }
+            OwnedSeasonScan::Full => {
+                fixture
+                    .app
+                    .scan_library(&fixture.user, MediaFacet::Series)
+                    .await
+                    .expect("scan series library");
+            }
+            OwnedSeasonScan::Refresh => {
+                // A refresh probes only titles whose metadata is current.
+                ready_for_refresh(&fixture.app, &title.id).await;
+                fixture
+                    .app
+                    .background_library_refresh_with_tracking(
+                        &fixture.user,
+                        MediaFacet::Series,
+                        "refresh",
+                    )
+                    .await
+                    .expect("refresh series library");
+            }
+        }
+
+        let linked_season = show.join("Season 02");
+        assert!(
+            std::fs::symlink_metadata(&linked_season).unwrap().is_dir(),
+            "{scan:?}: the season folder is converted"
+        );
+        assert_eq!(
+            std::fs::read_link(linked_season.join("Fixture.Show.S02E01.mkv")).unwrap(),
+            season.join("Fixture.Show.S02E01.mkv"),
+            "{scan:?}"
+        );
+        assert_eq!(tree_below(&season), season_before, "{scan:?}");
+        assert_eq!(
+            std::fs::read(show.join("Season 01/Fixture.Show.S01E01.mkv")).unwrap(),
+            b"one",
+            "{scan:?}"
+        );
+        let items = fixture.unmatched_items.items().await;
+        assert!(
+            items.iter().all(|item| {
+                !crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+            }),
+            "{scan:?}: {items:?}"
+        );
+    }
+}
+
+/// A title scan reads a real title folder once without following it, as it
+/// read it once following it before, and reads a linked one through the
+/// link once more, before converting it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_scan_follows_its_title_folder_only_when_it_is_a_link() {
+    use crate::library::discovery::boundary_probes_for;
+    let fixture = LinkedSeriesFixture::new().await;
+    let real = fixture.root.join("Real Show");
+    std::fs::create_dir_all(real.join("Season 01")).unwrap();
+    std::fs::write(real.join("Season 01/Real.Show.S01E01.mkv"), b"one").unwrap();
+    let target = fixture.outside.join("store/Linked Show");
+    std::fs::create_dir_all(target.join("Season 01")).unwrap();
+    std::fs::write(target.join("Season 01/Linked.Show.S01E01.mkv"), b"one").unwrap();
+    let linked = fixture.root.join("Linked Show");
+    std::os::unix::fs::symlink(&target, &linked).unwrap();
+    let real_title =
+        create_series_title_owning(&fixture.app, &fixture.user, "Real Show", &real).await;
+    let linked_title =
+        create_series_title_owning(&fixture.app, &fixture.user, "Linked Show", &linked).await;
+
+    for title in [&real_title, &linked_title] {
+        fixture
+            .app
+            .scan_title_library(&fixture.user, &title.id)
+            .await
+            .expect("scan the title");
+    }
+
+    // [lstat, open, read_dir, canonicalize, follow]
+    let real_probes = boundary_probes_for(&real);
+    assert_eq!(real_probes[4], 0, "{real_probes:?}");
+    assert!(real_probes[0] >= 1, "{real_probes:?}");
+    assert_eq!(real_probes[1..4], [0, 0, 0], "{real_probes:?}");
+    let linked_probes = boundary_probes_for(&linked);
+    assert_eq!(linked_probes[4], 1, "{linked_probes:?}");
+    assert_eq!(linked_probes[0], real_probes[0], "{linked_probes:?}");
+    assert!(std::fs::symlink_metadata(&linked).unwrap().is_dir());
+}
+
+/// Two scans over the same linked folder convert it once, and the one that
+/// finds the work done or under way records nothing.
+#[cfg(unix)]
+#[tokio::test]
+async fn overlapping_scans_convert_a_linked_folder_once_and_record_no_refusal() {
+    // A scan while another conversion of the folder is under way leaves it.
+    let fixture = LinkedLibraryFixture::new();
+    let (link, target) = fixture.linked_film();
+    let (app, user, unmatched_items) = fixture.app().await;
+    let app = walking(app);
+    let title = create_movie_title_with_folder(&app, &user, "Example Film Alpha", &link).await;
+    {
+        let _converting = crate::library::linked_adoption::hold_converting_for_test(&link);
+        app.scan_title_library(&user, &title.id)
+            .await
+            .expect("scan while converting");
+        assert_eq!(std::fs::read_link(&link).unwrap(), target);
+        assert!(unmatched_items.items().await.is_empty());
+    }
+
+    // A conversion checked before another scan converted the folder finds
+    // it done and does nothing.
+    let (result, adopted) = crate::library::linked_adoption::adopting(
+        vec![crate::library::linked_adoption::LinkedFolder::unresolved(
+            link.clone(),
+        )],
+        &Default::default(),
+        async {
+            crate::library::linked_adoption::adopt_pending(&app, None).await?;
+            app.scan_title_library(&user, &title.id).await?;
+            assert!(std::fs::symlink_metadata(&link).unwrap().is_dir());
+            crate::library::linked_adoption::convert_adopted(None).await
+        },
+    )
+    .await;
+    result.expect("the stale conversion is a quiet no-op");
+    assert!(!adopted.converted);
+    assert!(adopted.refused.is_none(), "{:?}", adopted.refused);
+    assert_eq!(
+        std::fs::read_link(link.join("Example.Film.Alpha.2026.1080p.mkv")).unwrap(),
+        target.join("Example.Film.Alpha.2026.1080p.mkv")
+    );
+    assert!(unmatched_items.items().await.is_empty());
+}

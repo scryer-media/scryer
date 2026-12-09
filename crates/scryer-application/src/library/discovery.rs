@@ -135,7 +135,7 @@ struct BoundaryStamp {
 /// Filesystem round trips made by boundary inspection, counted per folder in
 /// tests so a change that adds probes to the walk fails there.
 #[derive(Clone, Copy, Debug)]
-enum BoundaryProbe {
+pub(crate) enum BoundaryProbe {
     Lstat,
     Open,
     ReadDir,
@@ -149,8 +149,19 @@ static BOUNDARY_PROBES: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<PathBuf, [u32; 5]>>,
 > = std::sync::LazyLock::new(Default::default);
 
+/// `[lstat, open, read_dir, canonicalize, follow]` recorded for one folder.
+#[cfg(test)]
+pub(crate) fn boundary_probes_for(folder: &Path) -> [u32; 5] {
+    BOUNDARY_PROBES
+        .lock()
+        .unwrap()
+        .get(folder)
+        .copied()
+        .unwrap_or_default()
+}
+
 #[cfg_attr(not(test), inline(always))]
-fn note_boundary_probe(folder: &Path, probe: BoundaryProbe) {
+pub(crate) fn note_boundary_probe(folder: &Path, probe: BoundaryProbe) {
     #[cfg(test)]
     {
         let mut probes = BOUNDARY_PROBES.lock().unwrap();
@@ -2774,16 +2785,20 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
                 Some(EntryKind::Symlink) => followed.kind(),
                 kind => kind,
             };
-            let kind = match shown {
-                Some(EntryKind::Directory) => "dir",
-                Some(EntryKind::File) => "file",
+            // A linked folder reads apart from a real one, so a refresh walks
+            // a title whose folder holds one and converts it, and walks it
+            // again once it is a real folder. The listing already says so.
+            let kind = match (shown, listed.kind()) {
+                (Some(EntryKind::Directory), Some(EntryKind::Symlink)) => "linkdir",
+                (Some(EntryKind::Directory), _) => "dir",
+                (Some(EntryKind::File), _) => "file",
                 _ => continue,
             };
 
-            if kind == "dir" {
+            if kind != "file" {
                 crate::import::archive_extraction::note_pass_workspace_parent(&path, &child_path);
             }
-            if should_skip_library_top_level_entry(&child_path, kind == "dir") {
+            if should_skip_library_top_level_entry(&child_path, kind != "file") {
                 continue;
             }
 
@@ -5160,14 +5175,8 @@ mod tests {
         );
     }
 
-    /// `[lstat, open, read_dir, canonicalize, follow]` recorded for one folder.
     fn probes_for(folder: &Path) -> [u32; 5] {
-        BOUNDARY_PROBES
-            .lock()
-            .unwrap()
-            .get(folder)
-            .copied()
-            .unwrap_or_default()
+        boundary_probes_for(folder)
     }
 
     fn probes_since(folder: &Path, before: [u32; 5]) -> [u32; 5] {

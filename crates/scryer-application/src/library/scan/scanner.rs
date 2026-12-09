@@ -27,6 +27,9 @@ pub struct LibraryDirectoryScanResult {
     pub walk_ms: u64,
     pub stat_ms: u64,
     pub elapsed_ms: u64,
+    /// The linked folders the walk listed below the folder it walked,
+    /// outermost only, from the listings the walk read anyway.
+    pub linked_folders: Vec<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1337,6 +1340,14 @@ pub trait LibraryScanner: Send + Sync {
     ) -> AppResult<LibraryDirectoryScanResult> {
         Ok(LibraryDirectoryScanResult {
             files: self.scan_directory(root).await?,
+            ..Default::default()
+        })
+    }
+
+    /// [`Self::scan_library`], with the linked folders the walk listed.
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        Ok(LibraryDirectoryScanResult {
+            files: self.scan_library(root).await?,
             ..Default::default()
         })
     }

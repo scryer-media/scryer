@@ -308,6 +308,13 @@ impl Converting {
     }
 }
 
+/// Hold `folder` as being converted until the guard drops, as a conversion
+/// under way elsewhere in the process does.
+#[cfg(test)]
+pub(crate) fn hold_converting_for_test(folder: &Path) -> impl Drop {
+    Converting::claim(&converting_key(&Disk::process(), folder)).expect("folder is free")
+}
+
 impl Drop for Converting {
     fn drop(&mut self) {
         locked(&CONVERTING).remove(&self.0);
@@ -568,7 +575,7 @@ async fn prepare_linked_folder(
 
 /// Swap the folder of links `ready` plans in for its folder link. `false`
 /// when another conversion of the same folder is under way, which this one
-/// leaves to finish.
+/// leaves to finish, or when another one finished it since it was checked.
 async fn convert(ready: Prepared) -> AppResult<bool> {
     let folder = ready.folder.clone();
     let converted = offloaded(&folder, move || {
@@ -576,6 +583,14 @@ async fn convert(ready: Prepared) -> AppResult<bool> {
         let Some(_converting) = Converting::claim(&converting_key(&disk, &ready.folder)) else {
             return Ok(false);
         };
+        // A scan that checked the link before another converted it finds a
+        // real folder now: one read without following.
+        if disk
+            .uncached_blocking(&ready.folder)
+            .is(EntryKind::Directory)
+        {
+            return Ok(false);
+        }
         let failed = |why: &dyn std::fmt::Display| {
             refused(
                 reasons::LINKED_FOLDER_CONVERSION_FAILED,

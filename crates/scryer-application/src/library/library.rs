@@ -169,6 +169,9 @@ pub(crate) struct LibraryScanTitleWork {
     /// Whether a first scan of the title judges which Library numbering its
     /// files were named in. Off only where the files' names are Scryer's own.
     judge_library_layout: bool,
+    /// Linked folders the walk that listed this work's files found in the
+    /// title's folder; the title walk converts them.
+    linked_folders: Vec<std::path::PathBuf>,
 }
 
 impl LibraryScanTitleWork {
@@ -328,6 +331,11 @@ fn merge_library_scan_title_work(
             }
 
             existing.scope.merge(work.scope);
+            for linked in work.linked_folders {
+                if !existing.linked_folders.contains(&linked) {
+                    existing.linked_folders.push(linked);
+                }
+            }
 
             if let (
                 LibraryScanTitleFacetPlan::Movie(existing_cleanup),

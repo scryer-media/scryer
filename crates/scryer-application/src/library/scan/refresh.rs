@@ -56,6 +56,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
     app: &AppUseCase,
     title: &mut Title,
     folder_path: &Path,
+    session_id: &str,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
@@ -74,6 +75,16 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                     path_to_stored_string(folder_path).as_str(),
                 )
                 .await?;
+            // The files keep their paths when a linked folder they are in
+            // becomes a real folder of links.
+            super::scan_title_scan::adopt_title_folder_links(
+                app,
+                title,
+                folder_path,
+                file_scan.linked_folders.clone(),
+                super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
+            )
+            .await?;
             let discovered_paths = file_scan
                 .files
                 .iter()
@@ -122,6 +133,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
     title: &Title,
     collections: &[Collection],
     entry: &MovieTopLevelEntry,
+    session_id: &str,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
@@ -133,14 +145,23 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
     let probe_outcome =
         run_background_refresh_probe_with_delta(app, &title.id, &entry.path, async {
             let discovered_files = if entry.is_dir {
-                app.services
+                let scan = app
+                    .services
                     .library
                     .library_scanner
                     .scan_directory_for_progress_with_metrics(
                         path_to_stored_string(&entry.path).as_str(),
                     )
-                    .await?
-                    .files
+                    .await?;
+                super::scan_title_scan::adopt_title_folder_links(
+                    app,
+                    title,
+                    &entry.path,
+                    scan.linked_folders,
+                    super::scan_title_scan::TitleFolderLinks::background(Some(session_id)),
+                )
+                .await?;
+                scan.files
             } else {
                 vec![movie_refresh_entry_to_library_file(entry)]
             };
@@ -334,7 +355,7 @@ async fn refresh_title_boundaries(
 /// The boundaries among `linked` whose linked folder conversion a scan
 /// already refused for a lasting reason, while their links read as they did
 /// then: one catalog read for all of them.
-async fn recorded_linked_folder_refusals(
+pub(super) async fn recorded_linked_folder_refusals(
     app: &AppUseCase,
     facet: &MediaFacet,
     library_id: &str,
@@ -413,7 +434,7 @@ async fn recorded_linked_folder_refusals(
 }
 
 /// Linked folders discovery found, by the accepted boundary they belong to.
-type LinkedFolders = HashMap<PathBuf, Vec<LinkedFolder>>;
+pub(super) type LinkedFolders = HashMap<PathBuf, Vec<LinkedFolder>>;
 
 /// The linked folders of the boundary holding `path`, if any.
 fn linked_folders_for(linked: &LinkedFolders, path: &Path) -> Vec<LinkedFolder> {
@@ -435,12 +456,13 @@ fn linked_boundary_for(linked: &LinkedFolders, path: &Path) -> PathBuf {
         .to_path_buf()
 }
 
-/// Where a refresh records a linked folder it could not convert.
-struct RefreshRefusals<'a> {
-    facet: &'a MediaFacet,
-    library_id: &'a str,
-    library_path: &'a str,
-    session_id: &'a str,
+/// Where a refresh, or a title scan, records a linked folder it could not
+/// convert.
+pub(super) struct RefreshRefusals<'a> {
+    pub(super) facet: &'a MediaFacet,
+    pub(super) library_id: &'a str,
+    pub(super) library_path: &'a str,
+    pub(super) session_id: Option<&'a str>,
 }
 
 impl RefreshRefusals<'_> {
@@ -477,6 +499,33 @@ impl RefreshRefusals<'_> {
         Ok(None)
     }
 
+    /// Bring the refusal recorded for `path` up to what became of its linked
+    /// folders, the way [`Self::skip`] does, for work that goes on either
+    /// way: a refusal is recorded and the folders stay links.
+    pub(super) async fn settle(
+        &self,
+        app: &AppUseCase,
+        (result, adopted): (AppResult<()>, crate::library::linked_adoption::Adopted),
+        path: &Path,
+        linked: &[LinkedFolder],
+    ) -> AppResult<()> {
+        match result {
+            Ok(()) => {
+                if let Some(error) = adopted.refused {
+                    self.record(app, &error, path, linked).await;
+                } else if adopted.converted {
+                    clear_linked_folder_refusal(app, self.facet, self.library_id, path).await;
+                }
+                Ok(())
+            }
+            Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
+                self.record(app, &error, path, linked).await;
+                Ok(())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// Record the refusal `error` of the linked folders of `path`.
     async fn record(
         &self,
@@ -488,7 +537,7 @@ impl RefreshRefusals<'_> {
         warn!(
             path = %path.display(),
             error = %error,
-            "background refresh: linked title folder was not converted"
+            "linked title folder was not converted"
         );
         let item_path = path_to_stored_string(path);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -497,7 +546,7 @@ impl RefreshRefusals<'_> {
             self.library_id,
             crate::library_scan_unmatched::IgnoredLibraryScanItemArgs {
                 title_id: None,
-                session_id: Some(self.session_id),
+                session_id: self.session_id,
                 library_path: self.library_path,
                 item_path: &item_path,
                 display_name: &name,
@@ -548,7 +597,7 @@ pub(super) async fn clear_linked_folder_refusal(
 /// Convert the linked folders in `folder`, which `title` already records,
 /// once the folder still reads as that title's alone. A folder that no
 /// longer does keeps its links: the refresh probes it as it is.
-async fn adopt_owned(
+pub(super) async fn adopt_owned(
     app: &AppUseCase,
     title: &Title,
     folder: &Path,
@@ -598,7 +647,7 @@ pub(super) async fn background_refresh_series(
         facet,
         library_id,
         library_path,
-        session_id,
+        session_id: Some(session_id),
     };
     let linked_roots = ResolvedRoots::default();
     coordinator
@@ -668,6 +717,7 @@ pub(super) async fn background_refresh_series(
                 app,
                 title,
                 &folder,
+                session_id,
                 &mut executor,
                 &mut summary,
             )
@@ -837,7 +887,7 @@ pub(super) async fn background_refresh_movies(
         facet: &MediaFacet::Movie,
         library_id,
         library_path,
-        session_id,
+        session_id: Some(session_id),
     };
     let linked_roots = ResolvedRoots::default();
     let entries = folders
@@ -930,6 +980,7 @@ pub(super) async fn background_refresh_movies(
                 title,
                 &collections,
                 &entry,
+                session_id,
                 &mut executor,
                 &mut summary,
             )

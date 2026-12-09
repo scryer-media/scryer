@@ -801,6 +801,7 @@ pub(super) fn movie_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -847,6 +848,7 @@ fn merge_movie_refresh_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     })
 }
 
@@ -874,6 +876,7 @@ pub(super) fn episodic_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -889,6 +892,7 @@ fn deferred_episodic_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -2072,6 +2076,7 @@ async fn refresh_existing_series_title_match(
         app,
         title,
         &folder_path,
+        session_id,
         executor,
         summary,
     )
@@ -2638,6 +2643,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
+                linked_folders: Vec::new(),
             })
         }
     }
@@ -2690,6 +2696,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 1,
                 elapsed_ms: 2,
+                linked_folders: Vec::new(),
             })
         }
 
@@ -2703,6 +2710,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
+                linked_folders: Vec::new(),
             })
         }
     }
