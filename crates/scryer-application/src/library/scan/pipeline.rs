@@ -2316,6 +2316,7 @@ async fn run_movie_candidate_jobs_from_discovery(
                 continue;
             }
             let boundary_evidence = entry.evidence;
+            let linked_folders = entry.linked;
             let entry = MovieTopLevelEntry {
                 path: entry.path,
                 is_dir: true,
@@ -2333,6 +2334,7 @@ async fn run_movie_candidate_jobs_from_discovery(
                 } = &mut output
                 {
                     candidate.boundary_evidence = boundary_evidence;
+                    candidate.linked_folders = linked_folders;
                 }
                 output
             });
@@ -2499,12 +2501,21 @@ async fn run_series_candidate_jobs_from_discovery(
                     .await;
                 continue;
             }
+            let linked_folders = folder.linked;
             let folder = folder.path;
             let key = runner.allocate_key();
             let scan_hints = ctx.scan_hints.clone();
-            runner
-                .evidence_set
-                .spawn(async move { series_evidence_job(folder, scan_hints, key).await });
+            runner.evidence_set.spawn(async move {
+                let mut output = series_evidence_job(folder, scan_hints, key).await;
+                if let EvidenceJobOutput::Candidate {
+                    candidate: ScanPipelineCandidate::Series(candidate),
+                    ..
+                } = &mut output
+                {
+                    candidate.linked_folders = linked_folders;
+                }
+                output
+            });
         }
 
         runner.launch_pending_inventory(false).await;
@@ -2630,6 +2641,60 @@ struct ScanMatchWorkerContext {
     library: Option<scryer_domain::Library>,
     metadata_language: String,
     kind: LibraryScanPipelineKind,
+}
+
+/// The stored path a scan candidate is recorded under.
+fn candidate_item_path(candidate: &ScanPipelineCandidate) -> String {
+    match candidate {
+        ScanPipelineCandidate::Movie(movie) => movie.file.path.clone(),
+        ScanPipelineCandidate::Series(series) => series.item_path().to_string(),
+    }
+}
+
+/// Record a candidate whose linked folder could not be converted, under the
+/// refusal's own code, so the operator sees why the folder was not adopted.
+/// Any other failure is left to the caller's log.
+async fn persist_linked_folder_refusal(
+    ctx: &ScanMatchWorkerContext,
+    item_path: &str,
+    error: &AppError,
+) {
+    let Some(reason) = error
+        .validation_reason()
+        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+    else {
+        return;
+    };
+    let display_name = std::path::Path::new(item_path)
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| item_path.to_owned());
+    if let Err(persist_error) = persist_ignored_library_scan_item(
+        &ctx.app,
+        &ctx.facet,
+        &ctx.library_id,
+        IgnoredLibraryScanItemArgs {
+            title_id: None,
+            session_id: Some(&ctx.session_id),
+            library_path: &ctx.library_path,
+            item_path,
+            display_name: &display_name,
+            query: &display_name,
+            year_hint: None,
+            reason_code: reason,
+            error_message: Some(error.to_string()),
+            size_bytes: None,
+        },
+    )
+    .await
+    {
+        warn!(
+            item_path = %item_path,
+            error = %persist_error,
+            "failed to persist linked folder refusal"
+        );
+    }
 }
 
 struct QueuedMatchCandidate {
@@ -2981,6 +3046,7 @@ async fn intake_candidate(
         ScanPipelineCandidate::Series(_) => "series",
     };
     let candidate_name = candidate.diagnostic_name();
+    let candidate_path = candidate_item_path(&candidate);
     let item_path = match &candidate {
         ScanPipelineCandidate::Movie(movie) => normalize_library_scan_item_path(&movie.file.path),
         ScanPipelineCandidate::Series(series) => series.item_path().trim().to_string(),
@@ -3039,6 +3105,7 @@ async fn intake_candidate(
         Ok(unresolved) => unresolved,
         Err(error) => {
             warn!(error = %error, "library scan candidate processing failed");
+            persist_linked_folder_refusal(ctx, &candidate_path, &error).await;
             state.report.summary.unmatched += 1;
             coordinator.mark_title_match_completed(1).await;
             if candidate_started_at.elapsed() >= LIBRARY_SCAN_DIAGNOSTIC_HEARTBEAT_INTERVAL {
@@ -3219,6 +3286,7 @@ async fn resolve_ready_candidate_burst(
             ScanPipelineCandidate::Series(_) => "series",
         };
         let candidate_name = candidate.diagnostic_name();
+        let candidate_path = candidate_item_path(&candidate);
         let mut sink = PipelineTitleWorkSink { staged: None };
         let result = match candidate {
             ScanPipelineCandidate::Movie(movie) => {
@@ -3277,6 +3345,7 @@ async fn resolve_ready_candidate_burst(
         }
         if let Err(error) = result {
             warn!(error = %error, "library scan resolved candidate processing failed");
+            persist_linked_folder_refusal(ctx, &candidate_path, &error).await;
             state.report.summary.unmatched += 1;
             coordinator.mark_title_match_completed(1).await;
         }
@@ -3548,6 +3617,7 @@ mod tests {
                             evidence: None,
                             path: path.clone(),
                             rejection: None,
+                            linked: Vec::new(),
                         },
                     )
                     .collect()))
@@ -3674,6 +3744,7 @@ mod tests {
                     evidence: None,
                     path: PathBuf::from(path),
                     rejection: None,
+                    linked: Vec::new(),
                 })
                 .collect();
             let (source_tx, source_rx) = tokio::sync::mpsc::channel(2);

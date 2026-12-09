@@ -142,6 +142,9 @@ pub(crate) struct SeriesLibraryScanCandidate {
 #[derive(Clone, Debug)]
 pub(crate) struct PreparedMovieLibraryScanCandidate {
     pub(crate) boundary_evidence: Option<crate::library_discovery::DiscoveredBoundaryEvidence>,
+    /// Linked folders discovery found for this candidate, converted into
+    /// real folders of links once a title is matched to it.
+    pub(crate) linked_folders: Vec<PathBuf>,
     pub(crate) file: LibraryFile,
     pub(crate) representative_is_directory: bool,
     pub(crate) discovered_files: Vec<LibraryFile>,
@@ -192,6 +195,9 @@ pub(crate) fn movie_candidate_year_hint_variants(
 #[derive(Clone, Debug)]
 pub(crate) struct PreparedSeriesLibraryScanCandidate {
     pub(crate) folder_path: PathBuf,
+    /// Linked folders discovery found for this candidate, converted into
+    /// real folders of links once a title is matched to it.
+    pub(crate) linked_folders: Vec<PathBuf>,
     pub(crate) folder_name: Option<String>,
     pub(crate) nfo_meta: Option<crate::nfo::NfoMetadata>,
     pub(crate) identity_hint: Option<MetadataIdentityHint>,
@@ -1460,6 +1466,7 @@ async fn build_prepared_movie_library_scan_candidate(
     ) {
         return Ok(PreparedMovieLibraryScanCandidate {
             boundary_evidence: None,
+            linked_folders: Vec::new(),
             file,
             representative_is_directory,
             discovered_files,
@@ -1580,6 +1587,7 @@ async fn build_prepared_movie_library_scan_candidate(
 
     Ok(PreparedMovieLibraryScanCandidate {
         boundary_evidence: None,
+        linked_folders: Vec::new(),
         file,
         representative_is_directory,
         discovered_files,
@@ -1606,6 +1614,7 @@ pub(crate) async fn prepare_series_library_scan_candidate(
     let Some(folder_name_value) = folder_name.clone() else {
         return Ok(PreparedSeriesLibraryScanCandidate {
             folder_path: folder,
+            linked_folders: Vec::new(),
             folder_name: None,
             nfo_meta: None,
             identity_hint: None,
@@ -1628,6 +1637,7 @@ pub(crate) async fn prepare_series_library_scan_candidate(
     ) {
         return Ok(PreparedSeriesLibraryScanCandidate {
             folder_path: folder,
+            linked_folders: Vec::new(),
             folder_name,
             nfo_meta: None,
             identity_hint: Some(identity_hint),
@@ -1733,6 +1743,7 @@ pub(crate) async fn prepare_series_library_scan_candidate(
 
     Ok(PreparedSeriesLibraryScanCandidate {
         folder_path: folder,
+        linked_folders: Vec::new(),
         folder_name,
         nfo_meta,
         identity_hint,
@@ -2130,6 +2141,7 @@ mod tests {
     ) -> PreparedMovieLibraryScanCandidate {
         PreparedMovieLibraryScanCandidate {
             boundary_evidence: None,
+            linked_folders: Vec::new(),
             file: build_library_file("/library/Movie/Movie.mkv"),
             representative_is_directory: false,
             discovered_files: vec![build_library_file("/library/Movie/Movie.mkv")],
@@ -3322,6 +3334,7 @@ mod tests {
     fn series_candidate_batch_search_keys_populates_exact_id_fields() {
         let candidate = PreparedSeriesLibraryScanCandidate {
             folder_path: PathBuf::from("/library/Series"),
+            linked_folders: Vec::new(),
             folder_name: Some("Series".into()),
             nfo_meta: None,
             identity_hint: Some(MetadataIdentityHint {

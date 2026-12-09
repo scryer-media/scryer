@@ -309,23 +309,106 @@ async fn discover_movie_title_files(
     Ok(Vec::new())
 }
 
-async fn tracked_movie_path_confirmed_missing(path: &Path) -> bool {
+async fn tracked_movie_path_confirmed_missing(path: &Path, links: &mut DeadLinkTargets) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
-    tracked_media_path_confirmed_missing(path, parent).await
+    tracked_media_path_confirmed_missing(path, parent, links).await
+}
+
+/// What a stale-cleanup pass learned about a folder above a dead link's
+/// target. Kept for the pass so links into one tree probe it once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TargetAncestor {
+    /// Nothing at this path; the next folder up decides.
+    Missing,
+    /// A folder with entries: the target is gone from a tree that is there.
+    Populated,
+    /// An empty folder, something other than a folder, or a path that could
+    /// not be read: the tree may be an unmounted or unreachable volume.
+    Unsure,
+}
+
+/// The pass's answers about the folders above dead links' targets.
+#[derive(Default)]
+struct DeadLinkTargets {
+    ancestors: HashMap<PathBuf, TargetAncestor>,
+}
+
+impl DeadLinkTargets {
+    /// Whether the link at `link`, which cannot be followed, points at a
+    /// target that is gone from a tree that is still there. A target whose
+    /// nearest existing folder is empty or unreadable may sit on a volume
+    /// that is not mounted, so the link's record is kept.
+    async fn target_is_gone(&mut self, disk: &Disk, link: &Path, target: &Path) -> bool {
+        let target = if target.is_absolute() {
+            target.to_path_buf()
+        } else {
+            let Some(parent) = link.parent() else {
+                return false;
+            };
+            parent.join(target)
+        };
+        let Some(start) = target.parent() else {
+            return false;
+        };
+        for folder in start.ancestors() {
+            let answer = match self.ancestors.get(folder) {
+                Some(answer) => *answer,
+                None => {
+                    let answer = probe_target_ancestor(disk, folder).await;
+                    self.ancestors.insert(folder.to_path_buf(), answer);
+                    answer
+                }
+            };
+            match answer {
+                TargetAncestor::Missing => continue,
+                TargetAncestor::Populated => return true,
+                TargetAncestor::Unsure => return false,
+            }
+        }
+        false
+    }
+}
+
+async fn probe_target_ancestor(disk: &Disk, folder: &Path) -> TargetAncestor {
+    let reading = disk.follow(folder).await;
+    match reading.exists() {
+        Some(false) => TargetAncestor::Missing,
+        Some(true) if reading.is(EntryKind::Directory) => match disk.has_entries(folder).await {
+            Ok(true) => TargetAncestor::Populated,
+            Ok(false) | Err(_) => TargetAncestor::Unsure,
+        },
+        _ => TargetAncestor::Unsure,
+    }
 }
 
 /// A tracked file counts as missing only when it is gone **and** `anchor_dir`
 /// is still a directory. When the anchor is gone too, the whole tree is
 /// unreachable (a vanished mount, a detached volume) rather than deleted, and
 /// the record must survive so a transient outage never retires real files.
-async fn tracked_media_path_confirmed_missing(path: &Path, anchor_dir: &Path) -> bool {
+///
+/// A tracked link that can no longer be followed is missing only when its
+/// target is gone from a tree that is still there; the link itself stays on
+/// disk either way.
+async fn tracked_media_path_confirmed_missing(
+    path: &Path,
+    anchor_dir: &Path,
+    links: &mut DeadLinkTargets,
+) -> bool {
     let disk = Disk::process();
     let reading = disk.follow(path).await;
     match reading.exists() {
         Some(true) => false,
-        Some(false) => disk.follow(anchor_dir).await.is(EntryKind::Directory),
+        Some(false) => {
+            if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
+                return false;
+            }
+            match disk.read_link(path).await {
+                Ok(target) => links.target_is_gone(&disk, path, &target).await,
+                Err(_) => true,
+            }
+        }
         None => {
             warn!(
                 reason = ?reading.unknown_reason(),
@@ -886,6 +969,7 @@ async fn cleanup_missing_movie_title_records(
     movie_scope: &MovieScanScope,
 ) -> bool {
     let mut title_updated = false;
+    let mut dead_links = DeadLinkTargets::default();
     // The quality profiles that lost a file; each reopens only its own movie.
     let mut lost_profile_slots = std::collections::BTreeSet::new();
 
@@ -929,7 +1013,7 @@ async fn cleanup_missing_movie_title_records(
         }
 
         let file_path = stored_path_to_path_buf(&media_file.file_path);
-        if !tracked_movie_path_confirmed_missing(file_path.as_path()).await {
+        if !tracked_movie_path_confirmed_missing(file_path.as_path(), &mut dead_links).await {
             continue;
         }
         if let Err(error) = app
@@ -992,7 +1076,7 @@ async fn cleanup_missing_movie_title_records(
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
-            tracked_movie_path_confirmed_missing(Path::new(path)).await
+            tracked_movie_path_confirmed_missing(Path::new(path), &mut dead_links).await
         } else {
             false
         };
@@ -3794,6 +3878,7 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
+                let mut dead_links = DeadLinkTargets::default();
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
                         continue;
@@ -3802,7 +3887,13 @@ impl AppUseCase {
                         continue;
                     }
                     let record_path = stored_path_to_path_buf(&record.file_path);
-                    if !tracked_media_path_confirmed_missing(&record_path, anchor_dir).await {
+                    if !tracked_media_path_confirmed_missing(
+                        &record_path,
+                        anchor_dir,
+                        &mut dead_links,
+                    )
+                    .await
+                    {
                         continue;
                     }
                     let db_started = Instant::now();

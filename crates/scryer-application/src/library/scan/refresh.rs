@@ -250,7 +250,7 @@ async fn refresh_title_boundaries(
     root: &Path,
     session_id: &str,
     cancel_token: Option<tokio_util::sync::CancellationToken>,
-) -> AppResult<(Vec<PathBuf>, usize)> {
+) -> AppResult<(Vec<PathBuf>, LinkedFolders, usize)> {
     let policy =
         crate::library_discovery::TitleFolderBoundaryPolicy::load(app, facet, library_id, root)
             .await?;
@@ -261,6 +261,7 @@ async fn refresh_title_boundaries(
         cancel_token.unwrap_or_default(),
     );
     let mut accepted = Vec::new();
+    let mut linked = LinkedFolders::new();
     let mut rejected = 0;
     // The root's rejected boundaries are recorded together once the walk
     // ends; a refresh that finds the same rejections as the last one writes
@@ -297,6 +298,9 @@ async fn refresh_title_boundaries(
                 );
                 rejected += 1;
             } else {
+                if !boundary.linked.is_empty() {
+                    linked.insert(boundary.path.clone(), boundary.linked);
+                }
                 accepted.push(boundary.path);
             }
         }
@@ -309,7 +313,47 @@ async fn refresh_title_boundaries(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     coordinator.register_discovery_batch(rejected, false).await;
     coordinator.mark_title_match_completed(rejected).await;
-    Ok((accepted, rejected))
+    Ok((accepted, linked, rejected))
+}
+
+/// Linked folders discovery found, by the accepted boundary they belong to.
+type LinkedFolders = HashMap<PathBuf, Vec<PathBuf>>;
+
+/// The linked folders of the boundary holding `path`, if any.
+fn linked_folders_for(linked: &LinkedFolders, path: &Path) -> Vec<PathBuf> {
+    if linked.is_empty() {
+        return Vec::new();
+    }
+    path.ancestors()
+        .find_map(|folder| linked.get(folder))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// A linked folder a refresh could not convert leaves its candidate
+/// unmatched; the refresh goes on with the rest of the library.
+fn skip_linked_folder_refusal<T>(
+    result: AppResult<T>,
+    path: &Path,
+    summary: &mut LibraryScanSummary,
+) -> AppResult<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error)
+            if error.validation_reason().is_some_and(|reason| {
+                crate::library::linked_adoption::REFUSALS.contains(&reason)
+            }) =>
+        {
+            warn!(
+                path = %path.display(),
+                error = %error,
+                "background refresh: linked title folder was not converted"
+            );
+            summary.unmatched += 1;
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub(super) async fn background_refresh_series(
@@ -325,7 +369,7 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, boundary_rejections) =
+    let (folders, linked_folders, boundary_rejections) =
         refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
     coordinator
         .register_discovery_batch(folders.len(), false)
@@ -366,6 +410,16 @@ pub(super) async fn background_refresh_series(
         let owner_index = crate::stored_paths::folder_path_identity_key(&folder_key)
             .and_then(|key| existing_titles_by_folder_path.get(&key).copied());
         if let Some(index) = owner_index {
+            let linked = linked_folders_for(&linked_folders, &folder);
+            let adopted = skip_linked_folder_refusal(
+                super::scan_candidates::adopt_candidate_linked_folders(app, &linked).await,
+                &folder,
+                &mut summary,
+            )?;
+            if adopted.is_none() {
+                coordinator.mark_title_match_completed(1).await;
+                continue;
+            }
             let title = &mut existing_titles[index];
             heal_scanned_title_root_folder_id(app, library.as_ref(), title).await?;
             maybe_probe_existing_series_title_for_background_refresh(
@@ -388,25 +442,32 @@ pub(super) async fn background_refresh_series(
             prepare_series_library_scan_candidates(folder_batch, None).await?;
         let mut unresolved_candidates = Vec::new();
 
-        for candidate in prepared_candidates {
-            let candidate = process_series_refresh_candidate(
-                app,
-                library.as_ref(),
-                facet,
-                library_id,
-                library_path,
-                session_id,
-                candidate,
-                &mut executor,
-                &mut existing_titles,
-                &mut existing_titles_by_name,
-                &mut existing_titles_by_tvdb_id,
-                &mut existing_titles_by_imdb_id,
-                &mut existing_titles_by_tmdb_id,
-                &mut existing_titles_by_folder_path,
+        for mut candidate in prepared_candidates {
+            candidate.linked_folders = linked_folders_for(&linked_folders, &candidate.folder_path);
+            let candidate_path = candidate.folder_path.clone();
+            let candidate = skip_linked_folder_refusal(
+                process_series_refresh_candidate(
+                    app,
+                    library.as_ref(),
+                    facet,
+                    library_id,
+                    library_path,
+                    session_id,
+                    candidate,
+                    &mut executor,
+                    &mut existing_titles,
+                    &mut existing_titles_by_name,
+                    &mut existing_titles_by_tvdb_id,
+                    &mut existing_titles_by_imdb_id,
+                    &mut existing_titles_by_tmdb_id,
+                    &mut existing_titles_by_folder_path,
+                    &mut summary,
+                )
+                .await,
+                &candidate_path,
                 &mut summary,
-            )
-            .await?;
+            )?
+            .flatten();
             if let Some(candidate) = candidate {
                 unresolved_candidates.push(candidate);
             } else {
@@ -430,7 +491,8 @@ pub(super) async fn background_refresh_series(
 
         for ready_candidates in ready_candidate_batches {
             for candidate in ready_candidates {
-                process_resolved_series_refresh_candidate(
+                let candidate_path = candidate.folder_path.clone();
+                let result = process_resolved_series_refresh_candidate(
                     app,
                     library.as_ref(),
                     actor,
@@ -449,7 +511,8 @@ pub(super) async fn background_refresh_series(
                     &mut existing_titles_by_folder_path,
                     &mut summary,
                 )
-                .await?;
+                .await;
+                skip_linked_folder_refusal(result, &candidate_path, &mut summary)?;
                 coordinator.mark_title_match_completed(1).await;
             }
 
@@ -496,7 +559,7 @@ pub(super) async fn background_refresh_movies(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, boundary_rejections) = refresh_title_boundaries(
+    let (folders, linked_folders, boundary_rejections) = refresh_title_boundaries(
         app,
         &MediaFacet::Movie,
         library_id,
@@ -561,6 +624,16 @@ pub(super) async fn background_refresh_movies(
             crate::stored_paths::folder_path_identity_key(&path_to_stored_string(&entry.path))
                 .and_then(|key| existing_titles_by_probe_path.get(&key).copied());
         if let Some(index) = owner_index {
+            let linked = linked_folders_for(&linked_folders, &entry.path);
+            let adopted = skip_linked_folder_refusal(
+                super::scan_candidates::adopt_candidate_linked_folders(app, &linked).await,
+                &entry.path,
+                &mut summary,
+            )?;
+            if adopted.is_none() {
+                coordinator.mark_title_match_completed(1).await;
+                continue;
+            }
             let title = &mut existing_titles[index];
             heal_scanned_title_root_folder_id(app, library.as_ref(), title).await?;
             let title = &*title;
@@ -594,24 +667,32 @@ pub(super) async fn background_refresh_movies(
         .await?;
         let mut unresolved_candidates = Vec::new();
 
-        for candidate in prepared_entries {
-            let candidate = process_movie_refresh_candidate(
-                app,
-                library.as_ref(),
-                actor,
-                library_id,
-                candidate,
-                &mut executor,
-                &mut existing_titles,
-                &mut existing_titles_by_name,
-                &mut existing_titles_by_tvdb_id,
-                &mut existing_titles_by_imdb_id,
-                &mut existing_titles_by_tmdb_id,
-                root,
-                &mut existing_titles_by_probe_path,
+        for mut candidate in prepared_entries {
+            candidate.linked_folders =
+                linked_folders_for(&linked_folders, Path::new(&candidate.file.path));
+            let candidate_path = PathBuf::from(&candidate.file.path);
+            let candidate = skip_linked_folder_refusal(
+                process_movie_refresh_candidate(
+                    app,
+                    library.as_ref(),
+                    actor,
+                    library_id,
+                    candidate,
+                    &mut executor,
+                    &mut existing_titles,
+                    &mut existing_titles_by_name,
+                    &mut existing_titles_by_tvdb_id,
+                    &mut existing_titles_by_imdb_id,
+                    &mut existing_titles_by_tmdb_id,
+                    root,
+                    &mut existing_titles_by_probe_path,
+                    &mut summary,
+                )
+                .await,
+                &candidate_path,
                 &mut summary,
-            )
-            .await?;
+            )?
+            .flatten();
             if let Some(candidate) = candidate {
                 unresolved_candidates.push(candidate);
             } else {
@@ -635,7 +716,8 @@ pub(super) async fn background_refresh_movies(
 
         for ready_candidates in ready_candidate_batches {
             for candidate in ready_candidates {
-                process_resolved_movie_refresh_candidate(
+                let candidate_path = PathBuf::from(&candidate.file.path);
+                let result = process_resolved_movie_refresh_candidate(
                     app,
                     library.as_ref(),
                     actor,
@@ -653,7 +735,8 @@ pub(super) async fn background_refresh_movies(
                     &mut existing_titles_by_probe_path,
                     &mut summary,
                 )
-                .await?;
+                .await;
+                skip_linked_folder_refusal(result, &candidate_path, &mut summary)?;
                 coordinator.mark_title_match_completed(1).await;
             }
 
