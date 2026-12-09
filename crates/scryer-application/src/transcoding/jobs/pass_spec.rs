@@ -5,6 +5,7 @@
 use scryer_transcode_command as command;
 
 use super::TranscodePass;
+use super::disc::RemuxTrack;
 use super::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
     PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
@@ -18,8 +19,27 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 
 /// A pass as the worker runs it: always Matroska out, the video encoded
 /// with an AV1 or HEVC encoder or copied as a side track, decoded in
-/// software, read from the start of the source.
+/// software, read from the start of the source. A disc job's copy pass is
+/// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
+    if let Some(side) = &pass.remux {
+        return command::PassSpec {
+            kind: command::PassKind::Remux,
+            threads: pass.threads,
+            source: command::Source {
+                format: command::SourceFormat::Mpegts,
+                seek_cs: 0,
+                probe: Some(command::Probe {
+                    duration_us: MPEGTS_PROBE_US,
+                    bytes: MPEGTS_PROBE_BYTES,
+                }),
+            },
+            video: None,
+            tracks: side.tracks.iter().map(|track| remux_track(*track)).collect(),
+            attachments: false,
+            covers: false,
+        };
+    }
     command::PassSpec {
         kind: command::PassKind::Transcode,
         threads: pass.threads,
@@ -163,6 +183,31 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     }
 }
 
+/// A copy pass's stream, named by its packet id.
+fn remux_track(track: RemuxTrack) -> command::SideTrack {
+    match track {
+        RemuxTrack::Copy { stream_id } => command::SideTrack::Copy {
+            stream: stream_id,
+            stream_id: Some(stream_id),
+            drop_before: None,
+            subtitle: None,
+            title: command::Title::Keep,
+            default: command::DefaultFlag::Keep,
+        },
+        RemuxTrack::Lpcm { stream_id } => command::SideTrack::Lpcm {
+            stream_id,
+            title: command::Title::Keep,
+            default: command::DefaultFlag::Keep,
+        },
+        RemuxTrack::Truehd { stream_id, core } => command::SideTrack::Truehd {
+            stream_id,
+            core,
+            title: command::Title::Keep,
+            default: command::DefaultFlag::Keep,
+        },
+    }
+}
+
 /// The tune the tuning table chose, when it chose one.
 fn video_tune(tuning: &[TunedSetting]) -> Option<command::Tune> {
     tuning.iter().find_map(|setting| match setting {
@@ -256,6 +301,7 @@ mod tests {
 
     fn pass(encoder: PlannedEncoder) -> TranscodePass {
         TranscodePass {
+            remux: None,
             source_format: PlannedSourceFormat::Mov,
             video: Some(PassVideo {
                 encoder,
@@ -466,5 +512,97 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    fn remux_pass(tracks: Vec<RemuxTrack>) -> TranscodePass {
+        use super::super::disc::DiscItem;
+        use super::super::plan::TranscodePlan;
+        let lpcm = tracks
+            .iter()
+            .any(|track| matches!(track, RemuxTrack::Lpcm { .. }));
+        let plan: TranscodePlan = serde_json::from_value(serde_json::json!({
+            "profile": super::super::plan::tests_snapshot(),
+            "source_format": "mpegts",
+            "remux": { "lpcm": lpcm },
+        }))
+        .expect("plan");
+        let item = DiscItem {
+            clip_path: "BDMV/STREAM/00001.m2ts".into(),
+            offset: 0,
+            length: 192 * 100,
+            in_45k: 0,
+            out_45k: 45_000,
+            connection: 1,
+            tracks,
+        };
+        super::super::plan::remux_pass(&plan, &item)
+    }
+
+    #[test]
+    fn a_copy_pass_is_a_remux_the_command_accepts_and_names_its_field() {
+        let pass = remux_pass(vec![
+            RemuxTrack::Copy { stream_id: 0x1011 },
+            RemuxTrack::Truehd {
+                stream_id: 0x1100,
+                core: 3,
+            },
+            RemuxTrack::Lpcm { stream_id: 0x1101 },
+            RemuxTrack::Copy { stream_id: 0x1200 },
+        ]);
+        let spec = pass_spec(&pass);
+        spec.validate().expect("the remux spec is valid");
+        assert_eq!(spec.kind, command::PassKind::Remux);
+        assert_eq!(spec.source.format, command::SourceFormat::Mpegts);
+        assert!(spec.video.is_none());
+        assert_eq!(
+            spec.tracks[1],
+            command::SideTrack::Truehd {
+                stream_id: 0x1100,
+                core: 3,
+                title: command::Title::Keep,
+                default: command::DefaultFlag::Keep,
+            }
+        );
+        let mut planned = pass.fields_used();
+        let mut named = spec.fields_used();
+        planned.sort_unstable();
+        named.sort_unstable();
+        assert_eq!(planned, named);
+        assert!(planned.contains(&command::fields::REMUX));
+    }
+
+    #[test]
+    fn an_lpcm_copy_is_refused_by_an_ffmpeg_without_its_decoder() {
+        let spec = pass_spec(&remux_pass(vec![
+            RemuxTrack::Copy { stream_id: 0x1011 },
+            RemuxTrack::Lpcm { stream_id: 0x1100 },
+        ]));
+        let devices = std::collections::HashMap::new();
+        let encoders = vec![command::FLAC_ENCODER.to_string()];
+        let without = vec!["h264".to_string()];
+        let with = vec![command::LPCM_DECODER.to_string()];
+        let dialect = command::Dialect::for_build(
+            Some(command::FFMPEG_FLOOR),
+            command::Os::Linux,
+        )
+        .expect("dialect");
+        let translate = |decoders: &[String]| {
+            command::translate(
+                &spec,
+                &dialect,
+                &command::PassContext {
+                    input: command::Input::Link("http://127.0.0.1:1/source.m2ts"),
+                    devices: &devices,
+                    filters: command::Filters::Unknown,
+                    decoders: command::Codecs::Listed(decoders),
+                    encoders: command::Codecs::Listed(&encoders),
+                    fork: None,
+                },
+            )
+        };
+        let refused = translate(&without).expect_err("no pcm_bluray decoder");
+        assert_eq!(refused.code, command::codes::AUDIO_CODEC);
+        translate(&with)
+            .expect("the decoder and encoder are listed");
     }
 }

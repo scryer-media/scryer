@@ -1875,6 +1875,7 @@ libx265 AVOptions:\n\
 
         fn spec() -> scryer_transcode_command::PassSpec {
             pass_spec::pass_spec(&TranscodePass {
+                remux: None,
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(PassVideo {
                     encoder: PlannedEncoder::SvtAv1,

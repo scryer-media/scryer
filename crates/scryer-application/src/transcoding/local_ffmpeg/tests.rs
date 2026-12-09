@@ -228,6 +228,7 @@ mod scripts {
 
     fn pass() -> TranscodePass {
         TranscodePass {
+            remux: None,
             source_format: PlannedSourceFormat::Matroska,
             video: Some(PassVideo {
                 encoder: PlannedEncoder::SvtAv1,

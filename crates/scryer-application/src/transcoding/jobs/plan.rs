@@ -532,6 +532,18 @@ pub struct TranscodePlan {
     /// known duration the progress has no total.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_us: Option<u64>,
+    /// A disc job's copy of its title: each pass copies one play item's
+    /// streams ([`remux_pass`]). `None` for every other plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remux: Option<PlanRemux>,
+}
+
+/// What every copy pass of a disc job asks of the executor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PlanRemux {
+    /// A track is Blu-ray LPCM, written as FLAC.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lpcm: bool,
 }
 
 /// The source duration a plan's progress is measured against, in
@@ -640,6 +652,32 @@ pub struct TranscodePass {
     /// leaves the choice to each library there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub threads: Option<u16>,
+    /// A disc job's copy pass: the streams of one play item, copied into
+    /// one Matroska stream. Such a pass has no video encode and no other
+    /// track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remux: Option<RemuxSide>,
+}
+
+/// The streams a copy pass writes, by packet id, in output order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemuxSide {
+    pub tracks: Vec<super::disc::RemuxTrack>,
+    /// A track is Blu-ray LPCM, written as FLAC: the plan's
+    /// [`PlanRemux::lpcm`], kept on a pass made for checking an executor,
+    /// which names no track.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lpcm: bool,
+}
+
+impl RemuxSide {
+    fn lpcm(&self) -> bool {
+        self.lpcm
+            || self
+                .tracks
+                .iter()
+                .any(|track| matches!(track, super::disc::RemuxTrack::Lpcm { .. }))
+    }
 }
 
 impl TranscodePass {
@@ -663,6 +701,7 @@ impl TranscodePass {
             &self.tracks,
             self.attachments,
             &self.stream_ids,
+            self.remux.as_ref().map(|side| PlanRemux { lpcm: side.lpcm() }),
         );
         if streams.attachments {
             used.push(fields::ATTACHMENTS);
@@ -681,6 +720,9 @@ impl TranscodePass {
         }
         if streams.subtitles {
             used.push(fields::SUBTITLE);
+        }
+        if streams.remux {
+            used.push(fields::REMUX);
         }
         if self.threads.is_some() {
             used.push(fields::THREADS);
@@ -759,6 +801,13 @@ pub struct StreamDemands {
     pub default_flags: bool,
     /// A subtitle track is copied.
     pub subtitles: bool,
+    /// The pass copies a disc's play item ([`TranscodePass::remux`]).
+    pub remux: bool,
+    /// The copy converts Blu-ray LPCM to FLAC. The executor's ffmpeg must
+    /// list the `pcm_bluray` decoder and the `flac` encoder; a worker's
+    /// check-in does not carry its decoder listing, so the executor checks
+    /// both when it builds the pass and refuses it without them.
+    pub lpcm: bool,
 }
 
 impl StreamDemands {
@@ -767,6 +816,7 @@ impl StreamDemands {
         tracks: &[PlannedTrack],
         attachments: bool,
         stream_ids: &BTreeMap<u32, u32>,
+        remux: Option<PlanRemux>,
     ) -> Self {
         let added_track = tracks
             .iter()
@@ -774,7 +824,8 @@ impl StreamDemands {
         Self {
             probe: source_format == PlannedSourceFormat::Mpegts,
             attachments,
-            stream_ids: !stream_ids.is_empty(),
+            // A copy names every stream it takes by its packet id.
+            stream_ids: !stream_ids.is_empty() || remux.is_some(),
             added_track,
             default_flags: added_track || tracks.iter().any(|track| track.default_flag().is_some()),
             subtitles: tracks.iter().any(|track| {
@@ -786,6 +837,8 @@ impl StreamDemands {
                     }
                 )
             }),
+            remux: remux.is_some(),
+            lpcm: remux.is_some_and(|remux| remux.lpcm),
         }
     }
 
@@ -797,6 +850,7 @@ impl StreamDemands {
             &plan.tracks,
             plan.pass_attachments(),
             &plan.stream_ids,
+            plan.remux,
         )
     }
 }
@@ -1013,6 +1067,7 @@ pub fn compose_from(
         stream_ids,
         notices,
         duration_us: duration_us(source),
+        remux: None,
     })
 }
 
@@ -2134,7 +2189,70 @@ fn resolve_with(
         stream_ids: plan.stream_ids.clone(),
         // The executor's thread setting is added where the pass is given.
         threads: None,
+        remux: plan.remux.map(|remux| RemuxSide {
+            tracks: Vec::new(),
+            lpcm: remux.lpcm,
+        }),
     }
+}
+
+/// A disc job's copy pass for one play item: its streams by packet id,
+/// read from the item's byte range of its clip.
+pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> TranscodePass {
+    TranscodePass {
+        source_format: PlannedSourceFormat::Mpegts,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: BTreeMap::new(),
+        threads: None,
+        remux: Some(RemuxSide {
+            tracks: item.tracks.clone(),
+            lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+        }),
+    }
+}
+
+/// The plan of a disc job's copy: the title's play items copied into one
+/// Matroska file, with the profile kept for the encode that may follow.
+/// The profile must run where any transcode runs, as [`compose`] requires.
+pub fn compose_disc(
+    profile: &TranscodeProfile,
+    disc: &super::disc::DiscRemux,
+) -> AppResult<TranscodePlan> {
+    if profile.encoder != TranscodeEncoder::RemoteWorker {
+        return Err(AppError::validation_refused(
+            refusal::EXECUTOR_UNAVAILABLE,
+            "Transcodes run on remote workers only for now.",
+        ));
+    }
+    let ticks = disc.items.iter().fold(0u64, |sum, item| {
+        sum.saturating_add(u64::from(item.out_45k.saturating_sub(item.in_45k)))
+    });
+    let lpcm = disc.items.iter().any(|item| {
+        item.tracks
+            .iter()
+            .any(|track| matches!(track, super::disc::RemuxTrack::Lpcm { .. }))
+    });
+    Ok(TranscodePlan {
+        profile: crate::transcoding::record::ProfileSnapshot::of(profile),
+        source_format: PlannedSourceFormat::Mpegts,
+        video: None,
+        tracks: Vec::new(),
+        attachments: 0,
+        covers: 0,
+        covers_convertible: false,
+        carry_covers: false,
+        videotoolbox_hdr: false,
+        variance_boost: false,
+        scryer_ffmpeg: false,
+        content: None,
+        stream_ids: BTreeMap::new(),
+        notices: Vec::new(),
+        duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
+        remux: Some(PlanRemux { lpcm }),
+    })
 }
 
 fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
@@ -2429,6 +2547,7 @@ mod tests {
         assert_eq!(video.bit_depth, Out::Eight);
         let pass = resolve(
             &TranscodePlan {
+                remux: None,
                 profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
@@ -2497,6 +2616,62 @@ mod tests {
         assert_eq!(video.bit_depth, PlannedBitDepth::Eight);
     }
 
+    /// A disc's copy is one Matroska file from every play item: its length
+    /// is the items' windows summed, it says when a stream is LPCM, and a
+    /// worker runs its passes only when it reads the copy and stream-id
+    /// fields.
+    #[test]
+    fn a_disc_copy_plans_its_length_and_asks_for_the_copy_fields() {
+        use super::super::disc::{DiscItem, DiscRemux, DiscStage, RemuxTrack};
+        use scryer_transcode_command::fields;
+        let item = |in_45k: u32, out_45k: u32, tracks: Vec<RemuxTrack>| DiscItem {
+            clip_path: "BDMV/STREAM/00001.m2ts".into(),
+            offset: 0,
+            length: 6144,
+            in_45k,
+            out_45k,
+            connection: 1,
+            tracks,
+        };
+        let disc = DiscRemux {
+            root: "/downloads/Synthetic Film (2001)".into(),
+            title_id: "00800.mpls".into(),
+            tracks: Vec::new(),
+            items: vec![
+                item(90_000, 180_000, vec![RemuxTrack::Copy { stream_id: 0x1011 }]),
+                item(0, 45_000, vec![RemuxTrack::Lpcm { stream_id: 0x1100 }]),
+            ],
+            chapters: Vec::new(),
+            forced_subtitle: None,
+            stage: DiscStage::Remux,
+            clips: Vec::new(),
+        };
+        let profile = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let plan = compose_disc(&profile, &disc).unwrap();
+        assert_eq!(plan.duration_us, Some(3_000_000));
+        assert_eq!(plan.remux, Some(PlanRemux { lpcm: true }));
+        assert_eq!(plan.source_format, PlannedSourceFormat::Mpegts);
+
+        let pass = remux_pass(&plan, &disc.items[0]);
+        let used = pass.fields_used();
+        for field in [fields::REMUX, fields::STREAM_ID, fields::PROBE] {
+            assert!(used.contains(&field), "{field} in {used:?}");
+        }
+        assert!(!pass.read_by(&WorkerCheckIn::default()));
+        let knows_all = WorkerCheckIn {
+            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            ..WorkerCheckIn::default()
+        };
+        assert!(pass.read_by(&knows_all));
+
+        let mut local = profile.clone();
+        local.encoder = TranscodeEncoder::InScryer;
+        assert!(compose_disc(&local, &disc).is_err());
+    }
+
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {
         let mut check_in = WorkerCheckIn::default();
         check_in.ffmpeg.found = true;
@@ -2508,6 +2683,7 @@ mod tests {
     /// A plan around `video` with no tracks, for the capability key tests.
     fn keyed_plan(video: Option<PlannedVideo>) -> TranscodePlan {
         TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video,
@@ -2926,6 +3102,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -3788,6 +3965,7 @@ mod tests {
         )
         .unwrap();
         let plan = TranscodePlan {
+            remux: None,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),

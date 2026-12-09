@@ -238,6 +238,7 @@ fn report(end: PassEnd) -> PassReport {
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: vec![PlannedTrack::copy(0)],

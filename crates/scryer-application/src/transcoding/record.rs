@@ -678,6 +678,7 @@ mod tests {
 
     fn copy_pass() -> TranscodePass {
         TranscodePass {
+            remux: None,
             source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
             video: None,
             tracks: Vec::new(),

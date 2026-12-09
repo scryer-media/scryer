@@ -59,6 +59,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         failed_runs: 0,
         confirmed_segments: 0,
         plan: TranscodePlan {
+            remux: None,
             profile: scryer_application::transcoding::record::ProfileSnapshot {
                 profile_id: "profile-synthetic".to_string(),
                 name: "Synthetic".to_string(),
@@ -793,6 +794,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -902,6 +904,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
@@ -951,6 +954,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),

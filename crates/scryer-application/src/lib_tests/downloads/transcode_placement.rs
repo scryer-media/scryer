@@ -132,6 +132,7 @@ async fn hold_job_with_record(placement: &Placement, run: u32) {
     let jobs = &placement.fixture.app.services.config.transcode_jobs;
     assert!(jobs.insert_if_none_open(&job).await.expect("job held"));
     let pass = crate::transcoding::jobs::plan::TranscodePass {
+        remux: None,
         source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
         video: None,
         tracks: Vec::new(),
