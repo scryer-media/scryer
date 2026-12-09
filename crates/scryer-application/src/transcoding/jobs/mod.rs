@@ -44,6 +44,7 @@ pub(crate) use place::{
     PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
 };
 pub use plan::{TranscodePass, TranscodePlan};
+pub(crate) use queue::DiscImportJob;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
@@ -747,6 +748,55 @@ pub struct AssemblyFailure {
     pub detail: String,
 }
 
+/// What adding a disc job's play-item piece to its title's file needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscAppendRequest {
+    pub job_id: String,
+    /// The title, its play items and its tracks.
+    pub disc: disc::DiscRemux,
+    /// The play item the piece is of.
+    pub item: usize,
+    /// The piece; `None` when no piece of the item is held, which is
+    /// right only when the title's file already holds the item.
+    pub piece: Option<PathBuf>,
+    /// The title's file in Scryer's scratch; created when missing.
+    pub output: PathBuf,
+    /// The file's progress record beside it; created when missing.
+    pub record: PathBuf,
+}
+
+/// What an append left.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscAppended {
+    /// The file holds the items before `next`, and `next` is copied next.
+    Appended { next: usize },
+    /// The file holds every item and is finished.
+    Finished(AssembledFile),
+}
+
+/// What kind of failure an append met.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiscAppendFault {
+    /// Two items do not meet at their seam, or an item's length is not its
+    /// play item's.
+    SeamCheck,
+    /// The piece's tracks are not the title's.
+    Tracks,
+    Other,
+}
+
+/// Why adding a piece failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscAppendFailure {
+    pub fault: DiscAppendFault,
+    /// The join's own reason code, when it gave one.
+    pub code: Option<String>,
+    /// The output track, from 1, the failure is about, when it is about
+    /// one.
+    pub track: Option<u32>,
+    pub detail: String,
+}
+
 /// Joins a finished run's pieces into one Matroska file in Scryer's scratch.
 #[async_trait]
 pub trait TranscodeAssembler: Send + Sync {
@@ -754,6 +804,20 @@ pub trait TranscodeAssembler: Send + Sync {
     /// waits in [`TranscodeJobState::Assembling`] while it cannot.
     fn available(&self) -> bool;
     async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure>;
+
+    /// Add a disc job's play-item piece to its title's file, and finish the
+    /// file once it holds every item. Never writes the piece or the disc.
+    async fn append_disc(
+        &self,
+        _request: DiscAppendRequest,
+    ) -> Result<DiscAppended, DiscAppendFailure> {
+        Err(DiscAppendFailure {
+            fault: DiscAppendFault::Other,
+            code: None,
+            track: None,
+            detail: "this build cannot add a disc's pieces to its title".to_string(),
+        })
+    }
 }
 
 /// No join in this build.
@@ -960,13 +1024,11 @@ impl TranscodeJobRepository for InMemoryTranscodeJobRepository {
             .filter(|job| job.state.is_open())
             .filter_map(|job| {
                 let media_file_id = job.subject.media_file_id()?;
-                wanted
-                    .contains(media_file_id)
-                    .then(|| TranscodeOpenChoice {
-                        media_file_id: media_file_id.to_string(),
-                        profile_id: job.profile_id.clone(),
-                        original: job.original,
-                    })
+                wanted.contains(media_file_id).then(|| TranscodeOpenChoice {
+                    media_file_id: media_file_id.to_string(),
+                    profile_id: job.profile_id.clone(),
+                    original: job.original,
+                })
             })
             .collect())
     }
@@ -1103,7 +1165,10 @@ impl TranscodeSource {
 
 pub fn disc_subject(job: &TranscodeJob) -> AppResult<&str> {
     job.subject.import_id().ok_or_else(|| {
-        AppError::Repository(format!("transcode job {} is not a disc import's job", job.id))
+        AppError::Repository(format!(
+            "transcode job {} is not a disc import's job",
+            job.id
+        ))
     })
 }
 

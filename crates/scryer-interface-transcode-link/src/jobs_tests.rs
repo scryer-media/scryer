@@ -143,10 +143,7 @@ impl Fixture {
     }
 
     fn grant(&self) -> String {
-        match self
-            .jobs
-            .grant(WORKER, JOB, &self.file_source())
-        {
+        match self.jobs.grant(WORKER, JOB, &self.file_source()) {
             Push::Job { handle, .. } => handle,
             other => panic!("not a job push: {other:?}"),
         }
@@ -951,7 +948,13 @@ async fn a_source_of_extents_reads_across_an_extent_boundary() {
         other => panic!("not a job push: {other:?}"),
     };
     let lease = fresh.source_lease(&handle, 0, 10);
-    assert!(fresh.jobs.read(&fresh.sink, WORKER, &lease, 0, 10).await.is_err());
+    assert!(
+        fresh
+            .jobs
+            .read(&fresh.sink, WORKER, &lease, 0, 10)
+            .await
+            .is_err()
+    );
     assert_eq!(
         *fresh.sink.changed.lock().unwrap(),
         vec![(JOB.to_string(), Some(1000))]
@@ -1042,7 +1045,9 @@ fn a_run_of_another_source_is_given_the_source_before_its_pass() {
 
     fixture.jobs.act(WORKER, start(item.clone(), 2));
     let handle = match fixture.pushes.try_recv().unwrap() {
-        Push::Job { job, handle, size, .. } => {
+        Push::Job {
+            job, handle, size, ..
+        } => {
             assert_eq!((job.as_str(), size), (JOB, 4));
             handle
         }

@@ -12,15 +12,21 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
+use scryer_application::transcoding::jobs::disc::DiscRemux;
 use scryer_application::transcoding::jobs::{
-    AssembledFile, AssemblyFailure, AssemblyRequest, TranscodeAssembler,
+    AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
+    DiscAppendRequest, DiscAppended, TranscodeAssembler,
 };
 use scryer_matroska_join::reasons::{
-    TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+    TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+    TRANSCODE_JOIN_APPEND_RECORD_MISMATCH, TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,
+    TRANSCODE_JOIN_APPEND_TRACK_MISMATCH, TRANSCODE_JOIN_INPUT_UNREADABLE,
+    TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
-    InputSource, JoinJob, JoinLimits, MetadataInput, SidePiece, TrackContinuation,
-    join_without_digests,
+    AppendPlan, Appender, ChapterMark, Connection, InputSource, JoinError, JoinJob, JoinLimits,
+    MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
+    join_without_digests, piece_tracks,
 };
 
 /// Bytes read or written at a time: by the join from an input, and into the
@@ -57,6 +63,206 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
                 })
             })
     }
+
+    async fn append_disc(
+        &self,
+        request: DiscAppendRequest,
+    ) -> Result<DiscAppended, DiscAppendFailure> {
+        tokio::task::spawn_blocking(move || append_disc_blocking(&request))
+            .await
+            .unwrap_or_else(|error| {
+                Err(DiscAppendFailure {
+                    fault: DiscAppendFault::Other,
+                    code: None,
+                    track: None,
+                    detail: format!("the append task ended early: {error}"),
+                })
+            })
+    }
+}
+
+fn append_failure(code: &str, track: Option<u32>, detail: String) -> DiscAppendFailure {
+    let fault = match code {
+        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED | TRANSCODE_JOIN_APPEND_DURATION_MISMATCH => {
+            DiscAppendFault::SeamCheck
+        }
+        TRANSCODE_JOIN_APPEND_TRACK_MISMATCH => DiscAppendFault::Tracks,
+        _ => DiscAppendFault::Other,
+    };
+    DiscAppendFailure {
+        fault,
+        code: Some(code.to_string()),
+        track,
+        detail,
+    }
+}
+
+fn join_failure(error: &JoinError) -> DiscAppendFailure {
+    let track = match error {
+        JoinError::AppendTrackMismatch { track, .. }
+        | JoinError::AppendSeamCheckFailed { track, .. }
+        | JoinError::AppendDurationMismatch { track, .. } => u32::try_from(*track).ok(),
+        _ => None,
+    };
+    append_failure(error.reason(), track, error.to_string())
+}
+
+/// The appender's plan for a disc title: each piece numbers its tracks from
+/// 1 in output order, as the copy pass maps them.
+fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
+    let numbers: Vec<u64> = (1..=disc.tracks.len() as u64).collect();
+    let items = disc
+        .items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let connection = match index {
+                0 => Some(Connection::Cut),
+                _ => Connection::from_condition(item.connection),
+            };
+            let connection = connection.ok_or_else(|| {
+                append_failure(
+                    TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                    None,
+                    format!(
+                        "play item {index} has connection condition {}",
+                        item.connection
+                    ),
+                )
+            })?;
+            Ok(PlayItem {
+                in_time: Ticks45k(u64::from(item.in_45k)),
+                out_time: Ticks45k(u64::from(item.out_45k)),
+                connection,
+                tracks: numbers.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
+    Ok(AppendPlan {
+        items,
+        tracks: disc
+            .tracks
+            .iter()
+            .map(|track| OutputTrack {
+                language: track.language.clone().unwrap_or_else(|| "und".to_string()),
+            })
+            .collect(),
+        chapters: disc
+            .chapters
+            .iter()
+            .map(|chapter| ChapterMark {
+                at: Ticks45k(chapter.at_45k),
+                name: chapter.name.clone(),
+            })
+            .collect(),
+        forced_subtitle: disc.forced_subtitle.map(|index| index as usize),
+        title: None,
+        tolerance: SeamTolerance::default(),
+        limits: JoinLimits::default(),
+    })
+}
+
+/// The piece carries the title's tracks: as many as the title has, each
+/// with the codec the title writes in its place.
+fn check_piece_tracks(disc: &DiscRemux, piece: &DiskInput) -> Result<(), DiscAppendFailure> {
+    let mut found =
+        piece_tracks(piece, &JoinLimits::default()).map_err(|error| join_failure(&error))?;
+    found.sort_by_key(|track| track.number);
+    if found.len() != disc.tracks.len() {
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            None,
+            format!(
+                "the piece has {} tracks; the title has {}",
+                found.len(),
+                disc.tracks.len()
+            ),
+        ));
+    }
+    for (index, (piece_track, wanted)) in found.iter().zip(&disc.tracks).enumerate() {
+        if piece_track.codec_id != wanted.codec_id {
+            return Err(append_failure(
+                TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                u32::try_from(index + 1).ok(),
+                format!(
+                    "track {} is {}; the title writes {}",
+                    index + 1,
+                    piece_track.codec_id,
+                    wanted.codec_id
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Open a working file of the title for reading and writing, creating it
+/// when it is missing and keeping what it holds.
+fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFailure> {
+    Disk::process()
+        .open_blocking(path, Open::create_or_keep())
+        .map_err(|error| {
+            append_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                None,
+                format!("opening {what}: {error}"),
+            )
+        })
+}
+
+fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
+    let plan = append_plan(&request.disc)?;
+    let last = plan.items.len();
+    let output = working_file(&request.output, "the title's file")?;
+    let record = working_file(&request.record, "the title's progress record")?;
+    let mut appender =
+        Appender::open(plan, output, record).map_err(|error| join_failure(&error))?;
+    let next = appender.next_item().unwrap_or(last);
+    if next == request.item {
+        let Some(piece) = &request.piece else {
+            return Err(append_failure(
+                TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+                None,
+                format!("play item {} has no piece to add", request.item),
+            ));
+        };
+        let piece = DiskInput(piece.clone());
+        check_piece_tracks(&request.disc, &piece)?;
+        appender
+            .append(&piece)
+            .map_err(|error| join_failure(&error))?;
+    } else if next != request.item + 1 {
+        // The record holds neither the items before this one nor this one
+        // as well: it is not this job's.
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+            None,
+            format!(
+                "the title's file goes on at play item {next}, not {}",
+                request.item
+            ),
+        ));
+    }
+    if let Some(next) = appender.next_item() {
+        return Ok(DiscAppended::Appended { next });
+    }
+    appender.finish().map_err(|error| join_failure(&error))?;
+    let file = Disk::process()
+        .open_blocking(&request.output, Open::read().sequentially())
+        .map_err(|error| {
+            append_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                None,
+                format!("reading the title's file: {error}"),
+            )
+        })?;
+    digest(file).map(DiscAppended::Finished).map_err(|error| {
+        append_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            None,
+            format!("reading the title's file: {error}"),
+        )
+    })
 }
 
 fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
@@ -380,5 +586,241 @@ mod tests {
             Some(TRANSCODE_JOIN_OUTPUT_UNWRITABLE)
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    mod disc {
+        use super::*;
+        use scryer_application::transcoding::jobs::disc::{
+            DiscItem, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+        };
+
+        const FRAME: i64 = 40;
+        const AFRAME: i64 = 32;
+
+        /// A play item's window on its clip's clock, in ms.
+        const ITEMS: [(i64, i64); 3] = [(1000, 3000), (5000, 6000), (8000, 9000)];
+
+        fn disc(items: usize) -> DiscRemux {
+            DiscRemux {
+                root: "/synthetic/disc".into(),
+                title_id: "00800.mpls".into(),
+                tracks: vec![
+                    DiscTrack {
+                        kind: DiscTrackKind::Video,
+                        pid: 0x1011,
+                        coding_type: 0x24,
+                        codec_id: "V_AV1".into(),
+                        language: None,
+                    },
+                    DiscTrack {
+                        kind: DiscTrackKind::Audio,
+                        pid: 0x1100,
+                        coding_type: 0x81,
+                        codec_id: "A_AC3".into(),
+                        language: Some("eng".into()),
+                    },
+                ],
+                items: ITEMS[..items]
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (in_ms, out_ms))| DiscItem {
+                        clip_path: format!("BDMV/STREAM/0000{index}.m2ts"),
+                        offset: 0,
+                        length: 1000,
+                        in_45k: (*in_ms as u32) * 45,
+                        out_45k: (*out_ms as u32) * 45,
+                        connection: 1,
+                        tracks: vec![
+                            RemuxTrack::Copy { stream_id: 0x1011 },
+                            RemuxTrack::Copy { stream_id: 0x1100 },
+                        ],
+                    })
+                    .collect(),
+                chapters: vec![],
+                forced_subtitle: None,
+                stage: DiscStage::Remux,
+                clips: vec![],
+                appended: 0,
+            }
+        }
+
+        /// A piece of the item: video with a key frame at its in-time and
+        /// every 12 frames, and audio; both run a little past the window.
+        fn piece(item: usize, audio: SynthTrack) -> Vec<u8> {
+            let (in_ms, out_ms) = ITEMS[item];
+            let mut packets: Vec<SynthPacket> = (0..)
+                .map(|n| in_ms - 4 * FRAME + n * FRAME)
+                .take_while(|t| *t < out_ms + 4 * FRAME)
+                .map(|t| {
+                    let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                    SynthPacket::simple(1, t, key, packet_bytes(1, t as u64, 24))
+                })
+                .collect();
+            packets.extend(
+                (0..)
+                    .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                    .take_while(|t| *t < out_ms + 3 * AFRAME)
+                    .map(|t| SynthPacket::simple(2, t, true, packet_bytes(2, t as u64, 12))),
+            );
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut video = SynthTrack::video(1, 0x100 * item as u64 + 1);
+            video.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            SynthFile {
+                scale: 1_000_000,
+                tracks: vec![video, audio],
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        fn ac3(item: usize) -> SynthTrack {
+            SynthTrack::ac3(2, 0x100 * item as u64 + 2)
+        }
+
+        fn request(
+            dir: &std::path::Path,
+            disc: &DiscRemux,
+            item: usize,
+            piece: Option<PathBuf>,
+        ) -> DiscAppendRequest {
+            DiscAppendRequest {
+                job_id: "synthetic-job".into(),
+                disc: disc.clone(),
+                item,
+                piece,
+                output: dir.join("title.mkv"),
+                record: dir.join("title.mkv.append"),
+            }
+        }
+
+        fn write_piece(dir: &std::path::Path, item: usize, bytes: &[u8]) -> PathBuf {
+            let path = dir.join(format!("r{}-side.mkv", item + 1));
+            std::fs::write(&path, bytes).unwrap();
+            path
+        }
+
+        #[tokio::test]
+        async fn items_append_in_order_and_the_last_finishes_the_title() {
+            let dir = scratch("disc-order");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(3);
+            for item in 0..3 {
+                let bytes = piece(item, ac3(item));
+                let path = write_piece(&dir, item, &bytes);
+                let appended = MatroskaJoinAssembler
+                    .append_disc(request(&dir, &disc, item, Some(path.clone())))
+                    .await
+                    .expect("appended");
+                // The piece is only read.
+                assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                if item < 2 {
+                    assert_eq!(appended, DiscAppended::Appended { next: item + 1 });
+                    continue;
+                }
+                let DiscAppended::Finished(file) = appended else {
+                    panic!("the last item finishes the title: {appended:?}");
+                };
+                let title = std::fs::read(dir.join("title.mkv")).unwrap();
+                assert_eq!(file.size, title.len() as u64);
+                assert_eq!(file.blake3, blake3::hash(&title).to_hex().to_string());
+                let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+                let video: Vec<i64> = packets
+                    .iter()
+                    .filter(|packet| packet.track == 1)
+                    .map(|packet| packet.ts)
+                    .collect();
+                // 50 + 25 + 25 frames of 40 ms on one timeline.
+                assert_eq!(video.len(), 100);
+                assert!(video.windows(2).all(|pair| pair[0] < pair[1]));
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn an_item_already_in_the_title_is_not_added_again() {
+            let dir = scratch("disc-resume");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(2);
+            let first = write_piece(&dir, 0, &piece(0, ac3(0)));
+            MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(first)))
+                .await
+                .expect("appended");
+            let size = std::fs::metadata(dir.join("title.mkv")).unwrap().len();
+            // A stop after the append and before the job recorded it asks
+            // for the same item again, its piece gone.
+            let again = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, None))
+                .await
+                .expect("already in");
+            assert_eq!(again, DiscAppended::Appended { next: 1 });
+            assert_eq!(
+                std::fs::metadata(dir.join("title.mkv")).unwrap().len(),
+                size
+            );
+            // An item past the next is another job's record.
+            let ahead = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 1, None))
+                .await
+                .expect_err("no piece for the next item");
+            assert_eq!(ahead.fault, DiscAppendFault::Other);
+            let second = write_piece(&dir, 1, &piece(1, ac3(1)));
+            let finished = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 1, Some(second)))
+                .await
+                .expect("finished");
+            assert!(matches!(finished, DiscAppended::Finished(_)));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_piece_with_other_tracks_is_refused_naming_the_track() {
+            let dir = scratch("disc-tracks");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(2);
+            let wrong = write_piece(&dir, 0, &piece(0, SynthTrack::opus(2, 0x02)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(wrong)))
+                .await
+                .expect_err("opus is not the title's ac3");
+            assert_eq!(failure.fault, DiscAppendFault::Tracks);
+            assert_eq!(failure.track, Some(2));
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_piece_shorter_than_its_item_fails_the_seam_check() {
+            let dir = scratch("disc-seam");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let mut disc = disc(1);
+            // The item says it runs a second longer than its piece does.
+            disc.items[0].out_45k += 45_000;
+            let path = write_piece(&dir, 0, &piece(0, ac3(0)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("too short");
+            assert_eq!(failure.fault, DiscAppendFault::SeamCheck, "{failure:?}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
+        fn an_unknown_connection_condition_is_refused_before_anything_is_written() {
+            let mut disc = disc(2);
+            disc.items[1].connection = 3;
+            let failure = append_plan(&disc).expect_err("condition 3");
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_PLAN_INVALID)
+            );
+        }
     }
 }

@@ -1157,3 +1157,14 @@ fn append_codes_are_stable() {
         "TRANSCODE_JOIN_APPEND_OUTPUT_SHORT"
     );
 }
+
+#[test]
+fn a_piece_lists_its_tracks_from_its_header() {
+    let piece = plain_piece(C0, 1);
+    let listed = crate::piece_tracks(&piece[..], &JoinLimits::default()).expect("tracks");
+    let listed: Vec<(u64, &str)> = listed
+        .iter()
+        .map(|track| (track.number, track.codec_id.as_str()))
+        .collect();
+    assert_eq!(listed, vec![(1, "V_AV1"), (2, "A_AC3"), (3, "S_HDMV/PGS")]);
+}

@@ -5269,3 +5269,400 @@ async fn a_pass_with_nothing_queued_reads_no_facet_setting_and_writes_nothing() 
     );
     assert_eq!(f.jobs.writes(), writes);
 }
+
+/// Stands in for the join: adds a disc's items by writing the title's file
+/// in scratch, and fails the way it is told to.
+#[derive(Default)]
+struct DiscAssembler {
+    requests: StdMutex<Vec<crate::transcoding::jobs::DiscAppendRequest>>,
+    fail: StdMutex<Option<(crate::transcoding::jobs::DiscAppendFault, Option<u32>)>>,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        panic!("a disc's copy never joins segments");
+    }
+
+    async fn append_disc(
+        &self,
+        request: crate::transcoding::jobs::DiscAppendRequest,
+    ) -> Result<crate::transcoding::jobs::DiscAppended, crate::transcoding::jobs::DiscAppendFailure>
+    {
+        use crate::transcoding::jobs::{AssembledFile, DiscAppendFailure, DiscAppended};
+        self.requests.lock().unwrap().push(request.clone());
+        let mut title = std::fs::read(&request.output).unwrap_or_default();
+        title.push(request.item as u8);
+        std::fs::write(&request.output, &title).expect("title written");
+        if let Some((fault, track)) = *self.fail.lock().unwrap() {
+            return Err(DiscAppendFailure {
+                fault,
+                code: Some("TRANSCODE_JOIN_SYNTHETIC".to_string()),
+                track,
+                detail: "synthetic".to_string(),
+            });
+        }
+        let next = request.item + 1;
+        if next < request.disc.items.len() {
+            return Ok(DiscAppended::Appended { next });
+        }
+        Ok(DiscAppended::Finished(AssembledFile {
+            size: title.len() as u64,
+            blake3: blake3::hash(&title).to_hex().to_string(),
+        }))
+    }
+}
+
+/// A synthetic disc folder of `items` clips of 1000 bytes, one play item
+/// each, and its description.
+fn synthetic_disc(
+    root: &std::path::Path,
+    items: usize,
+) -> crate::transcoding::jobs::disc::DiscRemux {
+    use crate::transcoding::jobs::disc::{
+        DiscClipFile, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+    };
+    let stream = root.join("BDMV").join("STREAM");
+    std::fs::create_dir_all(&stream).expect("disc folder");
+    std::fs::write(root.join("BDMV").join("index.bdmv"), b"synthetic index").expect("index");
+    let mut clips = Vec::new();
+    let mut play = Vec::new();
+    for item in 0..items {
+        let name = format!("0000{item}.m2ts");
+        std::fs::write(stream.join(&name), vec![item as u8; 1000]).expect("clip");
+        clips.push(DiscClipFile {
+            name: name.clone(),
+            size: 1000,
+        });
+        play.push(DiscItem {
+            clip_path: format!("BDMV/STREAM/{name}"),
+            offset: 192,
+            length: 768,
+            in_45k: 45_000,
+            out_45k: 90_000,
+            connection: 1,
+            tracks: vec![
+                RemuxTrack::Copy { stream_id: 0x1011 },
+                RemuxTrack::Copy { stream_id: 0x1100 },
+            ],
+        });
+    }
+    DiscRemux {
+        root: root.to_string_lossy().into_owned(),
+        title_id: "00800.mpls".to_string(),
+        tracks: vec![
+            DiscTrack {
+                kind: DiscTrackKind::Video,
+                pid: 0x1011,
+                coding_type: 0x24,
+                codec_id: "V_MPEGH/ISO/HEVC".to_string(),
+                language: None,
+            },
+            DiscTrack {
+                kind: DiscTrackKind::Audio,
+                pid: 0x1100,
+                coding_type: 0x81,
+                codec_id: "A_AC3".to_string(),
+                language: Some("eng".to_string()),
+            },
+        ],
+        items: play,
+        chapters: Vec::new(),
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        clips,
+        appended: 0,
+    }
+}
+
+/// Every file under `root` with its bytes, by path.
+fn folder_bytes(root: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("listed") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(&path).expect("read"));
+            }
+        }
+    }
+    found
+}
+
+struct DiscFixture {
+    f: Fixture,
+    scratch: tempfile::TempDir,
+    disc_dir: tempfile::TempDir,
+    assembler: Arc<DiscAssembler>,
+    worker: String,
+    job: TranscodeJob,
+}
+
+async fn disc_fixture(items: usize) -> DiscFixture {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let disc_dir = tempfile::tempdir().expect("disc");
+    let assembler = Arc::new(DiscAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let disc = synthetic_disc(disc_dir.path(), items);
+    let job = f
+        .app
+        .queue_disc_import_job(
+            crate::transcoding::jobs::DiscImportJob {
+                import_id: "import-synthetic".to_string(),
+                title_id: "title-synthetic".to_string(),
+                facet: None,
+                disc,
+            },
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: None,
+                trigger: JobTriggerSource::SystemInternal,
+                trigger_ref_id: None,
+            },
+        )
+        .await
+        .expect("queued");
+    DiscFixture {
+        f,
+        scratch,
+        disc_dir,
+        assembler,
+        worker,
+        job,
+    }
+}
+
+impl DiscFixture {
+    /// Start the job's next run, check it reads `item`'s byte range, and
+    /// hand in its piece; the pass ends done. The piece's path.
+    async fn copy_item(&self, app: &AppUseCase, item: usize) -> std::path::PathBuf {
+        app.transcode_dispatch_pass().await.expect("dispatch pass");
+        let job = self.f.job(&self.job.id).await;
+        assert_eq!(job.state, TranscodeJobState::Running, "item {item} runs");
+        let start = self.f.started().pop().expect("started");
+        let disc = job.disc.as_ref().expect("disc");
+        assert_eq!(
+            start.source,
+            crate::transcoding::jobs::TranscodeSource::Extents(vec![
+                disc.extent(&disc.items[item])
+            ]),
+            "the run reads item {item}'s range"
+        );
+        assert_eq!(start.run, job.run);
+        let dir = self.scratch.path().join(&job.id);
+        std::fs::create_dir_all(&dir).expect("job scratch");
+        let piece = dir.join(format!("r{}-side.mkv", job.run));
+        std::fs::write(&piece, b"synthetic piece").expect("piece");
+        assert!(
+            app.record_transcode_piece(
+                &self.worker,
+                &job.id,
+                TranscodePiece {
+                    run: job.run,
+                    segment: None,
+                    path: piece.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+        );
+        app.transcode_pass_ended(
+            &self.worker,
+            &job.id,
+            job.run,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+        piece
+    }
+
+    async fn appended(&self, items: u32) -> TranscodeJob {
+        wait_for("the item to be added", || async {
+            let job = self.f.job(&self.job.id).await;
+            (job.disc.as_ref().is_some_and(|disc| disc.appended == items)
+                && job.state != TranscodeJobState::Assembling)
+                .then_some(job)
+        })
+        .await
+    }
+
+    async fn ended(&self) -> TranscodeJob {
+        wait_for("the job to end", || async {
+            let job = self.f.job(&self.job.id).await;
+            (job.state == TranscodeJobState::Failed).then_some(job)
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn a_disc_title_is_copied_item_by_item_into_one_file() {
+    let d = disc_fixture(3).await;
+    let before = folder_bytes(d.disc_dir.path());
+    for item in 0..2 {
+        let piece = d.copy_item(&d.f.app, item).await;
+        let job = d.appended(item as u32 + 1).await;
+        assert_eq!(
+            job.state,
+            TranscodeJobState::Queued,
+            "queued for the next item"
+        );
+        assert!(!piece.exists(), "an added piece is removed from scratch");
+        assert!(job.ledger.pieces.is_empty());
+    }
+    let piece = d.copy_item(&d.f.app, 2).await;
+    let copied = wait_for("the title to be copied", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.output_blake3.is_some().then_some(job)
+    })
+    .await;
+    assert!(!piece.exists());
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert_eq!(
+        copied.output_path.as_deref(),
+        Some(title.to_string_lossy().as_ref())
+    );
+    assert_eq!(std::fs::read(&title).expect("title"), vec![0, 1, 2]);
+    assert_eq!(copied.output_size, Some(3));
+    assert_eq!(copied.state, TranscodeJobState::Assembling);
+    let requests = d.assembler.requests.lock().unwrap().clone();
+    assert_eq!(
+        requests
+            .iter()
+            .map(|request| request.item)
+            .collect::<Vec<_>>(),
+        vec![0, 1, 2]
+    );
+    assert!(requests.iter().all(|request| request.piece.is_some()));
+    assert_eq!(
+        requests[0].record,
+        d.scratch.path().join(&d.job.id).join("title.mkv.append")
+    );
+    assert_eq!(
+        folder_bytes(d.disc_dir.path()),
+        before,
+        "the disc is only read"
+    );
+}
+
+#[tokio::test]
+async fn a_restart_between_items_copies_the_next_item() {
+    let d = disc_fixture(3).await;
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    let mut app = d.f.app.clone();
+    app.services.config.transcode_queue = Arc::default();
+    app.runtime.jobs.job_run_tracker = crate::JobRunTracker::new();
+    d.copy_item(&app, 1).await;
+    let job = wait_for("the item to be added", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.disc.as_ref().is_some_and(|disc| disc.appended == 2)
+            && job.state == TranscodeJobState::Queued)
+            .then_some(job)
+    })
+    .await;
+    assert_eq!(job.failed_runs, 0);
+    let items: Vec<usize> = d
+        .assembler
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| request.item)
+        .collect();
+    assert_eq!(items, vec![0, 1], "item 0 is not copied again");
+}
+
+#[tokio::test]
+async fn a_seam_failure_ends_the_job_and_leaves_the_disc_as_it_was() {
+    let d = disc_fixture(2).await;
+    let before = folder_bytes(d.disc_dir.path());
+    *d.assembler.fail.lock().unwrap() = Some((
+        crate::transcoding::jobs::DiscAppendFault::SeamCheck,
+        Some(1),
+    ));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(refusal::DISC_SEAM_CHECK_FAILED)
+    );
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
+    assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("1"));
+    assert_eq!(
+        fact(&ended, refusal::JOIN_REASON_FACT),
+        Some("TRANSCODE_JOIN_SYNTHETIC")
+    );
+    let dir = d.scratch.path().join(&d.job.id);
+    assert!(
+        !dir.join("title.mkv").exists(),
+        "the title's file is removed"
+    );
+    assert!(!dir.join("title.mkv.append").exists());
+    assert_eq!(
+        folder_bytes(d.disc_dir.path()),
+        before,
+        "the disc is only read"
+    );
+    let starts = d.f.started().len();
+    d.f.pass().await;
+    assert_eq!(d.f.started().len(), starts, "no further run");
+}
+
+#[tokio::test]
+async fn a_piece_with_other_tracks_ends_the_job_naming_the_track() {
+    let d = disc_fixture(2).await;
+    *d.assembler.fail.lock().unwrap() =
+        Some((crate::transcoding::jobs::DiscAppendFault::Tracks, Some(2)));
+    d.copy_item(&d.f.app, 0).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_TRACK_MISMATCH));
+    assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("2"));
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_clip_that_changed_size_ends_the_job() {
+    let d = disc_fixture(2).await;
+    d.copy_item(&d.f.app, 0).await;
+    d.appended(1).await;
+    std::fs::write(
+        d.disc_dir
+            .path()
+            .join("BDMV")
+            .join("STREAM")
+            .join("00001.m2ts"),
+        vec![1u8; 900],
+    )
+    .expect("changed");
+    d.copy_item(&d.f.app, 1).await;
+    let ended = d.ended().await;
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
+    assert_eq!(
+        d.assembler.requests.lock().unwrap().len(),
+        1,
+        "the changed item is not added"
+    );
+}

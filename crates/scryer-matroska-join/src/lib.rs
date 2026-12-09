@@ -269,7 +269,8 @@ mod tests;
 mod append_tests;
 
 pub use append::{
-    AppendReport, AppendTrackReport, Appender, PgsTrackScan, SeamGap, append_all, scan_pgs_track,
+    AppendReport, AppendTrackReport, Appender, PgsTrackScan, PieceTrack, SeamGap, append_all,
+    piece_tracks, scan_pgs_track,
 };
 pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{

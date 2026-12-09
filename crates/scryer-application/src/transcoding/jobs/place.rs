@@ -54,11 +54,7 @@ impl PlacementRequest {
     pub(crate) fn of(job: &TranscodeJob) -> Self {
         Self {
             job_id: job.id.clone(),
-            media_file_id: job
-                .subject
-                .media_file_id()
-                .unwrap_or_default()
-                .to_string(),
+            media_file_id: job.subject.media_file_id().unwrap_or_default().to_string(),
             title_id: job.title_id.clone(),
             episode_id: job.episode_id.clone(),
             profile_id: job.profile_id.clone(),

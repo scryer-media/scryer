@@ -10,6 +10,18 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+/// The title's file a disc job's copy writes, in the job's scratch folder.
+pub const TITLE_FILE: &str = "title.mkv";
+/// The progress record of [`TITLE_FILE`], beside it.
+pub const TITLE_RECORD_FILE: &str = "title.mkv.append";
+
+/// The title's file and its progress record for the job `job_id`, in the
+/// job's folder of Scryer's transcode scratch.
+pub fn title_files(scratch: &std::path::Path, job_id: &str) -> [std::path::PathBuf; 2] {
+    let dir = scratch.join(job_id);
+    [dir.join(TITLE_FILE), dir.join(TITLE_RECORD_FILE)]
+}
+
 /// A disc job's title, its play items and where it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscRemux {
@@ -34,11 +46,32 @@ pub struct DiscRemux {
     /// and size. Each run lists the folder once and compares.
     pub clips: Vec<DiscClipFile>,
     /// How many play items, from the first, the title's file holds.
-    #[serde(default)]
     pub appended: u32,
 }
 
 impl DiscRemux {
+    /// Whether every clip file the import listed is still in the disc's
+    /// `BDMV/STREAM` folder at the size it had. Blocking; one listing of the
+    /// folder.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(crate) fn clips_unchanged_blocking(&self) -> std::io::Result<bool> {
+        let found: std::collections::HashMap<String, u64> =
+            crate::media::disc_folder::stream_files_blocking(std::path::Path::new(&self.root))?
+                .into_iter()
+                .collect();
+        Ok(self
+            .clips
+            .iter()
+            .all(|clip| found.get(&clip.name) == Some(&clip.size)))
+    }
+
+    /// Without the disc reader no disc job is queued; there is nothing to
+    /// compare.
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub(crate) fn clips_unchanged_blocking(&self) -> std::io::Result<bool> {
+        Ok(true)
+    }
+
     /// The play item copied next: the first the title's file does not
     /// hold; past the last when every one is appended.
     pub fn next_item(&self) -> usize {
@@ -138,9 +171,9 @@ impl RemuxTrack {
     /// The packet id the track is read from.
     pub fn stream_id(self) -> u32 {
         match self {
-            Self::Copy { stream_id } | Self::Lpcm { stream_id } | Self::Truehd { stream_id, .. } => {
-                stream_id
-            }
+            Self::Copy { stream_id }
+            | Self::Lpcm { stream_id }
+            | Self::Truehd { stream_id, .. } => stream_id,
         }
     }
 }

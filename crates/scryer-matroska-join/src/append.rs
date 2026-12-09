@@ -1104,6 +1104,33 @@ pub fn append_all<S: InputSource, O: WorkingFile, Rec: WorkingFile>(
     a.finish()
 }
 
+/// A track of a piece, as its header states it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PieceTrack {
+    /// The TrackNumber.
+    pub number: u64,
+    /// The CodecID, as written.
+    pub codec_id: String,
+}
+
+/// The tracks a piece's header lists, in header order. Reads the header
+/// only.
+pub fn piece_tracks<S: InputSource + ?Sized>(
+    source: &S,
+    limits: &JoinLimits,
+) -> Result<Vec<PieceTrack>, JoinError> {
+    let reader = join::open(source, InputRef::Source, limits)?;
+    Ok(reader
+        .header
+        .tracks
+        .iter()
+        .map(|track| PieceTrack {
+            number: track.number,
+            codec_id: String::from_utf8_lossy(&track.codec_id).into_owned(),
+        })
+        .collect())
+}
+
 /// The forced scan of every block of track `track` (its TrackNumber) in a
 /// piece, whatever the track's codec.
 pub fn scan_pgs_track<S: InputSource + ?Sized>(

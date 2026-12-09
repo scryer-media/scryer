@@ -701,7 +701,9 @@ impl TranscodePass {
             &self.tracks,
             self.attachments,
             &self.stream_ids,
-            self.remux.as_ref().map(|side| PlanRemux { lpcm: side.lpcm() }),
+            self.remux
+                .as_ref()
+                .map(|side| PlanRemux { lpcm: side.lpcm() }),
         );
         if streams.attachments {
             used.push(fields::ATTACHMENTS);
@@ -2638,7 +2640,11 @@ mod tests {
             title_id: "00800.mpls".into(),
             tracks: Vec::new(),
             items: vec![
-                item(90_000, 180_000, vec![RemuxTrack::Copy { stream_id: 0x1011 }]),
+                item(
+                    90_000,
+                    180_000,
+                    vec![RemuxTrack::Copy { stream_id: 0x1011 }],
+                ),
                 item(0, 45_000, vec![RemuxTrack::Lpcm { stream_id: 0x1100 }]),
             ],
             chapters: Vec::new(),

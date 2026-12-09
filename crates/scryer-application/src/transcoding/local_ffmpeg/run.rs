@@ -49,11 +49,11 @@ use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents, Remove
 use crate::transcoding::jobs::refusal as jobs_refusal;
 use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome, TranscodeSource};
 use crate::transcoding::ssh_hosts::executor::AbortOnDrop;
-use crate::transcoding::ssh_hosts::source_server::SourceServer;
 use crate::transcoding::ssh_hosts::run::{
     HostHold, ListedNames, Pieces, SshPassSink, cancelled_end, pass_context, refused_end,
     simple_end, wait_for_room,
 };
+use crate::transcoding::ssh_hosts::source_server::SourceServer;
 use crate::transcoding::workers::capabilities::WorkerCapabilities;
 
 /// How long a pass may do no work before it is stopped, as the worker's.
@@ -186,7 +186,10 @@ impl LocalInput {
         let (port, listener) = listener.map_err(|error| {
             not_held(
                 refusal::START_FAILED,
-                format!("could not serve the source on the loopback address: {:?}", error.kind()),
+                format!(
+                    "could not serve the source on the loopback address: {:?}",
+                    error.kind()
+                ),
                 false,
             )
         })?;

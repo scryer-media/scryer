@@ -35,10 +35,12 @@ mod source_watch;
 use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
-    AssemblyMetadata, AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING,
+    AssemblyMetadata, AssemblyRequest, DiscAppendFailure, DiscAppendFault, DiscAppendRequest,
+    DiscAppended, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_APPENDING, PHASE_ASSEMBLING,
     PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
     TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
-    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
+    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject,
+    inside_transcode_scratch, not_found, refusal,
 };
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
@@ -136,6 +138,17 @@ fn new_transcode_job(
         started_by_ref_id: origin.trigger_ref_id.clone(),
         placement_settle: false,
     }
+}
+
+/// What a held disc import queues: its title copied into one file for the
+/// film the import is for.
+#[derive(Clone, Debug)]
+pub(crate) struct DiscImportJob {
+    pub(crate) import_id: String,
+    /// The film's title in the library.
+    pub(crate) title_id: String,
+    pub(crate) facet: Option<MediaFacet>,
+    pub(crate) disc: super::disc::DiscRemux,
 }
 
 /// Who or what queues a job, and the original-file choice it carries.
@@ -705,7 +718,10 @@ impl QueueState {
 /// What a job's current pass reads: its source file, or for a disc job
 /// in its copy stage, the byte range of the play item it copies next.
 pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
-    if let Some(disc) = job.disc.as_ref().filter(|disc| disc.stage == DiscStage::Remux)
+    if let Some(disc) = job
+        .disc
+        .as_ref()
+        .filter(|disc| disc.stage == DiscStage::Remux)
         && let Some(item) = disc.items.get(disc.next_item())
     {
         return TranscodeSource::Extents(vec![disc.extent(item)]);
@@ -922,6 +938,8 @@ pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
         {
             Some(refusal::PHASE_PASS)
         }
+        // Adding a disc's piece goes on from its progress record.
+        TranscodeJobState::Assembling if in_remux_stage(job) => None,
         TranscodeJobState::Assembling if job.output_blake3.is_some() => {
             Some(refusal::PHASE_PLACEMENT)
         }
@@ -1071,8 +1089,40 @@ fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
 }
 
 /// The pass for a worker.
-fn worker_pass(plan: &super::TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
-    plan::resolve(plan, encoder)
+fn worker_pass(job: &TranscodeJob, encoder: Option<PlannedEncoder>) -> TranscodePass {
+    match remux_item(job) {
+        Some(item) => plan::remux_pass(&job.plan, item),
+        None => plan::resolve(&job.plan, encoder),
+    }
+}
+
+/// The pass for the job on `encoder` for a run on an executor with
+/// `check_in`.
+fn worker_pass_on(
+    job: &TranscodeJob,
+    encoder: Option<PlannedEncoder>,
+    check_in: &WorkerCheckIn,
+) -> TranscodePass {
+    match remux_item(job) {
+        Some(item) => plan::remux_pass(&job.plan, item),
+        None => plan::resolve_on(&job.plan, encoder, check_in),
+    }
+}
+
+/// The play item a disc job in its copy stage copies next.
+fn remux_item(job: &TranscodeJob) -> Option<&super::disc::DiscItem> {
+    let disc = job
+        .disc
+        .as_ref()
+        .filter(|disc| disc.stage == DiscStage::Remux)?;
+    disc.items.get(disc.next_item())
+}
+
+/// Whether the job is a disc job copying its title.
+fn in_remux_stage(job: &TranscodeJob) -> bool {
+    job.disc
+        .as_ref()
+        .is_some_and(|disc| disc.stage == DiscStage::Remux)
 }
 
 /// Give a run's pass the executor's thread count. An executor that does not
@@ -1137,6 +1187,23 @@ async fn remove_scratch_file(scratch: Option<&Path>, job_id: &str, path: &str) {
     }
     if let Err(error) = Disk::process().remove(path, Remove::File).await {
         warn!(job_id, path, reason = error.reason(), error = %error, "could not delete a transcode scratch file");
+    }
+}
+
+/// Delete a disc job's title file and its progress record, by the names
+/// Scryer builds in the job's own scratch folder; the files that are not
+/// there are left alone.
+async fn remove_disc_title_files(scratch: Option<&Path>, job_id: &str) {
+    let Some(root) = scratch else {
+        return;
+    };
+    for path in super::disc::title_files(root, job_id) {
+        if !inside_transcode_scratch(root, &path) {
+            continue;
+        }
+        if let Err(error) = Disk::process().remove(&path, Remove::File).await {
+            warn!(job_id, path = %path.display(), reason = error.reason(), error = %error, "could not delete a disc job's title file");
+        }
     }
 }
 
@@ -1407,6 +1474,104 @@ impl AppUseCase {
         }
         // No run shows the job until it starts.
         info!(job_id = %job.id, subject = ?job.subject, "queued a transcode job");
+        state.insert(job.clone());
+        drop(state);
+        queue.note_waiting_changed();
+        queue.ring();
+        Ok(job)
+    }
+
+    /// Queue the copy of a held disc import's title with a profile. The job
+    /// reads the disc folder only. Callers check permission.
+    pub(crate) async fn queue_disc_import_job(
+        &self,
+        import: DiscImportJob,
+        profile_id: &str,
+        origin: TranscodeJobOrigin,
+    ) -> AppResult<TranscodeJob> {
+        let profile = self
+            .services
+            .config
+            .transcode_profiles
+            .get(profile_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    refusal::PROFILE_NOT_FOUND,
+                    format!("transcode profile {profile_id}"),
+                )
+            })?;
+        if let Some(facet) = &import.facet {
+            self.ensure_facet_enabled(facet, "Transcoding a file")
+                .await?;
+        }
+        let plan = plan::compose_disc(&profile, &import.disc)?;
+        let now = Utc::now();
+        let job = TranscodeJob {
+            id: scryer_domain::Id::new().0,
+            subject: TranscodeSubject::DiscImport {
+                import_id: import.import_id,
+            },
+            title_id: import.title_id,
+            facet: import.facet,
+            episode_id: None,
+            profile_id: profile.id.clone(),
+            profile_revision: profile.revision,
+            executor: TranscodeExecutorKind::RemoteWorker,
+            state: TranscodeJobState::Queued,
+            worker_id: None,
+            run: 0,
+            failed_runs: 0,
+            confirmed_segments: 0,
+            plan,
+            ledger: TranscodeLedger::default(),
+            source_path: import.disc.root.clone(),
+            source_size: import.disc.total_bytes(),
+            disc: Some(import.disc),
+            output_path: None,
+            output_size: None,
+            output_blake3: None,
+            reason: None,
+            reason_facts: Vec::new(),
+            detail: None,
+            failure: None,
+            job_run_id: None,
+            queued_by: origin.queued_by,
+            queued_at: now,
+            started_at: None,
+            updated_at: now,
+            finished_at: None,
+            original: origin.original,
+            started_by: Some(origin.trigger),
+            started_by_ref_id: origin.trigger_ref_id,
+            placement_settle: false,
+        };
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state.jobs.len() >= MAX_OPEN_JOBS {
+            return Err(AppError::validation_refused_with_facts(
+                refusal::QUEUE_FULL,
+                format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
+                vec![RefusalFact::new(
+                    refusal::MAX_OPEN_JOBS_FACT,
+                    MAX_OPEN_JOBS.to_string(),
+                )],
+            ));
+        }
+        if !self
+            .services
+            .config
+            .transcode_jobs
+            .insert_disc_if_none_open(&job)
+            .await?
+        {
+            return Err(AppError::validation_refused(
+                refusal::ALREADY_QUEUED,
+                "The import already has a disc copy that has not ended.",
+            ));
+        }
+        info!(job_id = %job.id, subject = ?job.subject, "queued a disc copy");
         state.insert(job.clone());
         drop(state);
         queue.note_waiting_changed();
@@ -2256,6 +2421,9 @@ impl AppUseCase {
         if let Some(output) = job.output_path.take() {
             remove_scratch_file(self.transcode_scratch(), &job.id, &output).await;
         }
+        if job.disc.is_some() {
+            remove_disc_title_files(self.transcode_scratch(), &job.id).await;
+        }
         let outcome_reason = run_outcome_reason(reason, &facts);
         job.placement_settle = false;
         job.state = end;
@@ -2748,7 +2916,7 @@ impl AppUseCase {
                                 check_in,
                                 Some(depths.map_or(&no_depths, |depths| depths.as_ref())),
                             )?;
-                            if !plan::resolve_on(&job.plan, encoder, check_in).read_by(check_in) {
+                            if !worker_pass_on(job, encoder, check_in).read_by(check_in) {
                                 lacks_only_fields = true;
                                 return None;
                             }
@@ -2992,7 +3160,7 @@ impl AppUseCase {
         plan::note_encoder(&mut job.plan, encoder, view.worker.check_in.as_ref());
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
-        let mut pass = worker_pass(&job.plan, encoder);
+        let mut pass = worker_pass(&job, encoder);
         give_threads(
             &mut pass,
             &mut job,
@@ -3160,7 +3328,7 @@ impl AppUseCase {
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
             let Some((pass, check_in)) = queue.ssh.check_in(host_id).and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
+                    .map(|encoder| worker_pass_on(job, encoder, &check_in))
                     .filter(|pass| pass.read_by(&check_in))
                     .map(|pass| (pass, check_in))
             }) else {
@@ -3181,7 +3349,7 @@ impl AppUseCase {
             let depths = queue.encoder_depths(worker_id).unwrap_or_default();
             let Some((pass, check_in)) = queue.local.check_in().and_then(|check_in| {
                 plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                    .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
+                    .map(|encoder| worker_pass_on(job, encoder, &check_in))
                     .filter(|pass| pass.read_by(&check_in))
                     .map(|pass| (pass, check_in))
             }) else {
@@ -3206,7 +3374,7 @@ impl AppUseCase {
                 .encoder_depths(worker_id)
                 .unwrap_or_default();
             plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
-                .map(|encoder| plan::resolve_on(&job.plan, encoder, &check_in))
+                .map(|encoder| worker_pass_on(job, encoder, &check_in))
                 .filter(|pass| pass.read_by(&check_in))
                 .map(|pass| (pass, threads, check_in))
         }))
@@ -3390,6 +3558,10 @@ impl AppUseCase {
             || job.run != piece.run
         {
             return Ok(false);
+        }
+        let mut piece = piece;
+        if let Some(disc) = job.disc.as_ref().filter(|_| in_remux_stage(&job)) {
+            piece.item = u32::try_from(disc.next_item()).ok();
         }
         if let Some(held) = job
             .ledger
@@ -3768,14 +3940,16 @@ impl AppUseCase {
                     return false;
                 };
                 let depths = queue.encoder_depths(&view.worker.id).unwrap_or_default();
-                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref())).is_some_and(
-                    |encoder| plan::resolve_on(&job.plan, encoder, check_in).read_by(check_in),
-                )
+                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+                    .is_some_and(|encoder| worker_pass_on(job, encoder, check_in).read_by(check_in))
             }))
     }
 
     /// Whether the job's current run delivered every piece its plan makes.
     fn transcode_pieces_complete(&self, job: &TranscodeJob) -> bool {
+        if in_remux_stage(job) {
+            return job.ledger.side(job.run).is_some();
+        }
         let video = job.plan.video.is_none() || !job.ledger.video_segments(job.run).is_empty();
         let side = job.plan.tracks.is_empty() || job.ledger.side(job.run).is_some();
         video && side
@@ -3890,6 +4064,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let worker = job.worker_id.take();
         let run = job.run;
+        let appends = in_remux_stage(&job);
         // Pieces of earlier runs are not part of the join.
         discard_pieces(self.transcode_scratch(), &mut job, Some(run)).await;
         job.state = TranscodeJobState::Assembling;
@@ -3899,11 +4074,16 @@ impl AppUseCase {
         self.store_transcode_job(state, job).await?;
         Self::transcode_worker_freed(state, worker.as_deref());
         state.marks.remove(&job_id);
+        let phase = if appends {
+            PHASE_APPENDING
+        } else {
+            PHASE_ASSEMBLING
+        };
         if let Some(run) = state.runs.get_mut(&job_id) {
             run.update_activity(|activity| {
                 activity.runs_on = JobRunsOn::Scryer;
                 activity.progress = JobRunProgress {
-                    phase: Some(PHASE_ASSEMBLING.to_string()),
+                    phase: Some(phase.to_string()),
                     ..JobRunProgress::default()
                 };
             })
@@ -4140,6 +4320,16 @@ impl AppUseCase {
     async fn assemble_transcode_job(&self, job_id: &str) -> AppResult<()> {
         let assembler = self.services.config.transcode_assembler.clone();
         let queue = self.transcode_queue();
+        let appends = queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .is_some_and(|job| job.state == TranscodeJobState::Assembling && in_remux_stage(job));
+        if appends {
+            return self.append_disc_piece(job_id).await;
+        }
         // A join that finished before a restart goes straight on to placement.
         let joined = queue
             .state
@@ -4214,25 +4404,7 @@ impl AppUseCase {
                 return Ok(());
             }
             if !assembler.available() {
-                let mut job = job;
-                job.reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
-                self.store_transcode_job(&mut state, job).await?;
-                if let Some(mut run) = state.runs.remove(job_id) {
-                    run.update_activity(|activity| {
-                        activity.outcome_reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
-                    })
-                    .await;
-                    run.finish(JobRunOutcome::Finished {
-                        summary_text: Some(
-                            "Every piece is in; this build cannot join them yet.".to_string(),
-                        ),
-                        summary_json: None,
-                        library_scan_progress: None,
-                        status: Some(JobRunStatus::Warning),
-                    })
-                    .await?;
-                }
-                return Ok(());
+                return self.note_assembly_unavailable(&mut state, job).await;
             }
             let segments: Vec<PathBuf> = job
                 .ledger
@@ -4340,6 +4512,250 @@ impl AppUseCase {
                 .await
             }
         }
+    }
+
+    /// The job's pieces are in and this build cannot join them: it waits in
+    /// [`TranscodeJobState::Assembling`] for a build that can.
+    async fn note_assembly_unavailable(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+    ) -> AppResult<()> {
+        let job_id = job.id.clone();
+        job.reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
+        self.store_transcode_job(state, job).await?;
+        if let Some(mut run) = state.runs.remove(&job_id) {
+            run.update_activity(|activity| {
+                activity.outcome_reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
+            })
+            .await;
+            run.finish(JobRunOutcome::Finished {
+                summary_text: Some(
+                    "Every piece is in; this build cannot join them yet.".to_string(),
+                ),
+                summary_json: None,
+                library_scan_progress: None,
+                status: Some(JobRunStatus::Warning),
+            })
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// Add a disc job's copied play item to its title's file. The first
+    /// item waits for scratch room for the whole title. After an item the
+    /// job queues for the next one; after the last the title is copied.
+    /// The disc's clips are listed once per item: a clip that is gone or
+    /// changed size ends the job. Nothing here writes the disc.
+    async fn append_disc_piece(&self, job_id: &str) -> AppResult<()> {
+        let assembler = self.services.config.transcode_assembler.clone();
+        let queue = self.transcode_queue();
+        let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            let mut state = queue.state.lock().await;
+            return self
+                .end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::DISC_APPEND_FAILED),
+                    Vec::new(),
+                    None,
+                    "a disc's title is copied into Scryer's scratch, and none is set",
+                )
+                .await;
+        };
+        let Some(job) = queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| job.state == TranscodeJobState::Assembling && in_remux_stage(job))
+        else {
+            return Ok(());
+        };
+        if job.output_blake3.is_some() {
+            return self.disc_title_copied(job_id).await;
+        }
+        let Some(disc) = job.disc.clone() else {
+            return Ok(());
+        };
+        // The room this append holds in scratch until it ends: the first
+        // holds room for the whole title and the largest item's piece.
+        let mut reservation = None;
+        if disc.appended == 0 && assembler.available() {
+            let need = disc.total_bytes().saturating_add(disc.largest_item_bytes());
+            let (short, freed) = {
+                let _check = queue.scratch_check.lock().await;
+                let freed = queue.scratch_waits().freed;
+                let short = self.transcode_scratch_short(&scratch, need).await;
+                if short.is_none() {
+                    reservation = Some(ScratchReservation::take(&queue, job_id, need));
+                }
+                (short, freed)
+            };
+            let mut state = queue.state.lock().await;
+            let Some(job) = state
+                .jobs
+                .get(job_id)
+                .filter(|job| job.state == TranscodeJobState::Assembling)
+                .cloned()
+            else {
+                return Ok(());
+            };
+            self.note_transcode_scratch_wait(&mut state, job, short)
+                .await?;
+            if short.is_some() {
+                drop(state);
+                self.wait_for_transcode_scratch(job_id.to_string(), freed);
+                return Ok(());
+            }
+        }
+        let item = disc.next_item();
+        let request =
+            {
+                let mut state = queue.state.lock().await;
+                let Some(mut job) = state.jobs.get(job_id).cloned().filter(|job| {
+                    job.state == TranscodeJobState::Assembling && in_remux_stage(job)
+                }) else {
+                    return Ok(());
+                };
+                if queue.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Ok(());
+                }
+                if !assembler.available() {
+                    return self.note_assembly_unavailable(&mut state, job).await;
+                }
+                let [output, record] = super::disc::title_files(&scratch, job_id);
+                let output_text = output.to_string_lossy().into_owned();
+                // Recorded before the append writes it, so a cancel meanwhile
+                // deletes it by this exact path.
+                if job.output_path.as_deref() != Some(output_text.as_str()) {
+                    job.output_path = Some(output_text);
+                    self.store_transcode_job(&mut state, job.clone()).await?;
+                }
+                DiscAppendRequest {
+                    job_id: job_id.to_string(),
+                    piece: job
+                        .ledger
+                        .side(job.run)
+                        .map(|piece| PathBuf::from(&piece.path)),
+                    disc,
+                    item,
+                    output,
+                    record,
+                }
+            };
+        let listing = request.disc.clone();
+        let unchanged = tokio::task::spawn_blocking(move || listing.clips_unchanged_blocking())
+            .await
+            .map_err(|error| AppError::Repository(format!("listing a disc's clips: {error}")))
+            .and_then(|listed| {
+                listed.map_err(|error| {
+                    AppError::Repository(format!("listing a disc's clips: {error}"))
+                })
+            });
+        let result = match unchanged {
+            Ok(true) => Some(assembler.append_disc(request).await),
+            Ok(false) => None,
+            Err(error) => Some(Err(DiscAppendFailure {
+                fault: DiscAppendFault::Other,
+                code: None,
+                track: None,
+                detail: error.to_string(),
+            })),
+        };
+        drop(reservation);
+        let mut state = queue.state.lock().await;
+        let Some(mut job) = state
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| job.state == TranscodeJobState::Assembling && in_remux_stage(job))
+        else {
+            // Ended meanwhile: its end removed the title's file.
+            return Ok(());
+        };
+        let item_fact = RefusalFact::new(refusal::DISC_ITEM_FACT, item.to_string());
+        match result {
+            None => {
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::DISC_SOURCE_CHANGED),
+                    vec![item_fact],
+                    None,
+                    "a clip of the disc is gone or changed size",
+                )
+                .await
+            }
+            Some(Ok(DiscAppended::Appended { next })) => {
+                // The item is in the title's file: its piece is not needed.
+                discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                if let Some(disc) = job.disc.as_mut() {
+                    disc.appended = u32::try_from(next).unwrap_or(u32::MAX);
+                }
+                self.store_transcode_job(&mut state, job).await?;
+                info!(job_id, item, "added a disc's play item to its title");
+                self.requeue_transcode_job_for(&mut state, job_id, false, None)
+                    .await
+            }
+            Some(Ok(DiscAppended::Finished(file))) => {
+                // The digest is stored before the piece is deleted, so a
+                // stop between the two leaves the copy recorded.
+                job.output_size = Some(file.size);
+                job.output_blake3 = Some(file.blake3);
+                if let Some(disc) = job.disc.as_mut() {
+                    disc.appended = u32::try_from(disc.items.len()).unwrap_or(u32::MAX);
+                }
+                job.reason = None;
+                job.reason_facts.clear();
+                self.store_transcode_job(&mut state, job.clone()).await?;
+                if !job.ledger.pieces.is_empty() {
+                    discard_pieces(self.transcode_scratch(), &mut job, Some(u32::MAX)).await;
+                    self.store_transcode_job(&mut state, job).await?;
+                }
+                drop(state);
+                info!(job_id, "copied a disc's title");
+                self.disc_title_copied(job_id).await
+            }
+            Some(Err(failure)) => {
+                let code = match failure.fault {
+                    DiscAppendFault::SeamCheck => refusal::DISC_SEAM_CHECK_FAILED,
+                    DiscAppendFault::Tracks => refusal::DISC_TRACK_MISMATCH,
+                    DiscAppendFault::Other => refusal::DISC_APPEND_FAILED,
+                };
+                let mut facts = vec![item_fact];
+                if let Some(track) = failure.track {
+                    facts.push(RefusalFact::new(
+                        refusal::DISC_TRACK_FACT,
+                        track.to_string(),
+                    ));
+                }
+                if let Some(join) = failure.code {
+                    facts.push(RefusalFact::new(refusal::JOIN_REASON_FACT, join));
+                }
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(code),
+                    facts,
+                    bounded_detail(&failure.detail),
+                    "adding a disc's play item to its title failed",
+                )
+                .await
+            }
+        }
+    }
+
+    /// A disc job's title is copied whole into Scryer's scratch. It stays
+    /// assembling, with the file's digest stored, until it is placed.
+    async fn disc_title_copied(&self, job_id: &str) -> AppResult<()> {
+        info!(job_id, "a disc job's title waits to be placed");
+        Ok(())
     }
 
     /// Of `job_ids`, those this Scryer stores as jobs that have ended: no run

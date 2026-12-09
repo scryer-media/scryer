@@ -35,7 +35,11 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 }),
             },
             video: None,
-            tracks: side.tracks.iter().map(|track| remux_track(*track)).collect(),
+            tracks: side
+                .tracks
+                .iter()
+                .map(|track| remux_track(*track))
+                .collect(),
             attachments: false,
             covers: false,
         };
@@ -581,11 +585,8 @@ mod tests {
         let encoders = vec![command::FLAC_ENCODER.to_string()];
         let without = vec!["h264".to_string()];
         let with = vec![command::LPCM_DECODER.to_string()];
-        let dialect = command::Dialect::for_build(
-            Some(command::FFMPEG_FLOOR),
-            command::Os::Linux,
-        )
-        .expect("dialect");
+        let dialect = command::Dialect::for_build(Some(command::FFMPEG_FLOOR), command::Os::Linux)
+            .expect("dialect");
         let translate = |decoders: &[String]| {
             command::translate(
                 &spec,
@@ -602,7 +603,6 @@ mod tests {
         };
         let refused = translate(&without).expect_err("no pcm_bluray decoder");
         assert_eq!(refused.code, command::codes::AUDIO_CODEC);
-        translate(&with)
-            .expect("the decoder and encoder are listed");
+        translate(&with).expect("the decoder and encoder are listed");
     }
 }

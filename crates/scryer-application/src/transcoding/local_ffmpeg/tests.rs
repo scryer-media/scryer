@@ -213,9 +213,9 @@ mod scripts {
                     run: 1,
                     spec: &spec,
                     source: &crate::transcoding::jobs::TranscodeSource::File {
-                    path: source.to_path_buf(),
-                    size: 0,
-                },
+                        path: source.to_path_buf(),
+                        size: 0,
+                    },
                     scratch: &scratch,
                     ffmpeg_version: Some(VERSION),
                     capabilities: None,

@@ -33,10 +33,9 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
-    SourceExtent, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
-    TranscodeWorkerRefusal,
-    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    SourceExtent, TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
+    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
+    TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
@@ -663,7 +662,8 @@ impl LinkJobs {
                 // each play item of a disc job does, is given that source
                 // first.
                 let regrant = self.lock().jobs.get(&job_id).is_some_and(|served| {
-                    served.worker == worker_id && served.handle != source_handle_of(&job_id, &source)
+                    served.worker == worker_id
+                        && served.handle != source_handle_of(&job_id, &source)
                 });
                 if regrant {
                     let job = self.grant(worker_id, &job_id, &source);
