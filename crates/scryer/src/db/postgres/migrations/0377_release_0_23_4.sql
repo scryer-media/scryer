@@ -1085,3 +1085,18 @@ ALTER TABLE poster_overlay_episode_masters ADD COLUMN render_countdown boolean N
 -- title order.
 CREATE INDEX idx_poster_overlay_episode_masters_render_countdown
     ON poster_overlay_episode_masters(render_countdown, title_id);
+
+-- section: library_scan_unmatched_linked_target
+
+-- For a refused linked folder conversion, the targets its links read when it
+-- was refused. A refresh skips a lasting refusal only while they read alike.
+-- NULL for every other item.
+ALTER TABLE library_scan_unmatched_items ADD COLUMN linked_target TEXT;
+
+-- section: media_file_link_volume
+
+-- The volume a file was last seen alive on, as the disk service names it. A
+-- link that later leads nowhere has its record retired only when the folder
+-- left above its target is still on that volume. NULL until a scan sees the
+-- file.
+ALTER TABLE media_files ADD COLUMN link_volume TEXT;

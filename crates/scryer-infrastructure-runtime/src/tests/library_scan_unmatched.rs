@@ -33,6 +33,7 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
             top_results: Vec::new(),
         }],
         size_bytes: Some(1_234_567_890),
+        linked_target: None,
         created_at: created_at.clone(),
         updated_at: updated_at.clone(),
     };
@@ -180,6 +181,7 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: created_at.clone(),
         updated_at: created_at.clone(),
     };
@@ -209,6 +211,7 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
             top_results: vec!["Harbor Pals".to_string()],
         }],
         size_bytes: None,
+        linked_target: None,
         created_at: "2026-04-08T00:00:00Z".to_string(),
         updated_at: "2026-04-08T01:00:00Z".to_string(),
     };
@@ -274,6 +277,7 @@ async fn library_scan_unmatched_upsert_preserves_ignored_status_for_scan_refresh
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,
+        linked_target: None,
         created_at: "2026-04-07T00:00:00Z".to_string(),
         updated_at: "2026-04-07T00:00:00Z".to_string(),
     };
@@ -352,6 +356,7 @@ async fn library_scan_unmatched_items_delete_for_title_keeps_other_rows() {
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: "2026-04-07T00:00:00Z".to_string(),
         updated_at: "2026-04-07T00:00:00Z".to_string(),
     };
@@ -443,6 +448,7 @@ async fn deleting_several_unmatched_items_removes_only_the_named_rows() {
                 error_message: None,
                 search_attempts: Vec::new(),
                 size_bytes: None,
+                linked_target: None,
                 created_at: "2026-04-07T00:00:00Z".to_string(),
                 updated_at: "2026-04-07T00:00:00Z".to_string(),
             })

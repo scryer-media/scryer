@@ -113,6 +113,7 @@ fn build_library_scan_unmatched_item(
         error_message: args.error_message,
         search_attempts: args.search_attempts,
         size_bytes: args.size_bytes,
+        linked_target: None,
         created_at: timestamp.clone(),
         updated_at: timestamp,
     }
@@ -392,6 +393,7 @@ fn unmatched_item_write_changes_row(
         || stored.error_message != item.error_message
         || stored.search_attempts != item.search_attempts
         || stored.status != *status
+        || stored.linked_target != item.linked_target
         || item
             .size_bytes
             .is_some_and(|size| stored.size_bytes != Some(size))
