@@ -186,8 +186,19 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                 );
             }
         }
-        Ok(json_result(Value::Object(omit_empty(result))))
+        Ok(json_result(Value::Object(envelope(result))))
     })
+}
+
+/// The reply without its empty envelope fields. A section's `value` stays
+/// even when it is empty or null: an empty list is the section's answer.
+fn envelope(mut result: Map<String, Value>) -> Map<String, Value> {
+    let value = result.remove("value");
+    let mut result = omit_empty(result);
+    if let Some(value) = value {
+        result.insert("value".into(), value);
+    }
+    result
 }
 
 /// One harvest for this call, with the same inputs as the bundle's.
@@ -361,6 +372,28 @@ fn belongs(name: &str, family: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_section_value_is_kept_and_empty_envelope_fields_are_dropped() {
+        for value in [json!([]), json!({}), Value::Null] {
+            let mut result = Map::new();
+            result.insert("section".into(), json!("health_checks"));
+            result.insert("value".into(), value.clone());
+            result.insert("omissions".into(), json!([]));
+            assert_eq!(
+                Value::Object(envelope(result)),
+                json!({"section": "health_checks", "value": value})
+            );
+        }
+        // The metrics section has no `value` and gains none.
+        let mut result = Map::new();
+        result.insert("section".into(), json!("metrics"));
+        result.insert("enabled".into(), json!(false));
+        assert_eq!(
+            Value::Object(envelope(result)),
+            json!({"section": "metrics", "enabled": false})
+        );
+    }
 
     #[test]
     fn section_names_are_distinct_and_all_parse() {
