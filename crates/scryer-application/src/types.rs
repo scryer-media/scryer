@@ -1938,15 +1938,16 @@ pub struct TitleReleaseDateWindow {
 /// second place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TitleCatalogPresence {
-    /// Nothing usable is on disk: no primary file at all.
+    /// Nothing usable is on disk: no live file of any role.
     Missing,
-    /// Something is on disk and the run is not finished: a live primary file, and at
-    /// least one monitored episode that has aired without one.
+    /// Something is on disk and the run is not finished: a live file, and at least
+    /// one monitored episode that has aired without a primary one.
     ///
     /// A movie holds a single file, so it is never partial.
     Partial,
-    /// Everything monitored is on disk: a live primary file, and no monitored episode
-    /// that has aired without one.
+    /// Everything monitored is on disk: a live file, and no monitored episode that
+    /// has aired without a primary one. A movie whose only file is an alternate
+    /// cut recorded as Additional counts here.
     ///
     /// Episodes nobody monitors, and ones that have not aired yet, are not outstanding
     /// work, so a title holding an unmonitored backlog or waiting on an announced
