@@ -212,6 +212,16 @@ pub(crate) fn still_fits(recorded: &Mark, now: &Mark) -> bool {
         && recorded.modified() == now.modified()
 }
 
+/// Whether `now` plainly does not fit the read `recorded`: both read in
+/// full, with another length or modification time. A hard link shares both
+/// with its file, so a name that differs so is somebody else's. This only
+/// keeps a name; it never proves one. No probe.
+pub(crate) fn plainly_unfit(recorded: &Mark, now: &Mark) -> bool {
+    recorded.len().is_some()
+        && now.len().is_some()
+        && (recorded.len() != now.len() || recorded.modified() != now.modified())
+}
+
 /// [`still_fits`] for a source held over one copy of it, where no stored
 /// hash is at stake: on a platform that stamps neither read with a time, a
 /// regular file of one length still fits. No probe.
@@ -275,6 +285,56 @@ impl Disk {
     /// `record`, by [`still_fits`]. No probe.
     pub fn read_fits_record(&self, now: &Mark, record: &str) -> bool {
         Mark::from_stored(record).is_some_and(|recorded| still_fits(&recorded, now))
+    }
+
+    /// Whether two reads this service made of one name, before and after
+    /// something read the file, show it held in between: a regular file by
+    /// [`still_fits_while_copied`], any other entry of the same kind by its
+    /// length and modification time. File numbers never enter into it. No
+    /// probe.
+    pub fn held_between_reads(&self, before: &Mark, after: &Mark) -> bool {
+        if before.kind() == Some(EntryKind::File) {
+            return still_fits_while_copied(before, after);
+        }
+        before.kind() == after.kind() && before.compare(after).is_unwritten()
+    }
+
+    /// Whether a stored file version read now, `now`, still holds the one
+    /// `recorded` when it was proven. One symlink text holds. Where the
+    /// numbers say one file, the whole version must read alike, as it always
+    /// had to. Where they do not say, numbers are set aside and the file is
+    /// held to the record by its length and modification time, as
+    /// [`still_fits`] holds a file to a hash record. A version in a spelling
+    /// with no file number holds only when it reads alike. No probe.
+    pub fn version_holds(&self, now: &str, recorded: &str) -> bool {
+        use crate::stored_version::StoredVersion;
+        let (now_version, then) = (StoredVersion::new(now), StoredVersion::new(recorded));
+        if now_version.is_symlink() || then.is_symlink() {
+            return now == recorded;
+        }
+        if now_version.same_file(then) == crate::Sameness::Same {
+            return now == recorded;
+        }
+        self.version_fits(now, recorded)
+    }
+
+    /// Whether a stored file version read now, `now`, fits the one
+    /// `recorded` by length and modification time alone, as [`still_fits`]
+    /// holds a file to a hash record: file numbers and the change time,
+    /// which a rename moves, are set aside. One symlink text fits; a version
+    /// in a spelling with no file number fits only when it reads alike. No
+    /// probe.
+    pub fn version_fits(&self, now: &str, recorded: &str) -> bool {
+        use crate::stored_version::StoredVersion;
+        let (now_version, then) = (StoredVersion::new(now), StoredVersion::new(recorded));
+        if now_version.is_symlink() || then.is_symlink() {
+            return now == recorded;
+        }
+        match (now_version.length_and_time(), then.length_and_time()) {
+            (Some(now_facts), Some(then_facts)) => now_facts == then_facts,
+            (None, None) => now == recorded,
+            _ => false,
+        }
     }
 
     /// [`Self::still_fits_record_blocking`] on a blocking thread.

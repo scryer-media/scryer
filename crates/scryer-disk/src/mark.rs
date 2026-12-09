@@ -522,17 +522,6 @@ impl Mark {
         }
     }
 
-    /// Whether this mark and `seen` were both read in full and differ in
-    /// length or modification time. A hard link shares both with its source,
-    /// so a name that differs so is somebody else's file. No probe.
-    pub(crate) fn differs_in_content_facts(&self, seen: &Self) -> bool {
-        matches!(
-            (self.facts, seen.facts),
-            (Some(here), Some(there))
-                if here.len != there.len || here.modified != there.modified
-        )
-    }
-
     /// The length read; `None` for a mark that names a volume only.
     #[expect(
         clippy::len_without_is_empty,

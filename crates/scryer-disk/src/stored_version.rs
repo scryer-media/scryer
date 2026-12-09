@@ -120,6 +120,15 @@ impl<'a> StoredVersion<'a> {
         }
     }
 
+    /// The length and modification time of a unix version, its third to
+    /// fifth fields, as written; `None` for a symlink's version and for any
+    /// other spelling. Read only by the record fit in the hash service.
+    pub(crate) fn length_and_time(self) -> Option<(&'a str, &'a str, &'a str)> {
+        self.file_number()?;
+        let mut fields = self.0.split(':').skip(FILE_FIELDS);
+        Some((fields.next()?, fields.next()?, fields.next()?))
+    }
+
     /// Whether this is a symlink's version, whose text is the link's own
     /// and names no file.
     pub fn is_symlink(self) -> bool {
