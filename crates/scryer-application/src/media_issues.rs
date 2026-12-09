@@ -9,6 +9,7 @@ use scryer_domain::{
 };
 use scryer_rules::request::Observation;
 
+use crate::disk::Disk;
 use crate::recycle_bin::MediaIssueRemovalReceipt;
 use crate::{AppError, AppResult, AppUseCase, NewMediaIssue, TitleMediaFile, UnmarkedMediaIssue};
 
@@ -70,18 +71,16 @@ pub(crate) struct ConfirmedDownloadCopy<'a> {
 }
 
 impl ConfirmedDownloadCopy<'_> {
-    /// Whether `copy`, found now, is still the copy this confirmation named.
-    /// A linked copy's change time moves when its other name is recycled,
-    /// so it is compared by device, file number, length and modification
-    /// time.
+    /// Whether `copy`, found now, is still the copy this confirmation named,
+    /// as the disk service holds a stored version. A linked copy's change
+    /// time moves when its other name is recycled, so it is held by length
+    /// and modification time alone; an unlinked copy is held whole where its
+    /// numbers say one file. File numbers that moved never refuse.
     pub(crate) fn still_names(&self, copy: &MediaIssueDownloadCopy) -> bool {
         if self.linked {
-            copy.linked
-                && crate::disk::StoredVersion::new(&copy.version)
-                    .same_content(crate::disk::StoredVersion::new(self.version))
-                    == crate::disk::Sameness::Same
+            copy.linked && Disk::process().version_fits(&copy.version, self.version)
         } else {
-            !copy.linked && copy.version == self.version
+            !copy.linked && Disk::process().version_holds(&copy.version, self.version)
         }
     }
 
@@ -89,10 +88,7 @@ impl ConfirmedDownloadCopy<'_> {
     /// linked copy has one name left by then, found as a separate file.
     pub(crate) fn is_last_name(&self, copy: &MediaIssueDownloadCopy) -> bool {
         if self.linked {
-            !copy.linked
-                && crate::disk::StoredVersion::new(&copy.version)
-                    .same_content(crate::disk::StoredVersion::new(self.version))
-                    == crate::disk::Sameness::Same
+            !copy.linked && Disk::process().version_fits(&copy.version, self.version)
         } else {
             self.still_names(copy)
         }
@@ -910,9 +906,7 @@ impl AppUseCase {
         let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
             .await
             .map_err(|_| changed())?;
-        if crate::disk::StoredVersion::new(&before) != crate::disk::StoredVersion::new(&after)
-            || !mark.is_len(proof.size_bytes)
-        {
+        if !Disk::process().version_holds(&after, &before) || !mark.is_len(proof.size_bytes) {
             return Err(changed());
         }
         Ok((before, proof))
@@ -960,7 +954,9 @@ impl AppUseCase {
             ));
         }
         let (version, proof) = self.inspect_media_issue_file(&file).await?;
-        if version != issue.file_version || !content_matches_proof(&issue.content, &proof) {
+        if !Disk::process().version_holds(&version, &issue.file_version)
+            || !content_matches_proof(&issue.content, &proof)
+        {
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
                 "the reported media file identity changed before approval",

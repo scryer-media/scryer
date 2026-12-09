@@ -902,9 +902,16 @@ pub(crate) async fn renew_conflict_recycle(
     }
 }
 
-/// Re-read the source immediately before removal and require its full recorded version.
+/// Re-read the source immediately before removal and require that it still
+/// holds its recorded version, as the disk service judges it: the whole
+/// version where its numbers say one file, and its length and modification
+/// time where they do not, so new file numbers alone never refuse.
+/// Probes: one read of the name, and one more for a symlink's target.
 pub(crate) async fn source_version_matches(path: &Path, expected: &str) -> AppResult<bool> {
-    Ok(crate::location::resolution::file_version(path).await? == expected)
+    let actual = crate::location::resolution::file_version(path).await?;
+    Ok(crate::location::resolution::version_still_holds(
+        &actual, expected,
+    ))
 }
 
 pub(crate) async fn execute_conflict_recycle(
@@ -1080,10 +1087,10 @@ async fn reviewed_recycle_identity_matches(
     linked_copy: Option<&Path>,
 ) -> AppResult<bool> {
     let (version, mark) = crate::location::resolution::regular_file_snapshot(path).await?;
-    // Rename changes Unix ctime, but not the device, inode, length or mtime.
-    let same_content = crate::disk::StoredVersion::new(&version)
-        .same_content(crate::disk::StoredVersion::new(expected_version))
-        == crate::disk::Sameness::Same;
+    // Rename changes Unix ctime, but not the length or mtime; numbers that
+    // moved say nothing, so the length and mtime decide, and the content
+    // proof the caller takes next settles the bytes.
+    let same_content = crate::disk::Disk::process().version_fits(&version, expected_version);
     if !cfg!(unix) || !same_content {
         return Ok(false);
     }

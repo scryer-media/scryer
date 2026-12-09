@@ -757,7 +757,10 @@ impl ConflictResolver {
                 // Nothing is read for this: both hashes are already in hand.
                 let disagrees_with_stored_hash = match probed.as_ref() {
                     Ok(version) => {
-                        record.source_version.as_deref() == Some(version.as_str())
+                        record
+                            .source_version
+                            .as_deref()
+                            .is_some_and(|recorded| version_still_holds(version, recorded))
                             && copy_disagrees_with_stored_hash(
                                 request.depth,
                                 request.file.source_content.as_ref(),
@@ -828,8 +831,18 @@ impl ConflictResolver {
                 let hashes = hash_existing_file_with_progress(&destination, CopyProgress::none())
                     .await
                     .map_err(|error| file_error(&destination, error))?;
-                if record.source_version != Some(file_version(source).await?)
-                    || record.destination_version != Some(file_version(&destination).await?)
+                let held = |recorded: &Option<String>, path: &Path| {
+                    let recorded = recorded.clone();
+                    let path = path.to_path_buf();
+                    async move {
+                        match recorded {
+                            Some(recorded) => still_holds_version(&path, &recorded).await,
+                            None => false,
+                        }
+                    }
+                };
+                if !held(&record.source_version, source).await
+                    || !held(&record.destination_version, &destination).await
                 {
                     return Err(AppError::validation_refused(
                         super::conflicts::refusal::FILE_CHANGED,
@@ -935,8 +948,49 @@ fn file_error(path: &Path, error: impl std::fmt::Display) -> AppError {
     )
 }
 
+/// The version a location row stores for the entry at `path`, read without
+/// following links: a regular file's from the disk service's read, and a
+/// symlink's from its target and its own time. The text is the one every
+/// earlier build wrote, so rows of either age read alike. Callers never
+/// compare it as text: [`version_still_holds`] asks the disk service.
+///
+/// Probes: one read of the name; one more to read a symlink's target.
 pub async fn file_version(path: &Path) -> AppResult<String> {
-    Ok(file_version_and_metadata(path).await?.0)
+    let disk = Disk::process();
+    let mark = disk
+        .fingerprint(path)
+        .await
+        .map_err(|reading| file_error(path, reading.absence()))?;
+    if mark.kind() == Some(crate::disk::EntryKind::Symlink) {
+        let target = disk
+            .read_link(path)
+            .await
+            .map_err(|error| file_error(path, error.words()))?;
+        let modified = mark
+            .modified()
+            .ok_or_else(|| std::io::Error::other("modification time unavailable"));
+        return Ok(format!(
+            "symlink:{}:{modified:?}",
+            path_to_stored_string(&target)
+        ));
+    }
+    file_version_of(path, &mark)
+}
+
+/// Whether `actual`, a version read now, still holds `recorded`, as the disk
+/// service judges it: file numbers that do not say one file are set aside
+/// and the record's length and time decide. No probe.
+pub(crate) fn version_still_holds(actual: &str, recorded: &str) -> bool {
+    Disk::process().version_holds(actual, recorded)
+}
+
+/// Whether the entry at `path`, read now, still holds `recorded`; see
+/// [`version_still_holds`]. A name that does not read does not hold.
+/// Probes: [`file_version`]'s.
+pub(crate) async fn still_holds_version(path: &Path, recorded: &str) -> bool {
+    file_version(path)
+        .await
+        .is_ok_and(|actual| version_still_holds(&actual, recorded))
 }
 
 /// Read a regular file and its persisted version without following links.
@@ -945,6 +999,12 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
         .fingerprint(path)
         .await
         .map_err(|reading| file_error(path, reading.absence()))?;
+    let version = file_version_of(path, &mark)?;
+    Ok((version, mark))
+}
+
+/// A regular file's stored version from the disk service's read of it.
+pub(super) fn file_version_of(path: &Path, mark: &crate::disk::Mark) -> AppResult<String> {
     if mark.kind() != Some(crate::disk::EntryKind::File) {
         return Err(file_error(path, "not a regular file"));
     }
@@ -958,10 +1018,7 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
                 .and_then(crate::file_source_signature::file_source_signature_from_modified),
         )
         .map(|(len, signature)| format!("{len}:{}:{}", signature.scheme, signature.value));
-    Ok((
-        version.ok_or_else(|| file_error(path, "file version is unavailable"))?,
-        mark,
-    ))
+    version.ok_or_else(|| file_error(path, "file version is unavailable"))
 }
 
 /// Whether a full-depth copy's streamed hash contradicts the full hash the
@@ -991,62 +1048,6 @@ async fn copy_disagrees_with_stored_hash(
             hashes.full_blake3 != recorded.blake3 || hashes.size_bytes != recorded.size_bytes
         }
         None => false,
-    }
-}
-
-/// [`file_version`] together with the metadata it was read from, for a caller
-/// that needs both from the one probe.
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino/ctime versions
-async fn file_version_and_metadata(path: &Path) -> AppResult<(String, std::fs::Metadata)> {
-    let metadata = tokio::fs::symlink_metadata(path)
-        .await
-        .map_err(|error| file_error(path, error))?;
-    let version = file_version_from_metadata(path, &metadata).await?;
-    Ok((version, metadata))
-}
-
-#[allow(clippy::disallowed_methods)] // disk-guard: symlink target versions
-async fn file_version_from_metadata(
-    path: &Path,
-    metadata: &std::fs::Metadata,
-) -> AppResult<String> {
-    if metadata.file_type().is_symlink() {
-        let target = tokio::fs::read_link(path)
-            .await
-            .map_err(|error| file_error(path, error))?;
-        return Ok(format!(
-            "symlink:{}:{:?}",
-            path_to_stored_string(&target),
-            metadata.modified()
-        ));
-    }
-    if !metadata.is_file() {
-        return Err(file_error(path, "not a regular file"));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        Ok(format!(
-            "{}:{}:{}:{}:{}:{}:{}",
-            metadata.dev(),
-            metadata.ino(),
-            metadata.len(),
-            metadata.mtime(),
-            metadata.mtime_nsec(),
-            metadata.ctime(),
-            metadata.ctime_nsec()
-        ))
-    }
-    #[cfg(not(unix))]
-    {
-        let signature =
-            crate::file_source_signature::file_source_signature_from_metadata(metadata)?;
-        Ok(format!(
-            "{}:{}:{}",
-            metadata.len(),
-            signature.scheme,
-            signature.value
-        ))
     }
 }
 

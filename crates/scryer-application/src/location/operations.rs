@@ -3704,9 +3704,11 @@ pub(crate) async fn quick_check_name_collisions(
         };
         let destination = stored_path_to_path_buf(stored_destination);
         file.sampled_proof = None;
-        let (Ok(source_metadata), Ok(destination_metadata)) = (
-            tokio::fs::symlink_metadata(&file.path).await,
-            tokio::fs::symlink_metadata(&destination).await,
+        // The disk service's read of each name, links not followed: one
+        // probe per name, as the std reads it replaces.
+        let (Ok(source_read), Ok(destination_read)) = (
+            Disk::process().fingerprint(&file.path).await,
+            Disk::process().fingerprint(&destination).await,
         ) else {
             continue;
         };
@@ -3719,22 +3721,20 @@ pub(crate) async fn quick_check_name_collisions(
         // destination is dropped only as `Identical`, which only
         // `compare_existing` sets, and that refuses a pair the reads cannot
         // tell apart unless both names are listed in one folder.
-        let sameness = match (
-            super::execution::mark_beside(&file.path, &source_metadata).await,
-            super::execution::mark_beside(&destination, &destination_metadata).await,
-        ) {
-            (Ok(source_read), Ok(destination_read)) => {
-                super::execution::regular_file_sameness(&source_read, &destination_read)
-            }
-            _ => crate::disk::Sameness::CannotTell,
-        };
-        if sameness == crate::disk::Sameness::Same {
+        if super::execution::regular_file_sameness(&source_read, &destination_read)
+            == crate::disk::Sameness::Same
+        {
             continue;
         }
-        // The planner compares the sizes it is handed; a fresh `stat` keeps
-        // the destination's honest, and rules the pair out before any read.
-        existing.content.size_bytes = destination_metadata.len();
-        if source_metadata.len() != destination_metadata.len() {
+        // The planner compares the sizes it is handed; a fresh read keeps
+        // the destination's honest, and rules the pair out before any read
+        // of content.
+        let (Some(source_len), Some(destination_len)) = (source_read.len(), destination_read.len())
+        else {
+            continue;
+        };
+        existing.content.size_bytes = destination_len;
+        if source_len != destination_len {
             continue;
         }
         file.sampled_proof = sampled_proof_of(&file.path)

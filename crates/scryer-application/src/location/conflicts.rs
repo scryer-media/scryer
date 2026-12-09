@@ -1800,7 +1800,7 @@ fn same_content_version(left: &str, right: &str) -> Sameness {
 /// still fits the file is used instead of reading it again.
 async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResult<String> {
     let native = stored_path_to_path_buf(path);
-    if super::resolution::file_version(&native).await? != version {
+    if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
             refusal::FILE_CHANGED,
             "A file changed before its content could be verified",
@@ -1834,7 +1834,7 @@ async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResul
             )));
         }
     };
-    if super::resolution::file_version(&native).await? != version {
+    if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
             refusal::FILE_CHANGED,
             "A file changed while its content was verified",
@@ -1895,17 +1895,27 @@ async fn disposal_version_current(
     let source_absent = Disk::process().uncached(source).await.exists() == Some(false);
     if !source_absent {
         return Ok(!row.completed
-            && proof.after_versions.get(path) == Some(&actual)
+            && proof
+                .after_versions
+                .get(path)
+                .is_some_and(|after| super::resolution::version_still_holds(&actual, after))
             && super::hardlinks::link_count(&native)?.count() == Some(proof.before_link_count));
     }
     if row.completed {
         if let Some(recycle) = &proof.recycle {
             let payload = stored_path_to_path_buf(&recycle.recycled_path);
-            if super::resolution::file_version(&payload).await.ok() != row.destination_version {
+            let payload_holds = match row.destination_version.as_deref() {
+                Some(recorded) => super::resolution::still_holds_version(&payload, recorded).await,
+                None => super::resolution::file_version(&payload).await.is_err(),
+            };
+            if !payload_holds {
                 return Ok(false);
             }
         }
-        return Ok(proof.after_versions.get(path) == Some(&actual)
+        return Ok(proof
+            .after_versions
+            .get(path)
+            .is_some_and(|after| super::resolution::version_still_holds(&actual, after))
             && super::hardlinks::link_count(&native)?.count() == proof.after_link_count);
     }
     let mut expected_count = proof.before_link_count.saturating_sub(1);
@@ -1960,7 +1970,7 @@ async fn conflict_resolution_current(
                 let actual =
                     super::resolution::file_version(&stored_path_to_path_buf(&row.source_path))
                         .await?;
-                if &actual != source_expected
+                if !super::resolution::version_still_holds(&actual, source_expected)
                     && !disposal_version_current(
                         &row.source_path,
                         source_expected,
@@ -1986,7 +1996,7 @@ async fn preview_version_current(
     depth: VerificationDepth,
 ) -> AppResult<bool> {
     let actual = super::resolution::file_version(&stored_path_to_path_buf(&file.path)).await?;
-    if actual == file.version {
+    if super::resolution::version_still_holds(&actual, &file.version) {
         return Ok(true);
     }
     if disposal_version_current(&file.path, &file.version, resolutions, depth).await? {
@@ -3039,7 +3049,7 @@ impl AppUseCase {
         let version = super::resolution::file_version(&native).await?;
         if !preview_version_current(file, resolutions, conflict, operation.verification_depth)
             .await?
-            || super::resolution::file_version(&native).await? != version
+            || !super::resolution::still_holds_version(&native, &version).await
         {
             return Err(refused(
                 refusal::FILE_CHANGED,
@@ -3561,11 +3571,14 @@ impl AppUseCase {
                                 .await?,
                             );
                             let index = disposal_index.expect("recorded disposal");
-                            if super::resolution::file_version(&source).await?.as_str()
-                                != resolutions[index]
+                            if !super::resolution::still_holds_version(
+                                &source,
+                                resolutions[index]
                                     .source_version
                                     .as_deref()
-                                    .expect("disposal version")
+                                    .expect("disposal version"),
+                            )
+                            .await
                             {
                                 return Err(refused(
                                     refusal::FILE_CHANGED,

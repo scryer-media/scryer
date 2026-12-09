@@ -35,8 +35,8 @@ use scryer_domain::MediaFacet;
 
 use crate::disk::reason::DISK_PATH_MISSING;
 use crate::disk::{
-    Disk, Done, Doubt, EntryKind, LinkAfter, LinkProof, Mark, Parents, PathReading, Placed,
-    Removal, Remove, Sameness, Unproven,
+    Disk, Done, Doubt, EntryKind, LinkAfter, LinkProof, Mark, Parents, Placed, Removal, Remove,
+    Sameness, Unproven,
 };
 use crate::location::executor::{
     FileMoveRequest, PlannedTitle, TitleAdmission, TitleAdmissionCheck, TitleAdmissionContext,
@@ -609,6 +609,7 @@ async fn stage_same_filesystem_file(
             crate::disk::placement::proven_link(),
             seen,
             LinkProof::Name,
+            depth,
         )
         .await;
     let refusal = match linked {
@@ -875,22 +876,6 @@ pub(super) fn regular_file_sameness(left: &Mark, right: &Mark) -> Sameness {
         return Sameness::Different;
     }
     left.same_file(right)
-}
-
-/// The disk service's read of a name a caller has already read through std,
-/// links not followed: the metadata's own mark on unix, with no probe, and
-/// one handle read on Windows, where std's metadata names no volume or file.
-/// The reading when that read fails. Built from std metadata, the mark never
-/// proves a link.
-pub(super) async fn mark_beside(
-    path: &Path,
-    metadata: &std::fs::Metadata,
-) -> Result<Mark, PathReading> {
-    if cfg!(windows) {
-        Disk::process().fingerprint(path).await
-    } else {
-        Ok(Mark::of(metadata))
-    }
 }
 
 // ── TitleReconciler ──────────────────────────────────────────────────────────

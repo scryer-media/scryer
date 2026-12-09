@@ -349,30 +349,49 @@ pub(crate) async fn inspect_path(path: &Path, allow_missing: bool) -> AppResult<
     Ok(())
 }
 
-/// A content version also includes the filesystem identity, so replacing a file
-/// with equal length and timestamps cannot reuse an old verification receipt.
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino/ctime versions
+/// The fields a recovery version puts before the file's own version: on
+/// unix the device, file number and change time; on Windows the volume and
+/// file index.
+#[cfg(unix)]
+const RECOVERY_IDENTITY_FIELDS: usize = 4;
+#[cfg(not(unix))]
+const RECOVERY_IDENTITY_FIELDS: usize = 2;
+
+/// A recovery receipt's version of the regular file at `path`: its file
+/// numbers, then [`super::resolution::file_version`]. The spelling is the
+/// one every earlier build wrote, so receipts of either age read alike; they
+/// are compared only by [`recovery_version_holds`]. The unix numbers are the
+/// disk service's read, taken from the version itself.
+///
+/// Probes: [`inspect_path`]'s, one read of the name, and on Windows one read
+/// of its file numbers.
 async fn recovery_file_version(path: &Path) -> AppResult<String> {
     inspect_path(path, false).await?;
-    let metadata = tokio::fs::symlink_metadata(path)
+    let mark = crate::disk::Disk::process()
+        .fingerprint(path)
         .await
-        .map_err(|e| relay_failure(e.to_string()))?;
-    if !metadata.is_file() {
+        .map_err(|reading| relay_failure(reading.absence().to_string()))?;
+    if mark.kind() != Some(EntryKind::File) {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_REGULAR_FILE_REQUIRED,
             "Recovery requires a regular file",
         ));
     }
+    let version = super::resolution::file_version_of(path, &mark)?;
     #[cfg(unix)]
     let identity = {
-        use std::os::unix::fs::MetadataExt;
-        format!(
-            "{}:{}:{}:{}",
-            metadata.dev(),
-            metadata.ino(),
-            metadata.ctime(),
-            metadata.ctime_nsec()
-        )
+        let fields: Vec<&str> = version.split(':').collect();
+        match (fields.first(), fields.get(1), fields.get(5), fields.get(6)) {
+            (Some(device), Some(file), Some(changed), Some(changed_ns)) => {
+                format!("{device}:{file}:{changed}:{changed_ns}")
+            }
+            _ => {
+                return Err(fail(
+                    crate::error_reasons::location::RECOVERY_FILE_IDENTITY_UNAVAILABLE,
+                    "Filesystem identity is unavailable",
+                ));
+            }
+        }
     };
     #[cfg(windows)]
     let identity = {
@@ -393,9 +412,38 @@ async fn recovery_file_version(path: &Path) -> AppResult<String> {
         "Filesystem identity is unsupported",
     ));
     #[cfg(any(unix, windows))]
-    Ok(format!(
-        "{identity}:{}",
-        super::resolution::file_version(path).await?
+    Ok(format!("{identity}:{version}"))
+}
+
+/// Whether a recovery version read now, `actual`, still holds `recorded`.
+/// The leading file numbers are set aside: numbers only ever say the same
+/// file, never another. The file's own version is then held as every stored
+/// version is, by [`super::resolution::version_still_holds`]: read whole
+/// where its numbers say one file, by length and modification time where
+/// they do not. No probe.
+pub(super) fn recovery_version_holds(actual: &str, recorded: &str) -> bool {
+    let own_version = |version: &'_ str| -> Option<String> {
+        let mut fields = version.splitn(RECOVERY_IDENTITY_FIELDS + 1, ':');
+        for _ in 0..RECOVERY_IDENTITY_FIELDS {
+            fields.next()?;
+        }
+        fields.next().map(str::to_string)
+    };
+    match (own_version(actual), own_version(recorded)) {
+        (Some(actual), Some(recorded)) => {
+            super::resolution::version_still_holds(&actual, &recorded)
+        }
+        _ => false,
+    }
+}
+
+/// Whether the file at `path`, read now, still holds the recovery version
+/// `recorded`; see [`recovery_version_holds`]. Probes:
+/// [`recovery_file_version`]'s.
+pub(super) async fn recovery_file_holds(path: &Path, recorded: &str) -> AppResult<bool> {
+    Ok(recovery_version_holds(
+        &recovery_file_version(path).await?,
+        recorded,
     ))
 }
 
