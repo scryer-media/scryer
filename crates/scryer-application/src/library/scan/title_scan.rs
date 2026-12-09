@@ -314,23 +314,35 @@ async fn discover_movie_title_files(
 #[derive(Default)]
 struct StaleFiles {
     pass: MissingPathPass,
+    /// Where each tracked file of the title is, by record id.
+    paths: HashMap<String, PathBuf>,
     /// The volume each tracked file was last seen alive on, by record id.
     seen_on: HashMap<String, VolumeToken>,
+    /// [`Self::seen_on`] as loaded, before this pass saw anything.
+    stored: HashMap<String, VolumeToken>,
+    /// Records this pass found alive, and records it found missing.
+    alive: HashSet<String>,
+    missing: HashSet<String>,
+    /// Recorded volumes this pass checked for a new number: the number the
+    /// volume carries now, or `None` when it was not renumbered.
+    renumbered: HashMap<VolumeToken, Option<VolumeToken>>,
     /// Records seen alive on a volume other than the one recorded.
     seen_now: Vec<(String, String)>,
 }
 
 impl StaleFiles {
-    /// The volumes recorded for `records`: one catalog read.
-    async fn load(app: &AppUseCase, records: Vec<String>) -> Self {
-        let seen_on = if records.is_empty() {
+    /// The volumes recorded for `records`, by id and path: one catalog read.
+    async fn load(app: &AppUseCase, records: Vec<(String, PathBuf)>) -> Self {
+        let ids: Vec<String> = records.iter().map(|(id, _)| id.clone()).collect();
+        let paths: HashMap<String, PathBuf> = records.into_iter().collect();
+        let seen_on = if ids.is_empty() {
             HashMap::new()
         } else {
             match app
                 .services
                 .library
                 .media_files
-                .media_file_link_volumes(&records)
+                .media_file_link_volumes(&ids)
                 .await
             {
                 Ok(volumes) => volumes
@@ -344,6 +356,8 @@ impl StaleFiles {
             }
         };
         Self {
+            paths,
+            stored: seen_on.clone(),
             seen_on,
             ..Self::default()
         }
@@ -351,6 +365,7 @@ impl StaleFiles {
 
     /// Note that the record `id` was seen alive on `volume`.
     fn seen(&mut self, id: &str, volume: Option<VolumeToken>) {
+        self.alive.insert(id.to_owned());
         if let Some(volume) = volume
             && self.seen_on.get(id) != Some(&volume)
         {
@@ -364,6 +379,7 @@ impl StaleFiles {
     /// when none is recorded yet: one followed read, once per file.
     async fn seen_alive(&mut self, id: &str, path: &Path) {
         if self.seen_on.contains_key(id) {
+            self.alive.insert(id.to_owned());
             return;
         }
         let (reading, volume) = Disk::process().follow_with_volume(path).await;
@@ -383,6 +399,65 @@ impl StaleFiles {
         .record(app)
         .await;
         self
+    }
+
+    /// The number the volume recorded as `old` carries now, when it was
+    /// renumbered: a volume mounted again can come back under another
+    /// device number, and then no recorded token matches it. Asked only for
+    /// a dead link that reads as out of reach, at most once per recorded
+    /// volume per pass. Another tracked file of the title recorded on `old`
+    /// answers: one this pass already saw alive answers with no probe;
+    /// otherwise one followed read of one such file. When it is alive on
+    /// another volume, every record on `old` takes the new number, written
+    /// with the pass's other volumes.
+    async fn renumbered_volume(&mut self, dead: &str, old: &VolumeToken) -> Option<VolumeToken> {
+        if let Some(known) = self.renumbered.get(old) {
+            return known.clone();
+        }
+        self.renumbered.insert(old.clone(), None);
+        let mut siblings: Vec<String> = self
+            .stored
+            .iter()
+            .filter(|(id, volume)| {
+                *volume == old && id.as_str() != dead && !self.missing.contains(id.as_str())
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        siblings.sort_by(|a, b| {
+            (!self.alive.contains(a), a.as_str()).cmp(&(!self.alive.contains(b), b.as_str()))
+        });
+        let seen_now = siblings.iter().find_map(|id| {
+            self.seen_on
+                .get(id)
+                .filter(|volume| self.alive.contains(id) && *volume != old)
+                .cloned()
+        });
+        let new = match seen_now {
+            Some(new) => new,
+            None => {
+                let sibling = siblings.first()?.clone();
+                let path = self.paths.get(&sibling)?.clone();
+                let (reading, volume) = Disk::process().follow_with_volume(&path).await;
+                if reading.exists() != Some(true) {
+                    self.missing.insert(sibling);
+                    return None;
+                }
+                self.alive.insert(sibling);
+                volume.filter(|volume| volume != old)?
+            }
+        };
+        let moved: Vec<String> = self
+            .stored
+            .iter()
+            .filter(|(id, volume)| *volume == old && self.seen_on.get(id.as_str()) != Some(&new))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in moved {
+            self.seen_now.push((id.clone(), new.as_str().to_owned()));
+            self.seen_on.insert(id, new.clone());
+        }
+        self.renumbered.insert(old.clone(), Some(new.clone()));
+        Some(new)
     }
 
     /// Record the volumes this pass saw: one write for all of them.
@@ -438,12 +513,33 @@ impl StaleFiles {
                 if !disk.follow(anchor_dir).await.is(EntryKind::Directory) {
                     return false;
                 }
-                let seen_on = id.and_then(|id| self.seen_on.get(id));
-                matches!(
-                    disk.judge_missing_path(path, anchor_dir, seen_on, &mut self.pass)
-                        .await,
-                    MissingPath::Gone | MissingPath::TargetGone
-                )
+                if let Some(id) = id {
+                    self.missing.insert(id.to_owned());
+                }
+                let seen_on = id.and_then(|id| self.seen_on.get(id)).cloned();
+                let judged = disk
+                    .judge_missing_path(path, anchor_dir, seen_on.as_ref(), &mut self.pass)
+                    .await;
+                // Out of reach may only mean the volume came back under
+                // another number: judge again by the number it carries now.
+                let judged = match (judged, id, seen_on) {
+                    (MissingPath::Unavailable, Some(id), Some(old)) => {
+                        match self.renumbered_volume(id, &old).await {
+                            Some(new) => {
+                                disk.judge_missing_path(
+                                    path,
+                                    anchor_dir,
+                                    Some(&new),
+                                    &mut self.pass,
+                                )
+                                .await
+                            }
+                            None => judged,
+                        }
+                    }
+                    _ => judged,
+                };
+                matches!(judged, MissingPath::Gone | MissingPath::TargetGone)
             }
             None => {
                 warn!(
@@ -1029,7 +1125,10 @@ async fn cleanup_missing_movie_title_records(
 
     let mut stale = StaleFiles::load(
         app,
-        media_files.iter().map(|file| file.id.clone()).collect(),
+        media_files
+            .iter()
+            .map(|file| (file.id.clone(), stored_path_to_path_buf(&file.file_path)))
+            .collect(),
     )
     .await;
     // A movie's remaining Additional file is never promoted automatically;
@@ -3929,7 +4028,12 @@ impl AppUseCase {
                     self,
                     existing_records_by_path
                         .values()
-                        .map(|record| record.id.clone())
+                        .map(|record| {
+                            (
+                                record.id.clone(),
+                                stored_path_to_path_buf(&record.file_path),
+                            )
+                        })
                         .collect(),
                 )
                 .await;

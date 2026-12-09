@@ -2195,6 +2195,119 @@ async fn movie_title_scan_keeps_a_dead_link_behind_a_dead_folder_link() {
     );
 }
 
+/// A volume mounted again under another number leaves every recorded token
+/// stale. A dead link there is judged by the number the volume carries now,
+/// read from one live file of the same title recorded on the old number, and
+/// every record on the old number takes the new one.
+#[cfg(unix)]
+#[tokio::test]
+async fn movie_title_scan_judges_a_dead_link_on_a_renumbered_volume_by_its_new_number() {
+    // Either file may be judged first.
+    for live_first in [false, true] {
+        renumbered_volume_scan(live_first).await;
+    }
+}
+
+#[cfg(unix)]
+async fn renumbered_volume_scan(live_first: bool) {
+    let library = tempfile::tempdir().expect("library tempdir");
+    let outside = tempfile::tempdir().expect("outside tempdir");
+    let title_folder = library.path().join("Example Film Alpha (2026)");
+    std::fs::create_dir_all(&title_folder).expect("create movie folder");
+    let seeding = outside.path().join("Seeding");
+    std::fs::create_dir_all(&seeding).expect("create seeding folder");
+    std::fs::write(seeding.join("Example.Film.Alpha.2026.2160p.mkv"), b"uhd").unwrap();
+    let dead = title_folder.join("Example Film Alpha (2026) - 1080p.mkv");
+    std::os::unix::fs::symlink(seeding.join("Example.Film.Alpha.2026.1080p.mkv"), &dead).unwrap();
+    let live = title_folder.join("Example Film Alpha (2026) - 2160p.mkv");
+    std::os::unix::fs::symlink(seeding.join("Example.Film.Alpha.2026.2160p.mkv"), &live).unwrap();
+
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(
+            SETTINGS_SCOPE_MEDIA,
+            "movies.path",
+            library.path().to_string_lossy().as_ref(),
+        )
+        .await;
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        settings,
+        Arc::new(MutableLibraryScanner::default()),
+        Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+    );
+    app.reconcile_default_library_roots()
+        .await
+        .expect("reconcile movie root");
+    let title =
+        create_movie_title_with_folder(&app, &user, "Example Film Alpha", &title_folder).await;
+    let mut files = vec![(&dead, "1080p"), (&live, "2160p")];
+    if live_first {
+        files.reverse();
+    }
+    let mut ids = Vec::new();
+    for (path, quality) in files {
+        ids.push(
+            app.services
+                .library
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: path.to_string_lossy().to_string(),
+                    size_bytes: 3,
+                    quality_label: Some(quality.to_string()),
+                    ..Default::default()
+                })
+                .await
+                .expect("seed movie media file"),
+        );
+    }
+    let old_number = "u:fixture-old-number".to_owned();
+    app.services
+        .library
+        .media_files
+        .record_media_file_link_volumes(
+            &ids.iter()
+                .map(|id| (id.clone(), old_number.clone()))
+                .collect::<Vec<_>>(),
+        )
+        .await
+        .unwrap();
+    if live_first {
+        ids.reverse();
+    }
+
+    app.scan_title_library(&user, &title.id)
+        .await
+        .expect("movie title scan should succeed");
+
+    let left: Vec<String> = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files")
+        .into_iter()
+        .map(|file| file.id)
+        .collect();
+    assert_eq!(left, vec![ids[1].clone()], "the dead link is retired");
+    assert!(
+        std::fs::symlink_metadata(&dead)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    let now = seen_on_token(SeenOn::ItsVolume, outside.path()).await;
+    let recorded = app
+        .services
+        .library
+        .media_files
+        .media_file_link_volumes(std::slice::from_ref(&ids[1]))
+        .await
+        .unwrap();
+    assert_eq!(recorded.get(&ids[1]).cloned(), now);
+}
+
 /// A scan records the volume a tracked file is on when it sees it alive.
 #[cfg(unix)]
 #[tokio::test]
