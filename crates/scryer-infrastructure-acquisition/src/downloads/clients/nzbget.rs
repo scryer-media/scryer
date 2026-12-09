@@ -810,6 +810,7 @@ impl NzbgetDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
                 })
@@ -1014,6 +1015,7 @@ impl NzbgetDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
                 });
@@ -1243,6 +1245,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     })
@@ -3355,6 +3358,7 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         };

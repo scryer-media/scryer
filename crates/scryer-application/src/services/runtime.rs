@@ -716,6 +716,7 @@ mod download_queue_snapshot_cache_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         }
@@ -1595,6 +1596,11 @@ const MAX_CONCURRENT_ARCHIVE_EXTRACTIONS: usize = 1;
 const MAX_CONCURRENT_IMPORT_PREPARATIONS: usize = 8;
 const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 
+/// Import permits are taken in one order: source, preparation, destination,
+/// finalization. A path that already holds a preparation permit may only try
+/// the source, never wait for it. An import releases its preparation permit
+/// before it waits for archive extraction and takes it again afterwards, and
+/// no holder of the extraction permit waits for any other import permit.
 #[derive(Clone)]
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
@@ -1641,25 +1647,61 @@ impl ImportExecutionCoordinator {
         &self,
         completed: &scryer_domain::CompletedDownload,
     ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
-        let key = serde_json::to_string(&(
+        self.source_permit(
             &completed.client_id,
             &completed.client_type,
             &completed.download_client_item_id,
+        )
+        .await
+        .try_lock_owned()
+        .ok()
+    }
+
+    /// Waits for the download's source permit, the one an automatic import
+    /// takes, and only then for a preparation permit. Holding nothing while
+    /// it waits for the source keeps it from starving the automatic import
+    /// that holds the source and still needs a preparation permit.
+    pub(crate) async fn acquire_source_then_preparation(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> (
+        tokio::sync::OwnedMutexGuard<()>,
+        tokio::sync::OwnedSemaphorePermit,
+    ) {
+        let source = self
+            .source_permit(client_id, client_type, download_client_item_id)
+            .await
+            .lock_owned()
+            .await;
+        (source, self.acquire_preparation().await)
+    }
+
+    /// Both import paths name a download the same way here: the client type
+    /// in lower case, and all three parts without surrounding whitespace.
+    async fn source_permit(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> Arc<tokio::sync::Mutex<()>> {
+        let key = serde_json::to_string(&(
+            client_id.trim(),
+            client_type.trim().to_ascii_lowercase(),
+            download_client_item_id.trim(),
         ))
         .expect("source identity serializes");
-        let permit = {
-            let mut permits = self.source_permits.lock().await;
-            permits.retain(|_, permit| permit.strong_count() > 0);
-            match permits.get(&key).and_then(std::sync::Weak::upgrade) {
-                Some(permit) => permit,
-                None => {
-                    let permit = Arc::new(tokio::sync::Mutex::new(()));
-                    permits.insert(key, Arc::downgrade(&permit));
-                    permit
-                }
+        let mut permits = self.source_permits.lock().await;
+        permits.retain(|_, permit| permit.strong_count() > 0);
+        match permits.get(&key).and_then(std::sync::Weak::upgrade) {
+            Some(permit) => permit,
+            None => {
+                let permit = Arc::new(tokio::sync::Mutex::new(()));
+                permits.insert(key, Arc::downgrade(&permit));
+                permit
             }
-        };
-        permit.try_lock_owned().ok()
+        }
     }
 
     pub(crate) async fn acquire_destination(
@@ -1751,6 +1793,124 @@ mod import_execution_coordinator_tests {
         ($future:expr, $message:expr) => {
             assert!(futures_util::poll!($future.as_mut()).is_pending(), $message)
         };
+    }
+
+    fn completed_download(
+        client_type: &str,
+        client_id: &str,
+        download_client_item_id: &str,
+    ) -> scryer_domain::CompletedDownload {
+        serde_json::from_value(serde_json::json!({
+            "client_type": client_type,
+            "client_id": client_id,
+            "download_client_item_id": download_client_item_id,
+            "name": "Synthetic.Release",
+            "dest_dir": "/downloads/Synthetic.Release",
+            "parameters": [],
+        }))
+        .expect("completed download")
+    }
+
+    #[tokio::test]
+    async fn a_waiting_source_import_and_an_automatic_one_never_overlap() {
+        let coordinator = ImportExecutionCoordinator::default();
+        let mut completed = completed_download("weaver", "client-1", "job-1");
+
+        // An automatic import holds the source: the manual one waits for it.
+        let automatic = coordinator
+            .try_acquire_source(&completed)
+            .await
+            .expect("the source is free");
+        let mut manual = std::pin::pin!(tokio::task::unconstrained(
+            coordinator.acquire_source_then_preparation("client-1", "weaver", "job-1")
+        ));
+        assert_parked!(manual, "a manual import must wait for the automatic one");
+        drop(automatic);
+        let manual = within_deadline("the manual import to take the source", manual).await;
+
+        // While the manual import runs, the automatic re-attempt is refused.
+        assert!(coordinator.try_acquire_source(&completed).await.is_none());
+        completed.download_client_item_id = "job-2".to_string();
+        assert!(
+            coordinator.try_acquire_source(&completed).await.is_some(),
+            "another download's source is not held"
+        );
+        drop(manual);
+        completed.download_client_item_id = "job-1".to_string();
+        assert!(coordinator.try_acquire_source(&completed).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_source_waiter_holds_no_preparation_permit() {
+        let coordinator = ImportExecutionCoordinator::default();
+
+        // Every preparation permit belongs to an automatic import that holds
+        // its own source, the way the automatic path takes them.
+        let mut automatic = Vec::new();
+        for index in 0..MAX_CONCURRENT_IMPORT_PREPARATIONS {
+            let completed = completed_download("weaver", "client-1", &format!("job-{index}"));
+            let source = coordinator
+                .try_acquire_source(&completed)
+                .await
+                .expect("the source is free");
+            automatic.push((source, coordinator.acquire_preparation().await));
+        }
+
+        // A manual import of the first download waits for its source.
+        let mut manual = std::pin::pin!(tokio::task::unconstrained(
+            coordinator.acquire_source_then_preparation("client-1", "weaver", "job-0")
+        ));
+        assert_parked!(manual, "a manual import must wait for the automatic one");
+
+        // A preparation permit another import frees must not be queued for
+        // the manual import while it still waits for the source.
+        let (_last_source, last_preparation) = automatic.pop().expect("an automatic import");
+        drop(last_preparation);
+        assert_parked!(manual, "the manual import still waits for its source");
+        let other = coordinator.try_acquire_preparation();
+        assert!(
+            other.is_some(),
+            "a waiting manual import must not take a preparation permit"
+        );
+
+        // Once the source and a preparation permit are free, it runs.
+        drop(other);
+        let (first_source, first_preparation) = automatic.remove(0);
+        drop(first_source);
+        drop(first_preparation);
+        let _manual = within_deadline("the manual import to take both permits", manual).await;
+    }
+
+    #[tokio::test]
+    async fn source_permits_ignore_client_type_case_and_surrounding_whitespace() {
+        let coordinator = ImportExecutionCoordinator::default();
+        let automatic = coordinator
+            .try_acquire_source(&completed_download("weaver", "client-1", "job-1"))
+            .await
+            .expect("the source is free");
+
+        for (client_type, client_id, item_id) in [
+            ("Weaver", "client-1", "job-1"),
+            (" weaver ", " client-1 ", " job-1 "),
+        ] {
+            assert!(
+                coordinator
+                    .try_acquire_source(&completed_download(client_type, client_id, item_id))
+                    .await
+                    .is_none(),
+                "{client_type:?} must contend for the held source"
+            );
+            let mut manual = std::pin::pin!(tokio::task::unconstrained(
+                coordinator.acquire_source_then_preparation(client_id, client_type, item_id)
+            ));
+            assert_parked!(manual, "a manual import must wait for the same source");
+        }
+        drop(automatic);
+        let _manual = within_deadline(
+            "the manual import to take the source",
+            coordinator.acquire_source_then_preparation("client-1", "Weaver", "job-1"),
+        )
+        .await;
     }
 
     #[tokio::test]

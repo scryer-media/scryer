@@ -2704,6 +2704,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     };
@@ -3892,6 +3893,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     };

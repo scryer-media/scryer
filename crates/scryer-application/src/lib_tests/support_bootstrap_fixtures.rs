@@ -2146,6 +2146,7 @@ pub(super) fn queue_history_fixture_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }
@@ -2210,6 +2211,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 status_messages: vec![format!("tracked {}", state.as_str())],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
 }
@@ -2307,6 +2309,7 @@ pub(super) fn failed_history_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }

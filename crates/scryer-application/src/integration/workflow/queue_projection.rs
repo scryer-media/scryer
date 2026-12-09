@@ -224,6 +224,25 @@ pub fn download_queue_item_allows_manual_import(item: &DownloadQueueItem) -> boo
         display_state,
         DownloadDisplayState::ImportBlocked | DownloadDisplayState::ImportFailed
     ) || finished_never_imported
+        || automatic_import_waits_in_retry_backoff(item, display_state)
+}
+
+/// Whether the download's automatic import could not finish and waits out its
+/// backoff before the next attempt, with no manual import of the operator's
+/// queued against it. Nothing runs against the download in the meantime, so
+/// the operator may import it by hand instead of waiting. The import that
+/// then runs and the automatic re-attempt never overlap: both take the
+/// download's source permit.
+fn automatic_import_waits_in_retry_backoff(
+    item: &DownloadQueueItem,
+    display_state: DownloadDisplayState,
+) -> bool {
+    let manual_import_queued = item.import_type == Some(scryer_domain::ImportType::ManualImport)
+        && item.import_status.is_some_and(ImportStatus::is_active);
+    display_state == DownloadDisplayState::ImportPending
+        && item.tracked_state == Some(TrackedDownloadState::ImportPending)
+        && item.tracked_import_retry_at.is_some()
+        && !manual_import_queued
 }
 
 /// Whether the operator may ignore this download right now: its import is

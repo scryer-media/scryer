@@ -615,6 +615,7 @@ impl SabnzbdDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
                 })
@@ -698,6 +699,7 @@ impl SabnzbdDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
                 })
@@ -2703,6 +2705,7 @@ fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     })
