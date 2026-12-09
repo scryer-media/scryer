@@ -1826,10 +1826,13 @@ async fn lifecycle_scope_failed_unmonitor_preserves_files_and_retry_rechecks_the
 /// hash, a proof this build does not read. A resumed run prepares the plan
 /// again for a file that still holds that hash, and deletes it; a file whose
 /// content was replaced keeps its plan, is refused, and it and every other
-/// file stay.
+/// file stay. The first pass is stopped at the unlink by a folder that
+/// refuses writes, so its plan is saved in the journal.
+#[cfg(unix)]
 #[tokio::test]
 async fn an_earlier_deletion_plan_converges_and_refuses_a_replaced_file() {
     use crate::LifecycleActionRunRepository;
+    use std::os::unix::fs::PermissionsExt;
     for replaced in [false, true] {
         let setup = scoped_lifecycle_fixture().await;
         let f = &setup.fixture;
@@ -1843,12 +1846,15 @@ async fn an_earlier_deletion_plan_converges_and_refuses_a_replaced_file() {
                 0,
             )
             .await;
-        *setup.shows.fail_monitoring.lock().await = true;
-        let first = f.app.run_every_rule_action_pass_for_tests().await.unwrap();
-        assert_eq!(first.executed, 0);
-        *setup.shows.fail_monitoring.lock().await = false;
+        let season = f.root.join("Emberfall/Season 01");
+        let writable = std::fs::metadata(&season).unwrap().permissions();
+        std::fs::set_permissions(&season, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let first = f.app.run_every_rule_action_pass_for_tests().await;
+        std::fs::set_permissions(&season, writable).unwrap();
+        assert_eq!(first.unwrap().executed, 0);
 
-        let mut run = setup.evaluation.all_action_runs().await.remove(0);
+        let mut run =
+            crate::lib_tests::deletion_runs(setup.evaluation.all_action_runs().await).remove(0);
         let mut detail: serde_json::Value = serde_json::from_str(&run.detail).unwrap();
         let mut planned = Vec::new();
         for file in detail["files"].as_array_mut().unwrap() {

@@ -1197,16 +1197,17 @@ async fn a_file_replaced_after_its_deletion_was_planned_is_preserved_on_retry() 
 }
 
 #[tokio::test]
-async fn a_planned_file_put_back_with_the_same_bytes_is_deleted_on_retry() {
+async fn a_planned_file_rewritten_with_the_same_bytes_is_kept_as_changed_on_retry() {
     // The delete step persists its plan, then capacity becomes unavailable
-    // before unlink. The volume then gives the file a new number, with the
-    // same bytes. Numbers decide nothing: the file still holds the content
-    // the plan recorded, so the retry deletes it and nothing beside it.
+    // before unlink. The file is then written again with the same bytes, so
+    // its modification time moves. It no longer fits the plan's record, so
+    // the retry keeps it as changed, as it keeps any changed file.
     let _probe = install_lifecycle_storage_capacity_probe_for_test(scripted([
         low_readings_before_first_unlink(),
         vec![None],
         low_readings_before_resumed_unlink(),
-        vec![Some(capacity(100)); 2],
+        low_readings_before_resumed_unlink(),
+        vec![Some(capacity(100)); 8],
     ]))
     .await;
     let fixture = title_fixture("Renumbered Plan", MediaFacet::Movie).await;
@@ -1240,8 +1241,50 @@ async fn a_planned_file_put_back_with_the_same_bytes_is_deleted_on_retry() {
         .run_every_rule_action_pass_for_tests()
         .await
         .expect("retry the planned deletion");
-    assert_eq!(retried.executed, 1);
-    assert!(!media_path.exists());
+    assert_eq!((retried.executed, retried.failed), (0, 1));
+    let journal = |runs: Vec<scryer_domain::LifecycleActionRun>| {
+        let runs = crate::lib_tests::deletion_runs(runs);
+        assert_eq!(
+            runs.len(),
+            1,
+            "one journal, resumed rather than planned again"
+        );
+        let detail: serde_json::Value =
+            serde_json::from_str(&runs[0].detail).expect("parse journal");
+        let file = detail["files"][0].clone();
+        (runs[0].id.clone(), file["plan"].clone(), file)
+    };
+    let (run_id, plan, file) = journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(
+        file["error_reason"].as_str(),
+        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+    );
+    assert_eq!(file["completed"].as_bool(), Some(false));
+
+    // A later pass resumes the same plan and refuses the file again.
+    fixture
+        .execution
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("re-evaluate again");
+    let later = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("a later pass");
+    assert_eq!((later.executed, later.failed), (0, 1));
+    let (later_run_id, later_plan, later_file) =
+        journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(later_run_id, run_id);
+    assert_eq!(later_plan, plan);
+    assert_eq!(
+        later_file["error_reason"].as_str(),
+        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+    );
+
+    assert_eq!(std::fs::read(&media_path).expect("planned file"), bytes);
     assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
     assert!(
         fixture
@@ -1253,7 +1296,7 @@ async fn a_planned_file_put_back_with_the_same_bytes_is_deleted_on_retry() {
             .get_media_file_by_id(&media_file_id)
             .await
             .expect("read media row")
-            .is_none()
+            .is_some()
     );
 }
 
