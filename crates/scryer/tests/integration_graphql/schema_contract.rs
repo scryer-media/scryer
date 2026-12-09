@@ -1981,9 +1981,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(!public_type_names.contains(&"TitlePosterCountdownPayload"));
     // A transcode job no run shows yet adds WaitingTranscodeJob and
     // WaitingTranscodeJobPage (listed with the OBJECT count below): 1303.
+    // A Blu-ray folder's titles in manual import add
+    // ManualImportDiscFolderPayload and ManualImportDiscFolderTitlePayload
+    // (listed with the OBJECT count below): 1305.
     assert_eq!(
         public_types.len(),
-        1303,
+        1305,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2091,7 +2094,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and WaitingTranscodeJobPage: 681->683.
     assert!(public_type_names.contains(&"WaitingTranscodeJob"));
     assert!(public_type_names.contains(&"WaitingTranscodeJobPage"));
-    assert_eq!(kind_count("OBJECT"), 683);
+    // A Blu-ray folder's titles in manual import: 683->685.
+    assert!(public_type_names.contains(&"ManualImportDiscFolderPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscFolderTitlePayload"));
+    assert_eq!(kind_count("OBJECT"), 685);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3363,6 +3369,12 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
           manualImportVideoFacts: __type(name: "ManualImportVideoFactsPayload") {
             fields { name }
           }
+          manualImportDiscFolder: __type(name: "ManualImportDiscFolderPayload") {
+            fields { name }
+          }
+          manualImportDiscFolderTitle: __type(name: "ManualImportDiscFolderTitlePayload") {
+            fields { name }
+          }
         }
         "#,
         json!({}),
@@ -3442,6 +3454,37 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
     let extract_archives = input_field("extractArchives");
     assert_eq!(extract_archives["type"]["kind"], "SCALAR");
     assert_eq!(extract_archives["type"]["name"], "Boolean");
+
+    let disc_folder = preview_fields
+        .iter()
+        .find(|field| field["name"] == "discFolder")
+        .expect("manual import preview should expose a Blu-ray folder's titles");
+    assert_eq!(disc_folder["type"]["kind"], "OBJECT");
+    assert_eq!(disc_folder["type"]["name"], "ManualImportDiscFolderPayload");
+    let names = |alias: &str| {
+        body["data"][alias]["fields"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{alias} should expose fields"))
+            .iter()
+            .filter_map(|field| field["name"].as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names("manualImportDiscFolder"),
+        vec!["holdReasonCode", "automaticTitleId", "titleCount", "titles"]
+    );
+    assert_eq!(
+        names("manualImportDiscFolderTitle"),
+        vec![
+            "id",
+            "durationSeconds",
+            "chapterCount",
+            "clipCount",
+            "angleCount",
+            "audioLanguages",
+            "subtitleLanguages",
+        ]
+    );
 }
 
 #[tokio::test]

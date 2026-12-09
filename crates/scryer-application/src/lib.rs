@@ -523,6 +523,7 @@ pub use events::activity_api::{
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import::disc_folder_pick::{DiscFolderTitle, DiscFolderTitles};
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,

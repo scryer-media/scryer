@@ -28550,6 +28550,7 @@ mod held_sources {
                 &completed.download_client_item_id,
                 &download.fixture.title.id,
                 extract_archives,
+                true,
             )
             .await
         }

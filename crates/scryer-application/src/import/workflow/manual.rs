@@ -638,6 +638,9 @@ pub struct ManualImportSelectionFilePreview {
     pub file_name: String,
     pub size_bytes: i64,
     pub video_facts: Option<ManualImportVideoFacts>,
+    /// For a movie, on the largest clip of a Blu-ray folder: the folder's
+    /// titles to pick the film from. That clip stands for the disc.
+    pub disc_folder: Option<crate::DiscFolderTitles>,
     pub quality: Option<String>,
     pub parsed_season: Option<u32>,
     pub parsed_episodes: Vec<u32>,
@@ -2157,6 +2160,61 @@ fn reusable_manual_archive_workspace(
 
 /// Creates a durable, server-owned selection for files from a tracked completed download.
 /// The caller receives opaque candidate IDs; canonical source paths remain in workflow storage.
+/// The titles of each Blu-ray folder among a movie's preview files, keyed by
+/// the index of the folder's largest clip. Each folder is read once, all of
+/// them in one task off the async runtime. Empty for series and anime, whose
+/// disc folders are held per member, and in a build without the disc reader.
+async fn manual_import_disc_folder_titles(
+    title: &scryer_domain::Title,
+    files: &[ManualImportFilePreview],
+) -> HashMap<usize, crate::DiscFolderTitles> {
+    if title.facet != MediaFacet::Movie {
+        return HashMap::new();
+    }
+    let clips: Vec<(PathBuf, i64)> = files
+        .iter()
+        .map(|file| (stored_path_to_path_buf(&file.file_path), file.size_bytes))
+        .collect();
+    if !clips
+        .iter()
+        .any(|(clip, _)| crate::import::disc_folder_pick::blu_ray_folder_root(clip).is_some())
+    {
+        return HashMap::new();
+    }
+    #[cfg(feature = "runtime-media-analysis")]
+    {
+        let runtime_seconds = title
+            .runtime_minutes
+            .filter(|minutes| *minutes > 0)
+            .map(|minutes| f64::from(minutes) * 60.0);
+        tokio::task::spawn_blocking(move || {
+            crate::nice_thread();
+            crate::import::disc_folder_pick::titles_for_clips(
+                clips.iter().map(|(clip, size)| (clip.as_path(), *size)),
+                |root| {
+                    Some(crate::import::disc_folder_pick::read_titles_blocking(
+                        root,
+                        runtime_seconds,
+                    ))
+                },
+            )
+        })
+        .await
+        .unwrap_or_default()
+    }
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    {
+        HashMap::new()
+    }
+}
+
+/// `list_disc_folders` reads each Blu-ray folder of a movie download to list
+/// its titles; a caller that shows no titles passes `false` and no disc is
+/// read.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the download identity, the title and the caller's two choices are separate inputs"
+)]
 pub async fn begin_manual_import_selection(
     app: &AppUseCase,
     actor: &User,
@@ -2165,6 +2223,7 @@ pub async fn begin_manual_import_selection(
     download_client_item_id: &str,
     title_id: &str,
     extract_archives: bool,
+    list_disc_folders: bool,
 ) -> AppResult<ManualImportSelectionPreview> {
     let client_id = client_id.trim();
     let client_type = client_type.trim().to_ascii_lowercase();
@@ -2404,7 +2463,13 @@ pub async fn begin_manual_import_selection(
             .filter(|file| !replaced.contains(&stored_path_to_path_buf(&file.file_path))),
         );
     }
-    for file in preview.files {
+    let mut disc_folders = if list_disc_folders {
+        manual_import_disc_folder_titles(&authorized.title, &preview.files).await
+    } else {
+        HashMap::new()
+    };
+    for (index, file) in preview.files.into_iter().enumerate() {
+        let disc_folder = disc_folders.remove(&index);
         let canonical_path = file.file_path.clone();
         let candidate_id = prior_candidate_ids
             .get(&canonical_path)
@@ -2420,6 +2485,7 @@ pub async fn begin_manual_import_selection(
             file_name: file.file_name,
             size_bytes: file.size_bytes,
             video_facts: file.video_facts,
+            disc_folder,
             quality: file.quality,
             parsed_season: file.parsed_season,
             parsed_episodes: file.parsed_episodes,

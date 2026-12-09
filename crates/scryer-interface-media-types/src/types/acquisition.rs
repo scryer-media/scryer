@@ -1578,6 +1578,62 @@ pub struct ManualImportVideoFactsPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// A title of a Blu-ray folder that can be picked as the film.
+pub struct ManualImportDiscFolderTitlePayload {
+    /// The title's playlist id; send it as the disc selection's titleId.
+    pub id: String,
+    /// The title's length in seconds, or null when the disc did not establish one.
+    pub duration_seconds: Option<f64>,
+    /// Number of chapters.
+    pub chapter_count: i32,
+    /// Number of clips the title plays, one per play item.
+    pub clip_count: i32,
+    /// Number of camera angles.
+    pub angle_count: i32,
+    /// Audio languages of the title's first stream table as ISO 639-2 codes, in player order, each once.
+    pub audio_languages: Vec<String>,
+    /// Subtitle languages of the title's first stream table as ISO 639-2 codes, in player order, each once.
+    pub subtitle_languages: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The titles of a Blu-ray folder in a manual import, to pick the film from.
+pub struct ManualImportDiscFolderPayload {
+    /// Why automatic import holds this disc, as an import reason code; null when the disc names its film on its own.
+    pub hold_reason_code: Option<String>,
+    /// The title automatic selection chooses, or null when it holds the disc.
+    pub automatic_title_id: Option<String>,
+    /// How many titles the disc has, listed or not.
+    pub title_count: i32,
+    /// The longest titles first, at most 20; the automatic choice is always among them.
+    pub titles: Vec<ManualImportDiscFolderTitlePayload>,
+}
+
+impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayload {
+    fn from(value: scryer_application::DiscFolderTitles) -> Self {
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            hold_reason_code: value.hold_reason.map(str::to_owned),
+            automatic_title_id: value.automatic_title_id,
+            title_count: count(value.title_count),
+            titles: value
+                .titles
+                .into_iter()
+                .map(|title| ManualImportDiscFolderTitlePayload {
+                    id: title.id,
+                    duration_seconds: title.duration_seconds,
+                    chapter_count: count(title.chapter_count),
+                    clip_count: count(title.clip_count),
+                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
+                    audio_languages: title.audio_languages,
+                    subtitle_languages: title.subtitle_languages,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
 /// Candidate file details used to preview a manual import selection.
 pub struct ManualImportFilePreviewPayload {
     /// Candidate ID within the persisted manual-import selection; use it only with that selection.
@@ -1588,6 +1644,8 @@ pub struct ManualImportFilePreviewPayload {
     pub size_bytes: Long,
     /// Media facts when the native content probe can identify the file.
     pub video_facts: Option<ManualImportVideoFactsPayload>,
+    /// For a movie, on the largest clip of a Blu-ray folder: the folder's titles to pick the film from; that clip stands for the disc. Null for every other file.
+    pub disc_folder: Option<ManualImportDiscFolderPayload>,
     /// Parsed quality label, or null when unavailable.
     pub quality: Option<String>,
     /// Parsed season number, or null when unavailable.

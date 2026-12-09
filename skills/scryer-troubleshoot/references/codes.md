@@ -154,6 +154,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
   still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
   DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
+  For a Blu-ray folder, manual import lists the disc's titles, longest first,
+  with the one Scryer would choose marked, so the operator picks the film
+  there. A title chosen for a file that is neither an ISO image nor a clip of
+  a Blu-ray folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a

@@ -6775,6 +6775,9 @@ pub mod media {
         "MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING";
     /// Disc selection requires an ISO image.
     pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str = "MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE";
+    /// A disc title was chosen for a source that is not a disc: neither an
+    /// ISO image nor a clip of a Blu-ray folder.
+    pub const DISC_SELECTION_REQUIRES_DISC: &str = "MEDIA_DISC_SELECTION_REQUIRES_DISC";
     /// Invalid numeric disc title identity.
     pub const NUMERIC_DISC_TITLE_IDENTITY_INVALID: &str =
         "MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID";
@@ -6837,6 +6840,7 @@ pub mod media {
         DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE,
         SOURCE_SELECTION_CHANGED_DURING_MAPPING,
         DISC_SELECTION_REQUIRES_ISO_IMAGE,
+        DISC_SELECTION_REQUIRES_DISC,
         NUMERIC_DISC_TITLE_IDENTITY_INVALID,
         REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
         REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
