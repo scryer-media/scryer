@@ -1526,6 +1526,52 @@ mod tests {
         );
     }
 
+    /// A skip because the library already holds the file is a finished
+    /// import: the row reports no import problem for it, while the stored
+    /// note stays readable from the record. Any other skip still reports.
+    #[test]
+    fn an_already_imported_skip_is_not_a_queue_row_problem() {
+        let skipped = |id: &str, skip_reason: &str| {
+            let mut record = manual_import_record(
+                id,
+                ImportStatus::Skipped,
+                &format!(
+                    r#"{{"import_id":"import-auto","decision":"skipped","skip_reason":"{skip_reason}","source_path":"/downloads/Synthetic.Title.2001.mkv","episode_ids":[],"error_message":"destination exists with identical contents (1024 bytes)","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                ),
+            );
+            record.import_type = ImportType::MovieDownload;
+            record
+        };
+
+        let record = skipped("job-already-imported", "already_imported");
+        let overlay = import_record_result_overlay(&record);
+        assert!(overlay.is_already_imported());
+        assert_eq!(
+            overlay.error_message.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
+        );
+        assert_eq!(overlay.queue_error_message(), None);
+        let mut queue_item = item("job-already-imported", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &record);
+        assert_eq!(queue_item.import_error_message, None);
+        assert_eq!(queue_item.import_error_code, None);
+        assert_eq!(queue_item.attention_reason, None);
+        assert_eq!(queue_item.attention_reason_code, None);
+
+        let record = skipped("job-duplicate", "duplicate_file");
+        assert!(!import_record_result_overlay(&record).is_already_imported());
+        let mut queue_item = item("job-duplicate", DownloadQueueState::Completed);
+        apply_import_record_to_queue_item(&mut queue_item, &record);
+        assert_eq!(
+            queue_item.import_error_message.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
+        );
+        assert_eq!(
+            queue_item.attention_reason.as_deref(),
+            Some("destination exists with identical contents (1024 bytes)")
+        );
+    }
+
     /// A stored code this release does not know, or none, leaves the row as
     /// it was before codes were carried.
     #[test]
