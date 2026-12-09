@@ -716,6 +716,7 @@ mod download_queue_snapshot_cache_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         }
@@ -1641,25 +1642,48 @@ impl ImportExecutionCoordinator {
         &self,
         completed: &scryer_domain::CompletedDownload,
     ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
-        let key = serde_json::to_string(&(
+        self.source_permit(
             &completed.client_id,
             &completed.client_type,
             &completed.download_client_item_id,
-        ))
-        .expect("source identity serializes");
-        let permit = {
-            let mut permits = self.source_permits.lock().await;
-            permits.retain(|_, permit| permit.strong_count() > 0);
-            match permits.get(&key).and_then(std::sync::Weak::upgrade) {
-                Some(permit) => permit,
-                None => {
-                    let permit = Arc::new(tokio::sync::Mutex::new(()));
-                    permits.insert(key, Arc::downgrade(&permit));
-                    permit
-                }
+        )
+        .await
+        .try_lock_owned()
+        .ok()
+    }
+
+    /// Waits for the download's source permit: the one an automatic import
+    /// takes, so an import that holds it never overlaps one of those.
+    pub(crate) async fn acquire_source(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> tokio::sync::OwnedMutexGuard<()> {
+        self.source_permit(client_id, client_type, download_client_item_id)
+            .await
+            .lock_owned()
+            .await
+    }
+
+    async fn source_permit(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> Arc<tokio::sync::Mutex<()>> {
+        let key = serde_json::to_string(&(client_id, client_type, download_client_item_id))
+            .expect("source identity serializes");
+        let mut permits = self.source_permits.lock().await;
+        permits.retain(|_, permit| permit.strong_count() > 0);
+        match permits.get(&key).and_then(std::sync::Weak::upgrade) {
+            Some(permit) => permit,
+            None => {
+                let permit = Arc::new(tokio::sync::Mutex::new(()));
+                permits.insert(key, Arc::downgrade(&permit));
+                permit
             }
-        };
-        permit.try_lock_owned().ok()
+        }
     }
 
     pub(crate) async fn acquire_destination(
@@ -1751,6 +1775,44 @@ mod import_execution_coordinator_tests {
         ($future:expr, $message:expr) => {
             assert!(futures_util::poll!($future.as_mut()).is_pending(), $message)
         };
+    }
+
+    #[tokio::test]
+    async fn a_waiting_source_import_and_an_automatic_one_never_overlap() {
+        let coordinator = ImportExecutionCoordinator::default();
+        let mut completed: scryer_domain::CompletedDownload =
+            serde_json::from_value(serde_json::json!({
+                "client_type": "weaver",
+                "client_id": "client-1",
+                "download_client_item_id": "job-1",
+                "name": "Synthetic.Release",
+                "dest_dir": "/downloads/Synthetic.Release",
+                "parameters": [],
+            }))
+            .expect("completed download");
+
+        // An automatic import holds the source: the manual one waits for it.
+        let automatic = coordinator
+            .try_acquire_source(&completed)
+            .await
+            .expect("the source is free");
+        let mut manual = std::pin::pin!(tokio::task::unconstrained(
+            coordinator.acquire_source("client-1", "weaver", "job-1")
+        ));
+        assert_parked!(manual, "a manual import must wait for the automatic one");
+        drop(automatic);
+        let manual = within_deadline("the manual import to take the source", manual).await;
+
+        // While the manual import runs, the automatic re-attempt is refused.
+        assert!(coordinator.try_acquire_source(&completed).await.is_none());
+        completed.download_client_item_id = "job-2".to_string();
+        assert!(
+            coordinator.try_acquire_source(&completed).await.is_some(),
+            "another download's source is not held"
+        );
+        drop(manual);
+        completed.download_client_item_id = "job-1".to_string();
+        assert!(coordinator.try_acquire_source(&completed).await.is_some());
     }
 
     #[tokio::test]

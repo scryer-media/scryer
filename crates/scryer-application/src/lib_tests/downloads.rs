@@ -920,6 +920,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1011,6 +1012,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -1129,6 +1131,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -3362,6 +3365,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 status_messages: vec!["moving files to nas".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     let mut projected_item = history_item;
@@ -3508,6 +3512,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 status_messages: vec!["Moving files to library.".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -15354,6 +15359,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 status_messages: Vec::new(),
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -15657,6 +15663,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }];
@@ -24247,6 +24254,7 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
     }

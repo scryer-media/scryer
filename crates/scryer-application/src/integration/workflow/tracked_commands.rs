@@ -280,6 +280,7 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_status = Some(tracked.status);
     item.tracked_status_messages.clone_from(&tracked.status_messages);
     item.tracked_match_type = Some(tracked.match_type);
+    item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
     if let Some(source_title) = tracked
         .source_title
         .as_deref()

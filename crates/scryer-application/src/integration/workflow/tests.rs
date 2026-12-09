@@ -9,6 +9,7 @@ mod tests {
         canonicalize_download_queue_item_clients, classify_download_queue_item,
         collect_download_client_filter_options, dedupe_download_queue_items,
         derive_download_queue_display_state, derive_download_queue_import_actions,
+        download_queue_item_allows_manual_import,
         derive_indexer_base_url_from_config_fields, download_queue_client_filter_key,
         import_record_result_overlay, normalize_indexer_config_json,
         prepare_next_tracked_download_background_work_dispatch,
@@ -199,6 +200,7 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
         }
@@ -1690,6 +1692,64 @@ mod tests {
             derive_download_queue_import_actions(&downloading),
             DownloadImportActions::default()
         );
+    }
+
+    #[test]
+    fn an_import_waiting_out_its_retry_backoff_can_be_imported_by_hand() {
+        // The automatic import could not finish; its record went back to
+        // pending and the tracker scheduled the next attempt.
+        let mut waiting = item("job-actions-backoff", DownloadQueueState::Completed);
+        waiting.title_id = Some("title-1".to_string());
+        waiting.facet = Some("series".to_string());
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.tracked_status = Some(TrackedDownloadStatus::Warning);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        assert_eq!(
+            derive_download_queue_display_state(&waiting),
+            DownloadDisplayState::ImportPending
+        );
+        assert!(download_queue_item_allows_manual_import(&waiting));
+        let actions = derive_download_queue_import_actions(&waiting);
+        assert!(actions.manual_import_interactive);
+        assert!(actions.mark_failed);
+        assert!(!actions.assign_title);
+        assert!(!actions.ignore);
+
+        // A movie imports without the dialog.
+        let mut movie = waiting.clone();
+        movie.facet = Some("movie".to_string());
+        assert!(derive_download_queue_import_actions(&movie).manual_import_direct);
+
+        // A pending import with no backoff is about to run on its own.
+        let mut about_to_run = waiting.clone();
+        about_to_run.tracked_import_retry_at = None;
+        about_to_run.tracked_status = Some(TrackedDownloadStatus::Ok);
+        assert!(!download_queue_item_allows_manual_import(&about_to_run));
+
+        // Once the attempt runs, nothing new may start against it.
+        let mut running = waiting.clone();
+        running.tracked_state = Some(TrackedDownloadState::Importing);
+        running.import_status = Some(ImportStatus::Running);
+        assert!(!download_queue_item_allows_manual_import(&running));
+
+        // A manual import the operator already queued owns the row.
+        let mut manual_queued = waiting.clone();
+        manual_queued.import_type = Some(ImportType::ManualImport);
+        assert!(!download_queue_item_allows_manual_import(&manual_queued));
+        manual_queued.import_status = Some(ImportStatus::Processing);
+        assert!(!download_queue_item_allows_manual_import(&manual_queued));
+
+        // A row on its way out of the client is left alone.
+        let mut removing = waiting.clone();
+        removing.delete_status = Some(scryer_domain::DownloadQueueDeleteStatus::Queued);
+        assert_eq!(
+            derive_download_queue_display_state(&removing),
+            DownloadDisplayState::Removing
+        );
+        assert!(!download_queue_item_allows_manual_import(&removing));
     }
 
     #[test]

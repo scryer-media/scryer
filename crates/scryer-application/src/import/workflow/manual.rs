@@ -5336,6 +5336,16 @@ async fn execute_queued_manual_import_with_outcome_inner(
     };
     let client_type = payload.client_type.trim();
     let download_client_item_id = payload.download_client_item_id.trim();
+    // The automatic import of this download takes the same permit, so the two
+    // never run against it at once: one waiting out its retry backoff when
+    // the operator imports it by hand finds this import running, or this one
+    // waits for it and then sees what it imported.
+    let _source_permit = app
+        .runtime
+        .imports
+        .execution_coordinator
+        .acquire_source(client_id, client_type, download_client_item_id)
+        .await;
     let authorized_source = match authorize_manual_import_source(
         app,
         &actor,
