@@ -23,11 +23,17 @@ pub struct FileResolution {
 }
 
 /// How a resolution row's stored file versions are held to the files now.
+///
+/// A version's file numbers only ever say "the same file". Where they do,
+/// the rest of the version is compared as this says; where they moved or are
+/// missing, nothing is decided from the version, and the row's content proof
+/// at the operator's depth settles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VersionCheck {
     /// Every stored version compared whole, change time included: a file
-    /// touched since the proof, even with its length and modification time
-    /// put back, no longer holds it.
+    /// whose numbers still say it is the one recorded, touched since the
+    /// proof even with its length and modification time put back, no longer
+    /// holds it.
     Exact,
     /// The change time set aside: this pass renamed the source back from its
     /// set-aside name, which moves the change time of the file, and of the
@@ -35,12 +41,53 @@ pub enum VersionCheck {
     SourcePutBack,
 }
 
+/// What one stored version says of a file read now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// The numbers say the file recorded, compared as the check says.
+    Held,
+    /// The numbers do not say: the content proof settles it.
+    Unsettled,
+    /// The file is gone or unreadable, a symlink's text moved, a row that
+    /// recorded no file now finds one, or the file the numbers name was
+    /// written since (or, for an exact check, touched at all).
+    Broken,
+}
+
 impl VersionCheck {
-    /// The comparison of one file's version read now with the stored one.
-    pub fn holds(self) -> fn(Option<&str>, &str) -> bool {
-        match self {
-            Self::Exact => |actual, expected| actual == Some(expected),
-            Self::SourcePutBack => version_holds,
+    /// Whether `actual`, read now, may still hold what `expected` recorded:
+    /// held by its numbers, or left to a content check. `false` only where
+    /// the version shows the file moved on. No probe.
+    pub(super) fn may_hold(self, actual: Option<&str>, expected: &str) -> bool {
+        self.standing(actual, expected) != Standing::Broken
+    }
+
+    /// What `actual`, read now, says against `expected`. No probe.
+    fn standing(self, actual: Option<&str>, expected: &str) -> Standing {
+        use crate::disk::{Since, StoredVersion};
+        let Some(actual) = actual else {
+            return Standing::Broken;
+        };
+        let (now, then) = (StoredVersion::new(actual), StoredVersion::new(expected));
+        let since = now.since(then);
+        if now.is_symlink() || then.is_symlink() {
+            return match actual == expected
+                || (self == Self::SourcePutBack && since == Since::Unchanged)
+            {
+                true => Standing::Held,
+                false => Standing::Broken,
+            };
+        }
+        // Numbers that still name the file recorded let the rest of the
+        // version speak: a length or time that moved there is the file
+        // written since the proof, which a content sample cannot be trusted
+        // to see, so the proof is spent. Only numbers that do not say leave
+        // it to the content proof.
+        match (self, since) {
+            (_, Since::Unsaid) => Standing::Unsettled,
+            (Self::Exact, Since::Unchanged) if actual == expected => Standing::Held,
+            (Self::SourcePutBack, Since::Unchanged) => Standing::Held,
+            _ => Standing::Broken,
         }
     }
 }
@@ -50,6 +97,14 @@ impl VersionCheck {
 enum SourceName {
     Present,
     Gone,
+}
+
+/// A proof that held: what was at the source's name, and whether the
+/// content proof already settled it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Held {
+    source: SourceName,
+    by_content: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -68,34 +123,47 @@ impl FileResolution {
         matches!(self.disposition, ResolutionDisposition::Disposal(_))
     }
 
-    /// Whether both files still hold the content this row recorded, as the
-    /// disk service judges a stored version: the same file, length and
-    /// modification time. A rename, a permission change or another link's
-    /// removal moves a file's change time without changing its content, so a
-    /// change time alone does not stale the proof. For a gate that removes
-    /// nothing; one that removes a file asks [`Self::proof_holds_by`].
-    pub async fn proof_is_current(&self) -> bool {
-        self.proof_holds_by(VersionCheck::SourcePutBack).await
+    /// Whether both files still hold the content this row recorded: each
+    /// stored version whose file numbers still name its file, at the same
+    /// length and modification time. A rename, a permission change or another
+    /// link's removal moves a file's change time without changing its
+    /// content, so a change time alone does not stale the proof. Numbers that
+    /// moved or are missing leave it to the content proof at `depth`. For a
+    /// gate that removes nothing; one that removes a file asks
+    /// [`Self::proof_supports_disposal`].
+    ///
+    /// Probes: a read of each name, and where the numbers do not say, the
+    /// content proof's reads at `depth` (see
+    /// [`Self::proof_supports_disposal`]).
+    pub async fn proof_is_current(&self, depth: VerificationDepth) -> bool {
+        self.proof_holds_by(VersionCheck::SourcePutBack, depth)
+            .await
     }
 
     /// [`Self::proof_is_current`] with every stored version compared whole,
     /// change time included, for a caller that reads an unexplained change
     /// time as a change to the file's links.
-    pub async fn proof_is_unchanged(&self) -> bool {
-        self.proof_holds_by(VersionCheck::Exact).await
+    pub async fn proof_is_unchanged(&self, depth: VerificationDepth) -> bool {
+        self.proof_holds_by(VersionCheck::Exact, depth).await
     }
 
     /// Whether both files still hold what this row recorded, each stored
-    /// version compared as `check` says.
-    pub async fn proof_holds_by(&self, check: VersionCheck) -> bool {
-        self.proof_holds(check.holds()).await.is_some()
+    /// version compared as `check` says. A content proof that could not read
+    /// a file does not hold.
+    pub async fn proof_holds_by(&self, check: VersionCheck, depth: VerificationDepth) -> bool {
+        matches!(self.proof_holds(check, depth).await, Ok(Some(_)))
     }
 
     /// `None` when the proof does not hold; otherwise whether it held with
-    /// the source name gone, so a caller needs no second read of it.
-    async fn proof_holds(&self, holds: fn(Option<&str>, &str) -> bool) -> Option<SourceName> {
+    /// the source name gone, so a caller needs no second read of it, and
+    /// whether the content proof settled it.
+    async fn proof_holds(
+        &self,
+        check: VersionCheck,
+        depth: VerificationDepth,
+    ) -> AppResult<Option<Held>> {
         if !self.completed || self.is_disposal() {
-            return None;
+            return Ok(None);
         }
         let source = stored_path_to_path_buf(&self.source_path);
         let destination = stored_path_to_path_buf(&self.destination_path);
@@ -104,59 +172,91 @@ impl FileResolution {
         // compares with the destination's.
         let source_read = Disk::process().fingerprint(&source).await;
         let destination_version = file_version(&destination).await.ok();
-        let expected = self.destination_version.as_deref()?;
-        let held = |held: bool, source: SourceName| held.then_some(source);
+        let Some(expected) = self.destination_version.as_deref() else {
+            return Ok(None);
+        };
+        let destination_standing = check.standing(destination_version.as_deref(), expected);
         if source_read
             .as_ref()
             .is_err_and(|reading| reading.exists() == Some(false))
         {
             // Cleanup may have committed before its title checkpoint. Unlinking
-            // a hardlink changes ctime, but not its identity, length or mtime.
-            return held(
-                holds(destination_version.as_deref(), expected)
-                    || (self.disposition == ResolutionDisposition::Hardlink
-                        && destination_version.as_deref().is_some_and(|actual| {
-                            crate::disk::StoredVersion::new(actual)
-                                .same_content(crate::disk::StoredVersion::new(expected))
-                                == crate::disk::Sameness::Same
-                        })),
-                SourceName::Gone,
-            );
+            // a hardlink changes ctime, but not its numbers, length or mtime.
+            let standing = match destination_standing {
+                Standing::Broken if self.disposition == ResolutionDisposition::Hardlink => {
+                    VersionCheck::SourcePutBack.standing(destination_version.as_deref(), expected)
+                }
+                standing => standing,
+            };
+            return self.settle(standing, SourceName::Gone, depth).await;
         }
         if self.disposition == ResolutionDisposition::Hardlink {
             let (Ok(source_read), Ok(destination_read)) =
                 (source_read, Disk::process().fingerprint(&destination).await)
             else {
-                return None;
+                return Ok(None);
             };
-            return held(
-                super::execution::same_regular_file(&source_read, &destination_read),
-                SourceName::Present,
-            );
+            let standing =
+                match super::execution::regular_file_sameness(&source_read, &destination_read) {
+                    crate::disk::Sameness::Same => Standing::Held,
+                    crate::disk::Sameness::CannotTell => Standing::Unsettled,
+                    crate::disk::Sameness::Different => Standing::Broken,
+                };
+            return self.settle(standing, SourceName::Present, depth).await;
         }
-        if !holds(destination_version.as_deref(), expected) {
-            return None;
+        if destination_standing == Standing::Broken {
+            return Ok(None);
         }
         let source_version = file_version(&source).await.ok();
-        held(
-            match self.source_version.as_deref() {
-                Some(source_expected) => holds(source_version.as_deref(), source_expected),
-                None => source_version.is_none(),
-            },
-            SourceName::Present,
-        )
+        let source_standing = match self.source_version.as_deref() {
+            Some(source_expected) => check.standing(source_version.as_deref(), source_expected),
+            None if source_version.is_none() => Standing::Held,
+            None => Standing::Broken,
+        };
+        let standing = match (destination_standing, source_standing) {
+            (Standing::Broken, _) | (_, Standing::Broken) => Standing::Broken,
+            (Standing::Held, Standing::Held) => Standing::Held,
+            _ => Standing::Unsettled,
+        };
+        self.settle(standing, SourceName::Present, depth).await
+    }
+
+    /// The proof as `standing` leaves it: a version the numbers did not
+    /// settle is held to the row's content proof at `depth`.
+    async fn settle(
+        &self,
+        standing: Standing,
+        source: SourceName,
+        depth: VerificationDepth,
+    ) -> AppResult<Option<Held>> {
+        match standing {
+            Standing::Broken => Ok(None),
+            Standing::Held => Ok(Some(Held {
+                source,
+                by_content: false,
+            })),
+            Standing::Unsettled => {
+                Ok(self
+                    .content_holds(source, depth, false)
+                    .await?
+                    .then_some(Held {
+                        source,
+                        by_content: true,
+                    }))
+            }
+        }
     }
 
     /// Whether this record proves enough to dispose of the source.
     ///
-    /// [`Self::proof_is_current`] is the fast negative and stays the first
-    /// question: a `file_version` mismatch short-circuits without reading a
-    /// byte. It is not, however, an answer about *content*. A version is length
-    /// and timestamps, and a destination can be rewritten between the copy and
-    /// the resume in a way that preserves them — a same-length rewrite, a
-    /// restore from backup on a filesystem whose signature cannot tell the two
-    /// apart. Disposal is irreversible, so past the fast negative the bytes
-    /// themselves have to agree with what was recorded.
+    /// The stored versions come first: where their file numbers still name
+    /// the files recorded, a version that moved is the fast negative and
+    /// short-circuits without reading a byte. Numbers that moved or are
+    /// missing decide nothing, and the content proof below settles the
+    /// versions instead. A version is not an answer about *content* either:
+    /// a destination can be rewritten between the copy and the resume in a
+    /// way that keeps its length and times. Disposal is irreversible, so the
+    /// bytes themselves have to agree with what was recorded.
     ///
     /// The destination's full hash, the disk service's answer, is compared
     /// against the record's `identity_hash`, the full-file BLAKE3 the
@@ -171,7 +271,8 @@ impl FileResolution {
     /// A hardlink this operation placed whose source name is already gone,
     /// removed by this operation's own cleanup, leaves one name to judge: the
     /// retained name holding the recorded version is the proof at quick
-    /// depth, and a recorded hash is still held to at either depth.
+    /// depth, and a recorded hash is still held to at either depth. With its
+    /// numbers moved and no hash, nothing proves it.
     ///
     /// The stored versions are compared as `versions` says: whole, unless
     /// this cleanup has just put the source back from its set-aside name.
@@ -180,49 +281,82 @@ impl FileResolution {
         depth: VerificationDepth,
         versions: VersionCheck,
     ) -> AppResult<bool> {
-        let Some(source_name) = self.proof_holds(versions.holds()).await else {
-            return Ok(false);
-        };
+        match self.proof_holds(versions, depth).await? {
+            None => Ok(false),
+            Some(held) if held.by_content => Ok(true),
+            Some(held) => self.content_holds(held.source, depth, true).await,
+        }
+    }
+
+    /// The row's content proof at `depth`, as
+    /// [`Self::proof_supports_disposal`] describes it. `versions_held` is
+    /// whether the file numbers settled the stored versions: where they did
+    /// not, a source still present is held to the recorded hash as well at
+    /// full depth, since it is the file a disposal removes.
+    ///
+    /// Probes: at quick depth a sample of both files, or of the destination
+    /// alone against its recorded hash where the source is gone; at full
+    /// depth a whole read of the destination, and of the source where it is
+    /// compared.
+    async fn content_holds(
+        &self,
+        source_name: SourceName,
+        depth: VerificationDepth,
+        versions_held: bool,
+    ) -> AppResult<bool> {
+        let source = stored_path_to_path_buf(&self.source_path);
         let destination = stored_path_to_path_buf(&self.destination_path);
-        let linked_and_gone =
-            self.disposition == ResolutionDisposition::Hardlink && source_name == SourceName::Gone;
-        let check = match self.identity_hash.as_deref() {
-            None if linked_and_gone && depth != VerificationDepth::Full => return Ok(true),
-            Some(identity_hash) if linked_and_gone => {
-                Disk::process()
-                    .check_against(
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        Some(identity_hash),
-                    )
-                    .await
+        let disk = Disk::process();
+        let check = match (self.identity_hash.as_deref(), source_name) {
+            (None, SourceName::Gone) => {
+                return Ok(versions_held
+                    && self.disposition == ResolutionDisposition::Hardlink
+                    && depth != VerificationDepth::Full);
+            }
+            (Some(identity_hash), SourceName::Gone) => {
+                disk.check_against(
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    Some(identity_hash),
+                )
+                .await
             }
             _ if depth != VerificationDepth::Full => {
-                let source = stored_path_to_path_buf(&self.source_path);
-                Disk::process()
-                    .check(
-                        crate::disk::CheckSide::new(source.as_path()),
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        crate::disk::Depth::Quick,
-                    )
-                    .await
+                disk.check(
+                    crate::disk::CheckSide::new(source.as_path()),
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    crate::disk::Depth::Quick,
+                )
+                .await
             }
-            Some(identity_hash) => {
-                Disk::process()
-                    .check_against(
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        Some(identity_hash),
-                    )
-                    .await
+            (Some(identity_hash), SourceName::Present) => {
+                if !versions_held {
+                    match disk
+                        .check_against(
+                            crate::disk::CheckSide::new(source.as_path()),
+                            Some(identity_hash),
+                        )
+                        .await
+                    {
+                        crate::disk::Check::Same => {}
+                        crate::disk::Check::Differs | crate::disk::Check::Changed => {
+                            return Ok(false);
+                        }
+                        crate::disk::Check::Unread(why) => return Err(file_error(&source, why)),
+                    }
+                }
+                disk.check_against(
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    Some(identity_hash),
+                )
+                .await
             }
-            None => {
-                let source = stored_path_to_path_buf(&self.source_path);
-                Disk::process()
-                    .check(
-                        crate::disk::CheckSide::new(source.as_path()),
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        crate::disk::Depth::Full,
-                    )
-                    .await
+            (None, SourceName::Present) => {
+                disk.check(
+                    crate::disk::CheckSide::new(source.as_path()),
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    crate::disk::Depth::Full,
+                )
+                .await
             }
         };
         match check {
@@ -405,7 +539,7 @@ impl ConflictResolver {
                 )
                 .await?;
             let resolved = if let Some(row) = saved.first()
-                && row.proof_is_current().await
+                && row.proof_is_current(request.depth).await
             {
                 stored_path_to_path_buf(&row.destination_path)
             } else {
@@ -821,18 +955,6 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
         version.ok_or_else(|| file_error(path, "file version is unavailable"))?,
         mark,
     ))
-}
-
-/// Whether a file read now as `actual` still holds the content a row stored
-/// as `expected`: the same text, or the disk service's answer that both name
-/// one file with the same length and modification time. No probe.
-pub(super) fn version_holds(actual: Option<&str>, expected: &str) -> bool {
-    actual.is_some_and(|actual| {
-        actual == expected
-            || crate::disk::StoredVersion::new(actual)
-                .same_content(crate::disk::StoredVersion::new(expected))
-                == crate::disk::Sameness::Same
-    })
 }
 
 /// Whether a full-depth copy's streamed hash contradicts the full hash the

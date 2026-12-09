@@ -1777,13 +1777,14 @@ async fn directory_identity(path: &std::path::Path) -> AppResult<Option<(u64, u6
     }
 }
 
-/// Whether two unix file versions name one file. Versions on other platforms
-/// carry no file number and are never one file.
+/// Whether two unix file versions are names of one hardlinked file, as the
+/// disk service groups them for a link count. Versions on other platforms
+/// carry no file number and are never grouped.
 fn same_inode_version(left: &str, right: &str) -> Sameness {
     if !cfg!(unix) {
         return Sameness::Different;
     }
-    StoredVersion::new(left).same_file(StoredVersion::new(right))
+    StoredVersion::new(left).link_group(StoredVersion::new(right))
 }
 
 /// Whether two unix file versions name one file with the recorded content.
@@ -1938,7 +1939,7 @@ async fn conflict_resolution_current(
     depth: VerificationDepth,
 ) -> AppResult<bool> {
     // A change time here is explained only by a recorded disposal below.
-    if row.proof_is_unchanged().await {
+    if row.proof_is_unchanged(depth).await {
         return Ok(true);
     }
     let Some(expected) = &row.destination_version else {
@@ -2013,7 +2014,7 @@ async fn preview_version_current(
                     same_inode_version(version, &file.version) != Sameness::Different
                 })
         }) {
-            if !row.proof_is_current().await
+            if !row.proof_is_current(depth).await
                 || same_inode_version(
                     &super::resolution::file_version(&stored_path_to_path_buf(
                         &row.destination_path,
@@ -2053,7 +2054,7 @@ async fn preview_version_current(
             // Removing this operation's incoming link changes only ctime on
             // the retained inode. Require its durable, current hardlink proof;
             // an unrelated ctime change never earns this exception.
-            if resolution.proof_is_current().await {
+            if resolution.proof_is_current(depth).await {
                 return Ok(true);
             }
         }

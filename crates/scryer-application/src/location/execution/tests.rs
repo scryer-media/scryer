@@ -1003,7 +1003,7 @@ async fn an_identical_proof_whose_destination_no_longer_holds_those_bytes_keeps_
     );
     store.save_file_resolution(&row).await.unwrap();
     assert!(
-        row.proof_is_current().await,
+        row.proof_is_current(VerificationDepth::Quick).await,
         "the version check alone cannot see the rewrite; that is the point"
     );
 
@@ -2854,16 +2854,30 @@ async fn another_case_of_a_linked_name_is_one_entry() {
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
 }
 
-/// Where the folders' reads cannot tell them apart, as on a volume that does
-/// not number its files, nothing makes them two folders: not their paths,
-/// nor how those resolve, since one folder reached through two server-side
-/// spellings resolves to two strings. Equal names there are one entry;
-/// resolving to one path is still a finding, of one path.
+/// File numbers never make two folders, nor do paths that resolve apart,
+/// since one folder reached through two server-side spellings resolves to two
+/// strings. Names in one folder, by the reads or by spelling, are two entries
+/// only when they differ and that folder lists both; names in folders not
+/// shown to be one are when each folder lists its own name. Resolving to one
+/// path is still a finding, of one path.
 #[tokio::test]
-async fn folders_the_reads_cannot_tell_apart_are_never_taken_for_two() {
-    assert!(!in_two_folders(Sameness::CannotTell));
-    assert!(!in_two_folders(Sameness::Same));
-    assert!(in_two_folders(Sameness::Different));
+async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
+    let at = |path: &str| PathBuf::from(path);
+    assert!(in_one_folder(
+        Sameness::Same,
+        &at("/fixture/a/movie.mkv"),
+        &at("/fixture/b/movie.mkv")
+    ));
+    assert!(in_one_folder(
+        Sameness::CannotTell,
+        &at("/fixture/a/movie.mkv"),
+        &at("/fixture/a/sub/../other.mkv")
+    ));
+    assert!(!in_one_folder(
+        Sameness::CannotTell,
+        &at("/fixture/a/movie.mkv"),
+        &at("/fixture/b/movie.mkv")
+    ));
     let resolved = |source: Option<&str>, destination: Option<&str>| Resolved {
         source: source.map(PathBuf::from),
         destination: destination.map(PathBuf::from),
@@ -2872,8 +2886,9 @@ async fn folders_the_reads_cannot_tell_apart_are_never_taken_for_two() {
     assert!(resolved(None, None).one_path());
     assert!(!resolved(Some("/fixture/a/movie.mkv"), Some("/fixture/b/movie.mkv")).one_path());
 
-    // Two real folders, each with its own file under one name: where the
-    // reads cannot tell the folders apart, the pair is not two entries.
+    // Two real folders, each with its own file under one name: each folder
+    // lists its own name, so the pair goes on as two entries; removing either
+    // still sets the source aside first.
     let temp = tempfile::tempdir().unwrap();
     let (first, second) = (temp.path().join("a"), temp.path().join("b"));
     std::fs::create_dir(&first).unwrap();
@@ -2881,14 +2896,18 @@ async fn folders_the_reads_cannot_tell_apart_are_never_taken_for_two() {
     write_file(&first.join("movie.mkv"), b"hello world");
     write_file(&second.join("movie.mkv"), b"hello world");
     let (source, destination) = (first.join("movie.mkv"), second.join("movie.mkv"));
-    assert!(!distinct_entries_in(Sameness::CannotTell, &source, &destination).await);
-    assert!(distinct_entries_in(Sameness::Different, &source, &destination).await);
+    assert!(distinct_entries_in(Sameness::CannotTell, &source, &destination).await);
+    // A name its folder does not list is no entry of its own.
+    let unlisted_elsewhere = second.join("absent.mkv");
+    assert!(!distinct_entries_in(Sameness::CannotTell, &source, &unlisted_elsewhere).await);
     // Two names in one folder are two entries only as both are listed.
     write_file(&first.join("other.mkv"), b"hello world");
     let other = first.join("other.mkv");
     assert!(distinct_entries_in(Sameness::CannotTell, &source, &other).await);
     let unlisted = first.join("absent.mkv");
     assert!(!distinct_entries_in(Sameness::CannotTell, &source, &unlisted).await);
+    // One folder by the reads, one name: one entry.
+    assert!(!distinct_entries_in(Sameness::Same, &source, &first.join("movie.mkv")).await);
 }
 
 /// Another spelling of the only entry, in a folder spelled another way, read
@@ -3725,10 +3744,13 @@ async fn a_rewrite_with_its_modification_time_restored_keeps_the_source() {
                 .unwrap()
                 .remove(0);
             assert!(
-                row.proof_is_current().await,
+                row.proof_is_current(VerificationDepth::Quick).await,
                 "{case}: only the change time moved"
             );
-            assert!(!row.proof_is_unchanged().await, "{case}");
+            assert!(
+                !row.proof_is_unchanged(VerificationDepth::Quick).await,
+                "{case}"
+            );
 
             let catalog = FakeCatalog::with_title("title-1", placement_for(&plan));
             let reconciler = RootMoveReconciler::new(&plan, &catalog, &*store);
@@ -3798,7 +3820,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
                             .unwrap(),
                     );
                     store.save_file_resolution(&row).await.unwrap();
-                    assert!(row.proof_is_current().await);
+                    assert!(row.proof_is_current(VerificationDepth::Quick).await);
                     crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP
                 }
             };
@@ -4342,5 +4364,39 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
             Some(location::SOURCE_CHANGED_DURING_FILE_PLACEMENT),
             "{after:?}"
         );
+    }
+}
+
+/// The removal both a verified copy's cleanup and an identical source's take:
+/// one entry reached under a second spelling keeps its only name at either
+/// depth, and a redundant source in another folder still goes while its
+/// destination stays.
+#[tokio::test]
+async fn a_copied_source_is_removed_only_beside_a_second_entry() {
+    for depth in [crate::disk::Depth::Quick, crate::disk::Depth::Full] {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("a");
+        std::fs::create_dir_all(folder.join("sub")).unwrap();
+        let source = folder.join("movie.mkv");
+        write_file(&source, b"only copy");
+        let alias = folder.join("sub").join("..").join("movie.mkv");
+        let read = read_copied_source(&source).await.unwrap().expect("source");
+        let kept = remove_copied_source(&source, &read.mark, &alias, depth).await;
+        assert!(!matches!(kept, Ok(true)), "{depth:?}: {kept:?}");
+        assert_eq!(std::fs::read(&source).unwrap(), b"only copy", "{depth:?}");
+
+        let other = temp.path().join("b");
+        std::fs::create_dir_all(&other).unwrap();
+        let destination = other.join("movie.mkv");
+        write_file(&destination, b"only copy");
+        let read = read_copied_source(&source).await.unwrap().expect("source");
+        assert!(
+            remove_copied_source(&source, &read.mark, &destination, depth)
+                .await
+                .unwrap(),
+            "{depth:?}"
+        );
+        assert!(!source.exists(), "{depth:?}");
+        assert_eq!(std::fs::read(&destination).unwrap(), b"only copy");
     }
 }

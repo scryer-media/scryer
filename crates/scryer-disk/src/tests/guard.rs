@@ -729,7 +729,7 @@ const COMPARED_BY_HAND: [(&str, usize); 8] = [
     ("scryer-application/src/import/workflow/mod.rs", 1),
     ("scryer-application/src/library/recycle_bin.rs", 1),
     ("scryer-application/src/location/backfill.rs", 2),
-    ("scryer-application/src/location/conflicts.rs", 36),
+    ("scryer-application/src/location/conflicts.rs", 35),
     ("scryer-application/src/location/execution.rs", 6),
     ("scryer-application/src/location/resolution.rs", 12),
     (

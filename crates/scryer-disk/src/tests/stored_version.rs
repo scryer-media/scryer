@@ -1,6 +1,7 @@
 //! Stored versions: one nonzero file number on one device is the only
 //! "same file", and nothing they hold ever says two files or changed
-//! content. Every spelling rows hold still reads.
+//! content, outside the grouping of a hardlinked file's names. Every
+//! spelling rows hold still reads.
 
 use crate::{Sameness, StoredVersion};
 
@@ -137,5 +138,29 @@ fn a_stored_version_keys_its_file_by_device_and_number() {
             key,
             "{text:?}"
         );
+    }
+}
+
+/// A version read now against a recorded one: the same numbers at the same
+/// length and time are unchanged, the same numbers with either moved were
+/// written since, and numbers that moved or are missing say nothing. Only
+/// numbered names of different files are apart in a link group.
+#[test]
+fn a_version_since_its_record_and_its_link_group() {
+    use crate::{Sameness, Since, StoredVersion};
+    let v = StoredVersion::new;
+    let recorded = "1:42:10:5:0:5:0";
+    let cases = [
+        ("1:42:10:5:0:9:9", Since::Unchanged, Sameness::Same),
+        ("1:42:11:5:0:5:0", Since::Written, Sameness::Same),
+        ("1:42:10:6:0:5:0", Since::Written, Sameness::Same),
+        ("1:43:10:5:0:5:0", Since::Unsaid, Sameness::Different),
+        ("2:42:10:5:0:5:0", Since::Unsaid, Sameness::Different),
+        ("1:0:10:5:0:5:0", Since::Unsaid, Sameness::CannotTell),
+        ("10:mtime:5", Since::Unsaid, Sameness::CannotTell),
+    ];
+    for (now, since, group) in cases {
+        assert_eq!(v(now).since(v(recorded)), since, "{now}");
+        assert_eq!(v(now).link_group(v(recorded)), group, "{now}");
     }
 }

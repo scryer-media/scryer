@@ -8,8 +8,8 @@
 //! File numbers only ever say "the same file". One nonzero device and file
 //! number on both sides is that quick yes; any other pair, a number that
 //! moved, a zero number or none, says nothing: not that the file changed,
-//! not that it was replaced. No comparison here answers
-//! [`Sameness::Different`]. Where these say [`Sameness::CannotTell`], the
+//! not that it was replaced. Only [`StoredVersion::link_group`] answers
+//! [`Sameness::Different`], for counting a hardlinked file's names. Where these say [`Sameness::CannotTell`], the
 //! caller settles the question by content through the disk service.
 //!
 //! A symlink's leading fields are a prefix of its target and the link's own
@@ -23,6 +23,17 @@ use crate::Sameness;
 const FILE_FIELDS: usize = 2;
 /// The fields that name the file and its content.
 const CONTENT_FIELDS: usize = 5;
+
+/// What a version read now says of the file a recorded one names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Since {
+    /// The same file by its numbers, at the recorded length and time.
+    Unchanged,
+    /// The same file by its numbers, its length or time moved.
+    Written,
+    /// The numbers do not say.
+    Unsaid,
+}
 
 /// One stored version, borrowed. No probe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +61,40 @@ impl<'a> StoredVersion<'a> {
         self.compare(other, CONTENT_FIELDS)
     }
 
+    /// What this version, read now, says of the file `recorded` names:
+    /// [`Since::Unchanged`] for the same numbers at the recorded length and
+    /// modification time, or one symlink text; [`Since::Written`] for the
+    /// same numbers with either moved, the file written since; and
+    /// [`Since::Unsaid`] where the numbers moved or are missing, which says
+    /// nothing and leaves the question to a content check. No probe.
+    pub fn since(self, recorded: Self) -> Since {
+        match (self.same_content(recorded), self.same_file(recorded)) {
+            (Sameness::Same, _) => Since::Unchanged,
+            (_, Sameness::Same) => Since::Written,
+            _ => Since::Unsaid,
+        }
+    }
+
+    /// Whether both versions are names of one hardlinked file, for grouping
+    /// the names a link count counts: [`Sameness::Same`] as
+    /// [`Self::same_file`] says, [`Sameness::Different`] where both carry a
+    /// nonzero device and file number and those differ, so the name is not
+    /// counted among the file's links, and [`Sameness::CannotTell`] where
+    /// either has none. A link count is itself a number of the file, read in
+    /// the same pass. `Different` here never says that a file changed or was
+    /// replaced, and never selects a file for removal.
+    pub fn link_group(self, other: Self) -> Sameness {
+        match self.same_file(other) {
+            Sameness::Same => Sameness::Same,
+            _ if self.numbered() && other.numbered() => Sameness::Different,
+            _ => Sameness::CannotTell,
+        }
+    }
+
+    fn numbered(self) -> bool {
+        self.file_number().is_some_and(|number| number != 0)
+    }
+
     /// The device and file number as one key, for finding versions that
     /// name one file; `None` for a symlink's version and for text with fewer
     /// fields. A zero number is kept: a caller that groups by the key to find
@@ -69,16 +114,17 @@ impl<'a> StoredVersion<'a> {
                 .take(fields)
                 .eq(other.0.split(':').take(fields))
         };
-        let numbered = |version: Self| version.file_number().is_some_and(|number| number != 0);
         let one_file =
-            (numbered(self) && numbered(other)) || (self.is_symlink() && other.is_symlink());
+            (self.numbered() && other.numbered()) || (self.is_symlink() && other.is_symlink());
         match one_file && alike() {
             true => Sameness::Same,
             false => Sameness::CannotTell,
         }
     }
 
-    fn is_symlink(self) -> bool {
+    /// Whether this is a symlink's version, whose text is the link's own
+    /// and names no file.
+    pub fn is_symlink(self) -> bool {
         self.0.starts_with("symlink:")
     }
 

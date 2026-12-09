@@ -760,17 +760,37 @@ impl Resolved {
     }
 }
 
-/// Whether two names are in two folders, as the disk service's reads of the
-/// folders say. Folders the reads cannot tell apart are not two, whatever
-/// their paths resolve to. No probe.
-pub(super) fn in_two_folders(parents: Sameness) -> bool {
-    parents == Sameness::Different
+/// Whether two names are in one folder, as the disk service's reads of the
+/// folders say, or by their spelling with `.` and `..` folded. File numbers
+/// never say two folders, so folders not shown to be one are listed each for
+/// its own name. Folding a `..` past a link can take two folders for one,
+/// which only sends the pair to the stricter one-folder test. No probe.
+pub(super) fn in_one_folder(parents: Sameness, source: &Path, destination: &Path) -> bool {
+    parents == Sameness::Same || folded_parent(source) == folded_parent(destination)
 }
 
-/// Whether two paths are two directory entries. Names in two folders the
-/// disk service reads as different folders are; names in one folder, or in
-/// folders it cannot tell apart, are only when they differ and the listing of
-/// the source's folder holds both exactly.
+/// `path`'s folder with `.` and `..` folded by spelling alone. No probe.
+fn folded_parent(path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let mut folded = PathBuf::new();
+    for component in path.parent()?.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir if folded.file_name().is_some() => {
+                folded.pop();
+            }
+            other => folded.push(other),
+        }
+    }
+    Some(folded)
+}
+
+/// Whether two paths are two directory entries. Names in one folder are only
+/// when they differ and the listing of that folder holds both exactly. Names
+/// in folders not shown to be one are when each folder's listing holds its
+/// own name exactly: a name one folder no longer answers for is no entry of
+/// its own. Neither proves two entries against one folder reached under two
+/// spellings with one name; removal settles that by setting the source aside.
 async fn distinct_directory_entries(source: &Path, destination: &Path) -> bool {
     let (Some(source_parent), Some(destination_parent)) = (source.parent(), destination.parent())
     else {
@@ -795,16 +815,31 @@ pub(super) async fn distinct_entries_in(
     source: &Path,
     destination: &Path,
 ) -> bool {
-    if in_two_folders(parents) {
-        return true;
-    }
-    let Some(source_parent) = source.parent() else {
+    let (Some(source_parent), Some(destination_parent)) = (source.parent(), destination.parent())
+    else {
         return false;
     };
     let (Some(source_name), Some(destination_name)) = (source.file_name(), destination.file_name())
     else {
         return false;
     };
+    /// Whether `folder`'s listing holds `name` exactly. One listing,
+    /// stopped at the name.
+    async fn lists(folder: &Path, name: &std::ffi::OsStr) -> bool {
+        let Ok(mut entries) = tokio::fs::read_dir(folder).await else {
+            return false;
+        };
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            if entry.file_name() == name {
+                return true;
+            }
+        }
+        false
+    }
+    if !in_one_folder(parents, source, destination) {
+        return lists(source_parent, source_name).await
+            && lists(destination_parent, destination_name).await;
+    }
     if source_name == destination_name {
         return false;
     }
@@ -1130,7 +1165,10 @@ impl TitleReconciler for RootMoveReconciler<'_> {
             .file_resolutions(&operation.id, &title.title_id)
             .await?;
         for resolution in resolutions.iter().filter(|row| !row.is_disposal()) {
-            if !resolution.proof_is_current().await {
+            if !resolution
+                .proof_is_current(operation.verification_depth)
+                .await
+            {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::location::VERIFICATION_MISMATCH,
                     "A file changed before the catalog update. Its source was preserved; retry to compare it again.",
@@ -1326,7 +1364,10 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                         Some(read) => put_back = read.put_back,
                     }
                 }
-                if !row.proof_holds_by(version_check(put_back)).await {
+                if !row
+                    .proof_holds_by(version_check(put_back), operation.verification_depth)
+                    .await
+                {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP,
                         "A file changed before source cleanup. The source was preserved; retry to compare it again.",
@@ -1361,22 +1402,24 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                     return Err(AppError::validation_refused(crate::error_reasons::location::DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE, "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again."
                             ));
                 }
+                // Equal bytes do not show two entries: the source goes by
+                // the same set-aside removal a verified copy's does, so one
+                // entry under two spellings keeps its only name.
                 let source = stored_path_to_path_buf(&file.source_path);
-                match Disk::process().remove(&source, Remove::File).await {
-                    Ok(Removal::Removed) => tracing::info!(
+                let Some(source_read) = read_copied_source(&source).await? else {
+                    continue;
+                };
+                let depth = super::verify::disk_depth(operation.verification_depth);
+                if remove_copied_source(&source, &source_read.mark, &file.destination(), depth)
+                    .await?
+                {
+                    tracing::info!(
                         operation_id = %operation.id,
                         title_id = %title.title_id,
                         source = %file.source_path,
                         destination = %file.destination_path,
                         "dropped a source copy proven identical to the destination's"
-                    ),
-                    Ok(Removal::AlreadyAbsent) => {}
-                    Err(error) => {
-                        return Err(AppError::Repository(format!(
-                            "failed to remove the identical source {}: {error}",
-                            file.source_path
-                        )));
-                    }
+                    );
                 }
                 continue;
             }
@@ -1475,20 +1518,21 @@ impl TitleReconciler for RootMoveReconciler<'_> {
             }
             let destination = file.destination();
             // The resolution row recorded both files' versions right after the
-            // copy was proven; a file that no longer holds its version's
-            // content has changed since, and the source is kept. A link's
-            // version is the link's own.
+            // copy was proven; a file whose version shows it moved on has
+            // changed since, and the source is kept. A version whose file
+            // numbers moved says nothing, and the comparison below settles it.
+            // A link's version is the link's own.
             let versions_held = match resolution.and_then(|row| {
                 row.source_version
                     .as_deref()
                     .zip(row.destination_version.as_deref())
             }) {
                 Some((row_source_version, row_destination_version)) => {
-                    let holds = version_check(put_back).holds();
-                    holds(
+                    let check = version_check(put_back);
+                    check.may_hold(
                         Some(&super::resolution::file_version(&source).await?),
                         row_source_version,
-                    ) && holds(
+                    ) && check.may_hold(
                         Some(&super::resolution::file_version(&destination).await?),
                         row_destination_version,
                     )
@@ -1528,7 +1572,8 @@ impl TitleReconciler for RootMoveReconciler<'_> {
             // entries, though: one entry reached under two spellings checks as
             // the same content, and removing the source would remove the only
             // copy. See [`remove_copied_source`].
-            if remove_copied_source(&source, &source_mark, &destination).await? {
+            let depth = super::verify::disk_depth(record.depth.applied);
+            if remove_copied_source(&source, &source_mark, &destination, depth).await? {
                 tracing::info!(
                     operation_id = %operation.id,
                     title_id = %title.title_id,
@@ -1670,23 +1715,23 @@ fn set_aside_source_kept(source: &Path, at: &Path) -> AppError {
 /// holds the source's own file, so nothing is removed and the file is done.
 ///
 /// The destination is read once, a link not followed, and the disk service's
-/// entry alias answers from the two reads.
-/// Where the reads carry nonzero file numbers on one known volume, neither
-/// path is on a share and the destination is no link, distinct numbers are
-/// two entries and the source is removed. Anywhere else the filesystem
-/// settles it as an import's cleanup does: the source is set aside, the
-/// destination read again, and the set-aside name removed only while the
-/// destination still holds its file; otherwise the source is put back.
+/// entry alias answers from the two reads. File numbers that differ never
+/// show two entries, so the filesystem always settles it as an import's
+/// cleanup does: the source is set aside, the destination read again and
+/// held to the file it was read as, by its numbers or else by content
+/// against the set-aside source at `depth`, its folder listed, and the
+/// set-aside name removed only then; otherwise the source is put back.
 ///
-/// Probes, on this cleanup path only: one read of the destination; then
-/// either one removal, or one rename, one read of the destination (a second
-/// when it is a link), one listing of its folder unless both are numbered on
-/// one volume off a share, and one removal, with one more rename to put the
-/// source back when it is not removed.
+/// Probes, on this cleanup path only: one read of the destination; then one
+/// rename, one read of the destination (a second when it is a link), one
+/// listing of its folder, and one removal, with one more rename to put the
+/// source back when it is not removed. Where the destination's numbers moved
+/// since its first read, the content check opens both names as well.
 async fn remove_copied_source(
     source: &Path,
     source_mark: &Mark,
     destination: &Path,
+    depth: crate::disk::Depth,
 ) -> AppResult<bool> {
     let disk = Disk::process();
     let destination_mark = disk
@@ -1707,19 +1752,9 @@ async fn remove_copied_source(
     {
         return one_entry();
     }
-    if !disk.adoption_needs_set_aside(source, source_mark, destination, &destination_mark) {
-        return match disk.remove(source, Remove::File).await {
-            Ok(Removal::Removed) => Ok(true),
-            Ok(Removal::AlreadyAbsent) => Ok(false),
-            Err(error) => Err(AppError::Repository(format!(
-                "failed to remove the verified source {}: {error}",
-                source.display()
-            ))),
-        };
-    }
     use crate::disk::AsideRemoval;
     match disk
-        .remove_source_beside(source, source_mark, destination, &destination_mark)
+        .remove_source_beside_checked(source, source_mark, destination, &destination_mark, depth)
         .await
     {
         AsideRemoval::Removed => Ok(true),
