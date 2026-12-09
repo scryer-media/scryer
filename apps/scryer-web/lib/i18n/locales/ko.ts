@@ -874,6 +874,8 @@ const ko: LocaleDictionary = {
     "소스에 더 이상 파일이 없어 복사본을 대상 위치에 유지했습니다.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "기존 대상이 소스 파일 자체인지 확인할 수 없습니다. 아무것도 제거하지 않았습니다. 유지된 경로가 표시되면 소스는 원래 이름 대신 그 위치에 있습니다.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "이 가져오기가 배치하지 않은 파일이 이미 대상 이름에 있으며, 그 내용이 소스와 다릅니다. 두 파일을 모두 유지했습니다.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "기존 대상이 소스 파일 자체라서 소스를 제거하면 유일한 사본이 사라집니다. 아무것도 제거하지 않았습니다.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

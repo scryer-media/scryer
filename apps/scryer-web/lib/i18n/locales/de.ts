@@ -884,6 +884,8 @@ const de: LocaleDictionary = {
     "Die Kopie wurde am Ziel behalten, weil die Quelle die Datei nicht mehr enthält.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Es ließ sich nicht feststellen, ob das vorhandene Ziel die Quelldatei selbst ist. Es wurde nichts entfernt. Wird ein behaltener Pfad angezeigt, liegt die Quelle dort statt unter ihrem eigenen Namen.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Unter dem Zielnamen liegt bereits eine Datei, die dieser Import nicht abgelegt hat, und ihr Inhalt unterscheidet sich von dem der Quelle. Beide Dateien wurden behalten.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Das vorhandene Ziel ist die Quelldatei selbst; das Entfernen der Quelle würde die einzige Kopie entfernen. Es wurde nichts entfernt.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

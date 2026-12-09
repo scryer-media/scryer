@@ -886,6 +886,8 @@ const ja: LocaleDictionary = {
     "ソースにファイルがなくなったため、コピーは移動先に保持されました。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "既存の移動先がソースファイル自体かどうかを判断できませんでした。何も削除されていません。保持されたパスが表示されている場合、ソースは元の名前ではなくそのパスにあります。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "このインポートが配置していないファイルがすでに移動先の名前にあり、その内容がソースと異なります。両方のファイルを保持しました。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "既存の移動先はソースファイル自体のため、ソースを削除すると唯一のコピーが失われます。何も削除されていません。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

@@ -889,6 +889,8 @@ const es: LocaleDictionary = {
     "La copia se conservó en su destino porque el origen ya no contiene el archivo.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "No se pudo saber si el destino existente es el propio archivo de origen. No se eliminó nada. Si se muestra una ruta conservada, el origen está allí en lugar de con su propio nombre.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "El nombre de destino ya lo ocupa un archivo que esta importación no colocó, y su contenido difiere del del origen. Se conservaron ambos archivos.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "El destino existente es el propio archivo de origen, así que eliminar el origen eliminaría la única copia. No se eliminó nada.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":

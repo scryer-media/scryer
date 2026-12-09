@@ -878,6 +878,8 @@ const nl: LocaleDictionary = {
     "De kopie is op de bestemming bewaard, omdat de bron het bestand niet meer bevat.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Kon niet bepalen of de bestaande bestemming het bronbestand zelf is. Er is niets verwijderd. Als een bewaard pad wordt getoond, staat de bron daar in plaats van onder zijn eigen naam.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "De bestemmingsnaam bevat al een bestand dat deze import niet heeft geplaatst, en de inhoud ervan verschilt van die van de bron. Beide bestanden zijn bewaard.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "De bestaande bestemming is het bronbestand zelf, dus de bron verwijderen zou de enige kopie verwijderen. Er is niets verwijderd.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
