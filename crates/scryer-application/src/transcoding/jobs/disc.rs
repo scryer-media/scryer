@@ -162,9 +162,9 @@ pub enum RemuxTrack {
     Copy { stream_id: u32 },
     /// Blu-ray LPCM, written losslessly as FLAC.
     Lpcm { stream_id: u32 },
-    /// HDMV TrueHD, copied without the AC-3 core ffmpeg reads from the same
-    /// packet id as a stream of its own at index `core`.
-    Truehd { stream_id: u32, core: u32 },
+    /// HDMV TrueHD. Its packet id also carries an AC-3 core, which the copy
+    /// writes as the next stream of the piece and the join leaves out.
+    Truehd { stream_id: u32 },
 }
 
 impl RemuxTrack {
@@ -216,106 +216,4 @@ pub fn matroska_codec_id(coding_type: u8) -> Option<&'static str> {
         0x90 => "S_HDMV/PGS",
         _ => return None,
     })
-}
-
-/// Whether a clip's program map order can be trusted for the streams a play
-/// item reads: it lists each packet id once, and exactly the packet ids the
-/// clip declares for the item's program. An empty order, from a clip the
-/// disc reader did not inspect, is never trusted.
-pub fn pmt_order_clear(pmt_order: &[u16], declared: impl IntoIterator<Item = u16>) -> bool {
-    let listed: BTreeSet<u16> = pmt_order.iter().copied().collect();
-    !pmt_order.is_empty()
-        && listed.len() == pmt_order.len()
-        && listed == declared.into_iter().collect::<BTreeSet<u16>>()
-}
-
-/// The index, among the streams ffmpeg's MPEG-TS reader makes of a clip, of
-/// the AC-3 core it splits out of the TrueHD stream on `pid`.
-///
-/// The reader makes one stream per packet id in the order the clip's
-/// program map table lists them, data streams included, and puts each
-/// TrueHD stream's core right after it. `None` when `pid` is not listed or
-/// is not TrueHD.
-pub fn truehd_core(
-    pmt_order: &[u16],
-    coding_of: impl Fn(u16) -> Option<u8>,
-    pid: u16,
-) -> Option<u32> {
-    if coding_of(pid) != Some(CODING_TRUEHD) {
-        return None;
-    }
-    let position = pmt_order.iter().position(|listed| *listed == pid)?;
-    let cores_before = pmt_order[..position]
-        .iter()
-        .filter(|listed| coding_of(**listed) == Some(CODING_TRUEHD))
-        .count();
-    u32::try_from(position + cores_before + 1).ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const VIDEO: u16 = 0x1011;
-    const DATA: u16 = 0x1f00;
-
-    fn coding(pid: u16) -> Option<u8> {
-        match pid {
-            VIDEO => Some(0x24),
-            0x1100..=0x111f if pid % 2 == 0 => Some(CODING_TRUEHD),
-            0x1100..=0x111f => Some(0x81),
-            0x1200..=0x121f => Some(0x90),
-            _ => None,
-        }
-    }
-
-    #[test]
-    fn the_truehd_core_follows_its_stream_and_every_earlier_core() {
-        for (name, order, pid, core) in [
-            (
-                "no TrueHD before",
-                vec![VIDEO, 0x1100, 0x1101],
-                0x1100,
-                Some(2),
-            ),
-            (
-                "one TrueHD before",
-                vec![VIDEO, 0x1100, 0x1101, 0x1102],
-                0x1102,
-                Some(5),
-            ),
-            (
-                "two TrueHD before",
-                vec![VIDEO, 0x1100, 0x1102, 0x1104, 0x1200],
-                0x1104,
-                Some(6),
-            ),
-            (
-                "data streams before",
-                vec![DATA, VIDEO, DATA + 1, 0x1100],
-                0x1100,
-                Some(4),
-            ),
-            ("not TrueHD", vec![VIDEO, 0x1101], 0x1101, None),
-            ("not listed", vec![VIDEO, 0x1101], 0x1100, None),
-        ] {
-            assert_eq!(truehd_core(&order, coding, pid), core, "{name}");
-        }
-    }
-
-    #[test]
-    fn a_program_map_order_is_trusted_only_when_it_lists_the_declared_streams() {
-        let declared = [VIDEO, 0x1100, 0x1200];
-        assert!(pmt_order_clear(&[0x1200, VIDEO, 0x1100], declared));
-        assert!(!pmt_order_clear(&[], declared), "not inspected");
-        assert!(!pmt_order_clear(&[VIDEO, 0x1100], declared), "one missing");
-        assert!(
-            !pmt_order_clear(&[VIDEO, 0x1100, 0x1200, DATA], declared),
-            "one undeclared"
-        );
-        assert!(
-            !pmt_order_clear(&[VIDEO, 0x1100, 0x1100, 0x1200], declared),
-            "one listed twice"
-        );
-    }
 }

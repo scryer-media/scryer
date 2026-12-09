@@ -23,26 +23,7 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     if let Some(side) = &pass.remux {
-        return command::PassSpec {
-            kind: command::PassKind::Remux,
-            threads: pass.threads,
-            source: command::Source {
-                format: command::SourceFormat::Mpegts,
-                seek_cs: 0,
-                probe: Some(command::Probe {
-                    duration_us: MPEGTS_PROBE_US,
-                    bytes: MPEGTS_PROBE_BYTES,
-                }),
-            },
-            video: None,
-            tracks: side
-                .tracks
-                .iter()
-                .map(|track| remux_track(*track))
-                .collect(),
-            attachments: false,
-            covers: false,
-        };
+        return remux_spec(&side.tracks, pass.threads);
     }
     command::PassSpec {
         kind: command::PassKind::Transcode,
@@ -187,6 +168,34 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     }
 }
 
+/// A copy pass of `tracks`, read from an MPEG-TS byte range.
+fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec {
+    command::PassSpec {
+        kind: command::PassKind::Remux,
+        threads,
+        source: command::Source {
+            format: command::SourceFormat::Mpegts,
+            seek_cs: 0,
+            probe: Some(command::Probe {
+                duration_us: MPEGTS_PROBE_US,
+                bytes: MPEGTS_PROBE_BYTES,
+            }),
+        },
+        video: None,
+        tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
+        attachments: false,
+        covers: false,
+    }
+}
+
+/// Where a copy pass of `tracks` writes each of them in its piece: per
+/// track, in order, the indexes of the output streams it gives. A TrueHD
+/// track gives two, the TrueHD and then the AC-3 core its packet id also
+/// carries; every other track gives one.
+pub fn remux_track_outputs(tracks: &[RemuxTrack]) -> Vec<std::ops::Range<u32>> {
+    remux_spec(tracks, None).track_outputs()
+}
+
 /// A copy pass's stream, named by its packet id.
 fn remux_track(track: RemuxTrack) -> command::SideTrack {
     match track {
@@ -203,9 +212,8 @@ fn remux_track(track: RemuxTrack) -> command::SideTrack {
             title: command::Title::Keep,
             default: command::DefaultFlag::Keep,
         },
-        RemuxTrack::Truehd { stream_id, core } => command::SideTrack::Truehd {
+        RemuxTrack::Truehd { stream_id } => command::SideTrack::Truehd {
             stream_id,
-            core,
             title: command::Title::Keep,
             default: command::DefaultFlag::Keep,
         },
@@ -546,10 +554,7 @@ mod tests {
     fn a_copy_pass_is_a_remux_the_command_accepts_and_names_its_field() {
         let pass = remux_pass(vec![
             RemuxTrack::Copy { stream_id: 0x1011 },
-            RemuxTrack::Truehd {
-                stream_id: 0x1100,
-                core: 3,
-            },
+            RemuxTrack::Truehd { stream_id: 0x1100 },
             RemuxTrack::Lpcm { stream_id: 0x1101 },
             RemuxTrack::Copy { stream_id: 0x1200 },
         ]);
@@ -562,7 +567,6 @@ mod tests {
             spec.tracks[1],
             command::SideTrack::Truehd {
                 stream_id: 0x1100,
-                core: 3,
                 title: command::Title::Keep,
                 default: command::DefaultFlag::Keep,
             }
@@ -573,6 +577,20 @@ mod tests {
         named.sort_unstable();
         assert_eq!(planned, named);
         assert!(planned.contains(&command::fields::REMUX));
+    }
+
+    #[test]
+    fn a_truehd_copy_gives_two_streams_and_moves_later_tracks_up() {
+        assert_eq!(
+            remux_track_outputs(&[
+                RemuxTrack::Copy { stream_id: 0x1011 },
+                RemuxTrack::Truehd { stream_id: 0x1100 },
+                RemuxTrack::Copy { stream_id: 0x1101 },
+                RemuxTrack::Truehd { stream_id: 0x1102 },
+                RemuxTrack::Lpcm { stream_id: 0x1103 },
+            ]),
+            vec![0..1, 1..3, 3..4, 4..6, 6..7]
+        );
     }
 
     #[test]

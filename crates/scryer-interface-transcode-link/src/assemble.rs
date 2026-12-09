@@ -8,11 +8,13 @@
 
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
+use std::ops::Range;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
 use scryer_application::transcoding::jobs::disc::DiscRemux;
+use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendFault,
     DiscAppendRequest, DiscAppended, TranscodeAssembler,
@@ -28,6 +30,9 @@ use scryer_matroska_join::{
     MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k, TrackContinuation,
     join_without_digests, piece_tracks,
 };
+
+/// The codec of the AC-3 core a TrueHD track's copy writes after it.
+const TRUEHD_CORE_CODEC_ID: &str = "A_AC3";
 
 /// Bytes read or written at a time: by the join from an input, and into the
 /// output.
@@ -107,15 +112,44 @@ fn join_failure(error: &JoinError) -> DiscAppendFailure {
     append_failure(error.reason(), track, error.to_string())
 }
 
-/// The appender's plan for a disc title: each piece numbers its tracks from
-/// 1 in output order, as the copy pass maps them.
+/// Where each of the title's tracks lands in play item `index`'s piece: the
+/// copy pass's output stream indexes per track, one per track except a
+/// TrueHD track's two (the TrueHD, then its AC-3 core).
+fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAppendFailure> {
+    let item = disc.items.get(index).ok_or_else(|| {
+        append_failure(
+            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            None,
+            format!("the title has no play item {index}"),
+        )
+    })?;
+    if item.tracks.len() != disc.tracks.len() {
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            None,
+            format!(
+                "play item {index} copies {} tracks; the title has {}",
+                item.tracks.len(),
+                disc.tracks.len()
+            ),
+        ));
+    }
+    Ok(remux_track_outputs(&item.tracks))
+}
+
+/// The appender's plan for a disc title. Each piece numbers its tracks from
+/// 1 in output order, as the copy pass writes them; a title track is the
+/// first stream its copy gives, so a TrueHD track's AC-3 core is left out.
 fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
-    let numbers: Vec<u64> = (1..=disc.tracks.len() as u64).collect();
     let items = disc
         .items
         .iter()
         .enumerate()
         .map(|(index, item)| {
+            let tracks = item_layout(disc, index)?
+                .iter()
+                .map(|outputs| u64::from(outputs.start) + 1)
+                .collect();
             let connection = match index {
                 0 => Some(Connection::Cut),
                 _ => Connection::from_condition(item.connection),
@@ -134,7 +168,7 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
                 in_time: Ticks45k(u64::from(item.in_45k)),
                 out_time: Ticks45k(u64::from(item.out_45k)),
                 connection,
-                tracks: numbers.clone(),
+                tracks,
             })
         })
         .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
@@ -162,35 +196,45 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
     })
 }
 
-/// The piece carries the title's tracks: as many as the title has, each
-/// with the codec the title writes in its place.
-fn check_piece_tracks(disc: &DiscRemux, piece: &DiskInput) -> Result<(), DiscAppendFailure> {
+/// The piece carries the streams the copy of play item `item` writes: as
+/// many as its layout gives, each title track with the codec the title
+/// writes in its place, and a TrueHD track's AC-3 core right after it.
+fn check_piece_tracks(
+    disc: &DiscRemux,
+    item: usize,
+    piece: &DiskInput,
+) -> Result<(), DiscAppendFailure> {
+    let layout = item_layout(disc, item)?;
     let mut found =
         piece_tracks(piece, &JoinLimits::default()).map_err(|error| join_failure(&error))?;
     found.sort_by_key(|track| track.number);
-    if found.len() != disc.tracks.len() {
+    let streams = layout.last().map_or(0, |outputs| outputs.end as usize);
+    if found.len() != streams {
         return Err(append_failure(
             TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
             None,
             format!(
-                "the piece has {} tracks; the title has {}",
-                found.len(),
-                disc.tracks.len()
+                "the piece has {} tracks; the copy writes {streams}",
+                found.len()
             ),
         ));
     }
-    for (index, (piece_track, wanted)) in found.iter().zip(&disc.tracks).enumerate() {
-        if piece_track.codec_id != wanted.codec_id {
-            return Err(append_failure(
-                TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
-                u32::try_from(index + 1).ok(),
-                format!(
-                    "track {} is {}; the title writes {}",
-                    index + 1,
-                    piece_track.codec_id,
-                    wanted.codec_id
-                ),
-            ));
+    for (wanted, outputs) in disc.tracks.iter().zip(&layout) {
+        let codecs = std::iter::once(wanted.codec_id.as_str())
+            .chain((outputs.len() > 1).then_some(TRUEHD_CORE_CODEC_ID));
+        for (output, codec) in outputs.clone().zip(codecs) {
+            let piece_track = &found[output as usize];
+            if piece_track.codec_id != codec {
+                let number = output + 1;
+                return Err(append_failure(
+                    TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                    Some(number),
+                    format!(
+                        "track {number} is {}; the copy writes {codec}",
+                        piece_track.codec_id
+                    ),
+                ));
+            }
         }
     }
     Ok(())
@@ -227,7 +271,7 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
             ));
         };
         let piece = DiskInput(piece.clone());
-        check_piece_tracks(&request.disc, &piece)?;
+        check_piece_tracks(&request.disc, request.item, &piece)?;
         appender
             .append(&piece)
             .map_err(|error| join_failure(&error))?;
@@ -809,6 +853,129 @@ mod tests {
                 .await
                 .expect_err("too short");
             assert_eq!(failure.fault, DiscAppendFault::SeamCheck, "{failure:?}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        /// A one-item title of video and TrueHD audio.
+        fn truehd_disc() -> DiscRemux {
+            let mut disc = disc(1);
+            disc.tracks[1].coding_type = 0x83;
+            disc.tracks[1].codec_id = "A_TRUEHD".into();
+            disc.items[0].tracks[1] = RemuxTrack::Truehd { stream_id: 0x1100 };
+            disc
+        }
+
+        /// Item 0's piece with video and the given audio tracks, numbered
+        /// from 2 in order.
+        fn piece_with(audio: Vec<SynthTrack>) -> Vec<u8> {
+            let (in_ms, out_ms) = ITEMS[0];
+            let mut packets: Vec<SynthPacket> = (0..)
+                .map(|n| in_ms - 4 * FRAME + n * FRAME)
+                .take_while(|t| *t < out_ms + 4 * FRAME)
+                .map(|t| {
+                    let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                    SynthPacket::simple(1, t, key, packet_bytes(1, t as u64, 24))
+                })
+                .collect();
+            for track in &audio {
+                packets.extend(
+                    (0..)
+                        .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                        .take_while(|t| *t < out_ms + 3 * AFRAME)
+                        .map(|t| {
+                            SynthPacket::simple(
+                                track.number,
+                                t,
+                                true,
+                                packet_bytes(track.number, t as u64, 12),
+                            )
+                        }),
+                );
+            }
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut video = SynthTrack::video(1, 1);
+            video.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            let mut tracks = vec![video];
+            tracks.extend(audio);
+            SynthFile {
+                scale: 1_000_000,
+                tracks,
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        #[test]
+        fn a_truehd_tracks_core_is_left_out_of_the_title_and_later_tracks_move_up() {
+            let mut disc = truehd_disc();
+            disc.tracks.push(DiscTrack {
+                kind: DiscTrackKind::Subtitle,
+                pid: 0x1200,
+                coding_type: 0x90,
+                codec_id: "S_HDMV/PGS".into(),
+                language: None,
+            });
+            disc.items[0]
+                .tracks
+                .push(RemuxTrack::Copy { stream_id: 0x1200 });
+            let plan = append_plan(&disc).expect("plan");
+            assert_eq!(plan.items[0].tracks, vec![1, 2, 4]);
+            assert_eq!(plan.tracks.len(), 3);
+        }
+
+        #[tokio::test]
+        async fn a_truehd_piece_with_its_core_after_it_is_added_without_the_core() {
+            let dir = scratch("disc-truehd");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = truehd_disc();
+            let path = write_piece(
+                &dir,
+                0,
+                &piece_with(vec![SynthTrack::truehd(2, 2), SynthTrack::ac3(3, 3)]),
+            );
+            let appended = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect("appended");
+            assert!(
+                matches!(appended, DiscAppended::Finished(_)),
+                "{appended:?}"
+            );
+            let title = std::fs::read(dir.join("title.mkv")).unwrap();
+            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            assert!(packets.iter().all(|packet| packet.track <= 2), "no core");
+            assert!(packets.iter().any(|packet| packet.track == 2));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_truehd_piece_without_its_core_or_with_another_after_it_is_refused() {
+            let dir = scratch("disc-truehd-core");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = truehd_disc();
+            for (name, audio, track) in [
+                ("no core", vec![SynthTrack::truehd(2, 2)], None),
+                (
+                    "not an AC-3 core",
+                    vec![SynthTrack::truehd(2, 2), SynthTrack::opus(3, 3)],
+                    Some(3),
+                ),
+                (
+                    "core first",
+                    vec![SynthTrack::ac3(2, 2), SynthTrack::truehd(3, 3)],
+                    Some(2),
+                ),
+            ] {
+                let path = write_piece(&dir, 0, &piece_with(audio));
+                let failure = MatroskaJoinAssembler
+                    .append_disc(request(&dir, &disc, 0, Some(path)))
+                    .await
+                    .expect_err(name);
+                assert_eq!(failure.fault, DiscAppendFault::Tracks, "{name}");
+                assert_eq!(failure.track, track, "{name}");
+            }
             std::fs::remove_dir_all(&dir).unwrap();
         }
 
