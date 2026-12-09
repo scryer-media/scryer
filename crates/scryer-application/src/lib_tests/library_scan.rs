@@ -16140,6 +16140,117 @@ async fn movie_full_scan_converts_a_linked_title_folder_into_a_folder_of_links()
     );
 }
 
+/// Which scan passes over a title that already records a linked folder.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug)]
+enum OwnedLinkScan {
+    Full,
+    Refresh,
+}
+
+/// A title records a folder that is still a link, as one left by a
+/// conversion that failed after the title recorded it. A later scan of any
+/// kind converts it under the same checks.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_later_scan_converts_a_linked_folder_its_title_already_records() {
+    for scan in [OwnedLinkScan::Refresh, OwnedLinkScan::Full] {
+        let fixture = LinkedLibraryFixture::new();
+        let (link, target) = fixture.linked_film();
+        let before = fixture.outside_tree();
+        let (app, user, _) = fixture.app().await;
+        create_movie_title_with_folder(&app, &user, "Example Film Alpha", &link).await;
+
+        match scan {
+            OwnedLinkScan::Full => {
+                app.scan_library(&user, MediaFacet::Movie)
+                    .await
+                    .expect("scan movie library");
+            }
+            OwnedLinkScan::Refresh => {
+                app.background_library_refresh_with_tracking(&user, MediaFacet::Movie, "refresh")
+                    .await
+                    .expect("refresh movie library");
+            }
+        }
+
+        assert!(
+            std::fs::symlink_metadata(&link).unwrap().is_dir(),
+            "{scan:?}: the folder is converted"
+        );
+        assert_eq!(
+            std::fs::read_link(link.join("Example.Film.Alpha.2026.1080p.mkv")).unwrap(),
+            target.join("Example.Film.Alpha.2026.1080p.mkv"),
+            "{scan:?}"
+        );
+        assert_eq!(fixture.outside_tree(), before, "{scan:?}");
+    }
+}
+
+/// A series that records a title folder still a link: a later full scan or
+/// refresh converts it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_later_scan_converts_a_linked_series_folder_its_title_already_records() {
+    for scan in [OwnedLinkScan::Full, OwnedLinkScan::Refresh] {
+        let root_dir = tempfile::tempdir().expect("library tempdir");
+        let outside_dir = tempfile::tempdir().expect("outside tempdir");
+        let root = std::fs::canonicalize(root_dir.path()).unwrap();
+        let outside = std::fs::canonicalize(outside_dir.path()).unwrap();
+        let target = outside.join("store/Fixture Show");
+        std::fs::create_dir_all(target.join("Season 01")).unwrap();
+        std::fs::write(target.join("Season 01/Fixture.Show.S01E01.mkv"), b"one").unwrap();
+        let show = root.join("Fixture Show");
+        std::os::unix::fs::symlink(&target, &show).unwrap();
+
+        let settings = Arc::new(StoredSettingsRepo::default());
+        settings
+            .set_value(
+                SETTINGS_SCOPE_MEDIA,
+                "series.path",
+                root.to_string_lossy().as_ref(),
+            )
+            .await;
+        let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+            settings,
+            Arc::new(MutableLibraryScanner::default()),
+            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+            Arc::new(EmptySearchMetadataGateway),
+        );
+        app.reconcile_default_library_roots()
+            .await
+            .expect("reconcile series root");
+        create_series_title_owning(&app, &user, "Fixture Show", &show).await;
+
+        match scan {
+            OwnedLinkScan::Full => {
+                app.scan_library(&user, MediaFacet::Series)
+                    .await
+                    .expect("scan series library");
+            }
+            OwnedLinkScan::Refresh => {
+                app.background_library_refresh_with_tracking(&user, MediaFacet::Series, "refresh")
+                    .await
+                    .expect("refresh series library");
+            }
+        }
+
+        assert!(
+            std::fs::symlink_metadata(&show).unwrap().is_dir(),
+            "{scan:?}: the folder is converted"
+        );
+        assert_eq!(
+            std::fs::read_link(show.join("Season 01/Fixture.Show.S01E01.mkv")).unwrap(),
+            target.join("Season 01/Fixture.Show.S01E01.mkv"),
+            "{scan:?}"
+        );
+        assert_eq!(
+            std::fs::read(target.join("Season 01/Fixture.Show.S01E01.mkv")).unwrap(),
+            b"one"
+        );
+    }
+}
+
 /// What a linked title folder points at when its conversion is refused.
 #[cfg(unix)]
 #[derive(Clone, Copy, Debug)]

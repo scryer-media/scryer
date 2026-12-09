@@ -1590,6 +1590,10 @@ async fn discover_title_folder_boundaries(
             // converted into a real folder once a title is matched to it.
             let parent_reached_by_link = frame.linked_self || frame.through_link;
             let parent_resolved = frame.resolved.clone();
+            // A recorded title's folder that is itself a link leading out of
+            // the root, as one whose conversion failed after the title
+            // recorded it: its owner's pass converts it.
+            let mut owned_link = None;
             let mut rejection =
                 if depth > MAX_UNOWNED_TITLE_DEPTH && !owned && !contains_owner && !season && !part
                 {
@@ -1607,6 +1611,10 @@ async fn discover_title_folder_boundaries(
                             if resolved != resolved_root
                                 && resolved.starts_with(&resolved_root) =>
                         {
+                            None
+                        }
+                        Ok(resolved) if kind.is_symlink() && !parent_reached_by_link => {
+                            owned_link = Some(resolved);
                             None
                         }
                         Ok(_) => Some("folder resolves outside its library root".to_owned()),
@@ -1706,13 +1714,21 @@ async fn discover_title_folder_boundaries(
                     .last_mut()
                     .expect("the walked folder is on the stack")
                     .child_titles = true;
+                let linked = owned_link
+                    .map(|resolved| {
+                        vec![LinkedFolder {
+                            path: path.clone(),
+                            resolved: Some(resolved),
+                        }]
+                    })
+                    .unwrap_or_default();
                 batch.push(TitleFolderBoundary {
                     evidence: None,
                     path,
                     rejection: contains_owner
                         .then(|| "folder contains another recorded title boundary".into()),
                     rejection_code: None,
-                    linked: Vec::new(),
+                    linked,
                 });
             } else {
                 // Season and part file names are folded into their parent and

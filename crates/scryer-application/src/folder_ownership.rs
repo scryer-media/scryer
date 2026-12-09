@@ -765,6 +765,15 @@ pub(crate) async fn reclaim_stale_title_folder(
     Ok(true)
 }
 
+/// Check and convert a scan's linked folders in `folder`, which a title
+/// already records and so owns: one left a link by an earlier conversion is
+/// tried again under the same checks.
+pub(crate) async fn adopt_recorded_folder_links(app: &AppUseCase, folder: &Path) -> AppResult<()> {
+    crate::library::linked_adoption::adopt_pending(app, Some(folder)).await?;
+    convert_linked_folders(folder).await;
+    Ok(())
+}
+
 /// Convert a scan's linked folders in `folder`, which the catalog now
 /// records for a title. One that cannot be converted stays a link the title
 /// owns; the claim stands.
@@ -1496,10 +1505,8 @@ async fn claim_title_folder_with_layout(
     ensure_folder_available_to_title(app, title, folder_path).await?;
     let available_ms = elapsed_ms(started);
     if let Some(recorded) = non_empty_folder_path(title.folder_path.as_deref()) {
-        // A title that already records this folder owns its linked folders.
         if crate::stored_paths::folder_paths_match(recorded, &path_to_stored_string(folder_path)) {
-            crate::library::linked_adoption::adopt_pending(app, Some(folder_path)).await?;
-            convert_linked_folders(folder_path).await;
+            adopt_recorded_folder_links(app, folder_path).await?;
         }
         return Ok(());
     }

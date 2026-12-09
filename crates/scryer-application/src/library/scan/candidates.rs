@@ -363,6 +363,15 @@ async fn sync_movie_title_folder_path_for_scan_inner(
                 scan_folder_path,
             ));
         }
+        if let Some(folder_path) = scan_folder_path.as_deref()
+            && crate::stored_paths::folder_paths_match(&current_folder_path, folder_path)
+        {
+            crate::folder_ownership::adopt_recorded_folder_links(
+                app,
+                &stored_path_to_path_buf(folder_path),
+            )
+            .await?;
+        }
         return Ok((Some(current_folder_path), scan_folder_path));
     }
 
@@ -1205,6 +1214,13 @@ pub(super) async fn process_movie_full_scan_candidate(
             .map(|index| (index, folder_path.to_string()))
     }) {
         let title = existing_titles[index].clone();
+        // The title owns this folder: links in it left by an earlier
+        // conversion are converted now.
+        crate::folder_ownership::adopt_recorded_folder_links(
+            app,
+            &stored_path_to_path_buf(&owned_folder_path),
+        )
+        .await?;
         let queued = merge_default_movie_title_work(
             executor,
             title,
