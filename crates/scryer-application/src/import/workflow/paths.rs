@@ -1109,6 +1109,9 @@ pub(crate) struct ImportVideoFile {
     pub(crate) logical_name: Option<String>,
     pub(crate) disc_selection: Option<scryer_media_types::DiscSelection>,
     pub(crate) content_qualified: Option<ContentQualifiedVideo>,
+    /// The file is one Scryer made in its own scratch, not the download's: it
+    /// is always moved into the library, whatever the import mode.
+    pub(crate) working_file: bool,
 }
 
 impl ImportVideoFile {
@@ -1120,6 +1123,16 @@ impl ImportVideoFile {
             logical_name: None,
             disc_selection: None,
             content_qualified: None,
+            working_file: false,
+        }
+    }
+
+    /// A file Scryer made in its own scratch, parsed as `logical_name`.
+    pub(crate) fn working_file(physical: PathBuf, logical_name: Option<String>) -> Self {
+        Self {
+            logical_name,
+            working_file: true,
+            ..Self::physical(physical)
         }
     }
 

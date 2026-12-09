@@ -1,3 +1,4 @@
+pub(crate) mod disc_import;
 pub(crate) mod film_link;
 pub(crate) mod job_run;
 mod sidecars;

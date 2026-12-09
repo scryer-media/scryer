@@ -938,8 +938,9 @@ pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
         {
             Some(refusal::PHASE_PASS)
         }
-        // Adding a disc's piece goes on from its progress record.
-        TranscodeJobState::Assembling if in_remux_stage(job) => None,
+        // Adding a disc's piece goes on from its progress record; a copied
+        // title is placed through its import.
+        TranscodeJobState::Assembling if in_remux_stage(job) && job.output_blake3.is_none() => None,
         TranscodeJobState::Assembling if job.output_blake3.is_some() => {
             Some(refusal::PHASE_PLACEMENT)
         }
@@ -1204,6 +1205,20 @@ async fn remove_disc_title_files(scratch: Option<&Path>, job_id: &str) {
         if let Err(error) = Disk::process().remove(&path, Remove::File).await {
             warn!(job_id, path = %path.display(), reason = error.reason(), error = %error, "could not delete a disc job's title file");
         }
+    }
+}
+
+/// The failure of a placement Scryer stopped in the middle of, when the file
+/// was not found placed. `detail` says why the check could not be made.
+fn died_while_placing(detail: Option<String>) -> super::place::PlacementFailure {
+    super::place::PlacementFailure {
+        code: refusal::DIED_WITH_SCRYER,
+        facts: vec![RefusalFact::new(
+            refusal::PHASE_FACT,
+            refusal::PHASE_PLACEMENT,
+        )],
+        detail,
+        message: "Scryer stopped while it placed this transcode, and its file was not found in the library",
     }
 }
 
@@ -4751,11 +4766,227 @@ impl AppUseCase {
         }
     }
 
-    /// A disc job's title is copied whole into Scryer's scratch. It stays
-    /// assembling, with the file's digest stored, until it is placed.
+    /// A disc job's title is copied whole into Scryer's scratch. A profile
+    /// that encodes video or converts audio goes on to transcode that file as
+    /// the job's source; one that only copies has the import place it.
     async fn disc_title_copied(&self, job_id: &str) -> AppResult<()> {
-        info!(job_id, "a disc job's title waits to be placed");
-        Ok(())
+        let queue = self.transcode_queue();
+        let Some(job) = queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| {
+                job.state == TranscodeJobState::Assembling
+                    && in_remux_stage(job)
+                    && job.output_blake3.is_some()
+            })
+        else {
+            return Ok(());
+        };
+        let profile = match self
+            .services
+            .config
+            .transcode_profiles
+            .get(&job.profile_id)
+            .await
+        {
+            Ok(Some(profile)) => profile,
+            Ok(None) => {
+                let mut state = queue.state.lock().await;
+                return self
+                    .end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(refusal::PROFILE_NOT_FOUND),
+                        Vec::new(),
+                        None,
+                        "the job's transcode profile is gone",
+                    )
+                    .await;
+            }
+            Err(error) => return Err(error),
+        };
+        if profile.video.is_none() && profile.audio.is_none() {
+            return self.place_transcode_job(job_id, PlacementMode::Place).await;
+        }
+        let planned = self.plan_disc_title_encode(&job, &profile).await;
+        let mut state = queue.state.lock().await;
+        let Some(mut job) = state.jobs.get(job_id).cloned().filter(|job| {
+            job.state == TranscodeJobState::Assembling
+                && in_remux_stage(job)
+                && job.output_blake3.is_some()
+        }) else {
+            return Ok(());
+        };
+        let plan = match planned {
+            Ok(plan) => plan,
+            Err(error) => {
+                let code = error
+                    .validation_reason()
+                    .unwrap_or(refusal::SOURCE_NOT_ANALYZED);
+                return self
+                    .end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(code),
+                        Vec::new(),
+                        bounded_detail(&error.to_string()),
+                        "the disc's copied title cannot be transcoded with the profile",
+                    )
+                    .await;
+            }
+        };
+        let (Some(title), Some(size)) = (job.output_path.take(), job.output_size.take()) else {
+            return Ok(());
+        };
+        job.output_blake3 = None;
+        job.source_path = title;
+        job.source_size = size;
+        job.plan = plan;
+        job.confirmed_segments = 0;
+        if let Some(disc) = job.disc.as_mut() {
+            disc.stage = DiscStage::Encode;
+        }
+        self.store_transcode_job(&mut state, job).await?;
+        info!(
+            job_id,
+            "a disc job's copied title is queued to be transcoded"
+        );
+        self.requeue_transcode_job_for(&mut state, job_id, false, None)
+            .await
+    }
+
+    /// The plan that transcodes a disc job's copied title with `profile`:
+    /// the title's file is read once, and planned as any source is.
+    async fn plan_disc_title_encode(
+        &self,
+        job: &TranscodeJob,
+        profile: &crate::transcode_profiles::TranscodeProfile,
+    ) -> AppResult<plan::TranscodePlan> {
+        let title_file = job
+            .output_path
+            .as_deref()
+            .map(PathBuf::from)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    refusal::SOURCE_NOT_ANALYZED,
+                    "The disc's copied title has no file.",
+                )
+            })?;
+        let analysis = match self
+            .services
+            .library
+            .media_analyzer
+            .analyze_file(title_file)
+            .await?
+        {
+            crate::MediaAnalysisOutcome::Valid(analysis) => analysis,
+            _ => {
+                return Err(AppError::validation_refused(
+                    refusal::SOURCE_NOT_ANALYZED,
+                    "The disc's copied title could not be read.",
+                ));
+            }
+        };
+        let (keep_languages, signals) = if keeps_user_languages(profile) {
+            match self
+                .services
+                .catalog
+                .titles
+                .get_by_id(&job.title_id)
+                .await?
+            {
+                Some(title) => (
+                    self.transcode_keep_languages(&title).await?,
+                    Some(TitleContentSignals::of(&title)),
+                ),
+                None => (Vec::new(), None),
+            }
+        } else {
+            let signals = self
+                .services
+                .catalog
+                .titles
+                .list_title_content_signals(std::slice::from_ref(&job.title_id))
+                .await?
+                .into_iter()
+                .next();
+            (Vec::new(), signals)
+        };
+        let mut plan = plan::compose_from(profile, &analysis.details, None, &keep_languages)?;
+        plan.content = signals.as_ref().map(classify_title);
+        Ok(plan)
+    }
+
+    /// Place a disc job's finished file through the import it came from.
+    /// After a stop in the middle of that, the import is only asked whether
+    /// it placed the file. The disc download is kept either way.
+    async fn place_disc_title(
+        &self,
+        job: &TranscodeJob,
+        import_id: &str,
+        mode: PlacementMode,
+    ) -> Result<Vec<RefusalFact>, super::place::PlacementFailure> {
+        use crate::import::workflow::disc_import::{DiscImportPlacement, complete_disc_import};
+        let kept = || {
+            vec![RefusalFact::new(
+                refusal::ORIGINAL_FACT,
+                refusal::ORIGINAL_KEPT,
+            )]
+        };
+        if mode == PlacementMode::SettleDead {
+            return match self
+                .services
+                .workflow
+                .imports
+                .get_import_by_id(import_id)
+                .await
+            {
+                Ok(Some(record)) if record.status == scryer_domain::ImportStatus::Completed => {
+                    Ok(kept())
+                }
+                Ok(_) => Err(died_while_placing(None)),
+                Err(error) => Err(died_while_placing(Some(error.to_string()))),
+            };
+        }
+        let Some(output) = job.output_path.as_deref().map(PathBuf::from) else {
+            return Err(super::place::PlacementFailure {
+                code: refusal::PLACEMENT_FAILED,
+                facts: Vec::new(),
+                detail: None,
+                message: "the disc's title has no file to place",
+            });
+        };
+        match complete_disc_import(self, import_id, &job.title_id, &output).await {
+            Ok(DiscImportPlacement::Placed | DiscImportPlacement::AlreadyPlaced) => Ok(kept()),
+            Ok(DiscImportPlacement::NotPlaced(result)) => Err(super::place::PlacementFailure {
+                code: refusal::OUTPUT_REJECTED,
+                facts: result
+                    .reason_code
+                    .clone()
+                    .or_else(|| {
+                        result
+                            .skip_reason
+                            .as_ref()
+                            .map(|reason| reason.as_str().to_string())
+                    })
+                    .map(|reason| vec![RefusalFact::new(refusal::IMPORT_REASON_FACT, reason)])
+                    .unwrap_or_default(),
+                detail: result.error_message.clone(),
+                message: "the import did not place the disc's title",
+            }),
+            Err(error) => Err(super::place::PlacementFailure {
+                code: refusal::PLACEMENT_FAILED,
+                facts: Vec::new(),
+                detail: Some(error.to_string()),
+                message: "placing the disc's title through its import failed",
+            }),
+        }
     }
 
     /// Of `job_ids`, those this Scryer stores as jobs that have ended: no run
@@ -4836,9 +5067,12 @@ impl AppUseCase {
             }
         }
         let request = super::place::PlacementRequest::of(&job);
-        let result = match mode {
-            PlacementMode::Place => super::place::place_transcode_output(self, &request).await,
-            PlacementMode::SettleDead => {
+        let result = match (mode, job.subject.import_id()) {
+            (_, Some(import_id)) => self.place_disc_title(&job, import_id, mode).await,
+            (PlacementMode::Place, None) => super::place::place_transcode_output(self, &request)
+                .await
+                .map(|placed| placed.facts()),
+            (PlacementMode::SettleDead, None) => {
                 // A check that could not be made counts as not found; why
                 // it could not stays in the job's detail.
                 let found = match super::place::earlier_run_placed(self, &request).await {
@@ -4850,15 +5084,9 @@ impl AppUseCase {
                             .unwrap_or_else(|| failure.message.to_string()),
                     )),
                 };
-                found.map_err(|detail| super::place::PlacementFailure {
-                    code: refusal::DIED_WITH_SCRYER,
-                    facts: vec![RefusalFact::new(
-                        refusal::PHASE_FACT,
-                        refusal::PHASE_PLACEMENT,
-                    )],
-                    detail,
-                    message: "Scryer stopped while it placed this transcode, and its file was not found in the library",
-                })
+                found
+                    .map(|placed| placed.facts())
+                    .map_err(|detail| died_while_placing(detail))
             }
         };
         let mut state = queue.state.lock().await;
@@ -4870,20 +5098,27 @@ impl AppUseCase {
             .cloned()
             .filter(|job| job.state == TranscodeJobState::Assembling)
         else {
-            if let Ok(placed) = &result {
-                warn!(job_id, media_file_id = %placed.media_file_id, "a transcode job ended while its file was placed; the placed file stays");
+            if let Ok(facts) = &result {
+                warn!(
+                    job_id,
+                    ?facts,
+                    "a transcode job ended while its file was placed; the placed file stays"
+                );
             }
             return Ok(());
         };
         match result {
-            Ok(placed) => {
+            Ok(facts) => {
                 if let Some(output) = job.output_path.take() {
                     remove_scratch_file(self.transcode_scratch(), job_id, &output).await;
+                }
+                if job.disc.is_some() {
+                    remove_disc_title_files(self.transcode_scratch(), job_id).await;
                 }
                 job.state = TranscodeJobState::Placed;
                 job.placement_settle = false;
                 job.reason = None;
-                job.reason_facts = placed.facts();
+                job.reason_facts = facts;
                 job.finished_at = Some(Utc::now());
                 self.store_transcode_job(&mut state, job).await?;
                 if let Some(run) = state.runs.remove(job_id) {

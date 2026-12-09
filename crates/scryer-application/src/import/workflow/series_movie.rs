@@ -1935,6 +1935,7 @@ async fn import_additional_movie_download(
     source_video: &Path,
     content_qualified: Option<ContentQualifiedVideo>,
     disc_selection: Option<&scryer_media_types::DiscSelection>,
+    working_file: bool,
     source_size: i64,
     parsed: &ParsedReleaseMetadata,
     media_root: &str,
@@ -2099,13 +2100,7 @@ async fn import_additional_movie_download(
         .and_then(|context| context.linked_episode_id)
         .map_or_default(|episode_id| vec![episode_id.to_string()]);
 
-    let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
-        app,
-        Some(&title.library_id),
-        &title.facet,
-        Some(completed),
-    )
-    .await?;
+    let import_mode = movie_import_mode(app, title, completed, working_file).await?;
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: source_video,
@@ -2469,6 +2464,27 @@ fn distinct_episode_numbered_video_files(video_files: &[ImportVideoFile]) -> usi
         .len()
 }
 
+/// How a movie file goes into the library: a file Scryer made in its own
+/// scratch is moved; a download's file follows the library's import mode and
+/// the seeding gate.
+async fn movie_import_mode(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    completed: &CompletedDownload,
+    working_file: bool,
+) -> AppResult<scryer_domain::ImportMode> {
+    if working_file {
+        return Ok(scryer_domain::ImportMode::Move);
+    }
+    crate::seeding_gate::resolve_seeding_safe_import_mode(
+        app,
+        Some(&title.library_id),
+        &title.facet,
+        Some(completed),
+    )
+    .await
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "movie import keeps operational completion and release evidence as separate inputs"
@@ -2531,6 +2547,7 @@ async fn import_movie_download(
             &source_video,
             largest.content_qualified,
             largest.disc_selection.as_ref(),
+            largest.working_file,
             source_size,
             &parsed,
             &media_root,
@@ -2787,13 +2804,7 @@ async fn import_movie_download(
         )
         .await;
     }
-    let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
-        app,
-        Some(&title.library_id),
-        &title.facet,
-        Some(completed),
-    )
-    .await?;
+    let import_mode = movie_import_mode(app, title, completed, largest.working_file).await?;
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: &source_video,
@@ -3658,6 +3669,7 @@ async fn import_series_movie_download(
             &source_video,
             largest.content_qualified,
             largest.disc_selection.as_ref(),
+            largest.working_file,
             source_size,
             &parsed,
             &media_root,

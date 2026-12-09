@@ -5405,19 +5405,45 @@ struct DiscFixture {
     scratch: tempfile::TempDir,
     disc_dir: tempfile::TempDir,
     assembler: Arc<DiscAssembler>,
+    imports: Arc<TrackingImportRepo>,
     worker: String,
     job: TranscodeJob,
 }
 
 async fn disc_fixture(items: usize) -> DiscFixture {
+    disc_fixture_for(items, true).await
+}
+
+/// A disc job queued with a profile that `encodes`, or one that only copies
+/// the disc's title.
+async fn disc_fixture_for(items: usize, encodes: bool) -> DiscFixture {
     let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app.services.workflow.imports = imports.clone();
     let scratch = tempfile::tempdir().expect("scratch");
     let disc_dir = tempfile::tempdir().expect("disc");
     let assembler = Arc::new(DiscAssembler::default());
     f.app.services.config.transcode_assembler = assembler.clone();
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
     f.app.services.config.transcode_scratch_floor = 0;
-    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let profile = if encodes {
+        f.profile("Archive", TranscodeHardware::PreferGpu).await
+    } else {
+        f.app
+            .create_transcode_profile(
+                &f.admin,
+                TranscodeProfileDraft {
+                    name: "Copy".to_string(),
+                    encoder: TranscodeEncoder::RemoteWorker,
+                    level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                    video: None,
+                    audio: None,
+                },
+            )
+            .await
+            .expect("profile created")
+            .id
+    };
     let worker = f.worker("Only", software_worker()).await;
     let disc = synthetic_disc(disc_dir.path(), items);
     let job = f
@@ -5444,6 +5470,7 @@ async fn disc_fixture(items: usize) -> DiscFixture {
         scratch,
         disc_dir,
         assembler,
+        imports,
         worker,
         job,
     }
@@ -5518,7 +5545,8 @@ impl DiscFixture {
 
 #[tokio::test]
 async fn a_disc_title_is_copied_item_by_item_into_one_file() {
-    let d = disc_fixture(3).await;
+    let mut d = disc_fixture(3).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
     let before = folder_bytes(d.disc_dir.path());
     for item in 0..2 {
         let piece = d.copy_item(&d.f.app, item).await;
@@ -5532,20 +5560,20 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
         assert!(job.ledger.pieces.is_empty());
     }
     let piece = d.copy_item(&d.f.app, 2).await;
+    // The copied title becomes the source the profile encodes.
     let copied = wait_for("the title to be copied", || async {
         let job = d.f.job(&d.job.id).await;
-        job.output_blake3.is_some().then_some(job)
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
     })
     .await;
     assert!(!piece.exists());
     let title = d.scratch.path().join(&d.job.id).join("title.mkv");
-    assert_eq!(
-        copied.output_path.as_deref(),
-        Some(title.to_string_lossy().as_ref())
-    );
+    assert_eq!(copied.source_path, title.to_string_lossy());
     assert_eq!(std::fs::read(&title).expect("title"), vec![0, 1, 2]);
-    assert_eq!(copied.output_size, Some(3));
-    assert_eq!(copied.state, TranscodeJobState::Assembling);
+    assert_eq!(copied.source_size, 3);
     let requests = d.assembler.requests.lock().unwrap().clone();
     assert_eq!(
         requests
@@ -5564,6 +5592,168 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
         before,
         "the disc is only read"
     );
+}
+
+/// Reports `analysed_source()` for any file.
+struct DiscTitleAnalyzer;
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for DiscTitleAnalyzer {
+    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        Ok(MediaAnalysisOutcome::Valid(Box::new(MediaFileAnalysis {
+            details: analysed_source(),
+            video_codec: None,
+            video_width: Some(1920),
+            video_height: Some(1080),
+            video_bitrate_kbps: None,
+            video_bit_depth: Some(10),
+            video_hdr_format: None,
+            dovi_profile: None,
+            dovi_bl_compat_id: None,
+            video_frame_rate: None,
+            video_profile: None,
+            audio_codec: None,
+            audio_profile: None,
+            audio_channels: Some(2),
+            audio_bitrate_kbps: None,
+            audio_languages: Vec::new(),
+            audio_streams: Vec::new(),
+            subtitle_languages: Vec::new(),
+            subtitle_codecs: Vec::new(),
+            subtitle_streams: Vec::new(),
+            has_multiaudio: false,
+            duration_seconds: Some(60),
+            num_chapters: None,
+            container_format: Some("Matroska".to_string()),
+        })))
+    }
+}
+
+/// A synthetic disc import record of `status`.
+fn disc_import_record(status: ImportStatus) -> ImportRecord {
+    let now = Utc::now().to_rfc3339();
+    ImportRecord {
+        id: "import-synthetic".to_string(),
+        source_client_id: None,
+        source_system: "synthetic".to_string(),
+        source_ref: "synthetic-ref".to_string(),
+        import_type: ImportType::MovieDownload,
+        status,
+        payload_json: "{}".to_string(),
+        result_json: None,
+        download_id: None,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        started_at: None,
+        finished_at: None,
+        created_at: now.clone(),
+        updated_at: now,
+    }
+}
+
+impl DiscFixture {
+    /// Copy every item of the disc's title.
+    async fn copy_all(&self, items: usize) {
+        for item in 0..items {
+            self.copy_item(&self.f.app, item).await;
+            if item + 1 < items {
+                self.appended(item as u32 + 1).await;
+            }
+        }
+    }
+
+    async fn settled(&self) -> TranscodeJob {
+        wait_for("the job to settle", || async {
+            let job = self.f.job(&self.job.id).await;
+            matches!(
+                job.state,
+                TranscodeJobState::Placed | TranscodeJobState::Failed
+            )
+            .then_some(job)
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn a_copied_disc_title_is_transcoded_with_the_profile() {
+    let mut d = disc_fixture(2).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = wait_for("the job to encode the title", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    let title = d.scratch.path().join(&d.job.id).join("title.mkv");
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.source_path, title.to_string_lossy());
+    assert_eq!(job.source_size, 2);
+    assert_eq!(job.output_path, None);
+    assert_eq!(job.output_blake3, None);
+    assert!(job.plan.video.is_some(), "planned from the title's file");
+    assert!(title.exists(), "the title stays as the source");
+    d.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    let start = d.f.started().pop().expect("started");
+    assert_eq!(
+        start.source,
+        crate::transcoding::jobs::TranscodeSource::File {
+            path: title.clone(),
+            size: 2,
+        }
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc() {
+    let d = disc_fixture_for(2, false).await;
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Failed);
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(crate::transcoding::jobs::refusal::PLACEMENT_FAILED)
+    );
+    assert!(
+        !d.scratch.path().join(&d.job.id).join("title.mkv").exists(),
+        "the title is Scryer's scratch and goes with the job"
+    );
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
+}
+
+#[tokio::test]
+async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
+    let d = disc_fixture_for(2, false).await;
+    d.imports
+        .records
+        .lock()
+        .await
+        .push(disc_import_record(ImportStatus::Completed));
+    let before = folder_bytes(d.disc_dir.path());
+    d.copy_all(2).await;
+    let job = d.settled().await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    assert_eq!(
+        job.reason_facts,
+        vec![RefusalFact::new(
+            crate::transcoding::jobs::refusal::ORIGINAL_FACT,
+            crate::transcoding::jobs::refusal::ORIGINAL_KEPT,
+        )]
+    );
+    assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
 #[tokio::test]
