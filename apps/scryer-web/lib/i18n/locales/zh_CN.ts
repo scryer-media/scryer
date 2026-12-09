@@ -7200,6 +7200,16 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.discSourceChanged":
     "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
   "transcoding.job.reason.discAppendFailed": "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "此文件的杜比视界无法带入 AV1 编码。只有 HEVC 中的杜比视界 Profile 7 和 8 可以。请选择保留 HDR 并舍弃杜比视界的转码配置。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "此文件带有杜比视界，只有使用 SVT-AV1 或 libaom 的 10 位 AV1 编码才能保留，而转码配置的设置排除了这一点。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
+  "transcoding.job.reason.guardDolbyVision":
+    "编码器无法写入杜比视界：只有 SVT-AV1 和 libaom 能写入，且须为 10 位。",
   "transcoding.job.phase.encoding": "编码中",
   "transcoding.job.phase.assembling": "合并分段中",
   "transcoding.job.phase.placing": "正在验证并放置",
@@ -13472,6 +13482,10 @@ const zh_CN: LocaleDictionary = {
     "此光盘正片的某个部分无法从其片段中干净地切出。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "此光盘的正片分成的片段数量超过了 Scryer 能作为一个来源读取的上限。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "此光盘的正片带有杜比视界，而该标题的转码配置会使其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1 的转码配置，或只复制的转码配置，或在手动导入中检查。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

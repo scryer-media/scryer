@@ -7630,6 +7630,16 @@ const nl: LocaleDictionary = {
     "De videobestanden van de schijf zijn veranderd nadat de taak in de wachtrij is gezet, dus er is geen filmbestand gemaakt. De import wacht op controle.",
   "transcoding.job.reason.discAppendFailed":
     "Het toevoegen van een deel van de film op de schijf aan het filmbestand is mislukt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "De film op de schijf heeft Dolby Vision dat niet in het filmbestand kon worden meegenomen: de lagen konden niet worden samengevoegd, of het transcodeerprofiel zet alleen de audio om. Er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "De Dolby Vision van dit bestand kan niet in een AV1-codering worden meegenomen. Dat kan alleen bij Dolby Vision-profielen 7 en 8 in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Dit bestand heeft Dolby Vision, dat alleen een 10-bits AV1-codering met SVT-AV1 of libaom meeneemt, en de instellingen van het transcodeerprofiel sluiten dat uit.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "De transcode is de Dolby Vision van de bron kwijtgeraakt en is daarom niet aan de bibliotheek toegevoegd.",
+  "transcoding.job.reason.guardDolbyVision":
+    "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1 en libaom schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",
   "transcoding.job.phase.assembling": "Delen samenvoegen",
   "transcoding.job.phase.placing": "Controleren en plaatsen",
@@ -15062,6 +15072,10 @@ const nl: LocaleDictionary = {
     "Een deel van de film op deze schijf kan niet netjes uit zijn clip worden geknipt. Controleer hem in Handmatige import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "De film op deze schijf is over meer stukken verdeeld dan Scryer als één bron kan lezen. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "De film op deze schijf heeft Dolby Vision, maar Scryer kan niet bepalen welke stream het bevat, dus de schijf is niet gekopieerd. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "De film op deze schijf heeft Dolby Vision, en het transcodeerprofiel van de titel zou het verliezen: het zet alleen de audio om, of het codeert de video met instellingen die Dolby Vision niet kunnen meenemen. Kies een transcodeerprofiel dat 10-bits AV1 codeert met SVT-AV1 of libaom, of een dat alleen kopieert, of controleer hem in Handmatige import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

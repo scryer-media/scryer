@@ -7284,6 +7284,16 @@ const en: LocaleDictionary = {
     "The disc's video files changed after the job was queued, so no movie file was made. The import is held for review.",
   "transcoding.job.reason.discAppendFailed":
     "Adding a part of the disc's film to the movie file failed. The disc was left as it was.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "The disc's film has Dolby Vision that could not be carried into the movie file: its layers could not be joined, or the transcode profile converts only the audio. No movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "This file's Dolby Vision cannot be carried into an AV1 encode. Only Dolby Vision profiles 7 and 8 in HEVC can. Choose a transcode profile that keeps HDR and drops Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "This file has Dolby Vision, which only a 10-bit AV1 encode by SVT-AV1 or libaom carries, and the transcode profile's settings rule that out.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "The transcode lost the source's Dolby Vision, so it was not added to the library.",
+  "transcoding.job.reason.guardDolbyVision":
+    "The encoder cannot write Dolby Vision: only SVT-AV1 and libaom write it, at 10 bits.",
   "transcoding.job.phase.encoding": "Encoding",
   "transcoding.job.phase.assembling": "Joining pieces",
   "transcoding.job.phase.placing": "Verifying and placing",
@@ -14707,6 +14717,10 @@ const en: LocaleDictionary = {
     "A part of the film on this disc cannot be cut cleanly from its clip. Review it in Manual Import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "The film on this disc is spread over more pieces than Scryer can read as one source. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "This disc's film has Dolby Vision, but Scryer cannot tell which stream carries it, so the disc was not copied. Review it in Manual Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "This disc's film has Dolby Vision, and the title's transcode profile would lose it: it converts only the audio, or it encodes the video with settings that cannot carry Dolby Vision. Choose a transcode profile that encodes 10-bit AV1 with SVT-AV1 or libaom, or one that only copies, or review it in Manual Import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

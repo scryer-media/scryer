@@ -7544,6 +7544,16 @@ const ko: LocaleDictionary = {
     "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
   "transcoding.job.reason.discAppendFailed":
     "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "이 파일의 Dolby Vision은 AV1 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "이 파일에는 Dolby Vision이 있으며, SVT-AV1 또는 libaom을 사용한 10비트 AV1 인코딩만 이를 옮길 수 있는데 트랜스코딩 프로필 설정이 이를 허용하지 않습니다.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "트랜스코딩 결과에서 소스의 Dolby Vision이 사라져 라이브러리에 추가하지 않았습니다.",
+  "transcoding.job.reason.guardDolbyVision":
+    "인코더가 Dolby Vision을 쓸 수 없습니다. SVT-AV1과 libaom만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
   "transcoding.job.phase.assembling": "부분 합치는 중",
   "transcoding.job.phase.placing": "검증 및 배치 중",
@@ -14617,6 +14627,10 @@ const ko: LocaleDictionary = {
     "이 디스크 본편의 한 부분은 클립에서 깔끔하게 잘라 낼 수 없습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "이 디스크의 본편은 Scryer가 하나의 원본으로 읽을 수 있는 것보다 많은 조각으로 나뉘어 있습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "이 디스크의 본편은 Dolby Vision이며, 타이틀의 트랜스코딩 프로필로는 Dolby Vision이 사라집니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 비디오를 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

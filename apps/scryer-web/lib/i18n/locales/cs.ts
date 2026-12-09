@@ -4542,6 +4542,16 @@ const cs: LocaleDictionary = {
     "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
   "transcoding.job.reason.discAppendFailed":
     "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision tohoto souboru nelze přenést do kódování AV1. Lze to jen u profilů Dolby Vision 7 a 8 v HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Tento soubor má Dolby Vision, které přenese jen 10bitové kódování AV1 pomocí SVT-AV1 nebo libaom, a nastavení profilu překódování to vylučuje.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kodér nedokáže zapsat Dolby Vision: zapisují ho jen SVT-AV1 a libaom, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",
   "transcoding.job.phase.assembling": "Spojování částí",
   "transcoding.job.phase.placing": "Ověřování a umísťování",
@@ -14814,6 +14824,10 @@ const cs: LocaleDictionary = {
     "Část filmu na tomto disku nelze čistě vystřihnout z jejího klipu. Zkontrolujte jej v Ručním importu.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "Film na tomto disku je rozdělen na více kusů, než dokáže Scryer číst jako jeden zdroj. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Film na tomto disku má Dolby Vision, ale Scryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Film na tomto disku má Dolby Vision a profil překódování titulu by o něj přišel: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom, nebo takový, který pouze kopíruje, případně disk zkontrolujte v Ručním importu.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

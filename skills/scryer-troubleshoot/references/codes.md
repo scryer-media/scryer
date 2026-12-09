@@ -122,10 +122,30 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
-- `IMPORT_DISC_*`: a movie download that is a disc folder is held for manual
-  import, and this code says why the disc could not be read as one film.
-  `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, or several titles
-  of similar length could be the film. `IMPORT_DISC_STREAMS_UNCLEAR`: the
+- `IMPORT_DISC_*`: a movie download that is a Blu-ray disc folder is not
+  imported directly. `IMPORT_DISC_REMUX_QUEUED`: the film is clear and the
+  title's quality profile names a transcode profile, so a transcode job is
+  copying the film into one Matroska file; the import places that file when
+  the job ends. Every other code holds the download for manual import and says
+  why the disc could not be copied as one film.
+  `IMPORT_DISC_NO_REMUX_POLICY`: the film is clear, but the title's quality
+  profile names no transcode profile. `IMPORT_DISC_SEAM_UNALIGNED`: a part of
+  the film cannot be copied as one byte range of its clip.
+  `IMPORT_DISC_LAYOUT_TOO_LARGE`: the film has more parts than one copy job
+  carries. `IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX`: the film has Dolby Vision
+  and the transcode profile would lose it: it converts only the audio, or it
+  keeps HDR and Dolby Vision but encodes with settings no Dolby Vision encoder
+  meets (a format other than AV1, GPU only, a pinned encoder other than
+  SVT-AV1 or libaom, or 8 bits). Operator picks a profile that encodes 10-bit
+  AV1 with SVT-AV1 or libaom, one that only copies, or one set to keep HDR
+  and drop Dolby Vision.
+  `IMPORT_DISC_DOLBY_VISION_UNCLEAR`: the film has Dolby Vision, but its
+  enhancement layer is not one stream on the same packet id in every clip
+  the film plays. `MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST`: the title picked in
+  manual import is not on the disc.
+  `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, several titles of
+  similar length, or more than one disc in the download could be the film.
+  `IMPORT_DISC_STREAMS_UNCLEAR`: the
   film's tracks differ between the clips it plays, or one cannot be carried
   over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.
   `IMPORT_DISC_NAVIGATION_INCOMPLETE`: the index or a playlist is missing or

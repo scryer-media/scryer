@@ -7788,6 +7788,16 @@ const es: LocaleDictionary = {
     "Los archivos de vídeo del disco cambiaron después de poner el trabajo en cola, así que no se creó ningún archivo de película. La importación queda retenida para revisión.",
   "transcoding.job.reason.discAppendFailed":
     "No se pudo añadir una parte de la película del disco al archivo de película. El disco quedó como estaba.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "La película del disco tiene Dolby Vision que no se pudo llevar al archivo de película: sus capas no se pudieron unir o el perfil de transcodificación solo convierte el audio. No se creó ningún archivo de película. El disco quedó como estaba.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "El Dolby Vision de este archivo no se puede llevar a una codificación AV1. Solo es posible con los perfiles 7 y 8 de Dolby Vision en HEVC. Elige un perfil de transcodificación que mantenga el HDR y descarte el Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Este archivo tiene Dolby Vision, que solo conserva una codificación AV1 de 10 bits con SVT-AV1 o libaom, y los ajustes del perfil de transcodificación lo impiden.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "La transcodificación perdió el Dolby Vision del origen, así que no se añadió a la biblioteca.",
+  "transcoding.job.reason.guardDolbyVision":
+    "El codificador no puede escribir Dolby Vision: solo lo escriben SVT-AV1 y libaom, a 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",
   "transcoding.job.phase.assembling": "Uniendo partes",
   "transcoding.job.phase.placing": "Verificando y colocando",
@@ -15263,6 +15273,10 @@ const es: LocaleDictionary = {
     "Una parte de la película de este disco no se puede cortar limpiamente de su clip. Revísalo en Importar manualmente.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "La película de este disco está repartida en más piezas de las que Scryer puede leer como una sola fuente. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "La película de este disco tiene Dolby Vision, pero Scryer no puede saber qué flujo lo lleva, así que el disco no se copió. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "La película de este disco tiene Dolby Vision y el perfil de transcodificación del título lo perdería: solo convierte el audio o codifica el vídeo con ajustes que no pueden conservar el Dolby Vision. Elige un perfil de transcodificación que codifique AV1 de 10 bits con SVT-AV1 o libaom, uno que solo copie, o revísalo en Importar manualmente.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título no tiene ese perfil de calidad, o está desactivado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

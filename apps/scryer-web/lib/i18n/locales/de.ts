@@ -7759,6 +7759,16 @@ const de: LocaleDictionary = {
     "Die Videodateien der Disc haben sich geändert, nachdem der Auftrag eingereiht wurde, daher wurde keine Filmdatei erstellt. Der Import wartet auf Prüfung.",
   "transcoding.job.reason.discAppendFailed":
     "Das Anfügen eines Teils des Films der Disc an die Filmdatei ist fehlgeschlagen. Die Disc blieb unverändert.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Der Film der Disc hat Dolby Vision, das nicht in die Filmdatei übernommen werden konnte: Seine Ebenen ließen sich nicht zusammenführen, oder das Transkodierungsprofil wandelt nur das Audio um. Es wurde keine Filmdatei erstellt. Die Disc blieb unverändert.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Das Dolby Vision dieser Datei kann nicht in eine AV1-Kodierung übernommen werden. Das geht nur bei den Dolby-Vision-Profilen 7 und 8 in HEVC. Wählen Sie ein Transkodierungsprofil, das HDR behält und Dolby Vision verwirft.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Diese Datei hat Dolby Vision, das nur eine 10-Bit-AV1-Kodierung mit SVT-AV1 oder libaom übernimmt, und die Einstellungen des Transkodierungsprofils schließen das aus.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Die transkodierte Datei hat das Dolby Vision der Quelle verloren und wurde daher nicht in die Bibliothek aufgenommen.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Der Encoder kann kein Dolby Vision schreiben: Nur SVT-AV1 und libaom schreiben es, mit 10 Bit.",
   "transcoding.job.phase.encoding": "Kodierung",
   "transcoding.job.phase.assembling": "Teile werden zusammengefügt",
   "transcoding.job.phase.placing": "Wird geprüft und abgelegt",
@@ -15207,6 +15217,10 @@ const de: LocaleDictionary = {
     "Ein Teil des Films auf dieser Disc lässt sich nicht sauber aus seinem Clip schneiden. Prüfen Sie sie im Manuellen Import.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "Der Film auf dieser Disc ist auf mehr Stücke verteilt, als Scryer als eine Quelle lesen kann. Prüfen Sie sie im Manuellen Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Der Film auf dieser Disc hat Dolby Vision, aber Scryer kann nicht erkennen, welcher Stream es trägt, daher wurde die Disc nicht kopiert. Prüfen Sie sie im Manuellen Import.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Der Film auf dieser Disc hat Dolby Vision, und das Transkodierungsprofil des Titels würde es verlieren: Es wandelt nur das Audio um oder kodiert das Video mit Einstellungen, die Dolby Vision nicht übernehmen können. Wählen Sie ein Transkodierungsprofil, das 10-Bit-AV1 mit SVT-AV1 oder libaom kodiert, oder eines, das nur kopiert, oder prüfen Sie sie im Manuellen Import.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Dieser Titel hat dieses Qualitätsprofil nicht, oder es ist für diesen Titel ausgeschaltet.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

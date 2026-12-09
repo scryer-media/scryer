@@ -2215,6 +2215,16 @@ const ru: LocaleDictionary = {
     "Видеофайлы диска изменились после постановки задания в очередь, поэтому файл фильма не создан. Импорт ожидает проверки.",
   "transcoding.job.reason.discAppendFailed":
     "Не удалось добавить часть фильма с диска в файл фильма. Диск остался без изменений.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Dolby Vision фильма с диска не удалось перенести в файл фильма: его слои не удалось объединить, или профиль перекодирования преобразует только звук. Файл фильма не создан. Диск остался без изменений.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision этого файла нельзя перенести в кодирование AV1. Это возможно только для профилей Dolby Vision 7 и 8 в HEVC. Выберите профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "В этом файле есть Dolby Vision, который переносит только 10-битное кодирование AV1 через SVT-AV1 или libaom, а настройки профиля перекодирования это исключают.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Перекодированный файл потерял Dolby Vision источника, поэтому он не добавлен в библиотеку.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Кодировщик не может записать Dolby Vision: его записывают только SVT-AV1 и libaom, в 10 битах.",
   "transcoding.job.phase.encoding": "Кодирование",
   "transcoding.job.phase.assembling": "Объединение частей",
   "transcoding.job.phase.placing": "Проверка и размещение",
@@ -15160,6 +15170,10 @@ const ru: LocaleDictionary = {
     "Часть фильма на этом диске нельзя чисто вырезать из её клипа. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "Фильм на этом диске разбит на большее число кусков, чем Scryer может прочитать как один источник. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Фильм на этом диске в Dolby Vision, но Scryer не может определить, какой поток его несёт, поэтому диск не был скопирован. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Фильм на этом диске в Dolby Vision, а профиль перекодирования этого фильма потеряет его: он преобразует только звук или кодирует видео с настройками, которые не переносят Dolby Vision. Выберите профиль перекодирования, который кодирует 10-битный AV1 через SVT-AV1 или libaom, или профиль, который только копирует, либо проверьте диск в разделе «Ручной импорт».",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

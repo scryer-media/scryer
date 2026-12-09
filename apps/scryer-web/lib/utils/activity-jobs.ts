@@ -733,6 +733,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   // A run the worker refused under one of these pass-builder guards records
   // the guard's code as its outcome.
   GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
+  GUARD_DOLBY_VISION: "transcoding.job.reason.guardDolbyVision",
   GUARD_FILTER: "transcoding.job.reason.guardFilter",
   GUARD_SUBTITLE: "transcoding.job.reason.guardSubtitle",
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
@@ -752,6 +753,13 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DISC_TRACK_MISMATCH: "transcoding.job.reason.discTrackMismatch",
   TRANSCODE_JOB_DISC_SOURCE_CHANGED: "transcoding.job.reason.discSourceChanged",
   TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
+  TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
+    "transcoding.job.reason.discDolbyVisionNotCarried",
+  TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED:
+    "transcoding.job.reason.dolbyVisionSourceUnsupported",
+  TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
+    "transcoding.job.reason.dolbyVisionSettingUnsupported",
+  TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
   // A queued job whose facet was turned off for the instance.
   SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
 };

@@ -7701,6 +7701,16 @@ const ja: LocaleDictionary = {
     "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
   "transcoding.job.reason.discAppendFailed":
     "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "このファイルの Dolby Vision は AV1 エンコードに引き継げません。引き継げるのは HEVC の Dolby Vision プロファイル 7 と 8 だけです。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "このファイルには Dolby Vision があり、引き継げるのは SVT-AV1 または libaom による 10 ビット AV1 エンコードだけですが、トランスコードプロファイルの設定ではそれができません。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "トランスコード結果でソースの Dolby Vision が失われたため、ライブラリに追加しませんでした。",
+  "transcoding.job.reason.guardDolbyVision":
+    "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1 と libaom のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
   "transcoding.job.phase.assembling": "部分を結合中",
   "transcoding.job.phase.placing": "検証して配置中",
@@ -14996,6 +15006,10 @@ const ja: LocaleDictionary = {
     "このディスクの本編の一部は、クリップからきれいに切り出せません。手動インポートで確認してください。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
     "このディスクの本編は、Scryer が 1 つのソースとして読み取れる数より多くの断片に分かれています。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "このディスクの本編は Dolby Vision ですが、どのストリームがそれを運んでいるか Scryer が判断できないため、ディスクはコピーされませんでした。手動インポートで確認してください。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "このディスクの本編は Dolby Vision ですが、タイトルのトランスコードプロファイルでは失われます。音声のみを変換するか、Dolby Vision を引き継げない設定で映像をエンコードするためです。SVT-AV1 または libaom で 10 ビット AV1 にエンコードするトランスコードプロファイルか、コピーのみのものを選ぶか、手動インポートで確認してください。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
