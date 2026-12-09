@@ -133,6 +133,9 @@ pub struct MissingPathPass {
     followed: HashMap<PathBuf, Ancestor>,
     /// Folders above tracked paths, links not followed.
     unfollowed: HashMap<PathBuf, PathReading>,
+    /// Folders resolved through every link: where a link in one leads, or
+    /// where a linked folder leads. `None` when it could not be resolved.
+    physical: HashMap<PathBuf, Option<PathBuf>>,
 }
 
 /// A folder above a dead link's target.
@@ -148,7 +151,7 @@ enum Ancestor {
 }
 
 /// `raw` read against `folder` without touching the disk.
-pub fn lexical_target(folder: &Path, raw: &Path) -> PathBuf {
+pub(crate) fn lexical_target(folder: &Path, raw: &Path) -> PathBuf {
     let joined = if raw.is_absolute() {
         raw.to_path_buf()
     } else {
@@ -471,11 +474,19 @@ impl Disk {
     /// as out of reach; so does a target never seen alive (`seen_on` is
     /// `None`), a link that leads nowhere on the way, or anything unread.
     ///
-    /// Probes, each kept for the pass: one link read of `path`; one read,
-    /// links not followed, per folder above it below `anchor` until one is
-    /// there, and one followed read and one link read of a linked folder
-    /// that leads nowhere; one followed read per folder above the target
-    /// until one is there, and one more for a link there.
+    /// A linked folder above the path that leads somewhere is judged the
+    /// same way, by where it leads: the path below it is gone only when the
+    /// nearest folder there is on `seen_on`, so a folder linked to the empty
+    /// mount point of an unmounted volume keeps its records.
+    ///
+    /// Probes, each kept for the pass: one link read of `path`, and for a
+    /// relative target one resolve of its folder; one read, links not
+    /// followed, per folder above it below `anchor` until one is there; for
+    /// a linked folder there one followed read, then one resolve when it
+    /// leads somewhere or one link read (and for a relative target one
+    /// resolve of its folder) when it leads nowhere; one followed read per
+    /// folder above the target until one is there, and one more for a link
+    /// there.
     pub async fn judge_missing_path(
         &self,
         path: &Path,
@@ -484,11 +495,10 @@ impl Disk {
         pass: &mut MissingPathPass,
     ) -> MissingPath {
         match self.read_link_at(path).await {
-            LinkRead::Link(raw) => {
-                let folder = path.parent().unwrap_or(Path::new(""));
-                let target = lexical_target(folder, &raw);
-                self.target_judged(&target, seen_on, pass).await
-            }
+            LinkRead::Link(raw) => match self.link_target(path, &raw, pass).await {
+                Some(target) => self.target_judged(&target, seen_on, pass).await,
+                None => MissingPath::Unavailable,
+            },
             LinkRead::NotALink => MissingPath::Gone,
             LinkRead::Missing => self.missing_below(path, anchor, seen_on, pass).await,
             LinkRead::Unreachable(_) => MissingPath::Unavailable,
@@ -520,24 +530,59 @@ impl Disk {
             match reading.exists() {
                 Some(false) => continue,
                 Some(true) if reading.is(EntryKind::Symlink) => {
-                    // A link that leads somewhere holds a path that is gone;
-                    // one that leads nowhere decides by its target.
-                    if self.follow(folder).await.exists() != Some(false) {
-                        return MissingPath::Gone;
-                    }
-                    let LinkRead::Link(raw) = self.read_link_at(folder).await else {
-                        return MissingPath::Unavailable;
-                    };
+                    // The path is judged where the linked folder leads. One
+                    // that leads somewhere may lead to the empty mount point
+                    // of a volume that is not mounted; one that leads nowhere
+                    // is judged by its target as written.
                     let below = path.strip_prefix(folder).unwrap_or(Path::new(""));
-                    let link_folder = folder.parent().unwrap_or(Path::new(""));
-                    let target = lexical_target(link_folder, &raw).join(below);
-                    return self.target_judged(&target, seen_on, pass).await;
+                    let target = if self.follow(folder).await.exists() != Some(false) {
+                        self.physical(folder, pass).await
+                    } else {
+                        match self.read_link_at(folder).await {
+                            LinkRead::Link(raw) => self.link_target(folder, &raw, pass).await,
+                            _ => None,
+                        }
+                    };
+                    return match target {
+                        Some(target) => {
+                            self.target_judged(&target.join(below), seen_on, pass).await
+                        }
+                        None => MissingPath::Unavailable,
+                    };
                 }
                 Some(true) => return MissingPath::Gone,
                 None => return MissingPath::Unavailable,
             }
         }
         MissingPath::Gone
+    }
+
+    /// Where the link at `link`, whose target is written `raw`, points: a
+    /// relative target is read against the link's folder as resolved, as
+    /// [`Self::resolve_link_blocking`] reads it. `None` when that folder
+    /// cannot be resolved.
+    async fn link_target(
+        &self,
+        link: &Path,
+        raw: &Path,
+        pass: &mut MissingPathPass,
+    ) -> Option<PathBuf> {
+        let folder = link.parent().unwrap_or(Path::new(""));
+        if raw.is_absolute() {
+            return Some(lexical_target(folder, raw));
+        }
+        let folder = self.physical(folder, pass).await?;
+        Some(lexical_target(&folder, raw))
+    }
+
+    /// `folder` resolved through every link, kept for the pass.
+    async fn physical(&self, folder: &Path, pass: &mut MissingPathPass) -> Option<PathBuf> {
+        if let Some(known) = pass.physical.get(folder) {
+            return known.clone();
+        }
+        let resolved = self.canonicalize(folder).await.ok();
+        pass.physical.insert(folder.to_path_buf(), resolved.clone());
+        resolved
     }
 
     /// Whether `target`, which a link leads to and which is not there, is

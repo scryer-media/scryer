@@ -95,6 +95,8 @@ struct Scripted {
     link_targets: Mutex<HashMap<PathBuf, PathBuf>>,
     /// Whether listings report links as regular files.
     hides_links: Mutex<bool>,
+    /// What a resolve of a path answers; the path itself when absent.
+    resolved: Mutex<HashMap<PathBuf, PathBuf>>,
 }
 
 impl Scripted {
@@ -124,6 +126,13 @@ impl Scripted {
                 })
                 .collect(),
         );
+    }
+    /// A resolve of `path` answers `resolved`.
+    fn resolves_to(&self, path: &str, resolved: &str) {
+        self.resolved
+            .lock()
+            .unwrap()
+            .insert(PathBuf::from(path), PathBuf::from(resolved));
     }
     /// A link read of `path` answers `target`.
     fn links_to(&self, path: &str, target: &str) {
@@ -340,8 +349,9 @@ impl DiskBackend for Scripted {
         Ok(!listing.is_empty())
     }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
-        self.record("canonicalize", path)
-            .map(|()| path.to_path_buf())
+        self.record("canonicalize", path)?;
+        let scripted = self.resolved.lock().unwrap().get(path).cloned();
+        Ok(scripted.unwrap_or_else(|| path.to_path_buf()))
     }
     fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
         self.record("read_link", path)?;

@@ -26,7 +26,6 @@ pub use scryer_disk::{
 pub use scryer_disk::{
     BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,
     LinkSwapNames, LinkSwapSettle, MissingPath, MissingPathPass, ResolvedLink, VolumeToken,
-    lexical_target,
 };
 pub(crate) use scryer_disk::{CONTENT_SAMPLE_BYTES, SampleStep, sample_reader};
 #[doc(hidden)]

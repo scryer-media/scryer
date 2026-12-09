@@ -288,6 +288,70 @@ fn a_file_below_a_dead_linked_folder_is_judged_by_that_folder_s_target() {
     );
 }
 
+/// A file below a linked folder that leads somewhere is judged where the
+/// link leads: the empty mount point of an unmounted volume keeps it, and a
+/// folder on the volume it was seen on that lacks it retires it.
+#[test]
+fn a_file_below_a_live_linked_folder_is_judged_where_the_link_leads() {
+    let path = "/srv/fixture-media/Fixture Show/Season 01/episode.mkv";
+    let anchor = "/srv/fixture-media";
+    let season = "/srv/fixture-media/Fixture Show/Season 01";
+    let script = |backend: &Scripted, mount_device: u64| {
+        backend.fails("read_link", path, io::ErrorKind::NotFound);
+        // `Season 01` is a link, not followed; followed it is a folder.
+        backend.stats_in_turn(&p(season), &[Ok(link_stat()), Ok(dir_on(mount_device))]);
+        backend.resolves_to(season, "/mnt/fixture-season");
+    };
+
+    // Linked straight to a mount point whose volume is not mounted: the
+    // mount point is an empty folder on the system volume.
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    script(&backend, 1);
+    backend.stat_is("/mnt/fixture-season", Ok(dir_on(1)));
+    assert_eq!(
+        judge(&disk, path, anchor, Some(&token(7))),
+        MissingPath::Unavailable
+    );
+
+    // Linked to a folder on the volume the file was seen on, which no longer
+    // holds it.
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    script(&backend, 7);
+    backend.stat_is("/mnt/fixture-season", Ok(dir_on(7)));
+    assert_eq!(
+        judge(&disk, path, anchor, Some(&token(7))),
+        MissingPath::TargetGone
+    );
+    assert_eq!(backend.calls_of("canonicalize"), 1);
+}
+
+/// A relative link target is read against the link's folder as resolved,
+/// not as spelled: `..` climbs out of where the folder really is.
+#[test]
+fn a_relative_dead_link_is_judged_against_its_folder_s_real_place() {
+    let link = "/srv/fixture-media/Fixture Movie/movie.mkv";
+    let (disk, backend) = owner(&ManualClock::at(at(0)));
+    backend.links_to(link, "../store/movie.mkv");
+    // The movie folder is itself linked into the remote store.
+    backend.resolves_to(
+        "/srv/fixture-media/Fixture Movie",
+        "/mnt/fixture-remote/movies/Fixture Movie",
+    );
+    backend.stat_is("/mnt/fixture-remote/movies/store", Ok(dir_on(7)));
+    assert_eq!(
+        judge(&disk, link, "/srv/fixture-media", Some(&token(7))),
+        MissingPath::TargetGone
+    );
+    // Read against the spelled folder, the target would lie under the
+    // library, which names no volume here.
+    assert!(
+        !backend
+            .paths_of("stat")
+            .iter()
+            .any(|path| path.starts_with("/srv/fixture-media/store"))
+    );
+}
+
 #[test]
 fn a_file_below_a_folder_that_is_there_is_plainly_gone() {
     let path = "/srv/fixture-media/Fixture Show/Season 01/episode.mkv";

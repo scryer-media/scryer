@@ -100,7 +100,7 @@ pub use hashed::{
 };
 pub use links::{
     BuiltFolderRemoval, LinkRead, LinkRemoval, LinkResolution, MissingPath, MissingPathPass,
-    ResolvedLink, VolumeToken, lexical_target,
+    ResolvedLink, VolumeToken,
 };
 pub use mark::{Drift, EntryAlias, Mark, Sameness};
 pub use place::{
