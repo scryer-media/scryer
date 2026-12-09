@@ -5920,6 +5920,9 @@ const zh_CN: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "为所有人关闭某个媒体类型。它会从导览、探索、搜索与选择器中消失，其搜索、扫描与刷新也会停止。已拥有的作品仍可访问。",
   "settings.disabledFacetsLastEnabled": "至少必须保持一种媒体类型开启。",
+  "settings.thediscdbLookupLabel": "向 TheDiscDB 查询 Blu-ray 上哪个标题是正片",
+  "settings.thediscdbLookupHelp":
+    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给第三方服务 TheDiscDB，以确定哪个标题是正片。不会发送有关媒体库或光盘的其他任何信息。",
   "settings.srrdbFilenameRecoveryLabel": "通过 srrdb.com 恢复混淆的文件名",
   "settings.srrdbFilenameRecoveryHelp":
     "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，Scryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
@@ -7187,8 +7190,7 @@ const zh_CN: LocaleDictionary = {
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
-  "transcoding.job.reason.runPanicked":
-    "转码因 Scryer 内部错误而停止。",
+  "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
   "transcoding.job.phase.encoding": "编码中",
@@ -13440,6 +13442,21 @@ const zh_CN: LocaleDictionary = {
   "savedFilters.skippedHere": "此处不适用的条件：{{count}}",
   "savedFilters.savedOn": "保存于{{page}}",
   "savedFilters.defaultFor": "默认用于：",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "光盘没有说明哪个标题是正片。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "正片的音轨和字幕轨在光盘的各个部分并不相同，或者其中一条无法保留。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_SCRAMBLED": "光盘仍受复制保护，因此无法读取。",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "光盘的索引或其中一个播放列表缺失或无法读取。",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "此光盘上的正片有多个摄像机角度。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "此光盘通过 Java 程序启动标题，因此无法自动找到正片。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "此光盘上仅有的长标题会停在静止画面或等待输入。",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -13664,6 +13681,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.new": "新建配置",
   "transcoding.profile.notWholeNumber": "{{field}} 必须是整数。",
   "transcoding.profile.saved": "转码配置已保存。",
+  "transcoding.profile.remux":
+    "重新封装：视频和音频都会原样复制到 Matroska 文件中，不会重新编码。",
   "transcoding.profile.video": "视频",
   "transcoding.profile.videoCopied": "视频按原样复制。",
   "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
@@ -13703,7 +13722,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度预设",
   "transcoding.record.presetSource.PROFILE": "{{preset}}，由配置文件设定",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}，编码器针对该强度的默认值",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}，编码器针对该强度的默认值",
   "transcoding.record.hdr.SDR": "非 HDR",
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
@@ -13717,28 +13737,47 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "动画",
   "transcoding.record.contentType.ACTION": "动作",
   "transcoding.record.contentType.STANDARD": "标准",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "位于动漫分类",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "有动漫目录的 ID",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "标记为动漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "类型：动漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "类型：动画",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "类型：动作",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "没有指向其他类型的信息",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "位于动漫分类",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "有动漫目录的 ID",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "标记为动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "类型：动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "类型：动画",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "类型：动作",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "没有指向其他类型的信息",
   "transcoding.record.tuning": "针对内容类型的设置",
-  "transcoding.record.tuningChange": "{{setting}} 设为 {{after}}（表 {{version}}）",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "无：专家配置文件的设置按原样使用",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "无：此编码器没有按内容类型选择的设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "已检测到内容类型；未为其更改任何设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "无：此配置文件不按内容类型选择设置",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "无：视频按原样复制",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "无：该作品的内容类型未知",
+  "transcoding.record.tuningChange":
+    "{{setting}} 设为 {{after}}（表 {{version}}）",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "无：专家配置文件的设置按原样使用",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "无：此编码器没有按内容类型选择的设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "已检测到内容类型；未为其更改任何设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "无：此配置文件不按内容类型选择设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "无：视频按原样复制",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "无：该作品的内容类型未知",
   "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "执行端的 ffmpeg 不是 Scryer 的构建",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "执行端不读取此设置",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "执行端的 ffmpeg 不是 Scryer 的构建",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "执行端不读取此设置",
   "transcoding.record.tuningSetting.x265Tune": "x265 调校（tune）",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "SVT-AV1 方差增强强度",
-  "transcoding.record.argumentsCutByWorker": "工作节点缩短了此命令以符合报告的上限。",
-  "transcoding.record.argumentsCutByScryer": "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 方差增强强度",
+  "transcoding.record.argumentsCutByWorker":
+    "工作节点缩短了此命令以符合报告的上限。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
   "transcoding.record.origin.RUN_BY_SCRYER": "Scryer 实际运行的参数",
   "transcoding.record.origin.AWAITING_REPORT": "工作节点尚未报告其运行的参数",
   "transcoding.record.notReportedYet": "尚未报告",
@@ -13756,7 +13795,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg 版本",
   "transcoding.record.ffmpegRelease": "ffmpeg 发行版本",
   "transcoding.record.distribution": "ffmpeg 构建",
-  "transcoding.record.distribution.SCRYER_MANAGED": "由 Scryer 管理的 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "由 Scryer 管理的 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 发行版本",
   "transcoding.record.forkLevel": "分支级别",
@@ -13780,7 +13820,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.rav1e": "rav1e 设置",
   "transcoding.field.resolution": "分辨率",
   "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
-  "transcoding.help.byContent": "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
+  "transcoding.help.byContent":
+    "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.expertBlank": "字段留空即使用编码器的默认值。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
@@ -13871,8 +13912,6 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.hardwareNotOffered": "该编码器不提供此硬件选项。",
   "transcoding.refusal.nameRequired": "请输入名称。",
   "transcoding.refusal.nameTooLong": "名称过长。",
-  "transcoding.refusal.nothingToConvert":
-    "请开启视频或音频：配置必须转换某些内容。",
   "transcoding.refusal.profileInUse":
     "有质量配置正在使用此转码配置。请先清除该选择。",
   "transcoding.refusal.profileNameTaken": "已存在同名的转码配置。",

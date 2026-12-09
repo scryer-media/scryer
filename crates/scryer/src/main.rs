@@ -1649,6 +1649,13 @@ async fn bootstrap_application(
             url::Url::parse(scryer_application::SRRDB_API_BASE_URL)
                 .expect("srrdb API base URL is a constant and must parse"),
         ));
+    // Wired unconditionally; the admin setting (default off) is what decides
+    // whether an import ever asks it anything.
+    let disc_db_lookup: Arc<dyn scryer_application::DiscDbLookup> =
+        Arc::new(scryer_application::TheDiscDbHttpLookup::new(
+            url::Url::parse(scryer_application::THEDISCDB_BASE_URL)
+                .expect("TheDiscDB base URL is a constant and must parse"),
+        ));
     let download_client_plugin_provider: Arc<dyn DownloadClientPluginProvider> =
         Arc::new(scryer_plugins::DynamicDownloadClientPluginProvider::new(
             scryer_plugins::build_download_client_plugin_provider_from_runtime_plugins(
@@ -1945,6 +1952,7 @@ async fn bootstrap_application(
         .with_subtitle_plugin_provider(subtitle_plugin_provider)
         .with_archive_extractor_plugin_provider(archive_extractor_plugin_provider)
         .with_srrdb_filename_lookup(srrdb_filename_lookup)
+        .with_disc_db_lookup(disc_db_lookup)
         .with_notification_provider(Arc::new(notif_provider))
         .with_list_plugin_provider(Arc::new(scryer_plugins::DynamicListPluginProvider::new(
             scryer_plugins::build_list_plugin_provider_from_runtime_plugins(

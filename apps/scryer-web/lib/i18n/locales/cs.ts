@@ -3336,6 +3336,10 @@ const cs: LocaleDictionary = {
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
   "settings.disabledFacetsLastEnabled":
     "Alespoň jeden typ média musí zůstat zapnutý.",
+  "settings.thediscdbLookupLabel":
+    "Zeptat se TheDiscDB, který titul na Blu-ray je film",
+  "settings.thediscdbLookupHelp":
+    "Když je automatický import složka disku Blu-ray, Scryer odešle otisk vytvořený z velikostí videosouborů disku službě třetí strany TheDiscDB, aby zjistil, který titul je film. Nic dalšího o vaší knihovně ani o disku se neodesílá.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -14777,6 +14781,22 @@ const cs: LocaleDictionary = {
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
   "savedFilters.defaultFor": "Výchozí na:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Zvukové stopy a titulky filmu nejsou ve všech částech disku stejné, nebo některou z nich nelze převzít. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Disk je stále chráněn proti kopírování, takže jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Index disku nebo některý z jeho playlistů chybí nebo jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Film na tomto disku má více než jeden úhel kamery. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Tento disk spouští své tituly z programů Java, takže film nelze najít automaticky. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Jediné dlouhé tituly na tomto disku se zastavují na statickém obrázku nebo čekají na vstup.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15018,6 +15038,8 @@ const cs: LocaleDictionary = {
   "transcoding.profile.new": "Nový profil",
   "transcoding.profile.notWholeNumber": "{{field}} musí být celé číslo.",
   "transcoding.profile.saved": "Profil překódování byl uložen.",
+  "transcoding.profile.remux":
+    "Remux: video i zvuk se beze změny zkopírují do souboru Matroska. Nic se znovu nekóduje.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
   "transcoding.qualityProfile.help":
@@ -15044,7 +15066,8 @@ const cs: LocaleDictionary = {
   "transcoding.record.button": "Informace o překódování",
   "transcoding.record.title": "Informace o překódování",
   "transcoding.record.description": "S čím Scryer tento soubor vytvořil.",
-  "transcoding.record.none": "Pro tento soubor není uložen žádný záznam o překódování.",
+  "transcoding.record.none":
+    "Pro tento soubor není uložen žádný záznam o překódování.",
   "transcoding.record.sectionProfile": "Nastavení profilu",
   "transcoding.record.sectionChoices": "Automatické volby",
   "transcoding.record.sectionInput": "Vstup kodéru",
@@ -15059,10 +15082,12 @@ const cs: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kb/s",
   "transcoding.record.preset": "Předvolba rychlosti",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, nastaveno profilem",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, výchozí hodnota kodéru pro zvolené úsilí",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, výchozí hodnota kodéru pro zvolené úsilí",
   "transcoding.record.hdr.SDR": "Není HDR",
   "transcoding.record.hdr.KEPT": "HDR zachováno",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR zachováno, bez metadat masteringu",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR zachováno, bez metadat masteringu",
   "transcoding.record.bitDepth.SOURCE": "Stejná jako zdroj",
   "transcoding.record.sourceBitDepth": "Bitová hloubka zdroje",
   "transcoding.record.bits": "{{count}} bitů",
@@ -15076,37 +15101,59 @@ const cs: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Animace",
   "transcoding.record.contentType.ACTION": "Akční",
   "transcoding.record.contentType.STANDARD": "Standardní",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "V části Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Má ID z katalogu anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Označeno jako anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Žánr: anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Žánr: animace",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Žánr: akční",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Nic neukazuje na jiný typ",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "V části Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Má ID z katalogu anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Označeno jako anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Žánr: anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Žánr: animace",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Žánr: akční",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Nic neukazuje na jiný typ",
   "transcoding.record.tuning": "Nastavení pro typ obsahu",
-  "transcoding.record.tuningChange": "{{setting}} nastaveno na {{after}} (tabulka {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Žádné: nastavení profilu Expert se použijí beze změny",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Žádné: pro tento kodér se podle typu obsahu nic nevolí",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Typ obsahu rozpoznán; žádné nastavení se pro něj nemění",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Žádné: profil nevolí nastavení podle typu obsahu",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Žádné: video se kopíruje",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Žádné: typ obsahu titulu není znám",
+  "transcoding.record.tuningChange":
+    "{{setting}} nastaveno na {{after}} (tabulka {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Žádné: nastavení profilu Expert se použijí beze změny",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Žádné: pro tento kodér se podle typu obsahu nic nevolí",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Typ obsahu rozpoznán; žádné nastavení se pro něj nemění",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Žádné: profil nevolí nastavení podle typu obsahu",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Žádné: video se kopíruje",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Žádné: typ obsahu titulu není znám",
   "transcoding.record.tuningSkipped": "{{setting}} vynecháno: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "ffmpeg vykonavatele není sestavení od Scryeru",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "vykonavatel toto nastavení nečte",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "ffmpeg vykonavatele není sestavení od Scryeru",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "vykonavatel toto nastavení nečte",
   "transcoding.record.tuningSetting.x265Tune": "Ladění (tune) x265",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Síla variance boost SVT-AV1",
-  "transcoding.record.argumentsCutByWorker": "Worker tento příkaz zkrátil, aby se vešel do limitu hlášení.",
-  "transcoding.record.argumentsCutByScryer": "Scryer spustil celý příkaz; tento záznam jej uchovává zkrácený, aby se vešel do svého limitu.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Síla variance boost SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "Worker tento příkaz zkrátil, aby se vešel do limitu hlášení.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer spustil celý příkaz; tento záznam jej uchovává zkrácený, aby se vešel do svého limitu.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Jak je Scryer spustil",
-  "transcoding.record.origin.AWAITING_REPORT": "Worker zatím neohlásil argumenty, se kterými běžel",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Worker zatím neohlásil argumenty, se kterými běžel",
   "transcoding.record.notReportedYet": "Zatím neohlášeno",
-  "transcoding.record.origin.NOT_REPORTED": "Worker pro tento běh neohlásil žádné argumenty",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Worker pro tento běh neohlásil žádné argumenty",
   "transcoding.record.notReported": "Neohlášeno",
   "transcoding.record.origin.REPORTED_BY_WORKER": "Jak je spustil worker",
   "transcoding.record.commandLine": "Příkazový řádek",
   "transcoding.record.noArguments": "Zatím nejsou zaznamenány žádné argumenty.",
-  "transcoding.record.refused": "Scryer nedokázal sestavit argumenty ({{code}}).",
+  "transcoding.record.refused":
+    "Scryer nedokázal sestavit argumenty ({{code}}).",
   "transcoding.record.executor": "Spuštěno na",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg Scryeru",
   "transcoding.record.executor.SSH_HOST": "SSH hostitel",
@@ -15115,7 +15162,8 @@ const cs: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "Verze ffmpeg",
   "transcoding.record.ffmpegRelease": "Vydání ffmpeg",
   "transcoding.record.distribution": "Sestavení ffmpeg",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg spravovaný Scryerem",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg spravovaný Scryerem",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Vydání scryer-ffmpeg",
   "transcoding.record.forkLevel": "Úroveň forku",
@@ -15140,7 +15188,8 @@ const cs: LocaleDictionary = {
   "transcoding.field.resolution": "Rozlišení",
   "transcoding.help.effort":
     "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
-  "transcoding.help.byContent": "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
+  "transcoding.help.byContent":
+    "Scryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
   "transcoding.help.expertBlank":
     "Ponechte pole prázdné, chcete-li použít výchozí hodnotu kodéru.",
   "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
@@ -15242,8 +15291,6 @@ const cs: LocaleDictionary = {
     "Tato volba hardwaru není pro tento kodér k dispozici.",
   "transcoding.refusal.nameRequired": "Zadejte název.",
   "transcoding.refusal.nameTooLong": "Název je příliš dlouhý.",
-  "transcoding.refusal.nothingToConvert":
-    "Zapněte video nebo zvuk: profil musí něco převádět.",
   "transcoding.refusal.profileInUse":
     "Tento profil překódování používá profil kvality. Nejprve tuto volbu zrušte.",
   "transcoding.refusal.profileNameTaken":

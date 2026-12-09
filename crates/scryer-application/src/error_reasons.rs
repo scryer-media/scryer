@@ -6264,8 +6264,32 @@ pub mod import {
     pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
     pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
+    /// The disc does not say which of its titles is the film: no title, too many, or several of similar length. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`].
+    pub const DISC_TITLE_UNCLEAR: &str = "IMPORT_DISC_TITLE_UNCLEAR";
+    /// The chosen title's stream list is not the same for every clip it plays, or names a stream that cannot be carried over. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
+    pub const DISC_STREAMS_UNCLEAR: &str = "IMPORT_DISC_STREAMS_UNCLEAR";
+    /// A title long enough to be the film is still scrambled. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_SCRAMBLED: &str = "IMPORT_DISC_SCRAMBLED";
+    /// The disc's index or one of its playlists is missing or cannot be read. Carries [`DISC_TITLE_FACT`] when a playlist is the cause.
+    pub const DISC_NAVIGATION_INCOMPLETE: &str = "IMPORT_DISC_NAVIGATION_INCOMPLETE";
+    /// The title that would be the film has more than one camera angle. Carries [`DISC_ANGLE_COUNT_FACT`].
+    pub const DISC_MULTI_ANGLE: &str = "IMPORT_DISC_MULTI_ANGLE";
+    /// The disc starts its titles from Java programs and no disc lookup named the film's title.
+    pub const DISC_BDJ_UNRESOLVED: &str = "IMPORT_DISC_BDJ_UNRESOLVED";
+    /// The only titles long enough to be the film hold on a still or wait for input. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
+    /// The disc is not a Blu-ray, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
+    pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        DISC_TITLE_UNCLEAR,
+        DISC_STREAMS_UNCLEAR,
+        DISC_SCRAMBLED,
+        DISC_NAVIGATION_INCOMPLETE,
+        DISC_MULTI_ANGLE,
+        DISC_BDJ_UNRESOLVED,
+        DISC_STILL_OR_INTERACTIVE,
+        DISC_FORMAT_UNSUPPORTED,
         INCUMBENT_OTHER_QUALITY_PROFILE,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,
@@ -6456,8 +6480,36 @@ pub mod import {
     /// The quality profile key a refusal is about; empty for the main profile.
     pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 
+    /// How many titles on the disc are long enough to be the film.
+    pub const DISC_CANDIDATE_COUNT_FACT: &str = "discCandidateCount";
+    /// The durations of the two longest such titles, in whole seconds, longest first.
+    pub const DISC_TOP_DURATIONS_FACT: &str = "discTopDurationsSeconds";
+    /// The disc title a hold is about, by its playlist id.
+    pub const DISC_TITLE_FACT: &str = "discTitle";
+    /// The position, from 0, of the play item whose stream list is the cause.
+    pub const DISC_PLAY_ITEM_FACT: &str = "discPlayItem";
+    /// The stream list a hold is about: `video`, `audio`, `subtitle` or `table`.
+    pub const DISC_STREAM_CATEGORY_FACT: &str = "discStreamCategory";
+    /// The position, from 0, of the stream in its list.
+    pub const DISC_STREAM_POSITION_FACT: &str = "discStreamPosition";
+    /// How many camera angles the title has.
+    pub const DISC_ANGLE_COUNT_FACT: &str = "discAngleCount";
+    /// The disc format found, for example `dvd`.
+    pub const DISC_FORMAT_FACT: &str = "discFormat";
+
     /// Every refusal fact key this area publishes.
-    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT, PROFILE_SLOT_FACT];
+    pub const ALL_FACTS: &[&str] = &[
+        KEPT_PATH_FACT,
+        PROFILE_SLOT_FACT,
+        DISC_CANDIDATE_COUNT_FACT,
+        DISC_TOP_DURATIONS_FACT,
+        DISC_TITLE_FACT,
+        DISC_PLAY_ITEM_FACT,
+        DISC_STREAM_CATEGORY_FACT,
+        DISC_STREAM_POSITION_FACT,
+        DISC_ANGLE_COUNT_FACT,
+        DISC_FORMAT_FACT,
+    ];
 
     #[cfg(test)]
     mod tests {

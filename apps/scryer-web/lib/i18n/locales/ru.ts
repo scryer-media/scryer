@@ -1381,6 +1381,10 @@ const ru: LocaleDictionary = {
     "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
   "settings.disabledFacetsLastEnabled":
     "Хотя бы один тип медиа должен оставаться включённым.",
+  "settings.thediscdbLookupLabel":
+    "Спрашивать у TheDiscDB, какой тайтл на Blu-ray является фильмом",
+  "settings.thediscdbLookupHelp":
+    "Когда автоматический импорт — это папка диска Blu-ray, Scryer отправляет отпечаток, составленный из размеров видеофайлов диска, стороннему сервису TheDiscDB, чтобы узнать, какой тайтл является фильмом. Больше ничего о вашей библиотеке или диске не отправляется.",
   "settings.srrdbFilenameRecoveryLabel":
     "Восстанавливать запутанные имена файлов через srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -15123,6 +15127,22 @@ const ru: LocaleDictionary = {
     "Условия, которые здесь не применяются: {{count}}",
   "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
   "savedFilters.defaultFor": "По умолчанию на:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Диск не указывает, какой из его тайтлов является фильмом. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Звуковые дорожки и субтитры фильма не одинаковы во всех частях диска, либо одну из них нельзя перенести. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Диск всё ещё защищён от копирования, поэтому его нельзя прочитать.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Индекс диска или один из его плейлистов отсутствует либо не читается.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "У фильма на этом диске больше одного ракурса камеры. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Этот диск запускает свои тайтлы из программ Java, поэтому фильм нельзя найти автоматически. Проверьте его в разделе «Ручной импорт».",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Единственные длинные тайтлы на этом диске останавливаются на неподвижном кадре или ждут ввода.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Этот диск не Blu-ray. В файл фильма можно преобразовать только диски Blu-ray.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15366,6 +15386,8 @@ const ru: LocaleDictionary = {
   "transcoding.profile.new": "Новый профиль",
   "transcoding.profile.notWholeNumber": "{{field}}: нужно целое число.",
   "transcoding.profile.saved": "Профиль перекодирования сохранён.",
+  "transcoding.profile.remux":
+    "Ремукс: видео и аудио копируются без изменений в файл Matroska. Ничего не перекодируется.",
   "transcoding.profile.video": "Видео",
   "transcoding.profile.videoCopied": "Видео копируется без изменений.",
   "transcoding.qualityProfile.help":
@@ -15392,7 +15414,8 @@ const ru: LocaleDictionary = {
   "transcoding.record.button": "Сведения о перекодировании",
   "transcoding.record.title": "Сведения о перекодировании",
   "transcoding.record.description": "Чем Scryer создал этот файл.",
-  "transcoding.record.none": "Для этого файла запись о перекодировании не хранится.",
+  "transcoding.record.none":
+    "Для этого файла запись о перекодировании не хранится.",
   "transcoding.record.sectionProfile": "Настройки профиля",
   "transcoding.record.sectionChoices": "Автоматический выбор",
   "transcoding.record.sectionInput": "Входные данные кодировщика",
@@ -15407,10 +15430,12 @@ const ru: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} кбит/с",
   "transcoding.record.preset": "Пресет скорости",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, задан профилем",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, значение кодировщика по умолчанию для выбранных усилий",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, значение кодировщика по умолчанию для выбранных усилий",
   "transcoding.record.hdr.SDR": "Не HDR",
   "transcoding.record.hdr.KEPT": "HDR сохранён",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR сохранён, без метаданных мастеринга",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR сохранён, без метаданных мастеринга",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -15423,32 +15448,53 @@ const ru: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Анимация",
   "transcoding.record.contentType.ACTION": "Боевик",
   "transcoding.record.contentType.STANDARD": "Обычный",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "В разделе «Аниме»",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Есть идентификатор из каталога аниме",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Помечено тегом аниме",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Жанр: аниме",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Жанр: анимация",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Жанр: боевик",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Ничто не указывает на другой тип",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "В разделе «Аниме»",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Есть идентификатор из каталога аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Помечено тегом аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Жанр: аниме",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Жанр: анимация",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Жанр: боевик",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Ничто не указывает на другой тип",
   "transcoding.record.tuning": "Настройки для типа содержимого",
-  "transcoding.record.tuningChange": "{{setting}} = {{after}} (таблица {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Нет: настройки профиля «Эксперт» используются как есть",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Нет: для этого кодировщика ничего не выбирается по типу содержимого",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Тип содержимого определён; для него настройки не меняются",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Нет: профиль не выбирает настройки по типу содержимого",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Нет: видео копируется",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Нет: тип содержимого тайтла неизвестен",
+  "transcoding.record.tuningChange":
+    "{{setting}} = {{after}} (таблица {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Нет: настройки профиля «Эксперт» используются как есть",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Нет: для этого кодировщика ничего не выбирается по типу содержимого",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Тип содержимого определён; для него настройки не меняются",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Нет: профиль не выбирает настройки по типу содержимого",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Нет: видео копируется",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Нет: тип содержимого тайтла неизвестен",
   "transcoding.record.tuningSkipped": "{{setting}} пропущено: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "ffmpeg исполнителя — не сборка Scryer",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "исполнитель не читает этот параметр",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "ffmpeg исполнителя — не сборка Scryer",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "исполнитель не читает этот параметр",
   "transcoding.record.tuningSetting.x265Tune": "Настройка tune для x265",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Сила variance boost SVT-AV1",
-  "transcoding.record.argumentsCutByWorker": "Обработчик сократил эту команду, чтобы уложиться в лимит отчёта.",
-  "transcoding.record.argumentsCutByScryer": "Scryer запустил полную команду; эта запись хранит её сокращённой, чтобы уложиться в лимит.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Сила variance boost SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "Обработчик сократил эту команду, чтобы уложиться в лимит отчёта.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer запустил полную команду; эта запись хранит её сокращённой, чтобы уложиться в лимит.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Как их запустил Scryer",
-  "transcoding.record.origin.AWAITING_REPORT": "Обработчик ещё не сообщил, с какими аргументами запускался",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Обработчик ещё не сообщил, с какими аргументами запускался",
   "transcoding.record.notReportedYet": "Ещё не сообщено",
-  "transcoding.record.origin.NOT_REPORTED": "Обработчик не сообщил аргументы этого запуска",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Обработчик не сообщил аргументы этого запуска",
   "transcoding.record.notReported": "Не сообщено",
   "transcoding.record.origin.REPORTED_BY_WORKER": "Как их запустил обработчик",
   "transcoding.record.commandLine": "Командная строка",
@@ -15462,7 +15508,8 @@ const ru: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "Версия ffmpeg",
   "transcoding.record.ffmpegRelease": "Выпуск ffmpeg",
   "transcoding.record.distribution": "Сборка ffmpeg",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg под управлением Scryer",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg под управлением Scryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Выпуск scryer-ffmpeg",
   "transcoding.record.forkLevel": "Уровень форка",
@@ -15476,7 +15523,8 @@ const ru: LocaleDictionary = {
   "transcoding.field.ffmpegVideo": "Настройки видео ffmpeg",
   "transcoding.field.format": "Формат",
   "transcoding.field.hardware": "Оборудование",
-  "transcoding.field.byContent": "Выбирать настройки кодировщика по типу содержимого",
+  "transcoding.field.byContent":
+    "Выбирать настройки кодировщика по типу содержимого",
   "transcoding.field.hdr": "HDR",
   "transcoding.field.languages": "Языки",
   "transcoding.field.level": "Уровень",
@@ -15487,7 +15535,8 @@ const ru: LocaleDictionary = {
   "transcoding.field.resolution": "Разрешение",
   "transcoding.help.effort":
     "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
-  "transcoding.help.byContent": "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
+  "transcoding.help.byContent":
+    "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
   "transcoding.help.expertBlank":
     "Оставьте поле пустым, чтобы использовать значение кодировщика по умолчанию.",
   "transcoding.help.qualityScale":
@@ -15590,8 +15639,6 @@ const ru: LocaleDictionary = {
     "Такой выбор оборудования недоступен для данного кодировщика.",
   "transcoding.refusal.nameRequired": "Введите имя.",
   "transcoding.refusal.nameTooLong": "Имя слишком длинное.",
-  "transcoding.refusal.nothingToConvert":
-    "Включите видео или аудио: профиль должен что-то преобразовывать.",
   "transcoding.refusal.profileInUse":
     "Этот профиль перекодирования используется профилем качества. Сначала снимите этот выбор.",
   "transcoding.refusal.profileNameTaken":

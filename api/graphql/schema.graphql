@@ -9214,6 +9214,10 @@ type GeneralSettingsPayload {
 	"""
 	srrdbFilenameRecoveryEnabled: Boolean!
 	"""
+	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
+	"""
+	thediscdbLookupEnabled: Boolean!
+	"""
 	Whether import history is retained indefinitely.
 	"""
 	keepHistoryForever: Boolean!
@@ -44266,6 +44270,10 @@ input UpdateGeneralSettingsInput {
 	Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
 	"""
 	srrdbFilenameRecoveryEnabled: Boolean
+	"""
+	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
+	"""
+	thediscdbLookupEnabled: Boolean
 	"""
 	Whether history is retained without expiry.
 	"""

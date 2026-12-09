@@ -6344,6 +6344,10 @@ const es: LocaleDictionary = {
     "Desactiva un tipo de contenido para todos. Sale de la navegación, el descubrimiento, la búsqueda y los selectores, y se detienen sus búsquedas, escaneos y actualizaciones. Los títulos que ya tienes siguen accesibles.",
   "settings.disabledFacetsLastEnabled":
     "Al menos un tipo de contenido debe seguir activado.",
+  "settings.thediscdbLookupLabel":
+    "Preguntar a TheDiscDB qué título de un Blu-ray es la película",
+  "settings.thediscdbLookupHelp":
+    "Cuando una importación automática es una carpeta de disco Blu-ray, Scryer envía una huella creada a partir de los tamaños de los archivos de vídeo del disco a TheDiscDB, un servicio de terceros, para saber qué título es la película. No se envía nada más sobre tu biblioteca ni sobre el disco.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recuperar nombres de archivo ofuscados desde srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -15226,6 +15230,22 @@ const es: LocaleDictionary = {
   "savedFilters.skippedHere": "Condiciones que no se aplican aquí: {{count}}",
   "savedFilters.savedOn": "Guardado en {{page}}",
   "savedFilters.defaultFor": "Predeterminado en:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "El disco no indica cuál de sus títulos es la película. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Las pistas de audio y de subtítulos de la película no son las mismas en todas las partes del disco, o una de ellas no se puede conservar. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "El disco sigue protegido contra copia, así que no se puede leer.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Falta el índice del disco o una de sus listas de reproducción, o no se puede leer.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "La película de este disco tiene más de un ángulo de cámara. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Este disco inicia sus títulos desde programas Java, así que la película no se puede encontrar automáticamente. Revísalo en Importar manualmente.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Los únicos títulos largos de este disco se detienen en una imagen fija o esperan una acción.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Este disco no es un Blu-ray. Solo los discos Blu-ray se pueden convertir en un archivo de película.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título no tiene ese perfil de calidad, o está desactivado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15471,6 +15491,8 @@ const es: LocaleDictionary = {
   "transcoding.profile.new": "Nuevo perfil",
   "transcoding.profile.notWholeNumber": "{{field}} debe ser un número entero.",
   "transcoding.profile.saved": "Perfil de transcodificación guardado.",
+  "transcoding.profile.remux":
+    "Remux: el vídeo y el audio se copian sin cambios a un archivo Matroska. No se recodifica nada.",
   "transcoding.profile.video": "Vídeo",
   "transcoding.profile.videoCopied": "El vídeo se copia sin cambios.",
   "transcoding.qualityProfile.help":
@@ -15498,7 +15520,8 @@ const es: LocaleDictionary = {
   "transcoding.record.button": "Información de transcodificación",
   "transcoding.record.title": "Información de transcodificación",
   "transcoding.record.description": "Con qué creó Scryer este archivo.",
-  "transcoding.record.none": "No se guarda ningún registro de transcodificación para este archivo.",
+  "transcoding.record.none":
+    "No se guarda ningún registro de transcodificación para este archivo.",
   "transcoding.record.sectionProfile": "Ajustes del perfil",
   "transcoding.record.sectionChoices": "Elecciones automáticas",
   "transcoding.record.sectionInput": "Entrada del codificador",
@@ -15513,10 +15536,12 @@ const es: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Preajuste de velocidad",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, fijado por el perfil",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, el valor predeterminado del codificador para el esfuerzo",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, el valor predeterminado del codificador para el esfuerzo",
   "transcoding.record.hdr.SDR": "No es HDR",
   "transcoding.record.hdr.KEPT": "HDR conservado",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR conservado, sin los metadatos de masterización",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR conservado, sin los metadatos de masterización",
   "transcoding.record.bitDepth.SOURCE": "Igual que el origen",
   "transcoding.record.sourceBitDepth": "Profundidad de bits del origen",
   "transcoding.record.bits": "{{count}} bits",
@@ -15527,37 +15552,60 @@ const es: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Animación",
   "transcoding.record.contentType.ACTION": "Acción",
   "transcoding.record.contentType.STANDARD": "Estándar",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "En la sección Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Tiene un ID de un catálogo de anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Etiquetado como anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Género: anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Género: animación",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Género: acción",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Nada indica otro tipo",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "En la sección Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Tiene un ID de un catálogo de anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Etiquetado como anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Género: anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Género: animación",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Género: acción",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Nada indica otro tipo",
   "transcoding.record.tuning": "Ajustes para el tipo de contenido",
-  "transcoding.record.tuningChange": "{{setting}} fijado en {{after}} (tabla {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Ninguno: los ajustes de un perfil Experto se usan tal cual",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Ninguno: para este codificador no se elige nada según el tipo de contenido",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Tipo de contenido detectado; no se cambia ningún ajuste para él",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Ninguno: el perfil no elige ajustes según el tipo de contenido",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Ninguno: el vídeo se copia",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Ninguno: no se conoce el tipo de contenido del título",
+  "transcoding.record.tuningChange":
+    "{{setting}} fijado en {{after}} (tabla {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Ninguno: los ajustes de un perfil Experto se usan tal cual",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Ninguno: para este codificador no se elige nada según el tipo de contenido",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Tipo de contenido detectado; no se cambia ningún ajuste para él",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Ninguno: el perfil no elige ajustes según el tipo de contenido",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Ninguno: el vídeo se copia",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Ninguno: no se conoce el tipo de contenido del título",
   "transcoding.record.tuningSkipped": "{{setting}} omitido: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "el ffmpeg del ejecutor no es la compilación de Scryer",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "el ejecutor no lee este ajuste",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "el ffmpeg del ejecutor no es la compilación de Scryer",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "el ejecutor no lee este ajuste",
   "transcoding.record.tuningSetting.x265Tune": "Ajuste (tune) de x265",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Intensidad del variance boost de SVT-AV1",
-  "transcoding.record.argumentsCutByWorker": "El worker acortó este comando para que quepa en el límite del informe.",
-  "transcoding.record.argumentsCutByScryer": "Scryer ejecutó el comando completo; este registro lo guarda acortado para que quepa en su límite.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Intensidad del variance boost de SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "El worker acortó este comando para que quepa en el límite del informe.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer ejecutó el comando completo; este registro lo guarda acortado para que quepa en su límite.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Tal como los ejecutó Scryer",
-  "transcoding.record.origin.AWAITING_REPORT": "El worker aún no ha informado de los argumentos que ejecutó",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "El worker aún no ha informado de los argumentos que ejecutó",
   "transcoding.record.notReportedYet": "Aún sin informar",
-  "transcoding.record.origin.NOT_REPORTED": "El worker no informó de argumentos para esta ejecución",
+  "transcoding.record.origin.NOT_REPORTED":
+    "El worker no informó de argumentos para esta ejecución",
   "transcoding.record.notReported": "Sin informar",
-  "transcoding.record.origin.REPORTED_BY_WORKER": "Tal como los ejecutó el worker",
+  "transcoding.record.origin.REPORTED_BY_WORKER":
+    "Tal como los ejecutó el worker",
   "transcoding.record.commandLine": "Línea de comandos",
   "transcoding.record.noArguments": "Aún no se han registrado argumentos.",
-  "transcoding.record.refused": "Scryer no pudo construir los argumentos ({{code}}).",
+  "transcoding.record.refused":
+    "Scryer no pudo construir los argumentos ({{code}}).",
   "transcoding.record.executor": "Ejecutado en",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg de Scryer",
   "transcoding.record.executor.SSH_HOST": "Host SSH",
@@ -15566,7 +15614,8 @@ const es: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "Versión de ffmpeg",
   "transcoding.record.ffmpegRelease": "Versión publicada de ffmpeg",
   "transcoding.record.distribution": "Compilación de ffmpeg",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg, gestionado por Scryer",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg, gestionado por Scryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Versión de scryer-ffmpeg",
   "transcoding.record.forkLevel": "Nivel del fork",
@@ -15580,7 +15629,8 @@ const es: LocaleDictionary = {
   "transcoding.field.ffmpegVideo": "Ajustes de vídeo de ffmpeg",
   "transcoding.field.format": "Formato",
   "transcoding.field.hardware": "Hardware",
-  "transcoding.field.byContent": "Elegir los ajustes del codificador según el tipo de contenido",
+  "transcoding.field.byContent":
+    "Elegir los ajustes del codificador según el tipo de contenido",
   "transcoding.field.hdr": "HDR",
   "transcoding.field.languages": "Idiomas",
   "transcoding.field.level": "Nivel",
@@ -15591,7 +15641,8 @@ const es: LocaleDictionary = {
   "transcoding.field.resolution": "Resolución",
   "transcoding.help.effort":
     "Más esfuerzo produce un archivo más pequeño con la misma calidad, pero tarda más.",
-  "transcoding.help.byContent": "Scryer distingue el anime y la animación de la imagen real y añade el ajuste propio del codificador para ese tipo de imagen. La calidad, la tasa y la velocidad se mantienen como están.",
+  "transcoding.help.byContent":
+    "Scryer distingue el anime y la animación de la imagen real y añade el ajuste propio del codificador para ese tipo de imagen. La calidad, la tasa y la velocidad se mantienen como están.",
   "transcoding.help.expertBlank":
     "Deja un campo vacío para usar el valor predeterminado del codificador.",
   "transcoding.help.qualityScale":
@@ -15694,8 +15745,6 @@ const es: LocaleDictionary = {
     "Esa opción de hardware no está disponible para este codificador.",
   "transcoding.refusal.nameRequired": "Introduce un nombre.",
   "transcoding.refusal.nameTooLong": "El nombre es demasiado largo.",
-  "transcoding.refusal.nothingToConvert":
-    "Activa el vídeo o el audio: un perfil debe convertir algo.",
   "transcoding.refusal.profileInUse":
     "Un perfil de calidad usa este perfil de transcodificación. Quita esa elección primero.",
   "transcoding.refusal.profileNameTaken":

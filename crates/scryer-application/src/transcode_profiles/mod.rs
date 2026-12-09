@@ -469,12 +469,6 @@ impl TranscodeProfileDraft {
                 format!("A transcode profile's name is at most {NAME_MAX_CHARS} characters."),
             ));
         }
-        if self.video.is_none() && self.audio.is_none() {
-            return Err(AppError::validation_refused(
-                refusal::NOTHING_TO_CONVERT,
-                "A transcode profile converts video, audio, or both.",
-            ));
-        }
         if let Some(video) = &self.video {
             self.validate_video(video)?;
         }

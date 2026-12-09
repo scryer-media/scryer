@@ -3621,6 +3621,7 @@ export const generalSettingsQuery = `query GeneralSettings {
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
     keepHistoryForever
     historyRetentionDays
     imageCacheMaxSizeMb

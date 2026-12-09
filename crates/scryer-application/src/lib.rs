@@ -314,6 +314,7 @@ pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
+pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
 pub use import::workflow::held_download_recheck_max_seconds;
 pub use integration::dynamic_config_fields::{
@@ -772,13 +773,13 @@ pub use ports::{
     AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
-    BuiltinDownloadClientConnectionTester, DatastoreInfo, DelayProfileRepository,
-    DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository,
-    DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope,
-    DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome,
-    DownloadClientStatusRepository, DownloadImportSources, DownloadQueueCommandRepository,
-    DownloadRegistryRepository, DownloadSubmissionRepository, EmbyApiKeyExchange,
-    EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
+    BuiltinDownloadClientConnectionTester, DatastoreInfo, DelayProfileRepository, DiscDbLookup,
+    DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle, DiscoveryContextTitle,
+    DiscoveryHomeProjection, DomainEventRepository, DownloadClient, DownloadClientConfigRepository,
+    DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
+    DownloadClientSnapshotOutcome, DownloadClientStatusRepository, DownloadImportSources,
+    DownloadQueueCommandRepository, DownloadRegistryRepository, DownloadSubmissionRepository,
+    EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus,
     EmbyConnectIdentityVerification, EmbyConnectServer, EmbyConnectUserType, EmbyServerIdentity,
     EmbyServerUser, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository,
     ExternalImportSetupInstanceApiKeyDraft, ExternalImportSetupSecretDraft,
@@ -929,10 +930,11 @@ pub use settings::keys::{
     SESSION_DURATION_DAYS_KEY, SET_PERMISSIONS_LINUX_KEY, SETTINGS_SCOPE_MEDIA,
     SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL, SETUP_COMPLETE_KEY,
     SKIP_LOGIN_FOR_LOCAL_IPS_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
-    SRRDB_FILENAME_RECOVERY_ENABLED_KEY, TITLE_METADATA_LANGUAGE_OVERRIDE_KEY,
-    TITLE_PREFERRED_AUDIO_OVERRIDE_KEY, TITLE_REQUIRED_AUDIO_OVERRIDE_KEY, TLS_CERT_PATH_KEY,
-    TLS_KEY_PATH_KEY, TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY,
-    USE_SEASON_FOLDERS_KEY, VERIFICATION_DEPTH_KEY,
+    SRRDB_FILENAME_RECOVERY_ENABLED_KEY, THEDISCDB_LOOKUP_ENABLED_KEY,
+    TITLE_METADATA_LANGUAGE_OVERRIDE_KEY, TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
+    TITLE_REQUIRED_AUDIO_OVERRIDE_KEY, TLS_CERT_PATH_KEY, TLS_KEY_PATH_KEY,
+    TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY, USE_SEASON_FOLDERS_KEY,
+    VERIFICATION_DEPTH_KEY,
 };
 pub use settings::runtime::{is_bootstrap_default_library_root_set, mcp_enabled_env_override};
 pub use types::DeleteLibraryJobAccepted;

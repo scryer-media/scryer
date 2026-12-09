@@ -15,7 +15,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_PROFILE_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_PROFILE_NAME_TAKEN: "transcoding.refusal.profileNameTaken",
   TRANSCODE_PROFILE_NOT_FOUND: "transcoding.refusal.profileNotFound",
-  TRANSCODE_PROFILE_NOTHING_TO_CONVERT: "transcoding.refusal.nothingToConvert",
   TRANSCODE_PROFILE_FORMAT_NOT_OFFERED_BY_ENCODER:
     "transcoding.refusal.formatNotOffered",
   TRANSCODE_PROFILE_HARDWARE_NOT_OFFERED_BY_ENCODER:

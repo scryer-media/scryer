@@ -183,6 +183,8 @@ pub struct GeneralSettingsPayload {
     pub personalized_discovery_enabled: bool,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
     pub srrdb_filename_recovery_enabled: bool,
+    /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
+    pub thediscdb_lookup_enabled: bool,
     /// Whether import history is retained indefinitely.
     pub keep_history_forever: bool,
     /// History retention period in days when indefinite retention is false.
@@ -1650,6 +1652,8 @@ pub struct UpdateGeneralSettingsInput {
     pub personalized_discovery_enabled: Option<bool>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
     pub srrdb_filename_recovery_enabled: Option<bool>,
+    /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
+    pub thediscdb_lookup_enabled: Option<bool>,
     /// Whether history is retained without expiry.
     pub keep_history_forever: Option<bool>,
     /// History retention period in days when not retained forever.

@@ -127,6 +127,7 @@ impl AppUseCase {
                         "experimental_features_enabled": general.experimental_features_enabled,
                         "personalized_discovery_enabled": general.personalized_discovery_enabled,
                         "srrdb_filename_recovery_enabled": general.srrdb_filename_recovery_enabled,
+                        "thediscdb_lookup_enabled": general.thediscdb_lookup_enabled,
                         "keep_history_forever": general.keep_history_forever,
                         "history_retention_days": general.history_retention_days,
                         "image_cache_max_size_mb": general.image_cache_max_size_mb,

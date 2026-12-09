@@ -122,6 +122,18 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `IMPORT_DISC_*`: a movie download that is a disc folder is held for manual
+  import, and this code says why the disc could not be read as one film.
+  `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, or several titles
+  of similar length could be the film. `IMPORT_DISC_STREAMS_UNCLEAR`: the
+  film's tracks differ between the clips it plays, or one cannot be carried
+  over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.
+  `IMPORT_DISC_NAVIGATION_INCOMPLETE`: the index or a playlist is missing or
+  unreadable. `IMPORT_DISC_MULTI_ANGLE`: the film has several camera angles.
+  `IMPORT_DISC_BDJ_UNRESOLVED`: the disc starts its titles from Java
+  programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
+  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
+  DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
 - `MEDIA_PROBE_CONTAINER_TRUNCATED`: a file is shorter than its container
   declares, so the import is held for review. `attentionDeclaredExtent`
   gives `structure`, `declaredEnd`, `fileLength` and `missingBytes`. In a

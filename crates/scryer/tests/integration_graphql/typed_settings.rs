@@ -1468,6 +1468,116 @@ async fn graphql_typed_general_settings_srrdb_filename_recovery_round_trips() {
 }
 
 #[tokio::test]
+async fn graphql_typed_general_settings_thediscdb_lookup_round_trips() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let defaults = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+
+    let update = gql(
+        &ctx,
+        r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            thediscdbLookupEnabled
+            historyRetentionDays
+          }
+        }
+        "#,
+        json!({
+          "input": {
+            "thediscdbLookupEnabled": true
+          }
+        }),
+    )
+    .await;
+    assert_no_errors(&update);
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["thediscdbLookupEnabled"],
+        true
+    );
+    // Untouched fields keep their stored values through a partial update.
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["historyRetentionDays"],
+        180
+    );
+
+    let read = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(
+        read["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        true
+    );
+
+    let restore = gql(
+        &ctx,
+        r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({
+          "input": {
+            "thediscdbLookupEnabled": false
+          }
+        }),
+    )
+    .await;
+    assert_no_errors(&restore);
+    assert_eq!(
+        restore["data"]["updateGeneralSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+
+    let final_read = gql(
+        &ctx,
+        r#"
+        query GeneralSettings {
+          generalSettings {
+            thediscdbLookupEnabled
+          }
+        }
+        "#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&final_read);
+    assert_eq!(
+        final_read["data"]["generalSettings"]["thediscdbLookupEnabled"],
+        false
+    );
+}
+
+#[tokio::test]
 async fn graphql_typed_general_settings_instance_feature_switches_round_trip() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

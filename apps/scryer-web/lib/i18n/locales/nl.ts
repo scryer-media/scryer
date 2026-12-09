@@ -6170,6 +6170,10 @@ const nl: LocaleDictionary = {
     "Schakel een mediatype uit voor iedereen. Het verdwijnt uit navigatie, Ontdekken, zoeken en keuzelijsten, en de zoekopdrachten, scans en vernieuwingen ervan stoppen. Titels die je al hebt, blijven bereikbaar.",
   "settings.disabledFacetsLastEnabled":
     "Er moet minstens één mediatype ingeschakeld blijven.",
+  "settings.thediscdbLookupLabel":
+    "TheDiscDB vragen welke titel op een Blu-ray de film is",
+  "settings.thediscdbLookupHelp":
+    "Wanneer een automatische import een Blu-ray-schijfmap is, stuurt Scryer een vingerafdruk op basis van de groottes van de videobestanden van de schijf naar TheDiscDB, een dienst van derden, om te bepalen welke titel de film is. Verder wordt niets over je bibliotheek of de schijf verstuurd.",
   "settings.srrdbFilenameRecoveryLabel":
     "Versluierde bestandsnamen herstellen via srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -15025,6 +15029,22 @@ const nl: LocaleDictionary = {
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
   "savedFilters.defaultFor": "Standaard op:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "De audio- en ondertitelsporen van de film zijn niet in elk deel van de schijf hetzelfde, of een ervan kan niet worden overgenomen. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "De schijf is nog tegen kopiëren beveiligd en kan dus niet worden gelezen.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "De index van de schijf of een van zijn afspeellijsten ontbreekt of kan niet worden gelezen.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "De film op deze schijf heeft meer dan één camerahoek. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Deze schijf start zijn titels vanuit Java-programma's, dus de film kan niet automatisch worden gevonden. Controleer hem in Handmatige import.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "De enige lange titels op deze schijf stoppen op een stilstaand beeld of wachten op invoer.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Deze schijf is geen Blu-ray. Alleen Blu-ray-schijven kunnen in een filmbestand worden omgezet.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15271,6 +15291,8 @@ const nl: LocaleDictionary = {
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.notWholeNumber": "{{field}} moet een geheel getal zijn.",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
+  "transcoding.profile.remux":
+    "Remux: video en audio worden ongewijzigd naar een Matroska-bestand gekopieerd. Er wordt niets opnieuw gecodeerd.",
   "transcoding.profile.video": "Video",
   "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
   "transcoding.qualityProfile.help":
@@ -15297,7 +15319,8 @@ const nl: LocaleDictionary = {
   "transcoding.record.button": "Transcodeerinfo",
   "transcoding.record.title": "Transcodeerinfo",
   "transcoding.record.description": "Waarmee Scryer dit bestand heeft gemaakt.",
-  "transcoding.record.none": "Voor dit bestand is geen transcodeerverslag bewaard.",
+  "transcoding.record.none":
+    "Voor dit bestand is geen transcodeerverslag bewaard.",
   "transcoding.record.sectionProfile": "Profielinstellingen",
   "transcoding.record.sectionChoices": "Automatische keuzes",
   "transcoding.record.sectionInput": "Encoderinvoer",
@@ -15311,11 +15334,14 @@ const nl: LocaleDictionary = {
   "transcoding.record.rate.CQ": "CQ {{value}}",
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "Snelheidsvoorinstelling",
-  "transcoding.record.presetSource.PROFILE": "{{preset}}, ingesteld door het profiel",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, de standaard van de encoder voor de inspanning",
+  "transcoding.record.presetSource.PROFILE":
+    "{{preset}}, ingesteld door het profiel",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, de standaard van de encoder voor de inspanning",
   "transcoding.record.hdr.SDR": "Geen HDR",
   "transcoding.record.hdr.KEPT": "HDR behouden",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR behouden, zonder masteringmetadata",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR behouden, zonder masteringmetadata",
   "transcoding.record.bitDepth.SOURCE": "Zelfde als bron",
   "transcoding.record.sourceBitDepth": "Bitdiepte van de bron",
   "transcoding.record.bits": "{{count}} bits",
@@ -15326,37 +15352,60 @@ const nl: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "Animatie",
   "transcoding.record.contentType.ACTION": "Actie",
   "transcoding.record.contentType.STANDARD": "Standaard",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "In het onderdeel Anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "Heeft een id uit een animecatalogus",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "Getagd als anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "Genre: anime",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "Genre: animatie",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "Genre: actie",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "Niets wijst op een ander type",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "In het onderdeel Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Heeft een id uit een animecatalogus",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Getagd als anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Genre: anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Genre: animatie",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Genre: actie",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Niets wijst op een ander type",
   "transcoding.record.tuning": "Instellingen voor het type inhoud",
-  "transcoding.record.tuningChange": "{{setting}} ingesteld op {{after}} (tabel {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "Geen: de instellingen van een Expert-profiel worden ongewijzigd gebruikt",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "Geen: voor deze encoder wordt niets gekozen op basis van het type inhoud",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "Type inhoud herkend; er is geen instelling voor gewijzigd",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "Geen: het profiel kiest geen instellingen op basis van het type inhoud",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "Geen: de video wordt gekopieerd",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "Geen: het type inhoud van de titel is niet bekend",
+  "transcoding.record.tuningChange":
+    "{{setting}} ingesteld op {{after}} (tabel {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Geen: de instellingen van een Expert-profiel worden ongewijzigd gebruikt",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Geen: voor deze encoder wordt niets gekozen op basis van het type inhoud",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Type inhoud herkend; er is geen instelling voor gewijzigd",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Geen: het profiel kiest geen instellingen op basis van het type inhoud",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Geen: de video wordt gekopieerd",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Geen: het type inhoud van de titel is niet bekend",
   "transcoding.record.tuningSkipped": "{{setting}} weggelaten: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "de ffmpeg van de uitvoerder is niet de build van Scryer",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "de uitvoerder leest deze instelling niet",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "de ffmpeg van de uitvoerder is niet de build van Scryer",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "de uitvoerder leest deze instelling niet",
   "transcoding.record.tuningSetting.x265Tune": "x265-tune",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "Sterkte van de SVT-AV1-variance boost",
-  "transcoding.record.argumentsCutByWorker": "De worker heeft deze opdracht ingekort om binnen de limiet van het rapport te blijven.",
-  "transcoding.record.argumentsCutByScryer": "Scryer heeft de volledige opdracht uitgevoerd; dit record bewaart hem ingekort om binnen de limiet te blijven.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Sterkte van de SVT-AV1-variance boost",
+  "transcoding.record.argumentsCutByWorker":
+    "De worker heeft deze opdracht ingekort om binnen de limiet van het rapport te blijven.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer heeft de volledige opdracht uitgevoerd; dit record bewaart hem ingekort om binnen de limiet te blijven.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Zoals Scryer ze heeft uitgevoerd",
-  "transcoding.record.origin.AWAITING_REPORT": "De worker heeft de uitgevoerde argumenten nog niet gemeld",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "De worker heeft de uitgevoerde argumenten nog niet gemeld",
   "transcoding.record.notReportedYet": "Nog niet gemeld",
-  "transcoding.record.origin.NOT_REPORTED": "De worker heeft voor deze uitvoering geen argumenten gemeld",
+  "transcoding.record.origin.NOT_REPORTED":
+    "De worker heeft voor deze uitvoering geen argumenten gemeld",
   "transcoding.record.notReported": "Niet gemeld",
-  "transcoding.record.origin.REPORTED_BY_WORKER": "Zoals de worker ze heeft uitgevoerd",
+  "transcoding.record.origin.REPORTED_BY_WORKER":
+    "Zoals de worker ze heeft uitgevoerd",
   "transcoding.record.commandLine": "Opdrachtregel",
   "transcoding.record.noArguments": "Nog geen argumenten vastgelegd.",
-  "transcoding.record.refused": "Scryer kon de argumenten niet opbouwen ({{code}}).",
+  "transcoding.record.refused":
+    "Scryer kon de argumenten niet opbouwen ({{code}}).",
   "transcoding.record.executor": "Uitgevoerd op",
   "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg van Scryer",
   "transcoding.record.executor.SSH_HOST": "SSH-host",
@@ -15365,7 +15414,8 @@ const nl: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg-versie",
   "transcoding.record.ffmpegRelease": "ffmpeg-release",
   "transcoding.record.distribution": "ffmpeg-build",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg, beheerd door Scryer",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg, beheerd door Scryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg-release",
   "transcoding.record.forkLevel": "Forkniveau",
@@ -15379,7 +15429,8 @@ const nl: LocaleDictionary = {
   "transcoding.field.ffmpegVideo": "ffmpeg-video-instellingen",
   "transcoding.field.format": "Formaat",
   "transcoding.field.hardware": "Hardware",
-  "transcoding.field.byContent": "Encoderinstellingen kiezen op basis van het type inhoud",
+  "transcoding.field.byContent":
+    "Encoderinstellingen kiezen op basis van het type inhoud",
   "transcoding.field.hdr": "HDR",
   "transcoding.field.languages": "Talen",
   "transcoding.field.level": "Niveau",
@@ -15390,7 +15441,8 @@ const nl: LocaleDictionary = {
   "transcoding.field.resolution": "Resolutie",
   "transcoding.help.effort":
     "Meer inspanning geeft een kleiner bestand bij dezelfde kwaliteit, maar duurt langer.",
-  "transcoding.help.byContent": "Scryer onderscheidt anime en animatie van live-action en voegt de afstemming toe die de encoder zelf voor dat soort beeld biedt. Kwaliteit, bitrate en snelheid blijven zoals ingesteld.",
+  "transcoding.help.byContent":
+    "Scryer onderscheidt anime en animatie van live-action en voegt de afstemming toe die de encoder zelf voor dat soort beeld biedt. Kwaliteit, bitrate en snelheid blijven zoals ingesteld.",
   "transcoding.help.expertBlank":
     "Laat een veld leeg om de standaardwaarde van de encoder te gebruiken.",
   "transcoding.help.qualityScale":
@@ -15491,8 +15543,6 @@ const nl: LocaleDictionary = {
     "Die hardwarekeuze wordt voor deze encoder niet aangeboden.",
   "transcoding.refusal.nameRequired": "Voer een naam in.",
   "transcoding.refusal.nameTooLong": "De naam is te lang.",
-  "transcoding.refusal.nothingToConvert":
-    "Zet video of audio aan: een profiel moet iets omzetten.",
   "transcoding.refusal.profileInUse":
     "Een kwaliteitsprofiel gebruikt dit transcodeerprofiel. Maak die keuze eerst leeg.",
   "transcoding.refusal.profileNameTaken":

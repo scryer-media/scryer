@@ -19264,6 +19264,81 @@ async fn an_automatic_movie_import_holding_a_season_of_episodes_is_held() {
     assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
 }
 
+/// A movie grab that came down as a disc folder is held for the operator: no
+/// clip lands in the library as the film and every source file stays put.
+#[tokio::test]
+async fn an_automatic_movie_import_of_a_disc_folder_is_held() {
+    use crate::error_reasons::import as reason;
+    for (folders, clip_names, why) in [
+        // A folder with clips and no index or playlists. A build without
+        // the disc reader holds it with no narrower reason.
+        (
+            &["BDMV", "STREAM"][..],
+            ["00001.m2ts", "00002.m2ts"],
+            cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
+        ),
+        (
+            &["VIDEO_TS"][..],
+            ["VTS_01_1.VOB", "VTS_01_2.VOB"],
+            Some(reason::DISC_FORMAT_UNSUPPORTED),
+        ),
+    ] {
+        let release_title = "Quillon.2026.1080p.BluRay-SYNTH";
+        let fixture = disposition_fixture("Quillon", release_title).await;
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let clip_dir = folders
+            .iter()
+            .fold(download_dir.clone(), |dir, folder| dir.join(folder));
+        std::fs::create_dir_all(&clip_dir).expect("create disc folder");
+        // Larger than the fixture's own file, so a clip is the largest video.
+        let clips = [
+            sized_video(&clip_dir, clip_names[0], 3 * 1024 * 1024 * 1024),
+            sized_video(&clip_dir, clip_names[1], 2 * 1024 * 1024 * 1024),
+        ];
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{folders:?}: {result:?}"
+        );
+        assert_eq!(
+            result.skip_reason,
+            Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+            "{folders:?}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            why,
+            "{folders:?}: {result:?}"
+        );
+        assert!(!result.release_burned, "{folders:?}: {result:?}");
+        assert!(result.dest_path.is_none(), "{folders:?}: {result:?}");
+        assert!(primary_movie_files(&fixture).await.is_empty());
+        assert!(
+            !fixture.title_folder.exists()
+                || std::fs::read_dir(&fixture.title_folder)
+                    .expect("read title folder")
+                    .next()
+                    .is_none(),
+            "{folders:?}: nothing lands in the library"
+        );
+        for clip in &clips {
+            assert!(clip.exists(), "{} is left in place", clip.display());
+        }
+        assert!(download_dir.join(format!("{release_title}.mkv")).exists());
+        assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    }
+}
+
 /// The feature still imports when the download also carries a sample and an
 /// extra: neither names an episode.
 #[tokio::test]

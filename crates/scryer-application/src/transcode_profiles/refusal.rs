@@ -17,8 +17,6 @@ pub const NAME_TOO_LONG: &str = "TRANSCODE_PROFILE_NAME_TOO_LONG";
 pub const NAME_TAKEN: &str = "TRANSCODE_PROFILE_NAME_TAKEN";
 /// No transcode profile has the given id.
 pub const NOT_FOUND: &str = "TRANSCODE_PROFILE_NOT_FOUND";
-/// Neither video nor audio is converted, so the profile would do nothing.
-pub const NOTHING_TO_CONVERT: &str = "TRANSCODE_PROFILE_NOTHING_TO_CONVERT";
 /// The chosen encoder does not offer the chosen video format.
 pub const FORMAT_NOT_OFFERED_BY_ENCODER: &str = "TRANSCODE_PROFILE_FORMAT_NOT_OFFERED_BY_ENCODER";
 /// A hardware choice was made for an encoder that runs in Scryer.
@@ -63,7 +61,6 @@ pub const ALL: &[&str] = &[
     NAME_TOO_LONG,
     NAME_TAKEN,
     NOT_FOUND,
-    NOTHING_TO_CONVERT,
     FORMAT_NOT_OFFERED_BY_ENCODER,
     HARDWARE_NOT_OFFERED_BY_ENCODER,
     SETTING_NOT_AT_LEVEL,

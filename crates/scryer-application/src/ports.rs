@@ -15684,6 +15684,51 @@ impl std::fmt::Display for SrrdbOutage {
 
 impl std::error::Error for SrrdbOutage {}
 
+/// An outage-class disc lookup failure: a timeout, a transport error, a 429
+/// or a 5xx. Every other failure is an ordinary miss and answers `Ok(None)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiscDbOutage;
+
+impl std::fmt::Display for DiscDbOutage {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("disc lookup is unavailable")
+    }
+}
+
+impl std::error::Error for DiscDbOutage {}
+
+/// What a disc database says about one disc.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DiscDbRecord {
+    /// The TMDB id of the film or series the disc belongs to.
+    pub tmdb_id: Option<String>,
+    /// The IMDb id of the film or series the disc belongs to.
+    pub imdb_id: Option<String>,
+    pub titles: Vec<DiscDbTitle>,
+}
+
+/// One title of a disc, as the disc database describes it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DiscDbTitle {
+    /// What the title is, in the database's words: `MainMovie`, `Extra`...
+    pub item_type: Option<String>,
+    /// The playlist file the title was read from, for example `00800.mpls`.
+    pub source_file: Option<String>,
+    /// The clips the title plays, as the database writes them.
+    pub segment_map: Option<String>,
+    /// The title's length, as the database writes it: `h:mm:ss`.
+    pub duration: Option<String>,
+}
+
+/// Looks a disc up by its content hash. The answer is evidence for choosing a
+/// title; it never names a path and never decides which movie a download is.
+#[async_trait]
+pub trait DiscDbLookup: Send + Sync {
+    /// `Ok(None)` for every miss and malformed answer; `Err` only for
+    /// outage-class failures (timeout, transport, 429, 5xx).
+    async fn lookup(&self, content_hash: &str) -> Result<Option<DiscDbRecord>, DiscDbOutage>;
+}
+
 /// Recovers the original filename of an obfuscated extracted file.
 ///
 /// The recovered name is a parsing input only; nothing here ever touches the

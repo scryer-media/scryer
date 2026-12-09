@@ -57,6 +57,7 @@ export type GeneralSettings = {
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
   srrdbFilenameRecoveryEnabled: boolean;
+  thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
   historyRetentionDays: number;
   imageCacheMaxSizeMb: number;
@@ -82,6 +83,7 @@ export type GeneralSettingsUpdate = Partial<
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
     | "srrdbFilenameRecoveryEnabled"
+    | "thediscdbLookupEnabled"
     | "keepHistoryForever"
     | "historyRetentionDays"
     | "imageCacheMaxSizeMb"

@@ -1727,11 +1727,14 @@ async fn hold_replacement_for_manual_resolution(
     message: String,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
     started_at: DateTime<Utc>,
+    // The narrower reason behind `code`, when the hold has one.
+    detail: Option<&'static str>,
 ) -> AppResult<ImportResult> {
     tracing::info!(
         title_id = %title.id,
         file = %source_video.display(),
         code,
+        detail,
         "holding movie import for manual resolution"
     );
     persist_file_import_artifact(
@@ -1772,8 +1775,9 @@ async fn hold_replacement_for_manual_resolution(
         upgrade_previous_path: None,
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
-        reason_code: (code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
-            .then(|| code.to_string()),
+        reason_code: detail
+            .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
+            .map(str::to_owned),
         needs_reconciliation: false,
         source_cleanup_failed: false,
         declared_extent,
@@ -1979,6 +1983,7 @@ async fn import_additional_movie_download(
                 rejection.message,
                 rejection.declared_extent,
                 started_at,
+                None,
             )
             .await;
         }
@@ -2069,6 +2074,7 @@ async fn import_additional_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -2331,6 +2337,110 @@ async fn import_additional_movie_download(
     Ok(result)
 }
 
+/// Whether `video` is a stream file inside a disc folder: a Blu-ray clip in
+/// `BDMV/STREAM`, or a title set file directly in `VIDEO_TS` or `HVDVD_TS`.
+/// Judged from the path alone.
+fn is_disc_folder_clip(video: &Path) -> bool {
+    let named = |dir: Option<&Path>, name: &str| {
+        dir.and_then(Path::file_name)
+            .and_then(|found| found.to_str())
+            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+    };
+    let parent = video.parent();
+    let grandparent = parent.and_then(Path::parent);
+    (named(parent, "STREAM") && named(grandparent, "BDMV"))
+        || named(parent, "VIDEO_TS")
+        || named(parent, "HVDVD_TS")
+}
+
+/// Why the disc folder that holds the clip `video` cannot be imported as a
+/// film on its own, as a reason code. `None` when the disc itself names its
+/// film and streams, or when this build cannot read discs.
+///
+/// Only a Blu-ray folder is read, once, off the async runtime: its navigation
+/// files and a sample of the chosen title's clips. With the disc lookup
+/// switched on, its clip folder is listed too and the lookup is asked once.
+async fn disc_folder_hold_reason(
+    app: &AppUseCase,
+    video: &Path,
+    title: &scryer_domain::Title,
+) -> Option<&'static str> {
+    use crate::error_reasons::import as reason;
+    let stream_dir = video.parent()?;
+    let in_bdmv = stream_dir
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("BDMV"));
+    if !in_bdmv {
+        // A DVD or HD DVD folder.
+        return Some(reason::DISC_FORMAT_UNSUPPORTED);
+    }
+    #[cfg(feature = "runtime-media-analysis")]
+    {
+        let root = stream_dir.parent()?.parent()?.to_path_buf();
+        // The port is absent in every assembly that does not wire the
+        // production adapter; then the setting is not read either.
+        let lookup = match app.services.integrations.disc_db_lookup.available() {
+            Some(lookup) if app.thediscdb_lookup_enabled().await.unwrap_or(false) => {
+                Some(lookup.clone())
+            }
+            _ => None,
+        };
+        let wants_hash = lookup.is_some();
+        let (details, clip_files) = tokio::task::spawn_blocking(move || {
+            crate::nice_thread();
+            let details = crate::media::disc_folder::probe_blocking(&root, Default::default());
+            let clip_files = (wants_hash && details.disc.is_some())
+                .then(|| crate::media::disc_folder::stream_files_blocking(&root).ok())
+                .flatten();
+            (details, clip_files)
+        })
+        .await
+        .ok()?;
+        let Some(disc) = details.disc else {
+            return Some(reason::DISC_NAVIGATION_INCOMPLETE);
+        };
+        let looked_up = match (lookup, clip_files) {
+            (Some(lookup), Some(clip_files)) if !clip_files.is_empty() => {
+                let hash = crate::import::thediscdb::content_hash(&clip_files);
+                // An outage is a miss: the disc is judged on its own evidence.
+                let record = lookup.lookup(&hash).await.ok().flatten();
+                let external = |source: &str| {
+                    title
+                        .external_ids
+                        .iter()
+                        .find(|id| id.source.eq_ignore_ascii_case(source))
+                        .map(|id| id.value.as_str())
+                };
+                record.and_then(|record| {
+                    crate::import::thediscdb::main_title(
+                        &record,
+                        external("tmdb"),
+                        external("imdb").or(title.imdb_id.as_deref()),
+                    )
+                })
+            }
+            _ => None,
+        };
+        let evidence = crate::media::disc_selection::DiscEvidence {
+            runtime_seconds: title
+                .runtime_minutes
+                .filter(|minutes| *minutes > 0)
+                .map(|minutes| f64::from(minutes) * 60.0),
+            lookup: looked_up.as_ref(),
+        };
+        crate::media::disc_selection::decide(&disc, &evidence)
+            .err()
+            .map(|hold| hold.reason)
+    }
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    {
+        let _ = (app, title);
+        None
+    }
+}
+
 /// Recorded on the held import's artifact.
 const MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE: &str = "movie_download_holds_episodes";
 
@@ -2436,6 +2546,29 @@ async fn import_movie_download(
         .await;
     }
     let manual_replacement = operator_initiated_import(runtime_sample_mode);
+    // A disc folder is not a movie file: its largest clip can be one part of
+    // the film, an extra or a decoy. The download is held as it is, with
+    // nothing moved or removed, for the operator to review.
+    if !manual_replacement && is_disc_folder_clip(&source_video) {
+        let detail = disc_folder_hold_reason(app, &source_video, title).await;
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &source_video,
+            source_size,
+            parsed.quality.clone(),
+            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            "This download is a disc folder, not a single movie file. Automatic import is held; use Manual Import to review it."
+                .to_string(),
+            None,
+            started_at,
+            detail,
+        )
+        .await;
+    }
     // A movie grab that turned out to be a season of episodes must not land
     // its largest episode as the film. The download is held as it is, with
     // nothing moved or removed; an operator can still import it by hand.
@@ -2456,6 +2589,7 @@ async fn import_movie_download(
             ),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -2524,6 +2658,7 @@ async fn import_movie_download(
                     rejection.message.clone(),
                     rejection.declared_extent,
                     started_at,
+                    None,
                 )
                 .await;
             }
@@ -2544,6 +2679,7 @@ async fn import_movie_download(
                     ),
                     rejection.declared_extent,
                     started_at,
+                    None,
                 )
                 .await;
             }
@@ -2647,6 +2783,7 @@ async fn import_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -2759,6 +2896,7 @@ async fn import_movie_download(
             message,
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -3552,6 +3690,7 @@ async fn import_series_movie_download(
             destination_other_profile_message(&dest_path),
             None,
             started_at,
+            None,
         )
         .await;
     }
@@ -3625,6 +3764,7 @@ async fn import_series_movie_download(
                     rejection.message.clone(),
                     rejection.declared_extent,
                     started_at,
+                    None,
                 )
                 .await;
             }
@@ -3645,6 +3785,7 @@ async fn import_series_movie_download(
                     ),
                     rejection.declared_extent,
                     started_at,
+                    None,
                 )
                 .await;
             }
@@ -3734,6 +3875,7 @@ async fn import_series_movie_download(
             message,
             None,
             started_at,
+            None,
         )
         .await;
     }

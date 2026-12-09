@@ -1056,6 +1056,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
     keepHistoryForever
     historyRetentionDays
     imageCacheMaxSizeMb
