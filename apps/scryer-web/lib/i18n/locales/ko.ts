@@ -1381,6 +1381,8 @@ const ko: LocaleDictionary = {
     "추적 중인 다운로드를 찾을 수 없습니다.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "가져오기가 차단되었거나 실패한 다운로드만 무시할 수 있습니다.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "재시도를 기다리는 가져오기만 지금 재시도할 수 있습니다.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "터널 MTU가 허용 범위를 벗어났습니다.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7612,6 +7614,9 @@ const ko: LocaleDictionary = {
   "queue.state.failed": "실패",
   "queue.state.ignored": "무시됨",
   "queue.state.unknown": "알 수 없음",
+  "queue.retryImportNow": "지금 가져오기 재시도",
+  "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
+  "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",
   "queue.manualImport": "수동 가져오기",
   "queue.manualImporting": "대기열에 추가 중…",
   "queue.transfer.copying": "복사 중",
@@ -14846,7 +14851,8 @@ const ko: LocaleDictionary = {
   "transcoding.record.button": "트랜스코딩 정보",
   "transcoding.record.title": "트랜스코딩 정보",
   "transcoding.record.description": "Scryer가 이 파일을 만드는 데 사용한 것.",
-  "transcoding.record.none": "이 파일에는 트랜스코딩 기록이 보관되어 있지 않습니다.",
+  "transcoding.record.none":
+    "이 파일에는 트랜스코딩 기록이 보관되어 있지 않습니다.",
   "transcoding.record.sectionProfile": "프로필 설정",
   "transcoding.record.sectionChoices": "자동 선택",
   "transcoding.record.sectionInput": "인코더 입력",
@@ -14861,10 +14867,12 @@ const ko: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "속도 프리셋",
   "transcoding.record.presetSource.PROFILE": "{{preset}}, 프로필에서 지정",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}, 작업 강도에 대한 인코더 기본값",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, 작업 강도에 대한 인코더 기본값",
   "transcoding.record.hdr.SDR": "HDR 아님",
   "transcoding.record.hdr.KEPT": "HDR 유지",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR 유지, 마스터링 메타데이터 없음",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR 유지, 마스터링 메타데이터 없음",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",
@@ -14875,32 +14883,53 @@ const ko: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "애니메이션",
   "transcoding.record.contentType.ACTION": "액션",
   "transcoding.record.contentType.STANDARD": "표준",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "애니메 분류에 있음",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "애니메 카탈로그 ID가 있음",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "애니메 태그가 있음",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "장르: 애니메",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "장르: 애니메이션",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "장르: 액션",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "다른 유형을 가리키는 정보 없음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "애니메 분류에 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "애니메 카탈로그 ID가 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "애니메 태그가 있음",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "장르: 애니메",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "장르: 애니메이션",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "장르: 액션",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "다른 유형을 가리키는 정보 없음",
   "transcoding.record.tuning": "콘텐츠 유형별 설정",
-  "transcoding.record.tuningChange": "{{setting}}을(를) {{after}}(으)로 설정 (표 {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "없음: 전문가 프로필의 설정을 그대로 사용합니다",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "없음: 이 인코더에는 콘텐츠 유형별 설정이 없습니다",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "콘텐츠 유형을 감지했습니다. 이 유형에 대해 바뀐 설정은 없습니다",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "없음: 이 프로필은 콘텐츠 유형에 따라 설정을 고르지 않습니다",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "없음: 영상은 그대로 복사됩니다",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "없음: 타이틀의 콘텐츠 유형을 알 수 없습니다",
+  "transcoding.record.tuningChange":
+    "{{setting}}을(를) {{after}}(으)로 설정 (표 {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "없음: 전문가 프로필의 설정을 그대로 사용합니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "없음: 이 인코더에는 콘텐츠 유형별 설정이 없습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "콘텐츠 유형을 감지했습니다. 이 유형에 대해 바뀐 설정은 없습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "없음: 이 프로필은 콘텐츠 유형에 따라 설정을 고르지 않습니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "없음: 영상은 그대로 복사됩니다",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "없음: 타이틀의 콘텐츠 유형을 알 수 없습니다",
   "transcoding.record.tuningSkipped": "{{setting}} 제외됨: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "실행기의 ffmpeg가 Scryer 빌드가 아닙니다",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "실행기가 이 설정을 읽지 않습니다",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "실행기의 ffmpeg가 Scryer 빌드가 아닙니다",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "실행기가 이 설정을 읽지 않습니다",
   "transcoding.record.tuningSetting.x265Tune": "x265 튜닝(tune)",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "SVT-AV1 variance boost 강도",
-  "transcoding.record.argumentsCutByWorker": "워커가 보고 한도에 맞추려고 이 명령을 줄였습니다.",
-  "transcoding.record.argumentsCutByScryer": "Scryer는 전체 명령을 실행했습니다. 이 기록은 한도에 맞추려고 줄여서 보관합니다.",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 variance boost 강도",
+  "transcoding.record.argumentsCutByWorker":
+    "워커가 보고 한도에 맞추려고 이 명령을 줄였습니다.",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer는 전체 명령을 실행했습니다. 이 기록은 한도에 맞추려고 줄여서 보관합니다.",
   "transcoding.record.origin.RUN_BY_SCRYER": "Scryer가 실행한 그대로",
-  "transcoding.record.origin.AWAITING_REPORT": "워커가 실행한 인수를 아직 보고하지 않았습니다",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "워커가 실행한 인수를 아직 보고하지 않았습니다",
   "transcoding.record.notReportedYet": "아직 보고되지 않음",
-  "transcoding.record.origin.NOT_REPORTED": "워커가 이 실행의 인수를 보고하지 않았습니다",
+  "transcoding.record.origin.NOT_REPORTED":
+    "워커가 이 실행의 인수를 보고하지 않았습니다",
   "transcoding.record.notReported": "보고되지 않음",
   "transcoding.record.origin.REPORTED_BY_WORKER": "워커가 실행한 그대로",
   "transcoding.record.commandLine": "명령줄",
@@ -14914,7 +14943,8 @@ const ko: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg 버전",
   "transcoding.record.ffmpegRelease": "ffmpeg 릴리스",
   "transcoding.record.distribution": "ffmpeg 빌드",
-  "transcoding.record.distribution.SCRYER_MANAGED": "Scryer가 관리하는 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "Scryer가 관리하는 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 릴리스",
   "transcoding.record.forkLevel": "포크 수준",
@@ -14939,7 +14969,8 @@ const ko: LocaleDictionary = {
   "transcoding.field.resolution": "해상도",
   "transcoding.help.effort":
     "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
-  "transcoding.help.byContent": "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
+  "transcoding.help.byContent":
+    "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
   "transcoding.help.expertBlank":
     "필드를 비워 두면 인코더 기본값을 사용합니다.",
   "transcoding.help.qualityScale":

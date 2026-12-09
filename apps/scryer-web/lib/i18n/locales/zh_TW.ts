@@ -4253,8 +4253,7 @@ const zh_TW: LocaleDictionary = {
     "此檔案已不再連結任何單集，因此未放置轉碼檔案，原始檔案維持不變。",
   "transcoding.job.reason.diedWithScryer":
     "Scryer 在自行執行此轉碼時停止，因此未再次啟動該轉碼。",
-  "transcoding.job.reason.runPanicked":
-    "轉碼因 Scryer 內部錯誤而停止。",
+  "transcoding.job.reason.runPanicked": "轉碼因 Scryer 內部錯誤而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在編碼期間當機，因此未重試該轉碼，原始檔案維持不變。",
   "transcoding.job.phase.encoding": "編碼中",
@@ -4331,6 +4330,9 @@ const zh_TW: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重試匯入",
+  "queue.retryImportNowSuccess": "匯入即將開始。",
+  "queue.retryImportNowFailed": "無法重試匯入。",
   "queue.manualImport": "手動匯入",
   "queue.manualImporting": "正在加入佇列…",
   "queue.transfer.copying": "正在複製",
@@ -10772,6 +10774,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有匯入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重試的匯入才能立即重試。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 介面位址無效。",
@@ -13737,10 +13741,12 @@ const zh_TW: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度預設",
   "transcoding.record.presetSource.PROFILE": "{{preset}}，由設定檔設定",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}，編碼器針對該強度的預設值",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}，編碼器針對該強度的預設值",
   "transcoding.record.hdr.SDR": "非 HDR",
   "transcoding.record.hdr.KEPT": "保留 HDR",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母片中繼資料",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "保留 HDR，但不含母片中繼資料",
   "transcoding.record.bitDepth.SOURCE": "與來源相同",
   "transcoding.record.sourceBitDepth": "來源位元深度",
   "transcoding.record.bits": "{{count}} 位元",
@@ -13751,28 +13757,47 @@ const zh_TW: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "動畫",
   "transcoding.record.contentType.ACTION": "動作",
   "transcoding.record.contentType.STANDARD": "標準",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "位於動漫分類",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "有動漫目錄的 ID",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "標記為動漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "類型：動漫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "類型：動畫",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "類型：動作",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "沒有指向其他類型的資訊",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "位於動漫分類",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "有動漫目錄的 ID",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "標記為動漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "類型：動漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "類型：動畫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "類型：動作",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "沒有指向其他類型的資訊",
   "transcoding.record.tuning": "針對內容類型的設定",
-  "transcoding.record.tuningChange": "{{setting}} 設為 {{after}}（表 {{version}}）",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "無：專家設定檔的設定按原樣使用",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "無：此編碼器沒有依內容類型選擇的設定",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "已偵測到內容類型；未為其變更任何設定",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "無：此設定檔不依內容類型選擇設定",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "無：影片按原樣複製",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "無：該作品的內容類型未知",
+  "transcoding.record.tuningChange":
+    "{{setting}} 設為 {{after}}（表 {{version}}）",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "無：專家設定檔的設定按原樣使用",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "無：此編碼器沒有依內容類型選擇的設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "已偵測到內容類型；未為其變更任何設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "無：此設定檔不依內容類型選擇設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "無：影片按原樣複製",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "無：該作品的內容類型未知",
   "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "執行端的 ffmpeg 不是 Scryer 的建置版本",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "執行端不讀取此設定",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "執行端的 ffmpeg 不是 Scryer 的建置版本",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "執行端不讀取此設定",
   "transcoding.record.tuningSetting.x265Tune": "x265 調校（tune）",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "SVT-AV1 變異數增強強度",
-  "transcoding.record.argumentsCutByWorker": "工作節點縮短了此指令以符合報告的上限。",
-  "transcoding.record.argumentsCutByScryer": "Scryer 執行的是完整指令；此紀錄為符合上限保存了縮短的版本。",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 變異數增強強度",
+  "transcoding.record.argumentsCutByWorker":
+    "工作節點縮短了此指令以符合報告的上限。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer 執行的是完整指令；此紀錄為符合上限保存了縮短的版本。",
   "transcoding.record.origin.RUN_BY_SCRYER": "Scryer 實際執行的參數",
   "transcoding.record.origin.AWAITING_REPORT": "工作節點尚未回報其執行的參數",
   "transcoding.record.notReportedYet": "尚未回報",
@@ -13790,7 +13815,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg 版本",
   "transcoding.record.ffmpegRelease": "ffmpeg 發行版本",
   "transcoding.record.distribution": "ffmpeg 建置",
-  "transcoding.record.distribution.SCRYER_MANAGED": "由 Scryer 管理的 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "由 Scryer 管理的 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 發行版本",
   "transcoding.record.forkLevel": "分支層級",
@@ -13814,7 +13840,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.field.rav1e": "rav1e 設定",
   "transcoding.field.resolution": "解析度",
   "transcoding.help.effort": "強度越高，同等品質下檔案越小，但耗時越長。",
-  "transcoding.help.byContent": "Scryer 會區分動漫、動畫與真人內容，並加入編碼器為該類畫面提供的調校。畫質、位元率和速度維持你的設定不變。",
+  "transcoding.help.byContent":
+    "Scryer 會區分動漫、動畫與真人內容，並加入編碼器為該類畫面提供的調校。畫質、位元率和速度維持你的設定不變。",
   "transcoding.help.expertBlank": "欄位留空即使用編碼器的預設值。",
   "transcoding.help.qualityScale": "10 為最高品質，檔案也最大。",
   "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",

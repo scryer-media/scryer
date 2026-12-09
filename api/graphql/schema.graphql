@@ -6303,6 +6303,10 @@ type DownloadImportActionsPayload {
 	Whether tracking can be explicitly resumed for this dismissed source.
 	"""
 	resumeImportTracking: Boolean!
+	"""
+	Whether the automatic import can run now instead of waiting out its retry backoff.
+	"""
+	retryImportNow: Boolean!
 }
 
 """
@@ -6419,6 +6423,10 @@ enum DownloadQueueActionKindValue {
 	A tracked download was marked failed.
 	"""
 	MARKED_TRACKED_DOWNLOAD_FAILED
+	"""
+	A tracked download's waiting automatic import was set to run now.
+	"""
+	RETRIED_TRACKED_DOWNLOAD_IMPORT
 	"""
 	A title was assigned to a tracked download.
 	"""
@@ -22375,6 +22383,15 @@ type MutationRoot {
 		input: IgnoreTrackedDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
+	Run a tracked download's automatic import now instead of waiting out its retry backoff.
+	"""
+	retryTrackedDownloadImport(
+		"""
+		Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs.
+		"""
+		input: RetryTrackedDownloadImportInput!
+	): DownloadQueueActionPayload!
+	"""
 	Mark a tracked download failed and optionally suppress automatic reacquisition.
 	"""
 	markTrackedDownloadFailed(
@@ -34023,6 +34040,24 @@ input RetryImportInput {
 	Optional password for an encrypted source archive.
 	"""
 	password: String
+}
+
+"""
+Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+"""
+input RetryTrackedDownloadImportInput {
+	"""
+	Download-client ID, or null when the provider identity is sufficient.
+	"""
+	clientId: ID
+	"""
+	Download-client provider type.
+	"""
+	clientType: String!
+	"""
+	Provider-issued download item ID.
+	"""
+	downloadClientItemId: String!
 }
 
 """

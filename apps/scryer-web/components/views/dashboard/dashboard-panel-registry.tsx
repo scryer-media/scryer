@@ -77,6 +77,7 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
         busyItemId={data.importActionItemId}
         onImport={data.onImportItem}
         onMarkFailed={data.onMarkImportFailed}
+        onRetryImportNow={data.onRetryImportNow}
         onRemove={data.onRemoveImportItem}
       />
     </DashboardPanelLoad>

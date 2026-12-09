@@ -1678,6 +1678,21 @@ impl ImportExecutionCoordinator {
         (source, self.acquire_preparation().await)
     }
 
+    /// Whether an import holds the download's source permit right now. A
+    /// snapshot for refusing early: the import that runs later still takes
+    /// the permit itself.
+    pub(crate) async fn source_is_held(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> bool {
+        self.source_permit(client_id, client_type, download_client_item_id)
+            .await
+            .try_lock()
+            .is_err()
+    }
+
     /// Both import paths name a download the same way here: the client type
     /// in lower case, and all three parts without surrounding whitespace.
     async fn source_permit(

@@ -16836,6 +16836,111 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
     assert!(download_client.deleted_requests.lock().await.is_empty());
 }
 
+/// Retry now follows the same rule as its button: only an automatic import
+/// waiting out its retry backoff may run now. Anything else is refused with
+/// the reason code before the tracker is asked; inside the state the request
+/// reaches the tracker as its import retry.
+#[tokio::test]
+async fn retry_now_runs_only_an_import_waiting_out_its_backoff() {
+    crate::test_wait::within_deadline("retry an import now", async {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
+        let (base_app, user) = bootstrap_with_cleanup_tracking(
+            download_client,
+            download_submissions,
+            pending_releases,
+        );
+        let app = base_app.with_test_overrides(|services| {
+            services.with_tracked_download_handle(
+                crate::tracked_downloads::TrackedDownloadHandle::new(tracked_tx),
+            )
+        });
+
+        let mut waiting =
+            queue_history_fixture_item("backoff-job-1", DownloadQueueState::Completed, 100);
+        waiting.title_id = None;
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        let mut about_to_run =
+            queue_history_fixture_item("pending-job-1", DownloadQueueState::Completed, 100);
+        about_to_run.title_id = None;
+        about_to_run.tracked_state = Some(TrackedDownloadState::ImportPending);
+        about_to_run.import_status = Some(ImportStatus::Pending);
+        publish_test_download_queue_snapshot(&app, vec![waiting.clone(), about_to_run.clone()])
+            .await;
+        assert!(
+            crate::integration::workflow::derive_download_queue_import_actions(&waiting)
+                .retry_import_now
+        );
+        assert!(
+            !crate::integration::workflow::derive_download_queue_import_actions(&about_to_run)
+                .retry_import_now
+        );
+
+        let error = app
+            .retry_tracked_download_import(
+                &user,
+                Some(&about_to_run.client_id),
+                &about_to_run.client_type,
+                &about_to_run.download_client_item_id,
+            )
+            .await
+            .expect_err("an import with no backoff is not waiting to be retried");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY),
+            "{error:?}"
+        );
+        assert!(
+            tracked_rx.try_recv().is_err(),
+            "a refusal never reaches the tracker"
+        );
+
+        let retry = {
+            let app = app.clone();
+            let user = user.clone();
+            let waiting = waiting.clone();
+            tokio::spawn(async move {
+                app.retry_tracked_download_import(
+                    &user,
+                    Some(&waiting.client_id),
+                    &waiting.client_type,
+                    &waiting.download_client_item_id,
+                )
+                .await
+            })
+        };
+        match tracked_rx
+            .recv()
+            .await
+            .expect("the tracker receives the retry")
+        {
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport { id, reply } => {
+                assert_eq!(
+                    id,
+                    crate::tracked_downloads::tracked_download_id(
+                        Some(&waiting.client_id),
+                        &waiting.client_type,
+                        &waiting.download_client_item_id,
+                    )
+                );
+                reply.send(Ok(())).expect("reply");
+            }
+            _ => panic!("expected the tracker's import retry"),
+        }
+        retry
+            .await
+            .expect("join")
+            .expect("an import waiting out its backoff runs now");
+    })
+    .await;
+}
+
 /// A settled download keeps a terminal outcome it already reached; the ignore
 /// reports it rather than overwriting it.
 #[tokio::test]

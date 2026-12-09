@@ -10,6 +10,7 @@ import {
   PackageOpen,
   Pause,
   Play,
+  RotateCcw,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -75,6 +76,7 @@ export type QueueTableRowProps = {
   onPause: () => void;
   onResume: () => void;
   onManualImport: () => void;
+  onRetryImportNow: () => void;
   onAssignTitle: () => void;
   onIgnore: () => void;
   onSetImportDismissed: () => void;
@@ -174,6 +176,7 @@ export const QueueTableRow = memo(function QueueTableRow({
   onPause,
   onResume,
   onManualImport,
+  onRetryImportNow,
   onAssignTitle,
   onIgnore,
   onSetImportDismissed,
@@ -345,6 +348,27 @@ export const QueueTableRow = memo(function QueueTableRow({
                 ) : (
                   <ArrowDownToLine className="h-5 w-5" />
                 )}
+              </QueueIconAction>
+            )}
+            {row.canRetryImportNow && (
+              <QueueIconAction
+                id={selectorId(
+                  "activity",
+                  activeTab,
+                  "retry-import-now",
+                  rowSelectorKey,
+                )}
+                className={`h-10 w-10 border border-border/50 bg-muted/70 text-foreground hover:bg-accent/90 ${rowActionVisualClass}`}
+                disabled={isRowFullyBusy}
+                label={t("queue.retryImportNow")}
+                onClick={() => {
+                  if (isActionLoading || isRowBlocked) {
+                    return;
+                  }
+                  onRetryImportNow();
+                }}
+              >
+                <RotateCcw className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
             {row.canAssignTitle && (

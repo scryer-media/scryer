@@ -9,7 +9,7 @@ mod tests {
         canonicalize_download_queue_item_clients, classify_download_queue_item,
         collect_download_client_filter_options, dedupe_download_queue_items,
         derive_download_queue_display_state, derive_download_queue_import_actions,
-        download_queue_item_allows_manual_import,
+        download_queue_item_allows_manual_import, download_queue_item_allows_retry_import_now,
         derive_indexer_base_url_from_config_fields, download_queue_client_filter_key,
         import_record_result_overlay, normalize_indexer_config_json,
         prepare_next_tracked_download_background_work_dispatch,
@@ -1717,6 +1717,9 @@ mod tests {
         assert!(actions.mark_failed);
         assert!(!actions.assign_title);
         assert!(!actions.ignore);
+        // The waiting attempt can also run now; the same rule decides both.
+        assert!(actions.retry_import_now);
+        assert!(download_queue_item_allows_retry_import_now(&waiting));
 
         // A movie imports without the dialog.
         let mut movie = waiting.clone();
@@ -1728,19 +1731,23 @@ mod tests {
         about_to_run.tracked_import_retry_at = None;
         about_to_run.tracked_status = Some(TrackedDownloadStatus::Ok);
         assert!(!download_queue_item_allows_manual_import(&about_to_run));
+        assert!(!download_queue_item_allows_retry_import_now(&about_to_run));
 
         // Once the attempt runs, nothing new may start against it.
         let mut running = waiting.clone();
         running.tracked_state = Some(TrackedDownloadState::Importing);
         running.import_status = Some(ImportStatus::Running);
         assert!(!download_queue_item_allows_manual_import(&running));
+        assert!(!download_queue_item_allows_retry_import_now(&running));
 
         // A manual import the operator already queued owns the row.
         let mut manual_queued = waiting.clone();
         manual_queued.import_type = Some(ImportType::ManualImport);
         assert!(!download_queue_item_allows_manual_import(&manual_queued));
+        assert!(!download_queue_item_allows_retry_import_now(&manual_queued));
         manual_queued.import_status = Some(ImportStatus::Processing);
         assert!(!download_queue_item_allows_manual_import(&manual_queued));
+        assert!(!download_queue_item_allows_retry_import_now(&manual_queued));
 
         // A row on its way out of the client is left alone.
         let mut removing = waiting.clone();
@@ -1750,6 +1757,12 @@ mod tests {
             DownloadDisplayState::Removing
         );
         assert!(!download_queue_item_allows_manual_import(&removing));
+        assert!(!download_queue_item_allows_retry_import_now(&removing));
+
+        // A download blocked for the operator is not waiting on a backoff.
+        let mut blocked = waiting.clone();
+        blocked.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+        assert!(!derive_download_queue_import_actions(&blocked).retry_import_now);
     }
 
     #[test]
@@ -2627,6 +2640,101 @@ mod tests {
             assert_eq!(merged.title_id.as_deref(), Some(title.id.as_str()));
             assert_eq!(row_debug(&tracker, settled), settled_before);
         }
+    }
+
+    /// A download waiting out an execution backoff after `passes` stalled
+    /// passes, with its next attempt well in the future.
+    fn waiting_in_backoff(passes: u32) -> crate::tracked_downloads::TrackedDownload {
+        let mut td = tracked_for_dispatch(SHARED_TORRENT_ID);
+        td.stalled_import_passes = passes;
+        td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+            attempts: 3,
+            next_retry_at: Utc::now() + Duration::hours(1),
+        });
+        td
+    }
+
+    async fn send_retry_import(
+        app: &crate::AppUseCase,
+        actor: &scryer_domain::User,
+        tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    ) -> crate::AppResult<()> {
+        let (reply, response) = tokio::sync::oneshot::channel();
+        run_tracked_command(
+            app,
+            actor,
+            tracker,
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport {
+                id: SHARED_TORRENT_ID.to_string(),
+                reply,
+            },
+        )
+        .await;
+        response.await.expect("reply")
+    }
+
+    #[tokio::test]
+    async fn retry_now_ends_the_backoff_so_the_next_pass_dispatches_the_import() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        let download_id = tracker.insert_for_tests(waiting_in_backoff(3));
+        assert!(
+            prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none(),
+            "the backoff holds the import back"
+        );
+
+        send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect("an import waiting out its backoff can run now");
+
+        // Like the operator's retry of a blocked import: the backoff and the
+        // stalled-pass count start again, and nothing is dispatched here.
+        let td = tracker.get_by_download_id(download_id).expect("row");
+        assert_eq!(td.state, TrackedDownloadState::ImportPending);
+        assert_eq!(td.import_retry_at(), None);
+        assert_eq!(td.stalled_import_passes, 0);
+        let (kind, _) = prepare_tracked_download_background_work_dispatch(&mut tracker, download_id)
+            .expect("the next pass dispatches the import");
+        assert_eq!(kind, TrackedDownloadBackgroundWorkKind::Import);
+    }
+
+    #[tokio::test]
+    async fn retry_now_refuses_while_another_import_holds_the_source() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        let td = waiting_in_backoff(2);
+        let (client_id, client_type, item_id) = (
+            td.client_id.clone(),
+            td.client_type.clone(),
+            td.client_item.download_client_item_id.clone(),
+        );
+        let download_id = tracker.insert_for_tests(td);
+        let held = app
+            .runtime
+            .imports
+            .execution_coordinator
+            .acquire_source_then_preparation(&client_id, &client_type, &item_id)
+            .await;
+
+        let error = send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect_err("a manual import holds the source");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED),
+            "{error:?}"
+        );
+        // Nothing changed: the import keeps waiting, so no second run starts.
+        let td = tracker.get_by_download_id(download_id).expect("row");
+        assert!(td.import_retry_at().is_some());
+        assert_eq!(td.stalled_import_passes, 2);
+        assert!(prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none());
+
+        drop(held);
+        send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect("once the source is free the retry runs");
+        assert!(prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_some());
     }
 
     #[tokio::test]

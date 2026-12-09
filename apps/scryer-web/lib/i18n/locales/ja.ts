@@ -1400,6 +1400,8 @@ const ja: LocaleDictionary = {
     "追跡中のダウンロードが見つかりませんでした。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "無視できるのは、インポートがブロックされたか失敗したダウンロードのみです。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "今すぐ再試行できるのは、再試行を待っているインポートのみです。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "トンネルの MTU が許容範囲外です。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -7774,6 +7776,9 @@ const ja: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "無視",
   "queue.state.unknown": "不明",
+  "queue.retryImportNow": "今すぐインポートを再試行",
+  "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
+  "queue.retryImportNowFailed": "インポートを再試行できませんでした。",
   "queue.manualImport": "手動インポート",
   "queue.manualImporting": "キューイング中…",
   "queue.transfer.copying": "コピー中",
@@ -15231,7 +15236,8 @@ const ja: LocaleDictionary = {
   "transcoding.record.button": "トランスコード情報",
   "transcoding.record.title": "トランスコード情報",
   "transcoding.record.description": "Scryer がこのファイルの作成に使ったもの。",
-  "transcoding.record.none": "このファイルにはトランスコードの記録が保存されていません。",
+  "transcoding.record.none":
+    "このファイルにはトランスコードの記録が保存されていません。",
   "transcoding.record.sectionProfile": "プロファイル設定",
   "transcoding.record.sectionChoices": "自動の選択",
   "transcoding.record.sectionInput": "エンコーダーへの入力",
@@ -15246,10 +15252,12 @@ const ja: LocaleDictionary = {
   "transcoding.record.rate.BITRATE": "{{value}} kbps",
   "transcoding.record.preset": "速度プリセット",
   "transcoding.record.presetSource.PROFILE": "{{preset}}（プロファイルで指定）",
-  "transcoding.record.presetSource.EFFORT_DEFAULT": "{{preset}}（労力に対するエンコーダーの既定値）",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}（労力に対するエンコーダーの既定値）",
   "transcoding.record.hdr.SDR": "HDR ではない",
   "transcoding.record.hdr.KEPT": "HDR を維持",
-  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "HDR を維持（マスタリングメタデータなし）",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR を維持（マスタリングメタデータなし）",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",
@@ -15260,37 +15268,59 @@ const ja: LocaleDictionary = {
   "transcoding.record.contentType.ANIMATION": "アニメーション",
   "transcoding.record.contentType.ACTION": "アクション",
   "transcoding.record.contentType.STANDARD": "標準",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME": "アニメのカテゴリにある",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID": "アニメカタログの ID がある",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG": "アニメのタグ付き",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME": "ジャンル: アニメ",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION": "ジャンル: アニメーション",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION": "ジャンル: アクション",
-  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL": "ほかの種類を示すものはない",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "アニメのカテゴリにある",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "アニメカタログの ID がある",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "アニメのタグ付き",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "ジャンル: アニメ",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "ジャンル: アニメーション",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "ジャンル: アクション",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "ほかの種類を示すものはない",
   "transcoding.record.tuning": "コンテンツの種類向けの設定",
-  "transcoding.record.tuningChange": "{{setting}} を {{after}} に設定 (テーブル {{version}})",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE": "なし: エキスパートプロファイルの設定をそのまま使います",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER": "なし: このエンコーダーではコンテンツの種類による設定はありません",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT": "コンテンツの種類を検出しました。この種類では設定を変更しません",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF": "なし: このプロファイルはコンテンツの種類で設定を選びません",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE": "なし: 映像はそのままコピーされます",
-  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN": "なし: タイトルのコンテンツの種類が不明です",
+  "transcoding.record.tuningChange":
+    "{{setting}} を {{after}} に設定 (テーブル {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "なし: エキスパートプロファイルの設定をそのまま使います",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "なし: このエンコーダーではコンテンツの種類による設定はありません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "コンテンツの種類を検出しました。この種類では設定を変更しません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "なし: このプロファイルはコンテンツの種類で設定を選びません",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "なし: 映像はそのままコピーされます",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "なし: タイトルのコンテンツの種類が不明です",
   "transcoding.record.tuningSkipped": "{{setting}} は省略: {{reason}}",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG": "実行先の ffmpeg が Scryer のビルドではありません",
-  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ": "実行先がこの設定を読みません",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "実行先の ffmpeg が Scryer のビルドではありません",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "実行先がこの設定を読みません",
   "transcoding.record.tuningSetting.x265Tune": "x265 の tune",
-  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength": "SVT-AV1 の variance boost 強度",
-  "transcoding.record.argumentsCutByWorker": "ワーカーはレポートの上限に収めるため、このコマンドを短くしました。",
-  "transcoding.record.argumentsCutByScryer": "Scryer は完全なコマンドを実行しました。この記録は上限に収めるため短くして保存しています。",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 の variance boost 強度",
+  "transcoding.record.argumentsCutByWorker":
+    "ワーカーはレポートの上限に収めるため、このコマンドを短くしました。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer は完全なコマンドを実行しました。この記録は上限に収めるため短くして保存しています。",
   "transcoding.record.origin.RUN_BY_SCRYER": "Scryer が実行したとおり",
-  "transcoding.record.origin.AWAITING_REPORT": "ワーカーは実行した引数をまだ報告していません",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "ワーカーは実行した引数をまだ報告していません",
   "transcoding.record.notReportedYet": "未報告",
-  "transcoding.record.origin.NOT_REPORTED": "ワーカーはこの実行の引数を報告しませんでした",
+  "transcoding.record.origin.NOT_REPORTED":
+    "ワーカーはこの実行の引数を報告しませんでした",
   "transcoding.record.notReported": "報告なし",
   "transcoding.record.origin.REPORTED_BY_WORKER": "ワーカーが実行したとおり",
   "transcoding.record.commandLine": "コマンドライン",
   "transcoding.record.noArguments": "引数はまだ記録されていません。",
-  "transcoding.record.refused": "Scryer は引数を組み立てられませんでした（{{code}}）。",
+  "transcoding.record.refused":
+    "Scryer は引数を組み立てられませんでした（{{code}}）。",
   "transcoding.record.executor": "実行場所",
   "transcoding.record.executor.SCRYER_FFMPEG": "Scryer の ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH ホスト",
@@ -15299,7 +15329,8 @@ const ja: LocaleDictionary = {
   "transcoding.record.ffmpegVersion": "ffmpeg のバージョン",
   "transcoding.record.ffmpegRelease": "ffmpeg のリリース",
   "transcoding.record.distribution": "ffmpeg のビルド",
-  "transcoding.record.distribution.SCRYER_MANAGED": "scryer-ffmpeg（Scryer が管理）",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg（Scryer が管理）",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg のリリース",
   "transcoding.record.forkLevel": "フォークレベル",
@@ -15313,7 +15344,8 @@ const ja: LocaleDictionary = {
   "transcoding.field.ffmpegVideo": "ffmpeg の映像設定",
   "transcoding.field.format": "形式",
   "transcoding.field.hardware": "ハードウェア",
-  "transcoding.field.byContent": "コンテンツの種類に応じてエンコーダー設定を選ぶ",
+  "transcoding.field.byContent":
+    "コンテンツの種類に応じてエンコーダー設定を選ぶ",
   "transcoding.field.hdr": "HDR",
   "transcoding.field.languages": "言語",
   "transcoding.field.level": "レベル",
@@ -15324,7 +15356,8 @@ const ja: LocaleDictionary = {
   "transcoding.field.resolution": "解像度",
   "transcoding.help.effort":
     "処理負荷を上げると、同じ品質でファイルが小さくなりますが、時間がかかります。",
-  "transcoding.help.byContent": "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
+  "transcoding.help.byContent":
+    "Scryer はアニメやアニメーションを実写と見分け、その種類の映像向けにエンコーダーが用意しているチューニングを加えます。品質、レート、速度は設定どおりのままです。",
   "transcoding.help.expertBlank":
     "空欄にするとエンコーダーの既定値を使います。",
   "transcoding.help.qualityScale":
